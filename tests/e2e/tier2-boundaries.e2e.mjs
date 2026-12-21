@@ -1687,6 +1687,44 @@ export function registerTests(register) {
     },
   });
 
+  register({
+    id: 'T2-F16-06',
+    tier: 2,
+    feature: 'F16',
+    track: 'baseline_interaction',
+    name: 'F9 Quick-Loads Ledger Slot 1 and explains an empty quick-save slot',
+    async run(driver) {
+      await driver.resetAndBoot('?autostart=1');
+      await driver.waitFor(() => /Advance Cycle|Imperium/i.test(document.body.innerText || ''));
+      await driver.cdp.evaluate(() => {
+        const key = 'lex_atlantis_imperium_slots_v2';
+        const archive = JSON.parse(localStorage.getItem(key) || '{}');
+        delete archive.slot_1;
+        localStorage.setItem(key, JSON.stringify(archive));
+      });
+      await driver.cdp.keyTap('F9');
+      await driver.waitFor(() =>
+        /No Quick-Save in Ledger Slot 1 yet/.test(document.body.innerText || '')
+      );
+      await driver.cdp.keyTap('F5');
+      await driver.waitFor(() =>
+        /Quick-Saved campaign to Ledger Slot 1/i.test(document.body.innerText || '')
+      );
+      await driver.cdp.evaluate(() => {
+        const key = 'lex_atlantis_imperium_slots_v2';
+        const archive = JSON.parse(localStorage.getItem(key) || '{}');
+        if (archive.slot_1?.payload?.campaign) archive.slot_1.payload.campaign.dominance = 77;
+        localStorage.setItem(key, JSON.stringify(archive));
+      });
+      await driver.cdp.keyTap('F9');
+      await driver.waitFor(() =>
+        /Quick-Loaded Ledger Slot 1 \[F9\]/i.test(document.body.innerText || '')
+      );
+      await driver.waitFor(() => /DOM77%/.test(document.body.innerText || ''));
+      await driver.clearErrorsAndAssertClean('T2-F16-06');
+    },
+  });
+
   // =========================================================================
   // F17 UX Structure Guards (3 tests) — protects the simplified navigation,
   // segmented Armory and default-collapsed art Atlas against regressions.

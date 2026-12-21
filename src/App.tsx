@@ -300,6 +300,7 @@ import { BeastZoo3D } from './components/BeastZoo3D';
 import { SlaveRanch3D } from './components/SlaveRanch3D';
 import {
   hasAnySavedGame,
+  loadGameFromSlot,
   loadMostRecentSave,
   SaveGamePayload,
   saveGameToSlot,
@@ -1881,6 +1882,17 @@ export default function App() {
         return;
       }
 
+      if (e.key === 'F9' && screen === 'playing') {
+        e.preventDefault();
+        const payload = loadGameFromSlot('slot_1');
+        if (!payload) {
+          showToast('No Quick-Save in Ledger Slot 1 yet — press F5 to make one.');
+          return;
+        }
+        applyLoadedPayload(payload, 'Quick-Loaded Ledger Slot 1 [F9].');
+        return;
+      }
+
       if (e.key === 'Escape') {
         if (ritePrompt) {
           setRitePrompt(null);
@@ -1967,6 +1979,7 @@ export default function App() {
     startNewCampaign,
     savedCombat,
     handleEndCombatTurn,
+    applyLoadedPayload,
   ]);
 
   // Switching theaters starts at that theater's header rather than inheriting the scroll depth.
@@ -2127,7 +2140,7 @@ export default function App() {
       id: 'save',
       label: 'Save or Load Ledger',
       group: 'Global actions',
-      hint: 'Save, load or export a campaign (F5 quick-save)',
+      hint: 'Save, load or export a campaign (F5 quick-save · F9 quick-load)',
       glyph: '▣',
       keywords: 'save load export import archive',
       onRun: () => {
@@ -2389,7 +2402,7 @@ export default function App() {
                 setSaveModalMode('both');
                 setSaveModalOpen(true);
               }}
-              title="Save or Load Imperial Ledger (F5 Quick-Save)"
+              title="Save or Load Imperial Ledger (F5 Quick-Save · F9 Quick-Load)"
               className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border border-[#5B492A] bg-[#1E1915] text-[#F5DBA0] hover:border-[#E0B04E] transition-colors whitespace-nowrap shrink-0"
             >
               Save

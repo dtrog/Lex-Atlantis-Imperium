@@ -135,6 +135,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | Binding | Action | Context |
 | :--- | :--- | :--- |
 | **`F5`** | Quick-Save Campaign to Slot 1 | Anywhere in Campaign |
+| **`F9`** | Quick-Load Campaign from Ledger Slot 1 (F5 quick-save) | Anywhere in Campaign |
 | **`1` – `4`** | Select Squad Tactical Ability (then click a target) | 3D AP missions outside the Amphitheatrum (`CombatArena3D`) |
 | **Click Highlighted 3D Tile** | Move Selected Unit Along Reachable AP Tiles | 3D AP missions outside the Amphitheatrum (`CombatArena3D`) |
 | **`Space`** | End Tactical Turn | 3D AP missions outside the Amphitheatrum — never an arena show |

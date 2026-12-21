@@ -47,6 +47,7 @@ const KEY_DEFS = {
   ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
   F5: { key: 'F5', code: 'F5', keyCode: 116 },
+  F9: { key: 'F9', code: 'F9', keyCode: 120 },
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
   Backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
 };
