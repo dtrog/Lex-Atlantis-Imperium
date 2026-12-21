@@ -1326,35 +1326,38 @@ export const PolityView: React.FC<PolityViewProps> = ({
         </div>
       )}
 
-      {/* Sub-Navigation for Polity (Stage-Gated, sticky while reading long tabs) */}
-      <div className="sticky top-[81px] z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2A2732] bg-[#0B0A0C]/95 px-1 py-1 backdrop-blur">
-        <div role="tablist" aria-label="Imperium Polity Sections" className="flex flex-wrap gap-1.5">
-          {allowedSubTabs.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              data-testid={`polity-subtab-${id}`}
-              aria-selected={subTab === id}
-              onClick={() => setSubTab(id)}
-              className={`px-3.5 py-2 rounded text-xs font-display uppercase tracking-wider border transition-colors ${
-                subTab === id
-                  ? 'bg-[#2A2218] border-[#D4A44A] text-[#F5DBA0]'
-                  : 'bg-[#15121A] border-[#342C26] text-[#A39887] hover:text-[#EAE1D0]'
-              }`}
-            >
-              {subTabLabels[id]}
-            </button>
-          ))}
+      {/* Polity section bar — compact tabs over a quiet quick-actions row. */}
+      <div className="sticky top-[58px] z-20 -mx-1 rounded-lg border border-[#2A2732] bg-[#0B0A0C]/95 px-2 py-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.22)] backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden items-center gap-1.5 border-r border-[#2A2732] pr-2 sm:flex">
+            <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#4A3E33] bg-[#15121A] text-[11px] text-[#E0B04E]">♜</span>
+            <span className="font-mono-num text-[9px] uppercase tracking-[0.22em] text-[#C89B54]">Polity</span>
+          </div>
+          <div role="tablist" aria-label="Imperium Polity Sections" className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            {allowedSubTabs.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                data-testid={`polity-subtab-${id}`}
+                aria-selected={subTab === id}
+                onClick={() => setSubTab(id)}
+                className={'rounded-md border px-2.5 py-1.5 text-[11px] font-display uppercase tracking-wider transition-colors ' + (subTab === id ? 'border-[#D4A44A] bg-gradient-to-b from-[#2F2415] to-[#1D1710] text-[#F5DBA0] shadow-[0_2px_10px_rgba(212,164,74,0.12)]' : 'border-transparent text-[#A39887] hover:border-[#342C26] hover:bg-[#131017] hover:text-[#EAE1D0]')}
+              >
+                {subTabLabels[id]}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#221E1A] pt-1.5">
+          <span className="mr-1 hidden font-mono-num text-[8px] uppercase tracking-[0.2em] text-[#6E6558] md:inline">Quick actions</span>
           {onAdvanceCycle && canAccessStageFeature(campaign, 'advance_cycle') && (
             <button
               type="button"
               data-testid="polity-advance-cycle-btn"
               onClick={onAdvanceCycle}
-              className="px-3 py-1.5 rounded border border-[#D4A44A] bg-[#2D2415] hover:bg-[#3A2E1A] text-xs font-display uppercase tracking-wider text-[#F5DBA0] transition-colors"
+              className="rounded-md border border-[#D4A44A]/80 bg-[#231B11] px-2.5 py-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0] transition-colors hover:bg-[#332715]"
             >
               Advance Cycle ({campaign.cycle})
             </button>
@@ -1363,7 +1366,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <button
               type="button"
               onClick={onExplore3DWorld}
-              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#3EE8D2]/60 text-xs font-display uppercase tracking-wider text-[#8CF5E7] transition-colors"
+              className="rounded-md border border-[#2C4B4F] bg-[#102024] px-2.5 py-1 text-[10px] font-display uppercase tracking-wider text-[#8CF5E7] transition-colors hover:border-[#3EE8D2]"
             >
               Explore 3D
             </button>
@@ -1372,7 +1375,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
             <button
               type="button"
               onClick={onLaunchGladiatorGames}
-              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#D4A44A]/60 text-xs font-display uppercase tracking-wider text-[#F5DBA0] transition-colors"
+              className="rounded-md border border-[#3B322B] bg-[#15121A] px-2.5 py-1 text-[10px] font-display uppercase tracking-wider text-[#F5DBA0] transition-colors hover:border-[#D4A44A]/60 hover:bg-[#1D1710]"
             >
               Gladiator Games
             </button>
@@ -1382,7 +1385,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               type="button"
               data-testid="polity-alley-brawl-btn"
               onClick={onLaunchAlleyBrawl}
-              className="px-3 py-1.5 rounded border border-[#3B322B] bg-[#15121A] hover:border-[#8C3B3B] text-xs font-display uppercase tracking-wider text-[#F4B4B8] transition-colors"
+              className="rounded-md border border-[#3B322B] bg-[#15121A] px-2.5 py-1 text-[10px] font-display uppercase tracking-wider text-[#F4B4B8] transition-colors hover:border-[#8C3B3B] hover:bg-[#1F1215]"
             >
               Alley Brawl
             </button>
@@ -1392,7 +1395,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
               type="button"
               onClick={() => setShowSimControls((v) => !v)}
               aria-expanded={showSimControls}
-              className="px-2.5 py-1.5 rounded border border-transparent text-[11px] font-display uppercase tracking-wider text-[#8E96A6] hover:text-[#EAE1D0] hover:border-[#3B322B] transition-colors"
+              className="ml-auto rounded-md border border-transparent px-2 py-1 text-[10px] font-display uppercase tracking-wider text-[#8E96A6] transition-colors hover:border-[#3B322B] hover:text-[#EAE1D0]"
             >
               Simulation {showSimControls ? '▴' : '▾'}
             </button>
