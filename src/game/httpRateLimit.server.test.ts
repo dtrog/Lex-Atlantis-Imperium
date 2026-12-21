@@ -213,3 +213,54 @@ test(
     }
   },
 );
+
+test(
+  'Android shell CORS: Capacitor WebView origins get a preflight and ACAO, other origins do not',
+  { timeout: 90_000 },
+  async () => {
+    const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+      cwd: process.cwd(),
+      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      const port = await waitForPort(child);
+      const base = `http://127.0.0.1:${port}`;
+
+      // Preflight from the packaged WebView origin (https://localhost).
+      const preflight = await fetch(`${base}/api/docs`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://localhost', 'Access-Control-Request-Method': 'GET' },
+      });
+      assert.equal(preflight.status, 204, 'the shell preflight is answered with 204');
+      assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://localhost');
+      assert.equal(preflight.headers.get('access-control-allow-methods'), 'GET,POST,OPTIONS');
+      assert.equal(preflight.headers.get('access-control-allow-headers'), 'Content-Type');
+      assert.equal(preflight.headers.get('vary'), 'Origin');
+
+      const shellGet = await fetch(`${base}/api/docs`, {
+        headers: { Origin: 'capacitor://localhost' },
+      });
+      assert.equal(shellGet.status, 200);
+      assert.equal(shellGet.headers.get('access-control-allow-origin'), 'capacitor://localhost');
+
+      // Any other origin gets no CORS grant and no preflight approval.
+      const stranger = await fetch(`${base}/api/docs`, {
+        headers: { Origin: 'https://evil.example' },
+      });
+      assert.equal(stranger.headers.get('access-control-allow-origin'), null);
+      const strangerPreflight = await fetch(`${base}/api/docs`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'GET' },
+      });
+      assert.equal(strangerPreflight.headers.get('access-control-allow-origin'), null);
+
+      // Same-origin browser callers are unchanged (they send no Origin here).
+      const plain = await fetch(`${base}/api/docs`);
+      assert.equal(plain.status, 200);
+      assert.equal(plain.headers.get('access-control-allow-origin'), null);
+    } finally {
+      await stopServer(child);
+    }
+  },
+);
