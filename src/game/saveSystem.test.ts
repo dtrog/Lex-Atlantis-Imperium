@@ -131,7 +131,7 @@ test('Portable JSON export and import round-trip validly and reject corrupt data
   assert.equal(parsed.ok, true);
   assert.equal(parsed.payload?.label, 'Backup Cycle 7');
   assert.equal(parsed.payload?.campaign.dominance, 63);
-  assert.equal(parsed.payload?.theater, 'wartable');
+  assert.equal(parsed.payload?.theater, 'world3d');
 
   const invalid = parseImportedSaveJson('{"not":"a save"}');
   assert.equal(invalid.ok, false);
@@ -849,8 +849,8 @@ test('save loader recomputes progressionStage and clamps tampered locked theater
   );
   assert.equal(
     imported.payload?.theater,
-    'polity',
-    'locked theater on an unvetted save is clamped back to polity'
+    'world3d',
+    'a legacy wartable theater on an unvetted save redirects into the now-open 3D city'
   );
 });
 

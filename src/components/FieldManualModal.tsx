@@ -11,10 +11,10 @@ interface FieldManualModalProps {
 
 const LOOP = [
   ['1', 'Vetting', 'Answer Examinator-III (4 inquiries) & win the turn-based Regula Octava duel.'],
-  ['2', 'Citizen', 'Equip Armory gear, spend Skill Points, fight an Alley Brawl & claim Vetting Agent.'],
-  ['3', 'Magistrate', 'Open War Table trade & power, Council audiences & laws, the real-time Amphitheatrum show, and 3D AP missions.'],
-  ['4', 'Domus', 'Court & marry a citizen (2D + 3D Spouse), raise Heirs, train War Beasts & Ludi Cursus.'],
-  ['5', 'Hegemon', 'Master Swarms, Shadow Ops & Divus Apotheosis under Markus Vellus (§2.10).'],
+  ['2', 'Citizen', 'Walk the Civic Quarter, take a role duty, equip Armory gear, spend Skill Points & apply for an office.'],
+  ['3', 'Magistrate', 'Your new office changes your role — Vetting Agent, Legifer and more each have three distinct duties. Visit the Council and the real-time Amphitheatrum too.'],
+  ['4', 'Domus', 'Court & marry a citizen (2D + 3D Spouse), raise Heirs, train beasts & enter Ludi Cursus.'],
+  ['5', 'Hegemon', 'Serve the city as Steward, care for your Swarms, and weigh the Divus question under Markus Vellus (§2.10).'],
 ];
 
 /** Dynamic orientation only; canonical mechanics live in the Markdown library. */

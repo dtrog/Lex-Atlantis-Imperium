@@ -68,7 +68,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({ campaign, onClose,
             onClick={onClose}
             className="px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#EAE1D0] text-xs font-display uppercase hover:border-[#D4A44A]"
           >
-            Return to the War Table
+            Close the Research Window
           </button>
         </header>
 

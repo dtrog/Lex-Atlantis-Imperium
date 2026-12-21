@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { audioEngine } from '../game/audio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
 import {
@@ -11,11 +12,18 @@ import {
   type ArtworkPlate,
 } from '../game/artworkCatalog';
 import { getCharacterPortrait } from '../game/characterPortraits';
-import { getOfficeDef } from '../game/polityEngine';
+import { getOfficeDef, resolveVettingInquiries } from '../game/polityEngine';
 import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';
 import { OFFICE_CRESTS } from '../game/officeCrests';
-import { ActiveTheater, CampaignState, MissionType, OfficePracticeId } from '../game/types';
+import {
+  civicRoleDuties,
+  civicRoleProgress,
+  currentCivicRole,
+} from '../game/civicRoleEngine';
+import { ActiveTheater, CampaignState, OfficePracticeId } from '../game/types';
 import { CharacterStage3D, type CharacterStage3DProps } from './CharacterStage3D';
+import { CivicRolePanel } from './CivicRolePanel';
+import { VettingSpeechOverlay } from './VettingSpeechOverlay';
 import {
   ActorAnimController,
   ActorAnimState,
@@ -23,6 +31,7 @@ import {
   CombatVfxManager,
   type HumanoidArchetype,
   THEME_RIG_PALETTES,
+  addDustMotes,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   createActorAnimController,
@@ -31,7 +40,6 @@ import {
 import {
   ARENA_CENTER_WORLD,
   ArenaDuelSimulator,
-  BarbarianFrontierSimulator,
   HEIR_ATTACK_DURATION,
   NpcCrowdController,
   SOVEREIGN_BOUNDS,
@@ -53,7 +61,8 @@ export type WorldLandmarkId =
   | 'houses'
   | 'gladiators'
   | 'rivals'
-  | 'barbarians'
+  | 'forum'
+  | 'vetting'
   | 'offices';
 
 export interface WorldEntityMetadata {
@@ -68,7 +77,8 @@ export interface WorldEntityMetadata {
     | 'Houses & Citizens'
     | 'Gladiator Arena'
     | 'Rival Leader'
-    | 'Barbarian Frontier'
+    | 'Civic Duty'
+    | 'Vetting Agent'
     | 'Doctrinal Office';
   description: string;
   imagePath: string;
@@ -78,15 +88,18 @@ export interface WorldEntityMetadata {
   actionTarget?:
     | { kind: 'theater'; theater: ActiveTheater }
     | { kind: 'gladiator' }
-    | { kind: 'frontier_battle'; nationId: string }
+    | { kind: 'civic_duty'; dutyId: string }
     | { kind: 'office_practice' };
+  actionDisabled?: boolean;
 }
 
 interface ImperiumWorld3DViewProps {
   campaign: CampaignState;
   onNavigateTheater: (theater: ActiveTheater) => void;
   onLaunchGladiatorGames: () => void;
-  onLaunchFrontierBattle: (nationId: string, type: MissionType) => void;
+  onPerformCivicDuty: (dutyId: string, choiceId: string) => void;
+  onAnswerVetting: (inquiryId: string, optionIndex: number) => { accepted: boolean; feedback: string };
+  onLaunchVettingDuel: () => void;
   onOpenOfficePractica?: () => void;
   onHouseholdAction?: (
     action: 'strike_spouse' | 'strike_heir' | 'beat_slave' | 'kill_pet' | 'gift_spouse' | 'tavern_spouse',
@@ -166,16 +179,38 @@ const LANDMARK_CAMERAS: Record<
   WorldLandmarkId,
   { label: string; pos: [number, number, number]; target: [number, number, number] }
 > = {
-  overview: { label: 'Imperium Overview', pos: [0, 17.5, 22.5], target: [0, 1.2, -1.5] },
+  overview: { label: 'Imperium Overview', pos: [0, 22, 30], target: [0, 1.3, -4.6] },
   palace: { label: 'Imperial Palace & Holograms', pos: [0, 5.6, 2.8], target: [0, 2.5, -5.5] },
   councils: { label: 'Councils & AI Senate', pos: [-4.2, 4.8, 1.6], target: [-10.2, 1.5, -3.5] },
   domus: { label: 'Domus: Spouse & Children', pos: [-4.5, 4.2, 12.2], target: [-9.2, 1.2, 7.2] },
   houses: { label: 'Houses & Citizens', pos: [-13.8, 5.2, 13.0], target: [-8.5, 1.0, 8.2] },
   gladiators: { label: 'Gladiator Arena Fight', pos: [10.2, 6.2, 13.4], target: [10.2, 1.2, 6.2] },
   rivals: { label: 'Rival Leaders Pavilion', pos: [4.5, 4.6, 0.8], target: [10.0, 1.4, -4.5] },
-  barbarians: { label: 'Barbarian Frontier', pos: [3.8, 5.2, -9.2], target: [0, 1.2, -15.6] },
+  forum: { label: 'Civic Quarter & Forum', pos: [9.7, 8.4, -3.4], target: [0, 1.5, -16.2] },
+  vetting: { label: 'Trial of Spirit · Examinator', pos: [0.9, 2.95, 3.55], target: [-0.85, 1.4, 0.5] },
   offices: { label: 'Doctrinal Offices', pos: [0, 7.2, 13.5], target: [0, 0.4, 2.6] },
 };
+
+/** Examinator-III stands at the Gate of Initiation in the main plaza. */
+const VETTING_AGENT_POS: [number, number] = [-2.75, 0.95];
+const VETTING_AGENT_INTERACT_RADIUS = 4.4;
+
+/**
+ * Three walkable civic posts stand on the citizen promenade.  Their labels are
+ * intentionally static ("Civic Post I/II/III"); the current role's duty text
+ * and the actual button live in the role panel and each post's dossier.
+ */
+const CIVIC_POSTS: Array<{
+  x: number;
+  z: number;
+  color: number;
+  colorHex: string;
+  roman: string;
+}> = [
+  { x: -1.9, z: 7.1, color: 0x3ee8d2, colorHex: '#3EE8D2', roman: 'I' },
+  { x: 0, z: 7.9, color: 0xe0b04e, colorHex: '#E0B04E', roman: 'II' },
+  { x: 1.9, z: 7.1, color: 0xc792e8, colorHex: '#C792E8', roman: 'III' },
+];
 
 type OfficeGlyph = 'octahedron' | 'icosahedron' | 'sphere' | 'cone' | 'cube';
 
@@ -289,7 +324,6 @@ interface SceneRuntimeState {
   dynamic: DynamicSceneState | null;
   builtKey: string;
   arenaDuelSim: ArenaDuelSimulator;
-  frontierSim: BarbarianFrontierSimulator;
   sovereignDefeatTimer: number;
 }
 
@@ -374,12 +408,6 @@ function resolveDossierCharacterStageProps(
       armorColor: 0x8b68f0,
     };
   }
-  if (entityId === 'entity_barbarians') {
-    return {
-      characterId: 'world3d-dossier-barbarians',
-      archetype: 'barbarian_warlord',
-    };
-  }
   return null;
 }
 
@@ -387,23 +415,32 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   campaign,
   onNavigateTheater,
   onLaunchGladiatorGames,
-  onLaunchFrontierBattle,
+  onPerformCivicDuty,
+  onAnswerVetting,
+  onLaunchVettingDuel,
   onOpenOfficePractica,
   onHouseholdAction,
 }) => {
+  const initialLandmark: WorldLandmarkId = campaign.vetting.completed ? 'overview' : 'vetting';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
-  const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>('overview');
+  const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>(initialLandmark);
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
   const [galleryFilter, setGalleryFilter] = useState<'all' | ArtworkCategoryId>('all');
   const [lightboxPlate, setLightboxPlate] = useState<ArtworkPlate | null>(null);
   const [atlasExpanded, setAtlasExpanded] = useState(false);
   const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
+  const [civicFocus, setCivicFocus] = useState<{ dutyId: string; nonce: number } | null>(null);
+  const [nearExaminator, setNearExaminator] = useState(false);
+  const nearExaminatorRef = useRef(false);
 
   const companionDef =
     AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
   const officeDef = getOfficeDef(campaign.currentOfficeId);
   const heroPortrait = getCharacterPortrait('player', { gender: campaign.profile.gender });
+  const civicRole = currentCivicRole(campaign);
+  const civicProgress = civicRoleProgress(campaign);
+  const civicDuties = civicRoleDuties(campaign);
 
   const structuralSceneKey = useMemo(
     () => computeStructuralSceneKey(campaign, officeDef.title),
@@ -413,6 +450,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   // Build rich WorldEntityMetadata directory dynamically from live CampaignState
   const worldEntities = useMemo<WorldEntityMetadata[]>(() => {
     const list: WorldEntityMetadata[] = [];
+    const vettingInquiries = resolveVettingInquiries(campaign);
+    const vettingPassedCount = vettingInquiries.filter((inquiry) =>
+      campaign.vetting.passedInquiryIds.includes(inquiry.id),
+    ).length;
+    const pendingVettingInquiry = vettingInquiries.find(
+      (inquiry) => !campaign.vetting.passedInquiryIds.includes(inquiry.id),
+    );
 
     // 1) Sovereign Player Avatar
     list.push({
@@ -420,7 +464,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       name: campaign.profile.name,
       subtitle: `${officeDef.title} · House ${campaign.dynasty.houseName}`,
       category: 'Sovereign',
-      description: `Move freely across the 3D Imperium using WASD / Arrow Keys or double-clicking the terrain. Click the Amphitheatrum for a real-time arena show, the Barbarian Frontier for turn-based 3D AP combat, or any citizen or landmark to inspect.`,
+      description: `Walk the city freely with WASD / Arrow Keys or double-click the ground. Your office decides your civic role — ${civicRole.name} — and each role has its own three duties at the civic posts. Cross the north bridge to the Civic Quarter, visit the Amphitheatrum, or inspect any neighbour, Doctrinal Office pavilion or landmark.`,
       imagePath: heroPortrait,
       statsLine: `Dom ${campaign.dominance}% · ${campaign.dinarii} DA · Ethics ${campaign.ethicalScore}`,
       position: [0, 0.02, 1.8],
@@ -428,14 +472,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
-    // 2) Imperial Palace & Planetary Hologram
+    // 1b) Examinator-III — the visible Vetting Agent who speaks in the world
+    list.push({
+      id: 'entity_examinator',
+      name: campaign.vetting.vettingAgentName || 'Examinator-III',
+      subtitle: campaign.vetting.completed
+        ? 'Vetting Agent · Trial of Spirit sealed'
+        : `Vetting Agent · Trial of Spirit ${vettingPassedCount}/${vettingInquiries.length}`,
+      category: 'Vetting Agent',
+      description: campaign.vetting.completed
+        ? 'His mask keeps its counsel. The four inquiries are sealed; the Gate of Initiation remembers your answers.'
+        : pendingVettingInquiry
+          ? `He stands at the Gate of Initiation in the plaza and listens in real time. Next inquiry: ${pendingVettingInquiry.pillar} — ${pendingVettingInquiry.question}`
+          : 'All four inquiries are recorded. Only the Regula Octava duel remains before your citizenship is sealed.',
+      imagePath: getCharacterPortrait('examinator'),
+      statsLine: `Trial of Spirit ${vettingPassedCount}/${vettingInquiries.length} inquiries · ${campaign.vetting.duelWon ? 'Regula Octava won' : 'duel pending'}`,
+      position: [VETTING_AGENT_POS[0], 0, VETTING_AGENT_POS[1]],
+    });
+
+    // 1c) Veteran Citizen — the Blender-crafted neighbour from the hero portrait
+    list.push({
+      id: 'entity_veteran_citizen',
+      name: 'Veteran Citizen',
+      subtitle: 'Civic Quarter · Neighbour',
+      category: 'Houses & Citizens',
+      description: 'A weathered veteran of the old campaigns, watching the Quarter from the edge of the forum. The 3D figure is modelled from the citizen-hero plate; his coat has seen more winters than most offices.',
+      imagePath: ASSET_PATHS.heroPortrait,
+      statsLine: 'Civic Quarter neighbour · 3D portrait from the 2D plate',
+      position: [4.05, 0, 5.72],
+    });
+
+    // 2) Imperial Palace & Civic Hologram
     list.push({
       id: 'entity_palace_holo',
-      name: 'Palatium Imperatoris & Planetary Hologram',
+      name: 'Palatium Imperatoris & Civic Hologram',
       subtitle: 'Imperator Aurelian Prime · §0.1 Sovereign Throne',
       category: 'Palace & Holograms',
       description:
-        'The obsidian-and-brass Throne Citadel projecting a live 3D cyan planetary hologram of global dominance, Sanctuarium power, and Lex Atlantis edicts.',
+        'The obsidian-and-brass Throne Citadel projects a live cyan civic telemetry hologram: the city’s wards, its water rota and the sealed laws of Lex Atlantis.',
       imagePath: ASSET_PATHS.palaceHolograms,
       statsLine: `Imperator Seat · Cycle ${campaign.cycle} · ${campaign.enactedLawIds.length} Laws Sealed`,
       position: [0, 1.1, -5.5],
@@ -452,8 +526,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       imagePath: getCharacterPortrait('markus'),
       statsLine: `Schemes Executed: ${campaign.stats.schemesExecuted} · Scandals: ${campaign.stats.scandalsUncovered}`,
       position: [2.2, 0, -2.0],
-      actionLabel: 'Open Global War Table',
-      actionTarget: { kind: 'theater', theater: 'wartable' },
+      actionLabel: 'Open Civic Dossier',
+      actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
     // 3) Imperial Councils & Autonomous AI Citizens
@@ -625,30 +699,42 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       });
     });
 
-    // 7) Barbarian Frontier & Hostile Warlords
-    const hostileNation =
-      campaign.nations.find((n) => n.stance === 'hostile') ??
-      campaign.nations.find((n) => n.stance !== 'subjugated') ??
-      campaign.nations[0];
-
-    list.push({
-      id: 'entity_barbarians',
-      name: 'Limes Barbarorum: Frontier Warlord Brennus-V',
-      subtitle: `Outer Raider Host · Threatening ${hostileNation.name}`,
-      category: 'Barbarian Frontier',
-      description:
-        'Beyond the fortified northern bridge, wolf-pelted barbarian warlords and rogue diesel-cyber siege raiders rally before burning braziers, rejecting Lex Atlantis.',
-      imagePath: ASSET_PATHS.barbariansFrontier,
-      statsLine: `Target Bastion: ${hostileNation.name} (Grip ${hostileNation.regulatoryGrip}%)`,
-      position: [0, 0, -15.6],
-      actionLabel: `Crush Frontier Raiders (${hostileNation.capital.split(',')[0]})`,
-      actionTarget: { kind: 'frontier_battle', nationId: hostileNation.id },
-    });
+    // 7) Three Civic Posts — the current role's authored field duties
+    const rankGlyph = ['I', 'II', 'III', 'IV', 'V'][civicProgress.rank - 1] ?? 'I';
+    if (campaign.vetting.completed) {
+      civicDuties.forEach((entry) => {
+        const post = CIVIC_POSTS[entry.index];
+        const stateLabel = entry.completedThisCycle
+          ? 'Sealed this cycle'
+          : entry.locked
+            ? entry.reason || `Requires civic rank ${entry.duty.minRank}`
+            : 'Ready for duty';
+        list.push({
+          id: `entity_civic_post_${entry.index}`,
+          name: entry.duty.title,
+          subtitle: `${civicRole.name} · ${entry.duty.verb} · Civic Post ${post.roman}`,
+          category: 'Civic Duty',
+          description: `${entry.duty.description} ${entry.duty.scene}`,
+          imagePath: ASSET_PATHS.citizensHouses,
+          statsLine: `Civic trust ${civicProgress.trust}/100 · Rank ${rankGlyph} · ${stateLabel}`,
+          position: [post.x, 0, post.z],
+          actionLabel: entry.completedThisCycle
+            ? 'Duty sealed this cycle'
+            : entry.locked
+              ? `Locked — rank ${entry.duty.minRank} required`
+              : `Open Duty: ${entry.duty.verb}`,
+          actionTarget: { kind: 'civic_duty', dutyId: entry.duty.id },
+          actionDisabled: entry.completedThisCycle || entry.locked,
+        });
+      });
+    }
 
     return list;
-  }, [campaign, companionDef.codeName, heroPortrait, officeDef.title]);
+  }, [campaign, companionDef.codeName, heroPortrait, officeDef.title, civicRole, civicProgress, civicDuties]);
 
-  const [selectedEntityId, setSelectedEntityId] = useState<string>('entity_palace_holo');
+  const [selectedEntityId, setSelectedEntityId] = useState<string>(
+    campaign.vetting.completed ? 'entity_palace_holo' : 'entity_examinator',
+  );
   const selectedEntity =
     worldEntities.find((e) => e.id === selectedEntityId) ?? worldEntities[0];
 
@@ -683,7 +769,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const runtimeRef = useRef<SceneRuntimeState | null>(null);
   const rebuildDynamicRef = useRef<((camp: CampaignState, officeTitle: string) => void) | null>(null);
 
-  // Mount WebGLRenderer, Scene, Static Architecture, Arena/Frontier Actors & Animation Loop ONCE
+  // Mount WebGLRenderer, Scene, static city, civic quarter GLB, arena actors & animation loop ONCE
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -710,7 +796,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     renderer.setPixelRatio(isSoftwareGl ? 0.75 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.toneMapping = isSoftwareGl ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.18;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -723,7 +809,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090b12);
     if (!isSoftwareGl) {
-      scene.fog = new THREE.FogExp2(0x090b12, 0.022);
+      scene.fog = new THREE.FogExp2(0x090b12, 0.012);
     }
 
     let pmrem: THREE.PMREMGenerator | null = null;
@@ -738,15 +824,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     }
 
     const camera = new THREE.PerspectiveCamera(44, width / height, 0.2, 120);
-    camera.position.set(...LANDMARK_CAMERAS.overview.pos);
+    camera.position.set(...LANDMARK_CAMERAS[initialLandmark].pos);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(...LANDMARK_CAMERAS.overview.target);
+    controls.target.set(...LANDMARK_CAMERAS[initialLandmark].target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 3.2;
-    controls.maxDistance = 36;
+    controls.maxDistance = 58;
     controls.maxPolarAngle = Math.PI * 0.475;
     controls.update();
     controlsRef.current = controls;
@@ -758,7 +844,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     sunLight.position.set(14, 22, 14);
     if (!isSoftwareGl) {
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.mapSize.set(2048, 2048);
       sunLight.shadow.camera.near = 2;
       sunLight.shadow.camera.far = 65;
       sunLight.shadow.camera.left = -22;
@@ -777,9 +863,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       arenaFireLight.position.set(10.2, 2.6, 6.2);
       scene.add(arenaFireLight);
 
-      const frontierFireLight = new THREE.PointLight(0xe84828, 2.2, 14, 1.6);
-      frontierFireLight.position.set(0, 2.2, -15.6);
-      scene.add(frontierFireLight);
+      const civicForumGlow = new THREE.PointLight(0x3ee8d2, 2.6, 20, 1.5);
+      civicForumGlow.position.set(0, 5.0, -16.2);
+      scene.add(civicForumGlow);
+      const civicBridgeWarmth = new THREE.PointLight(0xffb45e, 2.2, 15, 1.6);
+      civicBridgeWarmth.position.set(0, 2.6, -12.4);
+      scene.add(civicBridgeWarmth);
     }
 
     // Static Architectural Materials (lightweight Lambert on large static surfaces under software WebGL)
@@ -828,6 +917,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const staticPickables: THREE.Object3D[] = [];
     const staticRigs: ArticulatedActorRig[] = [];
     const actorRigById = new Map<string, ArticulatedActorRig>();
+    const worldDust = addDustMotes(scene, {
+      count: isSoftwareGl ? 90 : 300,
+      color: 0xffd3a0,
+      spread: 44,
+      height: 14,
+      size: 0.055,
+      opacity: isSoftwareGl ? 0.24 : 0.34,
+    });
 
     const attachPickableTo = (list: THREE.Object3D[], obj: THREE.Object3D, entityId: string) => {
       obj.userData.entityId = entityId;
@@ -851,6 +948,27 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       staticSpriteMats.push(material);
     };
 
+    // Crisp ink-woodcut contour lines instead of a softening screen wash.
+    // Hardware GPUs get sharp black silhouette + crease edges; software
+    // WebGL skips them so the SwiftShader path keeps its frame budget.
+    const inkOutlineMaterial = new THREE.LineBasicMaterial({
+      color: 0x05060b,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+    });
+    const addInkOutline = (root: THREE.Object3D, angle = 26) => {
+      if (isSoftwareGl) return;
+      root.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        const edges = new THREE.EdgesGeometry(mesh.geometry, angle);
+        const line = new THREE.LineSegments(edges, inkOutlineMaterial);
+        line.renderOrder = 2;
+        mesh.add(line);
+      });
+    };
+
     // ==================== 1. OCEAN & ISLAND LANDSCAPE ====================
     const ocean = new THREE.Mesh(
       new THREE.CylinderGeometry(34, 34, 0.3, isSoftwareGl ? 20 : 48),
@@ -865,13 +983,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     mainIsland.name = 'walkable_ground';
     scene.add(mainIsland);
 
-    const frontierLand = new THREE.Mesh(
+    const civicIsland = new THREE.Mesh(
       new THREE.CylinderGeometry(7.2, 8.4, 0.7, 9),
       createSurfaceMat(0x241d1c, 0.92, 0.05),
     );
-    frontierLand.position.set(0, -0.35, -16.2);
-    frontierLand.name = 'walkable_ground';
-    scene.add(frontierLand);
+    civicIsland.position.set(0, -0.35, -16.2);
+    civicIsland.name = 'walkable_ground';
+    scene.add(civicIsland);
 
     const stoneBridge = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 6.2), marbleMat);
     stoneBridge.position.set(0, -0.1, -11.2);
@@ -988,8 +1106,139 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       palaceGroup.add(holoPillar);
     });
 
+    // Gothic ink-cathedral silhouette behind the throne hall: lancet-lit spires
+    // that echo the 2D artwork's crow-stepped basilica and eclipsed sky.
+    [
+      { ox: -2.92, oz: -2.85, h: 3.85, spire: 2.7, r: 0.43 },
+      { ox: 2.92, oz: -2.85, h: 3.85, spire: 2.7, r: 0.43 },
+      { ox: -1.72, oz: -3.18, h: 2.92, spire: 2.1, r: 0.34 },
+      { ox: 1.72, oz: -3.18, h: 2.92, spire: 2.1, r: 0.34 },
+    ].forEach((spire, idx) => {
+      const wing = new THREE.Mesh(
+        new THREE.BoxGeometry(spire.r * 2.2, spire.h, spire.r * 2.2),
+        basaltMat,
+      );
+      wing.position.set(spire.ox, 1.1 + spire.h / 2, spire.oz);
+      palaceGroup.add(wing);
+      const pinnacle = new THREE.Mesh(
+        new THREE.ConeGeometry(spire.r * 1.42, spire.spire, 4),
+        roofTileMat,
+      );
+      pinnacle.rotation.y = Math.PI / 4;
+      pinnacle.position.set(spire.ox, 1.1 + spire.h + spire.spire / 2, spire.oz);
+      palaceGroup.add(pinnacle);
+      const finial = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.016, 0.035, 0.42, 6),
+        brassMat,
+      );
+      finial.position.set(spire.ox, 1.1 + spire.h + spire.spire + 0.2, spire.oz);
+      palaceGroup.add(finial);
+      const lancet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, spire.h * 0.58, 0.035),
+        idx % 2 === 0 ? holoCyanMat : windowGlowMat,
+      );
+      lancet.position.set(spire.ox, 1.1 + spire.h * 0.56, spire.oz + spire.r * 1.12);
+      palaceGroup.add(lancet);
+    });
+
+    addInkOutline(palaceGroup);
     attachPickableTo(staticPickables, palaceGroup, 'entity_palace_holo');
     scene.add(palaceGroup);
+
+    // Distant gothic skyline — ink-black cathedral silhouettes with candle-lit
+    // lancets. They sit beyond the walkable bounds and give the bay its depth.
+    const skylineMat = createSurfaceMat(0x10121d, 0.95, 0.08);
+    const skylineBannerMat = createSurfaceMat(0x641c24, 0.88, 0.05);
+    [
+      { x: -24, z: -11, w: 4.3, d: 4.1, h: 10.5, spire: 5.8, accent: windowGlowMat },
+      { x: 24, z: -14, w: 4.8, d: 4.2, h: 13.5, spire: 6.8, accent: holoCyanMat },
+      { x: -25, z: 8, w: 3.8, d: 3.9, h: 9.2, spire: 5.2, accent: holoCyanMat },
+      { x: 24, z: 9, w: 4.2, d: 4.0, h: 11.2, spire: 6.0, accent: windowGlowMat },
+      { x: -11, z: -31, w: 4.0, d: 3.8, h: 9.5, spire: 5.4, accent: windowGlowMat },
+      { x: 12, z: -32, w: 4.8, d: 4.4, h: 12.0, spire: 6.4, accent: holoCyanMat },
+      { x: -19, z: -22, w: 3.5, d: 3.5, h: 7.4, spire: 4.4, accent: windowGlowMat },
+      { x: 19, z: -24, w: 3.9, d: 3.7, h: 8.6, spire: 4.9, accent: windowGlowMat },
+    ].forEach((tower, idx) => {
+      const group = new THREE.Group();
+      group.position.set(tower.x, -0.45, tower.z);
+      group.rotation.y = Math.atan2(-tower.x, -tower.z);
+      const shell = new THREE.Mesh(
+        new THREE.BoxGeometry(tower.w, tower.h, tower.d),
+        skylineMat,
+      );
+      shell.position.y = tower.h / 2;
+      group.add(shell);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(tower.w, tower.d) * 0.61, tower.spire, 4),
+        roofTileMat,
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = tower.h + tower.spire / 2;
+      group.add(roof);
+      const needle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.06, tower.spire * 0.55, 6),
+        brassMat,
+      );
+      needle.position.y = tower.h + tower.spire + tower.spire * 0.22;
+      group.add(needle);
+      for (let row = 0; row < 3; row += 1) {
+        for (let col = -1; col <= 1; col += 2) {
+          const lancet = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.64, 0.045),
+            row === 1 && col === 1 && idx % 3 === 0 ? holoCyanMat : tower.accent,
+          );
+          lancet.position.set(
+            col * tower.w * 0.22,
+            tower.h * 0.3 + row * tower.h * 0.22,
+            tower.d / 2 + 0.03,
+          );
+          group.add(lancet);
+        }
+      }
+      const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(0.47, Math.min(2.1, tower.h * 0.3), 0.04),
+        skylineBannerMat,
+      );
+      banner.position.set(0, tower.h * 0.67, tower.d / 2 + 0.06);
+      group.add(banner);
+      addInkOutline(group);
+      scene.add(group);
+    });
+
+    // The blood-red annular eclipse from the plate archive, hanging low over
+    // the bay. Geometry is unlit and ignores the fog so the wound stays vivid.
+    const eclipse = new THREE.Group();
+    eclipse.position.set(0, 8, -44);
+    const eclipseDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(3.1, 48),
+      new THREE.MeshBasicMaterial({ color: 0x04050a, fog: false, side: THREE.DoubleSide }),
+    );
+    const eclipseRim = new THREE.Mesh(
+      new THREE.RingGeometry(3.1, 3.42, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xff5c3c,
+        fog: false,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    eclipseRim.position.z = 0.02;
+    const eclipseHalo = new THREE.Mesh(
+      new THREE.RingGeometry(3.42, 4.9, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xc3372c,
+        fog: false,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    eclipseHalo.position.z = 0.03;
+    eclipse.add(eclipseDisc, eclipseRim, eclipseHalo);
+    scene.add(eclipse);
 
     // ==================== 3. CURIA CONSILIORUM (COUNCILS) ====================
     const councilCenter = new THREE.Group();
@@ -1021,6 +1270,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     bftCore.position.y = 1.65;
     addStaticLabel(councilCenter, 'Curia Consiliorum', '#3EE8D2', 3.1, '4 Councils & BFT Holo');
     councilCenter.add(bftCore);
+    addInkOutline(councilCenter);
     scene.add(councilCenter);
 
     // ==================== 4. DOMUS PATRICIORUM ARCHITECTURE ====================
@@ -1056,6 +1306,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       win.position.y = hc.h * 0.58;
       house.add(win);
 
+      addInkOutline(house);
       attachPickableTo(staticPickables, house, 'entity_domus_villa');
       scene.add(house);
     });
@@ -1066,6 +1317,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     );
     fountain.position.set(-8.2, 0.18, 7.6);
     scene.add(fountain);
+
+    const arenaCrowdBobbers: Array<{ mesh: THREE.Object3D; phase: number }> = [];
 
     // ==================== 5. AMPHITHEATRUM ATLANTIDIS (ARTICULATED DUEL + VFX) ====================
     const arenaGroup = new THREE.Group();
@@ -1105,6 +1358,82 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     sandFloor.position.y = 0.08;
     arenaGroup.add(sandFloor);
 
+    // Ink-woodcut blood rites: dark blood pools, crimson pennants, a bobbing
+    // mob of silhouettes and a hostile spectator hologram over the sand.
+    const bloodMat = new THREE.MeshBasicMaterial({
+      color: 0x65101b,
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+    });
+    [
+      [-1.35, 1.25, 1.05],
+      [1.2, -0.78, 0.86],
+      [0.45, 1.65, 0.62],
+      [-0.55, -1.58, 0.76],
+    ].forEach(([bx, bz, br], idx) => {
+      const bloodPool = new THREE.Mesh(new THREE.CircleGeometry(br, isSoftwareGl ? 10 : 20), bloodMat);
+      bloodPool.rotation.x = -Math.PI / 2;
+      bloodPool.rotation.z = idx * 0.72;
+      bloodPool.position.set(bx, 0.173, bz);
+      arenaGroup.add(bloodPool);
+    });
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2 + 0.2;
+      const pennant = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, isSoftwareGl ? 0.9 : 1.22, 0.045),
+        skylineBannerMat,
+      );
+      pennant.position.set(Math.cos(angle) * 4.87, 1.55, Math.sin(angle) * 4.87);
+      pennant.rotation.y = Math.PI / 2 - angle;
+      arenaGroup.add(pennant);
+    }
+    for (let i = 0; i < (isSoftwareGl ? 12 : 22); i += 1) {
+      const angle = (i / (isSoftwareGl ? 12 : 22)) * Math.PI * 2;
+      const spectator = new THREE.Group();
+      const torso = new THREE.Mesh(
+        new THREE.ConeGeometry(0.2, 0.58, 5),
+        i % 4 === 0 ? marbleMat : basaltMat,
+      );
+      torso.position.y = 2.6;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.125, 6, 5),
+        i % 5 === 0 ? windowGlowMat : basaltMat,
+      );
+      head.position.y = 3.02;
+      spectator.add(torso, head);
+      spectator.position.set(Math.cos(angle) * 5.27, 0, Math.sin(angle) * 5.27);
+      spectator.rotation.y = Math.PI - angle;
+      arenaGroup.add(spectator);
+      arenaCrowdBobbers.push({ mesh: spectator, phase: i * 0.83 });
+    }
+    [
+      { ox: -3.55, oz: -2.65, h: 2.2, spire: 2.35 },
+      { ox: 3.55, oz: -2.65, h: 2.2, spire: 2.35 },
+      { ox: 0, oz: -3.75, h: 1.65, spire: 1.9 },
+    ].forEach((spire) => {
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, spire.h, 0.42),
+        basaltMat,
+      );
+      tower.position.set(spire.ox, 2.2 + spire.h / 2, spire.oz);
+      arenaGroup.add(tower);
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(0.36, spire.spire, 4),
+        roofTileMat,
+      );
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(spire.ox, 2.2 + spire.h + spire.spire / 2, spire.oz);
+      arenaGroup.add(cap);
+    });
+    addStaticLabel(
+      arenaGroup,
+      'PANEM ET CIRCENSES',
+      '#F08E8E',
+      5.25,
+      'MORS VEL GLORIA · THE MOB IS WATCHING',
+    );
+
     const combatPivot = new THREE.Group();
     combatPivot.position.y = ARENA_CENTER_WORLD[1];
 
@@ -1137,6 +1466,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     combatPivot.add(murmilloRig.root, retiariusRig.root, arenaLionRig.root);
     arenaGroup.add(combatPivot);
+    addInkOutline(arenaGroup);
     attachPickableTo(staticPickables, arenaGroup, 'entity_gladiator_arena');
     scene.add(arenaGroup);
 
@@ -1209,6 +1539,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       });
 
       addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);
+      addInkOutline(officeGroup);
       attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);
       scene.add(officeGroup);
     });
@@ -1218,61 +1549,89 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     rivalPavilion.position.set(9.7, 0.12, -4.4);
     scene.add(rivalPavilion);
 
-    // ==================== 7. LIMES BARBARORUM (ARTICULATED WARLORD & RAIDERS) ====================
-    const barbarianGroup = new THREE.Group();
-    barbarianGroup.position.set(0, 0, -15.6);
-
-    [-3.2, -1.6, 1.6, 3.2].forEach((bx) => {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.45, 5), roofTileMat);
-      spike.position.set(bx, 0.7, 1.6);
-      spike.rotation.x = 0.28;
-      barbarianGroup.add(spike);
-    });
-
-    [-2.2, 2.2].forEach((fx) => {
-      const flame = new THREE.Mesh(
-        new THREE.ConeGeometry(0.32, 0.75, 7),
-        isSoftwareGl
-          ? new THREE.MeshBasicMaterial({ color: 0xff6e2e })
-          : new THREE.MeshStandardMaterial({
-              color: 0xff6e2e,
-              emissive: 0xe83b14,
-              emissiveIntensity: 2.0,
-            }),
+    // ==================== 7. THREE CIVIC POSTS (ROLE DUTIES) ====================
+    const civicPostAnimations: Array<{ ring: THREE.Mesh; crystal: THREE.Mesh; phase: number }> = [];
+    CIVIC_POSTS.forEach((post, idx) => {
+      const postGroup = new THREE.Group();
+      postGroup.position.set(post.x, 0, post.z);
+      const dais = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.44, 0.56, 0.14, isSoftwareGl ? 8 : 18),
+        marbleMat,
       );
-      flame.position.set(fx, 0.45, 0.5);
-      barbarianGroup.add(flame);
+      dais.position.y = 0.07;
+      postGroup.add(dais);
+      const pedestal = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.88, 0.34),
+        basaltMat,
+      );
+      pedestal.position.y = 0.58;
+      pedestal.castShadow = castShadow;
+      postGroup.add(pedestal);
+      const postRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.025, isSoftwareGl ? 4 : 6, isSoftwareGl ? 12 : 24),
+        new THREE.MeshBasicMaterial({
+          color: post.color,
+          transparent: true,
+          opacity: 0.86,
+          depthWrite: false,
+        }),
+      );
+      postRing.rotation.x = Math.PI / 2;
+      postRing.position.y = 1.16;
+      postGroup.add(postRing);
+      const postCrystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.21, 0),
+        new THREE.MeshBasicMaterial({ color: post.color }),
+      );
+      postCrystal.position.y = 1.57;
+      postGroup.add(postCrystal);
+      addStaticLabel(postGroup, `Civic Post ${post.roman}`, post.colorHex, 2.12, 'Role Duty');
+      addInkOutline(postGroup);
+      attachPickableTo(staticPickables, postGroup, `entity_civic_post_${idx}`);
+      scene.add(postGroup);
+      civicPostAnimations.push({ ring: postRing, crystal: postCrystal, phase: idx * 1.15 });
     });
 
-    const warlordRig = buildArticulatedHumanoid({
-      archetype: 'barbarian_warlord',
-      castShadow,
-      receiveShadow,
-    });
-    const warlordCtrl = createActorAnimController(warlordRig, { phaseOffset: 0.35 });
-    addStaticLabel(warlordRig.root, 'Warlord Brennus-V', '#F08E8E', 2.05, 'Barbarian Horde');
-    staticRigs.push(warlordRig);
-    actorRigById.set('warlord', warlordRig);
-    barbarianGroup.add(warlordRig.root);
-
-    const raiderRigs: ArticulatedActorRig[] = [];
-    const raiderCtrls: ActorAnimController[] = [];
-    for (let rIdx = 0; rIdx < 4; rIdx++) {
-      const rRig = buildArticulatedHumanoid({
-        archetype: 'barbarian_raider',
-        castShadow,
-        receiveShadow,
-      });
-      const rCtrl = createActorAnimController(rRig, { phaseOffset: 0.5 + rIdx * 0.42 });
-      staticRigs.push(rRig);
-      actorRigById.set(`raider_${rIdx}`, rRig);
-      raiderRigs.push(rRig);
-      raiderCtrls.push(rCtrl);
-      barbarianGroup.add(rRig.root);
-    }
-
-    attachPickableTo(staticPickables, barbarianGroup, 'entity_barbarians');
-    scene.add(barbarianGroup);
+    // ==================== 7b. CIVIC QUARTER (BLENDER GLB) ====================
+    // The former northern war frontier is now the walkable Civic Quarter: the
+    // Blender-authored GLB adds the forum hall, insulae, gate, lanterns and the
+    // aquila above the north bridge. Decorative only; the three posts above
+    // remain the role-duty interaction points.
+    let civicQuarterDisposed = false;
+    let examinatorModel: THREE.Object3D | null = null;
+    let markusModelLoaded = false;
+    const quarterLoader = new GLTFLoader();
+    quarterLoader.load(
+      '/models/civic_quarter.glb',
+      (gltf) => {
+        if (civicQuarterDisposed) return;
+        const quarter = gltf.scene;
+        quarter.name = 'civic_quarter_glb';
+        quarter.position.set(0, 0.0, -16.2);
+        quarter.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const standard = mat as THREE.MeshStandardMaterial;
+              if (standard && 'envMapIntensity' in standard) {
+                standard.envMapIntensity = 0.85;
+              }
+            }
+          }
+        });
+        addInkOutline(quarter);
+        scene.add(quarter);
+        renderOnceRef.current?.();
+      },
+      undefined,
+      () => {
+        // The procedural city remains fully usable if the optional GLB is absent.
+        console.warn('Civic Quarter GLB could not be loaded; procedural landmarks remain.');
+      },
+    );
 
     // ==================== 8. COMBAT VFX MANAGER & DYNAMIC ACTORS LAYER ====================
     const vfxManager = new CombatVfxManager(scene, { maxActive: 64 });
@@ -1281,7 +1640,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     scene.add(dynamicRoot);
 
     const arenaDuelSim = new ArenaDuelSimulator();
-    const frontierSim = new BarbarianFrontierSimulator();
     const npcCrowd = new NpcCrowdController(7, 4);
 
     const runtime: SceneRuntimeState = {
@@ -1295,10 +1653,153 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       dynamic: null,
       builtKey: '',
       arenaDuelSim,
-      frontierSim,
       sovereignDefeatTimer: 0,
     };
     runtimeRef.current = runtime;
+
+    // ==================== 8b. EXAMINATOR-III (BLENDER CHARACTER GLB) ====================
+    const examinatorLoader = new GLTFLoader();
+    examinatorLoader.load(
+      '/models/examinator_iii.glb',
+      (gltf) => {
+        if (civicQuarterDisposed) return;
+        const examiner = gltf.scene;
+        examiner.name = 'examinator_iii_glb';
+        examiner.position.set(VETTING_AGENT_POS[0], 0.02, VETTING_AGENT_POS[1]);
+        examiner.rotation.y = Math.atan2(
+          0 - VETTING_AGENT_POS[0],
+          1.8 - VETTING_AGENT_POS[1],
+        );
+        examiner.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const standard = mat as THREE.MeshStandardMaterial;
+              if (standard && 'envMapIntensity' in standard) {
+                standard.envMapIntensity = 0.9;
+              }
+            }
+          }
+        });
+        addInkOutline(examiner);
+        const audienceHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(0.62, 0.024, isSoftwareGl ? 4 : 6, isSoftwareGl ? 16 : 40),
+          new THREE.MeshBasicMaterial({
+            color: 0x3ee8d2,
+            transparent: true,
+            opacity: 0.8,
+            depthWrite: false,
+          }),
+        );
+        audienceHalo.rotation.x = Math.PI / 2;
+        audienceHalo.position.y = 0.035;
+        examiner.add(audienceHalo);
+        addStaticLabel(
+          examiner,
+          campaignRef.current.vetting.vettingAgentName || 'Examinator-III',
+          '#3EE8D2',
+          2.62,
+          'Vetting Agent · Trial of Spirit',
+        );
+        attachPickableTo(staticPickables, examiner, 'entity_examinator');
+        if (runtimeRef.current) {
+          runtimeRef.current.pickableObjects = [
+            ...staticPickables,
+            ...(runtimeRef.current.dynamic?.pickables ?? []),
+          ];
+        }
+        scene.add(examiner);
+        examinatorModel = examiner;
+        renderOnceRef.current?.();
+      },
+      undefined,
+      () => {
+        console.warn('Examinator-III GLB could not be loaded; the trial bubble still works.');
+      },
+    );
+
+    const loadStaticCharacterGlb = (
+      url: string,
+      name: string,
+      pos: [number, number],
+      entityId: string,
+      labelTitle: string,
+      labelSub: string,
+      colorHex: string,
+      rotationY: number,
+      labelY: number,
+      onLoaded?: () => void,
+    ) => {
+      const loader = new GLTFLoader();
+      loader.load(
+        url,
+        (gltf) => {
+          if (civicQuarterDisposed) return;
+          const model = gltf.scene;
+          model.name = name;
+          model.position.set(pos[0], 0.02, pos[1]);
+          model.rotation.y = rotationY;
+          model.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mesh = child as THREE.Mesh;
+              mesh.castShadow = castShadow;
+              mesh.receiveShadow = receiveShadow;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mat of mats) {
+                const standard = mat as THREE.MeshStandardMaterial;
+                if (standard && 'envMapIntensity' in standard) standard.envMapIntensity = 0.9;
+              }
+            }
+          });
+          addInkOutline(model);
+          addStaticLabel(model, labelTitle, colorHex, labelY, labelSub);
+          attachPickableTo(staticPickables, model, entityId);
+          if (runtimeRef.current) {
+            runtimeRef.current.pickableObjects = [
+              ...staticPickables,
+              ...(runtimeRef.current.dynamic?.pickables ?? []),
+            ];
+          }
+          scene.add(model);
+          onLoaded?.();
+          renderOnceRef.current?.();
+        },
+        undefined,
+        () => console.warn(`${name} GLB could not be loaded; keeping the procedural cast.`),
+      );
+    };
+
+    // Swap in the Blender Markus once loaded; his articulated placeholder
+    // already holds the spot, so the city never goes empty if this is blocked.
+    loadStaticCharacterGlb(
+      '/models/markus_vellus.glb',
+      'markus_vellus_glb',
+      [2.2, -2.0],
+      'entity_markus',
+      'Chancellor Markus Vellus',
+      'Shadow Chancellor · Manus Velium',
+      '#C89B54',
+      -0.5,
+      2.46,
+      () => {
+        markusModelLoaded = true;
+        rebuildDynamicRef.current?.(campaignRef.current, officeTitleRef.current);
+      },
+    );
+    loadStaticCharacterGlb(
+      '/models/civic_citizen.glb',
+      'civic_citizen_glb',
+      [4.05, 5.72],
+      'entity_veteran_citizen',
+      'Veteran Citizen',
+      'Civic Quarter · Neighbour',
+      '#D4A44A',
+      -2.34,
+      2.22,
+    );
 
     // Pre-allocated scratch vector (zero per-frame allocations)
     const scratchFollowTarget = new THREE.Vector3();
@@ -1376,6 +1877,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         yOffset: number,
         sub?: string,
       ) => {
+        // The Trial of Spirit is framed as a close-up conversation; suppress
+        // the big name sprites at this stage so Examinator-III and his speech
+        // balloon stay legible. Full labels return when citizenship is sealed.
+        if (!camp.vetting.completed) return;
         const { sprite, texture, material } = createLabelSprite(title, colorHex, sub);
         sprite.position.set(0, yOffset, 0);
         parent.add(sprite);
@@ -1419,19 +1924,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         dynamicRoot.add(guardRig.root);
       });
 
-      // Markus Vellus
-      const markusRig = buildArticulatedHumanoid({
-        archetype: 'markus',
-        castShadow,
-        receiveShadow,
-      });
-      markusRig.root.position.set(2.2, 0, -2.0);
-      addDynLabel(markusRig.root, 'Markus Vellus', '#C89B54', 1.75, 'Shadow Chancellor');
-      const markusCtrl = createActorAnimController(markusRig, { phaseOffset: 1.1 });
-      rigs.push(markusRig);
-      allControllers.push(markusCtrl);
-      attachPickableTo(pickables, markusRig.root, 'entity_markus');
-      dynamicRoot.add(markusRig.root);
+      // Markus Vellus — use the Blender character once it has loaded; the
+      // articulated placeholder keeps the spot occupied until then.
+      if (!markusModelLoaded) {
+        const markusRig = buildArticulatedHumanoid({
+          archetype: 'markus',
+          castShadow,
+          receiveShadow,
+        });
+        markusRig.root.position.set(2.2, 0, -2.0);
+        addDynLabel(markusRig.root, 'Markus Vellus', '#C89B54', 1.75, 'Shadow Chancellor');
+        const markusCtrl = createActorAnimController(markusRig, { phaseOffset: 1.1 });
+        rigs.push(markusRig);
+        allControllers.push(markusCtrl);
+        attachPickableTo(pickables, markusRig.root, 'entity_markus');
+        dynamicRoot.add(markusRig.root);
+      }
 
       // Autonomous Citizens (up to 7)
       const citizenSlots: DynamicActorSlot[] = [];
@@ -1708,19 +2216,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       arenaLionRig.root.position.set(lion.x, lion.y, lion.z);
       arenaLionRig.root.rotation.y = lion.yaw;
       arenaLionCtrl.setState('idle');
-
-      const wl = frontierSim.warlord;
-      warlordRig.root.position.set(wl.x, wl.y, wl.z);
-      warlordRig.root.rotation.y = wl.yaw;
-      warlordCtrl.setState('idle');
-
-      frontierSim.raiders.forEach((rd, idx) => {
-        const rRig = raiderRigs[idx];
-        const rCtrl = raiderCtrls[idx];
-        rRig.root.position.set(rd.x, rd.y, rd.z);
-        rRig.root.rotation.y = rd.yaw;
-        rCtrl.setState('idle');
-      });
     };
 
     // ==================== RAYCASTING & DRAG-VS-CLICK GUARD (< 5px) ====================
@@ -1758,14 +2253,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         const entityId = hits[0].object.userData.entityId as string | undefined;
         if (entityId) {
           selectEntityCallbackRef.current(entityId);
+          return;
         }
+      }
+      // Single click on open ground walks there; double-click still works too.
+      const groundHits = raycaster.intersectObjects([mainIsland, civicIsland, stoneBridge], false);
+      if (groundHits.length > 0) {
+        const pt = groundHits[0].point;
+        heroPosRef.current.targetX = Math.max(SOVEREIGN_BOUNDS.minX, Math.min(SOVEREIGN_BOUNDS.maxX, pt.x));
+        heroPosRef.current.targetZ = Math.max(SOVEREIGN_BOUNDS.minZ, Math.min(SOVEREIGN_BOUNDS.maxZ, pt.z));
       }
     };
 
     const onCanvasDblClick = (ev: MouseEvent) => {
       getNormalizedPointer(ev);
       raycaster.setFromCamera(pointer, camera);
-      const groundHits = raycaster.intersectObjects([mainIsland, frontierLand, stoneBridge], false);
+      const groundHits = raycaster.intersectObjects([mainIsland, civicIsland, stoneBridge], false);
       if (groundHits.length > 0) {
         const pt = groundHits[0].point;
         heroPosRef.current.targetX = Math.max(SOVEREIGN_BOUNDS.minX, Math.min(SOVEREIGN_BOUNDS.maxX, pt.x));
@@ -1909,14 +2412,23 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           1 + Math.sin(simElapsed * 2.0 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1)
         );
       }
+      for (const post of civicPostAnimations) {
+        post.ring.rotation.z = simElapsed * 0.7 * holoRate;
+        post.ring.scale.setScalar(
+          1 + Math.sin(simElapsed * 2.1 + post.phase) * 0.06 * (reducedMotion ? 0.2 : 1),
+        );
+        post.crystal.rotation.y = simElapsed * 0.8 * holoRate + post.phase;
+        post.crystal.position.y =
+          1.57 + Math.sin(simElapsed * 1.8 + post.phase) * 0.07 * (reducedMotion ? 0.2 : 1);
+      }
 
-      // 2) Peaceful Arena & Barbarian Frontier idle poses (no real-time combat)
+      // 2) Peaceful amphitheatre idle poses (no real-time combat)
       murmilloCtrl.update(dt, simElapsed, reducedMotion);
       retiariusCtrl.update(dt, simElapsed, reducedMotion);
       arenaLionCtrl.update(dt, simElapsed, reducedMotion);
-      warlordCtrl.update(dt, simElapsed, reducedMotion);
-      for (let i = 0; i < raiderCtrls.length; i++) {
-        raiderCtrls[i].update(dt, simElapsed, reducedMotion);
+      for (const bobber of arenaCrowdBobbers) {
+        bobber.mesh.position.y =
+          Math.sin(simElapsed * 2.1 + bobber.phase) * 0.055 * holoRate;
       }
 
       // 3) Sovereign WASD / Double-click Locomotion + Dynamic NPC Crowd & Hound
@@ -1939,6 +2451,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
         dyn.sovereignGroup.position.set(step.x, step.y, step.z);
         dyn.sovereignRig.root.rotation.y = step.yaw;
+
+        // The Vetting Agent watches the sovereign in real time; proximity wakes
+        // the speech-bubble interrogation (the overlay reads nearExaminator).
+        const toExaminatorX = step.x - VETTING_AGENT_POS[0];
+        const toExaminatorZ = step.z - VETTING_AGENT_POS[1];
+        if (examinatorModel) {
+          examinatorModel.rotation.y = Math.atan2(toExaminatorX, toExaminatorZ);
+          examinatorModel.position.y =
+            0.02 + Math.sin(simElapsed * 1.4) * 0.022 * (reducedMotion ? 0.2 : 1);
+        }
+        const nextNearExaminator =
+          Math.hypot(toExaminatorX, toExaminatorZ) <= VETTING_AGENT_INTERACT_RADIUS;
+        if (nextNearExaminator !== nearExaminatorRef.current) {
+          nearExaminatorRef.current = nextNearExaminator;
+          setNearExaminator(nextNearExaminator);
+        }
 
         // AI Drone smooth orbit around Sovereign
         const droneAngle = simElapsed * 1.45 * (reducedMotion ? 0.25 : 1.0);
@@ -1986,6 +2514,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
       // 4) Update Pooled 3D VFX
       vfxManager.update(dt, reducedMotion);
+      worldDust.update(dt, simElapsed);
 
       controls.update();
       renderFrame();
@@ -2009,6 +2538,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     return () => {
       disposed = true;
+      civicQuarterDisposed = true;
       runtimeRef.current = null;
       rebuildDynamicRef.current = null;
       if (cooldownTimerId) window.clearTimeout(cooldownTimerId);
@@ -2035,6 +2565,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         rig.dispose();
       }
       vfxManager.dispose();
+      worldDust.dispose();
 
       const disposedGeos = new Set<THREE.BufferGeometry>();
       const disposedMats = new Set<THREE.Material>();
@@ -2101,7 +2632,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       houses: 'entity_domus_villa',
       gladiators: 'entity_gladiator_arena',
       rivals: `entity_rival_${campaign.rivalFactions[0]?.id ?? ''}`,
-      barbarians: 'entity_barbarians',
+      forum: civicDuties[0] ? `entity_civic_post_${civicDuties[0].index}` : 'entity_palace_holo',
+      vetting: 'entity_examinator',
       offices: heldPlayableOffice
         ? `entity_office_${heldPlayableOffice}`
         : 'entity_office_eugenicist',
@@ -2110,6 +2642,21 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     if (targetEnt && worldEntities.some((e) => e.id === targetEnt)) {
       setSelectedEntityId(targetEnt);
     }
+  };
+
+  /** Walk up to Examinator-III and frame him without leaving the city. */
+  const approachExaminator = () => {
+    heroPosRef.current.x = -1.75;
+    heroPosRef.current.z = 2.15;
+    heroPosRef.current.targetX = null;
+    heroPosRef.current.targetZ = null;
+    heroPosRef.current.yaw = Math.atan2(
+      VETTING_AGENT_POS[0] + 1.75,
+      VETTING_AGENT_POS[1] - 2.15,
+    );
+    nearExaminatorRef.current = true;
+    setNearExaminator(true);
+    jumpToLandmark('vetting');
   };
 
   const galleryCategory =
@@ -2126,16 +2673,18 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-bold text-[#F5DBA0]">
-              3D Atlantis Imperium Landscape & Living Citizens Explorer
+              {campaign.vetting.completed
+                ? '3D Atlantis · Civic Quarter & Living City'
+                : 'The Trial of Spirit · Examinator-III in the Living City'}
             </h2>
             <p className="text-xs text-[#A39887]">
-              Roam peacefully with{' '}
+              Walk your city with{' '}
               <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
                 WASD
               </kbd>{' '}
-              / Arrow keys, double-click ground to walk, or click any character, the Arena, the
-              Frontier, or a Doctrinal Office pavilion to inspect &amp; launch — the Amphitheatrum
-              show runs in real time, the Frontier in turn-based AP!
+              / Arrow keys or double-click the ground. Cross the north bridge to the Civic Quarter, take a
+              role duty at a civic post, meet a neighbour, or watch the Amphitheatrum show — there is no
+              world map and no war abroad.
             </p>
           </div>
           <button
@@ -2206,9 +2755,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         </div>
       </div>
 
-      {/* Main 3D Viewport (Left 8 Cols) + Illustrated Entity Dossier (Right 4 Cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-8 gothic-panel rounded-lg overflow-hidden relative min-h-[480px] flex flex-col">
+      {/* Full-width 3D viewport; the dossier and roster move below it so the city is the hero */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="gothic-panel rounded-lg overflow-hidden relative min-h-[560px] flex flex-col">
           {webglError ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
               <img
@@ -2219,47 +2768,49 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               <p className="text-xs text-[#C6BAA6]">{webglError}</p>
             </div>
           ) : (
-            <div ref={containerRef} className="w-full h-[500px] cursor-grab active:cursor-grabbing" />
+            <div
+              ref={containerRef}
+              className="w-full h-[80vh] min-h-[600px] max-h-[980px] cursor-grab active:cursor-grabbing"
+            />
           )}
 
-          {/* Guided combat prompt when the Arena or Barbarian Frontier is clicked */}
-          {selectedEntity &&
-            (selectedEntity.id === 'entity_gladiator_arena' ||
-              selectedEntity.id === 'entity_barbarians') && (
-              <div
-                data-testid="world3d-ap-combat-prompt"
-                className="absolute top-3 left-3 right-3 sm:right-auto sm:max-w-md z-10 rounded-md border border-[#D4A44A] bg-[#100E15]/94 p-3 shadow-xl flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
-                    {selectedEntity.id === 'entity_gladiator_arena'
-                      ? 'Amphitheatrum · Real-Time Show Ready'
-                      : 'Limes Barbarorum · 3D AP Siege Ready'}
-                  </div>
-                  <p className="text-[11px] text-[#C6BAA6] mt-0.5">
-                    {selectedEntity.id === 'entity_gladiator_arena'
-                      ? 'Watch the sand auto-resolve in real time — intervene, place live-book bets and read the fall. Step onto the sand?'
-                      : 'Launch a turn-based 3D AP siege encounter against the frontier raiders?'}
-                  </p>
+          {!campaign.vetting.completed && (
+            <div className="pointer-events-none absolute right-0 top-0 z-30 w-full sm:w-[min(42%,560px)]">
+              <VettingSpeechOverlay
+                campaign={campaign}
+                nearAgent={nearExaminator}
+                onAnswerVetting={onAnswerVetting}
+                onLaunchVettingDuel={onLaunchVettingDuel}
+                onFocusAgent={approachExaminator}
+              />
+            </div>
+          )}
+
+          {/* Guided prompt when the Amphitheatrum is selected */}
+          {selectedEntity?.id === 'entity_gladiator_arena' && (
+            <div
+              data-testid="world3d-ap-combat-prompt"
+              className="absolute top-3 left-3 right-3 sm:right-auto sm:max-w-md z-10 rounded-md border border-[#D4A44A] bg-[#100E15]/94 p-3 shadow-xl flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="font-display text-xs font-bold uppercase tracking-wider text-[#F5DBA0]">
+                  Amphitheatrum · Real-Time Show Ready
                 </div>
-                <button
-                  type="button"
-                  data-testid="world3d-launch-ap-combat"
-                  onClick={() => {
-                    if (selectedEntity.id === 'entity_gladiator_arena') {
-                      onLaunchGladiatorGames();
-                    } else if (selectedEntity.actionTarget?.kind === 'frontier_battle') {
-                      onLaunchFrontierBattle(selectedEntity.actionTarget.nationId, 'siege');
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider shrink-0"
-                >
-                  {selectedEntity.id === 'entity_gladiator_arena'
-                    ? 'Enter the Real-Time Show'
-                    : 'Enter 3D AP Combat'}
-                </button>
+                <p className="text-[11px] text-[#C6BAA6] mt-0.5">
+                  Watch the sand auto-resolve in real time — intervene, place live-book bets and read the fall.
+                  Step onto the sand?
+                </p>
               </div>
-            )}
+              <button
+                type="button"
+                data-testid="world3d-launch-ap-combat"
+                onClick={() => onLaunchGladiatorGames()}
+                className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider shrink-0"
+              >
+                Enter the Real-Time Show
+              </button>
+            </div>
+          )}
 
           {/* Peaceful Exploration & Guided Combat Bar */}
           <div className="px-3.5 py-2 bg-[#13141E]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2">
@@ -2271,7 +2822,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 Sovereign: {sovereignHudState.toUpperCase()}
               </span>
               <span className="text-[11px] text-[#A39887]">
-                Peaceful Imperium Inspection · Arena is a real-time show · Frontier uses turn-based AP
+                Civic exploration · Role duties at the three posts · Arena is a real-time show
               </span>
             </div>
 
@@ -2286,11 +2837,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               </button>
               <button
                 type="button"
-                data-testid="world3d-open-wartable"
-                onClick={() => onNavigateTheater('wartable')}
+                data-testid="world3d-open-polity"
+                onClick={() => onNavigateTheater('polity')}
                 className="px-2.5 py-1 rounded bg-[#102427] hover:bg-[#17363B] border border-[#3EE8D2]/70 text-[11px] font-display text-[#8CF5E7] transition-colors"
               >
-                War Table
+                Polity Ledger
               </button>
             </div>
           </div>
@@ -2304,7 +2855,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         </div>
 
         {/* Right 4 Columns: Illustrated Selected Entity Dossier + Quick Directory */}
-        <aside className="xl:col-span-4 flex flex-col gap-3.5">
+        <aside className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
           {selectedEntity && (() => {
             const dossierStageProps = resolveDossierCharacterStageProps(
               selectedEntity.id,
@@ -2372,6 +2923,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 {selectedEntity.actionTarget && (
                   <button
                     type="button"
+                    disabled={selectedEntity.actionDisabled}
                     onClick={() => {
                       const act = selectedEntity.actionTarget!;
                       if (act.kind === 'office_practice') {
@@ -2379,13 +2931,21 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                         else onNavigateTheater('polity');
                       } else if (act.kind === 'gladiator') {
                         onLaunchGladiatorGames();
-                      } else if (act.kind === 'frontier_battle') {
-                        onLaunchFrontierBattle(act.nationId, 'siege');
+                      } else if (act.kind === 'civic_duty') {
+                        setCivicFocus((prev) => ({
+                          dutyId: act.dutyId,
+                          nonce: (prev?.nonce ?? 0) + 1,
+                        }));
+                        window.setTimeout(() => {
+                          document
+                            .querySelector('[data-testid="civic-role-panel"]')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 0);
                       } else {
                         onNavigateTheater(act.theater);
                       }
                     }}
-                    className="w-full py-2 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider transition-colors"
+                    className="w-full py-2 rounded bg-[#D4A44A] hover:bg-[#E5B85C] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {selectedEntity.actionLabel}
                   </button>
@@ -2466,7 +3026,35 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         </aside>
       </div>
 
+      {campaign.vetting.completed && (
+        <CivicRolePanel
+          key={civicFocus?.nonce ?? 0}
+          campaign={campaign}
+          focusDutyId={civicFocus?.dutyId ?? null}
+          onPerformDuty={onPerformCivicDuty}
+        />
+      )}
+
       {/* Illustrated Atlas of Neo-Roma Atlantis — the complete Imperial Plate Archive */}
+      {!atlasExpanded && (
+        <button
+          type="button"
+          data-testid="artwork-atlas-open"
+          onClick={() => setAtlasExpanded(true)}
+          className="gothic-panel rounded-lg px-3.5 py-2 w-full flex items-center justify-between gap-3 border border-[#2F2A36] hover:border-[#D4A44A] transition-colors text-left"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span aria-hidden="true" className="text-[#D4A44A]">▦</span>
+            <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">
+              Imperial Plate Archive
+            </span>
+          </span>
+          <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] shrink-0">
+            {ARTWORK_PLATES.length} plates · open
+          </span>
+        </button>
+      )}
+      {atlasExpanded && (
       <section data-testid="artwork-atlas" className="gothic-panel rounded-lg p-4 space-y-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -2606,6 +3194,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           ))}
         </div>
       </section>
+      )}
 
       {/* Fullscreen Art Lightbox Modal */}
       {lightboxPlate && (

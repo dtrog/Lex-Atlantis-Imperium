@@ -147,6 +147,7 @@ export function computeStructuralSceneKey(
   return [
     campaign.profile.name,
     gender,
+    campaign.vetting.completed ? 'vetting-sealed' : 'vetting-open',
     theme,
     officeTitle,
     agentsKey,
@@ -210,7 +211,8 @@ export interface SovereignStepResult {
 export const SOVEREIGN_BOUNDS = {
   minX: -14,
   maxX: 14,
-  minZ: -18.5,
+  // Extended across the north bridge so the whole Civic Quarter island is walkable.
+  minZ: -24,
   maxZ: 14,
 } as const;
 

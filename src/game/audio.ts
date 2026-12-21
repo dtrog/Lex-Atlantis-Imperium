@@ -136,6 +136,25 @@ class GothicAudioEngine {
     this.playTone(554.37, 0.38, 'triangle', 0.06, 277, 0.1);
   }
 
+  /** FF7-style battle call: a brass plunge and an aether whoosh. */
+  public playBattleCall() {
+    this.playTone(92, 0.72, 'sawtooth', 0.095, 44);
+    this.playTone(138.5, 0.58, 'triangle', 0.07, 69, 0.05);
+    this.playTone(277, 0.42, 'sawtooth', 0.045, 554, 0.1);
+    this.playTone(1108, 0.32, 'sine', 0.032, 277, 0.2);
+  }
+
+  /** The Gate's verdict: a bright two-note seal or a low, dissonant refusal. */
+  public playVettingVerdict(accepted: boolean) {
+    if (accepted) {
+      this.playTone(554.37, 0.26, 'sine', 0.055, 622.25);
+      this.playTone(739.99, 0.34, 'triangle', 0.045, 880, 0.08);
+    } else {
+      this.playTone(146.83, 0.36, 'sawtooth', 0.075, 110);
+      this.playTone(155.56, 0.3, 'square', 0.035, 103.83, 0.03);
+    }
+  }
+
   public playSealStamp() {
     // Wax seal / Decree enacted resonant bell
     this.playTone(185, 0.3, 'triangle', 0.09, 92);

@@ -117,7 +117,7 @@ test('red-team: citizen-stage objectives cannot link into a locked Polity sub-ta
 
 test('red-team: save tampering cannot bypass progressionStage, locked theaters, or authority grants across v1/v2/v3', () => {
   const unvetted = createInitialCampaign(PROFILE);
-  const lockedTheaters: ActiveTheater[] = ['wartable', 'world3d', 'council', 'skills', 'armory', 'combat'];
+  const lockedTheaters: ActiveTheater[] = ['council', 'skills', 'armory', 'combat'];
 
   for (const tamperedTheater of lockedTheaters) {
     const payload = {
@@ -174,9 +174,13 @@ test('red-team: save tampering cannot bypass progressionStage, locked theaters, 
   assert.equal(v1Migrated.payload?.theater, 'polity');
   assert.equal(v1Migrated.payload?.campaign.activeAuthorityGrant, null);
 
-  // Citizen save cannot tamper into magistrate/hegemon theaters
+  // Citizen save cannot tamper into magistrate/hegemon theaters. A legacy
+  // wartable theater is redirected into the citizen-unlocked 3D city.
   const citizen = makeCitizenCampaign();
-  for (const lockedForCitizen of ['wartable', 'world3d', 'council'] as ActiveTheater[]) {
+  for (const [lockedForCitizen, expectedTheater] of [
+    ['wartable', 'world3d'],
+    ['council', 'polity'],
+  ] as Array<[ActiveTheater, ActiveTheater]>) {
     const res = parseImportedSaveJson(
       JSON.stringify({
         version: SAVE_SCHEMA_VERSION,
@@ -190,7 +194,7 @@ test('red-team: save tampering cannot bypass progressionStage, locked theaters, 
     );
     assert.equal(res.ok, true);
     assert.equal(res.payload?.campaign.progressionStage, 'citizen');
-    assert.equal(res.payload?.theater, 'polity');
+    assert.equal(res.payload?.theater, expectedTheater);
   }
 
   // NaN / Infinity arena counters are neutralized cleanly
@@ -777,4 +781,3 @@ test('Red-Team Regression: Markus takeover lock blocks endCompanionship and comp
     'repeated fightWithCompanion must never drive takenOver campaign into companion_exile',
   );
 });
-

@@ -1894,6 +1894,31 @@ export type DoctrinalOfficeId =
   | 'speculator'
   | 'imperator';
 
+/** The seven civic roles of the walkable quarter (role-based open-world gameplay). */
+export type CivicRoleId =
+  | 'citizen'
+  | 'vetting_agent'
+  | 'legifer'
+  | 'archivist'
+  | 'envoy'
+  | 'warden'
+  | 'steward';
+
+/**
+ * Persistent civic-role standing. Optional on legacy saves; readers go through
+ * `civicRoleEngine` (defaults: 0 XP, 40 trust, no duty performed this cycle).
+ */
+export interface CivicRoleState {
+  /** Role XP earned, keyed by role id (clamped 0..999999). */
+  xpByRole?: Partial<Record<CivicRoleId, number>>;
+  /** Local civic-quarter trust per role (clamped 0..100; missing = 40). */
+  trustByRole?: Partial<Record<CivicRoleId, number>>;
+  /** Duty id → campaign cycle in which it was last performed. */
+  dutyCycles?: Record<string, number>;
+  /** The most recent civic duty decision, for the role panel's recap line. */
+  lastResult?: { dutyId: string; choiceId: string; label: string; text: string; cycle: number } | null;
+}
+
 export type AutonomousAgentRole =
   | 'consiliarius_legalis'
   | 'consiliarius_ethicorum'
@@ -3220,6 +3245,12 @@ export interface CampaignState {
   officeApplications: OfficeApplicationRecord[];
   autonomousAgents: AutonomousAgent[];
   polityChronicle: PolityChronicleEntry[];
+  /**
+   * Role-based civic duty standing (XP, local trust, once-per-cycle duty locks,
+   * last result). Optional for legacy saves; `civicRoleEngine` reads through
+   * safe defaults and `saveSystem` normalizes it.
+   */
+  civicRole?: CivicRoleState;
   culturaeEntries: CulturaeEntry[];
   activeNewsEvents: GeopoliticalNewsEvent[];
   /** A just-ingested headline to surface as a briefing until acknowledged. */

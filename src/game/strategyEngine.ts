@@ -78,6 +78,7 @@ import { stepMarkusTutor } from './markusTutorEngine';
 import { stepMarkusLedger } from './markusLedger';
 import { stepCensus } from './censusEngine';
 import { stepDamnatio } from './damnatioEngine';
+import { createInitialCivicRoleState } from './civicRoleEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
@@ -492,6 +493,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
     officeApplications: [],
     autonomousAgents: enrichedAgents,
     polityChronicle: createInitialPolityChronicle(),
+    civicRole: createInitialCivicRoleState(),
     culturaeEntries: createInitialCulturaeEntries(),
     activeNewsEvents: [],
     standingMissions: initialStandingMissions,

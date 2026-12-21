@@ -112,7 +112,7 @@ test('5-stage ProgressionStage advances vetting -> citizen (20% Dom) -> magistra
   assert.equal(state.currentOfficeId, 'aspirans');
   assert.equal(state.vetting.completed, false);
   assert.equal(getGuidedNextStep(state).stageNumber, 1);
-  assert.deepEqual(getAllowedTheatersForStage('vetting', false), ['polity', 'codex']);
+  assert.deepEqual(getAllowedTheatersForStage('vetting', false), ['polity', 'world3d', 'codex']);
   assert.deepEqual(getAllowedPolitySubTabsForStage('vetting'), []);
   assert.equal(canAccessStageFeature(state, 'vetting_trial'), true);
   assert.equal(canAccessStageFeature(state, 'alley_brawl'), false);
@@ -129,7 +129,13 @@ test('5-stage ProgressionStage advances vetting -> citizen (20% Dom) -> magistra
   assert.equal(state.dominance, 20);
   assert.equal(deriveProgressionStage(state), 'citizen', 'citizen stage must NOT be skipped at 20% Dominance');
   assert.equal(getGuidedNextStep(state).stageNumber, 2);
-  assert.deepEqual(getAllowedTheatersForStage('citizen', false), ['polity', 'skills', 'armory', 'codex']);
+  assert.deepEqual(getAllowedTheatersForStage('citizen', false), [
+    'polity',
+    'world3d',
+    'skills',
+    'armory',
+    'codex',
+  ]);
   assert.deepEqual(getAllowedPolitySubTabsForStage('citizen'), ['overview', 'citizens', 'offices', 'chronicle']);
   assert.equal(canAccessStageFeature(state, 'alley_brawl'), true);
   assert.equal(canAccessStageFeature(state, 'wartable'), false);
@@ -309,7 +315,7 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
   const importedUnvetted = parseImportedSaveJson(JSON.stringify(tamperedUnvetted));
   assert.equal(importedUnvetted.ok, true);
   assert.equal(importedUnvetted.payload?.campaign.progressionStage, 'vetting');
-  assert.equal(importedUnvetted.payload?.theater, 'polity');
+  assert.equal(importedUnvetted.payload?.theater, 'world3d');
   assert.equal(importedUnvetted.payload?.campaign.activeAuthorityGrant, null);
 
   // Tamper 2: citizen save claiming hegemon stage and world3d theater
@@ -326,7 +332,7 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
   const importedCitizen = parseImportedSaveJson(JSON.stringify(tamperedCitizen));
   assert.equal(importedCitizen.ok, true);
   assert.equal(importedCitizen.payload?.campaign.progressionStage, 'citizen');
-  assert.equal(importedCitizen.payload?.theater, 'polity');
+  assert.equal(importedCitizen.payload?.theater, 'world3d');
 
   // Tamper 3: citizen save in an allowed theater ('skills') preserves 'skills'
   const allowedCitizen = parseImportedSaveJson(
@@ -342,7 +348,8 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
   assert.equal(phantomCombat.ok, true);
   assert.equal(phantomCombat.payload?.theater, 'polity');
 
-  // Tamper 5: unvetted save WITH valid vetting_duel CombatState clamps locked 'wartable' to 'combat'
+  // Tamper 5: unvetted save WITH valid vetting_duel CombatState: legacy 'wartable'
+  // redirects to the now-open 3D city.
   const validCombatStub = {
     width: 6,
     height: 5,
@@ -356,9 +363,10 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
     JSON.stringify({ ...tamperedUnvetted, combat: validCombatStub, theater: 'wartable' })
   );
   assert.equal(withCombat.ok, true);
-  assert.equal(withCombat.payload?.theater, 'combat');
+  assert.equal(withCombat.payload?.theater, 'world3d');
 
-  // Tamper 6: unvetted save with non-vetting_duel combat strips combat to null and clamps 'wartable' to 'polity'
+  // Tamper 6: unvetted save with non-vetting_duel combat strips combat to null;
+  // the legacy 'wartable' theater redirects to the 3D city.
   const nonVettingCombat = parseImportedSaveJson(
     JSON.stringify({
       ...tamperedUnvetted,
@@ -368,7 +376,7 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
   );
   assert.equal(nonVettingCombat.ok, true);
   assert.equal(nonVettingCombat.payload?.combat, null);
-  assert.equal(nonVettingCombat.payload?.theater, 'polity');
+  assert.equal(nonVettingCombat.payload?.theater, 'world3d');
 });
 
 test('canPerformStageGatedAction and canLaunchCombatMission block out-of-stage actions', () => {

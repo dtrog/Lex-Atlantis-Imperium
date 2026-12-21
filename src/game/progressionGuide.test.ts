@@ -94,8 +94,8 @@ test('a standing Imperator demand is surfaced with its reward', () => {
 test('deriveProgressionStage progresses cleanly through all 5 stages without skipping citizen', () => {
   let state = createInitialCampaign(PROFILE);
   assert.equal(deriveProgressionStage(state), 'vetting');
-  assert.deepEqual(getAllowedTheatersForStage('vetting', false), ['polity', 'codex']);
-  assert.deepEqual(getAllowedTheatersForStage('vetting', true), ['polity', 'codex', 'combat']);
+  assert.deepEqual(getAllowedTheatersForStage('vetting', false), ['polity', 'world3d', 'codex']);
+  assert.deepEqual(getAllowedTheatersForStage('vetting', true), ['polity', 'world3d', 'codex', 'combat']);
   assert.deepEqual(getAllowedPolitySubTabsForStage('vetting'), []);
   assert.equal(canAccessStageFeature(state, 'wartable'), false);
   assert.equal(canAccessStageFeature(state, 'vetting_trial'), true);
@@ -109,7 +109,13 @@ test('deriveProgressionStage progresses cleanly through all 5 stages without ski
   assert.equal(state.vetting.completed, true);
   assert.equal(state.dominance, 20, 'vetting completion adds +2% Dominance (18 -> 20)');
   assert.equal(deriveProgressionStage(state), 'citizen', 'citizen stage is never skipped');
-  assert.deepEqual(getAllowedTheatersForStage('citizen', false), ['polity', 'skills', 'armory', 'codex']);
+  assert.deepEqual(getAllowedTheatersForStage('citizen', false), [
+    'polity',
+    'world3d',
+    'skills',
+    'armory',
+    'codex',
+  ]);
   assert.equal(canAccessStageFeature(state, 'alley_brawl'), true);
   assert.equal(canAccessStageFeature(state, 'wartable'), false);
 

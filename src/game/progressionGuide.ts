@@ -5,7 +5,7 @@
  * Stages:
  *   1. vetting    — Trial of Spirit (§9999) + Regula Octava 3D AP duel
  *   2. citizen    — Civis Atlantis: Armory, Skills, Alley Brawl, Vetting Agent
- *   3. magistrate — Doctrinal Office holder: War Table, Council, 3D Imperium, Arena
+ *   3. magistrate — Doctrinal Office holder: Civic Quarter role duties, Council, Arena
  *   4. domus      — Household & Dynasty: Courtship, Marriage, Heirs, Ludi Cursus
  *   5. hegemon    — High Power: Swarms, Wunderwaffen, Eugenics, Faith & Divus
  *
@@ -18,6 +18,7 @@ import type {
   ProgressionStage,
 } from './types';
 import { canPerformAction } from './actionGating';
+import { currentCivicRole } from './civicRoleEngine';
 
 export type PolitySubTabId =
   | 'overview'
@@ -72,7 +73,7 @@ export interface CampaignObjective {
   cta: string;
   theater: ActiveTheater;
   politySubTab?: Exclude<PolitySubTabId, 'overview'>;
-  /** Opens the research window directly (War Table). */
+  /** Opens the research window directly from the civic world. */
   opensTechTree?: boolean;
   done: boolean;
   /** Lower sorts first. */
@@ -179,13 +180,16 @@ export function getAllowedTheatersForStage(
   stage: ProgressionStage,
   hasActiveCombat: boolean
 ): ActiveTheater[] {
+  // The legacy 'wartable' entry stays allowed here for old saves and the
+  // legacy stage-gating contract. App.tsx hides it from every player-facing
+  // navigation surface and redirects it to the walkable Civic Quarter.
   let base: ActiveTheater[];
   switch (stage) {
     case 'vetting':
-      base = ['polity', 'codex'];
+      base = ['polity', 'world3d', 'codex'];
       break;
     case 'citizen':
-      base = ['polity', 'skills', 'armory', 'codex'];
+      base = ['polity', 'world3d', 'skills', 'armory', 'codex'];
       break;
     case 'magistrate':
     case 'domus':
@@ -243,6 +247,7 @@ export function canAccessStageFeature(
   switch (feature) {
     case 'vetting_trial':
     case 'codex':
+    case 'world3d':
       return true;
     case 'skills':
     case 'armory':
@@ -256,7 +261,6 @@ export function canAccessStageFeature(
       return rank >= STAGE_ORDER.citizen;
     case 'wartable':
     case 'council':
-    case 'world3d':
     case 'polity_arena':
     case 'courtship':
     case 'five_year_plans':
@@ -301,9 +305,9 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         stageLabel: 'Stage 1 of 5 · Civis Aspirans',
         title: `Answer Examinator-III (${passed}/${totalInq} Inquiries)`,
         detail:
-          'Complete all four Trial of Spirit inquiries under §9999.9999, then defeat Examinator-III in 3D AP combat to unlock Civis Atlantis citizenship.',
-        cta: 'Continue Trial of Spirit',
-        theater: 'polity',
+          'Meet Examinator-III in the 3D city and answer his speech-bubble inquiries under §9999.9999. Then defeat him in the Regula Octava duel to unlock Civis Atlantis citizenship.',
+        cta: 'Face Examinator-III',
+        theater: 'world3d',
       };
     }
     return {
@@ -313,13 +317,26 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 1 of 5 · Civis Aspirans',
       title: duelWon ? 'Seal Citizenship Record' : 'Enter the Regula Octava 3D Duel',
       detail:
-        'Your doctrinal inquiries are verified. Step into the 3D trial ground and win the turn-based AP duel against Examinator-III.',
+        'Your doctrinal inquiries are verified. Return to Examinator-III in the city and enter the Regula Octava duel from his speech bubble.',
       cta: 'Enter Regula Octava Duel',
-      theater: 'polity',
+      theater: 'world3d',
     };
   }
 
   if (stage === 'citizen') {
+    if (!campaign.civicRole?.lastResult) {
+      const role = currentCivicRole(campaign);
+      return {
+        stage,
+        stageNumber: 2,
+        totalStages: 5,
+        stageLabel: 'Stage 2 of 5 · Civis Atlantis',
+        title: `Walk the Civic Quarter as ${role.name}`,
+        detail: `Take one of your three ${role.verb} duties at a civic post. Each role has its own decisions and consequences — the city is the game now: no world map, no war abroad.`,
+        cta: 'Enter the Civic Quarter',
+        theater: 'world3d',
+      };
+    }
     if ((campaign.skillPoints ?? 0) > 0) {
       return {
         stage,
@@ -328,7 +345,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         stageLabel: 'Stage 2 of 5 · Civis Atlantis',
         title: `Spend ${campaign.skillPoints} Skill Point(s) & Equip Gear`,
         detail:
-          'Strengthen your sovereign in the Skill Tree and Armory, spar in an Alley Brawl, then apply for Vetting Agent (20% Dominance, 80 DA) to unlock Stage 3 — or reach 26% Dominance without an office.',
+          'Strengthen your civic character in the Skill Tree and Armory, spar in an Alley Brawl, then apply for a new office in Polity → Offices. Your office changes your civic role and its three distinct duties.',
         cta: 'Open Skill Tree',
         theater: 'skills',
       };
@@ -340,7 +357,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 2 of 5 · Civis Atlantis',
       title: 'Claim Your First Office: Vetting Agent',
       detail:
-        'Apply for Vetting Agent (Rank 2, requires 20% Dominance and 80 DA) in Polity → Offices to unlock the War Table, Council Audiences, and 3D Imperium; without an office, those unlock at 26% Dominance.',
+        'Apply for Vetting Agent (Rank 2, requires 20% Dominance and 80 DA) in Polity → Offices. The office makes you a Vetting Agent: three new examination duties in the Civic Quarter, plus Council audiences and Stage 3.',
       cta: 'Open Offices',
       theater: 'polity',
       politySubTab: 'offices',
@@ -348,43 +365,17 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   }
 
   if (stage === 'magistrate') {
-    if ((campaign.powerPlants ?? []).length === 0 || (campaign.researchedTechs ?? []).length === 0) {
-      return {
-        stage,
-        stageNumber: 3,
-        totalStages: 5,
-        stageLabel: 'Stage 3 of 5 · Magistrate',
-        title: 'Build Energy Infrastructure & Open Research',
-        detail:
-          'Visit the War Table to raise an Aether Coil, open a research lane, or launch a 3D AP Siege/Assassination mission.',
-        cta: 'Open War Table',
-        theater: 'wartable',
-      };
-    }
-    if ((campaign.stats?.lawsDrafted ?? 0) === 0) {
-      return {
-        stage,
-        stageNumber: 3,
-        totalStages: 5,
-        stageLabel: 'Stage 3 of 5 · Magistrate',
-        title: 'Petition Markus Vellus for Your First Law',
-        detail:
-          'Visit Council → Laws to petition Markus Vellus for a statute, or court a citizen in Polity → Citizens to unlock Domus & Lineage.',
-        cta: 'Open Council',
-        theater: 'council',
-      };
-    }
+    const role = currentCivicRole(campaign);
     return {
       stage,
       stageNumber: 3,
       totalStages: 5,
       stageLabel: 'Stage 3 of 5 · Magistrate',
-      title: 'Court a Citizen or Ascend to Legifer (Rank 3)',
+      title: `Serve as ${role.name}: open your duty docket`,
       detail:
-        'Begin a Courtship in Polity → Citizens (or claim a Rank 3 office) to unlock Domus & Dynasty management.',
-      cta: 'Meet Citizens',
-      theater: 'polity',
-      politySubTab: 'citizens',
+        `Your office changed your civic role. Walk to a civic post and use the ${role.verb} duty docket; every role now has different decisions, effects and trust. A ranked office or a courtship still opens Domus & Dynasty.`,
+      cta: 'Open Civic Duties',
+      theater: 'world3d',
     };
   }
 
@@ -426,7 +417,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
       stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
       title: 'Ascend to Hegemon (Rank 4+ or 45% Dominance)',
       detail:
-        'Win a Gladiator Games real-time show, expand your empire on the War Table, and claim a Rank 4 office to unlock High Power systems.',
+        'Win a Gladiator Games real-time show, serve your civic role at the quarter’s posts, and claim a Rank 4 office to unlock High Power systems.',
       cta: 'Open Offices',
       theater: 'polity',
       politySubTab: 'offices',
@@ -440,14 +431,14 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
     stageLabel: 'Stage 5 of 5 · Hegemon & Divus',
     title:
       campaign.currentOfficeId === 'imperator'
-        ? 'Consolidate World Hegemony & Divus Apotheosis'
+        ? 'Steward the City & the Divus Question'
         : 'Claim the Public Imperator Throne (§0.1)',
     detail:
       campaign.currentOfficeId === 'imperator'
-        ? 'Command Swarms, Wunderwaffen, and the Faith of Atlantis across all theaters while Markus Vellus’s Shadow Chancery tends the ledger.'
+        ? 'Walk the Civic Quarter as Steward, hear the ward’s petitions, and weigh the Faith of Atlantis while Markus Vellus’s Shadow Chancery tends the ledger.'
         : 'Reach Custos Umbrae (Rank 6 — Guardian of Shadows) and 72% Dominance to claim the public Imperator seat under Markus Vellus’s Concilium Umbrae (Shadow Council, §2.10).',
-    cta: campaign.currentOfficeId === 'imperator' ? 'Open War Table' : 'Open Offices',
-    theater: campaign.currentOfficeId === 'imperator' ? 'wartable' : 'polity',
+    cta: campaign.currentOfficeId === 'imperator' ? 'Walk the Civic Quarter' : 'Open Offices',
+    theater: campaign.currentOfficeId === 'imperator' ? 'world3d' : 'polity',
     politySubTab: campaign.currentOfficeId === 'imperator' ? undefined : 'offices',
   };
 }
@@ -472,9 +463,19 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
       detail:
         'Answer Examinator-III (4 inquiries), then win the Regula Octava 3D AP duel. Nothing else in the Imperium unlocks until you are a Civis Atlantis.',
       cta: 'Go to the Trial',
-      theater: 'polity',
+      theater: 'world3d',
       done: Boolean(campaign.vetting?.completed),
       priority: 0,
+    },
+    {
+      id: 'civic_duty',
+      title: 'Take your first civic duty in the Quarter',
+      detail:
+        'Cross the north bridge to the Civic Quarter and answer a role duty at a civic post. Your office sets the role — citizen, vetting agent, steward and more — and each role has its own three decisions.',
+      cta: 'Enter the Civic Quarter',
+      theater: 'world3d',
+      done: Boolean(campaign.civicRole?.lastResult),
+      priority: 1,
     },
     {
       id: 'first_arena',
@@ -512,11 +513,11 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
     },
     {
       id: 'first_research',
-      title: 'Open a research lane',
+      title: 'Open a civic research lane',
       detail:
-        'Pick one lane and commit: Aether Grid funds everything, Lex Machine converts nations, Vivarium feeds the arena, Wunderwerk ends wars.',
+        'Pick one lane and commit: Aether Grid keeps the city lit, the Lex Machine archive preserves civic memory, the Vivarium feeds the arena and the Wunderwerk workshop serves the city’s public works.',
       cta: 'Open the Tech Tree',
-      theater: 'wartable',
+      theater: 'world3d',
       opensTechTree: true,
       done: hasTech,
       priority: 2,
@@ -525,9 +526,9 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
       id: 'power_plant',
       title: 'Break ground on a power plant',
       detail:
-        'Energy gates every late tech and Wunderwaffe. Build an Aether Coil, then research Promethium Bloom for a 50% output jump.',
-      cta: 'Open the War Table',
-      theater: 'wartable',
+        'Energy gates every late city work. An Aether Coil is the Steward’s charge; research Promethium Bloom for a 50% output jump.',
+      cta: 'Open the Civic Quarter',
+      theater: 'world3d',
       done: hasPlant,
       priority: 2,
     },

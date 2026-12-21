@@ -28,6 +28,7 @@ import {
 } from './game/censusEngine';
 import { applyDamnatio } from './game/damnatioEngine';
 import { getImperatorMood } from './game/imperatorTemperament';
+import { performCivicRoleDuty } from './game/civicRoleEngine';
 import { executeMissionPlan } from './game/missionPlannerEngine';
 import {
   abandonCursusChampionship,
@@ -55,6 +56,7 @@ import {
   type CycleDigest,
 } from './components/CycleLedgerDigest';
 import { BattleSummary } from './components/BattleSummary';
+import { BattleTransition } from './components/BattleTransition';
 import {
   createInitialDemoResults,
   DEMO_WALKTHROUGH_STEPS,
@@ -465,6 +467,8 @@ export default function App() {
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   const [theater, setTheater] = useState<ActiveTheater>('polity');
+  const [battleTransition, setBattleTransition] = useState<'enter' | 'exit' | null>(null);
+  const previousTheaterRef = useRef<ActiveTheater>('polity');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   useEffect(() => {
     const onCommandPaletteKey = (event: KeyboardEvent) => {
@@ -586,10 +590,33 @@ export default function App() {
 
   // Clamp active theater whenever progression stage changes outside live Demo playback
   useEffect(() => {
-    if (screen === 'playing' && !demoActive && !canAccessStageTheater(campaign, theater, Boolean(combat))) {
+    if (screen !== 'playing' || demoActive) return;
+    // The war-table / world-map theater is retired from play. Legacy saves and
+    // old callbacks are redirected into the walkable city instead.
+    if (theater === 'wartable') {
+      setTheater(canAccessStageTheater(campaign, 'world3d', Boolean(combat)) ? 'world3d' : 'polity');
+      return;
+    }
+    if (!canAccessStageTheater(campaign, theater, Boolean(combat))) {
       setTheater('polity');
     }
   }, [screen, demoActive, campaign, theater, combat]);
+
+  // FF7-style swirl transition whenever the city hands off to a battle and
+  // when the tactical field hands control back to the walkable world.
+  useEffect(() => {
+    if (screen !== 'playing') {
+      previousTheaterRef.current = theater;
+      return;
+    }
+    const wasCombat = previousTheaterRef.current === 'combat';
+    const isCombat = theater === 'combat';
+    if (isCombat && !wasCombat) {
+      setBattleTransition('enter');
+      audioEngine.playBattleCall();
+    } else if (!isCombat && wasCombat) setBattleTransition('exit');
+    previousTheaterRef.current = theater;
+  }, [screen, theater]);
 
   const showToast = useCallback((msg: string) => {
     setSystemToast(msg);
@@ -758,17 +785,16 @@ export default function App() {
       audioEngine.playClick();
       setFieldManualOpen(false);
       if (objective.opensTechTree) {
-        if (!canAccessStageTheater(campaign, 'wartable', Boolean(combat))) {
-          setGuidePolityTab(null);
-          setTheater('polity');
-          return;
-        }
         setGuidePolityTab(null);
-        setTheater('wartable');
+        if (canAccessStageTheater(campaign, 'world3d', Boolean(combat))) {
+          setTheater('world3d');
+        }
         setTechTreeOpen(true);
         return;
       }
-      if (!canAccessStageTheater(campaign, objective.theater, Boolean(combat))) {
+      const objectiveTheater: ActiveTheater =
+        objective.theater === 'wartable' ? 'world3d' : objective.theater;
+      if (!canAccessStageTheater(campaign, objectiveTheater, Boolean(combat))) {
         setGuidePolityTab(null);
         setTheater('polity');
         return;
@@ -795,7 +821,7 @@ export default function App() {
         return;
       }
       setGuidePolityTab(null);
-      setTheater(objective.theater);
+      setTheater(objectiveTheater);
     },
     [campaign, combat]
   );
@@ -1008,6 +1034,12 @@ export default function App() {
 
   const launchCombatMission = useCallback(
     (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string) => {
+      if (missionType === 'siege' || missionType === 'assassination') {
+        showToast(
+          'Foreign campaigns are closed in the civic age. Walk the Civic Quarter and take a role duty instead.',
+        );
+        return;
+      }
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, missionType);
         if (!gate.allowed) {
@@ -1651,7 +1683,7 @@ export default function App() {
       combat.missionType === 'brawl' ||
       combat.missionType === 'gladiator_games'
         ? 'polity'
-        : 'wartable';
+        : 'world3d';
 
     const levelBefore = campaign.level;
     let next = applyCombatOutcome(campaign, graded);
@@ -2044,6 +2076,7 @@ export default function App() {
   const worldDispatchCount = pendingWorldDispatchCount(campaign);
   const stageGuide = getGuidedNextStep(campaign);
   const allowedTheaters = getAllowedTheatersForStage(progressionStage, Boolean(combat));
+  const visibleTheaters: ActiveTheater[] = allowedTheaters.filter((id) => id !== 'wartable');
   const theaterLabels: Record<ActiveTheater, string> = {
     polity: progressionStage === 'vetting' ? 'Vetting — Trial of Spirit' : 'Polity',
     world3d: '3D Imperium',
@@ -2098,7 +2131,7 @@ export default function App() {
   };
 
   const commandPaletteActions: CommandPaletteAction[] = [
-    ...allowedTheaters.map((id) => ({
+    ...visibleTheaters.map((id) => ({
       id: 'theater-' + id,
       label: theaterLabels[id],
       group: 'Theaters',
@@ -2299,7 +2332,7 @@ export default function App() {
                 ['Power', ['council', 'combat']],
                 ['The Self', ['codex', 'skills', 'armory']],
               ] as Array<[string, ActiveTheater[]]>).map(([groupLabel, ids]) => {
-                const visible = ids.filter((id) => allowedTheaters.includes(id));
+                const visible = ids.filter((id) => visibleTheaters.includes(id));
                 if (visible.length === 0) return null;
                 return (
                   <div key={groupLabel}>
@@ -2531,6 +2564,7 @@ export default function App() {
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
               const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
+              audioEngine.playVettingVerdict(res.accepted);
               setCampaign(res.state);
               return { accepted: res.accepted, feedback: res.feedback };
             }}
@@ -3669,14 +3703,6 @@ export default function App() {
         {theater === 'world3d' && (
           <ImperiumWorld3DView
             campaign={campaign}
-            onNavigateTheater={(nextTheater) => {
-              audioEngine.playClick();
-              if (canAccessStageTheater(campaign, nextTheater, Boolean(combat))) {
-                setTheater(nextTheater);
-              }
-            }}
-            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
-            onLaunchFrontierBattle={(nationId, missionType) => launchCombatMission(nationId, missionType)}
             onOpenOfficePractica={() => {
               audioEngine.playClick();
               // Clear first, then set on the next tick (same one-shot pattern
@@ -3686,6 +3712,31 @@ export default function App() {
               window.setTimeout(() => setGuidePolityTab('arena'), 0);
               setTheater('polity');
             }}
+            onNavigateTheater={(nextTheater) => {
+              audioEngine.playClick();
+              if (nextTheater !== 'wartable' && canAccessStageTheater(campaign, nextTheater, Boolean(combat))) {
+                setTheater(nextTheater);
+              }
+            }}
+            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
+            onPerformCivicDuty={(dutyId, choiceId) => {
+              const result = performCivicRoleDuty(campaign, dutyId, choiceId);
+              showToast(result.message);
+              if (result.ok) {
+                audioEngine.playSealStamp();
+                setCampaign(result.state);
+              }
+            }}
+            onAnswerVetting={(inquiryId, optionIdx) => {
+              audioEngine.playClick();
+              const result = answerVettingInquiry(campaign, inquiryId, optionIdx);
+              audioEngine.playVettingVerdict(result.accepted);
+              setCampaign(result.state);
+              return { accepted: result.accepted, feedback: result.feedback };
+            }}
+            onLaunchVettingDuel={() =>
+              launchCombatMission(campaign.nations[0].id, 'vetting_duel')
+            }
           />
         )}
 
@@ -4638,6 +4689,24 @@ export default function App() {
           campaign={campaign}
           onPlayAgain={() => startNewCampaign(campaign.profile)}
           onContinueSandbox={continueFromEpilogue}
+        />
+      )}
+
+      {battleTransition && (
+        <BattleTransition
+          mode={battleTransition}
+          label={
+            battleTransition === 'enter'
+              ? combat?.missionType === 'vetting_duel'
+                ? 'Regula Octava · Vetting Duel'
+                : combat?.missionType === 'brawl'
+                  ? 'Alley Brawl'
+                  : combat?.missionType === 'gladiator_games'
+                    ? 'The Amphitheatrum'
+                    : 'Tactical Field'
+              : 'The City of Atlantis'
+          }
+          onDone={() => setBattleTransition(null)}
         />
       )}
     </div>

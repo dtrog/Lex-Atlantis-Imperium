@@ -16,8 +16,8 @@
 
 ```mermaid
 flowchart LR
-  S1[1 · Vetting\n4 Inquiries + 3D Duel] --> S2[2 · Citizen\nSkills · Armory · Brawl]
-  S2 --> S3[3 · Magistrate\nWar Table · Council · 3D]
+  S1[1 · Vetting\nTrial in the City + Duel] --> S2[2 · Citizen\nCivic Quarter · Skills · Armory]
+  S2 --> S3[3 · Magistrate\nCouncil · Arena · 3D]
   S3 --> S4[4 · Domus\n2D+3D Spouse & Heirs]
   S4 --> S5[5 · Hegemon\nSwarms · Divus · §2.10]
 ```
@@ -26,13 +26,24 @@ flowchart LR
 
 - **Shadow Rule (§2.10 *Concilium Umbrae*):** **Markus Vellus** governs the Imperium from behind the veil. Provisional AI companions (*Sentinel-IV*, *Justiciar-VII*, *Logician-XII*) are Chancery constructs; even when you hold the visible *Imperator* Throne or ascend as *Divus Atlantis*, Markus retains the master ledger and iron keys.
 - **5-Stage Guided Flow & Contextual UI:** Progress cleanly through **`vetting` → `citizen` → `magistrate` → `domus` → `hegemon`**, with `GuidedNextStepBanner` spotlighting immediate next steps and un-unlocked tabs/actions omitted from the DOM until earned.
-- **Amphitheatrum Real-Time Show & 3D Turn-Based AP Missions (`CombatArena3D`):** The arena has **ONE** 3D battle style — a **real-time, auto-resolved spectacle**. Every *Gladiator Games* card (house *Munera*, Spectator Sands, ridicule and own-fighter spectacles, Champion's Court, patron cards and the Grand Munus) is watched, not commanded: no AP, no turns, no tile clicks. The player watches their own house/retinue or whoever was sent, may pause, change speed/camera, intervene, and bet **The Live Book** ("who takes the next fall?"). **3D turn-based AP combat remains only for non-arena missions** — the *Regula Octava* vetting duel, *Alley Brawl*, *Imperial Siege* and *Assassination* — with 30 elevated/elemental tiles, reachable-tile movement, elemental combos, Companion Guidance, Swarm Overwatch, and tamed war beasts. (Non-combat *Ludi Cursus* chariot racing unlocks at `domus`.)
+- **Amphitheatrum Real-Time Show & 3D Turn-Based AP Missions (`CombatArena3D`):** The arena has **ONE** 3D battle style — a **real-time, auto-resolved spectacle**. Every *Gladiator Games* card (house *Munera*, Spectator Sands, ridicule and own-fighter spectacles, Champion's Court, patron cards and the Grand Munus) is watched, not commanded: no AP, no turns, no tile clicks. The player watches their own house/retinue or whoever was sent, may pause, change speed/camera, intervene, and bet **The Live Book** ("who takes the next fall?"). **3D turn-based AP combat remains only for non-arena missions** — the *Regula Octava* vetting duel and *Alley Brawl* — with 30 elevated/elemental tiles, reachable-tile movement, elemental combos, Companion Guidance, Swarm Overwatch, and tamed war beasts. Foreign *siege* and *assassination* launches are closed in the civic age (see **New in This Pass**). (Non-combat *Ludi Cursus* chariot racing unlocks at `domus`.)
 - **Unified 2D + 3D Character Galleries (`CharacterStage3D`):** Every presented character — Protagonist, Markus Vellus, Examinator-III, *Imperator Aurelian Prime*, Companions, Citizens, **Spouse**, **every Heir**, Subjects, Foreign/Rival Leaders, and Beasts — renders both a dedicated 2D portrait (`97 Imperial Plates`) and a live 3D rig via a single-WebGL-to-2D-canvas blit pipeline.
 - **Deterministic Core + Multi-LLM Orchestration:** Every strategic, fiscal, and combat rule runs deterministically offline, while Google Gemini (default) and optional OpenAI-compatible providers power live audiences, family/companion dialogue, news-driven missions, graded cruelty, and the Autonomous Architect & 3-Seat Council of Judges.
 
 ![Imperator Aurelian Prime — Public Sovereign Throne Under Shadow Oversight](src/assets/images/portrait_imperator_throne.jpg)
 
 ![The BFT Collegium & Multi-Agent Swarm War Room](src/assets/images/lore_swarm_consensus.jpg)
+
+---
+
+## New in This Pass — The Civic Age & the Ink City
+
+The current centre of play is the **walkable 3D city** — and it now opens at **`vetting`**, not just `citizen`. Examinator-III stands at the Gate of Initiation as a Blender character GLB: walk up, answer his four **Trial of Spirit** inquiries in the FF7-style in-world speech bubble, and take the **Regula Octava** duel from the final bubble behind a swirl-and-iris battle transition. Once vetting is sealed, your Doctrinal Office resolves to one of **seven civic roles** — Citizen, Vetting Agent, Legifer, Archivist, Envoy, Warden, Steward — and each role has **three once-per-cycle duties** at the three Civic Posts, two authored choices per duty, role XP ranks I–V (`0 / 30 / 70 / 120 / 180`), and a civic-trust meter (default `40`). The **Civic Quarter** fills the north-bank island; the 3D viewport is a full-width, hero-sized `80vh` centrepiece with the dossier, roster and role panel below; the War Table nav entry is filtered out; legacy `wartable` saves and routes resume in `world3d`; and foreign `siege`/`assassination` launches are rejected with a toast. The old `WarTableView` source and foreign-affairs engines remain in the tree for compatibility and tests — they are not a play surface.
+
+- **Civic guide:** [`docs/civic-life-and-quarter.md`](docs/civic-life-and-quarter.md) — the in-world Trial, the seven roles, all 21 duties with their exact choice effects, rank/trust/save rules, the Civic Post → dossier → panel → result flow, the Blender provenance and audit, what is retired from play, and the local skills/tooling.
+- **Art & audio guide:** [`docs/civic-art-direction.md`](docs/civic-art-direction.md) — the ink-woodcut / gothic / crowd / hologram art direction, the fuller world (gothic skyline, blood-red eclipse, arena ink rites, dust and crisp ink-edge outlines), the three Blender character models grown from the 2D portraits, the FF7-style speech and battle transition, and the *Vigil of Ash* / *Cruor* score.
+- **Quiet workspace:** `npm run tidy` (`scripts/clean-workspace.mjs`) removes only `.DS_Store` files (skipping `.git/` and `node_modules/`), `tests/e2e/*.log`, and `artifacts/blender-smoke/`; `npm run tidy -- --dry-run` lists candidates without deleting.
+- **Tooling:** the DSH profile carries `dsh-blender-plugin` `3.1.0-alpha.2` (six `blender_*` tools and the `blender-modeling` skill); the repo adds `.agents/skills/lex-blender-world-art/SKILL.md` and `.agents/skills/lex-civic-role-design/SKILL.md`. The focused browser proofs are `tests/e2e/vetting-in-world.mjs` and `tests/e2e/civic-role-open-world.mjs` (both run with `SWIFTSHADER=1` in this pass).
 
 ---
 
@@ -114,6 +125,8 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1 --swiftshader --filt
 ## IV. Archival Provenance & Next Reading
 
 - **Master Codex & Guide Directory:** [`DOCUMENTATION.md`](DOCUMENTATION.md)
+- **Civic Life & the Quarter:** [`docs/civic-life-and-quarter.md`](docs/civic-life-and-quarter.md)
+- **Art, Ink & Audio Direction:** [`docs/civic-art-direction.md`](docs/civic-art-direction.md)
 - **Original Doctrine Corpus:** `public/assets/aistudio/system_prompt_default_0f45475a.txt`
 - **Complete Gameplay Manual:** [`docs/gameplay-complete-guide.md`](docs/gameplay-complete-guide.md)
 - **Multi-LLM & Autonomous Architect Architecture:** [`docs/ai-architecture-multi-llm-and-testing.md`](docs/ai-architecture-multi-llm-and-testing.md)

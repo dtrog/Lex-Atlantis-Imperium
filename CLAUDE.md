@@ -6,10 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy / tactical RPG running as a single-process web app: an Express server (`server.ts`, executed via `tsx`, no compile step) that serves a React 19 + TypeScript + Tailwind 4 + Three.js client. All game logic lives in plain TypeScript engines with zero React dependencies. All LLM features (Envoy chat, audiences, Architect & Judges, Swarm deliberations) call Google Gemini / OpenAI-compatible APIs strictly from the server.
 
+**Civic design frame (current).** The walkable 3D city — `world3d`, with the Blender-built Civic Quarter across the north bridge and Examinator-III's in-world Trial of Spirit — is the main play surface from `vetting` up. There is no world map and no foreign attack, siege or conquest in new gameplay: Stage 1 answers Examinator-III's four authored inquiries in the FF7-style `VettingSpeechOverlay` speech bubble at the Gate of Initiation and launches the Regula Octava duel via `BattleTransition`; afterwards a Doctrinal Office resolves to one of seven civic roles (`civicRoleForOffice`), each with three authored duties taken at Civic Posts I–III or directly in `CivicRolePanel`. The 3D viewport is the full-width hero (dossier, roster and role panel sit below it). The War Table tab is filtered out of the nav and legacy `wartable` routes/saves redirect to `world3d`; `WarTableView`, `declareWar` and the foreign-affairs engines remain in source for compatibility and tests, and new `siege`/`assassination` launches are rejected. Guides: `docs/civic-life-and-quarter.md` (roles/trial protocol) and `docs/civic-art-direction.md` (ink-woodcut look, character GLBs, speech/transition, audio). Role/duty rules: `.agents/skills/lex-civic-role-design/SKILL.md`; Blender asset pipeline: `.agents/skills/lex-blender-world-art/SKILL.md` (with the DSH `dsh-blender-plugin` `3.1.0-alpha.2` tools and `blender-modeling` skill; headless `blender_run` jobs build the GLBs).
+
 ## Commands
 
 - `npm run dev` (or `npm start`) — dev server starting at port 3000 (Express + Vite middleware, no build step). A busy port auto-advances to the next free one (up to 40); HMR shares the main HTTP server, so multiple instances can run side by side.
 - `npm run build` — production client build to `dist/`; serve with `NODE_ENV=production npm start`; `npm run clean` removes build output
+- `npm run tidy` — quiet workspace cleanup (`scripts/clean-workspace.mjs`): deletes `.DS_Store` files (skipping `.git/` and `node_modules/`), `tests/e2e/*.log`, and `artifacts/blender-smoke/`; `npm run tidy -- --dry-run` lists candidates without deleting. Everything else is kept.
 - `npm run lint` — typecheck via `tsc --noEmit`
 - `npm test` — all unit tests: `tsx --test src/game/*.test.ts` (node:test)
 - Single test: `./node_modules/.bin/tsx --test src/game/combatEngine.test.ts` (filter by name with `--test-name-pattern "..."`)
@@ -46,7 +49,9 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 ## Docs map
 
 - `docs/ai-architecture-multi-llm-and-testing.md` — LLM routing/failover, Architect & 3-Seat Council of Judges, demo walkthrough & test strategy
-- `docs/arena-breeding-gambling.md` — the Amphitheatrum economy: **one real-time, auto-resolved 3D arena show style** (`src/game/arenaShow.ts`; no player AP/turns), the live book, interventions, the Ludus Magni season and *Ludi Cursus*; 3D turn-based AP combat is only for non-arena missions (siege, assassination, brawl, vetting)
+- `docs/arena-breeding-gambling.md` — the Amphitheatrum economy: **one real-time, auto-resolved 3D arena show style** (`src/game/arenaShow.ts`; no player AP/turns), the live book, interventions, the Ludus Magni season and *Ludi Cursus*; 3D turn-based AP combat is only for non-arena missions (brawl, vetting; foreign siege/assassination launches are blocked)
+- `docs/civic-life-and-quarter.md` — the active civic-age contract: the in-world Trial of Spirit, seven roles from the 22 offices, 21 duties and 42 choices, XP ranks, trust, save normalisation, the screen flow, the Blender Civic Quarter provenance/audit, the retired play surfaces, `npm run tidy` and the local skills
+- `docs/civic-art-direction.md` — ink-woodcut / gothic / crowd / hologram art direction, the three Blender character GLBs grown from 2D portraits (`scripts/blender/civic_characters.py`), the FF7-style speech overlay and battle transition, the *Vigil of Ash* / *Cruor* score, honest limits and rebuild
 - `docs/feature-overview-good-and-evil.md` — complete feature index by good/evil path
 - `docs/gameplay-complete-guide.md` — full player-facing mechanics reference
 - Remaining `docs/*.md` are per-system guides (slavery, eugenics, beasts, Zersetzung & propaganda, swarms, missions, political manipulation, …)

@@ -11,3 +11,6 @@ coverage/
 # EGM review working artifacts (not shipped)
 goldfish_review_report.md
 .agent-teams/
+
+# Local agent / Blender job scratch output (manifests live in docs/blender)
+/artifacts/

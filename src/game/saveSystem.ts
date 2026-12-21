@@ -2,6 +2,7 @@ import { canLaunchCombatMission, isGatedActionId } from './actionGating';
 import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaCallings } from './arenaCallings';
 import { normalizeOfficePractices } from './officePractices';
+import { normalizeCivicRoleState } from './civicRoleEngine';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
@@ -1230,6 +1231,9 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,
   census: (value) => normalizeCensus(value),
   damnatio: (value) => normalizeDamnatio(value),
+  // Role-based civic duty standing: absent/garbage reads as an empty, fully
+  // usable state (0 XP, 40 trust, no locks), so legacy saves stay eligible.
+  civicRole: (value) => normalizeCivicRoleState(value),
 };
 
 /**
@@ -1501,9 +1505,14 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
     : [];
   const rawCombat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
   const requestedTheater = document.theater;
-  const theater: ActiveTheater = VALID_THEATERS.includes(requestedTheater as ActiveTheater)
-    ? (requestedTheater as ActiveTheater)
-    : 'polity';
+  // The War Table / world map is retired from play. Legacy saves that were
+  // parked there resume in the walkable 3D city instead of reviving it.
+  const theater: ActiveTheater =
+    requestedTheater === 'wartable'
+      ? 'world3d'
+      : VALID_THEATERS.includes(requestedTheater as ActiveTheater)
+        ? (requestedTheater as ActiveTheater)
+        : 'polity';
   const savedAt =
     typeof document.savedAt === 'string' && Number.isFinite(Date.parse(document.savedAt))
       ? document.savedAt

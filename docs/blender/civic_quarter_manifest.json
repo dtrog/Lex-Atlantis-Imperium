@@ -1,0 +1,270 @@
+{
+  "asset": "civic_quarter",
+  "generator": "scripts/blender/civic_quarter.py",
+  "blender": "5.3.1",
+  "units": "metres",
+  "coordinateSystem": {
+    "authoring": "Blender Z-up; entry faces -Y",
+    "runtime": "Three.js Y-up; loaded at x=0, z=-16.2 with no extra rotation (glTF maps Blender -Y to +Z, so the gate faces the bridge)",
+    "scale": "1 unit = 1 m"
+  },
+  "objects": 413,
+  "vertices": 11860,
+  "triangles": 22112,
+  "bounds": {
+    "min": [
+      -6.275,
+      -5.35,
+      0.0
+    ],
+    "max": [
+      6.275,
+      5.92,
+      8.27
+    ],
+    "size": [
+      12.55,
+      11.27,
+      8.27
+    ]
+  },
+  "materials": [
+    "MAT-CQ-Basalt",
+    "MAT-CQ-BasaltLight",
+    "MAT-CQ-Brass",
+    "MAT-CQ-Crimson",
+    "MAT-CQ-Cypress",
+    "MAT-CQ-Floor",
+    "MAT-CQ-HoloCyan",
+    "MAT-CQ-HoloViolet",
+    "MAT-CQ-LanternAmber",
+    "MAT-CQ-MarbleWarm",
+    "MAT-CQ-Plaster",
+    "MAT-CQ-Terracotta",
+    "MAT-CQ-WindowWarm"
+  ],
+  "exports": {
+    "glb": {
+      "path": "public/models/civic_quarter.glb",
+      "bytes": 1332264,
+      "sha256": "060373179ca4eb218cec571af8e3f77b8deca2c9bb73ccdaf3d8ce0b4ac6300b"
+    }
+  },
+  "previews": {
+    "hero": "docs/visuals/civic_quarter_hero.png",
+    "aerial": "docs/visuals/civic_quarter_aerial.png"
+  },
+  "audit": {
+    "available": true,
+    "mesh": {
+      "ok": true,
+      "state": "pass",
+      "verdict": "pass",
+      "clean": true,
+      "reason": "",
+      "totals": {
+        "objects": 413,
+        "tris": 22112,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "loose_verts": 0,
+        "self_intersections": 0,
+        "normals_inverted": 0,
+        "out_of_bounds": 0,
+        "empty_objects": 0,
+        "loose_edges": 0,
+        "normals_unknown": 0,
+        "normals_checked": 413,
+        "normals_multi_shell": 0,
+        "analysis_incomplete": 0
+      },
+      "analysis": {
+        "self_intersections": "analyzed",
+        "normals": "checked",
+        "incomplete_objects": 0
+      },
+      "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+      "hint": "回执较大（349353 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+      "nonpassObjects": []
+    },
+    "scene": {
+      "ok": true,
+      "state": "pass",
+      "verdict": "pass",
+      "clean": true,
+      "reason": "",
+      "totals": {
+        "objects": 414,
+        "tris": 22364,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "loose_verts": 0,
+        "self_intersections": 0,
+        "normals_inverted": 0,
+        "out_of_bounds": 0,
+        "empty_objects": 0,
+        "loose_edges": 0,
+        "normals_unknown": 0,
+        "normals_checked": 414,
+        "normals_multi_shell": 0,
+        "analysis_incomplete": 0
+      },
+      "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+      "worst": [
+        {
+          "name": "GEO-CQ-PLAZA-BASE-002",
+          "tris": 252,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-INNER-004",
+          "tris": 252,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-RING-BRASS-006",
+          "tris": 1024,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-RING-CYAN-008",
+          "tris": 768,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-DARK-CENTER-010",
+          "tris": 188,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-CENTER-GOLD-012",
+          "tris": 768,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-SPOKE-0-014",
+          "tris": 12,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-SPOKE-1-016",
+          "tris": 12,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-SPOKE-2-018",
+          "tris": 12,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "GEO-CQ-PLAZA-SPOKE-3-020",
+          "tris": 12,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        }
+      ]
+    }
+  },
+  "elapsedSec": 13.21
+}

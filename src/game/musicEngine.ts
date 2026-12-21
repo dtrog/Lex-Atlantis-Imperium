@@ -26,6 +26,8 @@ export interface MoodConfig {
     bell: number; // 0..1 occasional bell accent
   };
   percussionPattern: number[]; // 1 = hit on that 8th-note step
+  /** 0..1 hostile crowd / iron ambience bed (world and battle moods). */
+  ambience?: number;
 }
 
 // Scales (semitones from tonic).
@@ -65,6 +67,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     tempoBpm: 92,
     layers: { pad: 0.45, choir: 0.15, harp: 0.1, drums: 0.9, bell: 0.05 },
     percussionPattern: [1, 0, 1, 1, 1, 0, 1, 1],
+    ambience: 0.28,
   },
   council: {
     name: 'Concilium',
@@ -83,12 +86,13 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
   },
   world3d: {
-    name: 'Orbis',
-    rootMidi: 36,
-    scale: AEOLIAN,
-    tempoBpm: 52,
-    layers: { pad: 0.5, choir: 0.35, harp: 0.3, drums: 0.2, bell: 0.25 },
-    percussionPattern: [1, 0, 0, 0, 0, 0, 1, 0],
+    name: 'Vigil of Ash',
+    rootMidi: 37,
+    scale: PHRYGIAN,
+    tempoBpm: 62,
+    layers: { pad: 0.58, choir: 0.55, harp: 0.12, drums: 0.42, bell: 0.35 },
+    percussionPattern: [1, 0, 1, 1, 0, 1, 1, 0],
+    ambience: 0.34,
   },
   armory: {
     name: 'Ferraria',
@@ -150,6 +154,7 @@ class AmbientMusicDirector {
   private stepIndex = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private seed = 7;
+  private noiseBuffer: AudioBuffer | null = null;
 
   public start(): void {
     if (typeof window === 'undefined') return;
@@ -265,6 +270,53 @@ class AmbientMusicDirector {
     if (rand() < 0.06 && cfg.layers.bell > 0.02) {
       this.tone(noteToFreq(cfg.rootMidi + 24 + scale[Math.floor(rand() * scale.length)]), 1.6, 'sine', 0.03 * cfg.layers.bell, time, 0.4);
     }
+
+    // Hostile city breath: a slow crowd swell and the occasional far-off iron clank.
+    const ambience = cfg.ambience ?? 0;
+    if (ambience > 0.02) {
+      if (step === 0) this.crowdSwell(time, ambience);
+      if (step === 5 && rand() < 0.62) this.ironClank(time, ambience);
+      if (step === 2 && rand() < 0.3) this.ironClank(time + 0.11, ambience * 0.7);
+    }
+  }
+
+  /** A breath of a thousand throats behind the walls (filtered noise swell). */
+  private crowdSwell(when: number, amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.padBus) return;
+    if (!this.noiseBuffer) {
+      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      const rand = mulberry32(0xc0ffee);
+      for (let i = 0; i < data.length; i += 1) data[i] = (rand() * 2 - 1) * 0.55;
+      this.noiseBuffer = buffer;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.72;
+    filter.frequency.setValueAtTime(210, when);
+    filter.frequency.linearRampToValueAtTime(470, when + 1.8);
+    filter.frequency.exponentialRampToValueAtTime(290, when + 3.3);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime(0.085 * amount, when + 0.85);
+    gain.gain.linearRampToValueAtTime(0.06 * amount, when + 2.0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 3.5);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.padBus);
+    source.start(when);
+    source.stop(when + 3.7);
+  }
+
+  /** Distant chains and iron gates — the sound of the arena's teeth. */
+  private ironClank(when: number, amount: number): void {
+    this.tone(1320, 0.22, 'square', 0.011 * amount, when, 0.005);
+    this.tone(1890, 0.18, 'triangle', 0.009 * amount, when + 0.055, 0.008);
+    this.tone(690, 0.26, 'sawtooth', 0.008 * amount, when + 0.1, 0.012);
   }
 
   private tone(freq: number, dur: number, type: OscillatorType, peak: number, when: number, attack = 0.02): void {

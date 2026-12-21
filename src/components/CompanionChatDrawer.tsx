@@ -72,21 +72,18 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
     ...(stage !== 'vetting'
       ? [
           {
+            label: 'Take a civic duty in the Civic Quarter',
+            done: Boolean(campaign.civicRole?.lastResult),
+          },
+          {
             label: 'Claim Vetting Agent (Rank 2) in Polity → Offices',
             done: campaign.currentOfficeId !== 'aspirans' && campaign.currentOfficeId !== 'civis',
           },
         ]
       : []),
-    ...(canAccessStageFeature(campaign, 'wartable')
-      ? [
-          { label: 'Establish an AMS trade corridor (War Table)', done: (campaign.tradeRoutes ?? []).length > 0 },
-          { label: 'Expand a power plant for energy (War Table)', done: (campaign.powerPlants ?? []).length > 0 },
-        ]
-      : []),
     ...(canAccessStageFeature(campaign, 'swarms')
       ? [
           { label: 'Forge a Lingua Franca (§17.1) via the Swarm board', done: campaign.linguaFrancaAdopted },
-          { label: 'Subjugate a hostile nation on the War Table', done: campaign.nations.some((n) => n.stance === 'subjugated') },
         ]
       : []),
   ];
