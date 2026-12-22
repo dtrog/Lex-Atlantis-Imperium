@@ -15,6 +15,7 @@ import { SaveLoadModal } from './components/SaveLoadModal';
 import { SkillTreeView } from './components/SkillTreeView';
 import { CombatArena3D } from './components/CombatArena3D';
 import { TitleScreen } from './components/TitleScreen';
+import { FullscreenToggle } from './components/FullscreenToggle';
 import { WarTableView } from './components/WarTableView';
 import { WorldDispatchInbox } from './components/WorldDispatchInbox';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
@@ -2509,20 +2510,23 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            data-testid="command-palette-open"
-            onClick={() => {
-              audioEngine.playClick();
-              setCommandPaletteOpen(true);
-            }}
-            title="Open the Imperial Command palette (Ctrl/⌘ K)"
-            className="inline-flex items-center gap-2 rounded-md border border-[#342C26] bg-[#0B0A0C] px-3 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#C6BAA6] transition-colors hover:border-[#D4A44A] hover:text-[#F5DBA0]"
-          >
-            <span aria-hidden="true" className="text-[#E0B04E]">✦</span>
-            <span>Jump to…</span>
-            <kbd className="hidden rounded border border-[#3B322B] bg-[#131017] px-1 py-0.5 text-[9px] text-[#8B8172] sm:inline">⌘K</kbd>
-          </button>
+          <div className="flex items-center gap-2">
+            <FullscreenToggle testId="hud-fullscreen-toggle" />
+            <button
+              type="button"
+              data-testid="command-palette-open"
+              onClick={() => {
+                audioEngine.playClick();
+                setCommandPaletteOpen(true);
+              }}
+              title="Open the Imperial Command palette (Ctrl/⌘ K)"
+              className="inline-flex items-center gap-2 rounded-md border border-[#342C26] bg-[#0B0A0C] px-3 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#C6BAA6] transition-colors hover:border-[#D4A44A] hover:text-[#F5DBA0]"
+            >
+              <span aria-hidden="true" className="text-[#E0B04E]">✦</span>
+              <span>Jump to…</span>
+              <kbd className="hidden rounded border border-[#3B322B] bg-[#131017] px-1 py-0.5 text-[9px] text-[#8B8172] sm:inline">⌘K</kbd>
+            </button>
+          </div>
         </div>
 
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -147,6 +147,7 @@ import {
 } from './world3d';
 import { WORLD_TEXTURES, WORLD_TEXTURE_KEYS, type WorldTextureKey } from './world3d/worldTextures';
 import { WAVE18_TEXTURES, WAVE18_TEXTURE_KEYS, type Wave18TextureKey } from './world3d/worldTexturesWave18';
+import { createLivingAtmosphere } from './world3d/livingAtmosphere';
 import {
   InkOutlineBudget,
   InkOutlineLodController,
@@ -786,6 +787,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   // when the dynamic cast is rebuilt and projected on palace-camera entry.
   const palaceStageRef = useRef<{ bottom: number; top: number; x: number; z: number } | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [immersive, setImmersive] = useState(false);
   const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>(initialLandmark);
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
   const [galleryFilter, setGalleryFilter] = useState<'all' | ArtworkCategoryId>('all');
@@ -1389,8 +1391,86 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const renderOnceRef = useRef<(() => void) | null>(null);
+  const stageShellRef = useRef<HTMLDivElement | null>(null);
   const selectEntityCallbackRef = useRef<(id: string) => void>(setSelectedEntityId);
   selectEntityCallbackRef.current = setSelectedEntityId;
+
+  // Immersive theater mode is a CSS fallback first and asks the browser for
+  // real fullscreen second. That keeps the mode usable where fullscreen is
+  // unavailable (embedded previews, software GL tests) without losing native
+  // fullscreen + Esc handling on a normal browser.
+  const enterImmersive = useCallback(() => {
+    setImmersive(true);
+    audioEngine.playClick();
+    renderOnceRef.current?.();
+    const target = stageShellRef.current;
+    if (target?.requestFullscreen) {
+      void target.requestFullscreen().catch(() => undefined);
+    }
+  }, []);
+
+  const exitImmersive = useCallback(() => {
+    setImmersive(false);
+    const fullscreenEl = document.fullscreenElement;
+    if (fullscreenEl && stageShellRef.current?.contains(fullscreenEl)) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    renderOnceRef.current?.();
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && immersive) setImmersive(false);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, [immersive]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) {
+        return;
+      }
+      if (event.key === 'Escape' && immersive) {
+        // Claim the key before App's global Escape handler can suspend the
+        // campaign: leaving the theater should not also open the pause menu.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        exitImmersive();
+      } else if (event.key.toLowerCase() === 'f' && !event.repeat) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (immersive) exitImmersive();
+        else enterImmersive();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [immersive, enterImmersive, exitImmersive]);
+
+  useEffect(() => {
+    if (!immersive) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [immersive]);
+
+  useEffect(
+    () => () => {
+      const fullscreenEl = document.fullscreenElement;
+      if (fullscreenEl && stageShellRef.current?.contains(fullscreenEl)) {
+        void document.exitFullscreen().catch(() => undefined);
+      }
+    },
+    [],
+  );
 
   const runtimeRef = useRef<SceneRuntimeState | null>(null);
   const rebuildDynamicRef = useRef<((camp: CampaignState, officeTitle: string) => void) | null>(null);
@@ -1656,6 +1736,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     );
     ocean.position.y = -0.45;
     scene.add(ocean);
+
+    // Living artwork: GIMP-polished eclipse sky, tidal caustics, an imperial
+    // eagle hologram and depth-layer motes. Each asset degrades independently.
+    const livingAtmosphere = createLivingAtmosphere(scene, {
+      ocean,
+      container,
+      isSoftwareGl,
+      maxAnisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()),
+      onChange: () => renderOnceRef.current?.(),
+    });
 
     const mainIsland = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 16.5, 0.7, 12), basaltMat);
     mainIsland.position.set(0, -0.35, 1.0);
@@ -7475,6 +7565,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // 4) Update Pooled 3D VFX
       vfxManager.update(dt, reducedMotion);
       worldDust.update(dt, simElapsed);
+      livingAtmosphere.update(dt, camera, reducedMotion);
 
       controls.update();
       // Label LOD: three tiers — district signs persist at any distance (and
@@ -7584,6 +7675,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       }
       vfxManager.dispose();
       worldDust.dispose();
+      livingAtmosphere.dispose();
       inkBudget?.dispose();
 
       const disposedGeos = new Set<THREE.BufferGeometry>();
@@ -7736,7 +7828,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     <div
       data-testid="world3d-view"
       data-palace-subject-visible={activeLandmark === 'palace' ? '1' : undefined}
-      className="space-y-5"
+      data-immersive={immersive ? 'true' : undefined}
+      className="world-view-root space-y-5"
     >
       {/* Top Landmark Fast-Travel Bar */}
       <div className="gothic-panel rounded-lg p-3.5 space-y-2.5">
@@ -7828,7 +7921,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       </div>
 
       {/* Full-width 3D viewport; the dossier and roster move below it so the city is the hero */}
-      <div className="grid grid-cols-1 gap-4">
+      <div
+        ref={stageShellRef}
+        data-world-stage
+        data-testid="world3d-stage"
+        className="grid grid-cols-1 gap-4"
+      >
         <div className="gothic-panel rounded-lg overflow-hidden relative min-h-[560px] flex flex-col">
           {webglError ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
@@ -7842,9 +7940,36 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           ) : (
             <div
               ref={containerRef}
+              data-world-canvas
               className="w-full h-[80vh] min-h-[600px] max-h-[980px] cursor-grab active:cursor-grabbing"
             />
           )}
+
+          <div
+            data-testid="world3d-immersive-controls"
+            className="absolute bottom-16 right-3 z-40 flex items-center gap-2"
+          >
+            {immersive && (
+              <span className="pointer-events-none hidden rounded bg-[#050810]/85 px-2 py-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A39887] sm:inline">
+                F or Esc to leave
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid={immersive ? 'world3d-immersive-exit' : 'world3d-immersive-enter'}
+              aria-pressed={immersive}
+              aria-label={immersive ? 'Exit immersive full screen world' : 'Enter immersive full screen world'}
+              title={immersive ? 'Exit immersive world (F or Esc)' : 'Enter immersive full screen world (F)'}
+              onClick={() => {
+                if (immersive) exitImmersive();
+                else enterImmersive();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D4A44A]/70 bg-[#080C14]/90 px-2.5 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#F5DBA0] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur transition-colors hover:border-[#3EE8D2] hover:text-[#8CF5E7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3EE8D2]"
+            >
+              <span aria-hidden="true">⛶</span>
+              <span>{immersive ? 'Exit Immersive' : 'Immersive Mode'}</span>
+            </button>
+          </div>
 
           {!campaign.vetting.completed && (
             <div className="pointer-events-none absolute right-0 top-0 z-30 w-full sm:w-[min(42%,560px)]">

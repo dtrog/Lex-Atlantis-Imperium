@@ -9,9 +9,11 @@
  *   4. disciplining the spouse (the spouse-panel Discipline button);
  *   5. disciplining a slave (the slave card's Work Harder button).
  *
- * Each opens the shared `DomusCeremony3D` overlay, moves through three 2.4 s
- * beats, locks Leave until the third beat ends, and persists the real engine
- * result to the autosave. Screenshots are written for all four kinds.
+ * Each first opens the stakes-first Rite of Consequence with the exact numbers
+ * the engine will apply, then opens the shared `DomusCeremony3D` overlay after
+ * the seal, moves through three 2.4 s beats, locks Leave until the third beat
+ * ends, and persists the real engine result to the autosave. Screenshots are
+ * written for all four kinds plus the wager prompt.
  */
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -26,6 +28,7 @@ const SHOTS = {
   dose: path.join(OUT_DIR, 'domus-dose-live.png'),
   adultery: path.join(OUT_DIR, 'domus-adultery-live.png'),
   discipline: path.join(OUT_DIR, 'domus-discipline-live.png'),
+  wager: path.join(OUT_DIR, 'domus-wager-live.png'),
 };
 const SAVE_STORAGE_KEY = 'lex_atlantis_imperium_slots_v2';
 const SAVE_DIALOG = '[aria-labelledby="save-load-modal-title"]';
@@ -126,6 +129,50 @@ async function readChamber() {
       inkLines: Number(wrap?.getAttribute('data-ink-stage-lines') || 0),
     };
   });
+}
+
+/** The stakes-first prompt that must be confirmed before any chamber opens. */
+async function waitRitePrompt() {
+  return await waitForCondition(
+    () => {
+      const dialog = document.querySelector('[role="dialog"][aria-labelledby="rite-title"]');
+      if (!dialog) return null;
+      return {
+        title: (dialog.querySelector('#rite-title')?.textContent || '').trim(),
+        text: (dialog.textContent || '').replace(/\s+/g, ' ').trim(),
+      };
+    },
+    6000,
+    50,
+    'The Rite of Consequence did not open'
+  );
+}
+
+/** Wait for the two-step prompt to arm, then seal the named consequence. */
+async function sealRite(label) {
+  const pattern = `^${label}$`;
+  const armed = await waitForCondition(
+    (src) => {
+      const dialog = document.querySelector('[role="dialog"][aria-labelledby="rite-title"]');
+      if (!dialog) return false;
+      const re = new RegExp(src, 'i');
+      return Array.from(dialog.querySelectorAll('button')).some(
+        (button) => !button.disabled && re.test((button.textContent || '').trim())
+      );
+    },
+    4000,
+    50,
+    `The rite confirm button "${label}" never armed`,
+    [pattern]
+  );
+  assert.ok(armed, `The rite confirm button "${label}" never armed`);
+  await clickButtonByText(pattern);
+  await waitForCondition(
+    () => !document.querySelector('[role="dialog"][aria-labelledby="rite-title"]'),
+    4000,
+    50,
+    'The rite prompt did not close after its seal'
+  );
 }
 
 async function waitChamberOpen(kind) {
@@ -404,6 +451,20 @@ try {
     'No enabled Adultery button in the spouse panel',
   );
   await clickButtonByText('Adultery');
+  const adulteryRite = await waitRitePrompt();
+  assert.equal(adulteryRite.title, 'The Curtained Room · Aelia the Bound');
+  assert.match(adulteryRite.text, /Catch chance 50% with your Luck · base threshold 50%\./);
+  assert.match(
+    adulteryRite.text,
+    /If caught: grievance 0 → 40 \(\+40\) · Adulterer brand · deed weight 12\./
+  );
+  assert.match(adulteryRite.text, /If unseen: a secret heir is born to Aelia the Bound; no brand, no grievance\./);
+  assert.doesNotMatch(adulteryRite.text, /Poison exposure/, 'a kind spouse does not poison');
+  // Let the 500 ms arming tick pass so the screenshot shows the live action,
+  // not the "Preparing the rite..." placeholder.
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  await writeFile(SHOTS.wager, await driver.cdp.captureScreenshot());
+  await sealRite('Risk the bed');
   const adultery = await playChamber('adultery', 'Adultery', async (third) => {
     assert.equal(third.title, 'THE UNLAWFUL BED');
     assert.equal(third.secondary, 'The household knows', 'the caught affair says the household knows');
@@ -490,6 +551,34 @@ try {
     'No enabled Discipline button in the spouse panel',
   );
   await clickButtonByText('Discipline');
+  const disciplineRite = await waitRitePrompt();
+  assert.equal(disciplineRite.title, 'The Rod · Livia Corvus');
+  assert.match(disciplineRite.text, /Grievance 0\/100 · backfire threshold 20% \(20% with your Luck\)\./);
+  assert.match(disciplineRite.text, /If the lesson holds: grievance 0 → 0 \(−30\) · no brand\./);
+  assert.match(disciplineRite.text, /If it backfires: grievance 0 → 18 \(\+18\) · the lesson fails\./);
+  assert.match(disciplineRite.text, /Backfire 1 of 3 toward the Spouse-Beater brand\. Deed weight 20\./);
+  // Wager accepted, then cancelled: the grievance must not move.
+  await driver.cdp.keyTap('Escape');
+  await waitForCondition(
+    () => !document.querySelector('[role="dialog"][aria-labelledby="rite-title"]'),
+    3000,
+    50,
+    'Escape did not close the discipline rite prompt'
+  );
+  await sleep(500);
+  assert.equal(
+    await evaluateRetry(() => Boolean(document.querySelector('[data-testid="domus-cinematic"]'))),
+    false,
+    'a cancelled wager must not open a chamber'
+  );
+  const afterCancelled = await readArchiveCampaign();
+  assert.equal(afterCancelled?.spouseState?.grievance, 0, 'cancelling the discipline wager leaves grievance unchanged');
+  assert.equal(afterCancelled?.spouseState?.disciplineBackfires, 0, 'cancelling the discipline wager leaves the backfire count unchanged');
+  // Reopen and take the same wager for real.
+  await clickButtonByText('Discipline');
+  const disciplineRiteAgain = await waitRitePrompt();
+  assert.match(disciplineRiteAgain.text, /Grievance 0\/100 · backfire threshold 20% \(20% with your Luck\)\./);
+  await sealRite('Deliver the discipline');
   const discipline = await playChamber('discipline', 'Discipline spouse', async (third) => {
     assert.equal(third.title, 'HOUSEHOLD DISCIPLINE');
     assert.equal(third.primary, 'the rod');
@@ -514,6 +603,11 @@ try {
     'No enabled Work Harder button in the slave card',
   );
   await clickButtonByText('Work Harder');
+  const slaveOrderRite = await waitRitePrompt();
+  assert.equal(slaveOrderRite.title, 'Order harder labour');
+  assert.match(slaveOrderRite.text, /Aelia the Bound: health −4/);
+  assert.match(slaveOrderRite.text, /Aelia the Bound: work rate \+20/);
+  await sealRite('Carry out the order');
   const slaveDiscipline = await playChamber('discipline', 'Discipline slave', async (third) => {
     assert.equal(third.secondary, 'The order was carried out');
     assert.match(third.subtitle, /Aelia the Bound · a slave of the house/i, 'the slave is named on the subject card');

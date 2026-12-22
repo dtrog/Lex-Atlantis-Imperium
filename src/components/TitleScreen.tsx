@@ -1,6 +1,7 @@
 import React from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { ImperialTitleLockup } from './GothicIcons';
+import { FullscreenToggle } from './FullscreenToggle';
 
 interface TitleScreenProps {
   hasSavedCampaign: boolean;
@@ -42,6 +43,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-[#E0B04E]/70 via-[#3EE8D2]/60 to-transparent"
       />
+
+      <FullscreenToggle testId="title-fullscreen-toggle" className="absolute right-4 top-4 z-20 backdrop-blur" />
 
       {/* Left-Third Title Lockup & Menu */}
       <section className="relative z-10 w-full max-w-2xl px-8 md:px-16 lg:px-20 flex flex-col items-start gap-5 md:gap-7">

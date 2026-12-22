@@ -372,6 +372,16 @@ Four accepted Wave 19 P1s landed together, without new screens or cards:
 
 **Evidence.** Full `npm test` **2,257 pass / 0 fail**; lint + build clean; docs + parity + artwork **184 pass**; **27 focused E2Es**, including the cast-asserting `deed-cinematic.mjs` and the new `beast-breeding-cast.mjs` (Magister + assistant, PROGENY BORN, `beast-breeding-live.png`). Captures: `deed-cinematic-live.png`, `beast-breeding-live.png`.
 
+### Wave 24 — stakes-first Domus
+
+No Domus act is a one-click coin flip now. Before **Discipline**, **Adultery** or any slave order (`Work harder`, `Eat less`, …) commits, the Polity view opens the **Rite of Consequence** wager: the exact threshold and luck-adjusted chance, grievance before → after, the `Adulterer` brand and deed weight 12, `Poison exposure: 35%` when the spouse is evil, and the health/work-rate cost of the order. `Escape` or **Withdraw the rite** leaves the campaign untouched. `previewDisciplineSpouse` / `previewAdultery` are the same functions the commit path calls — same seed, threshold and luck bias. The Household Hub brawls show the real ledger diff before `Seal the blow`; a strike is never `HELD` and the chamber shows the applied rows (`GRIEVANCE +14`, `AFFINITY −16` for the spouse). The chamber quotes the result in one row — `42 / 100 · 50 TO CATCH · CAUGHT`, `99 / 100 · 50 TO CATCH · UNSEEN`, `15 / 100 · 20 TO BACKFIRE · BACKFIRED` — never prints a zero `ETHICS` row, and the deed ledger shows **DEED WEIGHT 12** with **NOTORIETY +6** (weight 40 for heir eugenics) instead of a second ethics figure.
+
+![The wager before the bed is risked](screenshots/domus-wager-live.png)
+
+*Live capture (`docs/screenshots/domus-wager-live.png`, 1440×900): the stakes prompt before `Adultery` — catch chance 50%, grievance 0 → 40, the Adulterer brand, deed weight 12, and a secret heir if unseen.*
+
+**Evidence.** `spouseDynamics.test.ts` (preview = commit; poison 35%), `domusCeremony.test.ts` (LUCK CHECK rows; no-roll never HELD; applied strike/order rows), `domusCeremonyWiring.test.ts` (armed triggers), `deedCinematic.test.ts` (DEED WEIGHT); lint + build clean; full `npm test` **2,266 pass / 0 fail**; docs + parity + artwork **184 pass**; `domus-ceremonies.mjs` re-run with prompt assertions and `domus-wager-live.png`.
+
 ## IV. The Civic Quarter in 3D — a Blender-built north bank
 
 ### What stands there

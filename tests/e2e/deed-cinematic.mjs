@@ -210,6 +210,19 @@ try {
   );
   await clickButtonByText('Adultery');
 
+  // Wave 24: Adultery now opens the stakes-first Rite of Consequence before
+  // anything is committed. Read the stakes, then arm and seal the wager.
+  await waitForCondition(
+    () =>
+      Array.from(document.querySelectorAll('[role="dialog"][aria-labelledby="rite-title"] button')).some(
+        (button) => !button.disabled && /^Risk the bed$/i.test((button.textContent || '').trim())
+      ),
+    6000,
+    50,
+    'The adultery wager did not arm its "Risk the bed" button'
+  );
+  await clickButtonByText('Risk the bed');
+
   // The adultery ceremony plays first (co-occurrence). Play it through and close.
   await waitForCondition(
     () => document.querySelector('[data-testid="domus-cinematic"]')?.getAttribute('data-kind') === 'adultery',
@@ -260,8 +273,9 @@ try {
     'the Censor, the accused and two witnesses are staged under the brand',
   );
   assert.equal(deed.closeDisabled, true, 'Leave is locked until the rite ends');
-  assert.ok(deed.ledger.some((v) => /^-\d+$/.test(v)), `ethics ledger shows a negative delta: ${deed.ledger.join('/')}`);
-  assert.ok(deed.ledger.some((v) => /^\d+\s*\/\s*100$/.test(v)), `notoriety ledger shows /100: ${deed.ledger.join('/')}`);
+  assert.match(deed.ledgerText, /DEED WEIGHT\s*12/, `the deed ledger shows the defining weight: ${deed.ledgerText}`);
+  assert.match(deed.ledgerText, /NOTORIETY\s*\+6 · 6 \/ 100/, `the notoriety ledger shows the gain and total: ${deed.ledgerText}`);
+  assert.ok(deed.ledger.some((v) => /^\+\d+ · \d+\s*\/\s*100$/.test(v)), `notoriety ledger value keeps its gain + /100: ${deed.ledger.join('/')}`);
 
   await waitForCondition(
     () => document.querySelector('[data-testid="deed-cinematic"]')?.getAttribute('data-phase') === 'three',

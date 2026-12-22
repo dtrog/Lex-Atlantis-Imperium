@@ -449,6 +449,16 @@ The deed and breeding chambers had light, ledgers and sigils but nobody to read 
 
 **Evidence.** `src/game/cinematicCast.test.ts` (3 tests), lint + build clean, full `npm test` **2,257 pass / 0 fail**, docs + parity + artwork **184 pass**; 27 focused E2Es, including the cast-asserting `deed-cinematic.mjs` and the new `beast-breeding-cast.mjs`; captures `deed-cinematic-live.png` and `beast-breeding-live.png`.
 
+### Wave 24 — the wager before the rite
+
+The Domus stage now has a door with a price on it. `PolityView` opens the shared graphite **Rite of Consequence** prompt before `Discipline`, `Adultery` and every slave order: gold small-caps title (`THE CURTAINED ROOM · AELIA THE BOUND`), the `LEX ATLANTIS · THE UNLAWFUL BED` clause, the exact ledger lines, and a two-step footer (`WITHDRAW THE RITE` beside the seal, which arms after 500 ms). `Discipline` names the rod, the threshold (20% or 50%) and the path to the brand; `Adultery` names the catch chance, the +40 grievance, `Adulterer`, deed weight 12 and the secret heir; slave orders show their health and work-rate cost. The Household Hub brawls use the same prompt with the real `diffConsequences` ledger before `Seal the blow`. The chamber then quotes the bet the player actually placed: one `LUCK CHECK` row (`42 / 100 · 50 TO CATCH · CAUGHT`), applied rows for no-roll acts (never `HELD`), no zero ETHICS row, and a `DEED WEIGHT` row in the Censor's ledger instead of a duplicate figure.
+
+![The wager before the bed is risked](screenshots/domus-wager-live.png)
+
+*Live capture (`docs/screenshots/domus-wager-live.png`, 1440×900): the stakes prompt before `Adultery`; the gold seal is one `Risk the bed` press away.*
+
+**Evidence.** `spouseDynamics.test.ts`, `domusCeremony.test.ts`, `domusCeremonyWiring.test.ts`, `deedCinematic.test.ts` (60 focused tests); full `npm test` **2,266 pass / 0 fail**; lint + build clean; docs + parity + artwork **184 pass**; `domus-ceremonies.mjs` re-run with the prompt assertions and `domus-wager-live.png`.
+
 ### W2-C — the repair pass (basilica, framing, nameplates, value)
 
 Wave 2 applied the art-refiner's one-file repair list to `ImperiumWorld3DView.tsx`:

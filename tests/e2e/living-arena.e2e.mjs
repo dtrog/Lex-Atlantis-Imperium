@@ -9188,6 +9188,36 @@ export function registerTests(register) {
           true,
           `LA-26: could not find the ${label} button for ${name} (${res.reason || 'unknown'})`
         );
+        // Wave 24: an enabled slave order opens the stakes-first Rite of
+        // Consequence. Bypass pointer hit-testing (a ceremony overlay may be
+        // mounted from the previous order), wait for the armed confirm, then
+        // seal it through the real DOM node.
+        if (!res.disabled) {
+          let armed = false;
+          const armDeadline = Date.now() + 4000;
+          while (Date.now() < armDeadline) {
+            armed = await driver.cdp.evaluate(() => {
+              const dialog = document.querySelector('[role="dialog"][aria-labelledby="rite-title"]');
+              if (!dialog) return false;
+              const confirm = Array.from(dialog.querySelectorAll('button')).find(
+                (button) =>
+                  !button.disabled && /^Carry out the order$/i.test((button.textContent || '').trim())
+              );
+              if (!confirm) return false;
+              confirm.click();
+              return true;
+            });
+            if (armed) break;
+            await sleep(50);
+          }
+          assert.equal(armed, true, `LA-26: the ${label} wager never armed`);
+          await driver.waitFor(
+            () => !document.querySelector('[role="dialog"][aria-labelledby="rite-title"]'),
+            4000,
+            50,
+            'LA-26: the slave-order wager did not close'
+          );
+        }
         return res;
       };
 

@@ -229,6 +229,160 @@ test('domus outcome builders derive caught/hidden and backfired/held from real e
   }
 });
 
+test('domus ceremony copy — a weighted roll carries its threshold in one LUCK CHECK row', () => {
+  const caught = domusCeremonyCopy({
+    ...SCENES.adultery,
+    outcome: 'caught',
+    roll: 0.41443988191895187,
+    threshold: 0.5,
+    chance: 0.5,
+    ethicsDelta: 0,
+    tyrannyDelta: 0,
+  });
+  assert.equal(caught.ledger.find((r) => r.label === 'LUCK CHECK')?.value, '42 / 100 · 50 TO CATCH · CAUGHT');
+  assert.equal(caught.ledger.some((r) => r.label === 'THE HOUSE'), false, 'the outcome lives in the LUCK CHECK row');
+  assert.equal(caught.ledger.some((r) => r.label === 'ETHICS'), false, 'a zero ETHICS row is not printed');
+  assert.equal(caught.ledger.some((r) => r.label === 'TYRANNY'), false, 'a zero TYRANNY row is not printed');
+
+  const hidden = domusCeremonyCopy({
+    ...SCENES.adultery,
+    outcome: 'hidden',
+    roll: 0.9881794720422477,
+    threshold: 0.5,
+  });
+  assert.equal(hidden.ledger.find((r) => r.label === 'LUCK CHECK')?.value, '99 / 100 · 50 TO CATCH · UNSEEN');
+
+  const backfired = domusCeremonyCopy({
+    ...SCENES.discipline,
+    outcome: 'backfired',
+    roll: 0.14458474493585527,
+    threshold: 0.2,
+    chance: 0.1,
+  });
+  assert.equal(backfired.ledger.find((r) => r.label === 'LUCK CHECK')?.value, '15 / 100 · 20 TO BACKFIRE · BACKFIRED');
+  assert.equal(backfired.ledger.some((r) => r.label === 'DISCIPLINE'), false);
+
+  const held = domusCeremonyCopy({
+    ...SCENES.discipline,
+    outcome: 'held',
+    roll: 0.4512807675637305,
+    threshold: 0.5,
+    chance: 0.5,
+  });
+  assert.equal(held.ledger.find((r) => r.label === 'LUCK CHECK')?.value, '46 / 100 · 50 TO BACKFIRE · HELD');
+});
+
+test('domus ceremony builders take explicit outcome and threshold, and never invent a held lesson', () => {
+  const caught = ceremonyForAdultery({
+    actorName: 'Valerius Corvus',
+    targetName: 'Aelia the Bound',
+    targetRole: 'a slave of the house',
+    message: 'The prose is irrelevant now.',
+    outcome: 'caught',
+    threshold: 0.5,
+    chance: 0.4,
+    roll: 0.41443988191895187,
+  });
+  assert.equal(caught.outcome, 'caught');
+  assert.equal(caught.threshold, 0.5);
+  const hidden = ceremonyForAdultery({
+    actorName: 'Valerius Corvus',
+    targetName: 'Aelia the Bound',
+    targetRole: 'a slave of the house',
+    message: 'Your adultery has been discovered.',
+    outcome: 'hidden',
+    threshold: 0.5,
+    roll: 0.9881794720422477,
+  });
+  assert.equal(hidden.outcome, 'hidden', 'an explicit outcome overrides the old English prose heuristic');
+
+  const backfired = ceremonyForDiscipline({
+    actorName: 'Valerius Corvus',
+    targetName: 'Livia Corvus',
+    targetRole: 'the spouse',
+    detail: 'the rod',
+    message: 'The household is brought to heel.',
+    outcome: 'backfired',
+    threshold: 0.5,
+    chance: 0.4,
+    roll: 0.4512807675637305,
+  });
+  assert.equal(backfired.outcome, 'backfired');
+  const held = ceremonyForDiscipline({
+    actorName: 'Valerius Corvus',
+    targetName: 'Livia Corvus',
+    targetRole: 'the spouse',
+    detail: 'the rod',
+    message: 'Your discipline backfired.',
+    outcome: 'held',
+    threshold: 0.2,
+    roll: 0.4512807675637305,
+  });
+  assert.equal(held.outcome, 'held');
+
+  const noRoll = ceremonyForDiscipline({
+    actorName: 'Valerius Corvus',
+    targetName: 'Livia Corvus',
+    targetRole: 'the spouse',
+    detail: 'the rod',
+    message: 'The household is brought to heel.',
+  });
+  assert.equal(noRoll.outcome, undefined, 'no roll, no held lesson');
+  assert.equal(domusCeremonyCopy(noRoll).ledger.some((r) => r.value === 'HELD'), false);
+});
+
+test('domus ceremony copy — a spouse strike prints the applied rows and never HELD', () => {
+  const campaign = withHousehold();
+  const res = brawlHouseholdMember(campaign, 'spouse');
+  const affinityOf = (state: CampaignState) =>
+    state.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)?.relationship.affinity ?? 0;
+  const deed = res.state.deeds.at(-1)!;
+  const scene = ceremonyForStrike({
+    actorName: campaign.profile.name,
+    targetName: campaign.dynasty.spouseName!,
+    targetRole: 'the spouse',
+    detail: 'the open hand',
+    deed: deed.label,
+    brand: deed.epithet,
+    ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
+    effects: [
+      { label: 'GRIEVANCE', value: `+${(res.state.spouseState?.grievance ?? 0) - (campaign.spouseState?.grievance ?? 0)}` },
+      { label: 'AFFINITY', value: `−${Math.abs(affinityOf(res.state) - affinityOf(campaign))}` },
+    ],
+  });
+  const copy = domusCeremonyCopy(scene);
+  assert.deepEqual(
+    copy.ledger.filter((r) => ['ETHICS', 'GRIEVANCE', 'AFFINITY'].includes(r.label)).map((r) => `${r.label}:${r.value}`),
+    ['ETHICS:-10', 'GRIEVANCE:+14', 'AFFINITY:−16']
+  );
+  assert.equal(copy.ledger.some((r) => r.label === 'LUCK CHECK'), false, 'a strike has no roll');
+  assert.doesNotMatch(JSON.stringify(copy), /HELD/);
+  assert.equal(copy.ledger.some((r) => r.label === 'THE DEED'), true);
+  assert.equal(copy.ledger.some((r) => r.label === 'THE BRAND'), true);
+});
+
+test('domus ceremony copy — a slave order prints WORK RATE and HEALTH from the real engine result', () => {
+  const campaign = withHousehold();
+  const slave = campaign.slaves[0];
+  const after = disciplineSlave(campaign, slave.id, 'work_harder');
+  const scene = ceremonyForSlaveOrder({
+    actorName: campaign.profile.name,
+    before: campaign,
+    after,
+    slaveId: slave.id,
+    mode: 'work_harder',
+  });
+  assert.ok(scene);
+  const copy = domusCeremonyCopy(scene!);
+  assert.deepEqual(
+    copy.ledger.filter((r) => ['WORK RATE', 'HEALTH'].includes(r.label)).map((r) => `${r.label}:${r.value}`),
+    ['WORK RATE:+20', 'HEALTH:−4']
+  );
+  assert.equal(copy.ledger.some((r) => r.label === 'LUCK CHECK'), false);
+  assert.doesNotMatch(JSON.stringify(copy), /HELD/);
+  assert.ok(copy.ledger.some((r) => r.label === 'THE ORDER' && r.value === 'CARRIED OUT'));
+});
+
 test('domus ceremony copy — office carries title, oath and cost', () => {
   const c = domusCeremonyCopy(SCENES.office);
   assert.equal(c.title, 'Legifer');

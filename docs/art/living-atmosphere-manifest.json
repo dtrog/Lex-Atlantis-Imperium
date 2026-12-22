@@ -1,0 +1,84 @@
+{
+  "title": "Lex Atlantis — Living Atmosphere artwork pass",
+  "provider": "google-sub",
+  "model": "gemini-3.1-flash-image",
+  "polish": {
+    "app": "GIMP 3.2.8",
+    "mode": "noninteractive python-fu-eval",
+    "script": "scripts/gimp-polish-atlantis-art.py",
+    "notes": "Value levels, selective S-curves, saturation and print-scale unsharp mask on GIMP drawables; sources are never overwritten."
+  },
+  "assets": [
+    {
+      "key": "sky",
+      "file": "public/textures/living-atmosphere/aether-eclipse-sky.jpg",
+      "source": "dsh-image-gen/image-9f973c45.jpg",
+      "mime": "image/jpeg",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 366191,
+      "md5": "dbf29d035d8aa9d4d5f152783ae5c096",
+      "sha256": "49b3fa6d80d4b01ad6446a61c92891ee90dfa9c05de232293042f05139762126",
+      "sourceBytes": 7524749,
+      "sourceMd5": "15bb373361ec8deb892541a22d70e449",
+      "loadedMarker": "data-atmosphere-sky-loaded",
+      "fallbackMarker": "data-atmosphere-sky-fallback",
+      "use": "Equirectangular-friendly eclipse night-sky dome"
+    },
+    {
+      "key": "water",
+      "file": "public/textures/living-atmosphere/tidal-caustics.jpg",
+      "source": "dsh-image-gen/image-692cc4ed.jpg",
+      "mime": "image/jpeg",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 519864,
+      "md5": "1967708b085f357726f7ab7061690716",
+      "sha256": "0a9fc8df1d608373ff3f472a68620dfe9c659890c8eeea5e7bc0104567bfcf52",
+      "sourceBytes": 867683,
+      "sourceMd5": "d4dedb86339a56717df14a0d1663d450",
+      "loadedMarker": "data-atmosphere-water-loaded",
+      "fallbackMarker": "data-atmosphere-water-fallback",
+      "use": "Tiling ocean map/emissive map plus additive drifting caustic veil"
+    },
+    {
+      "key": "aquila",
+      "file": "public/textures/living-atmosphere/aquila-hologram.png",
+      "source": "dsh-image-gen/image-bc621f61.jpg",
+      "mime": "image/png",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 902770,
+      "md5": "5ab61ab8339e0d6a69c0f4ad83df97f6",
+      "sha256": "89924c3453a895256ab7138293073d8e62921d3b50e9f45643e7598c5c9e7dd3",
+      "sourceBytes": 681513,
+      "sourceMd5": "0342e3a418fcc3a21be34e3ee581999a",
+      "loadedMarker": "data-atmosphere-aquila-loaded",
+      "fallbackMarker": "data-atmosphere-aquila-fallback",
+      "use": "Black-keyed additive gold/teal Aquila broadcast billboard"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "docs/screenshots/living-atmosphere-overview.png",
+      "role": "normal document layout, overview camera",
+      "width": 1440,
+      "height": 900,
+      "sha256": "849561076e830eb2ecbe35bb1e7f107bf5b647b14e04e90e69c8cfc3c95a901d"
+    },
+    {
+      "file": "docs/screenshots/living-atmosphere-immersive.png",
+      "role": "immersive theater at 1440×900, canvas 1440×823",
+      "width": 1440,
+      "height": 900,
+      "sha256": "62bdcf622e6c037f495502130988bbbe7188e4d26e1ed59e65c61c8ea4da1381"
+    },
+    {
+      "file": "docs/screenshots/living-atmosphere-palace.png",
+      "role": "palace camera, Aquila hologram",
+      "width": 1440,
+      "height": 900,
+      "sha256": "eb922614990b09ba9b77dfc3a199171095a106f02e2820388def43a3394beb88"
+    }
+  ]
+}

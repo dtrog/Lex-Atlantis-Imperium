@@ -76,3 +76,45 @@ test('domus phase clock fires one score cue per beat with a re-arm guard', () =>
     assert.ok(chamber.includes(`fire('${beat}')`), `beat ${beat} is fired from the clock`);
   }
 });
+
+test('Domus wagers are armed before they fire: preview, prompt, then structured outcome', () => {
+  const polity = source('../components/PolityView.tsx');
+  // The trigger shows the same preview the commit path calls — no passive odds.
+  assert.match(polity, /const preview = previewDisciplineSpouse\(campaign\);/);
+  assert.match(polity, /const preview = previewAdultery\(campaign, slave\.id\);/);
+  assert.match(polity, /const preview = previewDisciplineSpouse\(campaign\);/);
+  assert.match(polity, /<RiteOfConsequence[\s\S]{0,500}open=\{Boolean\(stakesPrompt\)\}/);
+  assert.match(polity, /onClick=\{openDisciplineWager\}/);
+  assert.match(polity, /onClick=\{openAdulteryWager\}/);
+  assert.doesNotMatch(polity, /onClick=\{\(\) => setInteractionNotice\(onDisciplineSpouse\(\)\.message\)\}/);
+  assert.doesNotMatch(polity, /onClick=\{\(\) => setInteractionNotice\(onAdultery\(\)\.message\)\}/);
+  for (const mode of ['work_harder', 'eat_less', 'work_less', 'eat_more']) {
+    assert.ok(polity.includes(`openSlaveOrderWager(slave.id, '${mode}')`), `slave order ${mode} is armed`);
+  }
+  assert.match(polity, /confirmLabel: 'Deliver the discipline'/);
+  assert.match(polity, /confirmLabel: 'Risk the bed'/);
+  assert.match(polity, /confirmLabel: 'Carry out the order'/);
+
+  // The real handlers pass the structured result (the exact previewed roll)
+  // into the chamber instead of letting English prose decide the outcome.
+  const app = source('../App.tsx');
+  assert.equal((app.match(/outcome: res\.outcome,/g) ?? []).length, 1, 'discipline passes the structured outcome');
+  assert.match(app, /outcome: res\.outcome === 'hidden' \? 'hidden' : 'caught',/, 'adultery passes the structured outcome');
+  assert.equal((app.match(/threshold: res\.threshold,/g) ?? []).length, 2);
+  assert.equal((app.match(/chance: res\.chance,/g) ?? []).length, 2);
+  assert.match(app, /outcome: res\.outcome === 'hidden' \? 'hidden' : 'caught',/);
+
+  // Household brawls use the same gate: preview diff, confirm, re-run on commit.
+  const hub = source('../components/HouseholdHubPanel.tsx');
+  assert.match(hub, /const preview = brawlHouseholdMember\(campaign, target\);/);
+  assert.match(hub, /setRitePrompt\(\{/);
+  assert.match(hub, /confirmLabel: 'Seal the blow'/);
+  assert.match(hub, /const res = brawlHouseholdMember\(current, target\);/);
+  assert.match(hub, /announceDomusCeremony\(ceremonyForStrike\(\{/);
+  assert.match(hub, /effects,/);
+  assert.doesNotMatch(
+    hub,
+    /const res = brawlHouseholdMember\(campaign, target\);\s*apply\(res\)/,
+    'a brawl must not commit straight from the click'
+  );
+});

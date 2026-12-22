@@ -75,8 +75,14 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
   const role = scene.targetRole || 'of the household';
   const ledger: DomusCeremonyLedgerRow[] = [];
   if (typeof scene.cost === 'number') ledger.push({ label: 'APPLICATION FEE', value: `−${scene.cost} DA` });
-  if (typeof scene.ethicsDelta === 'number') ledger.push({ label: 'ETHICS', value: `${scene.ethicsDelta > 0 ? '+' : ''}${scene.ethicsDelta}` });
-  if (typeof scene.tyrannyDelta === 'number') ledger.push({ label: 'TYRANNY', value: `${scene.tyrannyDelta > 0 ? '+' : ''}${scene.tyrannyDelta}` });
+  // A zero is not a result. Only a real movement earns a ledger row; a nothing
+  // act is carried by its outcome (CAUGHT, BACKFIRED, THE ORDER) instead.
+  if (typeof scene.ethicsDelta === 'number' && scene.ethicsDelta !== 0) {
+    ledger.push({ label: 'ETHICS', value: `${scene.ethicsDelta > 0 ? '+' : ''}${scene.ethicsDelta}` });
+  }
+  if (typeof scene.tyrannyDelta === 'number' && scene.tyrannyDelta !== 0) {
+    ledger.push({ label: 'TYRANNY', value: `${scene.tyrannyDelta > 0 ? '+' : ''}${scene.tyrannyDelta}` });
+  }
   for (const effect of scene.effects ?? []) ledger.push(effect);
   let outcomeOnRoll = false;
   if (typeof scene.roll === 'number' && Number.isFinite(scene.roll)) {
