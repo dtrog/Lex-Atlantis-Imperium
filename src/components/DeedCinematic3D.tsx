@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
+  addInkOutline,
   addDustMotes,
+  buildArticulatedHumanoid,
   configureCinematicRenderer,
+  createActorAnimController,
+  detectSoftwareWebGL,
   enableFloorShadows,
+  enableRigShadows,
+  prefersReducedMotion,
   retireLostCinematicRenderer,
   shadowizeLight,
 } from './scene3d';
@@ -207,6 +213,67 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       braziers.push(brazierLight);
     }
 
+    // Wave 25 — the ledger is not read in an empty room. The Censor stands at
+    // the reading desk with the scroll; the accused waits inside the ring; two
+    // hooded witnesses keep the court's silence behind them. The brand stays
+    // between the two principals so the old silhouette still reads first.
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x231814, roughness: 0.7, metalness: 0.15 });
+    const pageMat = new THREE.MeshStandardMaterial({
+      color: 0xd9c49a, roughness: 0.85, metalness: 0.02, emissive: accent, emissiveIntensity: 0.22,
+    });
+    const castRigs: ReturnType<typeof buildArticulatedHumanoid>[] = [];
+    const castControllers: ReturnType<typeof createActorAnimController>[] = [];
+    const addCast = (
+      archetype: 'councillor' | 'citizen',
+      x: number, z: number, yaw: number,
+      gender: 'male' | 'female',
+      cloakColor: number, armorColor: number, scale: number,
+      weaponKind: 'scroll' | 'none',
+    ) => {
+      const rig = buildArticulatedHumanoid({
+        archetype,
+        gender,
+        cloakColor,
+        armorColor,
+        weaponKind,
+        crestStyle: 'none',
+        hasHoloHalo: false,
+        visualTheme: 'cyber_cyan',
+        scale,
+        castShadow: true,
+        receiveShadow: true,
+      });
+      rig.root.position.set(x, 0, z);
+      rig.root.rotation.y = yaw;
+      scene.add(rig.root);
+      enableRigShadows(rig.root);
+      castRigs.push(rig);
+      castControllers.push(createActorAnimController(rig, { phaseOffset: 0.15 + castControllers.length * 0.32 }));
+      return rig;
+    };
+    const censorRig = addCast('councillor', 2.05, 0.25, -0.44, 'male', 0x211b2c, 0xb08a46, 1.46, 'scroll');
+    const accusedRig = addCast(
+      'citizen', -2.05, 0.5, 0.34, 'male',
+      copy.virtue ? 0x3d2c1f : 0x3d1a22, 0xc9a35a, 1.4, 'none',
+    );
+    addCast('citizen', -4.15, -1.65, 0.2, 'female', 0x1a1924, 0x7c6b52, 1.26, 'none');
+    addCast('citizen', 4.15, -1.65, -0.2, 'male', 0x201b25, 0x7c6b52, 1.26, 'none');
+
+    // The Censor's lectern and open ledger: the book the name is entered into.
+    addBox(0.66, 0.72, 0.34, woodMat, 2.05, 0.56, 0.95);
+    addBox(0.9, 0.07, 0.46, woodMat, 2.05, 0.95, 0.95);
+    addBox(0.64, 0.03, 0.4, brassMat, 2.05, 1.0, 0.95);
+    const bookCover = addBox(0.6, 0.035, 0.36, woodMat, 2.05, 1.027, 0.95);
+    bookCover.rotation.y = -0.12;
+    const openPage = addBox(0.52, 0.018, 0.29, pageMat, 2.05, 1.055, 0.95);
+    openPage.rotation.y = -0.12;
+    const quill = addCyl(0.012, 0.022, 0.5, 6, pageMat, 2.37, 1.24, 0.9);
+    quill.rotation.z = 0.38;
+    quill.rotation.x = -0.2;
+
+    const isSoftwareGl = detectSoftwareWebGL();
+    container.dataset.inkStageLines = String(addInkOutline(scene, { isSoftwareGl }));
+
     let disposed = false;
     let raf = 0;
     let flash = 0;
@@ -214,6 +281,7 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
     let elapsed = 0;
     let seenPhase: Phase | null = null;
     const start = performance.now();
+    const reducedMotion = prefersReducedMotion();
 
     const render = (now: number) => {
       if (disposed) return;
@@ -222,7 +290,17 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       elapsed = (now - start) / 1000;
       const stage = phaseRef.current;
       if (stage !== seenPhase) {
-        if (stage === 'two') flash = 1;
+        if (stage === 'two') {
+          flash = 1;
+          // The iron settles: the Censor drives the brand down and the accused takes the blow.
+          castControllers[0]?.setState('attack', { variant: 'slam', duration: reducedMotion ? 0.8 : 0.6, forceRestart: true });
+          castControllers[1]?.setState('hit', {
+            hitColor: accent,
+            duration: reducedMotion ? 0.5 : 0.7,
+            returnTo: 'idle',
+            forceRestart: true,
+          });
+        }
         seenPhase = stage;
       }
       flash = Math.max(0, flash - dt * 2.3);
@@ -239,6 +317,14 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       for (const [i, brazierLight] of braziers.entries()) {
         brazierLight.intensity = 1.4 + Math.sin(elapsed * 5.2 + i * 2.1) * 0.4 + (stage === 'two' ? 0.6 : 0);
       }
+      if (!reducedMotion) {
+        // The accused bows under the weight of the name; the Censor leans into the ledger.
+        const bow = stage === 'three' ? Math.min(1, Math.max(0, (elapsed - AT.three) / 1.3)) : 0;
+        accusedRig.root.rotation.x = (1 - Math.pow(1 - bow, 3)) * 0.22;
+        censorRig.root.rotation.z = Math.sin(elapsed * 0.8) * 0.016;
+        censorRig.root.position.z = 0.25 + Math.sin(elapsed * 1.7) * 0.012;
+      }
+      for (const controller of castControllers) controller.update(dt, elapsed, reducedMotion);
       dust.update(dt, elapsed);
       renderer.render(scene, camera);
       raf = requestAnimationFrame(render);
@@ -264,6 +350,7 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       cancelAnimationFrame(raf);
       observer.disconnect();
       dust.dispose();
+      for (const rig of castRigs) rig.dispose();
       disposeSceneResources(scene);
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };
@@ -281,6 +368,7 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       data-deed={props.deedKind ?? props.statusId ?? ''}
       data-virtue={copy.virtue}
       data-phase={phase}
+      data-cast="censor,accused,witness-1,witness-2"
       role="dialog"
       aria-modal="true"
       aria-labelledby="deed-cinematic-title"

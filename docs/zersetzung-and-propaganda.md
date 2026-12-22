@@ -105,6 +105,21 @@ Where *Zersetzung* strikes one mind, **propaganda** (`PROPAGANDA_TECHNIQUES` in 
 
 ![The Panopticon — Every Eye of the Forum of Echoes Watching Over Civic Orthodoxy](../src/assets/images/lore_state_control.jpg)
 
+
+### Wave 22 — the covert page tells the truth
+
+The **Zersetzer** operative card and the Polity view no longer promise a strike they cannot deliver. `OperativeReadiness` (`civicRolesEngine.ts`) now carries `targetName`, `techniqueName` and `cycleCostDinarii` from the same `firstRivalFaction` / `ZERSETZUNG_TECHNIQUES` lookup that `stepOperatives` uses; the card shows `65 DA/cycle · Pebble Counters → <target>` (`operative-cadence`) and the Polity view mirrors it as `Zersetzer next strike: 65 DA/cycle · Pebble Counters → <target>` (`zersetzung-next-strike`). `firstRivalFaction` skips disenfranchised factions, so if every rival is decomposed the readiness is false (`All factions disenfranchised`), the operative card says so, and a click refuses with `No active rival faction to decompose.` without charging the 65 DA. A short purse reads `Requires 65 DA.`
+
+**Propaganda shows its price and its paper trail.** Each War Table propaganda button states its cost and is disabled when the treasury cannot pay (`Requires 60 DA`, `Requires 170 DA` titles), so a click never fails silently. A successful broadcast surfaces the engine's exact message (`White Propaganda broadcast across the Imperium (+3% Dominance, +4 State Control).`, `Spreading white propaganda through <nation> (+12 doctrine, -6 stability).`), and the newest three broadcasts sit in **Broadcast Receipts** (`propaganda-receipts`, `propaganda-receipts-empty`) above the buttons beside the live **State Control** meter (`propaganda-state-control`). The city's own reading is now visible in the world HUD: `world3d-city-mood` says `The city still believes in the throne — trust 41 · fear 28 · resentment 41.` or `The city mutters against the throne — trust 40 · fear 29 · resentment 41.` after a broadcast; `cityMoodLine` (`cityChronicle.ts`) returns `publicMoodLine` when the city speaks (intensity ≥ 60 or every fourth cycle) and otherwise falls back to the `computePublicMood` tally. The same tally and the newest broadcast travel in the Envoy's game context and in the bounded AI context card (`Public mood:`, `Last broadcast:`).
+
+![Covert page after two broadcasts](screenshots/propaganda-mood-live.png)
+
+*Live capture (`docs/screenshots/propaganda-mood-live.png`, 1440×900): the Covert page after a domestic and a foreign White broadcast — costs on every button, State Control 14/100, and the newest-first receipts.*
+
+![Low treasury on the covert page](screenshots/propaganda-broke-live.png)
+
+*Live capture (`docs/screenshots/propaganda-broke-live.png`, 1440×900): a resumed 20 DA save — the 60 DA and 170 DA buttons are disabled with `Requires N DA` titles; the two receipts are unchanged.*
+
 ---
 
 ## IV. Foreign Infiltration & Bloodless Subversion (§2.10)

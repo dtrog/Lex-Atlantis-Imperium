@@ -90,6 +90,7 @@ async function readDeedChamber() {
       deed: root.getAttribute('data-deed'),
       virtue: root.getAttribute('data-virtue'),
       phase: root.getAttribute('data-phase'),
+      cast: root.getAttribute('data-cast'),
       heading: (document.querySelector('#deed-cinematic-title')?.textContent || '').replace(/\s+/g, ' ').trim(),
       phaseLabel: text('deed-cinematic-phase-label'),
       phaseLine: text('deed-phase-line'),
@@ -253,6 +254,11 @@ try {
   assert.equal(deed.primary, 'Adulterer', `brand is the primary value (got ${deed.primary})`);
   assert.equal(deed.secondary, 'Committed adultery', `the deed label is the secondary value (got ${deed.secondary})`);
   assert.equal(deed.canvas, true, 'a live 3D canvas is mounted');
+  assert.equal(
+    deed.cast,
+    'censor,accused,witness-1,witness-2',
+    'the Censor, the accused and two witnesses are staged under the brand',
+  );
   assert.equal(deed.closeDisabled, true, 'Leave is locked until the rite ends');
   assert.ok(deed.ledger.some((v) => /^-\d+$/.test(v)), `ethics ledger shows a negative delta: ${deed.ledger.join('/')}`);
   assert.ok(deed.ledger.some((v) => /^\d+\s*\/\s*100$/.test(v)), `notoriety ledger shows /100: ${deed.ledger.join('/')}`);

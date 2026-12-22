@@ -5,10 +5,12 @@ import {
   CombatVfxManager,
   addDustMotes,
   buildArticulatedBeast,
+  buildArticulatedHumanoid,
   configureCinematicRenderer,
   createActorAnimController,
   enableFloorShadows,
   enableRigShadows,
+  prefersReducedMotion,
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
@@ -191,11 +193,75 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
     enableRigShadows(rigB.root);
     enableRigShadows(rigProgeny.root);
 
+    // Wave 25 — the laboratory is never watched by nobody. The Magister stands
+    // at the observation desk with the ledger; the assistant attends the vats
+    // on the other side. They flinch at the bloom and raise the scroll at birth.
+    const castWood = new THREE.MeshStandardMaterial({ color: 0x2b1e16, roughness: 0.72, metalness: 0.18 });
+    const castPaper = new THREE.MeshStandardMaterial({
+      color: 0xcbbd9a, roughness: 0.8, emissive: sigilColor, emissiveIntensity: 0.18,
+    });
+    const magister = buildArticulatedHumanoid({
+      archetype: 'councillor',
+      gender: 'male',
+      cloakColor: 0x241a33,
+      armorColor: 0xd4a44a,
+      weaponKind: 'scroll',
+      crestStyle: 'none',
+      hasHoloHalo: false,
+      visualTheme: 'cyber_cyan',
+      scale: 1.34,
+      castShadow: true,
+      receiveShadow: true,
+    });
+    magister.root.position.set(-3.7, 0, -1.9);
+    magister.root.rotation.y = 0.36;
+    scene.add(magister.root);
+    enableRigShadows(magister.root);
+    const magisterCtrl = createActorAnimController(magister, { phaseOffset: 0.3 });
+
+    const assistant = buildArticulatedHumanoid({
+      archetype: 'citizen',
+      gender: 'female',
+      cloakColor: 0x1c3037,
+      armorColor: 0x9fb4c4,
+      weaponKind: 'scroll',
+      crestStyle: 'none',
+      hasHoloHalo: false,
+      visualTheme: 'cyber_cyan',
+      scale: 1.28,
+      castShadow: true,
+      receiveShadow: true,
+    });
+    assistant.root.position.set(3.7, 0, -1.9);
+    assistant.root.rotation.y = -0.36;
+    scene.add(assistant.root);
+    enableRigShadows(assistant.root);
+    const assistantCtrl = createActorAnimController(assistant, { phaseOffset: 0.7 });
+
+    const observationDesk = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.42), castWood);
+    observationDesk.position.set(-3.7, 0.43, -1.15);
+    observationDesk.castShadow = true;
+    observationDesk.receiveShadow = true;
+    scene.add(observationDesk);
+    const observationTop = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.07, 0.55), castWood);
+    observationTop.position.set(-3.7, 0.89, -1.15);
+    observationTop.castShadow = true;
+    observationTop.receiveShadow = true;
+    scene.add(observationTop);
+    const observationBook = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.32), castPaper);
+    observationBook.position.set(-3.7, 0.95, -1.15);
+    observationBook.rotation.y = 0.16;
+    observationBook.castShadow = true;
+    scene.add(observationBook);
+
     let raf = 0;
     let last = performance.now();
     let elapsed = 0;
     let bloomTimer = 0;
     let born = false;
+    let sawBloom = false;
+    let sawBirth = false;
+    const reducedMotion = prefersReducedMotion();
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
@@ -212,6 +278,12 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       }
 
       if (elapsed > 2.4) {
+        if (!sawBloom) {
+          sawBloom = true;
+          // The bloom catches the assistant; the Magister calls the result.
+          assistantCtrl.setState('hit', { hitColor: sigilColor, duration: reducedMotion ? 0.45 : 0.55, returnTo: 'idle' });
+          magisterCtrl.setState('attack', { variant: 'cast', duration: reducedMotion ? 0.8 : 0.8 });
+        }
         bloomTimer += dt;
         if (bloomTimer > 0.5) {
           bloomTimer = 0;
@@ -222,6 +294,10 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       }
 
       if (elapsed > 3.8) {
+        if (!sawBirth) {
+          sawBirth = true;
+          magisterCtrl.setState('attack', { variant: 'cast', duration: 0.9, forceRestart: true });
+        }
         const k = THREE.MathUtils.lerp(rigProgeny.root.scale.x, 1, dt * 2.5);
         rigProgeny.root.scale.setScalar(k);
         rigProgeny.root.position.y = THREE.MathUtils.lerp(rigProgeny.root.position.y, 0, dt * 2);
@@ -235,6 +311,14 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       ctrlA.update(dt, elapsed, false);
       ctrlB.update(dt, elapsed, false);
       ctrlProgeny.update(dt, elapsed, false);
+      if (!reducedMotion) {
+        magister.root.rotation.y = 0.36 + Math.sin(elapsed * 0.65) * 0.035;
+        assistant.root.rotation.y = -0.36 + Math.sin(elapsed * 0.8 + 1.2) * 0.035;
+        magister.root.position.y = Math.sin(elapsed * 0.9) * 0.006;
+        assistant.root.position.y = Math.sin(elapsed * 0.9 + 0.8) * 0.006;
+      }
+      magisterCtrl.update(dt, elapsed, reducedMotion);
+      assistantCtrl.update(dt, elapsed, reducedMotion);
       // Wave 43 — living lab pulse: vats breathe and the sigil turns.
       vatMat.emissiveIntensity = 0.8 + Math.sin(elapsed * 2.4) * 0.25;
       labGlow.intensity = 2.0 + Math.sin(elapsed * 3.1) * 0.45;
@@ -268,6 +352,8 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       rigA.dispose();
       rigB.dispose();
       rigProgeny.dispose();
+      magister.dispose();
+      assistant.dispose();
       dust.dispose();
       vfx.dispose();
       disposeSceneResources(scene);
@@ -278,7 +364,11 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
   }, [mode, parentAColors, parentBColors, progenyColors]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col bg-[#050407]/95">
+    <div
+      data-testid="beast-breeding"
+      data-cast="magister,assistant"
+      className="fixed inset-0 z-[70] flex flex-col bg-[#050407]/95"
+    >
       <div className="flex items-center justify-between px-5 py-3 border-b border-[#3B322B]">
         <h2 className="font-display text-lg text-[#F5DBA0]">
           Beast Laboratory — {mode === 'crossbreed' ? 'Cross-Species Breeding' : 'Breeding'}

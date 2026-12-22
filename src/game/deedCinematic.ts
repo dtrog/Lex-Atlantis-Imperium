@@ -1,4 +1,5 @@
 import type { DeedEntry, DeedKind } from './types';
+import { DEED_DEFINITIONS } from './deedsEngine';
 
 /**
  * Wave 15 — the Censor's Ledger, one brand at a time.
@@ -90,9 +91,17 @@ export function statusCinematicScene(
 /** The copy rendered by `DeedCinematic3D`. */
 export function deedCinematicCopy(scene: DeedCinematicScene): DeedCinematicCopy {
   const virtue = scene.ethical >= 0;
+  // The chamber printed the applied ethicalScore delta; this ledger must not
+  // print a second number under the same label. It names the deed's static
+  // weight instead (e.g. adultery 12, spouse-beating 20, child-killing 40).
+  const weight =
+    scene.kind === 'deed' && scene.deedKind
+      ? Math.abs(DEED_DEFINITIONS[scene.deedKind].ethical)
+      : Math.abs(scene.ethical);
+  const notorietyGain = Math.round(Math.max(0, -scene.ethical) / 2);
   const ledger: DeedCinematicLedgerRow[] = [
-    { label: 'ETHICS', value: `${scene.ethical > 0 ? '+' : ''}${scene.ethical}` },
-    { label: 'NOTORIETY', value: `${Math.max(0, Math.round(scene.notoriety))} / 100` },
+    { label: 'DEED WEIGHT', value: `${weight}` },
+    { label: 'NOTORIETY', value: `+${notorietyGain} · ${Math.max(0, Math.round(scene.notoriety))} / 100` },
     { label: 'CYCLE', value: `${scene.cycle}` },
   ];
 

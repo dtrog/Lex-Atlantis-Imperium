@@ -4,11 +4,14 @@ import { test } from 'node:test';
 import {
   NO_HOSTILE_WAR_LINE,
   REGULATORY_LEGATION_LINE,
+  cityMoodLine,
   cityWarFooting,
   houseShortName,
   rivalLegationLine,
 } from './cityChronicle';
 import { createInitialCampaign } from './strategyEngine';
+import { computePublicMood } from './npcSentiment';
+import { spreadPropaganda } from './propagandaEngine';
 import type { CampaignState, NationStance } from './types';
 
 const PROFILE = {
@@ -136,6 +139,35 @@ test('houseShortName strips one prefix and never leaves the house nameless', () 
   assert.equal(houseShortName('Corvus'), 'Corvus');
 });
 
+test('cityMoodLine speaks for the default, one-broadcast and saturated city', () => {
+  const base = fresh();
+  const quiet = cityMoodLine(base);
+  assert.match(quiet, /trust \d+ · fear \d+ · resentment \d+/);
+  assert.ok(computePublicMood(base).dominant === 'trust' || computePublicMood(base).dominant === 'resentment');
+  assert.ok(quiet.length > 0);
+
+  const one = spreadPropaganda({ ...base, dinarii: 5000 }, 'atlantis', 'atlantis', 'white_propaganda');
+  assert.equal(one.ok, true);
+  const oneLine = cityMoodLine(one.state);
+  assert.match(oneLine, /trust \d+ · fear \d+ · resentment \d+/);
+  assert.notEqual(oneLine, quiet);
+
+  let sat = { ...base, dinarii: 5000 };
+  for (let i = 0; i < 28; i += 1) {
+    const result = spreadPropaganda(sat, 'atlantis', 'atlantis', 'white_propaganda');
+    assert.equal(result.ok, true);
+    sat = result.state;
+  }
+  const saturated = computePublicMood(sat);
+  assert.equal(saturated.dominant, 'fear');
+  assert.equal(sat.stateControl, 100);
+  assert.equal(sat.notoriety, 100);
+  const satLine = cityMoodLine(sat);
+  assert.match(satLine, /trust \d+ · fear \d+ · resentment \d+/);
+  assert.match(satLine, /obeys through fear/);
+  assert.notEqual(satLine, oneLine);
+});
+
 test('source guard: the city admits the war and the house is said once', async () => {
   const world = await readSource('../../src/components/ImperiumWorld3DView.tsx');
   const guide = await readSource('../../src/game/progressionGuide.ts');
@@ -157,6 +189,8 @@ test('source guard: the city admits the war and the house is said once', async (
   );
   assert.ok(world.includes('houseShortName(campaign.dynasty.houseName)'));
   assert.ok(world.includes('houseShortName(camp.dynasty.houseName)'));
+  assert.ok(world.includes('cityMoodLine(campaign)'));
+  assert.ok(world.includes('data-testid="world3d-city-mood"'));
   for (const bad of [
     'House ${campaign.dynasty.houseName}',
     'Domus ${campaign.dynasty.houseName}',

@@ -12,6 +12,8 @@ import {
   initialSpouseState,
   moodForGrievance,
   petHappinessInfluence,
+  previewAdultery,
+  previewDisciplineSpouse,
   satisfySpouseDemand,
   stepSpouseDynamics,
 } from './spouseDynamics';
@@ -327,3 +329,110 @@ test('the Doormat (weakling) brand is recorded once, not every cycle of tolerate
   assert.ok(brands[0].note.includes('three cycles'), 'brand note describes the threshold crossing');
 });
 
+test('previewDisciplineSpouse is exactly the discipline roll, and a preview writes no brand', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const neutralStats = { ...base.characterStats, luck: 6 };
+  for (const grievance of [0, 50, 75, 99]) {
+    const state: CampaignState = {
+      ...base,
+      cycle: 2,
+      spouseState: { ...initialSpouseState(), grievance, mood: moodForGrievance(grievance) },
+      characterStats: neutralStats,
+    };
+    const preview = previewDisciplineSpouse(state);
+    const commit = disciplineSpouse(state);
+    assert.equal(preview.ok, true);
+    assert.equal(preview.threshold, grievance >= 70 ? 0.5 : 0.2, 'grievance ≥ 70 doubles the backfire threshold');
+    assert.equal(preview.chance, preview.threshold, 'neutral Luck leaves the threshold unchanged');
+    assert.equal(commit.roll, preview.roll, 'the commit rolls the same die');
+    assert.equal(commit.outcome, preview.outcome);
+    assert.equal(commit.message, preview.message);
+    assert.equal(commit.state.spouseState!.grievance, preview.state.spouseState!.grievance);
+    assert.equal(commit.state.deeds.length, preview.state.deeds.length, 'the preview never writes a brand');
+    assert.equal(preview.nextGrievance, preview.state.spouseState!.grievance);
+    assert.equal(preview.grievanceDelta, preview.state.spouseState!.grievance - grievance);
+  }
+});
+
+test('previewAdultery is exactly the adultery roll and exposes both branches and the deed weight', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const slave = {
+    id: 'slave_test',
+    name: 'Draven',
+    gender: 'male' as const,
+    origin: 'Raid',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const neutralStats = { ...base.characterStats, luck: 6 };
+  let sawCaught = false;
+  let sawHidden = false;
+  for (let cycle = 1; cycle <= 12; cycle += 1) {
+    const state: CampaignState = {
+      ...base,
+      cycle,
+      slaves: [slave],
+      characterStats: neutralStats,
+      spouseState: { ...initialSpouseState(), grievance: 20, mood: 'content' },
+    };
+    const preview = previewAdultery(state, 'slave_test');
+    const commit = attemptAdultery(state, 'slave_test');
+    assert.equal(preview.ok, true);
+    assert.equal(preview.threshold, 0.5);
+    assert.equal(preview.chance, 0.5);
+    assert.equal(commit.roll, preview.roll);
+    assert.equal(commit.outcome, preview.outcome);
+    assert.equal(commit.message, preview.message);
+    assert.equal(commit.deedWeight, 12, 'the Adulterer deed weight is quoted from the deed definition');
+    assert.equal(commit.brand, 'Adulterer');
+    const commitDeeds = commit.state.deeds.filter((d) => d.kind === 'adultery').length;
+    const previewDeeds = preview.state.deeds.filter((d) => d.kind === 'adultery').length;
+    assert.equal(commitDeeds, previewDeeds);
+    const commitHeirs = commit.state.dynasty.heirs.length;
+    assert.equal(commitHeirs, preview.state.dynasty.heirs.length);
+    if (preview.outcome === 'hidden') {
+      sawHidden = true;
+      assert.equal(commitDeeds, 0, 'an unseen affair leaves no Adulterer brand');
+      assert.equal(commitHeirs, 2, 'an unseen affair adds a secret heir');
+    } else {
+      sawCaught = true;
+      assert.equal(commitDeeds, 1, 'a caught affair records the Adulterer deed');
+      assert.equal(commit.state.spouseState!.grievance, 60, 'grief rises 20 → 60');
+      assert.equal(preview.nextGrievance, 60);
+    }
+  }
+  assert.ok(sawCaught, 'at least one seeded cycle is caught');
+  assert.ok(sawHidden, 'at least one seeded cycle is unseen');
+});
+
+test('an evil spouse previews a 35% poison exposure and no poison risk for a kind one', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const state: CampaignState = {
+    ...base,
+    cycle: 1,
+    slaves: [{
+      id: 'slave_test', name: 'Draven', gender: 'male' as const, origin: 'Raid', capturedCycle: 0,
+      stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+      working: false, health: 80, workRate: 40, rations: 'full' as const,
+    }],
+    spouseState: { ...initialSpouseState(), grievance: 20, mood: 'content' },
+  };
+  const evil: CampaignState = {
+    ...state,
+    autonomousAgents: state.autonomousAgents.map((a) =>
+      a.id === base.dynasty.spouseAgentId ? { ...a, ethicalScore: -50 } : a
+    ),
+  };
+  const evilPreview = previewAdultery(evil, 'slave_test');
+  assert.equal(evilPreview.spouseEvil, true);
+  assert.equal(evilPreview.poisonRisk, 0.35);
+  const kindPreview = previewAdultery(state, 'slave_test');
+  assert.equal(kindPreview.spouseEvil, false);
+  assert.equal(kindPreview.poisonRisk, 0);
+  assert.equal(previewDisciplineSpouse({ ...base, dynasty: { ...base.dynasty, spouseName: null } }).ok, false);
+  assert.equal(previewAdultery({ ...state, dynasty: { ...state.dynasty, spouseName: null } }, 'slave_test').ok, false);
+});

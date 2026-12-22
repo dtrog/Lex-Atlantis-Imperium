@@ -417,6 +417,38 @@ The throne room now reads as a staged court. The palace camera is a front-right 
 
 **Evidence.** `src/game/palaceStage.test.ts` (2 tests), updated `src/game/worldTexturePass.test.ts` (3 tests), `tests/e2e/palace-throne.mjs`, and the audio/music tests. Frozen: lint + build clean, full `npm test` **2,243 pass / 0 fail**, docs + parity + artwork **184 pass**, 24 focused E2Es; `texture-pass.mjs` recaptured the palace texture shot with the new camera, and the audio-affected `deed-cinematic`, `domus-ceremonies`, `eugenics-cinematic` and `madchen-yard` E2Es were re-run.
 
+### Wave 22 — truth on the chrome
+
+The truth pass touches the world chrome and the coffer, not the skyline. The 3D HUD's footer line now carries the city's actual mood in the same sentence as the sovereign state: `world3d-city-mood` reads `The city still believes in the throne — trust 41 · fear 28 · resentment 41.` on the opening save and `The city mutters against the throne — trust 40 · fear 29 · resentment 41.` after one domestic White broadcast. The line comes from `cityMoodLine` (the city speaks through `publicMoodLine` at intensity ≥ 60 or every fourth cycle, otherwise the `computePublicMood` tally speaks) and sits inside the existing dark glass status bar, left of the `Civic exploration` hint — no new panel, no overlay.
+
+On the War Table's **Covert** page, the propaganda buttons now wear their costs (`White Propaganda · 60 DA`, `Memetic Warfare · 170 DA`, `Domestic Broadcast · 60 DA`), sink to a disabled state with a native `Requires N DA` reason when the treasury is short, and feed a **Broadcast Receipts** block above the buttons: the newest three records, each with its cycle, technique → target and the engine's own outcome sentence. The State Control meter (`propaganda-state-control`) shows the live `N/100`. In **Vice & Labs**, the sovereign's own habit joins heat and dealers on the right: `Your habit N/100`, and after a dry cycle `withdrawal 3/100 · Aether grid −1 energy this cycle` with the `Take Soma` / `Take Nectar` / `Treat Your Own Addiction (150 DA)` buttons.
+
+![The HUD mood line and the restored world](screenshots/propaganda-mood-hud-live.png)
+
+*Live capture (`docs/screenshots/propaganda-mood-hud-live.png`, 1440 × 900): after two broadcasts and a resumed low-treasury save, the world HUD reads `The city mutters against the throne — trust 40 · fear 29 · resentment 41.` under the Imperium overview.*
+
+![Covert page with receipts and costs](screenshots/propaganda-mood-live.png)
+
+*Live capture (`docs/screenshots/propaganda-mood-live.png`, 1440 × 900): War Table → Covert after one domestic and one foreign White broadcast; State Control 14/100 and the newest-first receipts show the real outcomes.*
+
+**Evidence.** `propagandaFeedback.test.ts`, `cityChronicle.test.ts`, `aiContext.test.ts`, `viceEngine.test.ts`, `saveSystem.test.ts`; lint + build clean; full `npm test` **2,254 pass / 0 fail**; docs + parity + artwork **184 pass**; 26 focused E2Es, including `propaganda-mood.mjs` and `player-vice.mjs`; captures `propaganda-mood-{live,broke,hud-live}.png` and `player-vice-live.png`.
+
+### Wave 25 — every cinematic has a cast
+
+The deed and breeding chambers had light, ledgers and sigils but nobody to read them. `DeedCinematic3D` now stages four rigs around the sigil: the **Censor** behind a lectern on the right (wood base, brass plate, leather book with an open accent page and a quill), the **accused** on the left (charcoal cloak for a vice, warm umber for a virtue), and **two witnesses** in the shadows at `(±4.15, −1.65)`. On beat II the Censor slams the book (`attack`, variant `slam`) and the accused takes the hit; on beat III the accused bows 0.22 rad. The root advertises `data-cast="censor,accused,witness-1,witness-2"`; the ink outline pass and disposal cover the new rigs.
+
+`BeastBreeding3D` sets the **Magister** at an observation desk with an open ledger on the left and the **assistant** across the circle on the right. Both react as the first progeny is born and again on the born beat; the stage root carries `data-testid="beast-breeding"` and `data-cast="magister,assistant"`. `src/game/cinematicCast.test.ts` (3 tests) pins the casts, reactions, ink outlines and disposal, and fails if any `*3D.tsx` stage other than the `TortureStage3D` helper lacks `buildArticulatedHumanoid` (the `BattleTransition` and `CinematicOverlay` overlays are not staged scenes).
+
+![The Censor's Ledger with the Censor, accused and witnesses](screenshots/deed-cinematic-live.png)
+
+*Live capture (`docs/screenshots/deed-cinematic-live.png`, 1440 × 900): the Censor at his lectern, the accused left of the flame and two witnesses beyond, under the brand.*
+
+![Beast Breeding with the Magister and assistant at the circle](screenshots/beast-breeding-live.png)
+
+*Live capture (`docs/screenshots/beast-breeding-live.png`, 1440 × 900): the Magister at the observation desk and the assistant across from him while PROGENY BORN is announced.*
+
+**Evidence.** `src/game/cinematicCast.test.ts` (3 tests), lint + build clean, full `npm test` **2,257 pass / 0 fail**, docs + parity + artwork **184 pass**; 27 focused E2Es, including the cast-asserting `deed-cinematic.mjs` and the new `beast-breeding-cast.mjs`; captures `deed-cinematic-live.png` and `beast-breeding-live.png`.
+
 ### W2-C — the repair pass (basilica, framing, nameplates, value)
 
 Wave 2 applied the art-refiner's one-file repair list to `ImperiumWorld3DView.tsx`:

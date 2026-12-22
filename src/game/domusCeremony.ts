@@ -30,6 +30,12 @@ export interface DomusCeremonyScene {
   tyrannyDelta?: number;
   /** Deterministic 0..1 luck roll for rites that test the household's patience. */
   roll?: number;
+  /** The threshold the roll was tested against (0..1), e.g. 0.5 = "50 TO CATCH". */
+  threshold?: number;
+  /** Effective threshold after the sovereign's Luck tilt (0..1). */
+  chance?: number;
+  /** Extra applied rows for rites with no roll (grievance, affinity, work rate, health). */
+  effects?: DomusCeremonyLedgerRow[];
   /** Outcome reported by the engine for rites where the dice decide (affair, rod). */
   outcome?: DomusCeremonyOutcome;
   /** Strikes: the deed the engine recorded for the blow (e.g. "Beat your spouse"). */
@@ -71,12 +77,36 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
   if (typeof scene.cost === 'number') ledger.push({ label: 'APPLICATION FEE', value: `−${scene.cost} DA` });
   if (typeof scene.ethicsDelta === 'number') ledger.push({ label: 'ETHICS', value: `${scene.ethicsDelta > 0 ? '+' : ''}${scene.ethicsDelta}` });
   if (typeof scene.tyrannyDelta === 'number') ledger.push({ label: 'TYRANNY', value: `${scene.tyrannyDelta > 0 ? '+' : ''}${scene.tyrannyDelta}` });
+  for (const effect of scene.effects ?? []) ledger.push(effect);
+  let outcomeOnRoll = false;
   if (typeof scene.roll === 'number' && Number.isFinite(scene.roll)) {
-    ledger.push({ label: 'LUCK CHECK', value: `${rollToFace(scene.roll, 100)} / 100` });
+    const face = rollToFace(scene.roll, 100);
+    const rollable =
+      scene.outcome === 'caught' || scene.outcome === 'hidden' || scene.outcome === 'backfired' || scene.outcome === 'held';
+    if (rollable && typeof scene.threshold === 'number' && Number.isFinite(scene.threshold)) {
+      // One row carries the roll, the threshold it was tested against and the
+      // outcome the engine applied — a player can check the arithmetic.
+      const word = scene.outcome === 'caught' || scene.outcome === 'hidden' ? 'TO CATCH' : 'TO BACKFIRE';
+      const label =
+        scene.outcome === 'caught'
+          ? 'CAUGHT'
+          : scene.outcome === 'hidden'
+            ? 'UNSEEN'
+            : scene.outcome === 'backfired'
+              ? 'BACKFIRED'
+              : 'HELD';
+      ledger.push({
+        label: 'LUCK CHECK',
+        value: `${face} / 100 · ${Math.round(scene.threshold * 100)} ${word} · ${label}`,
+      });
+      outcomeOnRoll = true;
+    } else {
+      ledger.push({ label: 'LUCK CHECK', value: `${face} / 100` });
+    }
   }
-  if (scene.outcome === 'caught' || scene.outcome === 'hidden') {
+  if (!outcomeOnRoll && (scene.outcome === 'caught' || scene.outcome === 'hidden')) {
     ledger.push({ label: 'THE HOUSE', value: scene.outcome === 'caught' ? 'CAUGHT' : 'UNSEEN' });
-  } else if (scene.outcome === 'backfired' || scene.outcome === 'held') {
+  } else if (!outcomeOnRoll && (scene.outcome === 'backfired' || scene.outcome === 'held')) {
     ledger.push({ label: 'DISCIPLINE', value: scene.outcome === 'backfired' ? 'BACKFIRED' : 'HELD' });
   } else if (scene.outcome === 'struck') {
     ledger.push({ label: 'THE DEED', value: (scene.deed || 'a blow was struck').toUpperCase() });
@@ -229,15 +259,19 @@ export interface AdulteryCeremonyInput {
   ethicsDelta?: number;
   tyrannyDelta?: number;
   roll?: number;
+  threshold?: number;
+  chance?: number;
+  /** Structured outcome from the preview/commit result; falls back to the message for old callers. */
+  outcome?: 'caught' | 'hidden';
 }
 
 /** Build the adultery scene from the real `attemptAdultery` result message. */
 export function ceremonyForAdultery(input: AdulteryCeremonyInput): DomusCeremonyScene {
-  const { message, ...rest } = input;
+  const { message, outcome, ...rest } = input;
   return {
     kind: 'adultery',
     ...rest,
-    outcome: /discovered/i.test(message) ? 'caught' : 'hidden',
+    outcome: outcome ?? (/discovered/i.test(message) ? 'caught' : 'hidden'),
   };
 }
 
@@ -251,15 +285,21 @@ export interface DisciplineCeremonyInput {
   ethicsDelta?: number;
   tyrannyDelta?: number;
   roll?: number;
+  threshold?: number;
+  chance?: number;
+  outcome?: 'backfired' | 'held';
 }
 
 /** Build a discipline scene; an engine message containing `backfired` stages the failed lesson. */
 export function ceremonyForDiscipline(input: DisciplineCeremonyInput): DomusCeremonyScene {
-  const { message = '', ...rest } = input;
+  const { message = '', outcome, ...rest } = input;
   return {
     kind: 'discipline',
     ...rest,
-    outcome: /backfired/i.test(message) ? 'backfired' : 'held',
+    // A no-roll act must never be labelled HELD. Only derive held/backfired when
+    // a roll exists (old callers) or when the engine message explicitly says so.
+    outcome:
+      outcome ?? (/backfired/i.test(message) ? 'backfired' : typeof input.roll === 'number' ? 'held' : undefined),
   };
 }
 
@@ -274,6 +314,7 @@ export interface StrikeCeremonyInput {
   brand?: string;
   ethicsDelta?: number;
   tyrannyDelta?: number;
+  effects?: DomusCeremonyLedgerRow[];
 }
 
 /**
@@ -305,6 +346,14 @@ export function ceremonyForSlaveOrder(input: SlaveOrderCeremonyInput): DomusCere
   if (before.workRate === after.workRate && before.rations === after.rations && before.health === after.health) {
     return null;
   }
+  const effects: DomusCeremonyLedgerRow[] = [];
+  const wrDelta = after.workRate - before.workRate;
+  if (wrDelta !== 0) effects.push({ label: 'WORK RATE', value: `${wrDelta > 0 ? '+' : '−'}${Math.abs(wrDelta)}` });
+  const hpDelta = after.health - before.health;
+  if (hpDelta !== 0) effects.push({ label: 'HEALTH', value: `${hpDelta > 0 ? '+' : '−'}${Math.abs(hpDelta)}` });
+  if (after.rations !== before.rations) {
+    effects.push({ label: 'RATIONS', value: after.rations === 'reduced' ? 'REDUCED' : 'FULL' });
+  }
   return {
     kind: 'discipline',
     actorName: input.actorName,
@@ -312,6 +361,7 @@ export function ceremonyForSlaveOrder(input: SlaveOrderCeremonyInput): DomusCere
     targetRole: 'a slave of the house',
     detail: input.mode === 'work_harder' ? 'the lash — harder labour' : 'reduced rations',
     outcome: 'ordered',
+    effects,
   };
 }
 

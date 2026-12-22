@@ -93,7 +93,7 @@ import {
   madchenYardStatsLine,
   madchenYardTrainerLine,
 } from '../game/madchenYardStory';
-import { cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
+import { cityMoodLine, cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
 import { BROKERS_SCALE_COPY, BROKERS_SCALE_NAME } from '../game/worldRites';
 import {
   buildBloodlineRegistry,
@@ -7967,6 +7967,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 className="px-2 py-1 rounded bg-[#0E1820] border border-[#2E4652] text-[10px] font-mono-num uppercase text-[#7CE0C9]"
               >
                 Sovereign: {sovereignHudState.toUpperCase()}
+              </span>
+              <span
+                data-testid="world3d-city-mood"
+                className="text-[11px] text-[#C6BAA6]"
+              >
+                {cityMoodLine(campaign)}
               </span>
               <span className="text-[11px] text-[#A39887]">
                 Civic exploration · Role duties at the three posts · Arena is a real-time show

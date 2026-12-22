@@ -205,6 +205,53 @@ test('the Zersetzer operative embodies the Custos Umbrae office', () => {
   assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
 });
 
+test('a Zersetzer with no active rival spends nothing and says so', () => {
+  const base = rich();
+  const dead: CampaignState = {
+    ...base,
+    rivalFactions: base.rivalFactions.map((f) => ({ ...f, disenfranchised: true })),
+  };
+  const before = spawnOperative(dead, 'zersetzung').state;
+  const snapshot = {
+    dinarii: before.dinarii,
+    shadow: before.alignment.shadow,
+    schemes: before.stats.schemesExecuted,
+    rivalSchemes: before.stats.rivalSchemesExecuted,
+    records: before.zersetzungRecords?.length ?? 0,
+    influence: before.rivalFactions.map((f) => f.influence),
+  };
+
+  const after = stepOperatives(before);
+
+  assert.equal(after.dinarii, snapshot.dinarii, 'no 65 DA burn with nothing left to decompose');
+  assert.equal(after.alignment.shadow, snapshot.shadow, 'no phantom Shadow stain');
+  assert.equal(after.stats.schemesExecuted, snapshot.schemes, 'no phantom operation');
+  assert.equal(after.stats.rivalSchemesExecuted, snapshot.rivalSchemes);
+  assert.equal(after.zersetzungRecords?.length ?? 0, snapshot.records);
+  assert.deepEqual(after.rivalFactions.map((f) => f.influence), snapshot.influence);
+  assert.equal(after.operatives[0].lastResult, 'No active rival faction to decompose.');
+});
+
+test('a Zersetzer with one active rival still pays 65 DA and lands one -9 strike', () => {
+  const before = spawnOperative(rich(), 'zersetzung').state;
+  const target = before.rivalFactions.find((f) => !f.disenfranchised);
+  assert.ok(target, 'the starting world has an active rival');
+
+  const after = stepOperatives(before);
+
+  assert.equal(after.dinarii, before.dinarii - 65, 'the recurring price is charged once');
+  assert.equal(after.alignment.shadow, before.alignment.shadow + 3);
+  assert.equal(after.stats.schemesExecuted, before.stats.schemesExecuted + 1);
+  assert.equal(after.stats.rivalSchemesExecuted, before.stats.rivalSchemesExecuted + 1);
+  assert.equal(after.zersetzungRecords?.length ?? 0, (before.zersetzungRecords?.length ?? 0) + 1);
+  assert.equal(
+    after.rivalFactions.find((f) => f.id === target.id)?.influence,
+    target.influence - 9,
+    'Pebble Counters takes nine influence'
+  );
+  assert.doesNotMatch(after.operatives[0].lastResult, /No active rival/);
+});
+
 test('the psychiatrist operative assumes its office to torture an inmate and restores the seat', () => {
   const base = rich();
   const inmate = {

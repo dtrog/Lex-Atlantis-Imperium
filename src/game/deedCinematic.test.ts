@@ -36,7 +36,7 @@ test('a negative deed brands the player in the Censor’s Ledger', () => {
   assert.equal(copy.eyebrow, "THE CENSOR'S LEDGER · CYCLE 3");
   assert.deepEqual(
     copy.ledger.map((r) => `${r.label}:${r.value}`),
-    ['ETHICS:-40', 'NOTORIETY:80 / 100', 'CYCLE:3']
+    ['DEED WEIGHT:40', 'NOTORIETY:+20 · 80 / 100', 'CYCLE:3']
   );
   assert.ok(copy.phases[1].line.includes('brands you "Child Killer"'));
 });
@@ -51,7 +51,22 @@ test('a positive deed records a virtue with the gold palette', () => {
   assert.equal(copy.heading, 'A VIRTUE IS RECORDED');
   assert.equal(copy.primaryLabel, 'THE VIRTUE');
   assert.ok(copy.phases[1].line.includes('records the virtue: Merciful'));
-  assert.ok(copy.ledger.some((r) => r.label === 'ETHICS' && r.value === '+20'));
+  assert.deepEqual(
+    copy.ledger.map((r) => `${r.label}:${r.value}`),
+    ['DEED WEIGHT:20', 'NOTORIETY:+0 · 0 / 100', 'CYCLE:3']
+  );
+});
+
+test('the ledger separates the deed weight from the applied penalty (heir eugenics −18 vs weight 40)', () => {
+  const scene = deedCinematicScene(
+    deed({ kind: 'infanticide', label: 'Consumed an heir in the splicing theatre', epithet: 'Child Killer', ethical: -18 }),
+    12
+  );
+  const copy = deedCinematicCopy(scene);
+  assert.deepEqual(
+    copy.ledger.map((r) => `${r.label}:${r.value}`),
+    ['DEED WEIGHT:40', 'NOTORIETY:+9 · 12 / 100', 'CYCLE:3']
+  );
 });
 
 test('the alcoholic household status maps into a status scene', () => {

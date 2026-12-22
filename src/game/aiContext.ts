@@ -17,6 +17,7 @@ import {
   getGuidedNextStep,
 } from './progressionGuide';
 import { getOfficeDef, resolveVettingInquiries } from './polityEngine';
+import { computePublicMood } from './npcSentiment';
 
 export const AI_CONTEXT_DEFAULT_MAX_CHARS = 1200;
 /** The server hard-clamps any client-supplied campaignContext to this length. */
@@ -63,6 +64,8 @@ export function buildAiContextCard(
   const role = currentCivicRole(campaign);
   const progress = civicRoleProgress(campaign);
   const duties = civicRoleDuties(campaign);
+  const mood = computePublicMood(campaign);
+  const lastBroadcast = (campaign.propagandaCampaigns ?? [])[0];
   const nextReady = duties.find((entry) => !entry.completedThisCycle && !entry.locked && !entry.reason);
   const inquiries = resolveVettingInquiries(campaign);
   const passed = campaign.vetting?.passedInquiryIds?.length ?? 0;
@@ -88,6 +91,7 @@ export function buildAiContextCard(
     dutyLine,
     `Trial of Spirit: ${trialState}.`,
     `Moral ledger: ${Math.round(campaign.ethicalScore ?? 0)}/100 (${aiEthicalBand(campaign.ethicalScore ?? 0)}). Recent civic act: ${recentCivicAct}.`,
+    `Public mood: ${mood.dominant} (trust ${mood.trust} · fear ${mood.fear} · resentment ${mood.resentment}) · State Control ${Math.round(campaign.stateControl ?? 0)}% · Notoriety ${Math.round(campaign.notoriety ?? 0)}. ${lastBroadcast ? `Last broadcast: ${cleanLine(lastBroadcast.techniqueName, 40)} → ${cleanLine(lastBroadcast.targetName, 50)} (cycle ${lastBroadcast.cycle}).` : 'Last broadcast: none.'}`,
     `Guided next step: ${cleanLine(guided.title, 90)} → ${cleanLine(guided.cta, 40)} (${guided.theater}).`,
     'Voice rule: use this card naturally; never recite it verbatim or mention a dashboard, an overlay or a hidden system.',
   ];

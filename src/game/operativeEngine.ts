@@ -113,7 +113,7 @@ function firstNonSubjugatedNation(campaign: CampaignState) {
   return campaign.nations.find((n) => n.stance !== 'subjugated');
 }
 function firstRivalFaction(campaign: CampaignState) {
-  return campaign.rivalFactions.find((f) => !f.disenfranchised) ?? campaign.rivalFactions[0];
+  return campaign.rivalFactions.find((f) => !f.disenfranchised);
 }
 function firstEugenicistSubject(campaign: CampaignState) {
   return (campaign.slaves ?? []).find((s) => {
@@ -156,7 +156,9 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
     }
     case 'zersetzung': {
       const faction = firstRivalFaction(campaign);
-      if (!faction) return { state: campaign, note: 'No rival faction to decompose.' };
+      // A Zersetzer with nothing left to decompose must not keep paying 65 DA
+      // (and adding Shadow + a ledger row) for a strike that cannot land.
+      if (!faction) return { state: campaign, note: 'No active rival faction to decompose.' };
       // Zersetzung is office-gated (Custos Umbrae / Speculator); the spawned
       // Zersetzer embodies that office for its own autonomous run.
       const assumed = { ...campaign, currentOfficeId: 'custos_umbrae' as const };

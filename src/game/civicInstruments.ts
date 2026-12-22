@@ -1,7 +1,8 @@
 /**
  * Civic Instruments — the role-bound home of the three non-war instruments.
  *
- * The War Table is retired as a play surface. Its three civic systems are not:
+ * The War Table itself is stage-gated (hidden below Magistrate, live again at
+ * Magistrate+); these three role-bound civic systems are always available:
  *  - Officina Scientiae (research window) belongs to the Archivist role, which
  *    covers the Scientist, Chemist, Psychiatrist, Eugenicist, Libitinarius and
  *    Archivist offices.

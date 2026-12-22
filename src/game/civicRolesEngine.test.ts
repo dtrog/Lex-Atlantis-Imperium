@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { stepAutonomousPolity } from './polityEngine';
+import { stepOperatives } from './operativeEngine';
 import {
   CITIZEN_SERVICE_RETAINER_DA,
   applyBondedCitizenDividends,
@@ -167,4 +168,49 @@ test('describeOperativeReadiness reflects live targets accurately', () => {
   };
   assert.equal(describeOperativeReadiness(withPrisoner, 'interrogator').ready, true);
   assert.match(describeOperativeReadiness(withPrisoner, 'interrogator').targetLabel, /1 unbroken/);
+});
+
+test('Zersetzer readiness states the next strike, its price, and the empty or short purse', () => {
+  const base = createInitialCampaign(PROFILE);
+  const active = base.rivalFactions.find((f) => !f.disenfranchised);
+  assert.ok(active, 'the starting world has an active rival');
+
+  const allDead: CampaignState = {
+    ...base,
+    rivalFactions: base.rivalFactions.map((f) => ({ ...f, disenfranchised: true })),
+  };
+  const empty = describeOperativeReadiness(allDead, 'zersetzung');
+  assert.equal(empty.ready, false);
+  assert.equal(empty.targetLabel, 'All factions disenfranchised');
+  assert.equal(empty.cycleCostDinarii, 65);
+  assert.equal(empty.techniqueName, 'Pebble Counters');
+
+  const broke = describeOperativeReadiness({ ...base, dinarii: 64 }, 'zersetzung');
+  assert.equal(broke.ready, false);
+  assert.equal(broke.targetLabel, 'Needs 65 DA');
+  assert.equal(broke.cycleCostDinarii, 65);
+
+  const funded = describeOperativeReadiness({ ...base, dinarii: 100 }, 'zersetzung');
+  assert.equal(funded.ready, true);
+  assert.equal(funded.cycleCostDinarii, 65);
+  assert.equal(funded.techniqueName, 'Pebble Counters');
+  assert.equal(funded.targetName, `${active.leaderTitle} ${active.leaderName}`);
+  assert.match(funded.targetLabel, /active faction/);
+});
+
+test('Zersetzer readiness agrees with what the next cycle can actually do', () => {
+  const base = createInitialCampaign(PROFILE);
+  const funded = describeOperativeReadiness({ ...base, dinarii: 5000 }, 'zersetzung');
+  assert.equal(funded.ready, true, 'a rich realm with an active rival can strike');
+
+  const poor: CampaignState = { ...base, dinarii: 64 };
+  assert.equal(describeOperativeReadiness(poor, 'zersetzung').ready, false);
+  // A pre-existing Zersetzer in a short-purse realm: the next cycle must not
+  // secretly overdraw or log a mission it could not pay for.
+  const one = { ...base, dinarii: 64, operatives: [{ id: 'op_z', roleId: 'zersetzung' as const, name: 'Z', title: 'Z', sourceRef: '', loyalty: 60, effectiveness: 6, missionsRun: 0, lastResult: '', spawnedCycle: 1 }] };
+  const after = stepOperatives(one);
+  assert.equal(after.dinarii, poor.dinarii);
+  assert.equal(after.stats.schemesExecuted, poor.stats.schemesExecuted);
+  assert.equal(after.zersetzungRecords?.length ?? 0, base.zersetzungRecords?.length ?? 0);
+  assert.match(after.operatives[0].lastResult, /Requires 65 DA/);
 });

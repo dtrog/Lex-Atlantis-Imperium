@@ -54,6 +54,7 @@ import {
   SLAVE_GRAIN_CAP,
   SLAVE_GRAIN_PRICE,
   SLAVE_MARKET_PRICE,
+  disciplineSlave,
   slaveFoodCost,
   slaveFoodYield,
   slaveValue,
@@ -64,6 +65,8 @@ import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
 import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
+import { RiteOfConsequence, diffConsequences, type RitePrompt } from './RiteOfConsequence';
+import { previewAdultery, previewDisciplineSpouse } from '../game/spouseDynamics';
 import { ArenaSeasonBoard } from './ArenaSeasonBoard';
 import { ArenaCallingsPanel } from './ArenaCallingsPanel';
 import { OfficePracticesPanel } from './OfficePracticesPanel';
@@ -627,6 +630,114 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [showSimControls, setShowSimControls] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
+  const [stakesPrompt, setStakesPrompt] = useState<RitePrompt | null>(null);
+  // Stakes-first Domus: a roll that cannot be recalled is quoted before the
+  // seal. Every displayed number comes from the same preview the commit path
+  // calls, so the prompt and the chamber can never disagree.
+  const openDisciplineWager = () => {
+    const preview = previewDisciplineSpouse(campaign);
+    if (!preview.ok || !preview.spouseName) {
+      setInteractionNotice(preview.message);
+      return;
+    }
+    const g = campaign.spouseState?.grievance ?? 0;
+    const threshold = Math.round((preview.threshold ?? 0) * 100);
+    const chance = Math.round((preview.chance ?? 0) * 100);
+    const heldTo = Math.max(0, Math.min(100, g - 30));
+    const backTo = Math.max(0, Math.min(100, g + 18));
+    const count = campaign.spouseState?.disciplineBackfires ?? 0;
+    const lines = [
+      `Grievance ${g}/100 · backfire threshold ${threshold}% (${chance}% with your Luck).`,
+      `If the lesson holds: grievance ${g} → ${heldTo} (−30) · no brand.`,
+      `If it backfires: grievance ${g} → ${backTo} (+18) · the lesson fails.`,
+      preview.brands
+        ? `This is backfire ${count + 1} — the ${preview.brand} brand is recorded. Deed weight ${preview.deedWeight}.`
+        : count >= 3
+          ? `The ${preview.brand} brand is already on you. Deed weight ${preview.deedWeight}; this backfire records no further brand.`
+          : `Backfire ${count + 1} of 3 toward the ${preview.brand} brand. Deed weight ${preview.deedWeight}.`,
+    ];
+    setStakesPrompt({
+      title: `The Rod · ${preview.spouseName}`,
+      clause: 'Lex Atlantis · The Heavy Hand',
+      lines,
+      confirmLabel: 'Deliver the discipline',
+      execute: () => {
+        const res = onDisciplineSpouse();
+        setInteractionNotice(res.message);
+      },
+    });
+  };
+
+  const openAdulteryWager = () => {
+    const slave = campaign.slaves.find((s) => s.health > 0);
+    if (!slave) {
+      setInteractionNotice('You have no slave.');
+      return;
+    }
+    const preview = previewAdultery(campaign, slave.id);
+    if (!preview.ok) {
+      setInteractionNotice(preview.message);
+      return;
+    }
+    const g = campaign.spouseState?.grievance ?? 0;
+    const threshold = Math.round((preview.threshold ?? 0) * 100);
+    const chance = Math.round((preview.chance ?? 0) * 100);
+    const caughtTo = Math.min(100, g + 40);
+    const lines = [
+      `Catch chance ${chance}% with your Luck · base threshold ${threshold}%.`,
+      `If caught: grievance ${g} → ${caughtTo} (+40) · ${preview.brand} brand · deed weight ${preview.deedWeight}.`,
+      `If unseen: a secret heir is born to ${slave.name}; no brand, no grievance.`,
+    ];
+    if (preview.spouseEvil) {
+      lines.push(
+        `Poison exposure: ${Math.round(preview.poisonRisk * 100)}% on a caught affair — ${campaign.dynasty.spouseName ?? 'your spouse'} is the poisoning kind.`
+      );
+    }
+    setStakesPrompt({
+      title: `The Curtained Room · ${slave.name}`,
+      clause: 'Lex Atlantis · The Unlawful Bed',
+      lines,
+      confirmLabel: 'Risk the bed',
+      execute: () => {
+        const res = onAdultery();
+        setInteractionNotice(res.message);
+      },
+    });
+  };
+
+  const openSlaveOrderWager = (
+    slaveId: string,
+    mode: 'work_harder' | 'eat_less' | 'work_less' | 'eat_more'
+  ) => {
+    const before = campaign.slaves.find((s) => s.id === slaveId);
+    if (!before) return;
+    const next = disciplineSlave(campaign, slaveId, mode);
+    const after = next.slaves.find((s) => s.id === slaveId);
+    if (!after) return;
+    const changed =
+      before.health !== after.health || before.workRate !== after.workRate || before.rations !== after.rations;
+    if (!changed) {
+      setInteractionNotice('That order would change nothing.');
+      return;
+    }
+    const lines = diffConsequences(campaign, next);
+    if (before.rations !== after.rations) lines.push(`Rations → ${after.rations}`);
+    const titles: Record<typeof mode, string> = {
+      work_harder: 'Order harder labour',
+      eat_less: 'Order reduced rations',
+      work_less: 'Order lighter work',
+      eat_more: 'Order full rations',
+    };
+    setStakesPrompt({
+      title: titles[mode],
+      clause: 'Lex Atlantis · The Household Ledger',
+      lines,
+      confirmLabel: 'Carry out the order',
+      execute: () => {
+        onDisciplineSlave(slaveId, mode);
+      },
+    });
+  };
   const [courtshipChat, setCourtshipChat] = useState<string>('');
   const [courtshipLog, setCourtshipLog] = useState<Array<{ role: 'player' | 'suitor'; text: string }>>([]);
   const [courtshipSending, setCourtshipSending] = useState<boolean>(false);
@@ -2355,6 +2466,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="flex flex-wrap gap-1.5">
                     {OPERATIVE_ARCHETYPES.map((a) => {
                       const readiness = describeOperativeReadiness(campaign, a.id);
+                      const cadence =
+                        readiness.cycleCostDinarii != null
+                          ? `${readiness.cycleCostDinarii} DA/cycle · ${readiness.techniqueName ?? 'Pending'}${
+                              readiness.targetName ? ` → ${readiness.targetName}` : ''
+                            }`
+                          : '';
                       return (
                         <button
                           key={a.id}
@@ -2362,7 +2479,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           disabled={campaign.dinarii < a.costDinarii}
                           onClick={() => onSpawnOperative(a.id)}
                           className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] disabled:opacity-40 hover:border-[#B778D6] flex items-center gap-1.5"
-                          title={`${a.description} — ${readiness.targetLabel} — ${a.sourceRef}`}
+                          title={`${a.description} — ${readiness.targetLabel}${cadence ? ` — ${cadence}` : ''} — ${a.sourceRef}`}
                         >
                           <span>{a.name} ({a.costDinarii} DA)</span>
                           <span
@@ -2379,6 +2496,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
                     })}
                   </div>
                 )}
+                {stage === 'hegemon' &&
+                  (() => {
+                    const zr = describeOperativeReadiness(campaign, 'zersetzung');
+                    if (zr.cycleCostDinarii == null) return null;
+                    return (
+                      <p
+                        data-testid="zersetzung-next-strike"
+                        className="text-[10px] text-[#C6BAA6] font-mono-num"
+                      >
+                        Zersetzer next strike: {zr.cycleCostDinarii} DA/cycle · {zr.techniqueName}
+                        {zr.targetName ? ` → ${zr.targetName}` : ` — ${zr.targetLabel}`}
+                      </p>
+                    );
+                  })()}
                 {campaign.operatives.length > 0 && (
                   <div className="space-y-1.5">
                     {campaign.operatives.map((op) => {
@@ -2407,6 +2538,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               <div className="text-[10px] text-[#A39887] font-mono-num">
                                 {op.sourceRef} · Loyalty {op.loyalty} · Skill {op.effectiveness} · Missions {op.missionsRun}
                               </div>
+                              {readiness.cycleCostDinarii != null && (
+                                <div
+                                  data-testid="operative-cadence"
+                                  className="text-[10px] text-[#C6BAA6] font-mono-num"
+                                >
+                                  {readiness.cycleCostDinarii} DA/cycle · {readiness.techniqueName}
+                                  {readiness.targetName ? ` → ${readiness.targetName}` : ''}
+                                </div>
+                              )}
                               <div className="text-[10px] text-[#C6BAA6] italic">&ldquo;{op.lastResult}&rdquo;</div>
                             </div>
                           </div>
@@ -4161,7 +4301,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setInteractionNotice(onDisciplineSpouse().message)}
+                          onClick={openDisciplineWager}
                           className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
                         >
                           Discipline
@@ -4169,7 +4309,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         {campaign.slaves.some((s) => s.health > 0) && (
                           <button
                             type="button"
-                            onClick={() => setInteractionNotice(onAdultery().message)}
+                            onClick={openAdulteryWager}
                             className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]"
                           >
                             Adultery
@@ -4772,7 +4912,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button
                               type="button"
                               disabled={slave.workRate >= 100}
-                              onClick={() => onDisciplineSlave(slave.id, 'work_harder')}
+                              onClick={() => openSlaveOrderWager(slave.id, 'work_harder')}
                               className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Work Harder
@@ -4780,7 +4920,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button
                               type="button"
                               disabled={slave.rations === 'reduced'}
-                              onClick={() => onDisciplineSlave(slave.id, 'eat_less')}
+                              onClick={() => openSlaveOrderWager(slave.id, 'eat_less')}
                               className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Eat Less
@@ -4788,7 +4928,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button
                               type="button"
                               disabled={slave.workRate <= 0}
-                              onClick={() => onDisciplineSlave(slave.id, 'work_less')}
+                              onClick={() => openSlaveOrderWager(slave.id, 'work_less')}
                               className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Work Less
@@ -4796,7 +4936,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             <button
                               type="button"
                               disabled={slave.rations === 'full'}
-                              onClick={() => onDisciplineSlave(slave.id, 'eat_more')}
+                              onClick={() => openSlaveOrderWager(slave.id, 'eat_more')}
                               className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Eat More
@@ -7236,6 +7376,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
         );
       })()}
 
+      <RiteOfConsequence
+        open={Boolean(stakesPrompt)}
+        title={stakesPrompt?.title ?? ''}
+        clause={stakesPrompt?.clause ?? ''}
+        lines={stakesPrompt?.lines ?? []}
+        confirmLabel={stakesPrompt?.confirmLabel ?? 'Seal the rite'}
+        onConfirm={() => {
+          const prompt = stakesPrompt;
+          setStakesPrompt(null);
+          prompt?.execute();
+        }}
+        onCancel={() => setStakesPrompt(null)}
+      />
     </div>
   );
 };

@@ -14,6 +14,7 @@ import {
 } from './aiContext';
 import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
 import { createInitialCampaign } from './strategyEngine';
+import { spreadPropaganda } from './propagandaEngine';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
@@ -108,6 +109,22 @@ test('ethical standing words cover the moral ledger from -100 to +100', () => {
   assert.equal(aiEthicalBand(Number.NaN), 'Uncertain');
 });
 
+test('the world card carries public mood, State Control, Notoriety and the newest broadcast', () => {
+  let campaign = { ...createInitialCampaign(PROFILE), dinarii: 5000 };
+  for (let i = 0; i < 28; i += 1) {
+    const result = spreadPropaganda(campaign, 'atlantis', 'atlantis', 'white_propaganda');
+    assert.equal(result.ok, true);
+    campaign = result.state;
+  }
+  const card = buildAiContextCard(campaign);
+  assert.ok(card.length <= AI_CONTEXT_DEFAULT_MAX_CHARS, `saturated card is ${card.length} chars`);
+  assert.match(card, /Public mood: fear \(trust \d+ · fear \d+ · resentment \d+\)/);
+  assert.ok(card.includes('State Control 100%'));
+  assert.ok(card.includes('Notoriety 100'));
+  assert.ok(card.includes('Last broadcast: White Propaganda'));
+  assert.ok(card.includes('Public mood:'));
+});
+
 test('companion and Envoy send the shared world card and the server falls back in-world', async () => {
   const companion = await read('components/CompanionChatDrawer.tsx');
   const envoy = await read('components/EnvoyDrawer.tsx');
@@ -116,6 +133,10 @@ test('companion and Envoy send the shared world card and the server falls back i
   assert.match(companion, /aether-link is clouded/);
   assert.equal(/data\.error/.test(companion), false, 'the companion never prints a raw server error');
   assert.ok(envoy.includes('campaignContext: buildAiContextCard(campaign'));
+  assert.ok(envoy.includes('stateControl: campaign.stateControl'));
+  assert.ok(envoy.includes('notoriety: campaign.notoriety'));
+  assert.ok(envoy.includes('publicMood: computePublicMood(campaign).dominant'));
+  assert.ok(envoy.includes('lastBroadcast: campaign.propagandaCampaigns?.[0]'));
   assert.match(envoy, /aether-link is clouded/);
   assert.ok(server.includes('sanitizeCampaignContext(campaignContext)'));
   assert.ok(server.includes("provider: 'deterministic-fallback'"));

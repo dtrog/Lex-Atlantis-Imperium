@@ -15,9 +15,10 @@
  * return the unchanged state reference with a readable reason.
  *
  * Design guardrails (see .agents/skills/lex-civic-role-design): the city
- * quarter is the stage. No world map, no foreign attack, no invasion, no
- * conquest, no raids or sieges. The Envoy's foreign correspondence is strictly
- * scholarly and cultural exchange.
+ * quarter is the stage for civic duties. Duties stay local and non-conquest:
+ * no world map, foreign attack, invasion, raids or sieges as a duty. Foreign
+ * campaigns belong to the separate War Table at Magistrate+; the Envoy's
+ * foreign correspondence inside a duty is scholarly and cultural exchange.
  */
 import type {
   CampaignState,

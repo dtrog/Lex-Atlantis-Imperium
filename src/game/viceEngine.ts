@@ -41,6 +41,18 @@ function streetStock(stock: number): number {
   return Number.isFinite(stock) && stock > 0 ? Math.floor(stock) : 0;
 }
 
+/**
+ * What a cycle without supply costs the sovereign's Aether Grid. Any
+ * withdrawal is felt: one energy per 20 points of habit, and at least one
+ * while the body is still in withdrawal. A clean sovereign pays nothing, and
+ * supply keeps the craving at bay.
+ */
+export function playerWithdrawalEnergyCost(playerAddiction: number, playerWithdrawal: number): number {
+  const habit = clamp(Number.isFinite(playerAddiction) ? playerAddiction : 0, 0, 100);
+  const withdrawal = clamp(Number.isFinite(playerWithdrawal) ? playerWithdrawal : 0, 0, 100);
+  return withdrawal > 0 && habit > 0 ? Math.max(1, Math.round(habit / 20)) : 0;
+}
+
 export function initialViceState(campaign: CampaignState): ViceState {
   const wicked = (campaign.imperatorWickedness ?? 0) >= 40;
   const benevolent = (campaign.imperatorWickedness ?? 0) <= -40;
@@ -54,6 +66,7 @@ export function initialViceState(campaign: CampaignState): ViceState {
       dust: { stock: wicked ? 8 : 0, price: SUBSTANCE_META.dust.basePrice, quality: 75 },
     },
     playerAddiction: 0,
+    playerWithdrawal: 0,
     lastStepCycle: 0,
   };
 }
@@ -117,6 +130,10 @@ export function stepVice(campaign: CampaignState): CampaignState {
     heat,
     dealers,
     comfortDistrict,
+    // A hand-edited save can carry NaN here. Repair before the comfort
+    // district adds its quiet +1 or the withdrawal drift reads it.
+    playerAddiction: clamp(Number.isFinite(vice.playerAddiction) ? vice.playerAddiction! : 0, 0, 100),
+    playerWithdrawal: clamp(Number.isFinite(vice.playerWithdrawal) ? vice.playerWithdrawal! : 0, 0, 100),
     lastStepCycle: next.cycle,
   };
 
@@ -163,6 +180,21 @@ export function stepVice(campaign: CampaignState): CampaignState {
     addiction: value,
     withdrawal: clamp(withdrawal + (value > 0 ? (hasSupply ? -1 : 3) : -2), 0, 100),
   });
+  // The sovereign's own habit is on the same clock as the household's, but a
+  // withdrawing sovereign also drains the Aether Grid while no dealer supplies
+  // the palace. Clean players and supplied cycles pay no energy cost.
+  const playerDrift = stepAddiction(
+    nextVice.playerAddiction ?? 0,
+    nextVice.playerWithdrawal ?? 0,
+    dealers > 0
+  );
+  nextVice = {
+    ...nextVice,
+    playerAddiction: playerDrift.addiction,
+    playerWithdrawal: playerDrift.withdrawal,
+  };
+  const withdrawalCost =
+    dealers > 0 ? 0 : playerWithdrawalEnergyCost(playerDrift.addiction, playerDrift.withdrawal);
   let spouseState = next.spouseState;
   if (spouseState && (spouseState.drugAddiction ?? 0) > 0) {
     const drift = stepAddiction(spouseState.drugAddiction ?? 0, spouseState.withdrawal ?? 0, vice.dealers > 0);
@@ -212,6 +244,7 @@ export function stepVice(campaign: CampaignState): CampaignState {
   next = {
     ...next,
     dinarii: (Number.isFinite(next.dinarii) ? next.dinarii : 0) + comfortRevenue,
+    energyStockpile: Math.max(0, (Number.isFinite(next.energyStockpile) ? next.energyStockpile : 0) - withdrawalCost),
     viceState: nextVice,
     drugLabs: labsNext,
     spouseState,
@@ -392,7 +425,11 @@ export function consumeSubstance(
     state = {
       ...state,
       ethicalScore: clamp(state.ethicalScore - 2, -100, 100),
-      viceState: { ...state.viceState!, playerAddiction: clamp((state.viceState!.playerAddiction ?? 0) + 8, 0, 100) },
+      viceState: {
+        ...state.viceState!,
+        playerAddiction: clamp((state.viceState!.playerAddiction ?? 0) + 8, 0, 100),
+        playerWithdrawal: 0,
+      },
     };
     return { state, ok: true, message: 'You take the ' + label + '. The edges of the world soften.' };
   }
@@ -612,7 +649,14 @@ export function treatDrugAddiction(
   if (campaign.dinarii < cost) return { state: campaign, ok: false, message: 'Treatment costs ' + cost + ' DA.' };
   let next: CampaignState = { ...campaign, dinarii: campaign.dinarii - cost };
   if (target === 'player') {
-    next = { ...next, viceState: { ...(next.viceState ?? initialViceState(next)), playerAddiction: clamp((next.viceState?.playerAddiction ?? 0) - 35, 0, 100) } };
+    next = {
+      ...next,
+      viceState: {
+        ...(next.viceState ?? initialViceState(next)),
+        playerAddiction: clamp((next.viceState?.playerAddiction ?? 0) - 35, 0, 100),
+        playerWithdrawal: 0,
+      },
+    };
     return { state: next, ok: true, message: 'The physician begins your treatment.' };
   }
   if (target === 'spouse') {

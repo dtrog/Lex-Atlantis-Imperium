@@ -2914,9 +2914,12 @@ export default function App() {
                   targetRole: 'the spouse',
                   detail: 'the rod',
                   message: res.message,
+                  outcome: res.outcome,
+                  threshold: res.threshold,
+                  chance: res.chance,
+                  roll: res.roll,
                   ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
                   tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
-                  roll: res.roll,
                 }));
               }
               return { ok: res.ok, message: res.message };
@@ -2936,7 +2939,17 @@ export default function App() {
             onAdultery={() => {
               audioEngine.playClick();
               const slave = campaign.slaves.find((s) => s.health > 0);
-              const res = slave ? attemptAdulteryCore(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
+              const res = slave
+                ? attemptAdulteryCore(campaign, slave.id)
+                : {
+                    state: campaign,
+                    ok: false,
+                    message: 'You have no slave.',
+                    outcome: undefined,
+                    threshold: undefined,
+                    chance: undefined,
+                    roll: undefined,
+                  };
               setCampaign(res.state);
               if (res.ok && slave) {
                 announceDomusCeremony(ceremonyForAdultery({
@@ -2944,9 +2957,12 @@ export default function App() {
                   targetName: slave.name,
                   targetRole: 'a slave of the house',
                   message: res.message,
+                  outcome: res.outcome === 'hidden' ? 'hidden' : 'caught',
+                  threshold: res.threshold,
+                  chance: res.chance,
+                  roll: res.roll,
                   ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
                   tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
-                  roll: res.roll,
                 }));
               }
               return { ok: res.ok, message: res.message };
@@ -4164,19 +4180,27 @@ export default function App() {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = spreadPropaganda(prev, targetKind, targetId, techniqueId);
-                if (!res.ok) showToast(res.message);
+                showToast(res.message);
                 return res.state;
               });
             }}
             onAdjustStateControl={(delta) => {
               audioEngine.playClick();
-              setCampaign((prev) => adjustStateControl(prev, delta));
+              setCampaign((prev) => {
+                const next = adjustStateControl(prev, delta);
+                if (next !== prev) {
+                  showToast(
+                    `State Control ${next.stateControl}/100 · Tyranny ${next.alignment.tyranny ?? 0} · Opposition ${Math.round(next.oppositionPower ?? 0)}%`
+                  );
+                }
+                return next;
+              });
             }}
             onSurveillanceSweep={() => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
                 const res = conductSurveillanceSweep(prev);
-                if (!res.ok) showToast(res.message);
+                showToast(res.message);
                 return res.state;
               });
             }}

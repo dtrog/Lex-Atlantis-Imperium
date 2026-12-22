@@ -24,12 +24,17 @@ import {
   buildDrugLab,
   buySubstance,
   consumeSubstance,
+  playerWithdrawalEnergyCost,
   sellSubstance,
   substanceLabel,
   treatDrugAddiction,
 } from '../game/viceEngine';
 import { domusPets, dosePet, lastPetDose, servePetAlcohol } from '../game/domusPets';
-import { announceDomusCeremony, ceremonyForStrike } from '../game/domusCeremony';
+import {
+  announceDomusCeremony,
+  ceremonyForStrike,
+  type DomusCeremonyLedgerRow,
+} from '../game/domusCeremony';
 import { RiteOfConsequence, diffConsequences, type RitePrompt } from './RiteOfConsequence';
 
 interface HouseholdHubPanelProps {
@@ -88,6 +93,16 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const event = (campaign.householdEvents ?? []).find((e) => !e.resolved);
   const incidents = (campaign.agentIncidents ?? []).slice(0, 3);
   const vice = campaign.viceState;
+  const playerHabit = Math.max(
+    0,
+    Math.min(100, Number.isFinite(vice?.playerAddiction) ? vice!.playerAddiction! : 0)
+  );
+  const playerWithdrawal = Math.max(
+    0,
+    Math.min(100, Number.isFinite(vice?.playerWithdrawal) ? vice!.playerWithdrawal! : 0)
+  );
+  const playerEnergyCost =
+    (vice?.dealers ?? 0) > 0 ? 0 : playerWithdrawalEnergyCost(playerHabit, playerWithdrawal);
   const drugLabs = campaign.drugLabs ?? [];
   const hasDrugLabs = drugLabs.length > 0;
   const householdPets = domusPets(campaign);
@@ -137,30 +152,76 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   };
 
   const brawl = (target: 'spouse' | 'heir' | 'slave') => {
-    const res = brawlHouseholdMember(campaign, target);
-    apply(res);
-    if (!res.ok) return;
+    // A blow is not taken back. Show the exact ledger diff the engine will
+    // produce, and only strike for real once the player arms and seals the rite.
+    const preview = brawlHouseholdMember(campaign, target);
+    if (!preview.ok) {
+      setNotice(preview.message);
+      return;
+    }
     const member = householdMember(target);
-    // Carry the engine's own record into the chamber: the deed it just wrote
-    // is the truth the strike copy names. No message regex.
-    const deedsBefore = campaign.deeds?.length ?? 0;
-    const deed =
-      (res.state.deeds?.length ?? 0) > deedsBefore ? res.state.deeds[res.state.deeds.length - 1] : undefined;
-    announceDomusCeremony(ceremonyForStrike({
-      actorName: campaign.profile.name,
-      targetName: member.name,
-      targetRole: member.role,
-      detail: target === 'spouse' ? 'the open hand' : target === 'heir' ? 'the rod' : 'the lash',
-      deed: deed?.label,
-      brand: deed?.epithet,
-      ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
-      tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
-    }));
+    setRitePrompt({
+      title: target === 'slave' ? `Beat ${member.name}` : `Strike ${member.name}`,
+      clause: 'Lex Atlantis · The Heavy Hand',
+      lines: diffConsequences(campaign, preview.state),
+      confirmLabel: 'Seal the blow',
+      execute: () => {
+        const current = campaignRef.current;
+        const res = brawlHouseholdMember(current, target);
+        apply(res);
+        if (!res.ok) return;
+        const effects: DomusCeremonyLedgerRow[] = [];
+        const add = (label: string, delta: number) => {
+          if (!Number.isFinite(delta) || delta === 0) return;
+          effects.push({ label, value: `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` });
+        };
+        // The chamber ledger names what actually moved in the returned state.
+        if (target === 'spouse') {
+          add('GRIEVANCE', (res.state.spouseState?.grievance ?? 0) - (current.spouseState?.grievance ?? 0));
+          const agentId = current.dynasty.spouseAgentId;
+          if (agentId) {
+            const affinityOf = (state: CampaignState) =>
+              state.autonomousAgents.find((a) => a.id === agentId)?.relationship.affinity ?? 0;
+            add('AFFINITY', affinityOf(res.state) - affinityOf(current));
+          }
+        } else if (target === 'heir') {
+          const heir = res.state.dynasty.heirs[0];
+          const prior = heir ? current.dynasty.heirs.find((h) => h.id === heir.id) : undefined;
+          if (heir && prior) {
+            add('AFFINITY', heir.affinity - prior.affinity);
+            add('PSYCHE', (heir.psyche ?? 60) - (prior.psyche ?? 60));
+          }
+        } else {
+          const slave = res.state.slaves[0];
+          const prior = slave ? current.slaves.find((s) => s.id === slave.id) : undefined;
+          if (slave && prior) {
+            add('HEALTH', slave.health - prior.health);
+            add('WORK RATE', slave.workRate - prior.workRate);
+          }
+        }
+        // Carry the engine's own record into the chamber: the deed it just wrote
+        // is the truth the strike copy names. No message regex.
+        const deedsBefore = current.deeds?.length ?? 0;
+        const deed =
+          (res.state.deeds?.length ?? 0) > deedsBefore ? res.state.deeds[res.state.deeds.length - 1] : undefined;
+        announceDomusCeremony(ceremonyForStrike({
+          actorName: current.profile.name,
+          targetName: member.name,
+          targetRole: member.role,
+          detail: target === 'spouse' ? 'the open hand' : target === 'heir' ? 'the rod' : 'the lash',
+          deed: deed?.label,
+          brand: deed?.epithet,
+          ethicsDelta: res.state.ethicalScore - current.ethicalScore,
+          tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (current.alignment?.tyranny ?? 0),
+          effects,
+        }));
+      },
+    });
   };
 
   // Dosing a household member is irreversible (dependence, health, affinity),
   // so preview the exact engine result before the dose is administered.
-  const requestDose = (id: SubstanceId, target: 'spouse' | 'heir' | 'slave') => {
+  const requestDose = (id: SubstanceId, target: 'player' | 'spouse' | 'heir' | 'slave') => {
     const preview = consumeSubstance(campaign, id, target);
     if (!preview.ok) {
       setNotice(preview.message);
@@ -168,20 +229,23 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
     }
     setRitePrompt({
       title:
-        target === 'spouse'
+        target === 'player'
+          ? 'Take ' + substanceLabel(id)
+          : target === 'spouse'
           ? 'Dose the spouse'
           : target === 'heir'
             ? 'Dose an heir'
             : 'Dose a slave',
       clause: 'Lex Atlantis · Venenum Privatum',
       lines: diffConsequences(campaign, preview.state),
-      confirmLabel: 'Administer the dose',
+      confirmLabel: target === 'player' ? 'Take the dose' : 'Administer the dose',
       execute: () => {
         const current = campaignRef.current;
         const res = consumeSubstance(current, id, target);
         onUpdate(res.state);
         setNotice(res.message);
-        if (res.ok) {
+        if (res.ok && target !== 'player') {
+          // Taking a dose is the sovereign's own habit, not a household rite.
           const member = householdMember(target);
           announceDomusCeremony({
             kind: 'dose',
@@ -225,6 +289,16 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
           <button type="button" className={btn} onClick={() => apply(buySubstance(campaign, id, 5))}>Buy 5</button>
           {item.stock >= 5 && (
             <button type="button" className={btn} onClick={() => apply(sellSubstance(campaign, id, 5))}>Sell 5</button>
+          )}
+          {item.stock > 0 && (
+            <button
+              type="button"
+              className={btn}
+              data-testid={`vice-player-take-${id}`}
+              onClick={() => requestDose(id, 'player')}
+            >
+              Take {substanceLabel(id)}
+            </button>
           )}
           {item.stock > 0 && hasSpouse && (
             <button type="button" className={btn} onClick={() => requestDose(id, 'spouse')}>Dose spouse</button>
@@ -540,9 +614,22 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
 
       {hubTab === 'vice' && showViceSection && (
         <div className={card}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
               <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Vice Economy</div>
-              <span className="font-mono-num text-[10px] text-[#F08E8E]">heat {vice?.heat ?? 0} · dealers {vice?.dealers ?? 0} · comfort {vice?.comfortDistrict ? 'OPEN' : 'closed'}</span>
+              <div className="text-right space-y-0.5">
+                <span className="block font-mono-num text-[10px] text-[#F08E8E]">heat {vice?.heat ?? 0} · dealers {vice?.dealers ?? 0} · comfort {vice?.comfortDistrict ? 'OPEN' : 'closed'}</span>
+                <span className="block font-mono-num text-[10px] text-[#F5DBA0]" data-testid="vice-player-habit">
+                  Your habit {playerHabit}/100
+                </span>
+                {playerWithdrawal > 0 && (
+                  <span className="block font-mono-num text-[10px] text-[#F08E8E]" data-testid="vice-player-withdrawal">
+                    withdrawal {playerWithdrawal}/100
+                    {playerEnergyCost > 0
+                      ? ` · Aether grid −${playerEnergyCost} energy this cycle`
+                      : ' · supply keeps the craving at bay'}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
               {(['soma', 'nectar', 'dust'] as SubstanceId[]).map(substanceRow)}
@@ -553,6 +640,16 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
               )}
               {(vice?.heat ?? 0) > 0 && (
                 <button type="button" className={btn} onClick={() => apply(bribeViceRegulators(campaign))}>Bribe Regulators (200 DA)</button>
+              )}
+              {playerHabit > 0 && (
+                <button
+                  type="button"
+                  className={btn}
+                  data-testid="vice-player-treat"
+                  onClick={() => apply(treatDrugAddiction(campaign, 'player'))}
+                >
+                  Treat Your Own Addiction (150 DA)
+                </button>
               )}
               {spouseAddicted && (
                 <button type="button" className={btn} onClick={() => apply(treatDrugAddiction(campaign, 'spouse'))}>Treat Spouse Addiction (150 DA)</button>

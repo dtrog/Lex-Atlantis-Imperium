@@ -96,6 +96,16 @@ export function diffConsequences(before: CampaignState, after: CampaignState): s
     push(`${slave.name}: work rate`, numberOr(slave.workRate) - numberOr(prior.workRate));
   }
   push('Substance stock', totalViceStock(after) - totalViceStock(before));
+  // The sovereign's own habit changes with a player dose, a cycle of
+  // withdrawal, or a course of treatment. Show it beside the household ledger.
+  push(
+    'Your dependence',
+    numberOr(after.viceState?.playerAddiction) - numberOr(before.viceState?.playerAddiction)
+  );
+  push(
+    'Your withdrawal',
+    numberOr(after.viceState?.playerWithdrawal) - numberOr(before.viceState?.playerWithdrawal)
+  );
 
   // Deferred blood-debt (Debitum Cruentum): the act may not hurt now, but it
   // files a dated entry the Chancery will collect later. Only NEW entries are

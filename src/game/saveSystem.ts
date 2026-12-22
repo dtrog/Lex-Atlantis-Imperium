@@ -822,6 +822,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       dealers: finiteNumber(value.dealers, base.dealers),
       comfortDistrict: booleanOr(value.comfortDistrict, base.comfortDistrict),
       playerAddiction: finiteNumber(value.playerAddiction, 0),
+      playerWithdrawal: finiteNumber(value.playerWithdrawal, 0),
       lastStepCycle: finiteNumber(value.lastStepCycle, base.lastStepCycle),
       substances: {
         soma: normalizeSubstance('soma'),

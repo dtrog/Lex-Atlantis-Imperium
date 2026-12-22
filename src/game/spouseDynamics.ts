@@ -11,7 +11,7 @@ import type { CampaignState, DynastyHeir, SpouseDemand, SpouseMood, SpouseState 
 import { mulberry32 } from './lifeSimEngine';
 import { consumeSentient } from './beastLabEngine';
 import { pragmaticTithe } from './titheEngine';
-import { recordDeed } from './deedsEngine';
+import { DEED_DEFINITIONS, recordDeed } from './deedsEngine';
 import { favourRoll, luckBias, statValue, weaknessExposure } from './attributes';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -272,8 +272,37 @@ export function defySpouseDemand(campaign: CampaignState): { state: CampaignStat
   };
 }
 
-/** Discipline the spouse — necessary at times, but it can backfire. */
-export function disciplineSpouse(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string; roll?: number } {
+/**
+ * A resolved-but-uncommitted spouse discipline. `state` is the exact next
+ * CampaignState the commit will apply; the `roll`, `threshold` and `chance`
+ * are the same values the chamber quotes back to the player.
+ */
+export interface DisciplinePreview {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+  roll?: number;
+  /** Base backfire threshold: 20% normally, 50% at grievance ≥ 70. */
+  threshold?: number;
+  /** The effective backfire chance after the sovereign's Luck tilt. */
+  chance?: number;
+  backfires?: boolean;
+  outcome?: 'backfired' | 'held';
+  /** Grievance change on each branch (+18 backfire / −30 held). */
+  grievanceDelta?: number;
+  nextGrievance?: number;
+  /** True when this roll completes the third backfire and records the brand. */
+  brands?: boolean;
+  deedWeight?: number;
+  brand?: string;
+  spouseName?: string;
+}
+
+/**
+ * Resolve a spouse discipline without applying it. The commit path calls this
+ * same function, so the preview is the roll the player actually gets.
+ */
+export function previewDisciplineSpouse(campaign: CampaignState): DisciplinePreview {
   const spouse = campaign.dynasty.spouseName;
   const s = campaign.spouseState;
   if (!spouse || !s) return { state: campaign, ok: false, message: 'You have no spouse to discipline.' };
@@ -281,7 +310,9 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
   const rng = mulberry32(campaign.cycle * 6173 + s.grievance * 31);
   const backfireChance = s.grievance >= 70 ? 0.5 : 0.2;
   // Luck tilts the dice against a backfire: a lucky sovereign's discipline usually lands.
-  const roll = favourRoll(rng(), luckBias(campaign.characterStats), false);
+  const bias = luckBias(campaign.characterStats);
+  const roll = favourRoll(rng(), bias, false);
+  const chance = clamp(backfireChance - bias, 0, 1);
   const backfires = roll < backfireChance;
 
   const nextGrievance = clamp(s.grievance + (backfires ? 18 : -30), 0, 100);
@@ -303,10 +334,31 @@ export function disciplineSpouse(campaign: CampaignState): { state: CampaignStat
   let state: CampaignState = { ...campaign, spouseState: next, markusBriefing: message };
   // Brand the Spouse-Beater on the third backfire only — not on every later
   // discipline once the counter already sits at three or more.
-  if ((s.disciplineBackfires ?? 0) < 3 && disciplineBackfires >= 3) {
+  const brands = (s.disciplineBackfires ?? 0) < 3 && disciplineBackfires >= 3;
+  if (brands) {
     state = recordDeed(state, 'spouse_beater', `Disciplined ${spouse} so harshly it backfired three times.`);
   }
-  return { state, ok: true, message, roll };
+  return {
+    state,
+    ok: true,
+    message,
+    roll,
+    threshold: backfireChance,
+    chance,
+    backfires,
+    outcome: backfires ? 'backfired' : 'held',
+    grievanceDelta: backfires ? 18 : -30,
+    nextGrievance,
+    brands,
+    deedWeight: Math.abs(DEED_DEFINITIONS.spouse_beater.ethical),
+    brand: DEED_DEFINITIONS.spouse_beater.epithet,
+    spouseName: spouse,
+  };
+}
+
+/** Discipline the spouse — necessary at times, but it can backfire. */
+export function disciplineSpouse(campaign: CampaignState): DisciplinePreview {
+  return previewDisciplineSpouse(campaign);
 }
 
 export interface ChildReport {
@@ -355,19 +407,52 @@ export function consultChildren(campaign: CampaignState): ChildReport | null {
  * spouse is allowed — if the affair is discovered, the sovereign is branded an
  * Adulterer, and an evil spouse may poison and slay the sovereign.
  */
-export function attemptAdultery(
-  campaign: CampaignState,
-  slaveId: string
-): { state: CampaignState; ok: boolean; message: string; roll?: number } {
+export interface AdulteryPreview {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+  roll?: number;
+  /** Base catch threshold: 50%. */
+  threshold?: number;
+  /** Effective catch chance after the sovereign's Luck tilt. */
+  chance?: number;
+  caught?: boolean;
+  outcome?: 'hidden' | 'caught' | 'poisoned';
+  /** 35% if the spouse is evil, otherwise 0. */
+  poisonRisk: number;
+  spouseEvil: boolean;
+  deedWeight?: number;
+  brand?: string;
+  slaveName?: string;
+  hiddenHeirName?: string;
+  grievanceDelta?: number;
+  nextGrievance?: number;
+}
+
+/**
+ * Resolve an adultery attempt without applying it. The commit path calls this
+ * same function, so the preview is the roll the player actually gets.
+ */
+export function previewAdultery(campaign: CampaignState, slaveId: string): AdulteryPreview {
   const spouse = campaign.dynasty.spouseName;
-  if (!spouse) return { state: campaign, ok: false, message: 'You have no spouse to betray.' };
+  if (!spouse) {
+    return { state: campaign, ok: false, message: 'You have no spouse to betray.', poisonRisk: 0, spouseEvil: false };
+  }
   const slave = campaign.slaves.find((s) => s.id === slaveId && s.health > 0);
-  if (!slave) return { state: campaign, ok: false, message: 'Choose a living slave.' };
+  if (!slave) {
+    return { state: campaign, ok: false, message: 'Choose a living slave.', poisonRisk: 0, spouseEvil: false };
+  }
 
   const rng = mulberry32(campaign.cycle * 4051 + slaveId.length * 23 + spouse.length * 11);
   // Luck tilts the dice toward the affair going unnoticed.
-  const roll = favourRoll(rng(), luckBias(campaign.characterStats), false);
-  const caught = roll < 0.5;
+  const bias = luckBias(campaign.characterStats);
+  const roll = favourRoll(rng(), bias, false);
+  const threshold = 0.5;
+  const chance = clamp(threshold - bias, 0, 1);
+  const caught = roll < threshold;
+  const evil = spouseEvil(campaign);
+  const poisonRisk = evil ? 0.35 : 0;
+  const deedWeight = Math.abs(DEED_DEFINITIONS.adultery.ethical);
 
   if (!caught) {
     // A hidden bastard heir, usable in the child games.
@@ -399,6 +484,16 @@ export function attemptAdultery(
       ok: true,
       message: `A secret offspring is born: ${bastard.name}.`,
       roll,
+      threshold,
+      chance,
+      caught,
+      outcome: 'hidden',
+      poisonRisk,
+      spouseEvil: evil,
+      deedWeight,
+      brand: DEED_DEFINITIONS.adultery.epithet,
+      slaveName: slave.name,
+      hiddenHeirName: bastard.name,
     };
   }
 
@@ -415,10 +510,31 @@ export function attemptAdultery(
   };
 
   // An evil spouse may poison the sovereign.
-  if (spouseEvil(campaign) && rng() < 0.35) {
+  const poisoned = evil && rng() < 0.35;
+  if (poisoned) {
     state = { ...state, murderedBySpouse: true, markusBriefing: `${spouse} has poisoned you for the betrayal.` };
   }
-  return { state, ok: true, message: 'Your adultery has been discovered.', roll };
+  return {
+    state,
+    ok: true,
+    message: 'Your adultery has been discovered.',
+    roll,
+    threshold,
+    chance,
+    caught,
+    outcome: poisoned ? 'poisoned' : 'caught',
+    poisonRisk,
+    spouseEvil: evil,
+    deedWeight,
+    brand: DEED_DEFINITIONS.adultery.epithet,
+    slaveName: slave.name,
+    grievanceDelta: 40,
+    nextGrievance: state.spouseState?.grievance,
+  };
+}
+
+export function attemptAdultery(campaign: CampaignState, slaveId: string): AdulteryPreview {
+  return previewAdultery(campaign, slaveId);
 }
 
 /** Bribe the spouse to smooth over the household — costly, but quieter than discipline. */

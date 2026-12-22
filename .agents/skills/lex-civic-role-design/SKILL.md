@@ -1,6 +1,6 @@
 ---
 name: lex-civic-role-design
-description: 'Role-based civic gameplay design for Lex Atlantis: Imperium — the walkable 3D city experience, seven civic roles with distinct verb sets, duty decisions that move local trust/XP and light campaign effects, office-based progression; no world maps, conquest or attacks on foreign countries.'
+description: 'Role-based civic gameplay design for Lex Atlantis: Imperium — the walkable 3D city experience, seven civic roles with distinct verb sets, duty decisions that move local trust/XP and light campaign effects, office-based progression; civic duties never add world maps, conquest or attacks — foreign campaigns belong to the stage-gated War Table at Magistrate+.'
 whenToUse: 'Use when adding or revising civic roles, duty definitions, civic-quarter interactions, role progression, or the duty UI, save normalizer and tests in Lex Atlantis: Imperium.'
 ---
 
@@ -16,13 +16,17 @@ not repeat them.
   plazas, neighbors, counters, doorways and the people met there. Civic gameplay
   happens by walking up to a place or person and choosing a civic act. It is not a
   world map, globe, province picker or strategic territory screen.
-- **Never add conquest, invasion, world-map territory, foreign attack, siege or
-  raid content** — not as a role verb, duty, card, dialogue option, event or
-  renamed reskin of an existing system. A "campaign map" is still a world map.
-- **Foreign places may appear only as abstract culture, trade or lore** (letters,
-  goods, stories, envoy correspondence, festival customs) — never as places to
-  attack, annex, occupy or send armies to. The envoy role is talk/trade/etiquette,
-  not a military campaign.
+- **Civic duties stay local and non-conquest.** Never add conquest, invasion,
+  world-map territory, foreign attack, siege or raid content **as a role verb,
+  duty, card, dialogue option, event or renamed reskin**. The separate **War
+  Table** — hidden below Magistrate and live again at **Magistrate+** — owns
+  foreign `siege`/`assassination` campaigns; do not pull those into a civic duty
+  or into the 3D quarter.
+- **Foreign places in civic duties appear only as abstract culture, trade or
+  lore** (letters, goods, stories, envoy correspondence, festival customs) —
+  never as places a duty attacks, annexes or occupies. The envoy role is
+  talk/trade/etiquette, not a military campaign. Campaign warfare is launched
+  from the War Table by the sovereign, not granted by a role's duty choice.
 - Local stakes come first: the neighborhood's trust, the role's standing/XP and
   small, bounded campaign effects. No new mandatory subsystem and no global
   "bigger war" escalation.

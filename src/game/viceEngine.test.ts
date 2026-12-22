@@ -5,7 +5,7 @@ import { initialSpouseState } from './spouseDynamics';
 import { normalizeCampaign } from './saveSystem';
 import {
   assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
-  initialViceState, sellSubstance, stepVice, treatDrugAddiction,
+  initialViceState, playerWithdrawalEnergyCost, sellSubstance, stepVice, treatDrugAddiction,
 } from './viceEngine';
 import type { AutonomousAgent, CampaignState, SubstanceId } from './types';
 
@@ -402,4 +402,126 @@ test('a lab worker cannot be assigned twice; production counts unique workers', 
     cleanStep.viceState!.substances.soma.stock,
     'a duplicated worker id scales production as a single worker, not two'
   );
+});
+
+test("the player's own habit can be taken, relieved, treated and refused when broke", () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = {
+    ...campaign,
+    viceState: { ...campaign.viceState!, dealers: 0, comfortDistrict: false },
+  };
+  const startStock = campaign.viceState!.substances.soma.stock;
+  const taken = consumeSubstance(campaign, 'soma', 'player');
+  assert.equal(taken.ok, true, taken.message);
+  assert.equal(taken.state.viceState!.substances.soma.stock, startStock - 1);
+  assert.equal(taken.state.ethicalScore, campaign.ethicalScore - 2);
+  assert.equal(taken.state.viceState!.playerAddiction, 8);
+  assert.equal(taken.state.viceState!.playerWithdrawal, 0);
+  assert.match(taken.message, /You take the Soma/);
+
+  const treated = treatDrugAddiction(taken.state, 'player');
+  assert.equal(treated.ok, true, treated.message);
+  assert.equal(treated.state.dinarii, taken.state.dinarii - 150);
+  assert.equal(treated.state.viceState!.playerAddiction, 0);
+  assert.equal(treated.state.viceState!.playerWithdrawal, 0);
+
+  const broke = treatDrugAddiction({ ...taken.state, dinarii: 0 }, 'player');
+  assert.equal(broke.ok, false);
+  assert.equal(broke.state.dinarii, 0);
+  assert.equal(broke.state.viceState!.playerAddiction, 8);
+  assert.match(broke.message, /150 DA/);
+});
+
+test("a sovereign without supply withdraws and drains the Aether Grid; supply or a clean slate costs nothing", () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = {
+    ...campaign,
+    energyStockpile: 100,
+    viceState: {
+      ...campaign.viceState!,
+      dealers: 0,
+      comfortDistrict: false,
+      playerAddiction: 0,
+      playerWithdrawal: 0,
+    },
+  };
+  const taken = consumeSubstance(campaign, 'soma', 'player').state;
+  assert.equal(taken.viceState!.playerAddiction, 8);
+
+  const cycle1 = stepVice({ ...taken, cycle: taken.cycle + 1 });
+  assert.equal(cycle1.viceState!.playerAddiction, 8, 'the habit itself does not grow without a dose');
+  assert.equal(cycle1.viceState!.playerWithdrawal, 3, 'one unsupplied cycle raises withdrawal by 3');
+  assert.equal(cycle1.energyStockpile, 99, 'withdrawal costs the grid at least 1 energy');
+
+  const cycle2 = stepVice({ ...cycle1, cycle: cycle1.cycle + 1 });
+  assert.equal(cycle2.viceState!.playerWithdrawal, 6);
+  assert.equal(cycle2.energyStockpile, 98);
+
+  const relieved = consumeSubstance(cycle1, 'soma', 'player');
+  assert.equal(relieved.ok, true, relieved.message);
+  assert.equal(relieved.state.viceState!.playerWithdrawal, 0, 'a dose eases the withdrawal');
+  assert.equal(relieved.state.viceState!.playerAddiction, 16);
+
+  const supplied = stepVice({
+    ...taken,
+    cycle: taken.cycle + 1,
+    viceState: { ...taken.viceState!, dealers: 2 },
+  });
+  assert.equal(supplied.viceState!.playerWithdrawal, 0, 'with dealers, the craving does not worsen');
+  assert.equal(supplied.energyStockpile, 100, 'a supplied cycle does not charge the grid');
+
+  const clean = stepVice({ ...campaign, cycle: campaign.cycle + 1 });
+  assert.equal(clean.viceState!.playerAddiction, 0);
+  assert.equal(clean.viceState!.playerWithdrawal, 0);
+  assert.equal(clean.energyStockpile, 100);
+});
+
+test('withdrawal energy cost scales with habit and a corrupt player habit is repaired', () => {
+  assert.equal(playerWithdrawalEnergyCost(100, 0), 0, 'no withdrawal, no cost');
+  assert.equal(playerWithdrawalEnergyCost(100, 3), 5, 'one energy per 20 habit');
+  assert.equal(playerWithdrawalEnergyCost(8, 3), 1, 'a single unsupplied cycle is still felt');
+  assert.equal(playerWithdrawalEnergyCost(0, 30), 0, 'habit zero never charges the grid');
+
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = {
+    ...campaign,
+    energyStockpile: 10,
+    viceState: {
+      ...campaign.viceState!,
+      dealers: 0,
+      comfortDistrict: false,
+      playerAddiction: 100,
+      playerWithdrawal: 0,
+    },
+  };
+  for (let i = 0; i < 20; i += 1) {
+    campaign = stepVice({ ...campaign, cycle: campaign.cycle + 1 });
+  }
+  assert.equal(campaign.viceState!.playerWithdrawal, 60, 'twenty unsupplied cycles add 60 withdrawal');
+  assert.equal(campaign.viceState!.playerAddiction, 100);
+  assert.equal(campaign.energyStockpile, 0, 'the grid floors at zero');
+  for (let i = 0; i < 20; i += 1) {
+    campaign = stepVice({ ...campaign, cycle: campaign.cycle + 1 });
+  }
+  assert.equal(campaign.viceState!.playerWithdrawal, 100, 'withdrawal caps at 100 over a long drift');
+  assert.equal(campaign.viceState!.playerAddiction, 100);
+  assert.ok(Number.isFinite(campaign.energyStockpile));
+
+  const corrupt = {
+    ...campaign,
+    energyStockpile: Number.NaN,
+    viceState: {
+      ...campaign.viceState!,
+      playerAddiction: Number.NaN,
+      playerWithdrawal: Number.NaN,
+      dealers: 0,
+    },
+  };
+  const repaired = stepVice({ ...corrupt, cycle: corrupt.cycle + 1 });
+  assert.equal(repaired.viceState!.playerAddiction, 0);
+  assert.equal(repaired.viceState!.playerWithdrawal, 0);
+  assert.ok(Number.isFinite(repaired.energyStockpile));
+  const normalized = normalizeCampaign(corrupt);
+  assert.equal(normalized.viceState!.playerAddiction, 0);
+  assert.equal(normalized.viceState!.playerWithdrawal, 0);
 });

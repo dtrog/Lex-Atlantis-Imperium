@@ -2941,6 +2941,8 @@ export interface ViceState {
   comfortDistrict: boolean;
   substances: Record<SubstanceId, SubstanceState>;
   playerAddiction?: number;
+  /** The sovereign's own craving when no dealer reaches the palace (0–100). */
+  playerWithdrawal?: number;
   lastStepCycle: number;
 }
 

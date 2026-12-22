@@ -21,6 +21,7 @@ import type {
   PolityChronicleEntry,
 } from './types';
 import { projectAetherCycle } from './aetherCycle';
+import { ZERSETZUNG_TECHNIQUES } from './propagandaEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const fin = (v: unknown, fallback = 0) =>
@@ -517,10 +518,21 @@ export function callCitizenRoleService(
 }
 
 /** Live world-target readiness for Operative Cadre specialists (matches operativeEngine.ts). */
+export interface OperativeReadiness {
+  ready: boolean;
+  targetLabel: string;
+  /** Recurring per-cycle cost, for autonomous roles whose next strike has a price. */
+  cycleCostDinarii?: number;
+  /** The technique the autonomous operative will use on its next run. */
+  techniqueName?: string;
+  /** The person the operative will strike, when the target is a named leader. */
+  targetName?: string;
+}
+
 export function describeOperativeReadiness(
   campaign: CampaignState,
   roleId: OperativeRoleId
-): { ready: boolean; targetLabel: string } {
+): OperativeReadiness {
   switch (roleId) {
     case 'interrogator':
     case 'executioner': {
@@ -564,10 +576,41 @@ export function describeOperativeReadiness(
         : { ready: false, targetLabel: 'All nations subjugated' };
     }
     case 'zersetzung': {
-      const count = (campaign.rivalFactions ?? []).filter((f) => !f.disenfranchised).length;
-      return count > 0
-        ? { ready: true, targetLabel: `${count} active faction${count === 1 ? '' : 's'}` }
-        : { ready: false, targetLabel: 'All factions disenfranchised' };
+      // This mirrors `runOperative('zersetzung')`: Pebble Counters (65 DA)
+      // against the first active rival. The readiness badge must agree with
+      // what the cycle will actually do — including when the purse is short.
+      const active = (campaign.rivalFactions ?? []).filter((f) => !f.disenfranchised);
+      const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === 'pebble_counters');
+      const cost = technique?.costDinarii ?? 65;
+      const techniqueName = technique?.name ?? 'Pebble Counters';
+      const target = active[0];
+      const targetName = target
+        ? `${target.leaderTitle} ${target.leaderName}`.trim() || target.name
+        : undefined;
+      if (!target) {
+        return {
+          ready: false,
+          targetLabel: 'All factions disenfranchised',
+          cycleCostDinarii: cost,
+          techniqueName,
+        };
+      }
+      if (fin(campaign.dinarii) < cost) {
+        return {
+          ready: false,
+          targetLabel: `Needs ${cost} DA`,
+          cycleCostDinarii: cost,
+          techniqueName,
+          targetName,
+        };
+      }
+      return {
+        ready: true,
+        targetLabel: `${active.length} active faction${active.length === 1 ? '' : 's'}`,
+        cycleCostDinarii: cost,
+        techniqueName,
+        targetName,
+      };
     }
   }
 }

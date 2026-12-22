@@ -1,4 +1,5 @@
 import type { CampaignState, RivalFaction } from './types';
+import { computePublicMood, publicMoodLine } from './npcSentiment';
 
 /**
  * The city's public chronicle: short, pure sentences that keep the walkable
@@ -29,6 +30,29 @@ export function cityWarFooting(campaign: CampaignState): CityWarFooting {
         ? `1 power stands in Hostile War: ${names[0]}.`
         : `${count} powers stand in Hostile War: ${names.join(', ')}.`;
   return { count, names, line };
+}
+
+/**
+ * The city's present temper, in the same voice the 3D HUD and the throne card
+ * use. The authored publicMoodLine only breaks silence when a mood is loud
+ * enough to shout; below that threshold this wrapper still reads the live
+ * `computePublicMood` figures, so the player never gets a silent city.
+ */
+export function cityMoodLine(campaign: CampaignState): string {
+  const spoken = publicMoodLine(campaign);
+  if (spoken) return spoken;
+  const mood = computePublicMood(campaign);
+  const tally = `trust ${mood.trust} · fear ${mood.fear} · resentment ${mood.resentment}`;
+  switch (mood.dominant) {
+    case 'fear':
+      return `The city obeys through fear — ${tally}.`;
+    case 'resentment':
+      return `The city mutters against the throne — ${tally}.`;
+    case 'trust':
+      return `The city still believes in the throne — ${tally}.`;
+    default:
+      return `The city watches and waits — ${tally}.`;
+  }
 }
 
 /**

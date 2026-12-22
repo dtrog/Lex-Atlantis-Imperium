@@ -45,6 +45,10 @@ const DICTATE_TITLES: ReadonlyMap<string, string> = new Map(
   IMPERIAL_DICTATES.map((dictate) => [dictate.id, dictate.title])
 );
 
+/** The domestic broadcast is always the cheapest (white) technique. */
+const DOMESTIC_BROADCAST_COST =
+  PROPAGANDA_TECHNIQUES.find((tech) => tech.id === 'white_propaganda')?.costDinarii ?? 60;
+
 interface WarTableViewProps {
   campaign: CampaignState;
   onDeclareAlliance: (nationId: string) => void;
@@ -1254,23 +1258,23 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
 
             {/* Propaganda & State Control */}
             {showPropaganda && (
-              <div className="space-y-2">
+              <div className="space-y-2" data-testid="propaganda-section">
                 <h4 className="font-display text-xs uppercase tracking-wider text-[#C89B54]">
                   Propaganda & State Control
                 </h4>
                 <div className="rounded border border-[#3B322B] bg-[#141118] p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A39887]">
                     <span>State Control over Citizenry</span>
-                    <span className="text-[#F5DBA0]">{campaign.stateControl}/100</span>
+                    <span className="text-[#F5DBA0]" data-testid="propaganda-state-control">{campaign.stateControl}/100</span>
                   </div>
                   <div className="w-full h-1.5 bg-[#0F0D12] rounded overflow-hidden">
                     <div className="h-full bg-[#B83232]" style={{ width: `${campaign.stateControl}%` }} />
                   </div>
                   <div className="flex gap-1.5">
-                    <button type="button" onClick={() => onAdjustStateControl(8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Tighten Control</button>
-                    <button type="button" onClick={() => onAdjustStateControl(-8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Relax</button>
+                    <button type="button" data-testid="propaganda-tighten-control" onClick={() => onAdjustStateControl(8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">Tighten Control</button>
+                    <button type="button" data-testid="propaganda-relax-control" onClick={() => onAdjustStateControl(-8)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9]">Relax</button>
                     {(campaign.currentOfficeId === 'speculator' || campaign.currentOfficeId === 'imperator') && (campaign.stateControl ?? 0) >= 25 && campaign.dinarii >= 120 && (
-                      <button type="button" onClick={onSurveillanceSweep} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#C89B54] bg-[#2D2415] text-[#F5DBA0]">Surveillance Sweep (120 DA)</button>
+                      <button type="button" data-testid="propaganda-surveillance-sweep" onClick={onSurveillanceSweep} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#C89B54] bg-[#2D2415] text-[#F5DBA0]">Surveillance Sweep (120 DA)</button>
                     )}
                   </div>
                 </div>
@@ -1280,20 +1284,28 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                     <button
                       key={tech.id}
                       type="button"
-                      title={tech.description}
+                      data-testid={`propaganda-nation-${tech.id}`}
+                      disabled={campaign.dinarii < tech.costDinarii}
+                      title={campaign.dinarii < tech.costDinarii ? `Requires ${tech.costDinarii} DA` : tech.description}
                       onClick={() => onSpreadPropaganda('nation', selectedNation.id, tech.id)}
-                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6]"
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      {tech.name}
+                      {tech.name} · {tech.costDinarii} DA
                     </button>
                   ))}
                   <button
                     type="button"
-                    title="Broadcast propaganda to the domestic citizenry"
+                    data-testid="propaganda-domestic-white"
+                    disabled={campaign.dinarii < DOMESTIC_BROADCAST_COST}
+                    title={
+                      campaign.dinarii < DOMESTIC_BROADCAST_COST
+                        ? `Requires ${DOMESTIC_BROADCAST_COST} DA`
+                        : 'Broadcast propaganda to the domestic citizenry'
+                    }
                     onClick={() => onSpreadPropaganda('atlantis', 'atlantis', 'white_propaganda')}
-                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0]"
+                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Domestic Broadcast
+                    Domestic Broadcast · {DOMESTIC_BROADCAST_COST} DA
                   </button>
                 </div>
                 {campaign.rivalFactions.length > 0 && (
@@ -1323,8 +1335,15 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                         <button
                           key={`faction_${tech.id}`}
                           type="button"
-                          disabled={!effectivePropagandaFactionId}
-                          title={tech.description}
+                          data-testid={`propaganda-rival-${tech.id}`}
+                          disabled={!effectivePropagandaFactionId || campaign.dinarii < tech.costDinarii}
+                          title={
+                            !effectivePropagandaFactionId
+                              ? 'No active rival faction'
+                              : campaign.dinarii < tech.costDinarii
+                                ? `Requires ${tech.costDinarii} DA`
+                                : tech.description
+                          }
                           onClick={() =>
                             onSpreadPropaganda(
                               'rival_faction',
@@ -1334,10 +1353,36 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                           }
                           className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#6E487D] bg-[#1D1624] text-[#E6C7F5] hover:border-[#B778D6] disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          {tech.name}
+                          {tech.name} · {tech.costDinarii} DA
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+                {(campaign.propagandaCampaigns ?? []).length > 0 && (
+                  <div
+                    data-testid="propaganda-receipts"
+                    className="rounded border border-[#3B322B] bg-[#0F0D12] p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num uppercase tracking-wider text-[#A39887]">
+                      <span>Broadcast receipts · newest first</span>
+                      <span>{(campaign.propagandaCampaigns ?? []).length} on record</span>
+                    </div>
+                    <ul className="space-y-1">
+                      {(campaign.propagandaCampaigns ?? []).slice(0, 3).map((entry) => (
+                        <li
+                          key={entry.id}
+                          data-testid="propaganda-receipt"
+                          data-technique={entry.techniqueId}
+                          className="text-[10px] leading-snug text-[#C6BAA6]"
+                        >
+                          <span className="font-mono-num text-[#F5DBA0]">
+                            Cycle {entry.cycle} · {entry.techniqueName} → {entry.targetName}
+                          </span>
+                          <span className="block">{entry.summary}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </div>

@@ -3,6 +3,7 @@ import { getActiveCompanionDef } from '../game/companionLore';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { deriveProgressionStage } from '../game/progressionGuide';
 import { buildAiContextCard } from '../game/aiContext';
+import { computePublicMood } from '../game/npcSentiment';
 import { AgentChatMessage, CampaignState, CombatState, NationState } from '../game/types';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { HumanoidArchetype } from './scene3d';
@@ -195,6 +196,17 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
           dominancePct: campaign.dominance,
           oppositionPct: campaign.oppositionPower,
           dinarii: campaign.dinarii,
+          stateControl: campaign.stateControl,
+          notoriety: campaign.notoriety,
+          publicMood: computePublicMood(campaign).dominant,
+          lastBroadcast: campaign.propagandaCampaigns?.[0]
+            ? {
+                technique: campaign.propagandaCampaigns[0].techniqueName,
+                target: campaign.propagandaCampaigns[0].targetName,
+                cycle: campaign.propagandaCampaigns[0].cycle,
+                summary: campaign.propagandaCampaigns[0].summary,
+              }
+            : null,
           tradeRoutesCount: campaign.tradeRoutes.length,
           enactedLawsCount: campaign.enactedLawIds.length,
           rivalFactions: campaign.rivalFactions.map((f) => ({
