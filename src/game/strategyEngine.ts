@@ -3723,7 +3723,13 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   const withDiplomacy = outcome.spectacleGrade
     ? applyArenaDiplomacy(withFallen, { victory: bout.victory, spectacle: bout.spectacle })
     : withFallen;
-  return recordArenaSeasonBout(withDiplomacy, outcome);
+  // Wave 15 — a fighter humiliated on the sand is a deed, and the mob loves a
+  // showman: book the "Showman of Shame" brand once per humiliation-rig card.
+  const withHumiliationDeed =
+    outcome.gear?.humiliation === true
+      ? recordDeed(withDiplomacy, 'arena_humiliation', 'Humiliated a fighter on the sand')
+      : withDiplomacy;
+  return recordArenaSeasonBout(withHumiliationDeed, outcome);
 }
 
 /** A finite number from an outcome field, or `fallback`: settlement never stores NaN. */

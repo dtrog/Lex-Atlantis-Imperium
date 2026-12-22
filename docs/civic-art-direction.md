@@ -334,6 +334,89 @@ The deterministic engine runs **before** the curtain: `onHybridBreedSentient` / 
 
 *Live capture (`docs/screenshots/eugenics-progeny-live.png`): THE PROGENY — the Sentient Hybrid `(Brutus × Aelia)` stands on the slab; the memorial fallen card remains at left, the ledger records −300 DA, −18 Ethics, +5 Tyranny, and Leave the Theatre unlocks.*
 
+### Wave 12 — the Domus takes the stage
+
+`DomusCeremony3D` (canvas 2D) stages the four household rites in the full-screen `domus-cinematic` overlay: office investiture, dosing, adultery, discipline. It is deliberately small and dark — a table, two or three `buildArticulatedHumanoid` actors, one accent light, 280 dust motes — so the gesture reads before the scenery. Its ledger replaces the stacked DiceRollOverlay: a roll of 46 is written as `LUCK CHECK — 46 / 100` on the panel. `domusPets` adds two procedural buttons per pet in the Domus Hub (Serve Alcohol, dose Soma/Nectar/Dust) and the results flow through the existing tavern/vice state. The four live captures are `docs/screenshots/domus-office-live.png`, `domus-dose-live.png`, `domus-adultery-live.png`, `domus-discipline-live.png`; `domus-ceremonies.mjs` is the 17th focused E2E (2,173 unit tests). The Atlantis Mädchen have their three existing plates; their dedicated animated pass is queued.
+
+### Waves 14–15 — ink stages, true ledgers and the Mädchen Yard
+
+The three house stages now share one **Ink Stage Kit**: `addInkOutline` moved to `src/components/scene3d/inkOutline.ts`, the World wraps it with its own material, and `DomusCeremony3D` / `EugenicsExperiment3D` add their ink linework after the scene is built (`data-ink-stage-lines` on the stage root). The domestic stage left the near-black pass behind: `basalt_ashlar`, `marble_opus` floor, `gilded_bronze` and `oxblood_damask` now carry the old grey boxes, exposure rises to 1.55, its camera moves to `FOV 40, (0, 3.2, 9.5) → (0, 1.45, 0.55)`, court actors stand at 1.40–1.48 scale on a 0.34 m dais, and the audit's measured luminance moves from the high teens into the mid-30s. The eugenics theatre gets the same pass (`FOV 42`, `(0, 4.0, 10.2)`, exposure 1.28, 1.25-scale progeny). Both stages keep the hardware-only light rule and dispose their stage textures.
+
+The other half is truthful copy: `DomusCeremonyScene.outcome` now distinguishes caught / hidden adultery, backfired / held discipline, and office/dose results; the ledger and the third beat say what the engine actually did. A new **Deed Cinema** (`DeedCinematic3D`, `data-testid="deed-cinematic"`) follows a newly recorded deed with three authored beats — THE DEED → THE CENSOR'S LEDGER → THE COURT REMEMBERS — a brand card, the real Ethics / Notoriety / Cycle ledger and a lock until the brand sets. `tests/e2e/deed-cinematic.mjs` forces a cycle-2 caught adultery and checks the persisted brand `Adulterer` and `Notoriety 6`; the capture is `docs/screenshots/deed-cinematic-live.png`.
+
+Finally, the **Mädchen Yard** at `(8.15, 11.9)` gives the training path a physical home on the south-east court: basalt plinth, marble drill floor, cyan holo rings, two pells, a weapon rack, banners and the drillmaster **Vibia Ferox**, with the Blender **Mädchen Vanguard** (`madchen_vanguard.glb`, 1.86 m, 23.7k tris) in the vanguard slot. The yard uses the existing adult Mädchen order — no new canon or age framing; the vanguard is an adult elite warrior.
+
+![The Mädchen Yard in the 3D world](screenshots/madchen-yard-live.png)
+
+*Live capture (`docs/screenshots/madchen-yard-live.png`): MÄDCHEN · TRAINING YARD with the Vanguard GLB, drillmaster Vibia Ferox, pells and the arena ring behind; the live board rows read `Lyra Corvus — MÄDCHEN · ELITE · MARTIAL` and `Aemilia Vex — MÄDCHEN · MARTIAL, drill 1/4`.*
+
+### Wave 16 — the city admits the war
+
+The city's chrome now tells the truth about the war the War Table restored. Where the HUD once closed with "there is no world map and no war abroad", it now reads *"The city keeps the peace the War Table spends — its campaigns are argued from the magistrate's chair."* The palace hologram dossier — unchanged geometry, unchanged 44 pickables — appends the live footing (`Hostile War: 3` on the opening campaign, naming the Europan Regulatory Directorate, the Eurasian Iron Syndicate and the Celestial Mandate Directorate); a rival legation whose base nation is in Hostile War gets the war line with its Regulatory Grip, while a neutral rival keeps the regulatory-sanctions line; and the dynasty's villa is **Domus Corvus**, never *Domus Domus Corvus*. The chronicle is plain data (`src/game/cityChronicle.ts`: `cityWarFooting`, `rivalLegationLine`, `houseShortName`), consumed by both `ImperiumWorld3DView.tsx` and `progressionGuide.ts`.
+
+![The city header, palace dossier and war footing](screenshots/world-war-footing-live.png)
+
+*Live capture (`docs/screenshots/world-war-footing-live.png`, 1440×1260): a Magistrate save on the overview — the War Table is back in the nav and the HUD copy points to it; the palace dossier carries `Hostile War: 3` and the three hostile powers; the villa reads `Domus Corvus & Patrician Houses`.*
+
+### Wave 17 — the guide points at real places
+
+The top strip is the first thing a player reads, so it now says only what a click can reach. `progressionGuide.ts` gives the Domus steps concrete anchors: **Send her to the Atlantis Mädchen** (`domus-heir-card`) when a daughter has the grit, **N drills remain** while she is enrolled, and the **Domus Hub** (`household-hub-panel`) after she graduates. Research is role-gated: `hasResearchInstrument(campaign)` gives `first_research` its **Open the Tech Tree** CTA only for the Archivist family; every other role reads **Open Civic Instruments** and lands on the role-bound instruments panel. The War Table's research button follows the same gate, and App's objective handler refuses a disallowed tree request with a toast rather than opening an empty promise. `CampaignObjectivesPanel` carries each anchor, `App.tsx` scrolls whitelisted targets into view after the tab switch, and `TechTreeModal` exposes `data-testid="tech-tree-modal"` so the proof can assert what did not open.
+
+![The next-step strip sending the player to the heir card](screenshots/onboarding-domus-guide-live.png)
+
+*Live capture (`docs/screenshots/onboarding-domus-guide-live.png`, 1440×900): a Domus save where the daughter is eligible — the guide reads **Send her to the Atlantis Mädchen**, CTA **Open Her Heir Card**, with the world camera reset to the Imperium overview for the shot.*
+
+![The CTA landing on the heir card](screenshots/onboarding-domus-cta-landing-live.png)
+
+*Live capture (`docs/screenshots/onboarding-domus-cta-landing-live.png`, 1440×900): after the CTA — Polity → House & Lineage, the heir card and her **Atlantis Mädchen** button inside the viewport.*
+
+**Evidence.** `src/game/progressionGuideLayers.test.ts` (6 tests); `tests/e2e/onboarding-codex-handoff.mjs` (Domus save: guide CTA → House & Lineage and the Mädchen button in view; Citizen save: milestone buttons only **Enter the Civic Quarter** and **Open Civic Instruments**, and neither opens the tree; clean canvas for both captures). The E2E explicitly dismisses the 4.2 s Load toast before the guide shot and waits for the anchored heir button — not the hub — before measuring the landing, so a screenshot cannot pass on a half-finished smooth scroll. Frozen: lint + build clean, full `npm test` **2,210 pass / 0 fail**, focused E2Es **22**.
+
+### Wave 18 — four more image-mapped surfaces
+
+Wave 6 mapped the first six environment textures; Wave 18 adds four generated 1024² sheets (google-sub; no plate crops) to places the player stands in. Each goes through the shared marker loader — a successful fetch sets `data-…-texture-loaded="1"`, a failed one sets the `-fallback` marker and leaves the flat material — and all four keys are removed from the container on cleanup.
+
+- **Asylum Isle court — `asylum_mindweb_mosaic.jpg`.** Teal, black-violet and brass tesserae laid in concentric **watchful-eye mandalas**, with cyan neural-filament circuits between them. Applied across the Panopticon court disc (repeat 1×1); `emissive` teal at 0.18 lets the eye pattern read at the Asylum landmark camera under the holo ring.
+- **Chancery of the Veil — `chancery_veil_velvet.jpg`.** A near-black violet velvet veil with gold-thread star sigils and closed eyes, hung on the back wall behind Markus and The Margin (repeat 1.6×1). The warm brass desk and lamplight now sit against a textile, not flat purple stone.
+- **Mädchen training yard — `madchen_drill_floor.jpg`.** Pale ivory marble and charcoal basalt inlays with crimson chevrons, brass hairlines and rivets, mapped on the yard's 1.84 × 1.34 m drill-floor slab (repeat 1.3×1). It is a small, busy surface under the pell posts, so it reads as inlaid drill-yard stone more than as a billboard.
+- **Palatium — `palace_porphyry.jpg`.** Deep purple-red porphyry with eagle-and-laurel gold inlay on the palace steps and the large acropolis plinth. The first capture used only the steps and the Palace camera could not see them, so the plinth shares the same porphyry material; the eagle squares now read from the throne camera.
+
+![texture-pass asylum](screenshots/texture-pass-asylum-live.png)
+
+*Live capture (`docs/screenshots/texture-pass-asylum-live.png`, 1440×1260): Asylum Isle court — the watchful-eye opus sectile disc inside the golden panopticon ring.*
+
+![texture-pass chancery](screenshots/texture-pass-chancery-live.png)
+
+*Live capture (`docs/screenshots/texture-pass-chancery-live.png`, 1440×1260): the Chancery back wall — violet veil velvet with gold thread behind Markus and The Margin.*
+
+![texture-pass madchen](screenshots/texture-pass-madchen-live.png)
+
+*Live capture (`docs/screenshots/texture-pass-madchen-live.png`, 1440×1260): the Mädchen training yard — the crimson-chevron drill floor under the Vanguard and drillmaster, with the arena beyond.*
+
+![texture-pass palace](screenshots/texture-pass-palace-live.png)
+
+*Live capture (`docs/screenshots/texture-pass-palace-live.png`, 1440×1260): the Palatium — eagle-and-laurel porphyry on the plinth and steps beneath the throne and holo dome.*
+
+**Evidence.** `src/game/worldTexturePass.test.ts` (3 tests: key/attr uniqueness against the frozen Wave-6 pairs, JPEG bytes + SHA-256 parity with the `wave18` manifest block, world loader/material/cleanup pins) and `tests/e2e/texture-pass.mjs` (waits for all four `-loaded` markers, asserts no fallbacks and >50 KB wire transfers, re-checks markers after each landmark, asserts clean console, writes the four 1440×1260 captures above). Frozen: lint + build clean, full `npm test` **2,215 pass / 0 fail**, focused E2Es **23**, docs 184.
+
+### Wave 20 — one sheet, one face
+
+The fit pass after the sixteen-seat review changed mapping, not the sheets: the Asylum's eye-mandala mosaic now covers only the cylinder cap (a flat dark-teal rim material closes the sides); the Palatium plinth uses its own cloned `(2, 1.63)` repeat and porphyry material while the steps keep theirs; the Chancery velvet emissive is lifted to `0xd8ccff` × 2.0 so the gold-thread sigils read against the drape; the Mädchen drill floor repeat is `[1, 1]`; and the manifest's Chancery face is `[3.4, 2.5]` (the Palatium's local steps sit below the throne frame). `texture-pass-{asylum,chancery,madchen,palace}-live.png` were recaptured by `texture-pass.mjs` after the change. See the Wave 20 synthesis and `07-texture-fit.md` in `docs/gamedev-team/wave-20/`.
+
+### Wave 21 — the Palatium staged, the Deed heard
+
+The throne room now reads as a staged court. The palace camera is a front-right three-quarter view `[2.75, 3.55, 3.6] → [0.15, 2.75, −3.95]` (a west-side attempt put the Examinator's giant nameplate in frame; the east side clears it). The hall face uses the existing Wave-18 `basalt_ashlar` map on `palaceHallFaceMat` (`data-palace-hall-ashlar="1"`); a pointed portal with a brass frame and dark leaf, four marble pilasters, two glowing lancets and a marble/brass cornice now sit in it. The eight front/back columns carry base, collar, shaft, capital and brass abacus (front row `−3.35, −2.3, 2.3, 3.35`, centre bay open; back row `−3…3`). A new dais (3.0×0.2×1.7, local z 2.2) seats the throne: marble base, oxblood cushion (`throneCushionMat`), tall marble back, brass rails/finials/crest and armrests. Imperator Aurelian and the two guards stand on the dais in front of the hall — `(0, 1.3, −3.14)` and `(±1.24, 1.3, −2.86)` — not behind the old column row; the Imperator's nameplate is raised to `2.6` so the crown reads. The plinth top is basalt with a bordered 4.4×2.0 inlay; the porphyry map is cloned with repeat `(1, 0.46)` on its own material, a single framed inlay (this supersedes the Wave-20 whole-plinth `(2, 1.63)` repeat). The dome gets its own darker brass (`palaceDomeMat`: `0x51412d`, roughness 0.62, metalness 0.55, emissive `0x4a3014` × 0.22) so it stops reading as a clipped bright ball.
+
+**Measured.** `palace-throne.mjs` reads `data-palace-subject-visible` / `data-palace-subject-height`: **216 px** subject height (gate ≥150), dome crop mean luma **82.7** and **3.1%** pixels above 200 (gates ≤110 and <5%), `hallAshlar=1`, `porphyryLoaded=1`.
+
+![palace throne](screenshots/palace-throne-live.png)
+
+*Live capture (`docs/screenshots/palace-throne-live.png`, 1440×1260): the staged Palatium — Imperator Aurelian on the throne dais at the front of the basalt hall, guards at his shoulders, with the cased columns, lancets, controlled dome and the porphyry inlay on the plinth.*
+
+**Deed sound (`W2-AUDIO-12`).** The Deed Cinema now has its own score: `DeedCueBeat` (`one|two|three|done`), `audioEngine.playDeedCue(virtue, beat)` re-arms a score duck per beat (`DEED_CUE_DUCK`: 2600/2600/2600/2500 ms; duck 0.4 for 600 ms) with a bright major root (261.63 Hz) for a virtue and a low minor tritone root (146.83 Hz) for a vice; `DeedCinematic3D` fires a cue on each phase transition and `musicEngine.releaseDuck()` closes the dip when the chamber closes. The Mädchen Yard gains a world cue: `WorldCueKind` includes `madchen_yard`, and the Mädchen landmark jump plays it.
+
+**Evidence.** `src/game/palaceStage.test.ts` (2 tests), updated `src/game/worldTexturePass.test.ts` (3 tests), `tests/e2e/palace-throne.mjs`, and the audio/music tests. Frozen: lint + build clean, full `npm test` **2,243 pass / 0 fail**, docs + parity + artwork **184 pass**, 24 focused E2Es; `texture-pass.mjs` recaptured the palace texture shot with the new camera, and the audio-affected `deed-cinematic`, `domus-ceremonies`, `eugenics-cinematic` and `madchen-yard` E2Es were re-run.
+
 ### W2-C — the repair pass (basilica, framing, nameplates, value)
 
 Wave 2 applied the art-refiner's one-file repair list to `ImperiumWorld3DView.tsx`:
@@ -521,11 +604,16 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/office-cast.mjs
 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/civic-instruments.mjs
 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/war-table-return.mjs
 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/eugenics-cinematic.mjs
+E2E_CHROME_NO_SANDBOX=1 node tests/e2e/city-story-truth.mjs
+E2E_CHROME_NO_SANDBOX=1 node tests/e2e/onboarding-codex-handoff.mjs
+E2E_CHROME_NO_SANDBOX=1 node tests/e2e/texture-pass.mjs
 ```
 
 - **`vetting-in-world.mjs`** — the vetting stage opens 3D Imperium; the Examinator GLB is requested; the overlay/question renders with at least two replies; four inquiries are answered (choosing the aligned first reply each time, expecting `data-accepted="true"`); the duel bubble and CTA appear; the `enter` battle transition leads to `combat-arena-3d` (the Regula Octava duel) and the transition clears. It writes `docs/screenshots/vetting-in-world-live.png`.
 - **`civic-role-open-world.mjs`** — the citizen-stage civic proof (three posts, one duty resolved and persisted, office switch to Vetting Agent changes the duty ids, no War Table in the citizen nav, Civic Quarter GLB load, all three character GLBs load, Asylum Isle + Medicus Animi). It captures `civic-role-quarter-live.png` (1440 × 1120 top-page), `civic-role-panel-live.png` (1440 × 900), `civic-quarter-world-live.png` (1158 × 720 canvas) and `asylum-isle-live.png`.
 - **`marble-remains.mjs`** — the Marble proof split out in Wave 5 (zero-remains dossier → Save/Load seeding of three remains → `3/3 biers shrouded`, three board lines, `marble-live.png`). **`chancery-district.mjs`**, **`nocturne-district.mjs`**, **`dark-verbs-full.mjs`**, **`officina-rites.mjs`** and **`texture-decal.mjs`** cover the other districts, the three Dark Verbs and the two Wave-5 image-mapped surfaces respectively. **`texture-expansion.mjs`** (Wave 6) exercises all eight texture success markers at four landmark cameras, blocks the texture URLs to prove the seven fallback markers and writes `texture-expansion-{nocturne,arena,paving,marble}-live.png`; **`world-click-pick.mjs`** (Wave 6) proves a genuine CDP mouse click on the overview canvas raycasts the arena floor to `entity_gladiator_arena`, that double-clicking a pickable does not walk, and that clicking ground still walks (`world-click-pick-live.png`; Wave 8 moved the open-ground point to `[1.0, 0, 9.1]`). **`world-label-legibility.mjs`** (Wave 7) measures all six overview title em/depth/overlap and captures `label-legibility-{before,live,closeup}.png`; **`world-perf-budget.mjs`** (Wave 7) reads the renderer telemetry at six landmark cameras and records the draw-call/triangle baseline in `02-perf-budget.md`. **`aether-sanctuary.mjs`** (Wave 8) lands on the Aetherium, asserts `entity_flamen_aetheris`, the five board rows, the Flamen line and `data-aether-flamen-loaded="1"`, then the hall's roster dossier (`aether-sanctuary-live.png`); **`office-cast.mjs`** (Wave 8) proves all five keeper GLBs, the five roster chips/dossiers and captures `office-cast-live.png`. **`civic-instruments.mjs`** (Wave 9) proves the role-bound research, licensing and trade flows with the other cards locked (`civic-instruments-live.png`); **`war-table-return.mjs`** (Wave 10) proves the restored War Table nav entry, both foreign launch buttons and a live 3D AP Siege (`war-table-return-live.png`, `war-table-siege-live.png`); **`eugenics-cinematic.mjs`** (Wave 11) plays Hybrid w/ Slave, Hybrid w/ Heir and Cross-Breed through the four-beat `EugenicsExperiment3D` theatre, asserting THE FALLEN and THE PROGENY cards, persistence and consumes (`eugenics-fallen-live.png`, `eugenics-progeny-live.png`).
+- **`city-story-truth.mjs`** (Wave 16) — boots a Magistrate save and reads the header, the palace dossier (`Hostile War: 3` with all three hostile powers), a hostile and a neutral rival dossier and the villa (`Domus Corvus`); captures `world-war-footing-live.png`; then boots a Citizen save and confirms the same clean header, the War Table absent from the nav and 44 pickables.
+- **`onboarding-codex-handoff.mjs`** (Wave 17) — Domus save: the next-step strip reads **Send her to the Atlantis Mädchen**, its **Open Her Heir Card** CTA lands Polity → House & Lineage with the heir's **Atlantis Mädchen** button inside the viewport (waiting for the smooth scroll, not just the hub); Citizen save: with the top milestones cleared, the milestone buttons are **Enter the Civic Quarter** and **Open Civic Instruments**, neither click opens the Tech Tree (`tech-tree-modal` stays absent), and the guide/dossier evidence is captured as `onboarding-domus-guide-live.png` and `onboarding-domus-cta-landing-live.png`.
 - **macOS BTM note (Wave 5).** macOS 27's Background Task Management kills a non-foreground headless Chrome about 30 s after launch (`is not allowed to run non-foreground`). The civic E2E was split into `civic-role-open-world.mjs` (~20 s) and `marble-remains.mjs` (~16 s) so each finishes well inside that deadline; do not run more than two of these Chrome instances concurrently. This is an OS scheduling limit, not an app or CDP bug.
 - **Audio coverage.** The new cues and ambience are procedural Web Audio guarded for non-browser runs; no unit test asserts their synthesis (the music/audio tests were not changed in this pass), so the audio is documented from the source and not claimed as test-proven.
 - **Character art:** the source of truth is `docs/blender/civic_characters_manifest.json`; its `generatorSha256` matches `scripts/blender/civic_characters.py`, and its GLB/preview SHA-256 fields are checked into the manifest. The previews are in `docs/visuals/character_*_preview.png`; the GLBs in `public/models/`.
@@ -544,6 +632,9 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/eugenics-cinematic.mjs
 | Ink-outline budget (static merge + dynamic distance LOD), Aetherium and the five office keepers | `src/components/world3d/inkOutlineBudget.ts`, `src/game/aetherSanctuaryStory.ts`, `public/models/aether_flamen.glb`, `public/models/{chemist_magister_chemiae,psychiatrist_medicus_mentis,executioner_carnifex_imperii,libitinarius_undertaker,eugenicist_magister_generis}.glb`, `tests/e2e/aether-sanctuary.mjs`, `tests/e2e/office-cast.mjs`, `docs/gamedev-team/wave-8/` |
 | Civic Instruments panel (research window, allied licensing, trade corridors) + role mapping | `src/components/CivicInstrumentsPanel.tsx`, `src/game/civicInstruments.ts`, `src/game/strategyEngine.ts` (`listOpenableTradePairs`), `src/App.tsx`, `tests/e2e/civic-instruments.mjs` |
 | War Table restored at Magistrate+: nav, foreign launches, return theater and stage-gated save coercion | `src/App.tsx`, `src/game/saveSystem.ts`, `tests/e2e/war-table-return.mjs` |
+| City chronicle: live Hostile War footing, rival legation line and short house names | `src/game/cityChronicle.ts`, `src/game/cityChronicle.test.ts`, `tests/e2e/city-story-truth.mjs`, `docs/screenshots/world-war-footing-live.png` |
+| Wave 17 guide layers: anchors, Domus/Mädchen steps, role-gated research | `src/game/progressionGuide.ts`, `src/game/progressionGuideLayers.test.ts`, `src/components/CampaignObjectivesPanel.tsx`, `src/App.tsx`, `src/components/TechTreeModal.tsx`, `tests/e2e/onboarding-codex-handoff.mjs`, `docs/screenshots/onboarding-domus-guide-live.png`, `docs/screenshots/onboarding-domus-cta-landing-live.png` |
+| Wave 18 image-mapped surfaces: Asylum court, Chancery velvet, Mädchen drill floor, Palatium steps + acropolis plinth | `src/components/world3d/worldTexturesWave18.ts`, `src/game/worldTexturePass.test.ts`, `public/textures/{asylum_mindweb_mosaic,chancery_veil_velvet,madchen_drill_floor,palace_porphyry}.jpg`, `tests/e2e/texture-pass.mjs`, `docs/screenshots/texture-pass-{asylum,chancery,madchen,palace}-live.png` |
 | Eugenecist's Frankenstein theatre (beast × beast, slave, heir, spouse) | `src/components/EugenicsExperiment3D.tsx`, `src/App.tsx`, `src/game/eugenicsCinematic.test.ts`, `tests/e2e/eugenics-cinematic.mjs`, `docs/screenshots/eugenics-fallen-live.png`, `docs/screenshots/eugenics-progeny-live.png` |
 | Movement bounds / extended quarter walk | `src/components/world3d/worldSimulators.ts` (`SOVEREIGN_BOUNDS`) |
 | In-world Trial of Spirit overlay | `src/components/VettingSpeechOverlay.tsx` |

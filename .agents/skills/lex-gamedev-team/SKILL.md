@@ -1,6 +1,6 @@
 ---
 name: lex-gamedev-team
-description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: ten specialist seats, shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
+description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: sixteen specialist seats, shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
 whenToUse: 'Use when planning, running or validating a gamedev review/implementation wave for Lex Atlantis: Imperium, when adding a specialist seat, writing a Wave report or synthesis, or checking wave completeness with npm run wave:check.'
 ---
 
@@ -19,7 +19,7 @@ surface; shrink the old 2D chrome; keep the world mouse-clickable. No screen
 overlay that softens the render; ink = geometry (`EdgesGeometry`), materials,
 silhouette and lighting.
 
-## The ten seats (plus lead)
+## The sixteen seats (plus lead)
 
 | Seat | File in `docs/gamedev-team/wave-N/` | Question |
 | :--- | :--- | :--- |
@@ -33,9 +33,22 @@ silhouette and lighting.
 | Programmer | `08-programmer.md` | What is the technical truth (input, perf, architecture)? |
 | Audio Engineer | `09-audio-engineer.md` | Can the city be heard — score, crowd, SFX, TTS? |
 | DeepSeek Harness + AI | `10-deepseek-harness.md` | Is the workflow repeatable? Is the AI grounded and safe? |
+| Player Kinds | `11-player-kinds.md` | Does each kind of player (sadist, vice-addict, tyrant, Machiavellian, eugenicist, ascetic, role-player) have a supported verb loop and identity? |
+| Crime Economics | `12-crime-economics.md` | Does crime pay? Are the illicit sources, sinks and consequences closed, legible and tested? |
+| Chemist | `13-chemist.md` | Are substances, dosing, poison, addiction, side effects and the Chemist office faithful as gameplay? |
+| Zersetzunger | `14-zersetzung-officer.md` | Can a covert operator run a real, legible subversion loop — and do rival schemes count? |
+| Propagandist | `15-propagandist.md` | Does information warfare change what the city believes, and can the player see it? |
+| Economist | `16-economist.md` | Do treasury, trade, licences, fees and rations close as a sane economy? |
 
-The user originally named fourteen roles; overlap was consolidated so there are
-ten sharp seats. Do not add a seat without dropping or explicitly merging one.
+The first ten are the core panel (the original fourteen roles, consolidated).
+At the user's direction, Wave 19 expanded the team with seats 11–16 so the panel
+also hears the different player kinds, crime economics, the chemist, the
+Zersetzunger, the propagandist and the economist. These are distinct voices, not
+synonyms to merge back into the core seats. A wave opened before the expansion
+(Wave 1, 13–18) keeps its original ten-report roster; review waves from Wave 19
+require all sixteen reports. Implementation-only follow-up waves (four seats,
+e.g. Wave 20) use the gate's `--implementation` flag and validate their present
+reports; do not confuse them with review waves.
 
 ## Wave lifecycle
 
@@ -50,7 +63,12 @@ ten sharp seats. Do not add a seat without dropping or explicitly merging one.
 3. **Gate before synthesis.** `npm run wave:check -- --wave N`.
    `npm run wave:check -- --wave N --require-synthesis` once the synthesis exists.
    `git status --short` should show nothing unexpected outside the wave folder
-   (remember the pre-wave working tree may already be dirty).
+   (remember the pre-wave working tree may already be dirty). For a review wave
+   from Wave 19 the gate fails closed on a missing seat (16/16) and requires
+   `Evidence inspected` and `Findings` as well as the three original frozen
+   headings. For an implementation-only follow-up wave pass `--implementation`:
+   `npm run wave:check -- --wave 20 --implementation --require-synthesis`;
+   it validates the reports that exist instead of demanding sixteen seats.
 4. **Synthesize.** Lead reads the reports, resolves conflicts, ranks accepted
    Wave-2 tasks (owner, files, acceptance, rollback), rejects with a reason, and
    writes `00-synthesis.md`. The Wave-2 queue goes in `LEARNINGS.md` too.
@@ -97,9 +115,12 @@ Complete task-XX and reply with ≤10 lines + the path.
 ## Verification gates
 
 - Before synthesis: `npm run wave:check -- --wave N --require-synthesis`; `--json`
-  prints `{ wave, ok, reports, missing, issues, warnings, synthesis }`.
+  prints `{ wave, ok, reports, missing, issues, warnings, synthesis }`. Add
+  `--implementation` for implementation-only follow-up waves (e.g. Wave 20).
 - After code changes: `npm run lint` → focused `tsx --test <files>` → `npm run build`
-  → `E2E_CHROME_NO_SANDBOX=1 SWIFTSHADER=1 node tests/e2e/<focused>.mjs` → `npm test`.
+  → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`.
+  `SWIFTSHADER=1` is only an explicit fallback on hosts without a GPU; its lighting
+  and outlines are not the player-visible tier.
 - Keep a wave small enough that one focused E2E proves it. If an E2E flakes under
   SwiftShader, fix the test race (wait for real state), do not hand-wave it.
 - Docs are gameplay: update `docs/civic-life-and-quarter.md`,
@@ -127,7 +148,8 @@ Complete task-XX and reply with ≤10 lines + the path.
 ## Don't
 
 - Don't let a seat edit app code in a review wave.
-- Don't grow the roster or duplicate a seat's question.
+- Don't drop or merge the expanded voices (11–16) back into the core seats, and don't
+  add a further seat without the user's direction.
 - Don't write a report without `file:line`/measured evidence.
 - Don't add a new 2D dashboard for an AI/world feature; wire it into the speech
   bubble, dossier, barker, companion drawer or world cue.

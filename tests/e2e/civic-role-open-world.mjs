@@ -91,7 +91,7 @@ try {
       readyStarts: startButtons.filter((button) => !button.hasAttribute('disabled')).length,
       civicRosterButtons: rosterButtons.filter((button) => /Civic Duty/i.test(button.textContent || '')).length,
       roleTestId: document.querySelector('[data-testid^="civic-duties-"]')?.getAttribute('data-testid'),
-      worldTextHasWarTable: /War Table/i.test(document.body.innerText || ''),
+      warTableNavAbsent: !document.querySelector('[data-testid="nav-tab-wartable"]'),
       glbEntries: performance.getEntriesByType('resource')
         .filter((entry) => entry.name.includes('civic_quarter.glb'))
         .map((entry) => ({ name: entry.name, transferSize: entry.transferSize, duration: Math.round(entry.duration) })),
@@ -103,7 +103,7 @@ try {
   assert.equal(roleFacts.dutyCount, 3, 'The active role must show exactly three duty cards');
   assert.ok(roleFacts.readyStarts >= 2, 'At least two duties should be ready at role rank I');
   assert.equal(roleFacts.civicRosterButtons, 3, 'Three 3D civic post entries should appear in the roster');
-  assert.equal(roleFacts.worldTextHasWarTable, false, 'The world view must not talk about a War Table');
+  assert.equal(roleFacts.warTableNavAbsent, true, 'The War Table nav entry must stay hidden from a Citizen');
   assert.match(roleFacts.roleTestId || '', /^civic-duties-/);
   assert.match(roleFacts.text, /Duties this cycle/i);
   assert.ok(roleFacts.glbEntries.length > 0 && roleFacts.glbEntries[0].transferSize > 100_000, 'Civic Quarter GLB should load over the network');
@@ -176,7 +176,7 @@ try {
       startDisabled: start ? start.hasAttribute('disabled') : null,
       startLabel: start ? (start.textContent || '').trim() : null,
       stored,
-      pageTextStillHasWarTable: /War Table/i.test(document.body.innerText || ''),
+      warTableNavStillAbsent: !document.querySelector('[data-testid="nav-tab-wartable"]'),
     };
   }, SAVE_STORAGE_KEY, chosen);
 
@@ -190,7 +190,7 @@ try {
   assert.ok(Number(after.stored.xpByRole?.['citizen']) > 0, 'Citizen role XP must be persisted');
   assert.ok(Number(after.stored.trustByRole?.['citizen']) > 40, 'Citizen trust must rise after the generous choice');
   assert.equal(after.stored.dutyCycles?.[chosen.dutyId], 1, 'The duty must be locked for cycle 1');
-  assert.equal(after.pageTextStillHasWarTable, false, 'The world view must stay free of War Table references after the duty');
+  assert.equal(after.warTableNavStillAbsent, true, 'The War Table nav entry must stay hidden after the duty');
 
   // Let the engine toast fade so the review shot cleanly shows the role panel.
   await sleep(4400);

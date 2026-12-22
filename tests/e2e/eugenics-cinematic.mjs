@@ -140,11 +140,14 @@ async function readCinematic() {
       subjectRole: text('eugenics-subject-role'),
       fallenCard: Boolean(document.querySelector('[data-testid="eugenics-fallen-card"]')),
       fallenName: text('eugenics-fallen-name'),
+      fallenKicker: text('eugenics-fallen-kicker'),
+      fallenLine: text('eugenics-fallen-line'),
       progenyCard: Boolean(document.querySelector('[data-testid="eugenics-progeny-card"]')),
       progenyName: text('eugenics-progeny-name'),
       closeDisabled: close ? close.disabled : null,
       closeLabel: close ? (close.textContent || '').trim() : '',
       eugenicistLoaded: wrap ? wrap.getAttribute('data-eugenicist-loaded') : null,
+      inkLines: Number(wrap?.getAttribute('data-ink-stage-lines') || 0),
       canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       bodyHasFallen: /THE FALLEN/i.test(
         document.querySelector('[data-testid="eugenics-fallen-card"]')?.textContent || '',
@@ -317,6 +320,10 @@ try {
     80,
     'The Eugenecist / Magister GLB did not load into the operating theatre',
   );
+  const loaded = await readCinematic();
+  if (!driver.swiftshader) {
+    assert.ok(loaded.inkLines > 0, 'The Ink Stage Kit must draw contours on the operating theatre');
+  }
 
   await waitPhase('charge', 5000, 'Hybrid w/ Slave');
   console.error('[e2e] charge');
@@ -330,6 +337,8 @@ try {
   assert.equal(fallen.fallenName, 'Aelia the Bound', 'THE FALLEN card must name the sacrificed slave');
   assert.match(fallen.subjectRole, /slave of the house/i, 'The fallen card carries the slave role');
   assert.equal(fallen.bodyHasFallen, true, 'The page must visibly say THE FALLEN');
+  assert.equal(fallen.fallenKicker, 'THE FALLEN', 'The card is THE FALLEN while the body is taken');
+  assert.match(fallen.fallenLine, /takes what remains/i, 'The fallen line is present tense while the act is fresh');
   assert.equal(fallen.closeDisabled, true, 'Leaving stays locked during the fallen beat');
   assert.match(fallen.phaseLine, /Aelia the Bound is consumed/i, 'The narrative names who was consumed');
   await sleep(550);
@@ -341,6 +350,9 @@ try {
   const born = await readCinematic();
   assert.equal(born.fallenCard, true, 'THE FALLEN remains on stage as a memorial at the birth');
   assert.equal(born.fallenName, 'Aelia the Bound');
+  assert.equal(born.fallenKicker, 'IN MEMORIAM', 'At birth the fallen card is labelled as a memorial');
+  assert.match(born.fallenLine, /took what remained/i, 'The memorial speaks of the consumed in the past tense');
+  assert.doesNotMatch(born.fallenLine, /takes what remains/i, 'The birth frame no longer reads the consumed as a live state');
   assert.equal(born.progenyCard, true, 'THE PROGENY card must appear at birth');
   assert.match(born.progenyName, /Sentient Hybrid/, 'The born card names the sentient hybrid');
   assert.equal(born.closeDisabled, false, 'The theatre unlocks the leave button at birth');

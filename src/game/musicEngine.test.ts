@@ -215,6 +215,50 @@ test('score ducking lowers the master, keeps the deepest level, and self-restore
   }
 });
 
+test('releaseDuck lifts an active duck early and cancels the pending restore', async () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: DuckContext };
+  DuckContext.latest = null;
+  const director = new AmbientMusicDirector();
+  try {
+    director.start();
+    const ctx = DuckContext.latest as DuckContext | null;
+    assert.ok(ctx, 'the director created the shared AudioContext');
+    const master = duckMaster(ctx!);
+    assert.ok(master, 'the master gain feeds the destination');
+
+    director.duck(0.25, 6000, 400);
+    assert.ok(
+      master!.gain.targets.some((target) => Math.abs(target.value - 0.55 * 0.25) < 1e-9),
+      'the long duck lowers the master',
+    );
+
+    director.releaseDuck();
+    assert.ok(
+      master!.gain.targets.some((target) => Math.abs(target.value - 0.55) < 1e-9),
+      'releaseDuck targets the full 0.55 master immediately',
+    );
+    const afterRelease = master!.gain.targets.length;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(
+      master!.gain.targets.length,
+      afterRelease,
+      'releaseDuck cleared the pending self-restore timer (no later gain target)',
+    );
+
+    // Releasing when no duck is active is harmless and leaves the mix full.
+    director.releaseDuck();
+    assert.ok(
+      master!.gain.targets.some((target) => Math.abs(target.value - 0.55) < 1e-9),
+      'a second releaseDuck is an idempotent full restore',
+    );
+  } finally {
+    director.setMuted(false);
+    director.stop();
+    delete scope.window;
+  }
+});
+
 test('audioEngine.duckMusic reaches the singleton score and it recovers', async () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: DuckContext };

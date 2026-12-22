@@ -51,6 +51,8 @@ export const CampaignObjectivesPanel: React.FC<CampaignObjectivesPanelProps> = (
     cta: guided.cta,
     theater: guided.theater,
     politySubTab: guidedSubTab,
+    anchor: guided.anchor,
+    focusDutyId: guided.focusDutyId,
     done: false,
     priority: 0,
   };

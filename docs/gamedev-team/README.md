@@ -6,7 +6,7 @@ The mission: make the walkable 3D world of Atlantis the primary play surface —
 
 ## Roster
 
-The user requested fifteen perspectives (fourteen game-dev roles plus a DeepSeek Harness/AI engineer); overlapping ones were consolidated into ten seats so each report stays sharp and a Wave fits in one pass.
+The original fifteen perspectives (fourteen game-dev roles plus a DeepSeek Harness/AI engineer) were consolidated into ten core seats. At the user's direction, **Wave 19 expanded the panel to sixteen seats** so it also hears the different player kinds, crime economics, the chemist, the Zersetzunger, the propagandist and the economist. Those six are distinct voices, not aliases of the core seats.
 
 | Seat | Report | Covers |
 | :--- | :--- | :--- |
@@ -20,6 +20,12 @@ The user requested fifteen perspectives (fourteen game-dev roles plus a DeepSeek
 | **Programmer** | `08-programmer.md` | Architecture, input/raycast, performance, disposal, maintainability, testability |
 | **Audio Engineer** | `09-audio-engineer.md` | Hostile score, crowd/iron ambience, SFX wiring, mix and synthesis recipes |
 | **DeepSeek Harness + AI** | `10-deepseek-harness.md` | DSH workflow, agents/skills/plugins suggestions, AI-related game improvements |
+| **Player Kinds** | `11-player-kinds.md` | Sadist, vice/crime addict, tyrant, Machiavellian, eugenicist, ascetic and role-player: does each have a distinct supported verb loop, trade-off and identity? |
+| **Crime Economics** | `12-crime-economics.md` | Illicit sources and sinks (vice, Zersetzung, poisons, gambling, corruption, slave trade): does crime pay, does it cost, and is the loop closed and tested? |
+| **Chemist** | `13-chemist.md` | Substances, dosing, poison, addiction, side effects and the Chemist office as gameplay — faithful? represented? legible? |
+| **Zersetzunger** | `14-zersetzung-officer.md` | Covert subversion as a playstyle: operative/propaganda/infiltration/schemes, feedback, legibility, gate credit |
+| **Propagandist** | `15-propagandist.md` | Information warfare: does propaganda change what the city believes, and can the player see the narrative impact? |
+| **Economist** | `16-economist.md` | Treasury flow, taxes/rations, trade, licences, research costs, office fees and the domus economy — closed, balanced, readable? |
 
 Each report ends with **one concrete Wave-2 task** that the lead can implement in a few files.
 
@@ -34,6 +40,13 @@ Each report ends with **one concrete Wave-2 task** that the lead can implement i
 | **5** | Textures + stabilise | First image-mapped surfaces (Basilica rose decal cropped from the 2D plate, generated Atlantean marble backdrop); split the Marble E2E after the macOS BTM kill; close Wave-4/5 docs. | `basilica_rose_window.glb` + `atlantean_marble.jpg`; `texture-decal.mjs`; `marble-remains.mjs` + slimmed civic E2E; `wave-4/00-synthesis.md`; **2130 tests** |
 | **6** | Textures + click truth | Six more image-mapped surfaces across five districts (Nocturne mural + bronze, arena sand, opus apron, damask banners, basalt columbarium); fix Wave-5 P1/P2s; prove a real canvas click selects a pickable. | `worldTextures.ts` + five generated sheets + `nocturne_bar_still.jpg`; `texture-expansion.mjs` + 4 captures; `world-click-pick.mjs`; `wave-6/*`; **2133 tests**, **10 focused E2Es** |
 | **7** | Measure + close gates | District label legibility gate (12 px em target, 0 overlaps), draw-call/triangle telemetry baseline, texture seam audit with arena-sand adoption. | `wave-7/{01-label-gate,02-perf-budget,03-texture-depth}.md`; `world-label-legibility.mjs` + `world-perf-budget.mjs`; `seam_audit.py`; seam-fixed `arena_sand.jpg`; **2133 tests**, **12 focused E2Es** |
+| **13** | Review + next tasks | Ten-seat redteam review of the post-Wave-8 build: War Table return, Civic Instruments, eugenics theatre, Domus pets + ceremonies, Mädchen gap. No P0; P1s: Mädchen age gate/copy, Domus outcome truth, dark/silent rites, GPU leak, docs drift. | `wave-13/{01-…10-…,00-synthesis}.md`; 10/10 gate PASS; **2,173 tests / 17 focused E2Es** measured; next: W2-MADCHEN-SAFETY-01, W2-DOMUS-TRUTH-01, W2-INK-01+W2-CAST-01, W2-AUDIO-08 |
+| **14–15** | Implement + validate | Ink Stage Kit + cast scale; outcome-true Domus rites; shared rite sound spine; Deed Cinema; Mädchen Vanguard GLB + training yard. | `wave-14/02-madchen-vanguard-glb.md`; `domusCeremony.test.ts`; `deed-cinematic.mjs`, `madchen-yard.mjs`; **2,197 tests / 20 focused E2Es** |
+| **16** | Story truth + hardening | `cityChronicle.ts`: Hostile War footing in the world; rival war line; short house names; Citizen guide no longer says "no war abroad"; W2-SAVE-01 pet save normalizer hardening. | `cityChronicle.test.ts`; `city-story-truth.mjs`; `saveSystem.test.ts`/`domusPets.test.ts`; **2,204 tests / 21 focused E2Es** |
+| **17** | Onboarding layers | W2-GP-01: guide anchors, Domus/Mädchen steps, role-gated research and Tech Tree, War Table research gate; `TechTreeModal` test-id. | `progressionGuideLayers.test.ts` (6); `onboarding-codex-handoff.mjs`; two captures; **2,210 tests / 22 focused E2Es** |
+| **18** | Textures + proof | Four more generated surfaces: Asylum mindweb court, Chancery veil wall, Mädchen drill floor, Palatium porphyry steps/plinth; separated Wave-18 loader pass with own manifest block and four captures. | `worldTexturesWave18.ts` + `worldTexturePass.test.ts`; `texture-pass.mjs`; `docs/screenshots/texture-pass-{asylum,chancery,madchen,palace}-live.png`; **2,215 tests / 23 focused E2Es** |
+| **19** | Review (16 seats) | First sixteen-seat review of the post-Wave-18 build (seats 11–16 added at the user's direction: player kinds, crime economics, chemist, Zersetzunger, propagandist, economist): W18 textures, W17 onboarding, W16 story truth, W15 Deed Cinema, W14 ink/audio/domus-truth, War Table return; W2-DOMUS-GPU-01 flake under load. | `wave-19/{01-…16-…,00-synthesis}.md`; 16/16 gate PASS; **2,222 tests / 23 focused E2Es**; accepted: W2-DOMUS-STRIKE-TRUTH-01, W2-EUGENICS-TRUTH-01, W2-ECON-01, W2-TEXFIT-01, W2-GP-01, W2-AUDIO-12, W2-PALACE-01, W2-DOMUS-GPU-02; gate now fails closed for Wave 19+ (16 seats, five headings; 7 tests) |
+| **20** | Implement + validate (truth pass) | Four accepted P1s landed: Hub strikes report the rolled outcome (W2-DOMUS-STRIKE-TRUTH-01), eugenics ledger/remains/tense (W2-EUGENICS-TRUTH-01), licence roots research-only + select mirror (W2-ECON-01), Wave 18 texture fit (W2-TEXFIT-01); lead's W2-GP-01 lands the Citizen CTA on the next performable post. | `wave-20/{00-synthesis,01-domus-strike-truth,04-eugenics-truth,07-texture-fit,16-econ-licensing}.md`; `--implementation` gate PASS (4 reports); **2,237 tests / 23 focused E2Es**; `onboarding-civic-duty-landing-live.png`; 8 gate tests |
 | **8** | Build + cast + optimise | **Sanctuarium Aetheris** + **Flamen Aetheris** GLB; a bespoke keeper GLB for each Doctrinal Office (Chemist, Psychiatrist, Executioner, Libitinarius, rebuilt Eugenicist); wire the ink-outline budget; review + docs. | `wave-8/{01-brief,02-flamen-glb,03-sanctuary,04-outline-lod,05-chemist-glb,06-psychiatrist-glb,07-executioner-glb,08-libitinarius-glb,09-eugenicist-glb,00-synthesis}.md`; `aether-sanctuary.mjs` + `office-cast.mjs`; overview **7,508→5,792 calls**; **2,148 tests**, **14 focused E2Es** |
 
 ## Toolkit
@@ -41,7 +54,7 @@ Each report ends with **one concrete Wave-2 task** that the lead can implement i
 - **Skill:** [`lex-gamedev-team`](../../.agents/skills/lex-gamedev-team/SKILL.md) — seat roster, lifecycle, report contract, seat brief, DSH notes and gates. It appears in the DSH skill catalog as `lex-gamedev-team`.
 - **Report + synthesis template:** [`REPORT_TEMPLATE.md`](REPORT_TEMPLATE.md)
 - **Learnings ledger:** [`LEARNINGS.md`](LEARNINGS.md) — accepted, rejected, what failed, next wave.
-- **Gate:** `npm run wave:check -- --wave 1 --require-synthesis` (or `--json`; `--root <dir>` for fixtures) — checks 10/10 reports, required headings, non-empty Wave-2 tasks, placeholders, local links and duplicates.
+- **Gate:** `npm run wave:check -- --wave 19 --require-synthesis` (or `--json`; `--root <dir>` for fixtures) — expanded review waves fail closed on a missing seat (16/16) and require the five report headings; Wave 1 and 13 keep their historical ten-report rosters. Implementation-only waves (four seats, e.g. Wave 20) declare `--implementation` and validate their present reports: `npm run wave:check -- --wave 20 --implementation --require-synthesis`. It also checks non-empty Wave-2 tasks, placeholders, local links and duplicate titles.
 
 ## After-the-wave checklist
 

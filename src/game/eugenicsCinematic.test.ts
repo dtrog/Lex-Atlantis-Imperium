@@ -20,6 +20,16 @@ test("the Eugenecist's operating theatre runs four visible beats with a named fa
   assert.ok(comp.includes('data-testid="eugenics-fallen-card"'), 'fallen card exists');
   assert.ok(comp.includes('data-testid="eugenics-fallen-name"'), 'fallen card names the victim');
   assert.ok(comp.includes("mode === 'sentient' && (phase === 'fallen' || phase === 'born')"), 'fallen card is sentient-only');
+  assert.ok(comp.includes('data-testid="eugenics-fallen-kicker"'), 'fallen card label is exposed');
+  assert.ok(comp.includes('data-testid="eugenics-fallen-line"'), 'fallen card line is exposed');
+  assert.ok(
+    comp.includes("{phase === 'born' ? 'IN MEMORIAM' : 'THE FALLEN'}"),
+    'the fallen card is labelled IN MEMORIAM once the progeny is born'
+  );
+  assert.ok(
+    comp.includes("{phase === 'born' ? 'took what remained.' : 'takes what remains.'}"),
+    'the fallen line turns to past tense at the birth frame'
+  );
   assert.ok(comp.includes('data-testid="eugenics-progeny-card"'), 'progeny card exists');
   assert.ok(comp.includes('data-testid="eugenics-progeny-name"'), 'progeny card names the newborn');
   assert.ok(comp.includes('data-testid="eugenics-phase-line"'), 'narrative line exists');
@@ -30,6 +40,9 @@ test("the Eugenecist's operating theatre runs four visible beats with a named fa
   assert.equal(comp.includes('setEugenicsCinematic'), false, 'the visual component never mutates campaign state');
   assert.equal(comp.includes('hybridBreedSentient'), false, 'the visual component does not call the deterministic engine');
   assert.equal(comp.includes('crossBreedBeasts'), false, 'the visual component does not call the deterministic engine');
+  assert.ok(comp.includes("from '../game/audio'"), 'imports the audio engine');
+  assert.ok(comp.includes('audioEngine.playEugenicsBeat(phase as EugenicsBeat)'), 'plays one cue per stage');
+  assert.ok(comp.includes('if (cuedRef.current === phase) return;'), 'never fires per frame');
 });
 
 test('App opens the operating theatre for both the sentient hybrid and the beast cross-breed', async () => {
@@ -43,7 +56,9 @@ test('App opens the operating theatre for both the sentient hybrid and the beast
   const cross = app.slice(crossStart, crossEnd);
   assert.ok(cross.includes('crossBreedBeasts(campaign, a, b)'));
   assert.ok(cross.includes("mode: 'beast'"));
-  assert.ok(cross.includes('cost: 350'));
+  assert.ok(cross.includes('cost: res.cost'), 'the ledger reads the cost the engine applied');
+  assert.equal(cross.includes('cost: 350'), false, 'the cross-breed cost is no longer a literal');
+  assert.equal(/ethicsDelta|tyrannyDelta/.test(cross), false, 'beast × beast passes no ethics rows');
   assert.ok(cross.includes('setEugenicsCinematic({'), 'cross-breed opens the theatre');
 
   const hybridStart = app.indexOf('onHybridBreedSentient={(beastId, targetId, kind) => {');
@@ -53,13 +68,16 @@ test('App opens the operating theatre for both the sentient hybrid and the beast
   assert.ok(hybrid.includes('hybridBreedSentient(campaign, beastId, targetId, kind)'));
   assert.ok(hybrid.includes("mode: 'sentient'"));
   assert.ok(hybrid.includes('subjectKind: kind'));
-  assert.ok(hybrid.includes('cost: 300'));
-  assert.ok(hybrid.includes('ethicsDelta: -18'));
-  assert.ok(hybrid.includes('tyrannyDelta: 5'));
+  assert.ok(hybrid.includes('cost: res.cost'), 'the ledger reads the cost the engine applied');
+  assert.ok(hybrid.includes('ethicsDelta: res.ethicsDelta'), 'the ledger reads the applied, clamped ethics delta');
+  assert.ok(hybrid.includes('tyrannyDelta: res.tyrannyDelta'), 'the ledger reads the applied tyranny delta');
+  assert.equal(hybrid.includes('cost: 300'), false, 'no literal cost remains');
+  assert.equal(hybrid.includes('ethicsDelta: -18'), false, 'no literal ethics delta remains');
+  assert.equal(hybrid.includes('tyrannyDelta: 5'), false, 'no literal tyranny delta remains');
   assert.ok(hybrid.includes('setEugenicsCinematic({'), 'the sentient hybrid opens the theatre');
 
   assert.ok(app.includes('{eugenicsCinematic && ('));
-  assert.ok(app.includes('<EugenicsExperiment3D {...eugenicsCinematic} onClose={() => setEugenicsCinematic(null)} />'));
+  assert.ok(app.includes('<EugenicsExperiment3D {...eugenicsCinematic} onClose={() => { setEugenicsCinematic(null); flushDeedQueue(); }} />'));
 });
 
 test('the eugenics E2E covers slave, heir and beast × beast, captures the fallen and progeny, and checks persistence', async () => {
@@ -76,6 +94,8 @@ test('the eugenics E2E covers slave, heir and beast × beast, captures the falle
   assert.ok(e2e.includes('/^Chimera/'));
   assert.ok(e2e.includes('eugenics-fallen-live.png'));
   assert.ok(e2e.includes('eugenics-progeny-live.png'));
+  assert.ok(e2e.includes('IN MEMORIAM'), 'the E2E expects the memorial label at birth');
+  assert.ok(e2e.includes('took what remained'), 'the E2E expects the past-tense memorial line');
   assert.ok(e2e.includes('slave_e2e_aelia'));
   assert.ok(e2e.includes('heir_e2e_caius'));
 });

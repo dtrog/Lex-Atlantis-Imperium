@@ -83,6 +83,14 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
     const entry = civicRoleDuties(campaign).find((item) => item.duty.id === requested);
     if (entry && !entry.locked && !entry.completedThisCycle) {
       setExpandedDutyId(requested);
+      // A guided CTA lands on this duty: bring its opened decision card into
+      // view after React has rendered the choices (the panel itself may sit
+      // far below the 3D canvas).
+      window.setTimeout(() => {
+        document
+          .querySelector(`[data-testid="civic-duty-${requested}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
     }
   }, [focusDutyId, campaign]);
 

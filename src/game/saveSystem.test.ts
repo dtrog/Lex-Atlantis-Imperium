@@ -1540,3 +1540,40 @@ test('census and damnatio are top-level optional fields repaired by the normaliz
   assert.equal(loaded.census?.lastCensusCycle, 0, 'the gate is grandfathered for an uncensused save');
   assert.deepEqual(loaded.damnatio, []);
 });
+
+test('garbage companion saves clamp tamed/dosed/stats so the Domus can render', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const hound = base.pets.find((p) => p.id === 'beast_molossian_hound')!;
+  const corrupt = {
+    ...base,
+    pets: [
+      { ...hound, tamed: 'yes', dosed: 'garbage', loyalty: 'NaN', stats: 'oops', combatXp: 'many' },
+      {
+        ...hound,
+        id: 'pet_mixed_doses',
+        name: 'Bad Doses',
+        tamed: true,
+        dosed: [
+          { substance: 'soma', cycle: 2 },
+          { substance: 'wine', cycle: 3 },
+          { substance: 'dust', cycle: Number.NaN },
+          'garbage',
+          null,
+          { substance: 'nectar', cycle: '3' },
+        ],
+        stats: { ...hound.stats, attack: 'NaN' },
+      },
+    ],
+  } as unknown as CampaignState;
+
+  const repaired = normalizeCampaign(corrupt);
+  assert.equal(repaired.pets.length, 2);
+  assert.equal(repaired.pets[0].tamed, false, 'only a literal true tames a companion');
+  assert.deepEqual(repaired.pets[0].dosed, []);
+  assert.equal(repaired.pets[0].loyalty, 50);
+  assert.deepEqual(repaired.pets[0].stats, { maxHp: 46, attack: 14, armor: 3, moveRange: 3 });
+  assert.equal(repaired.pets[0].combatXp, 0);
+  assert.deepEqual(repaired.pets[1].dosed, [{ substance: 'soma', cycle: 2 }]);
+  assert.equal(repaired.pets[1].stats.attack, 14);
+  assert.ok(Number.isFinite(repaired.pets[1].stats.maxHp));
+});

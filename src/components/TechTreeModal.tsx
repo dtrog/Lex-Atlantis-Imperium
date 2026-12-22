@@ -51,7 +51,12 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({ campaign, onClose,
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3"
+      role="dialog"
+      aria-modal="true"
+      data-testid="tech-tree-modal"
+    >
       <div className="w-full max-w-6xl max-h-[92vh] overflow-hidden rounded-lg border border-[#D4A44A]/60 bg-[#0F0D12] shadow-[0_0_90px_rgba(212,164,74,0.25)] flex flex-col">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#3B322B] px-4 py-3">
           <div>

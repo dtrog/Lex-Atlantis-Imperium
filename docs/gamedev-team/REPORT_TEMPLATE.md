@@ -2,8 +2,10 @@
 
 Copy a seat skeleton into `docs/gamedev-team/wave-<N>/<NN-seat>.md`; copy the
 synthesis skeleton into `00-synthesis.md`. The gate (`npm run wave:check`) expects
-the three required seat headings and a non-empty Wave-2 task. Keep reports to
-150–250 lines and delete this instruction block in a real report.
+the frozen seat headings (Verdict / Evidence inspected / Findings / Wave-2 task /
+Confidence) and a non-empty Wave-2 task; from Wave 19 it also requires all sixteen
+seat reports (the ten core seats plus 11–16). Keep reports to 150–250 lines and
+delete this instruction block in a real report.
 
 ## Seat report skeleton
 

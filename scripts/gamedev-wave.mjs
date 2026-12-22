@@ -3,6 +3,7 @@
  * gamedev-wave — offline gate for the Atlantis gamedevelopment team reports.
  *
  *   npm run wave:check -- --wave 1 [--json] [--require-synthesis] [--root <dir>]
+ *   npm run wave:check -- --wave 20 --implementation [--require-synthesis]
  *
  * Dependency-free. Validates the expected seat files, the required report
  * headings, a non-empty Wave-2 task, leftover placeholders, local links and a
@@ -13,7 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const WAVE1_SEATS = [
+const CORE_SEATS = [
   '01-redteam-and-testing.md',
   '02-gameplay-and-onboarding.md',
   '03-player-psychology-personas.md',
@@ -26,10 +27,32 @@ const WAVE1_SEATS = [
   '10-deepseek-harness.md',
 ];
 
+// At the user's direction Wave 19 expanded the panel from ten to sixteen seats.
+// Waves 1 and 13 keep their historical ten-report roster; expanded review waves
+// (Wave 19+) must have all sixteen reports, so a silent missing seat can no
+// longer pass the gate. Implementation-only waves (e.g. Wave 20, where four
+// seats implement the accepted queue) declare themselves with --implementation
+// and keep present-file validation.
+const EXPANDED_SEATS = [
+  ...CORE_SEATS,
+  '11-player-kinds.md',
+  '12-crime-economics.md',
+  '13-chemist.md',
+  '14-zersetzung-officer.md',
+  '15-propagandist.md',
+  '16-economist.md',
+];
+
 const REQUIRED_HEADINGS = [
   { key: 'verdict', pattern: /^##\s+Verdict\b/im },
   { key: 'wave2', pattern: /^##\s+Wave-2 task\b/im },
   { key: 'confidence', pattern: /^##\s+Confidence\b/im },
+];
+
+// The expanded review waves also require evidence and a findings table.
+const EXPANDED_HEADINGS = [
+  { key: 'evidence', pattern: /^##\s+Evidence inspected\b/im },
+  { key: 'findings', pattern: /^##\s+Findings\b/im },
 ];
 
 const args = process.argv.slice(2);
@@ -44,6 +67,7 @@ const wave = Number(readArg('--wave', '1'));
 const root = path.resolve(readArg('--root', process.cwd()));
 const json = args.includes('--json');
 const requireSynthesis = args.includes('--require-synthesis');
+const implementation = args.includes('--implementation');
 const waveDir = path.join(root, 'docs', 'gamedev-team', `wave-${wave}`);
 
 const issues = [];
@@ -61,11 +85,14 @@ if (!issues.length && !existsSync(waveDir)) {
   issues.push(`wave directory not found: ${path.relative(root, waveDir)}`);
 } else if (!issues.length) {
   const present = readdirSync(waveDir).filter((f) => f.endsWith('.md'));
+  const expandedWave = wave >= 19 && !implementation;
   const expected =
-    wave === 1
-      ? WAVE1_SEATS
-      : present.filter((f) => f !== '00-synthesis.md').sort();
-  if (wave !== 1 && expected.length === 0) {
+    wave === 1 || wave === 13
+      ? CORE_SEATS
+      : expandedWave
+        ? EXPANDED_SEATS
+        : present.filter((f) => f !== '00-synthesis.md').sort();
+  if (wave !== 1 && wave !== 13 && expected.length === 0) {
     issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);
   }
 
@@ -79,10 +106,15 @@ if (!issues.length && !existsSync(waveDir)) {
     const text = readFileSync(full, 'utf8');
     const lines = text.split('\n').length;
     const headings = {};
-    for (const { key, pattern } of REQUIRED_HEADINGS) {
+    const headingsToCheck = expandedWave
+      ? [...REQUIRED_HEADINGS, ...EXPANDED_HEADINGS]
+      : REQUIRED_HEADINGS;
+    for (const { key, pattern } of headingsToCheck) {
       headings[key] = pattern.test(text);
       if (!headings[key]) {
-        issues.push(`${file}: missing required heading "${key === 'wave2' ? 'Wave-2 task' : key}"`);
+        const label =
+          { verdict: 'Verdict', wave2: 'Wave-2 task', confidence: 'Confidence', evidence: 'Evidence inspected', findings: 'Findings' }[key] ?? key;
+        issues.push(`${file}: missing required heading "${label}"`);
       }
     }
 

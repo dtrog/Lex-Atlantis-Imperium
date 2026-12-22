@@ -23,7 +23,6 @@ test('battle transition, ink outlines and gothic arena dressing are wired in the
   const world = read('src/components/ImperiumWorld3DView.tsx');
   for (const token of [
     'addInkOutline',
-    'EdgesGeometry',
     'PANEM ET CIRCENSES',
     'MORS VEL GLORIA',
     'arenaCrowdBobbers',
@@ -35,6 +34,7 @@ test('battle transition, ink outlines and gothic arena dressing are wired in the
   ]) {
     assert.ok(world.includes(token), `world includes ${token}`);
   }
+  assert.ok(read('src/components/scene3d/inkOutline.ts').includes('EdgesGeometry'), 'the shared ink pass owns EdgesGeometry');
   assert.ok(!world.includes('world-ink-wash'), 'the softening ink-wash overlay is removed');
   const transition = read('src/components/BattleTransition.tsx');
   assert.ok(transition.includes('data-testid="battle-transition"'));
@@ -69,6 +69,10 @@ test('the world cue bus, hostile chords and louder score are wired', () => {
   for (const cue of ["playWorldCue('ground_click'", "playWorldCue('footstep')", "playWorldCue('landmark')", "playWorldCue('zone'", "playWorldCue('examinator')"]) {
     assert.ok(world.includes(cue), `world plays ${cue}`);
   }
+  assert.ok(
+    world.includes("if (id === 'madchen') audioEngine.playWorldCue('madchen_yard')"),
+    'the Mädchen Yard cue fires when jumping to its landmark',
+  );
   assert.ok(audio.includes('public playWorldCue('));
   assert.ok(music.includes('MOOD_CHORD_PROGRESSIONS'));
   assert.ok(music.includes('this.master.gain.value = this.muted ? 0 : 0.55'));

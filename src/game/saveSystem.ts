@@ -43,6 +43,7 @@ import {
   MaintenanceObligation,
   RaceCareer,
   ResourceId,
+  SubstanceId,
   SwarmCommsMessage,
   TraitId,
 } from './types';
@@ -141,6 +142,8 @@ export function isValidCombatState(value: unknown): value is CombatState {
 }
 
 type RawRecord = Record<string, unknown>;
+
+const PET_DOSE_SUBSTANCES = new Set<string>(['soma', 'nectar', 'dust']);
 
 function isRawRecord(value: unknown): value is RawRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -1066,12 +1069,42 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     Array.isArray(value)
       ? value
           .filter((pet) => isRawRecord(pet) && typeof pet.id === 'string')
-          .map((pet) => ({
-            ...pet,
-            combatXp: finiteNumber(pet.combatXp, 0),
-            combatLevel: finiteNumber(pet.combatLevel, 1),
-            loyalty: finiteNumber(pet.loyalty, 50),
-          }))
+          .map((pet) => {
+            // Pets come from hand-edited exports and older builds too. A
+            // non-array `dosed` used to reach `lastPetDose` (and blank the Domus
+            // hub); a truthy string in `tamed` put a wild beast by the hearth.
+            const stats = isRawRecord(pet.stats) ? pet.stats : {};
+            const dosed = Array.isArray(pet.dosed)
+              ? (pet.dosed as unknown[])
+                  .filter(
+                    (dose: unknown): dose is RawRecord =>
+                      isRawRecord(dose) &&
+                      typeof dose.substance === 'string' &&
+                      PET_DOSE_SUBSTANCES.has(dose.substance) &&
+                      typeof dose.cycle === 'number' &&
+                      Number.isFinite(dose.cycle)
+                  )
+                  .map((dose: RawRecord) => ({
+                    substance: dose.substance as SubstanceId,
+                    cycle: dose.cycle as number,
+                  }))
+              : [];
+            return {
+              ...pet,
+              tamed: pet.tamed === true,
+              stats: {
+                ...stats,
+                maxHp: finiteNumber(stats.maxHp, 46),
+                attack: finiteNumber(stats.attack, 14),
+                armor: finiteNumber(stats.armor, 3),
+                moveRange: finiteNumber(stats.moveRange, 3),
+              },
+              combatXp: finiteNumber(pet.combatXp, 0),
+              combatLevel: finiteNumber(pet.combatLevel, 1),
+              loyalty: finiteNumber(pet.loyalty, 50),
+              dosed,
+            };
+          })
       : [],
   activePetId: (value) => nullableString(value),
   activeAllySupport: (value) => nullableRecord(value),

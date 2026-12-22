@@ -47,6 +47,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <section className="relative z-10 w-full max-w-2xl px-8 md:px-16 lg:px-20 flex flex-col items-start gap-5 md:gap-7">
         <ImperialTitleLockup />
 
+        <p
+          data-testid="title-tagline"
+          className="-mt-2 font-display text-[11px] md:text-sm uppercase tracking-[0.3em] text-[#E0B04E]"
+        >
+          Imperium Atlantis: Beware of the Daughters
+        </p>
+
         <p className="text-[10px] md:text-[11px] italic leading-relaxed text-[#A99F8C] max-w-md border-l-2 border-[#C89B54]/60 pl-3">
           &ldquo;No citizen stands beyond the Lex; no sovereign stands outside the ledger.&rdquo;
           <span className="not-italic text-[10px] uppercase tracking-[0.18em] text-[#7E8798]">

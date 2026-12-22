@@ -474,6 +474,11 @@ export function applyInbreeding(
   };
 }
 
+/** Outcome of a sentient splice: a successful act reports the ledger it actually applied. */
+export type SentientHybridResult =
+  | { state: CampaignState; ok: true; message: string; cost: number; ethicsDelta: number; tyrannyDelta: number }
+  | { state: CampaignState; ok: false; message: string };
+
 /**
  * Cross a beast with a sentient — a slave, child or spouse — into a hybrid
  * monster. Requires the Genetic Splicing research; the Sovereign may be of
@@ -484,7 +489,7 @@ export function hybridBreedSentient(
   beastId: string,
   targetId: string,
   targetKind: SentientTargetKind
-): { state: CampaignState; ok: boolean; message: string } {
+): SentientHybridResult {
   if (!campaign.researchedTechs.includes(GENETIC_SPLICING_TECH)) {
     return { state: campaign, ok: false, message: 'Requires the Genetic Splicing research.' };
   }
@@ -507,7 +512,7 @@ export function hybridBreedSentient(
     name = campaign.dynasty.spouseName;
   }
 
-  const nextState = consumeSentient(campaign, targetId, targetKind);
+  const nextState = consumeSentient(campaign, targetId, targetKind, 'gene-vat splice on the slab');
 
   const roll = (hashString(`${beast.id}|${name}`) + campaign.cycle * 47) % 100;
   const hybrid: BeastCompanion = {
@@ -532,11 +537,15 @@ export function hybridBreedSentient(
     mutations: Array.from(new Set([...(beast.mutations ?? []), 'sentient_hybrid', 'cross_species'])),
   };
 
+  const ethicsBefore = nextState.ethicalScore;
+  const ethicsAfter = clamp(ethicsBefore - 18, -100, 100);
+  const tyrannyBefore = nextState.alignment.tyranny;
+  const tyrannyAfter = tyrannyBefore + 5;
   let state: CampaignState = {
     ...nextState,
     dinarii: nextState.dinarii - cost,
-    ethicalScore: clamp(nextState.ethicalScore - 18, -100, 100),
-    alignment: { ...nextState.alignment, tyranny: nextState.alignment.tyranny + 5 },
+    ethicalScore: ethicsAfter,
+    alignment: { ...nextState.alignment, tyranny: tyrannyAfter },
     pets: [...nextState.pets, hybrid],
   };
   state = recordDeed(state, targetKind === 'heir' ? 'infanticide' : 'eugenics', `Spliced ${name} with beast flesh into a hybrid.`);
@@ -545,7 +554,14 @@ export function hybridBreedSentient(
     ...state,
     markusBriefing: `The gene-vats deliver a sentient hybrid: ${hybrid.name}. ${name} is no more.`,
   };
-  return { state, ok: true, message: state.markusBriefing };
+  return {
+    state,
+    ok: true,
+    message: state.markusBriefing,
+    cost,
+    ethicsDelta: ethicsAfter - ethicsBefore,
+    tyrannyDelta: tyrannyAfter - tyrannyBefore,
+  };
 }
 
 /** Warm, natural fur tones for unmutated stock; mutations override with neon. */
@@ -751,12 +767,17 @@ export function exposeBeast(
   };
 }
 
+/** Outcome of a beast × beast cross-breed: a success reports the cost actually charged. */
+export type CrossBreedResult =
+  | { state: CampaignState; ok: true; message: string; cost: number }
+  | { state: CampaignState; ok: false; message: string };
+
 /** Cross-breed two beasts of different species into a mutated hybrid. */
 export function crossBreedBeasts(
   campaign: CampaignState,
   beastAId: string,
   beastBId: string
-): { state: CampaignState; ok: boolean; message: string } {
+): CrossBreedResult {
   const a = campaign.pets.find((b) => b.id === beastAId);
   const b = campaign.pets.find((x) => x.id === beastBId);
   if (!a || !b || a.id === b.id) return { state: campaign, ok: false, message: 'Choose two different beasts.' };
@@ -804,6 +825,7 @@ export function crossBreedBeasts(
     },
     ok: true,
     message: `Bred ${progeny.name}.`,
+    cost,
   };
 }
 

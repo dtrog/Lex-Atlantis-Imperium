@@ -15,16 +15,28 @@ import * as THREE from 'three';
 export function disposeSceneResources(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
+  const shadowLights = new Set<THREE.Light>();
 
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (mesh.geometry) geometries.add(mesh.geometry);
+    const light = object as THREE.Light;
+    if (light.isLight) shadowLights.add(light);
     const material = mesh.material;
     const list = Array.isArray(material) ? material : material ? [material] : [];
     for (const entry of list) {
       if (entry) materials.add(entry);
     }
   });
+
+  // Three allocates a WebGLRenderTarget per shadow-casting light, and
+  // WebGLRenderer.dispose() does not free it. Without this, each rite mount
+  // leaked a 1024² shadow target even though its meshes were disposed.
+  // `DirectionalLight.dispose()` / `SpotLight.dispose()` call shadow.dispose()
+  // themselves, so release the shadow directly and do not call both.
+  for (const light of shadowLights) {
+    (light as THREE.DirectionalLight).shadow?.dispose?.();
+  }
 
   for (const material of materials) {
     for (const value of Object.values(material)) {

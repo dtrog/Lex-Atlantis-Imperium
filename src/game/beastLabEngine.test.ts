@@ -72,9 +72,17 @@ test('cross-species breeding yields a mutated chimera', () => {
   const tamed = { ...state, pets: state.pets.map((b) => (b.id === panther.id ? { ...b, tamed: true } : b)) };
   const res = crossBreedBeasts(tamed, hound.id, panther.id);
   assert.equal(res.ok, true);
+  if (!res.ok) return;
   const chimera = res.state.pets[res.state.pets.length - 1];
   assert.ok(chimera.mutations?.includes('cross_species'));
   assert.ok((chimera.generation ?? 0) >= 1);
+  assert.equal(res.cost, 350, 'the cross-breed reports the cost it actually charged');
+  assert.equal(res.state.dinarii, tamed.dinarii - res.cost, 'the save matches the reported cost');
+  assert.equal(
+    res.state.remains?.length ?? 0,
+    tamed.remains?.length ?? 0,
+    'beast × beast cross-breeding leaves no remains'
+  );
 });
 
 test('a chimera of spliced champions is not capped below its parents', () => {
@@ -337,6 +345,67 @@ test('beasts can be hybrid-bred with slaves, children and spouses once the tech 
   assert.equal(res.state.slaves.some((s) => s.id === slave.id), false, 'the sentient is consumed');
   const hybrid = res.state.pets[res.state.pets.length - 1];
   assert.ok(hybrid.mutations?.includes('sentient_hybrid'));
+});
+
+test('sentient splice reports the applied ledger and leaves one body for the Undertaker', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  const slave = {
+    id: 'slave_ledger',
+    name: 'Draven',
+    gender: 'male' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const techState: CampaignState = {
+    ...base,
+    ethicalScore: 40,
+    researchedTechs: ['genetic_splicing'],
+    slaves: [slave],
+  };
+
+  const spliced = mod.hybridBreedSentient(techState, hound.id, slave.id, 'slave');
+  if (!spliced.ok) assert.fail(spliced.message);
+  assert.equal(spliced.cost, 300, 'the applied cost is 300 DA');
+  assert.equal(spliced.ethicsDelta, -18, 'ethics falls 18 from 40 to 22');
+  assert.equal(spliced.state.ethicalScore, techState.ethicalScore + spliced.ethicsDelta);
+  assert.equal(spliced.tyrannyDelta, 5, 'tyranny rises by 5');
+  assert.equal(spliced.state.alignment.tyranny, techState.alignment.tyranny + spliced.tyrannyDelta);
+  assert.equal(spliced.state.dinarii, techState.dinarii - spliced.cost, 'the save matches the reported cost');
+
+  const bodies = spliced.state.remains ?? [];
+  assert.equal(bodies.length, (techState.remains?.length ?? 0) + 1, 'the consumed sentient leaves one body');
+  const body = bodies[bodies.length - 1];
+  assert.equal(body.kind, 'slave', 'the body records the consumed sentient kind');
+  assert.equal(body.name, 'Draven', 'the body records the consumed sentient name');
+  assert.match(body.cause, /gene-vat/i, 'the cause names the gene-vat splice');
+
+  // The clamp is applied before the ledger: the theatre must read the delta the save took.
+  const nearFloor = mod.hybridBreedSentient({ ...techState, ethicalScore: -95 }, hound.id, slave.id, 'slave');
+  if (!nearFloor.ok) assert.fail(nearFloor.message);
+  assert.equal(nearFloor.ethicsDelta, -5, 'at −95 the applied ethics delta is −5, not −18');
+  assert.equal(nearFloor.state.ethicalScore, -100);
+
+  const atFloor = mod.hybridBreedSentient({ ...techState, ethicalScore: -100 }, hound.id, slave.id, 'slave');
+  if (!atFloor.ok) assert.fail(atFloor.message);
+  assert.equal(atFloor.ethicsDelta, 0, 'at −100 the applied ethics delta is 0');
+  assert.equal(atFloor.state.ethicalScore, -100);
+
+  // Beast × beast spends no sentient, so it leaves no body.
+  const panther = base.pets.find((b) => b.id === 'beast_caspian_panther')!;
+  const bred = mod.crossBreedBeasts(
+    { ...base, pets: base.pets.map((b) => (b.id === panther.id ? { ...b, tamed: true } : b)) },
+    hound.id,
+    panther.id
+  );
+  if (!bred.ok) assert.fail(bred.message);
+  assert.equal(bred.state.remains?.length ?? 0, 0, 'cross-breeding leaves no remains');
 });
 
 test('the menagerie spans lycanthropy, the animal kingdom and myth', async () => {

@@ -60,7 +60,7 @@ export const CIVIC_INSTRUMENTS: readonly CivicInstrumentDef[] = [
     latin: 'Legation Licences',
     title: 'Tech Exchange',
     summary:
-      'An allied legation may license one of its technologies for 70% of the domestic research price. Prerequisites still have to be understood before any licence is signed.',
+      'An allied legation may license a follow-on technology for 70% of the domestic research price. Tier-1 roots are research-only, the Trial of Spirit gates the desk, and prerequisites still have to be understood before any licence is signed.',
     unlockHint:
       'Unlocks with the Envoy role — Diplomat, Secret Agent, Custos Umbrae or Speculator Civitatis.',
   },
@@ -116,8 +116,11 @@ export interface TechLicenseOption {
 
 /**
  * Allied technology licences the player could sign right now: every allied
- * legation × every unresearched technology whose prerequisites are already
- * understood. Unaffordable options stay visible so the price is discoverable.
+ * legation × every unresearched follow-on technology (tier 2+) whose
+ * prerequisites are already understood. Tier-1 roots have no prerequisites and
+ * are research-only, so they never appear here; the same Trial-of-Spirit gate
+ * and prerequisite rule are enforced by `exchangeTech`. Unaffordable options
+ * stay visible so the price is discoverable.
  */
 export function techLicenseOptions(campaign: CampaignState): TechLicenseOption[] {
   if (!campaign.vetting?.completed) return [];
@@ -132,7 +135,7 @@ export function techLicenseOptions(campaign: CampaignState): TechLicenseOption[]
       ...(tech.requires ? [tech.requires] : []),
       ...(tech.requiresAll ?? []),
     ];
-    if (prerequisites.some((id) => !researched.has(id))) continue;
+    if (prerequisites.length === 0 || prerequisites.some((id) => !researched.has(id))) continue;
     const price = techLicensePrice(tech);
     for (const ally of allied) {
       options.push({

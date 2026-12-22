@@ -347,7 +347,7 @@ test('the world view wires the Aetherium: landmark, camera, jump map, entities, 
   assert.ok(world.includes("  | 'marble'\n  | 'nocturne'\n  | 'offices';"), 'Nocturne union pin survives');
   assert.ok(world.includes("| 'offices';"), 'offices union pin survives');
   assert.ok(world.includes("  | 'chancery'\n"), 'chancery union pin survives');
-  assert.ok(world.includes("export type WorldLandmarkId = BaseWorldLandmarkId | 'aether';"));
+  assert.ok(world.includes("export type WorldLandmarkId = BaseWorldLandmarkId | 'aether' | 'madchen';"));
   assert.ok(world.includes('  aether: {\n    label: AETHER_LANDMARK_LABEL,'), 'aether camera uses the shared landmark label');
   assert.ok(
     world.indexOf('  aether: {') > world.indexOf("offices: { label: 'Doctrinal Offices', pos: [0, 7.2, 13.5], target: [0, 0.4, 2.6] },"),

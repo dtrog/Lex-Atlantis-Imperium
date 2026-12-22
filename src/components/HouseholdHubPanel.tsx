@@ -29,6 +29,7 @@ import {
   treatDrugAddiction,
 } from '../game/viceEngine';
 import { domusPets, dosePet, lastPetDose, servePetAlcohol } from '../game/domusPets';
+import { announceDomusCeremony, ceremonyForStrike } from '../game/domusCeremony';
 import { RiteOfConsequence, diffConsequences, type RitePrompt } from './RiteOfConsequence';
 
 interface HouseholdHubPanelProps {
@@ -125,6 +126,38 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
     setNotice(res.message);
   };
 
+  const householdMember = (target: 'spouse' | 'heir' | 'slave') => {
+    if (target === 'spouse') {
+      return { name: campaign.dynasty.spouseName ?? 'The spouse', role: 'the spouse' };
+    }
+    if (target === 'heir') {
+      return { name: campaign.dynasty.heirs[0]?.name ?? 'An heir', role: 'an heir of the house' };
+    }
+    return { name: campaign.slaves[0]?.name ?? 'A slave', role: 'a slave of the house' };
+  };
+
+  const brawl = (target: 'spouse' | 'heir' | 'slave') => {
+    const res = brawlHouseholdMember(campaign, target);
+    apply(res);
+    if (!res.ok) return;
+    const member = householdMember(target);
+    // Carry the engine's own record into the chamber: the deed it just wrote
+    // is the truth the strike copy names. No message regex.
+    const deedsBefore = campaign.deeds?.length ?? 0;
+    const deed =
+      (res.state.deeds?.length ?? 0) > deedsBefore ? res.state.deeds[res.state.deeds.length - 1] : undefined;
+    announceDomusCeremony(ceremonyForStrike({
+      actorName: campaign.profile.name,
+      targetName: member.name,
+      targetRole: member.role,
+      detail: target === 'spouse' ? 'the open hand' : target === 'heir' ? 'the rod' : 'the lash',
+      deed: deed?.label,
+      brand: deed?.epithet,
+      ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
+      tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
+    }));
+  };
+
   // Dosing a household member is irreversible (dependence, health, affinity),
   // so preview the exact engine result before the dose is administered.
   const requestDose = (id: SubstanceId, target: 'spouse' | 'heir' | 'slave') => {
@@ -144,9 +177,22 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
       lines: diffConsequences(campaign, preview.state),
       confirmLabel: 'Administer the dose',
       execute: () => {
-        const res = consumeSubstance(campaignRef.current, id, target);
+        const current = campaignRef.current;
+        const res = consumeSubstance(current, id, target);
         onUpdate(res.state);
         setNotice(res.message);
+        if (res.ok) {
+          const member = householdMember(target);
+          announceDomusCeremony({
+            kind: 'dose',
+            actorName: current.profile.name,
+            targetName: member.name,
+            targetRole: member.role,
+            detail: substanceLabel(id),
+            ethicsDelta: res.state.ethicalScore - current.ethicalScore,
+            tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (current.alignment?.tyranny ?? 0),
+          });
+        }
       },
     });
   };
@@ -363,13 +409,13 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
               </summary>
               <div className="px-3 pb-3 pt-2 border-t border-[#2F2823] flex flex-wrap gap-1.5">
                 {hasSpouse && (
-                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'spouse'))}>Strike Spouse</button>
+                  <button type="button" className={btn} onClick={() => brawl('spouse')}>Strike Spouse</button>
                 )}
                 {hasHeirs && (
-                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'heir'))}>Strike Heir</button>
+                  <button type="button" className={btn} onClick={() => brawl('heir')}>Strike Heir</button>
                 )}
                 {hasSlaves && (
-                  <button type="button" className={btn} onClick={() => apply(brawlHouseholdMember(campaign, 'slave'))}>Beat Slave</button>
+                  <button type="button" className={btn} onClick={() => brawl('slave')}>Beat Slave</button>
                 )}
               </div>
             </details>

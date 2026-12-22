@@ -60,6 +60,32 @@ class FakeOsc extends FakeNode {
   }
 }
 
+class FakeBuffer {
+  channels: Float32Array[];
+  sampleRate: number;
+  duration: number;
+  constructor(channels: number, length: number, sampleRate: number) {
+    this.channels = Array.from({ length: channels }, () => new Float32Array(length));
+    this.sampleRate = sampleRate;
+    this.duration = length / sampleRate;
+  }
+  getChannelData(channel: number): Float32Array {
+    return this.channels[channel];
+  }
+}
+
+class FakeBufferSource extends FakeNode {
+  buffer: FakeBuffer | null = null;
+  startedAt = -1;
+  stoppedAt = -1;
+  start(time = 0): void {
+    this.startedAt = time;
+  }
+  stop(time = 0): void {
+    this.stoppedAt = time;
+  }
+}
+
 class FakeAudioContext {
   static latest: FakeAudioContext | null = null;
   state = 'running';
@@ -67,6 +93,7 @@ class FakeAudioContext {
   sampleRate = 48000;
   destination = new FakeNode();
   oscillators: FakeOsc[] = [];
+  bufferSources: FakeBufferSource[] = [];
   filters: FakeFilter[] = [];
   gains: FakeGain[] = [];
   constructor() {
@@ -86,6 +113,14 @@ class FakeAudioContext {
     const filter = new FakeFilter();
     this.filters.push(filter);
     return filter;
+  }
+  createBuffer(channels: number, length: number, sampleRate: number): FakeBuffer {
+    return new FakeBuffer(channels, length, sampleRate);
+  }
+  createBufferSource(): FakeBufferSource {
+    const source = new FakeBufferSource();
+    this.bufferSources.push(source);
+    return source;
   }
   resume(): Promise<void> {
     this.state = 'running';
@@ -230,4 +265,161 @@ test('battle call and both verdict branches request a score duck', () => {
     off();
     resetAudioEngine();
   }
+});
+
+// ---------------------------------------------------------------------------
+// Wave-14 rite sound spine — Domus cues and eugenics beats
+// ---------------------------------------------------------------------------
+
+test('every Domus kind x beat schedules sound and re-arms the score duck for its gap', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: FakeAudioContext };
+  const kinds = ['office', 'dose', 'adultery', 'discipline'] as const;
+  const holds = { one: 2500, two: 2500, three: 2000, done: 700 } as const;
+  const beats = Object.keys(holds) as Array<keyof typeof holds>;
+  try {
+    for (const kind of kinds) {
+      for (const beat of beats) {
+        resetAudioEngine();
+        FakeAudioContext.latest = null;
+        const seen: Array<[number, number, number]> = [];
+        const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
+        try {
+          audioEngine.playDomusCue(kind, beat);
+          const ctx = FakeAudioContext.latest as FakeAudioContext | null;
+          assert.ok(ctx, `${kind}/${beat}: a context is created lazily`);
+          assert.ok(
+            ctx!.oscillators.length + ctx!.bufferSources.length > 0,
+            `${kind}/${beat}: the beat schedules at least one source`,
+          );
+          assert.deepEqual(seen, [[0.45, holds[beat], 600]], `${kind}/${beat}: ducks once for the gap to the next beat`);
+        } finally {
+          off();
+        }
+      }
+    }
+  } finally {
+    delete scope.window;
+    resetAudioEngine();
+  }
+});
+
+test('every eugenics beat schedules sound and re-arms the score duck for its stage', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: FakeAudioContext };
+  const holds = { charge: 2700, fallen: 2700, born: 2600 } as const;
+  const beats = Object.keys(holds) as Array<keyof typeof holds>;
+  try {
+    for (const beat of beats) {
+      resetAudioEngine();
+      FakeAudioContext.latest = null;
+      const seen: Array<[number, number, number]> = [];
+      const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
+      try {
+        audioEngine.playEugenicsBeat(beat);
+        const ctx = FakeAudioContext.latest as FakeAudioContext | null;
+        assert.ok(ctx, `${beat}: a context is created lazily`);
+        assert.ok(
+          ctx!.oscillators.length + ctx!.bufferSources.length > 0,
+          `${beat}: the stage schedules at least one source`,
+        );
+        assert.deepEqual(seen, [[0.4, holds[beat], 600]], `${beat}: ducks once for the gap to the next stage`);
+      } finally {
+        off();
+      }
+    }
+  } finally {
+    delete scope.window;
+    resetAudioEngine();
+  }
+});
+
+test('every Censor Ledger beat schedules sound and re-arms the score duck for its gap', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: FakeAudioContext };
+  const holds = { one: 2600, two: 2600, three: 2600, done: 2500 } as const;
+  const beats = Object.keys(holds) as Array<keyof typeof holds>;
+  try {
+    for (const virtue of [true, false]) {
+      for (const beat of beats) {
+        resetAudioEngine();
+        FakeAudioContext.latest = null;
+        const seen: Array<[number, number, number]> = [];
+        const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
+        try {
+          audioEngine.playDeedCue(virtue, beat);
+          const ctx = FakeAudioContext.latest as FakeAudioContext | null;
+          assert.ok(ctx, `${virtue ? 'virtue' : 'vice'}/${beat}: a context is created lazily`);
+          assert.ok(
+            ctx!.oscillators.length + ctx!.bufferSources.length > 0,
+            `${virtue ? 'virtue' : 'vice'}/${beat}: the brand schedules at least one source`,
+          );
+          assert.deepEqual(
+            seen,
+            [[0.4, holds[beat], 600]],
+            `${virtue ? 'virtue' : 'vice'}/${beat}: ducks once for the gap to the next beat`,
+          );
+        } finally {
+          off();
+        }
+      }
+    }
+  } finally {
+    delete scope.window;
+    resetAudioEngine();
+  }
+});
+
+test('the Mädchen Yard has its own identity cue on the world bus', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: FakeAudioContext };
+  try {
+    resetAudioEngine();
+    FakeAudioContext.latest = null;
+    audioEngine.playWorldCue('madchen_yard');
+    const ctx = FakeAudioContext.latest as FakeAudioContext | null;
+    assert.ok(ctx, 'the yard cue lazily creates a context');
+    assert.ok(
+      ctx!.oscillators.length >= 4,
+      'the yard cue layers the three-note triad and the low drum',
+    );
+  } finally {
+    delete scope.window;
+    resetAudioEngine();
+  }
+});
+
+test('muted rite cues schedule nothing and never duck; no AudioContext never throws', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  scope.window = { AudioContext: FakeAudioContext };
+  try {
+    resetAudioEngine();
+    FakeAudioContext.latest = null;
+    const seen: Array<[number, number, number]> = [];
+    const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
+    audioEngine.playDomusCue('office', 'one');
+    const ctx = FakeAudioContext.latest as FakeAudioContext | null;
+    assert.ok(ctx);
+    const sourcesBefore = ctx!.oscillators.length + ctx!.bufferSources.length;
+    const ducksBefore = seen.length;
+    assert.equal(ducksBefore, 1, 'the unmuted opening beat asked for one duck');
+    audioEngine.setMuted(true);
+    audioEngine.playDomusCue('office', 'two');
+    audioEngine.playEugenicsBeat('charge');
+    audioEngine.playDeedCue(false, 'two');
+    assert.equal(
+      ctx!.oscillators.length + ctx!.bufferSources.length,
+      sourcesBefore,
+      'a muted rite schedules no sources',
+    );
+    assert.equal(seen.length, ducksBefore, 'a muted rite asks for no duck');
+    off();
+  } finally {
+    audioEngine.setMuted(false);
+    delete scope.window;
+    resetAudioEngine();
+  }
+  assert.doesNotThrow(() => audioEngine.playDomusCue('discipline', 'done'));
+  assert.doesNotThrow(() => audioEngine.playEugenicsBeat('born'));
+  assert.doesNotThrow(() => audioEngine.playDeedCue(true, 'one'));
 });

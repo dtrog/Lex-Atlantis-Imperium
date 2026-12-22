@@ -40,6 +40,19 @@ export function isGraduatedMadchen(heir: DynastyHeir | undefined): boolean {
   return Boolean(heir?.madchen?.enrolled && heir.madchen.graduated);
 }
 
+/**
+ * The nameplate under an heir's name in the 3D city. Enrolled girls lose the
+ * generic "Heir ·" tag and read as the order they belong to; graduates carry
+ * the Elite mark.
+ */
+export function heirOverlayLabel(
+  heir: Pick<DynastyHeir, 'doctrineFocus' | 'madchen'>,
+): string {
+  if (!heir.madchen?.enrolled) return `Heir · ${heir.doctrineFocus}`;
+  const rank = heir.madchen.graduated ? 'Mädchen · Elite' : 'Mädchen';
+  return `${rank} · ${heir.doctrineFocus}`;
+}
+
 /** Flat attack/HP bonus for a graduated Mädchen, else 0. */
 export function madchenGraduateCombatBonus(heir: DynastyHeir | undefined): number {
   return isGraduatedMadchen(heir) ? MADCHEN_GRADUATE_COMBAT_BONUS : 0;

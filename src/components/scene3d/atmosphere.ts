@@ -56,6 +56,23 @@ export function configureCinematicRenderer(
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
 
+/**
+ * Return the shared stage renderer only if it is still usable. A lost WebGL
+ * context must be released before a replacement is created: dropping the JS
+ * reference alone leaves the dead context and its GPU objects alive for the
+ * rest of the page, which is how back-to-back rite chambers used to wedge the
+ * GPU process. Returns `null` when the caller must create a fresh renderer.
+ */
+export function retireLostCinematicRenderer(
+  renderer: THREE.WebGLRenderer | null
+): THREE.WebGLRenderer | null {
+  if (!renderer) return null;
+  if (!renderer.getContext().isContextLost()) return renderer;
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return null;
+}
+
 /** Make a directional/spot light cast soft shadows with sane bounds. */
 export function shadowizeLight(
   light: THREE.DirectionalLight | THREE.SpotLight,

@@ -2,7 +2,33 @@
 
 export type AudioMuteListener = (muted: boolean) => void;
 export type MusicDuckListener = (level: number, holdMs: number, releaseMs: number) => void;
-export type WorldCueKind = 'ground_click' | 'footstep' | 'landmark' | 'zone' | 'examinator';
+export type WorldCueKind = 'ground_click' | 'footstep' | 'landmark' | 'zone' | 'examinator' | 'madchen_yard';
+export type DomusCueKind = 'office' | 'dose' | 'adultery' | 'discipline';
+export type DomusCueBeat = 'one' | 'two' | 'three' | 'done';
+export type EugenicsBeat = 'charge' | 'fallen' | 'born';
+export type DeedCueBeat = 'one' | 'two' | 'three' | 'done';
+
+/**
+ * Wave-14 rite sound spine. Each beat re-arms a short score duck so the long
+ * 6.6 s / 7.6 s rites stay under the music without needing a >6 s hold (the
+ * duck clamp is 6 s). A missed beat only shortens the dip; the score restores
+ * itself. The four roots give each Domus rite a distinct bronze voice.
+ */
+const DOMUS_CUE_ROOT: Record<DomusCueKind, number> = {
+  office: 196,
+  dose: 174.61,
+  adultery: 155.56,
+  discipline: 130.81,
+};
+const DOMUS_CUE_DUCK: Record<DomusCueBeat, number> = { one: 2500, two: 2500, three: 2000, done: 700 };
+const EUGENICS_CUE_DUCK: Record<EugenicsBeat, number> = { charge: 2700, fallen: 2700, born: 2600 };
+/**
+ * Wave-21 Censor's Ledger sound spine. A virtue brand strikes in a bright
+ * major; a vice brand leans on a low minor/tritone root. Each beat re-arms
+ * the score duck for the gap to the next beat, and the chamber lifts it early
+ * via musicEngine.releaseDuck() when the Ledger is deliberately closed.
+ */
+const DEED_CUE_DUCK: Record<DeedCueBeat, number> = { one: 2600, two: 2600, three: 2600, done: 2500 };
 
 class GothicAudioEngine {
   private ctx: AudioContext | null = null;
@@ -253,6 +279,15 @@ class GothicAudioEngine {
       this.playTone(554.37, 0.5, 'sine', 0.032);
       return;
     }
+    if (kind === 'madchen_yard') {
+      // A bright, disciplined triad with a low marching drum underneath.
+      [392, 587.33, 880].forEach((f, i) => {
+        this.playTone(f, 0.55, 'triangle', 0.026, f, i * 0.05);
+      });
+      this.playTone(196, 0.55, 'sawtooth', 0.03, 98);
+      this.playNoise(0.34, 0.02, 1600, 1.2);
+      return;
+    }
     switch (opts.zone) {
       case 'civic_quarter':
         [277.18, 329.63, 415.3].forEach((f, i) => {
@@ -282,6 +317,101 @@ class GothicAudioEngine {
         this.playNoise(0.6, 0.02, 520, 0.9);
         break;
     }
+  }
+
+  /**
+   * One procedural beat of a Domus rite (office / dose / adultery / discipline).
+   * Fired once per phase by DomusCeremony3D; the score dips for the gap to the
+   * next beat, so the bed returns on its own after the chamber closes.
+   */
+  public playDomusCue(kind: DomusCueKind, beat: DomusCueBeat): void {
+    const ctx = this.getContext();
+    if (!ctx || this.muted) return;
+    this.duckMusic(0.45, DOMUS_CUE_DUCK[beat], 600);
+    const root = DOMUS_CUE_ROOT[kind];
+    if (beat === 'one') {
+      this.playNoise(0.16, 0.018, 720, 0.9);
+      this.playTone(root / 2, 0.52, 'triangle', 0.055, root / 2);
+      this.playTone(root, 0.36, 'sine', 0.025, root * 1.005, 0.05);
+      return;
+    }
+    if (beat === 'two') {
+      this.playTone(root, 0.24, 'triangle', 0.05, root * 0.78);
+      this.playTone(root * 1.5, 0.2, 'sine', 0.026, root * 1.5, 0.05);
+      this.playNoise(0.08, 0.012, 1100, 1.2, 0.02);
+      return;
+    }
+    if (beat === 'three') {
+      this.playFilteredTone(root * 0.9, root * 0.62, 0.38, 'sawtooth', 0.05, 600, 0);
+      this.playTone(root * 0.5, 0.6, 'sine', 0.042, root * 0.5, 0.02);
+      return;
+    }
+    this.playTone(root * 1.5, 0.2, 'triangle', 0.038, root * 2);
+    this.playTone(root * 2, 0.26, 'sine', 0.022, root * 2.005, 0.04);
+    this.playNoise(0.07, 0.012, 1800, 1.4);
+  }
+
+  /**
+   * One procedural beat of the Eugenecist's operating theatre. `prep` is
+   * silent; charge rises, fallen drops, and born resolves bright. Each beat
+   * re-arms the duck for the gap to the next stage.
+   */
+  public playEugenicsBeat(beat: EugenicsBeat): void {
+    const ctx = this.getContext();
+    if (!ctx || this.muted) return;
+    this.duckMusic(0.4, EUGENICS_CUE_DUCK[beat], 600);
+    if (beat === 'charge') {
+      this.playFilteredTone(110, 330, 0.5, 'sawtooth', 0.05, 520, 0);
+      this.playNoise(0.5, 0.028, 900, 1.2);
+      this.playTone(440, 0.45, 'triangle', 0.03, 880, 0.05);
+      return;
+    }
+    if (beat === 'fallen') {
+      this.playTone(220, 0.72, 'sawtooth', 0.065, 55);
+      this.playTone(110, 0.95, 'sine', 0.045, 55, 0.03);
+      this.playNoise(0.8, 0.024, 300, 0.8);
+      return;
+    }
+    [329.63, 440, 554.37].forEach((freq, index) => {
+      this.playTone(freq, 0.7, 'triangle', 0.04, freq * 1.5, index * 0.06);
+    });
+    this.playNoise(0.35, 0.018, 1500, 1.3, 0.1);
+  }
+
+  /**
+   * One procedural beat of the Censor's Ledger chamber. The brand is set on
+   * `one`, twists on `two`, is pressed home on `three`, and resolves on `done`.
+   * Virtue uses a bright major voice; vice drops to a low minor/tritone root.
+   */
+  public playDeedCue(virtue: boolean, beat: DeedCueBeat): void {
+    const ctx = this.getContext();
+    if (!ctx || this.muted) return;
+    this.duckMusic(0.4, DEED_CUE_DUCK[beat], 600);
+    const root = virtue ? 261.63 : 146.83;
+    const third = virtue ? 1.25 : 1.2;
+    const edge = virtue ? 1.5 : 1.4142;
+    if (beat === 'one') {
+      this.playNoise(0.2, 0.02, 620, 1.0);
+      this.playFilteredTone(root, root * 0.72, 0.55, 'sawtooth', 0.045, 520, 0);
+      this.playTone(root * 0.5, 0.6, 'sine', 0.04, root * 0.5);
+      return;
+    }
+    if (beat === 'two') {
+      this.playTone(root, 0.26, 'triangle', 0.045, root * 0.82);
+      this.playTone(root * third, 0.22, 'sine', 0.026, root * third, 0.05);
+      this.playNoise(0.09, 0.012, 920, 1.1, 0.02);
+      return;
+    }
+    if (beat === 'three') {
+      this.playFilteredTone(root * 0.9, root * 0.55, 0.5, 'sawtooth', 0.05, 550, 0);
+      this.playTone(root * 0.5, 0.8, 'sine', 0.042, root * 0.5, 0.02);
+      this.playTone(root * edge, 0.3, 'triangle', 0.026, root * edge, 0.04);
+      return;
+    }
+    this.playTone(root * 1.5, 0.26, 'triangle', 0.04, root * 2);
+    this.playTone(root * 2, 0.32, 'sine', 0.026, root * 2.005, 0.04);
+    this.playTone(root * 0.5, 0.5, 'sine', 0.04, root * 0.5);
+    this.playNoise(0.08, 0.012, 1650, 1.2);
   }
 
   public playClick() {

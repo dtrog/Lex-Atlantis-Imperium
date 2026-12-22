@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import {
+  NO_HOSTILE_WAR_LINE,
+  REGULATORY_LEGATION_LINE,
+  cityWarFooting,
+  houseShortName,
+  rivalLegationLine,
+} from './cityChronicle';
+import { createInitialCampaign } from './strategyEngine';
+import type { CampaignState, NationStance } from './types';
+
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const],
+};
+
+const fresh = (): CampaignState => createInitialCampaign(PROFILE);
+
+const withStances = (
+  campaign: CampaignState,
+  stances: Record<string, NationStance>
+): CampaignState => ({
+  ...campaign,
+  nations: campaign.nations.map((nation) =>
+    stances[nation.id] ? { ...nation, stance: stances[nation.id]! } : nation
+  ),
+});
+
+const readSource = (relative: string) =>
+  readFile(new URL(relative, import.meta.url), 'utf8');
+
+test('cityWarFooting reads the same Hostile War stance as the War Table', () => {
+  const campaign = fresh();
+  const hostile = campaign.nations.filter((nation) => nation.stance === 'hostile');
+  assert.ok(hostile.length >= 3, 'a fresh campaign starts with three hostile powers');
+  const footing = cityWarFooting(campaign);
+  assert.deepEqual(
+    footing.names,
+    hostile.map((nation) => nation.name)
+  );
+  assert.equal(footing.count, hostile.length);
+  assert.ok(footing.names.includes('Europan Regulatory Directorate'));
+  assert.equal(
+    footing.line,
+    `${hostile.length} powers stand in Hostile War: ${hostile.map((nation) => nation.name).join(', ')}.`
+  );
+});
+
+test('cityWarFooting covers zero, one and three hostile powers in campaign order without mutating', () => {
+  const base = fresh();
+  const zero = withStances(base, {
+    europa: 'neutral',
+    eurasia: 'allied',
+    china: 'subjugated',
+  });
+  const before = JSON.stringify(zero);
+  const quiet = cityWarFooting(zero);
+  assert.equal(quiet.count, 0);
+  assert.deepEqual(quiet.names, []);
+  assert.equal(quiet.line, NO_HOSTILE_WAR_LINE);
+  assert.equal(JSON.stringify(zero), before, 'cityWarFooting must not mutate the campaign');
+
+  const one = withStances(base, {
+    europa: 'subjugated',
+    eurasia: 'allied',
+    china: 'hostile',
+  });
+  const single = cityWarFooting(one);
+  assert.equal(single.count, 1);
+  assert.deepEqual(single.names, ['Celestial Mandate Directorate']);
+  assert.equal(single.line, '1 power stands in Hostile War: Celestial Mandate Directorate.');
+
+  const three = cityWarFooting(base);
+  const ordered = base.nations
+    .filter((nation) => nation.stance === 'hostile')
+    .map((nation) => nation.name);
+  assert.deepEqual(three.names, ordered);
+  assert.equal(new Set(three.names).size, three.names.length);
+  assert.ok(three.names.every((name) => three.line.includes(name)));
+});
+
+test('ranks other stances below Hostile War and keeps the alliance/subjugation states separate', () => {
+  const base = fresh();
+  for (const stance of ['allied', 'neutral', 'subjugated'] as NationStance[]) {
+    const campaign = withStances(base, {
+      europa: stance,
+      eurasia: 'neutral',
+      china: 'allied',
+    });
+    assert.equal(cityWarFooting(campaign).count, 0, `${stance} must not count as Hostile War`);
+  }
+});
+
+test('rivalLegationLine names a hostile base power and keeps the regulatory sentence otherwise', () => {
+  const campaign = fresh();
+  const rival = campaign.rivalFactions.find((entry) => entry.id === 'geneva_coalition');
+  assert.ok(rival, 'geneva_coalition rival exists on the initial campaign');
+  assert.equal(rival.baseNationId, 'europa');
+  const nation = campaign.nations.find((entry) => entry.id === 'europa')!;
+  assert.equal(nation.stance, 'hostile');
+
+  const warLine = rivalLegationLine(rival, campaign);
+  assert.match(warLine, /Hostile War/);
+  assert.ok(warLine.includes(nation.name));
+  assert.ok(warLine.includes(`Regulatory Grip ${nation.regulatoryGrip}%`));
+  assert.match(warLine, /War Table/);
+  assert.notEqual(warLine, REGULATORY_LEGATION_LINE);
+
+  const subjugated = withStances(campaign, { europa: 'subjugated' });
+  assert.equal(rivalLegationLine(rival, subjugated), REGULATORY_LEGATION_LINE);
+  const allied = withStances(campaign, { europa: 'allied' });
+  assert.equal(rivalLegationLine(rival, allied), REGULATORY_LEGATION_LINE);
+
+  const otherRival = campaign.rivalFactions.find((entry) => entry.id === 'atlantic_hawks')!;
+  assert.equal(
+    rivalLegationLine(otherRival, campaign),
+    REGULATORY_LEGATION_LINE,
+    'a rival whose base nation is not hostile keeps the regulatory line'
+  );
+});
+
+test('houseShortName strips one prefix and never leaves the house nameless', () => {
+  assert.equal(houseShortName('Domus Corvus'), 'Corvus');
+  assert.equal(houseShortName('House Julia'), 'Julia');
+  assert.equal(houseShortName('domus severa'), 'severa');
+  assert.equal(houseShortName('Domus Domus Corvus'), 'Domus Corvus');
+  assert.equal(houseShortName(''), 'Atlantis');
+  assert.equal(houseShortName('   '), 'Atlantis');
+  assert.equal(houseShortName('Domus '), 'Atlantis');
+  assert.equal(houseShortName('Corvus'), 'Corvus');
+});
+
+test('source guard: the city admits the war and the house is said once', async () => {
+  const world = await readSource('../../src/components/ImperiumWorld3DView.tsx');
+  const guide = await readSource('../../src/game/progressionGuide.ts');
+  for (const [name, source] of [
+    ['world view', world],
+    ['progression guide', guide],
+  ] as const) {
+    assert.ok(!source.includes('no war abroad'), `${name} must not deny the war again`);
+    assert.ok(!source.includes('no world map'), `${name} must not deny the wider world again`);
+  }
+  assert.ok(world.includes('cityWarFooting(campaign)'));
+  assert.ok(world.includes('Hostile War: ${warFooting.count}'));
+  assert.ok(world.includes('${warFooting.line}'));
+  assert.ok(world.includes('rivalLegationLine(rival, campaign)'));
+  assert.ok(
+    world.indexOf('rival.scandal.discovered') <
+      world.indexOf('rivalLegationLine(rival, campaign)'),
+    'a discovered scandal must still win over the live legation line'
+  );
+  assert.ok(world.includes('houseShortName(campaign.dynasty.houseName)'));
+  assert.ok(world.includes('houseShortName(camp.dynasty.houseName)'));
+  for (const bad of [
+    'House ${campaign.dynasty.houseName}',
+    'Domus ${campaign.dynasty.houseName}',
+    'Domus ${camp.dynasty.houseName}',
+  ]) {
+    assert.ok(!world.includes(bad), `house name must not be doubled: ${bad}`);
+  }
+  assert.match(guide, /War Table once you hold a magistrate's chair/);
+});

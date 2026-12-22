@@ -272,6 +272,7 @@ export const BeastBreeding3D: React.FC<BeastBreeding3DProps> = ({
       vfx.dispose();
       disposeSceneResources(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
     };
   }, [mode, parentAColors, parentBColors, progenyColors]);

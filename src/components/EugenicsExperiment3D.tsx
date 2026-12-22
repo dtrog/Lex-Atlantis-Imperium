@@ -5,17 +5,19 @@ import {
   ActorAnimController,
   CombatVfxManager,
   addDustMotes,
+  addInkOutline,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   configureCinematicRenderer,
   createActorAnimController,
+  detectSoftwareWebGL,
   enableFloorShadows,
   enableRigShadows,
   shadowizeLight,
 } from './scene3d';
-import { CinematicOverlay } from './CinematicOverlay';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
 import type { BeastColors } from './BeastBreeding3D';
+import { audioEngine, type EugenicsBeat } from '../game/audio';
 
 export type EugenicsPhase = 'prep' | 'charge' | 'fallen' | 'born';
 export type EugenicsMode = 'sentient' | 'beast';
@@ -37,8 +39,9 @@ export interface EugenicsCinematicScene {
   progenyColors: BeastColors;
   progenyStrainName?: string;
   cost: number;
-  ethicsDelta: number;
-  tyrannyDelta: number;
+  /** Sentient splice only — beast × beast spends no sentient and carries no ethics/tyranny entry. */
+  ethicsDelta?: number;
+  tyrannyDelta?: number;
 }
 
 export interface EugenicsExperiment3DProps extends EugenicsCinematicScene {
@@ -95,13 +98,25 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     progenyColors,
     progenyStrainName,
     cost,
-    ethicsDelta,
-    tyrannyDelta,
+    ethicsDelta = 0,
+    tyrannyDelta = 0,
     onClose,
   } = props;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<EugenicsPhase>('prep');
+  const cuedRef = useRef<EugenicsPhase>('prep');
+
+  // Stage-driven score spine: one cue per beat, never per frame. `prep` is silent.
+  useEffect(() => {
+    if (phase === 'prep') {
+      cuedRef.current = 'prep';
+      return;
+    }
+    if (cuedRef.current === phase) return;
+    cuedRef.current = phase;
+    audioEngine.playEugenicsBeat(phase as EugenicsBeat);
+  }, [phase]);
 
   const subjectDisplay = mode === 'sentient' ? subjectName ?? 'the condemned' : damName ?? 'the second beast';
   const fallenRole = subjectRole ?? 'a life spent on the slab';
@@ -114,14 +129,17 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     scene.background = new THREE.Color(0x050409);
     scene.fog = new THREE.Fog(0x050409, 14, 34);
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 4.9, 12.6);
-    const camLook = new THREE.Vector3(0, 1.7, 0.5);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0, 4.0, 10.2);
+    const camLook = new THREE.Vector3(0, 1.55, 0.7);
     camera.lookAt(camLook);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    configureCinematicRenderer(renderer, { exposure: 1.12 });
+    configureCinematicRenderer(renderer, { exposure: 1.28 });
     container.appendChild(renderer.domElement);
+    const isSoftwareGl = detectSoftwareWebGL();
+    let disposed = false;
+    let inkLines = 0;
 
     // ---------------------------------------------------------------- helpers
     const addBox = (
@@ -161,12 +179,12 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     };
 
     // ---------------------------------------------------------------- lights
-    scene.add(new THREE.HemisphereLight(0x9c8eff, 0x120c0a, 0.55));
-    const key = new THREE.DirectionalLight(0xffe2c0, 1.6);
-    key.position.set(5, 11, 8);
+    scene.add(new THREE.HemisphereLight(0xb2a0ff, 0x1c140f, 0.85));
+    const key = new THREE.DirectionalLight(0xffd9b0, 2.3);
+    key.position.set(-6, 8, 8);
     shadowizeLight(key, { size: 1024 });
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x8a7bff, 1.2);
+    const rim = new THREE.DirectionalLight(0x8a7bff, 1.45);
     rim.position.set(-7, 6, -8);
     scene.add(rim);
 
@@ -196,21 +214,58 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     });
 
     // ---------------------------------------------------------------- materials
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x100d17, roughness: 0.92, metalness: 0.05 });
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2a2534, roughness: 0.72, metalness: 0.22 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xb98a45, roughness: 0.32, metalness: 0.85 });
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0x8a4b2c, roughness: 0.38, metalness: 0.8 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a8c80, roughness: 0.92, metalness: 0.05 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x5c4d6c, roughness: 0.72, metalness: 0.22 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9aa5c, roughness: 0.32, metalness: 0.85 });
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xa85e38, roughness: 0.38, metalness: 0.8 });
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x24222c, roughness: 0.55, metalness: 0.7 });
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xc9c0ae, roughness: 0.42, metalness: 0.08 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe2d8c4, roughness: 0.42, metalness: 0.08 });
     const darkMarbleMat = new THREE.MeshStandardMaterial({ color: 0x1c1823, roughness: 0.55, metalness: 0.25 });
-    const clothMat = new THREE.MeshStandardMaterial({ color: 0xd8d0be, roughness: 0.95, metalness: 0.0 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xe8decb, roughness: 0.95, metalness: 0.0 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2f221c, roughness: 0.8, metalness: 0.15 });
-    const oxbloodMat = new THREE.MeshStandardMaterial({ color: 0x6e1820, roughness: 0.85, metalness: 0.05 });
+    const oxbloodMat = new THREE.MeshStandardMaterial({ color: 0x8a2630, roughness: 0.85, metalness: 0.05 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.82, metalness: 0.22 });
+
+    // Wave 14 — basalt over the wall, gilded bronze on the coil/portal hardware.
+    const stageTextures: THREE.Texture[] = [];
+    const loadStageTexture = (
+      url: string,
+      material: THREE.MeshStandardMaterial,
+      repeatX: number,
+      repeatY: number,
+      albedo: number,
+    ) => {
+      const texture = new THREE.TextureLoader().load(
+        url,
+        (loaded) => {
+          loaded.colorSpace = THREE.SRGBColorSpace;
+          loaded.wrapS = THREE.RepeatWrapping;
+          loaded.wrapT = THREE.RepeatWrapping;
+          loaded.repeat.set(repeatX, repeatY);
+          loaded.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          loaded.needsUpdate = true;
+          if (disposed) {
+            loaded.dispose();
+            return;
+          }
+          material.map = loaded;
+          material.color.setHex(albedo);
+          material.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Fallback flat colour stays.
+        },
+      );
+      stageTextures.push(texture);
+    };
+    loadStageTexture('/textures/basalt_ashlar.jpg', stoneMat, 8, 4, 0xd8cec2);
+    loadStageTexture('/textures/gilded_bronze.jpg', brassMat, 2, 2, 0xfff1d6);
 
     // ---------------------------------------------------------------- floor + sigil
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(15, 64),
-      new THREE.MeshStandardMaterial({ color: 0x0c0a11, roughness: 0.82, metalness: 0.3 }),
+      floorMat,
     );
     floor.rotation.x = -Math.PI / 2;
     enableFloorShadows(floor);
@@ -572,7 +627,7 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       enableRigShadows(parentB.root);
     }
 
-    const progenyRig = buildArticulatedBeast({ ...progenyColors, scale: 0.78 });
+    const progenyRig = buildArticulatedBeast({ ...progenyColors, scale: 1.25 });
     progenyRig.root.position.set(0, 1.08, 0.7);
     progenyRig.root.rotation.y = 0.24;
     progenyRig.root.scale.setScalar(0.001);
@@ -622,6 +677,11 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       addBox(0.05, 0.012, 0.36, oxbloodMat, 0, 0.9, 0.02, ledger);
     }
 
+    // Ink Stage Kit — draw every static mesh first; the Magister GLB joins the
+    // contour pass when it resolves, or the fallback rig does if it cannot.
+    inkLines = addInkOutline(scene, { isSoftwareGl });
+    container.dataset.inkStageLines = String(inkLines);
+
     // Load the Eugenecist office model; a hooded fallback keeps the room readable if it fails.
     const addFallbackOperator = () => {
       if (disposed) return;
@@ -637,11 +697,14 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       fallbackRig.root.rotation.y = 1.2;
       fallbackRig.root.scale.setScalar(1.02);
       scene.add(fallbackRig.root);
+      if (!isSoftwareGl) {
+        inkLines += addInkOutline(fallbackRig.root, { isSoftwareGl });
+        container.dataset.inkStageLines = String(inkLines);
+      }
       enableRigShadows(fallbackRig.root);
       controllers.push(createActorAnimController(fallbackRig, { phaseOffset: 0.2 }));
       container.setAttribute('data-eugenicist-loaded', 'fallback');
     };
-    let disposed = false;
     const gltfLoader = new GLTFLoader();
     gltfLoader.load(
       '/models/eugenicist_magister_generis.glb',
@@ -664,6 +727,10 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
           }
         });
         scene.add(magister);
+        if (!isSoftwareGl) {
+          inkLines += addInkOutline(magister, { isSoftwareGl });
+          container.dataset.inkStageLines = String(inkLines);
+        }
         container.setAttribute('data-eugenicist-loaded', '1');
       },
       undefined,
@@ -722,8 +789,8 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     };
 
     // ---------------------------------------------------------------- animation
-    const targetPos = new THREE.Vector3(0, 4.9, 12.6);
-    const targetLook = new THREE.Vector3(0, 1.7, 0.5);
+    const targetPos = new THREE.Vector3(0, 4.0, 10.2);
+    const targetLook = new THREE.Vector3(0, 1.55, 0.7);
     const tgtPos = new THREE.Vector3();
     const tgtLook = new THREE.Vector3();
 
@@ -779,17 +846,17 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
 
       // Camera choreography: press in for the transfusion, drift to the shroud, pull back for the progeny.
       if (stage === 'charge') {
-        tgtPos.set(0, 4.15, 10.9);
-        tgtLook.set(0, 1.85, 0.7);
+        tgtPos.set(0, 3.6, 9.5);
+        tgtLook.set(0, 1.75, 0.7);
       } else if (stage === 'fallen') {
-        tgtPos.set(-1.15, 3.55, 9.9);
+        tgtPos.set(-0.95, 3.3, 8.8);
         tgtLook.set(0, 1.45, 0.7);
       } else if (stage === 'born') {
-        tgtPos.set(0, 4.3, 11.4);
-        tgtLook.set(0, 1.85, 0.55);
+        tgtPos.set(0, 3.6, 8.4);
+        tgtLook.set(0, 1.9, 0.6);
       } else {
-        tgtPos.set(0, 4.9, 12.6);
-        tgtLook.set(0, 1.7, 0.5);
+        tgtPos.set(0, 4.0, 10.2);
+        tgtLook.set(0, 1.55, 0.7);
       }
       targetPos.lerp(tgtPos, Math.min(1, dt * 2.2));
       targetLook.lerp(tgtLook, Math.min(1, dt * 2.2));
@@ -855,7 +922,7 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       // Animate the room's hardware.
       flash = Math.max(0, flash - dt * 2.5);
       flashLight.intensity = flash * 14;
-      renderer.toneMappingExposure = 1.12 + flash * 0.65;
+      renderer.toneMappingExposure = 1.28 + flash * 0.65;
       lampLight.intensity = 3.0 + Math.sin(elapsed * 2.3) * 0.35;
       sigilLight.intensity = 1.8 + Math.sin(elapsed * 3.8) * 0.5 + (stage === 'charge' ? 1.8 : 0);
       portalMat.emissiveIntensity = 1.0 + Math.sin(elapsed * 3.1) * 0.3 + (stage === 'charge' ? 1.4 : stage === 'born' ? 1.6 : 0);
@@ -901,10 +968,13 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       parentB?.dispose();
       progenyRig.dispose();
       fallbackRig?.dispose();
+      for (const texture of stageTextures) texture.dispose();
       disposeSceneResources(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
       container.removeAttribute('data-eugenicist-loaded');
+      container.removeAttribute('data-ink-stage-lines');
     };
     // The scene is rebuilt only when the cast or the mode changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -991,7 +1061,6 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
 
       <div className="relative min-h-0 flex-1">
         <div ref={containerRef} data-testid="eugenics-canvas-wrap" className="absolute inset-0" />
-        <CinematicOverlay intensity={0.72} />
 
         {/* Dossier: who is on the slab / who is in the ring */}
         <div className="pointer-events-none absolute left-4 top-4 w-[245px] rounded-lg border border-[#3B322B] bg-[#09080C]/88 px-4 py-3 shadow-xl sm:left-6 sm:top-6">
@@ -1057,15 +1126,18 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
             className="absolute bottom-24 left-4 w-[255px] rounded-lg border-2 border-[#8C3B3B] bg-[#0D0709]/94 px-5 py-4 shadow-[0_0_45px_rgba(140,59,59,0.35)] sm:left-6"
             style={{ animation: 'eugenicsRise 0.55s ease-out both' }}
           >
-            <div className="font-mono-num text-[10px] uppercase tracking-[0.32em] text-[#F08E8E]">THE FALLEN</div>
+            <div data-testid="eugenics-fallen-kicker" className="font-mono-num text-[10px] uppercase tracking-[0.32em] text-[#F08E8E]">
+              {phase === 'born' ? 'IN MEMORIAM' : 'THE FALLEN'}
+            </div>
             <div data-testid="eugenics-fallen-name" className="mt-1 font-display text-2xl font-bold leading-tight text-[#F5DBA0]">
               {subjectDisplay}
             </div>
             <div className="mt-0.5 font-mono-num text-[10px] uppercase tracking-[0.14em] text-[#C4A6A6]">
               {fallenRole}
             </div>
-            <p className="mt-2 border-t border-[#3A2024] pt-2 text-[12px] leading-relaxed text-[#D3B7B7]">
-              Consumed on the slab. The beast&apos;s seed takes what remains.
+            <p data-testid="eugenics-fallen-line" className="mt-2 border-t border-[#3A2024] pt-2 text-[12px] leading-relaxed text-[#D3B7B7]">
+              Consumed on the slab. The beast&apos;s seed{' '}
+              {phase === 'born' ? 'took what remained.' : 'takes what remains.'}
             </p>
           </div>
         )}

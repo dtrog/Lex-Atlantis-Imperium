@@ -17,9 +17,29 @@ export interface DomusPetOutcome {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+type PetDose = { substance: SubstanceId; cycle: number };
+
+function isDoseSubstance(value: unknown): value is SubstanceId {
+  return value === 'soma' || value === 'nectar' || value === 'dust';
+}
+
+/** `dosed` is a persisted record: never trust an array shape a hand-edited save may have broken. */
+function sanitizeDoses(value: unknown): PetDose[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((dose): dose is PetDose => {
+    if (!dose || typeof dose !== 'object') return false;
+    const entry = dose as { substance?: unknown; cycle?: unknown };
+    return (
+      isDoseSubstance(entry.substance) &&
+      typeof entry.cycle === 'number' &&
+      Number.isFinite(entry.cycle)
+    );
+  });
+}
+
 /** Tamed beasts sitting by the hearth — wild beasts still in the pens do not count. */
 export function domusPets(campaign: CampaignState): BeastCompanion[] {
-  return (campaign.pets ?? []).filter((pet) => pet.tamed);
+  return (campaign.pets ?? []).filter((pet) => pet.tamed === true);
 }
 
 export function domusPet(campaign: CampaignState, petId: string): BeastCompanion | undefined {
@@ -65,7 +85,7 @@ export function dosePet(campaign: CampaignState, petId: string, id: SubstanceId)
   const effect = DOSE_EFFECTS[id];
   if (!effect) return { state: campaign, ok: false, message: 'Unknown substance.' };
   const label = substanceLabel(id);
-  const dosed = [...(pet.dosed ?? []), { substance: id, cycle: campaign.cycle }].slice(-8);
+  const dosed = [...sanitizeDoses(pet.dosed), { substance: id, cycle: campaign.cycle }].slice(-8);
 
   const next: CampaignState = {
     ...campaign,
@@ -91,6 +111,6 @@ export function dosePet(campaign: CampaignState, petId: string, id: SubstanceId)
 
 /** The last thing a pet was dosed with this age, for the Domus ledger line. */
 export function lastPetDose(pet: BeastCompanion): string | null {
-  const last = pet.dosed?.[pet.dosed.length - 1];
+  const last = sanitizeDoses(pet.dosed).at(-1);
   return last ? `${substanceLabel(last.substance)} · cycle ${last.cycle}` : null;
 }

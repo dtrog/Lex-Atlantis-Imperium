@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   advanceGlobalCycle,
   applyCombatOutcome,
@@ -37,6 +39,8 @@ import { initialSpouseState } from './spouseDynamics';
 import type { CampaignState, DoctrinalOfficeId } from './types';
 import { ensureLivingWorld } from './livingWorld/model';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
+import { techLicenseOptions } from './civicInstruments';
+import { exchangeTech } from './diplomacyEngine';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -952,4 +956,39 @@ test('own-fighter spectacle defeats are lethal and stain dominance, ethics and t
   const afterWin = applyCombatOutcome(campaign, wonOutcome);
   assert.equal(afterWin.dinarii, campaign.dinarii + 90);
   assert.match(afterWin.markusBriefing, /triumphed on the sand/i);
+});
+
+test('the War Table licence select mirrors techLicenseOptions (no dead-end tiers)', () => {
+  const view = readFileSync(join(process.cwd(), 'src/components/WarTableView.tsx'), 'utf8');
+  assert.match(view, /import \{ techLicenseOptions \} from '\.\.\/game\/civicInstruments';/);
+  assert.match(view, /const licensableTechOptions = techLicenseOptions\(campaign\)\.filter\(/);
+  assert.ok(!view.includes('TECHNOLOGIES'), 'the old every-unresearched-tech list is gone');
+
+  const base = createInitialCampaign(defaultProfile);
+  const campaign: CampaignState = {
+    ...base,
+    dinarii: 5000,
+    energyStockpile: 200,
+    vetting: { ...base.vetting, completed: true, duelWon: true },
+    researchedTechs: ['aether_condenser'],
+  };
+  const ally = campaign.nations.find((nation) => nation.stance === 'allied')!;
+  // Same de-duplication the War Table select applies before rendering <option>s.
+  const selectable = techLicenseOptions(campaign)
+    .filter((option) => option.allyId === ally.id)
+    .filter(
+      (option, index, rows) => rows.findIndex((row) => row.techId === option.techId) === index
+    );
+  assert.deepEqual(selectable.map((option) => option.techId), ['promethium_bloom']);
+  for (const option of selectable) {
+    const licensed = exchangeTech(campaign, option.allyId, option.techId);
+    assert.equal(licensed.ok, true, `${option.techId} must be acceptable at the displayed price`);
+    assert.equal(licensed.state.dinarii, campaign.dinarii - option.price);
+  }
+  assert.deepEqual(techLicenseOptions({ ...campaign, researchedTechs: [] }), []);
+  assert.equal(
+    exchangeTech({ ...campaign, researchedTechs: [] }, ally.id, 'aether_condenser').ok,
+    false,
+    'an unowned tier-1 root is not a selectable licence'
+  );
 });

@@ -125,6 +125,9 @@ export interface ArticulatedRigParts {
   /** Named 'weapon_tip'; sits at the striking tip of the weapon for VFX/anim sampling. */
   weaponTip?: THREE.Object3D;
   halo?: THREE.Object3D;
+  /** Mädchen vanguard details (only when the heir is enrolled). */
+  madchenSash?: THREE.Group;
+  madchenBraid?: THREE.Group;
   tail?: THREE.Group;
   /** Ordered [FrontLeft, FrontRight, BackLeft, BackRight] */
   beastLegs?: [THREE.Group, THREE.Group, THREE.Group, THREE.Group];
@@ -194,6 +197,9 @@ export interface HumanoidPresetConfig {
   crestStyle: CrestStyle;
   defaultGender?: HeroGender;
 }
+
+/** Feet-to-crown height of a playable humanoid rig at scale 1. */
+export const HUMANOID_RIG_HEIGHT = 1.28;
 
 export const HUMANOID_ARCHETYPE_PRESETS: Record<
   HumanoidArchetype,
@@ -1386,9 +1392,9 @@ export function buildArticulatedHumanoid(
     if (options.madchenEnrolled) {
       derivedWeapon = 'halberd';
       derivedCrest = 'diadem';
-      derivedCloak = 0xa8202c;
+      derivedCloak = 0x14161f;
       derivedArmor = 0xf2c45a;
-      derivedHaloColor = 0xff9442;
+      derivedHaloColor = 0x7ce0c9;
       derivedHolo = true;
     } else {
       switch (options.doctrineFocus) {
@@ -1583,6 +1589,32 @@ export function buildArticulatedHumanoid(
   chestPlate.position.set(0, 0.28 * s, 0.01 * s);
   torso.add(chestPlate);
 
+  // Mädchen vanguard: a crimson sash over the ink-black coat. The silhouette
+  // keeps the halberd + diadem from the ivory order; the sash is the field mark.
+  let madchenSash: THREE.Group | undefined;
+  if (options.archetype === 'heir' && options.madchenEnrolled) {
+    madchenSash = new THREE.Group();
+    madchenSash.name = 'madchen_sash';
+    const sashMat = new THREE.MeshStandardMaterial({
+      color: 0x8e1c28,
+      roughness: 0.48,
+      metalness: 0.25,
+    });
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.062 * s, 0.72 * s, 0.026 * s),
+      sashMat,
+    );
+    band.position.set(0, 0.2 * s, 0.205 * s);
+    band.rotation.z = -0.66;
+    const clasp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05 * s, 8, 6),
+      sashMat,
+    );
+    clasp.position.set(-0.235 * s, 0.44 * s, 0.18 * s);
+    madchenSash.add(band, clasp);
+    torso.add(madchenSash);
+  }
+
   // Cloak pivot behind shoulders
   const cloak = new THREE.Group();
   cloak.name = 'cloak';
@@ -1688,6 +1720,28 @@ export function buildArticulatedHumanoid(
   cranium.position.set(0, 0.14 * s, 0);
   head.add(cranium);
 
+  // Bone-white braid behind the head, a second read at long distance.
+  let madchenBraid: THREE.Group | undefined;
+  if (options.archetype === 'heir' && options.madchenEnrolled) {
+    madchenBraid = new THREE.Group();
+    madchenBraid.name = 'madchen_braid';
+    const braidMat = new THREE.MeshStandardMaterial({
+      color: 0xd8d2c2,
+      roughness: 0.72,
+      metalness: 0.04,
+    });
+    for (let i = 0; i < 5; i += 1) {
+      const segment = new THREE.Mesh(
+        new THREE.SphereGeometry((0.06 - i * 0.006) * s, 8, 6),
+        braidMat,
+      );
+      segment.position.set(0, (0.04 - i * 0.13) * s, (-0.15 - i * 0.012) * s);
+      segment.scale.set(0.82, 1.18, 0.82);
+      madchenBraid.add(segment);
+    }
+    head.add(madchenBraid);
+  }
+
   if (crestStyle === 'laurel') {
     const laurel = new THREE.Mesh(
       new THREE.TorusGeometry(0.145 * s, 0.018 * s, 6, 16, Math.PI * 1.4),
@@ -1790,6 +1844,8 @@ export function buildArticulatedHumanoid(
       weapon,
       weaponTip: weaponResult?.tip,
       halo,
+      madchenSash,
+      madchenBraid,
     },
     materials,
     baseEmissive,

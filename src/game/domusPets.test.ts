@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createInitialCampaign } from './strategyEngine';
 import { domusPet, domusPets, dosePet, lastPetDose, servePetAlcohol } from './domusPets';
-import type { CampaignState } from './types';
+import type { BeastCompanion, CampaignState } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -109,4 +109,23 @@ test('the Domus hub exposes the pet card, serve and per-substance dose buttons',
   assert.ok(ui.includes('domusPets(campaign)'));
   assert.ok(ui.includes('servePetAlcohol(campaign, pet.id)'));
   assert.ok(ui.includes('dosePet(campaign, pet.id, id)'));
+});
+
+test('lastPetDose and dosePet survive a non-array dosed from a hand-edited state', () => {
+  const campaign = base();
+  const hound = domusPet(campaign, 'beast_molossian_hound')!;
+  const raw = {
+    ...hound,
+    id: 'pet_raw_dose',
+    name: 'Raw Doses',
+    tamed: true,
+    dosed: 'garbage',
+  } as unknown as BeastCompanion;
+
+  assert.equal(lastPetDose(raw), null);
+  const state = base({ pets: [raw] });
+  const res = dosePet(state, 'pet_raw_dose', 'soma');
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.state.pets[0].dosed, [{ substance: 'soma', cycle: state.cycle }]);
+  assert.equal(lastPetDose(res.state.pets[0]!), `Soma · cycle ${state.cycle}`);
 });

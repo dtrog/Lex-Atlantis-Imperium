@@ -134,6 +134,11 @@ test('buildCombatOutcome carries the gear summary and settlement books a humilia
   const before = normalizeArenaRecord(geared.arenaRecord).humiliations;
   const settled = applyCombatOutcome(geared, outcome);
   assert.equal(settled.arenaRecord?.humiliations, before + 1, 'a card fought in humiliation rigs is booked');
+  assert.equal(
+    (settled.deeds ?? []).filter((d) => d.kind === 'arena_humiliation').length,
+    (geared.deeds ?? []).filter((d) => d.kind === 'arena_humiliation').length + 1,
+    'a humiliated card records the Showman of Shame deed'
+  );
 
   const plain = campaignWith({});
   const plainCombat = { ...arenaCombat(plain), phase: 'victory' as const };
@@ -141,6 +146,11 @@ test('buildCombatOutcome carries the gear summary and settlement books a humilia
   assert.equal(plainOutcome.gear, undefined, 'no fitted gear means no gear summary');
   const plainSettled = applyCombatOutcome(plain, plainOutcome);
   assert.equal(plainSettled.arenaRecord?.humiliations, before, 'and no humiliation is booked');
+  assert.equal(
+    (plainSettled.deeds ?? []).filter((d) => d.kind === 'arena_humiliation').length,
+    0,
+    'and no Showman of Shame deed is recorded'
+  );
 });
 
 test('the arena show labels the fighter with the fitted gear name', () => {

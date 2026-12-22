@@ -276,6 +276,24 @@ export class AmbientMusicDirector {
     }
   }
 
+  /**
+   * Lift an active signature duck immediately and cancel its pending restore.
+   * The Deed chamber calls this only when the player deliberately closes the
+   * Ledger (Close button or Escape), never from effect cleanup.
+   */
+  public releaseDuck(): void {
+    this.clearDuckTimer();
+    this.duckLevel = 1;
+    this.duckUntil = 0;
+    this.duckReleaseMs = 550;
+    if (!this.master || !this.ctx || this.muted) return;
+    try {
+      this.master.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.08);
+    } catch {
+      this.master.gain.value = 0.55;
+    }
+  }
+
   private clearDuckTimer(): void {
     if (this.duckTimer) clearTimeout(this.duckTimer);
     this.duckTimer = null;

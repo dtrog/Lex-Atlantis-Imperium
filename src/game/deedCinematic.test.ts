@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  announceDeedCinematic,
+  clearDeedCinematicListeners,
+  deedCinematicCopy,
+  deedCinematicScene,
+  statusCinematicScene,
+  subscribeDeedCinematic,
+  type DeedCinematicScene,
+} from './deedCinematic';
+import type { DeedEntry } from './types';
+
+function deed(partial: Partial<DeedEntry> = {}): DeedEntry {
+  return {
+    id: 'deed_1_infanticide_0',
+    kind: 'infanticide',
+    label: 'Killed a child',
+    epithet: 'Child Killer',
+    ethical: -40,
+    cycle: 3,
+    note: 'A foundling left on the marble.',
+    ...partial,
+  };
+}
+
+test('a negative deed brands the player in the Censor’s Ledger', () => {
+  const scene = deedCinematicScene(deed(), 80);
+  assert.equal(scene.kind, 'deed');
+  assert.equal(scene.deedKind, 'infanticide');
+  const copy = deedCinematicCopy(scene);
+  assert.equal(copy.virtue, false);
+  assert.equal(copy.heading, 'A BRAND IS EARNED');
+  assert.equal(copy.title, 'Child Killer');
+  assert.equal(copy.primaryLabel, 'THE BRAND');
+  assert.equal(copy.eyebrow, "THE CENSOR'S LEDGER · CYCLE 3");
+  assert.deepEqual(
+    copy.ledger.map((r) => `${r.label}:${r.value}`),
+    ['ETHICS:-40', 'NOTORIETY:80 / 100', 'CYCLE:3']
+  );
+  assert.ok(copy.phases[1].line.includes('brands you "Child Killer"'));
+});
+
+test('a positive deed records a virtue with the gold palette', () => {
+  const scene = deedCinematicScene(
+    deed({ kind: 'mercy', label: 'Showed mercy', epithet: 'Merciful', ethical: 20 }),
+    0
+  );
+  const copy = deedCinematicCopy(scene);
+  assert.equal(copy.virtue, true);
+  assert.equal(copy.heading, 'A VIRTUE IS RECORDED');
+  assert.equal(copy.primaryLabel, 'THE VIRTUE');
+  assert.ok(copy.phases[1].line.includes('records the virtue: Merciful'));
+  assert.ok(copy.ledger.some((r) => r.label === 'ETHICS' && r.value === '+20'));
+});
+
+test('the alcoholic household status maps into a status scene', () => {
+  const scene = statusCinematicScene('alcoholic', 4, 12);
+  assert.equal(scene.kind, 'status');
+  assert.equal(scene.statusId, 'alcoholic');
+  assert.equal(scene.epithet, 'Alcoholic');
+  assert.equal(scene.ethical, -8);
+  const copy = deedCinematicCopy(scene);
+  assert.equal(copy.eyebrow, 'THE HOUSEHOLD LEDGER · CYCLE 4');
+  assert.equal(copy.title, 'Alcoholic');
+  assert.equal(copy.secondaryValue, 'Lost to the bottle');
+});
+
+test('announceDeedCinematic broadcasts to subscribers and clearDetaches them', () => {
+  const g = globalThis as unknown as { window?: unknown };
+  const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
+  const previousWindow = g.window;
+  try {
+    delete g.window;
+    assert.doesNotThrow(() => announceDeedCinematic(deedCinematicScene(deed(), 55))); // no-op without a DOM
+
+    g.window = globalThis;
+    const got: DeedCinematicScene[] = [];
+    const unsubscribe = subscribeDeedCinematic((scene) => got.push(scene));
+    const scene = deedCinematicScene(deed(), 55);
+    announceDeedCinematic(scene);
+    assert.deepEqual(got, [scene]);
+
+    unsubscribe();
+    announceDeedCinematic(scene);
+    assert.equal(got.length, 1, 'an unsubscribed listener must not fire');
+
+    clearDeedCinematicListeners();
+    subscribeDeedCinematic((s) => got.push(s));
+    clearDeedCinematicListeners();
+    announceDeedCinematic(scene);
+    assert.equal(got.length, 1, 'cleared listeners must not fire');
+  } finally {
+    clearDeedCinematicListeners();
+    if (hadWindow) g.window = previousWindow;
+    else delete g.window;
+  }
+});

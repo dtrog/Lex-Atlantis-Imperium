@@ -54,29 +54,34 @@ test('scientist, diplomat and debt collector offices carry research, licensing a
   }
 });
 
-test('tech licences list only allied, unresearched, prerequisite-ready technologies with the 70% price', () => {
+test('tech licences never open the tree: tier-1 roots are research-only and a researched root unlocks its tier-2 row', () => {
   const basic = ready({ researchedTechs: [] });
-  const tierOne = new Map(
-    TECHNOLOGIES.filter((tech) => !tech.requires && !(tech.requiresAll?.length)).map((tech) => [tech.id, tech])
-  );
-  const options = techLicenseOptions(basic);
-  assert.equal(options.length, tierOne.size, 'exactly the three entry technologies are licensable at the start');
-  for (const option of options) {
-    assert.equal(option.allyId, 'mediterranean');
-    const tech = tierOne.get(option.techId);
-    assert.ok(tech, `unexpected option ${option.techId}`);
-    assert.equal(option.price, techLicensePrice(tech));
-    assert.equal(option.affordable, true);
-  }
-  assert.equal(new Set(options.map((option) => option.key)).size, options.length, 'select keys are unique');
+  const roots = TECHNOLOGIES.filter((tech) => !tech.requires && !(tech.requiresAll?.length));
+  assert.equal(roots.length, 3, 'the three tier-1 roots exist');
+  assert.deepEqual(techLicenseOptions(basic), [], 'no licence option exists before any tier-1 root is researched');
 
   // Prerequisites are absolute: owning the Aether Condenser opens tier 2 to
   // licensing, but the next tier is still absent.
   const withPrereq = ready({ researchedTechs: ['aether_condenser'] });
-  const ids = new Set(techLicenseOptions(withPrereq).map((option) => option.techId));
-  assert.ok(ids.has('promethium_bloom'), 'Aether Condenser unlocks the tier-2 licensing row');
-  assert.ok(!ids.has('wunderwaffe_ballistics'), 'a tier-3 node still needs its tier-2 prerequisite');
-  assert.ok(!ids.has('aether_condenser'), 'an owned technology is never offered again');
+  const options = techLicenseOptions(withPrereq);
+  assert.deepEqual(options.map((option) => option.techId), ['promethium_bloom']);
+  assert.equal(options[0].allyId, 'mediterranean');
+  assert.equal(options[0].tier, 2);
+  assert.equal(options[0].price, 154, 'promethium_bloom at 70% of 220 DA');
+  assert.equal(
+    options[0].price,
+    techLicensePrice(TECHNOLOGIES.find((tech) => tech.id === 'promethium_bloom')!),
+  );
+  assert.equal(options[0].affordable, true);
+  assert.equal(new Set(options.map((option) => option.key)).size, options.length, 'select keys are unique');
+
+  const withBloom = ready({ researchedTechs: ['aether_condenser', 'promethium_bloom'] });
+  const bloomIds = new Set(techLicenseOptions(withBloom).map((option) => option.techId));
+  assert.ok(bloomIds.has('wunderwaffe_ballistics'), 'Promethium Bloom unlocks its tier-2 follow-ons');
+  assert.ok(bloomIds.has('void_capacitor'));
+  assert.ok(!bloomIds.has('quantum_gate'), 'a tier-4 node still needs its tier-3 prerequisite');
+  assert.ok(!bloomIds.has('aether_condenser'), 'an owned technology is never offered again');
+  assert.ok(!bloomIds.has('doctrinal_kernel'), 'an unowned tier-1 root is never licensable');
 
   // A non-allied legation never offers licences.
   const noAllies = ready();
@@ -86,7 +91,7 @@ test('tech licences list only allied, unresearched, prerequisite-ready technolog
   assert.deepEqual(techLicenseOptions(noAllies), []);
 
   // Unaffordable rows stay visible but are not affordable; no vetting, no desk.
-  const broke = ready({ dinarii: 50, researchedTechs: [] });
+  const broke = ready({ dinarii: 50, researchedTechs: ['aether_condenser'] });
   assert.ok(techLicenseOptions(broke).length > 0);
   assert.ok(techLicenseOptions(broke).every((option) => option.affordable === false));
   assert.deepEqual(techLicenseOptions({ ...basic, vetting: { ...basic.vetting, completed: false } }), []);

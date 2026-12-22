@@ -1,6 +1,7 @@
 export {
   THEME_RIG_PALETTES,
   HUMANOID_ARCHETYPE_PRESETS,
+  HUMANOID_RIG_HEIGHT,
   BEAST_ARCHETYPE_PRESETS,
   buildArticulatedHumanoid,
   buildArticulatedBeast,
@@ -77,6 +78,7 @@ export type {
 export {
   configureCinematicRenderer,
   detectSoftwareWebGL,
+  retireLostCinematicRenderer,
   shadowizeLight,
   enableRigShadows,
   enableFloorShadows,
@@ -91,3 +93,6 @@ export type {
 
 export { characterSnapshotRenderer } from './characterSnapshotRenderer';
 export type { CharacterStageSlotConfig } from './characterSnapshotRenderer';
+
+export { addInkOutline, createInkOutlineMaterial } from './inkOutline';
+export type { InkOutlineOptions } from './inkOutline';

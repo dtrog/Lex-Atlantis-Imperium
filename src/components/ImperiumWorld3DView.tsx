@@ -71,6 +71,29 @@ import {
   flamenAetherisLine,
   flamenAetherisStatsLine,
 } from '../game/aetherSanctuaryStory';
+import {
+  MADCHEN_DRILLMASTER_NAME,
+  MADCHEN_DRILLMASTER_OFFSET,
+  MADCHEN_DRILLMASTER_SUBTITLE,
+  MADCHEN_DRILLMASTER_WORLD,
+  MADCHEN_VANGUARD_OFFSET,
+  MADCHEN_VANGUARD_NAME,
+  MADCHEN_VANGUARD_SUBTITLE,
+  MADCHEN_VANGUARD_WORLD,
+  MADCHEN_YARD_ACTION_LABEL,
+  MADCHEN_YARD_CATEGORY,
+  MADCHEN_YARD_ENTITY_SUBTITLE,
+  MADCHEN_YARD_INTERACT_RADIUS,
+  MADCHEN_YARD_LABEL,
+  MADCHEN_YARD_NAME,
+  MADCHEN_YARD_SITE,
+  madchenVanguardLine,
+  madchenYardBlurb,
+  madchenYardBoard,
+  madchenYardStatsLine,
+  madchenYardTrainerLine,
+} from '../game/madchenYardStory';
+import { cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
 import { BROKERS_SCALE_COPY, BROKERS_SCALE_NAME } from '../game/worldRites';
 import {
   buildBloodlineRegistry,
@@ -78,6 +101,7 @@ import {
   bloodlineLedgerLines,
   bloodlineLedgerStatsLine,
 } from '../game/bloodlineRegistry';
+import { heirOverlayLabel } from '../game/madchenEngine';
 import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';
 import { OFFICE_CRESTS } from '../game/officeCrests';
 import {
@@ -99,6 +123,7 @@ import {
   type HumanoidArchetype,
   THEME_RIG_PALETTES,
   addDustMotes,
+  addInkOutline as addSharedInkOutline,
   buildArticulatedBeast,
   buildArticulatedHumanoid,
   createActorAnimController,
@@ -121,6 +146,7 @@ import {
   shouldThrottleSoftwareFrame,
 } from './world3d';
 import { WORLD_TEXTURES, WORLD_TEXTURE_KEYS, type WorldTextureKey } from './world3d/worldTextures';
+import { WAVE18_TEXTURES, WAVE18_TEXTURE_KEYS, type Wave18TextureKey } from './world3d/worldTexturesWave18';
 import {
   InkOutlineBudget,
   InkOutlineLodController,
@@ -145,7 +171,7 @@ type BaseWorldLandmarkId =
 
 // Wave 8 appends the Aetherium without disturbing the Wave 3–7 union literals
 // pinned by nocturneStory.test.ts and world3dOfficesUi.test.ts.
-export type WorldLandmarkId = BaseWorldLandmarkId | 'aether';
+export type WorldLandmarkId = BaseWorldLandmarkId | 'aether' | 'madchen';
 
 export interface WorldEntityMetadata {
   id: string;
@@ -167,7 +193,8 @@ export interface WorldEntityMetadata {
     | 'Vice & Nightlife'
     | 'Shadow Chancery'
     | 'Doctrinal Office'
-    | 'Aetheric Faith';
+    | 'Aetheric Faith'
+    | 'Mädchen Vanguard';
   description: string;
   imagePath: string;
   statsLine: string;
@@ -207,6 +234,8 @@ interface ImperiumWorld3DViewProps {
   onOpenTradeRoute?: (fromNationId: string, toNationId: string) => { ok: boolean; message: string };
   /** Steward instrument: open every affordable corridor through maximizeTradeRoutes. */
   onMaximizeTradeRoutes?: () => { ok: boolean; message: string };
+  /** Guided CTA: open this civic duty card and scroll it into view. */
+  civicFocusRequest?: { dutyId: string; nonce: number } | null;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -390,7 +419,7 @@ const LANDMARK_CAMERAS: Record<
   { label: string; pos: [number, number, number]; target: [number, number, number] }
 > = {
   overview: { label: 'Imperium Overview', pos: [2.5, 26, 36], target: [2.4, 1.0, -4.2] },
-  palace: { label: 'Imperial Palace & Holograms', pos: [0, 5.6, 2.8], target: [0, 2.5, -5.5] },
+  palace: { label: 'Imperial Palace & Holograms', pos: [2.75, 3.55, 3.6], target: [0.15, 2.75, -3.95] },
   councils: { label: 'Councils & AI Senate', pos: [-4.2, 4.8, 1.6], target: [-10.2, 1.5, -3.5] },
   domus: { label: 'Domus: Spouse & Children', pos: [-4.5, 4.2, 12.2], target: [-9.2, 1.2, 7.2] },
   houses: { label: 'Houses & Citizens', pos: [-13.8, 5.2, 13.0], target: [-8.5, 1.0, 8.2] },
@@ -415,6 +444,11 @@ const LANDMARK_CAMERAS: Record<
     label: AETHER_LANDMARK_LABEL,
     pos: [-0.2, 5.9, 6.1],
     target: [-0.8, 2.25, 13.15],
+  },
+  madchen: {
+    label: MADCHEN_YARD_LABEL,
+    pos: [7.9, 5.35, 20.2],
+    target: [8.15, 1.75, 11.9],
   },
 };
 
@@ -744,9 +778,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   onLicenseTech,
   onOpenTradeRoute,
   onMaximizeTradeRoutes,
+  civicFocusRequest,
 }) => {
   const initialLandmark: WorldLandmarkId = campaign.vetting.completed ? 'overview' : 'vetting';
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // W2-PALACE-01 QA readout: world-space bounds of the Imperator rig, filled
+  // when the dynamic cast is rebuilt and projected on palace-camera entry.
+  const palaceStageRef = useRef<{ bottom: number; top: number; x: number; z: number } | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>(initialLandmark);
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
@@ -755,6 +793,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [atlasExpanded, setAtlasExpanded] = useState(false);
   const [sovereignHudState, setSovereignHudState] = useState<ActorAnimState>('idle');
   const [civicFocus, setCivicFocus] = useState<{ dutyId: string; nonce: number } | null>(null);
+  // A guide CTA can request a duty by id; the role panel's existing focus
+  // effect expands it and the key bump remounts the panel for a clean focus.
+  useEffect(() => {
+    if (!civicFocusRequest) return;
+    setCivicFocus({ dutyId: civicFocusRequest.dutyId, nonce: civicFocusRequest.nonce });
+  }, [civicFocusRequest]);
   const [nearExaminator, setNearExaminator] = useState(false);
   const nearExaminatorRef = useRef(false);
   const [nearLibitinarius, setNearLibitinarius] = useState(false);
@@ -763,6 +807,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const nearNocturneRef = useRef(false);
   const [nearFlamen, setNearFlamen] = useState(false);
   const nearFlamenRef = useRef(false);
+  const [nearMadchenYard, setNearMadchenYard] = useState(false);
+  const nearMadchenYardRef = useRef(false);
 
   const companionDef =
     AI_COMPANIONS.find((c) => c.id === campaign.profile.companionId) ?? AI_COMPANIONS[0];
@@ -788,12 +834,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       (inquiry) => !campaign.vetting.passedInquiryIds.includes(inquiry.id),
     );
     const marbleBoard = marbleRemainsBoard(campaign);
+    const warFooting = cityWarFooting(campaign);
+    const shortHouse = houseShortName(campaign.dynasty.houseName);
 
     // 1) Sovereign Player Avatar
     list.push({
       id: 'entity_sovereign',
       name: campaign.profile.name,
-      subtitle: `${officeDef.title} · House ${campaign.dynasty.houseName}`,
+      subtitle: `${officeDef.title} · House ${shortHouse}`,
       category: 'Sovereign',
       description: `Walk the city freely with WASD / Arrow Keys or click the ground. Your office decides your civic role — ${civicRole.name} — and each role has its own three duties at the civic posts. Cross the north bridge to the Civic Quarter, visit the Amphitheatrum, or inspect any neighbour, Doctrinal Office pavilion or landmark.`,
       imagePath: heroPortrait,
@@ -1014,16 +1062,55 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
+    // 1j) The Mädchen Yard — drill court and elite Vanguard (W14).
+    // The roll reads the live `dynasty.heirs[].madchen` record through
+    // madchenYardStory.ts; the yard never invents a status of its own.
+    list.push({
+      id: 'entity_madchen_yard',
+      name: MADCHEN_YARD_NAME,
+      subtitle: MADCHEN_YARD_ENTITY_SUBTITLE,
+      category: MADCHEN_YARD_CATEGORY,
+      description: madchenYardBlurb(campaign),
+      imagePath: ASSET_PATHS.loreAtlantisMadchenVanguard,
+      statsLine: madchenYardStatsLine(campaign),
+      position: [MADCHEN_YARD_SITE.x, 0, MADCHEN_YARD_SITE.z],
+      actionLabel: MADCHEN_YARD_ACTION_LABEL,
+      actionTarget: { kind: 'theater', theater: 'polity' },
+    });
+    list.push({
+      id: 'entity_madchen_vanguard',
+      name: MADCHEN_VANGUARD_NAME,
+      subtitle: MADCHEN_VANGUARD_SUBTITLE,
+      category: MADCHEN_YARD_CATEGORY,
+      description: madchenVanguardLine(campaign),
+      imagePath: ASSET_PATHS.loreAtlantisMadchenVanguard,
+      statsLine: madchenYardStatsLine(campaign),
+      position: [MADCHEN_VANGUARD_WORLD.x, 0, MADCHEN_VANGUARD_WORLD.z],
+      actionLabel: MADCHEN_YARD_ACTION_LABEL,
+      actionTarget: { kind: 'theater', theater: 'polity' },
+    });
+    list.push({
+      id: 'entity_drillmaster_vibia',
+      name: MADCHEN_DRILLMASTER_NAME,
+      subtitle: MADCHEN_DRILLMASTER_SUBTITLE,
+      category: MADCHEN_YARD_CATEGORY,
+      description: madchenYardTrainerLine(campaign),
+      imagePath: ASSET_PATHS.loreAtlantisMadchenVanguard,
+      statsLine: madchenYardStatsLine(campaign),
+      position: [MADCHEN_DRILLMASTER_WORLD.x, 0, MADCHEN_DRILLMASTER_WORLD.z],
+      actionLabel: MADCHEN_YARD_ACTION_LABEL,
+      actionTarget: { kind: 'theater', theater: 'polity' },
+    });
+
     // 2) Imperial Palace & Civic Hologram
     list.push({
       id: 'entity_palace_holo',
       name: 'Palatium Imperatoris & Civic Hologram',
       subtitle: 'Imperator Aurelian Prime · §0.1 Sovereign Throne',
       category: 'Palace & Holograms',
-      description:
-        'The obsidian-and-brass Throne Citadel projects a live cyan civic telemetry hologram: the city’s wards, its water rota and the sealed laws of Lex Atlantis.',
+      description: `The obsidian-and-brass Throne Citadel projects a live cyan civic telemetry hologram: the city’s wards, its water rota and the sealed laws of Lex Atlantis. ${warFooting.line}`,
       imagePath: ASSET_PATHS.palaceHolograms,
-      statsLine: `Imperator Seat · Cycle ${campaign.cycle} · ${campaign.enactedLawIds.length} Laws Sealed`,
+      statsLine: `Imperator Seat · Cycle ${campaign.cycle} · ${campaign.enactedLawIds.length} Laws Sealed · Hostile War: ${warFooting.count}`,
       position: [0, 1.1, -5.5],
       actionLabel: 'Petition Imperator in Audience Hall',
       actionTarget: { kind: 'theater', theater: 'council' },
@@ -1064,7 +1151,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     // 4) Domus Patriciorum: Sovereign Villa, Spouse, Children & Houses
     list.push({
       id: 'entity_domus_villa',
-      name: `Domus ${campaign.dynasty.houseName} & Patrician Houses`,
+      name: `Domus ${shortHouse} & Patrician Houses`,
       subtitle: `Generation ${campaign.dynasty.generation} Ancestral Villa`,
       category: 'Houses & Citizens',
       description:
@@ -1085,11 +1172,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       id: 'entity_spouse',
       name: spouseName,
       subtitle: campaign.dynasty.spouseName
-        ? `Sworn Spouse of House ${campaign.dynasty.houseName}`
+        ? `Sworn Spouse of House ${shortHouse}`
         : 'Unwed Patrician Courtier · Eligible for Matrimonium (45+ Affinity)',
       category: 'Spouse & Children',
       description: campaign.dynasty.spouseName
-        ? `Presides over Domus ${campaign.dynasty.houseName} since Cycle ${campaign.dynasty.marriedCycle ?? 1}, advising on household politics and ready to deploy as a free-will battlefield ally.`
+        ? `Presides over Domus ${shortHouse} since Cycle ${campaign.dynasty.marriedCycle ?? 1}, advising on household politics and ready to deploy as a free-will battlefield ally.`
         : 'Build 45+ Affinity with any citizen in the Polity to celebrate a Roman-Cyberpunk marriage and establish your dynastic line.',
       imagePath: getCharacterPortrait('spouse', { gender: spouseGender }),
       statsLine: campaign.dynasty.spouseName ? 'Bond: Sworn Partner · Free-Will Ally' : 'Status: Courtship Open',
@@ -1225,7 +1312,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         description: `Ideology: ${rival.ideology}. ${
           rival.scandal.discovered
             ? `Exposed Scandal: "${rival.scandal.title}" (${rival.scandal.lexViolation}).`
-            : 'Holographic foreign legation projecting regulatory sanctions against Atlantis.'
+            : rivalLegationLine(rival, campaign)
         }`,
         imagePath: getCharacterPortrait('rivalLeader', { id: rival.id }),
         statsLine: `Influence ${rival.influence}%${rival.disenfranchised ? ' · DISENFRANCHISED' : ''}`,
@@ -1461,8 +1548,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const wave6Textures: THREE.Texture[] = [];
     const wave6DamaskBanners: THREE.Mesh[] = [];
 
-    const loadWorldTexture = (key: WorldTextureKey, onReady: (texture: THREE.Texture) => void): void => {
-      const spec = WORLD_TEXTURES[key];
+    const loadWorldTexture = (
+      key: WorldTextureKey | Wave18TextureKey,
+      onReady: (texture: THREE.Texture) => void,
+    ): void => {
+      const spec =
+        key in WORLD_TEXTURES
+          ? WORLD_TEXTURES[key as WorldTextureKey]
+          : WAVE18_TEXTURES[key as Wave18TextureKey];
       new THREE.TextureLoader().load(
         spec.url,
         (texture) => {
@@ -1544,8 +1637,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     };
 
     // Crisp ink-woodcut contour lines instead of a softening screen wash.
-    // Hardware GPUs get sharp black silhouette + crease edges; software
-    // WebGL skips them so the SwiftShader path keeps its frame budget.
+    // The shared Ink Stage Kit helper is the same pass the rite theatres use;
+    // one material serves every contour in this scene.
     const inkOutlineMaterial = new THREE.LineBasicMaterial({
       color: 0x05060b,
       transparent: true,
@@ -1553,15 +1646,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       depthWrite: false,
     });
     const addInkOutline = (root: THREE.Object3D, angle = 26) => {
-      if (isSoftwareGl) return;
-      root.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (!mesh.isMesh || !mesh.geometry) return;
-        const edges = new THREE.EdgesGeometry(mesh.geometry, angle);
-        const line = new THREE.LineSegments(edges, inkOutlineMaterial);
-        line.renderOrder = 2;
-        mesh.add(line);
-      });
+      addSharedInkOutline(root, { angle, isSoftwareGl, material: inkOutlineMaterial });
     };
 
     // ==================== 1. OCEAN & ISLAND LANDSCAPE ====================
@@ -1638,10 +1723,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const palaceGroup = new THREE.Group();
     palaceGroup.position.set(0, 0, -5.5);
 
-    const acropolisPlinth = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.1, 6.2), marbleMat);
+    const acropolisPlinth = new THREE.Mesh<
+      THREE.BoxGeometry,
+      THREE.Material | THREE.Material[]
+    >(new THREE.BoxGeometry(7.6, 1.1, 6.2), marbleMat);
     acropolisPlinth.position.y = 0.55;
     acropolisPlinth.receiveShadow = receiveShadow;
     palaceGroup.add(acropolisPlinth);
+
+    const palacePlinthTopMat = createSurfaceMat(0x282631, 0.84, 0.1);
+    palacePlinthTopMat.name = 'acropolis_plinth_basalt_top';
+    acropolisPlinth.material = [
+      marbleMat,
+      marbleMat,
+      palacePlinthTopMat,
+      marbleMat,
+      marbleMat,
+      marbleMat,
+    ];
+
+    // W2-PALACE-01: the plinth carries a bordered imperial porphyry inlay
+    // instead of a full-pile pattern, so only two eagle tiles read in frame.
+    const palaceInlay = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 2.0),
+      createSurfaceMat(0x35242c, 0.62, 0.16),
+    );
+    palaceInlay.rotation.x = -Math.PI / 2;
+    palaceInlay.position.set(0, 1.112, 2.05);
+    palaceInlay.receiveShadow = receiveShadow;
+    palaceGroup.add(palaceInlay);
+    const palaceInlayEdge = (w: number, d: number, x: number, z: number) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.026, d), brassMat);
+      bar.position.set(x, 1.13, z);
+      palaceGroup.add(bar);
+    };
+    palaceInlayEdge(4.56, 0.07, 0, 3.08);
+    palaceInlayEdge(4.56, 0.07, 0, 1.02);
+    palaceInlayEdge(0.07, 2.0, -2.24, 2.05);
+    palaceInlayEdge(0.07, 2.0, 2.24, 2.05);
 
     const palaceSteps = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.55, 1.8), marbleMat);
     palaceSteps.position.set(0, 0.28, 3.4);
@@ -1650,24 +1769,182 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     palaceStepNosing.position.set(0, 0.56, 4.3);
     palaceGroup.add(palaceStepNosing);
 
-    for (let px = -3.0; px <= 3.0; px += 1.5) {
-      const col = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.22, 2.5, isSoftwareGl ? 6 : 10),
+    // Cased columns with a base, shaft, capital and brass collar. The front
+    // row leaves the central bay open so the throne is never behind a shaft.
+    const addPalaceColumn = (px: number, pz: number) => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.62), marbleMat);
+      base.position.set(px, 1.18, pz);
+      base.castShadow = castShadow;
+      palaceGroup.add(base);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.045, 0.66), brassMat);
+      collar.position.set(px, 1.285, pz);
+      palaceGroup.add(collar);
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.225, 2.15, isSoftwareGl ? 6 : 12),
         marbleMat,
       );
-      col.position.set(px, 2.35, 2.4);
-      col.castShadow = castShadow;
-      palaceGroup.add(col);
+      shaft.position.set(px, 2.38, pz);
+      shaft.castShadow = castShadow;
+      palaceGroup.add(shaft);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.16, 0.64), marbleMat);
+      cap.position.set(px, 3.54, pz);
+      palaceGroup.add(cap);
+      const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.7), brassMat);
+      abacus.position.set(px, 3.64, pz);
+      palaceGroup.add(abacus);
+    };
+    [-3.35, -2.3, 2.3, 3.35].forEach((px) => addPalaceColumn(px, 2.4));
+    for (let px = -3.0; px <= 3.0; px += 1.5) addPalaceColumn(px, -2.2);
 
-      const colBack = col.clone();
-      colBack.position.set(px, 2.35, -2.2);
-      palaceGroup.add(colBack);
-    }
-
-    const sanctumHall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 3.6), basaltMat);
+    const palaceHallFaceMat = new THREE.MeshStandardMaterial({
+      color: 0x2a2936,
+      roughness: 0.86,
+      metalness: 0.12,
+    });
+    palaceHallFaceMat.name = 'palace_hall_face_untextured';
+    const sanctumHall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 3.6), [
+      basaltMat,
+      basaltMat,
+      basaltMat,
+      basaltMat,
+      palaceHallFaceMat,
+      basaltMat,
+    ]);
     sanctumHall.position.set(0, 2.3, -0.3);
     palaceGroup.add(sanctumHall);
 
+    // The hall face is dressed with a pointed-arch portal, marble pilasters
+    // with brass bases/capitals, two lancet glows, and a brass cornice.
+    const makePalaceArch = (halfW: number, straightH: number, pointH: number) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, 0);
+      shape.lineTo(-halfW, straightH);
+      shape.quadraticCurveTo(-halfW * 0.52, straightH + pointH * 0.8, 0, straightH + pointH);
+      shape.quadraticCurveTo(halfW * 0.52, straightH + pointH * 0.8, halfW, straightH);
+      shape.lineTo(halfW, 0);
+      shape.closePath();
+      return shape;
+    };
+    const portalFill = new THREE.Mesh(
+      new THREE.ShapeGeometry(makePalaceArch(0.68, 1.42, 0.58), isSoftwareGl ? 10 : 24),
+      new THREE.MeshBasicMaterial({ color: 0x06070e }),
+    );
+    portalFill.position.set(0, 1.12, 1.515);
+    palaceGroup.add(portalFill);
+    const archOuter = makePalaceArch(0.86, 1.5, 0.64);
+    archOuter.holes.push(makePalaceArch(0.68, 1.42, 0.58));
+    const portalFrame = new THREE.Mesh(
+      new THREE.ShapeGeometry(archOuter, isSoftwareGl ? 10 : 24),
+      brassMat,
+    );
+    portalFrame.position.set(0, 1.12, 1.54);
+    palaceGroup.add(portalFrame);
+
+    [-2.42, -1.28, 1.28, 2.42].forEach((px) => {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.24, 0.14), marbleMat);
+      pilaster.position.set(px, 2.3, 1.56);
+      palaceGroup.add(pilaster);
+      const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.22), brassMat);
+      pBase.position.set(px, 1.2, 1.58);
+      palaceGroup.add(pBase);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.22), marbleMat);
+      pCap.position.set(px, 3.46, 1.58);
+      palaceGroup.add(pCap);
+      const pCapBrass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.24), brassMat);
+      pCapBrass.position.set(px, 3.535, 1.58);
+      palaceGroup.add(pCapBrass);
+    });
+    [-1.85, 1.85].forEach((wx) => {
+      const lancet = new THREE.Mesh(
+        new THREE.ShapeGeometry(makePalaceArch(0.2, 0.58, 0.32), isSoftwareGl ? 8 : 16),
+        windowGlowMat,
+      );
+      lancet.position.set(wx, 2.42, 1.532);
+      palaceGroup.add(lancet);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.07, 0.12), brassMat);
+      sill.position.set(wx, 2.38, 1.57);
+      palaceGroup.add(sill);
+    });
+    const hallCornice = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.12, 0.26), marbleMat);
+    hallCornice.position.set(0, 3.54, 1.56);
+    palaceGroup.add(hallCornice);
+    const hallCorniceBrass = new THREE.Mesh(new THREE.BoxGeometry(5.86, 0.04, 0.28), brassMat);
+    hallCorniceBrass.position.set(0, 3.46, 1.56);
+    palaceGroup.add(hallCorniceBrass);
+
+    // A real throne dais in front of the hall: the Imperator and his guards
+    // stand here, not behind the old front column row.
+    const throneDais = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 1.7), marbleMat);
+    throneDais.position.set(0, 1.2, 2.2);
+    throneDais.castShadow = castShadow;
+    throneDais.receiveShadow = receiveShadow;
+    palaceGroup.add(throneDais);
+    const throneDaisEdge = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.055, 0.06), brassMat);
+    throneDaisEdge.position.set(0, 1.245, 3.07);
+    palaceGroup.add(throneDaisEdge);
+    const throneStep = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 0.3), basaltMat);
+    throneStep.position.set(0, 1.11, 3.22);
+    palaceGroup.add(throneStep);
+    const throneGroup = new THREE.Group();
+    const throneCushionMat = new THREE.MeshStandardMaterial({
+      color: 0x761b2e,
+      roughness: 0.62,
+      metalness: 0.08,
+      emissive: new THREE.Color(0x260910),
+      emissiveIntensity: 0.35,
+    });
+    throneCushionMat.name = 'throne_oxblood_cushion';
+    const throneSeatBase = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.42, 0.72), basaltMat);
+    throneSeatBase.position.set(0, 1.51, 1.95);
+    throneSeatBase.castShadow = castShadow;
+    throneGroup.add(throneSeatBase);
+    const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.66), throneCushionMat);
+    throneSeat.position.set(0, 1.78, 1.95);
+    throneGroup.add(throneSeat);
+    const throneBack = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.65, 0.16), marbleMat);
+    throneBack.position.set(0, 2.49, 1.5);
+    throneBack.castShadow = castShadow;
+    throneGroup.add(throneBack);
+    const throneBackPanel = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.12, 0.06), throneCushionMat);
+    throneBackPanel.position.set(0, 2.5, 1.595);
+    throneGroup.add(throneBackPanel);
+    [-0.44, 0.44].forEach((fx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.28, 0.08), brassMat);
+      rail.position.set(fx, 2.5, 1.6);
+      throneGroup.add(rail);
+      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), brassMat);
+      finial.position.set(fx, 3.45, 1.5);
+      throneGroup.add(finial);
+    });
+    const throneCrest = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.09, 0.2), brassMat);
+    throneCrest.position.set(0, 3.36, 1.5);
+    throneGroup.add(throneCrest);
+    const throneCrestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), brassMat);
+    throneCrestGem.position.set(0, 3.5, 1.5);
+    throneGroup.add(throneCrestGem);
+    [-0.52, 0.52].forEach((ax) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.8), marbleMat);
+      arm.position.set(ax, 1.98, 1.97);
+      throneGroup.add(arm);
+      const armCap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.8), brassMat);
+      armCap.position.set(ax, 2.09, 1.97);
+      throneGroup.add(armCap);
+      const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), basaltMat);
+      armPost.position.set(ax, 1.8, 2.3);
+      throneGroup.add(armPost);
+    });
+    palaceGroup.add(throneGroup);
+
+    // Controlled brass dome: darker metal and a restrained emissive keep the
+    // dome crop below the luma gate (W2-PALACE-01) without moving the camera.
+    const palaceDomeMat = new THREE.MeshStandardMaterial({
+      color: 0x51412d,
+      roughness: 0.62,
+      metalness: 0.55,
+      emissive: new THREE.Color(0x4a3014),
+      emissiveIntensity: 0.22,
+    });
+    palaceDomeMat.name = 'palace_dome_controlled_brass';
     const palaceDome = new THREE.Mesh(
       new THREE.SphereGeometry(
         1.9,
@@ -1678,7 +1955,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         0,
         Math.PI / 2,
       ),
-      brassMat,
+      palaceDomeMat,
     );
     palaceDome.position.set(0, 3.5, -0.3);
     palaceGroup.add(palaceDome);
@@ -2819,7 +3096,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const asylumGroup = new THREE.Group();
     asylumGroup.position.set(ASYLUM_ISLE_POS[0], 0, ASYLUM_ISLE_POS[1]);
 
-    const asylumCourt = new THREE.Mesh(
+    const asylumCourt = new THREE.Mesh<
+      THREE.CylinderGeometry,
+      THREE.Material | THREE.Material[]
+    >(
       new THREE.CylinderGeometry(3.55, 3.85, 0.2, isSoftwareGl ? 12 : 22),
       createSurfaceMat(0x24212f, 0.93, 0.06),
     );
@@ -5312,6 +5592,315 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         ),
     );
 
+    // ==================== 7a7. THE MÄDCHEN YARD — VANGUARD & TRAINING YARD (W14) ====================
+    // The yard sits in the south-east wedge between the Marble's court, the
+    // arena wall and the eastern shore. It holds the house's elite: a
+    // Blender-built Vanguard (madchen_vanguard.glb) and her drillmaster. The
+    // story module reads the live dynasty.heirs[].madchen record — the yard
+    // never invents a rank of its own.
+    const madchenYardGroup = new THREE.Group();
+    madchenYardGroup.name = 'madchen_yard';
+    madchenYardGroup.position.set(MADCHEN_YARD_SITE.x, 0, MADCHEN_YARD_SITE.z);
+
+    const madchenYardStoneMat = createSurfaceMat(0x37333f, 0.82, 0.12);
+    const madchenYardMarbleMat = createSurfaceMat(0xc6bca8, 0.6, 0.18);
+    const madchenYardCrimsonMat = createSurfaceMat(0x7c1f2c, 0.84, 0.08);
+    const madchenYardGoldMat = createSurfaceMat(0xdab35e, 0.34, 0.82);
+    const madchenYardSteelMat = createSurfaceMat(0xcfd5d8, 0.3, 0.8);
+    const madchenYardWoodMat = createSurfaceMat(0x4a3526, 0.86, 0.06);
+    const madchenYardHoloMat = new THREE.MeshBasicMaterial({
+      color: 0x3ee8d2,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    });
+
+    const madchenYardBox = (
+      w: number,
+      h: number,
+      d: number,
+      mat: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      parent: THREE.Object3D = madchenYardGroup,
+    ) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      parent.add(mesh);
+      return mesh;
+    };
+
+    const MADSCHEN_FLOOR_Y = 0.185;
+
+    // Stepped basalt plinth, a pale marble drill floor and brass edges.
+    madchenYardBox(2.0, 0.16, 1.5, madchenYardStoneMat, 0, 0.08, 0);
+    const madchenYardFloor = madchenYardBox(1.84, 0.022, 1.34, madchenYardMarbleMat, 0, 0.171, 0);
+    madchenYardBox(1.86, 0.02, 0.035, madchenYardGoldMat, 0, 0.186, 0.65);
+    madchenYardBox(0.05, 0.022, 1.2, madchenYardGoldMat, -0.84, 0.185, -0.02);
+    madchenYardBox(0.05, 0.022, 1.2, madchenYardGoldMat, 0.84, 0.185, -0.02);
+
+    // Low rear basalt wall with brass cornice, twin crimson banners and sigils.
+    madchenYardBox(1.88, 1.02, 0.08, madchenYardStoneMat, 0, 0.67, -0.63);
+    madchenYardBox(1.94, 0.05, 0.12, madchenYardGoldMat, 0, 1.2, -0.63);
+    madchenYardBox(1.9, 0.03, 0.1, madchenYardStoneMat, 0, 0.2, -0.63);
+    for (const side of [-1, 1] as const) {
+      madchenYardBox(0.08, 1.16, 0.1, madchenYardStoneMat, side * 0.93, 0.74, -0.61);
+      madchenYardBox(0.11, 0.05, 0.13, madchenYardGoldMat, side * 0.93, 1.36, -0.61);
+      madchenYardBox(0.2, 0.58, 0.025, madchenYardCrimsonMat, side * 0.55, 0.86, -0.575);
+      madchenYardBox(0.22, 0.03, 0.035, madchenYardGoldMat, side * 0.55, 1.16, -0.575);
+      madchenYardBox(0.035, 0.56, 0.03, madchenYardGoldMat, side * 0.55, 0.86, -0.556);
+      const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), madchenYardHoloMat);
+      sigil.position.set(side * 0.55, 0.86, -0.545);
+      sigil.scale.set(1, 1.4, 0.35);
+      madchenYardGroup.add(sigil);
+    }
+
+    // Floating cyan holo rings — the yard-mistress's roll made visible.
+    const madchenHoloRings: THREE.Mesh[] = [];
+    const madchenOuterRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.66, 0.026, 6, 36),
+      madchenYardHoloMat,
+    );
+    madchenOuterRing.position.set(0, 2.22, -0.42);
+    madchenYardGroup.add(madchenOuterRing);
+    madchenHoloRings.push(madchenOuterRing);
+    const madchenInnerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.012, 5, 28),
+      madchenYardHoloMat,
+    );
+    madchenInnerRing.position.set(0, 2.22, -0.4);
+    madchenYardGroup.add(madchenInnerRing);
+    madchenHoloRings.push(madchenInnerRing);
+    const madchenHoloCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.09, 0),
+      madchenYardHoloMat,
+    );
+    madchenHoloCore.position.set(0, 2.22, -0.38);
+    madchenYardGroup.add(madchenHoloCore);
+
+    // Weapon rack against the back wall — three practice blades.
+    for (const bx of [-0.23, 0.23] as const) {
+      madchenYardBox(0.05, 0.98, 0.05, madchenYardWoodMat, 0.62 + bx, 0.49, -0.5);
+    }
+    for (const by of [0.34, 0.88] as const) {
+      madchenYardBox(0.56, 0.05, 0.06, madchenYardWoodMat, 0.62, by, -0.5);
+    }
+    for (const sx of [-0.17, 0, 0.17] as const) {
+      madchenYardBox(0.038, 0.6, 0.022, madchenYardSteelMat, 0.62 + sx, 0.61, -0.45);
+      madchenYardBox(0.14, 0.032, 0.04, madchenYardGoldMat, 0.62 + sx, 0.93, -0.45);
+      madchenYardBox(0.035, 0.1, 0.035, madchenYardWoodMat, 0.62 + sx, 1.0, -0.45);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), madchenYardGoldMat);
+      pommel.position.set(0.62 + sx, 1.08, -0.45);
+      pommel.castShadow = castShadow;
+      madchenYardGroup.add(pommel);
+    }
+
+    // Twin training pells — cloth torsos, steel helms, brass bucklers.
+    for (const side of [-1, 1] as const) {
+      const pell = new THREE.Group();
+      pell.position.set(side * 0.8, 0.185, 0.37);
+      madchenYardGroup.add(pell);
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.05, 0.96, 8),
+        madchenYardWoodMat,
+      );
+      post.position.y = 0.48;
+      post.castShadow = castShadow;
+      pell.add(post);
+      madchenYardBox(0.52, 0.055, 0.055, madchenYardWoodMat, 0, 0.94, 0, pell);
+      const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.115, 0.165, 0.46, 9),
+        madchenYardCrimsonMat,
+      );
+      torso.position.y = 0.79;
+      torso.castShadow = castShadow;
+      pell.add(torso);
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.125, 9, 7), madchenYardSteelMat);
+      helm.position.y = 1.15;
+      helm.scale.y = 1.08;
+      helm.castShadow = castShadow;
+      pell.add(helm);
+      madchenYardBox(0.28, 0.035, 0.045, madchenYardGoldMat, 0, 1.14, 0.115, pell);
+      const buckler = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.17, 0.035, 14),
+        madchenYardGoldMat,
+      );
+      buckler.rotation.x = Math.PI / 2;
+      buckler.position.set(0, 0.79, 0.175);
+      buckler.castShadow = castShadow;
+      pell.add(buckler);
+    }
+
+    // Two crimson banner poles flank the drill floor.
+    for (const side of [-1, 1] as const) {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.03, 2.2, 7),
+        madchenYardWoodMat,
+      );
+      pole.position.set(side * 0.94, 1.24, -0.18);
+      pole.castShadow = castShadow;
+      madchenYardGroup.add(pole);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), madchenYardGoldMat);
+      finial.position.set(side * 0.94, 2.37, -0.18);
+      finial.castShadow = castShadow;
+      madchenYardGroup.add(finial);
+      madchenYardBox(0.2, 0.72, 0.025, madchenYardCrimsonMat, side * 0.82, 1.84, -0.15);
+      madchenYardBox(0.22, 0.035, 0.035, madchenYardGoldMat, side * 0.82, 2.23, -0.15);
+      madchenYardBox(0.035, 0.7, 0.03, madchenYardGoldMat, side * 0.82, 1.84, -0.132);
+    }
+
+    // District plate — close-up LOD only, never one of the six overview plates.
+    addStaticLabel(
+      madchenYardGroup,
+      'THE MÄDCHEN · TRAINING YARD',
+      '#F2C45A',
+      4.24,
+      'Ludus Mädchen · Vanguard of the House',
+      0.76,
+    );
+
+    // The Vanguard: Blender-built madchen_vanguard.glb swaps into this slot.
+    const madchenVanguardSlot = new THREE.Group();
+    madchenVanguardSlot.name = 'madchen_vanguard_slot';
+    madchenVanguardSlot.position.set(
+      MADCHEN_VANGUARD_OFFSET.x,
+      MADSCHEN_FLOOR_Y,
+      MADCHEN_VANGUARD_OFFSET.z,
+    );
+    madchenVanguardSlot.rotation.y = -0.14;
+    madchenYardGroup.add(madchenVanguardSlot);
+    const madchenVanguardFallback = buildArticulatedHumanoid({
+      archetype: 'heir',
+      madchenEnrolled: true,
+      gender: 'female',
+      doctrineFocus: 'Martial',
+      scale: 1.44,
+      castShadow,
+      receiveShadow,
+    });
+    madchenVanguardSlot.add(madchenVanguardFallback.root);
+    const madchenVanguardLabel = addStaticLabel(
+      madchenVanguardSlot,
+      'MÄDCHEN VANGUARD',
+      '#F2C45A',
+      2.24,
+      MADCHEN_VANGUARD_SUBTITLE,
+      0.52,
+    );
+    const madchenVanguardCtrl = createActorAnimController(madchenVanguardFallback, {
+      phaseOffset: 0.55,
+    });
+    madchenVanguardCtrl.update(0, 0, true);
+    asylumActorControllers.push(madchenVanguardCtrl);
+    staticRigs.push(madchenVanguardFallback);
+
+    // The drillmaster — a stock dynamic-style rig, grounded on the plinth.
+    const madchenTrainerGroup = new THREE.Group();
+    madchenTrainerGroup.name = 'madchen_drillmaster';
+    madchenTrainerGroup.position.set(
+      MADCHEN_DRILLMASTER_OFFSET.x,
+      MADSCHEN_FLOOR_Y,
+      MADCHEN_DRILLMASTER_OFFSET.z,
+    );
+    madchenTrainerGroup.rotation.y = 0.24;
+    madchenYardGroup.add(madchenTrainerGroup);
+    const madchenTrainerFallback = buildArticulatedHumanoid({
+      archetype: 'councillor',
+      gender: 'female',
+      cloakColor: 0x1c1e28,
+      armorColor: 0xd0a85a,
+      weaponKind: 'halberd',
+      crestStyle: 'none',
+      hasHoloHalo: false,
+      scale: 1.42,
+      castShadow,
+      receiveShadow,
+    });
+    madchenTrainerGroup.add(madchenTrainerFallback.root);
+    addStaticLabel(
+      madchenTrainerGroup,
+      'DRILLMASTER VIBIA FEROX',
+      '#3EE8D2',
+      3.24,
+      MADCHEN_DRILLMASTER_SUBTITLE,
+      0.5,
+    );
+    const madchenTrainerCtrl = createActorAnimController(madchenTrainerFallback, {
+      phaseOffset: 1.9,
+    });
+    madchenTrainerCtrl.update(0, 0, true);
+    asylumActorControllers.push(madchenTrainerCtrl);
+    staticRigs.push(madchenTrainerFallback);
+
+    addInkOutline(madchenYardGroup);
+    attachPickableTo(staticPickables, madchenYardGroup, 'entity_madchen_yard');
+    attachPickableTo(staticPickables, madchenVanguardSlot, 'entity_madchen_vanguard');
+    attachPickableTo(staticPickables, madchenTrainerGroup, 'entity_drillmaster_vibia');
+    scene.add(madchenYardGroup);
+
+    // The Blender-built Mädchen Vanguard (public/models/madchen_vanguard.glb).
+    // Rises from the same slot as the fallback; `data-madchen-vanguard-loaded`
+    // is set only on success. A missing build never empties the yard.
+    let madchenVanguardDisposed = false;
+    const madchenVanguardLoader = new GLTFLoader();
+    madchenVanguardLoader.load(
+      '/models/madchen_vanguard.glb',
+      (gltf) => {
+        if (madchenVanguardDisposed) return;
+        const vanguardModel = gltf.scene;
+        vanguardModel.name = 'madchen_vanguard_glb';
+        vanguardModel.position.set(0, 0, 0);
+        vanguardModel.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const standard = mat as THREE.MeshStandardMaterial;
+              if (standard && 'envMapIntensity' in standard) standard.envMapIntensity = 0.9;
+            }
+          }
+        });
+        addInkOutline(vanguardModel);
+        vanguardModel.traverse((child) => {
+          child.userData.entityId = 'entity_madchen_vanguard';
+        });
+        madchenVanguardFallback.root.visible = false;
+        const labelIndex = labelSprites.findIndex(
+          (entry) => entry.sprite === madchenVanguardLabel,
+        );
+        if (labelIndex >= 0) labelSprites.splice(labelIndex, 1);
+        madchenVanguardLabel.removeFromParent();
+        staticPickables.push(vanguardModel);
+        if (runtimeRef.current) {
+          runtimeRef.current.pickableObjects = [
+            ...runtimeRef.current.staticPickables,
+            ...(runtimeRef.current.dynamic?.pickables ?? []),
+          ];
+        }
+        madchenVanguardSlot.add(vanguardModel);
+        addStaticLabel(
+          madchenVanguardSlot,
+          'MÄDCHEN VANGUARD',
+          '#F2C45A',
+          2.34,
+          MADCHEN_VANGUARD_SUBTITLE,
+          0.52,
+        );
+        containerRef.current?.setAttribute('data-madchen-vanguard-loaded', '1');
+        renderOnceRef.current?.();
+      },
+      undefined,
+      () =>
+        console.warn(
+          'Mädchen Vanguard GLB could not be loaded; the procedural vanguard holds the yard.',
+        ),
+    );
+
     // ==================== 8. COMBAT VFX MANAGER & DYNAMIC ACTORS LAYER ====================
     const vfxManager = new CombatVfxManager(scene, { maxActive: 64 });
     const dynamicRoot = new THREE.Group();
@@ -5735,8 +6324,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         castShadow,
         receiveShadow,
       });
-      imperatorRig.root.position.set(0, 1.1, -3.65);
-      addDynLabel(imperatorRig.root, 'Imperator Aurelian', '#E0B04E', 1.9, '§0.1 Palace Throne');
+      // W2-PALACE-01: the Imperator now stands on the front throne dais at
+      // world z −3.14, in front of the hall face; the guards flank him there.
+      imperatorRig.root.position.set(0, 1.3, -3.14);
+      {
+        const stageBox = new THREE.Box3().setFromObject(imperatorRig.root);
+        palaceStageRef.current = {
+          bottom: stageBox.min.y,
+          top: stageBox.max.y,
+          x: 0,
+          z: -3.14,
+        };
+      }
+      addDynLabel(imperatorRig.root, 'Imperator Aurelian', '#E0B04E', 2.6, '§0.1 Palace Throne');
       const imperatorCtrl = createActorAnimController(imperatorRig, { phaseOffset: 0.2 });
       rigs.push(imperatorRig);
       allControllers.push(imperatorCtrl);
@@ -5744,13 +6344,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       dynamicRoot.add(imperatorRig.root);
 
       const praetorianCtrls: ActorAnimController[] = [];
-      [-1.4, 1.4].forEach((gx, gIdx) => {
+      [-1.24, 1.24].forEach((gx, gIdx) => {
         const guardRig = buildArticulatedHumanoid({
           archetype: 'praetorian',
           castShadow,
           receiveShadow,
         });
-        guardRig.root.position.set(gx, 1.1, -3.3);
+        guardRig.root.position.set(gx, 1.3, -2.86);
         const guardCtrl = createActorAnimController(guardRig, {
           phaseOffset: 0.7 + gIdx * 1.2,
         });
@@ -5802,7 +6402,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       domusLabelAnchor.position.set(-9.4, 1.55 + 1.45, 6.8);
       addDynLabel(
         domusLabelAnchor,
-        `Domus ${camp.dynasty.houseName}`,
+        `Domus ${houseShortName(camp.dynasty.houseName)}`,
         '#F5DBA0',
         0,
         `Gen ${camp.dynasty.generation} Sovereign Villa`,
@@ -5854,14 +6454,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           const isMartial = heir.doctrineFocus === 'Martial';
           const rig = buildArticulatedHumanoid({
             archetype: 'heir',
-            scale: 0.68,
+            scale: heir.madchen?.enrolled ? 0.86 : 0.68,
             gender: heir.gender,
             doctrineFocus: heir.doctrineFocus,
             madchenEnrolled: Boolean(heir.madchen?.enrolled),
             castShadow,
             receiveShadow,
           });
-          addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, `Heir · ${heir.doctrineFocus}`);
+          addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, heirOverlayLabel(heir));
           const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
           rigs.push(rig);
           allControllers.push(ctrl);
@@ -6364,6 +6964,91 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       });
       ashlarMat.name = 'columbarium_basalt_ashlar_textured';
       columbariumWall.material = ashlarMat;
+      // W2-PALACE-01: the Palatium hall face shares the same chiselled ashlar
+      // texture (no new asset) so the throne sits in front of cut basalt.
+      palaceHallFaceMat.map = texture;
+      palaceHallFaceMat.color.setHex(0xffffff);
+      palaceHallFaceMat.needsUpdate = true;
+      palaceHallFaceMat.name = 'palace_hall_basalt_ashlar_textured';
+      containerRef.current?.setAttribute('data-palace-hall-ashlar', '1');
+    });
+
+    // ==================== Wave 18 — four more surfaces ====================
+    // 7) Asylum Isle: black-violet eye-mandala opus sectile over the court disc.
+    loadWorldTexture('asylumMindwebMosaic', (texture) => {
+      const mosaicMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        color: 0xffffff,
+        roughness: 0.86,
+        metalness: 0.12,
+        emissive: new THREE.Color(0x1f6f74),
+        emissiveMap: texture,
+        emissiveIntensity: 0.18,
+      });
+      mosaicMat.name = 'asylum_court_mindweb_mosaic';
+      // The cylinder's 0.2 m side would stretch the 1024² sheet ≈111:1 — give
+      // the rim its own patinated-bronze material and keep the mosaic for the cap.
+      const rim = createSurfaceMat(0x22343a, 0.88, 0.12);
+      asylumCourt.material = [rim, mosaicMat, rim]; // three: side, top cap, bottom cap
+    });
+
+    // 8) Chancery of the Veil: violet velvet with gold star-and-eye thread.
+    loadWorldTexture('chanceryVeilVelvet', (texture) => {
+      const velvetMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        color: 0xffffff,
+        roughness: 0.9,
+        metalness: 0.05,
+        emissive: new THREE.Color(0xd8ccff),
+        emissiveMap: texture,
+        emissiveIntensity: 2.0,
+      });
+      velvetMat.name = 'chancery_veil_velvet_wall';
+      chanceryBackWall.material = velvetMat;
+    });
+
+    // 9) Mädchen yard: ivory/charcoal/crimson drill-floor inlay.
+    loadWorldTexture('madchenDrillFloor', (texture) => {
+      const drillMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        color: 0xe8e0d2,
+        roughness: 0.58,
+        metalness: 0.14,
+      });
+      drillMat.name = 'madchen_drill_floor_inlay';
+      madchenYardFloor.material = drillMat;
+    });
+
+    // 10) Palatium steps: imperial porphyry with eagle-and-laurel inlay.
+    loadWorldTexture('palacePorphyry', (texture) => {
+      const porphyryMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        color: 0xffffff,
+        roughness: 0.58,
+        metalness: 0.18,
+        emissive: new THREE.Color(0x2a0c10),
+        emissiveMap: texture,
+        emissiveIntensity: 0.14,
+      });
+      porphyryMat.name = 'palace_steps_imperial_porphyry';
+      palaceSteps.material = porphyryMat;
+      // W2-PALACE-01: the plinth keeps its basalt top; porphyry is a bordered
+      // inlay (4.4 × 2.0 m, one eagle panel across) instead of a full pile.
+      const inlayTex = texture.clone();
+      inlayTex.repeat.set(1, 0.46);
+      inlayTex.needsUpdate = true;
+      wave6Textures.push(inlayTex);
+      const porphyryInlayMat = new THREE.MeshStandardMaterial({
+        map: inlayTex,
+        color: 0xffffff,
+        roughness: 0.58,
+        metalness: 0.18,
+        emissive: new THREE.Color(0x2a0c10),
+        emissiveMap: inlayTex,
+        emissiveIntensity: 0.14,
+      });
+      porphyryInlayMat.name = 'acropolis_plinth_imperial_porphyry_inlay';
+      palaceInlay.material = porphyryInlayMat;
     });
 
     // Animation & Render Loop (ALWAYS scheduled, post-render adaptive cooldown under software WebGL)
@@ -6630,6 +7315,20 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       for (const flame of aetherCandleFlames) {
         flame.scale.y = 1 + Math.sin(simElapsed * 5.6 + flame.position.x * 11) * 0.16;
       }
+      // 2d) The Mädchen Yard: the Vanguard's holo ring drifts and tilts on the
+      // same reduced-motion-aware clock.
+      if (madchenHoloRings.length === 2) {
+        madchenHoloRings[0].rotation.y = Math.sin(simElapsed * 0.55) * 0.34 * holoRate;
+        madchenHoloRings[0].rotation.x = Math.sin(simElapsed * 0.4 + 0.7) * 0.14 * holoRate;
+        madchenHoloRings[0].position.y =
+          2.22 + Math.sin(simElapsed * 1.1) * 0.05 * (reducedMotion ? 0.2 : 1);
+        madchenHoloRings[1].rotation.y = -Math.sin(simElapsed * 0.7 + 0.4) * 0.26 * holoRate;
+        madchenHoloRings[1].position.y =
+          2.22 + Math.sin(simElapsed * 1.35 + 1.2) * 0.06 * (reducedMotion ? 0.2 : 1);
+        madchenHoloCore.rotation.y = simElapsed * 0.9 * holoRate;
+        madchenHoloCore.position.y =
+          2.22 + Math.sin(simElapsed * 1.5 + 0.6) * 0.08 * (reducedMotion ? 0.2 : 1);
+      }
 
       // 3) Sovereign WASD / Double-click Locomotion + Dynamic NPC Crowd & Hound
       const dyn = runtime.dynamic;
@@ -6716,6 +7415,17 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         if (nextNearFlamen !== nearFlamenRef.current) {
           nearFlamenRef.current = nextNearFlamen;
           setNearFlamen(nextNearFlamen);
+        }
+        // The Mädchen Yard lies just east of the Marble, so its prompt wins
+        // in the overlap; the Marble bubble yields to it below.
+        const nextNearMadchenYard =
+          Math.hypot(
+            step.x - MADCHEN_YARD_SITE.x,
+            step.z - MADCHEN_YARD_SITE.z,
+          ) <= MADCHEN_YARD_INTERACT_RADIUS;
+        if (nextNearMadchenYard !== nearMadchenYardRef.current) {
+          nearMadchenYardRef.current = nextNearMadchenYard;
+          setNearMadchenYard(nextNearMadchenYard);
         }
 
         // AI Drone smooth orbit around Sovereign
@@ -6844,6 +7554,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       chanceryMarkusDisposed = true;
       chanceryScribeDisposed = true;
       aetherFlamenDisposed = true;
+      madchenVanguardDisposed = true;
       officeCastDisposed = true;
       libitinariusGlbDisposed = true;
       runtimeRef.current = null;
@@ -6917,6 +7628,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         container.removeAttribute(WORLD_TEXTURES[key].attr);
         container.removeAttribute(WORLD_TEXTURES[key].fallbackAttr);
       }
+      for (const key of WAVE18_TEXTURE_KEYS) {
+        container.removeAttribute(WAVE18_TEXTURES[key].attr);
+        container.removeAttribute(WAVE18_TEXTURES[key].fallbackAttr);
+      }
       for (const attr of [
         'data-rose-texture-loaded',
         'data-rose-texture-fallback',
@@ -6943,6 +7658,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
   const jumpToLandmark = (id: WorldLandmarkId) => {
     audioEngine.playWorldCue('landmark');
+    if (id === 'madchen') audioEngine.playWorldCue('madchen_yard');
     setActiveLandmark(id);
     setFollowSovereign(false);
     const preset = LANDMARK_CAMERAS[id];
@@ -6951,6 +7667,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       controlsRef.current.target.set(...preset.target);
       controlsRef.current.update();
       renderOnceRef.current?.();
+    }
+    if (id === 'palace') {
+      const cam = cameraRef.current;
+      const el = containerRef.current;
+      const stage = palaceStageRef.current;
+      if (cam && el && stage) {
+        cam.updateMatrixWorld();
+        const feet = new THREE.Vector3(stage.x, stage.bottom, stage.z).project(cam);
+        const crown = new THREE.Vector3(stage.x, stage.top, stage.z).project(cam);
+        el.dataset.palaceSubjectHeight = String(
+          Math.round(Math.abs(crown.y - feet.y) * 0.5 * el.clientHeight),
+        );
+      }
     }
     const heldPlayableOffice = OFFICE_PRACTICE_IDS.find(
       (officeId) => officeId === campaign.currentOfficeId
@@ -6969,6 +7698,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       nocturne: 'entity_nocturne',
       chancery: 'entity_chancery',
       aether: 'entity_flamen_aetheris',
+      madchen: 'entity_madchen_yard',
       offices: heldPlayableOffice
         ? `entity_office_${heldPlayableOffice}`
         : 'entity_office_eugenicist',
@@ -7003,7 +7733,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       : ARTWORK_PLATES.filter((p) => p.category === galleryFilter);
 
   return (
-    <div data-testid="world3d-view" className="space-y-5">
+    <div
+      data-testid="world3d-view"
+      data-palace-subject-visible={activeLandmark === 'palace' ? '1' : undefined}
+      className="space-y-5"
+    >
       {/* Top Landmark Fast-Travel Bar */}
       <div className="gothic-panel rounded-lg p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -7019,8 +7753,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 WASD
               </kbd>{' '}
               / Arrow keys or click the ground. Cross the north bridge to the Civic Quarter, take a
-              role duty at a civic post, meet a neighbour, or watch the Amphitheatrum show — there is no
-              world map and no war abroad.
+              role duty at a civic post, meet a neighbour, or watch the Amphitheatrum show. The city
+              keeps the peace the War Table spends — its campaigns are argued from the magistrate's
+              chair.
             </p>
           </div>
           <button
@@ -7123,7 +7858,25 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             </div>
           )}
 
-          {nearLibitinarius && !nearExaminator && (
+          {nearMadchenYard && !nearExaminator && (
+            <div
+              data-testid="madchen-bubble"
+              role="status"
+              className="pointer-events-none absolute left-3 top-3 z-20 max-w-md rounded-xl border border-[#F2C45A]/60 bg-[#0E0C12]/95 px-3.5 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.55)]"
+            >
+              <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#F2C45A]">
+                THE MÄDCHEN <span aria-hidden="true">·</span> {MADCHEN_DRILLMASTER_NAME}
+              </div>
+              <p data-testid="madchen-bubble-text" className="mt-1 font-serif text-[13px] leading-snug text-[#F5EAD6]">
+                {madchenYardTrainerLine(campaign)}
+              </p>
+              <p className="mt-1 font-mono-num text-[9px] uppercase tracking-wider text-[#A39887]">
+                The Mädchen Yard · South-East Court · click the yard or the Vanguard for the Roll
+              </p>
+            </div>
+          )}
+
+          {nearLibitinarius && !nearExaminator && !nearMadchenYard && (
             <div
               data-testid="marble-bubble"
               role="status"
@@ -7599,6 +8352,86 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                       })()}
                     </div>
                   )}
+
+                {selectedEntity &&
+                  (selectedEntity.id === 'entity_madchen_yard' ||
+                    selectedEntity.id === 'entity_madchen_vanguard' ||
+                    selectedEntity.id === 'entity_drillmaster_vibia') &&
+                  (() => {
+                    const board = madchenYardBoard(campaign);
+                    return (
+                      <div
+                        data-testid="madchen-yard-board"
+                        className="mt-2 rounded-lg border border-[#F2C45A]/35 bg-[#17141C] p-3 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#F2C45A]">
+                              {board.title} <span aria-hidden="true">·</span> {board.caption}
+                            </div>
+                            <div className="mt-0.5 font-display text-sm font-bold text-[#F5EAD6]">
+                              {MADCHEN_YARD_NAME}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span
+                              data-testid="madchen-yard-count"
+                              className="rounded border border-[#F2C45A]/40 bg-[#241A12] px-1.5 py-0.5 font-mono-num text-[9px] uppercase text-[#F2C45A]"
+                            >
+                              On the roll {board.enrolled}
+                            </span>
+                            <span
+                              data-testid="madchen-elite-count"
+                              className="rounded border border-[#3EE8D2]/35 bg-[#0E2422] px-1.5 py-0.5 font-mono-num text-[9px] uppercase text-[#7CE0C9]"
+                            >
+                              Elite {board.graduated}
+                            </span>
+                          </div>
+                        </div>
+                        {board.rows.length > 0 ? (
+                          <ul className="space-y-1.5">
+                            {board.rows.map((row, idx) => (
+                              <li
+                                key={row.id}
+                                data-testid={`madchen-yard-row-${idx}`}
+                                className="rounded border border-[#3B322B] bg-[#0F0D13] px-2 py-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-display text-[12px] text-[#F5EAD6]">{row.name}</span>
+                                  <span
+                                    className={`font-mono-num text-[9px] uppercase tracking-wider ${
+                                      row.graduated ? 'text-[#F2C45A]' : 'text-[#7CE0C9]'
+                                    }`}
+                                  >
+                                    {row.label}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 text-[10px] leading-snug text-[#A39887]">{row.detail}</div>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p data-testid="madchen-yard-empty" className="text-[11px] text-[#A39887]">
+                            {board.emptyLine}
+                          </p>
+                        )}
+                        {board.candidateLine && (
+                          <p
+                            data-testid="madchen-yard-candidates"
+                            className="border-t border-[#263041] pt-1.5 text-[11px] leading-snug text-[#E3C98A]"
+                          >
+                            {board.candidateLine}
+                          </p>
+                        )}
+                        <p
+                          data-testid="madchen-yard-closing"
+                          className="text-[10px] leading-snug text-[#A39887]"
+                        >
+                          {board.closing}
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                 {selectedEntity && (
                   <WorldRitesPanel

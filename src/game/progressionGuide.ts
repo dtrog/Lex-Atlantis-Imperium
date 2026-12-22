@@ -19,6 +19,15 @@ import type {
 } from './types';
 import { canPerformAction } from './actionGating';
 import { civicRoleDuties, currentCivicRole } from './civicRoleEngine';
+import { civicInstrumentForRole } from './civicInstruments';
+import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
+
+/** In-page targets a guided CTA can scroll to once its theater has mounted. */
+export type GuideAnchor =
+  | 'household-hub-panel'
+  | 'domus-heir-card'
+  | 'civic-instruments'
+  | 'civic-role-panel';
 
 export type PolitySubTabId =
   | 'overview'
@@ -73,6 +82,10 @@ export interface CampaignObjective {
   cta: string;
   theater: ActiveTheater;
   politySubTab?: Exclude<PolitySubTabId, 'overview'>;
+  /** In-page anchor to scroll into view after switching theater/sub-tab. */
+  anchor?: GuideAnchor;
+  /** Civic duty to open once the role panel lands (same ready entry the CTA names). */
+  focusDutyId?: string;
   /** Opens the research window directly from the civic world. */
   opensTechTree?: boolean;
   done: boolean;
@@ -90,6 +103,9 @@ export interface GuidedNextStep {
   cta: string;
   theater: ActiveTheater;
   politySubTab?: PolitySubTabId;
+  anchor?: GuideAnchor;
+  /** Civic duty to open once the role panel lands (same ready entry the CTA names). */
+  focusDutyId?: string;
 }
 
 /** Local rank lookup (mirrors DOCTRINAL_OFFICES[].rank without creating import cycles). */
@@ -180,9 +196,8 @@ export function getAllowedTheatersForStage(
   stage: ProgressionStage,
   hasActiveCombat: boolean
 ): ActiveTheater[] {
-  // The legacy 'wartable' entry stays allowed here for old saves and the
-  // legacy stage-gating contract. App.tsx hides it from every player-facing
-  // navigation surface and redirects it to the walkable Civic Quarter.
+  // 'wartable' is a Magistrate+ campaign nav entry again: it is hidden from
+  // Citizens and restored in the same stage switch that opens the war room.
   let base: ActiveTheater[];
   switch (stage) {
     case 'vetting':
@@ -289,6 +304,21 @@ export function canAccessStageFeature(
   }
 }
 
+/**
+ * The research window is the Archivist instrument. Every other role reaches
+ * the Officina Scientiae by holding an Archivist office, never by a direct CTA.
+ */
+export function hasResearchInstrument(campaign: CampaignState): boolean {
+  return civicInstrumentForRole(currentCivicRole(campaign).id)?.id === 'research';
+}
+
+/** The ready duty a citizen/magistrate CTA names — the same entry the role panel lists first. */
+function nextReadyCivicDutyId(campaign: CampaignState): string | undefined {
+  return civicRoleDuties(campaign).find(
+    (entry) => !entry.completedThisCycle && !entry.locked && !entry.reason,
+  )?.duty.id;
+}
+
 export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   const stage = deriveProgressionStage(campaign);
 
@@ -332,9 +362,11 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         totalStages: 5,
         stageLabel: 'Stage 2 of 5 · Civis Atlantis',
         title: `Walk the Civic Quarter as ${role.name}`,
-        detail: `Take one of your three ${role.verb} duties at a civic post. Each role has its own decisions and consequences — the city is the game now: no world map, no war abroad.`,
+        detail: `Take one of your three ${role.verb} duties at a civic post. Each role has its own decisions and consequences — the city is where those decisions are paid for; the war itself is directed from the War Table once you hold a magistrate's chair.`,
         cta: 'Enter the Civic Quarter',
         theater: 'world3d',
+        anchor: 'civic-role-panel',
+        focusDutyId: nextReadyCivicDutyId(campaign),
       };
     }
     // After sealing a duty the next ready post is the real next step in the
@@ -354,6 +386,8 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         detail: `Your ${role.name} duties for this cycle are not done. ${nextReadyDuty.duty.description} When all three are sealed, Advance Cycle reopens the posts — or claim a new office in Polity → Offices.`,
         cta: `Take Post ${post}`,
         theater: 'world3d',
+        anchor: 'civic-role-panel',
+        focusDutyId: nextReadyDuty.duty.id,
       };
     }
     if ((campaign.skillPoints ?? 0) > 0) {
@@ -395,12 +429,15 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         `Your office changed your civic role. Walk to a civic post and use the ${role.verb} duty docket; every role now has different decisions, effects and trust. A ranked office or a courtship still opens Domus & Dynasty.`,
       cta: 'Open Civic Duties',
       theater: 'world3d',
+      anchor: 'civic-role-panel',
+      focusDutyId: nextReadyCivicDutyId(campaign),
     };
   }
 
   if (stage === 'domus') {
     const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
-    const hasHeirs = (campaign.dynasty?.heirs?.length ?? 0) > 0;
+    const heirs = campaign.dynasty?.heirs ?? [];
+    const hasHeirs = heirs.length > 0;
     if (!hasSpouse) {
       return {
         stage,
@@ -427,6 +464,59 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         cta: 'Open Domus & Lineage',
         theater: 'polity',
         politySubTab: 'lineage',
+      };
+    }
+    const drilling = heirs.find((heir) => heir.madchen?.enrolled && !heir.madchen.graduated);
+    if (drilling) {
+      const cycles = Math.min(
+        MADCHEN_TRAINING_CYCLES,
+        Math.max(0, drilling.madchen?.trainingCycles ?? 0),
+      );
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: 'The Mädchen are drilling',
+        detail:
+          `${drilling.name} is at the Atlantis Mädchen camp (${cycles}/${MADCHEN_TRAINING_CYCLES} drills). ` +
+          'Cross another cycle to continue her training, or open her heir card to follow the drill.',
+        cta: 'Open the Heir Card',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'domus-heir-card',
+      };
+    }
+    const eligible = heirs.find((heir) => !heir.madchen?.enrolled && hasMadchenPotential(heir).potential);
+    if (eligible) {
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: 'Send her to the Atlantis Mädchen',
+        detail:
+          `${eligible.name} has the grit for the Atlantis Mädchen. Open her heir card under House & Lineage ` +
+          'and send her to the training camps — four drills make a Mädchen.',
+        cta: 'Open Her Heir Card',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'domus-heir-card',
+      };
+    }
+    if (hasHeirs) {
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: 'Hold a rite in the Domus Hub',
+        detail:
+          'Open Polity → House & Lineage and use the Domus Hub to hold a rite — invest an office, dose a household member, or discipline the house.',
+        cta: 'Open the Domus Hub',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'household-hub-panel',
       };
     }
     return {
@@ -473,6 +563,7 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
   const hasPlant = (campaign.powerPlants ?? []).length > 0;
   const demand = campaign.imperatorArenaDemand ?? null;
   const hasTech = (campaign.researchedTechs ?? []).length > 0;
+  const researchInstrument = hasResearchInstrument(campaign);
   const canBuildWunderwaffe = canPerformAction(campaign, 'develop_wonder_weapon').allowed;
 
   const objectives: CampaignObjective[] = [
@@ -493,6 +584,8 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
         'Cross the north bridge to the Civic Quarter and answer a role duty at a civic post. Your office sets the role — citizen, vetting agent, steward and more — and each role has its own three decisions.',
       cta: 'Enter the Civic Quarter',
       theater: 'world3d',
+      anchor: 'civic-role-panel',
+      focusDutyId: nextReadyCivicDutyId(campaign),
       done: Boolean(campaign.civicRole?.lastResult),
       priority: 1,
     },
@@ -533,11 +626,13 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
     {
       id: 'first_research',
       title: 'Open a civic research lane',
-      detail:
-        'Pick one lane and commit: Aether Grid keeps the city lit, the Lex Machine archive preserves civic memory, the Vivarium feeds the arena and the Wunderwerk workshop serves the city’s public works.',
-      cta: 'Open the Tech Tree',
+      detail: researchInstrument
+        ? 'Pick one lane and commit: Aether Grid keeps the city lit, the Lex Machine archive preserves civic memory, the Vivarium feeds the arena and the Wunderwerk workshop serves the city’s public works.'
+        : 'Research is an Archivist instrument. Hold an Archivist office — Archivist, Scientist, Chemist, Psychiatrist, Eugenicist or Libitinarius — then open the Officina Scientiae from the Civic Instruments panel.',
+      cta: researchInstrument ? 'Open the Tech Tree' : 'Open Civic Instruments',
       theater: 'world3d',
-      opensTechTree: true,
+      anchor: researchInstrument ? undefined : 'civic-instruments',
+      opensTechTree: researchInstrument,
       done: hasTech,
       priority: 2,
     },

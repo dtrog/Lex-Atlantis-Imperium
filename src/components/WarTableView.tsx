@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
-import { TECHNOLOGIES, techLicensePrice } from '../game/diplomacyEngine';
+import { techLicenseOptions } from '../game/civicInstruments';
 import { projectAetherCycle } from '../game/aetherCycle';
 import {
   AETHER_HOARDING_THRESHOLD,
@@ -18,7 +18,7 @@ import {
   INTERCESSIO_OVERRIDE_DOMINANCE_COST,
   INTERCESSIO_OVERRIDE_TYRANNY,
 } from '../game/actionGating';
-import { canAccessStageFeature, deriveProgressionStage } from '../game/progressionGuide';
+import { canAccessStageFeature, deriveProgressionStage, hasResearchInstrument } from '../game/progressionGuide';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { PROPAGANDA_TECHNIQUES } from '../game/propagandaEngine';
 import { IMPERIAL_DICTATES } from '../game/imperialDictates';
@@ -259,10 +259,18 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
   )
     ? propagandaFactionId
     : availablePropagandaFactions[0]?.id ?? '';
-  const unownedTechs = TECHNOLOGIES.filter((tech) => !campaign.researchedTechs.includes(tech.id));
-  const effectiveExchangeTechId = unownedTechs.some((tech) => tech.id === exchangeTechId)
+  // Mirror techLicenseOptions exactly so the select never offers a dead end:
+  // tier-1 roots and locked follow-on tiers are absent until `exchangeTech`
+  // would accept them. Every allied legation prices a tech identically, so
+  // de-duplicate to one row per technology.
+  const licensableTechOptions = techLicenseOptions(campaign).filter(
+    (option, index, all) =>
+      option.allyId === selectedNation.id &&
+      all.findIndex((other) => other.allyId === option.allyId && other.techId === option.techId) === index
+  );
+  const effectiveExchangeTechId = licensableTechOptions.some((option) => option.techId === exchangeTechId)
     ? exchangeTechId
-    : unownedTechs[0]?.id ?? '';
+    : licensableTechOptions[0]?.techId ?? '';
   const doctrine = doctrineStance(campaign);
 
   const stage = deriveProgressionStage(campaign);
@@ -1115,13 +1123,15 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                 >
                   Expand Power Plant
                 </button>
-                <button
-                  type="button"
-                  onClick={onOpenTechTree}
-                  className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
-                >
-                  Research Tech Tree
-                </button>
+                {hasResearchInstrument(campaign) && (
+                  <button
+                    type="button"
+                    onClick={onOpenTechTree}
+                    className="px-2.5 py-1.5 rounded text-[11px] font-display uppercase border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] hover:border-[#B778D6]"
+                  >
+                    Research Tech Tree
+                  </button>
+                )}
                 {onFortifyInfrastructure && canPerformAction(campaign, 'power_plant').allowed && (
                   <button
                     type="button"
@@ -1168,12 +1178,14 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                           onChange={(e) => setExchangeTechId(e.target.value)}
                           className="flex-1 min-w-0 px-2 py-1.5 bg-[#0F0D12] border border-[#4A3E33] rounded text-[11px] text-[#EAE1D0]"
                         >
-                          {unownedTechs.length === 0 ? (
-                            <option value="">Every technology is already understood</option>
+                          {licensableTechOptions.length === 0 ? (
+                            <option value="">
+                              No follow-on technology to license — research its prerequisite first
+                            </option>
                           ) : (
-                            unownedTechs.map((tech) => (
-                              <option key={tech.id} value={tech.id}>
-                                {tech.name} · license {techLicensePrice(tech)} DA
+                            licensableTechOptions.map((option) => (
+                              <option key={option.techId} value={option.techId}>
+                                {option.techName} · license {option.price} DA
                               </option>
                             ))
                           )}

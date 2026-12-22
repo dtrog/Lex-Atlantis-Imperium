@@ -15,6 +15,7 @@ import {
   sabotageFacility,
   spreadDoctrine,
 } from './diplomacyEngine';
+import type { TechDef } from './diplomacyEngine';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -143,6 +144,116 @@ test('exchange energy and tech only with allies', () => {
     'apotheosis_engine'
   );
   assert.equal(convergence.ok, false, 'late convergence nodes still need both research lanes');
+});
+
+test('a licence never opens the tree: tier-1 roots are research-only', () => {
+  const base = fresh();
+  const allied = base.nations.find((n) => n.stance === 'allied')!;
+  const funded: CampaignState = { ...base, dinarii: 5000, energyStockpile: 77 };
+  const roots = TECHNOLOGIES.filter((tech) => !tech.requires && !(tech.requiresAll?.length));
+  assert.equal(roots.length, 3, 'the tree still has exactly three prerequisite-free roots');
+  for (const root of roots) {
+    assert.equal(root.tier, 1);
+    const refused = exchangeTech(funded, allied.id, root.id);
+    assert.equal(refused.ok, false, `${root.id} must be researched domestically, not licensed`);
+    assert.match(refused.message, /research/i);
+    assert.equal(refused.state, funded, 'a refused licence leaves the campaign untouched');
+    assert.equal(refused.state.dinarii, 5000);
+    assert.equal(refused.state.energyStockpile, 77);
+    assert.deepEqual(refused.state.researchedTechs, []);
+  }
+});
+
+test('any prerequisite-free node is research-only, including a future tiered root', () => {
+  const synthetic: TechDef = {
+    id: 'synthetic_future_root',
+    name: 'Synthetic Future Root',
+    branch: 'energy',
+    tier: 2,
+    costDinarii: 100,
+    costEnergy: 0,
+    description: 'test only',
+    effect: 'test only',
+    unlocks: ['test'],
+    rationale: 'A prerequisite-free node added in a future wave must never be licensable.',
+  };
+  TECHNOLOGIES.push(synthetic);
+  try {
+    const base = fresh();
+    const allied = base.nations.find((n) => n.stance === 'allied')!;
+    const funded: CampaignState = { ...base, dinarii: 5000 };
+    const refused = exchangeTech(funded, allied.id, synthetic.id);
+    assert.equal(refused.ok, false, 'no-prerequisite is the rule, not a hard-coded tier-1 list');
+    assert.equal(refused.state, funded);
+  } finally {
+    TECHNOLOGIES.pop();
+  }
+});
+
+test('researching a root opens its follow-on tier to a 154 DA licence with no energy cost', () => {
+  const base = fresh();
+  const allied = base.nations.find((n) => n.stance === 'allied')!;
+  const funded: CampaignState = { ...base, dinarii: 5000, energyStockpile: 200 };
+  const researched = researchTech(funded, 'aether_condenser');
+  assert.equal(researched.ok, true, researched.message);
+  assert.equal(researched.state.dinarii, funded.dinarii - 120);
+  assert.equal(researched.state.energyStockpile, funded.energyStockpile - 20);
+
+  const licensed = exchangeTech(researched.state, allied.id, 'promethium_bloom');
+  assert.equal(licensed.ok, true, licensed.message);
+  assert.equal(licensed.state.dinarii, researched.state.dinarii - 154, 'the licence is 70% of 220 DA');
+  assert.equal(licensed.state.energyStockpile, researched.state.energyStockpile, 'a licence costs no energy');
+  assert.ok(licensed.state.researchedTechs.includes('promethium_bloom'));
+  const allyBefore = researched.state.nations.find((n) => n.id === allied.id)!;
+  const allyAfter = licensed.state.nations.find((n) => n.id === allied.id)!;
+  assert.equal(
+    allyAfter.doctrineSpread,
+    Math.min(100, (allyBefore.doctrineSpread ?? 0) + 3),
+    'the licence still warms the ally by +3 doctrine spread'
+  );
+});
+
+test('a tier-3 licence still waits for its prerequisite', () => {
+  const base = fresh();
+  const allied = base.nations.find((n) => n.stance === 'allied')!;
+  const funded: CampaignState = {
+    ...base,
+    dinarii: 5000,
+    energyStockpile: 200,
+    researchedTechs: ['aether_condenser'],
+  };
+  const blocked = exchangeTech(funded, allied.id, 'void_capacitor');
+  assert.equal(blocked.ok, false, 'the tier-3 Void Capacitor is not licensable yet');
+  assert.match(blocked.message, /Promethium Bloom/);
+  assert.equal(blocked.state, funded);
+
+  const unlocked: CampaignState = {
+    ...funded,
+    researchedTechs: ['aether_condenser', 'promethium_bloom'],
+  };
+  const ok = exchangeTech(unlocked, allied.id, 'void_capacitor');
+  assert.equal(ok.ok, true, ok.message);
+  assert.equal(ok.state.dinarii, unlocked.dinarii - 266);
+  assert.equal(ok.state.energyStockpile, unlocked.energyStockpile, 'no energy is charged for the licence');
+});
+
+test('licensing obeys the same Trial of Spirit gate as research', () => {
+  const base = fresh();
+  const allied = base.nations.find((n) => n.stance === 'allied')!;
+  const preTrial: CampaignState = {
+    ...base,
+    dinarii: 5000,
+    energyStockpile: 200,
+    researchedTechs: ['aether_condenser'],
+    vetting: { ...base.vetting, completed: false, duelWon: false },
+  };
+  const refused = exchangeTech(preTrial, allied.id, 'promethium_bloom');
+  assert.equal(refused.ok, false, 'no licence before the Trial of Spirit');
+  assert.match(refused.message, /Trial of Spirit/i);
+  assert.equal(refused.state, preTrial);
+  assert.equal(refused.state.dinarii, 5000);
+  assert.equal(refused.state.energyStockpile, 200);
+  assert.deepEqual(refused.state.researchedTechs, ['aether_condenser']);
 });
 
 test('Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {

@@ -283,7 +283,6 @@ import { spawnOperative, dismissOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
 import { RaceTrack3D } from './components/RaceTrack3D';
-import { DiceRollOverlay } from './components/DiceRollOverlay';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { CampaignObjectivesPanel } from './components/CampaignObjectivesPanel';
@@ -297,6 +296,7 @@ import {
   getAllowedPolitySubTabsForStage,
   getAllowedTheatersForStage,
   getGuidedNextStep,
+  hasResearchInstrument,
 } from './game/progressionGuide';
 import { canLaunchCombatMission } from './game/actionGating';
 import { ImperialBriefingModal } from './components/ImperialBriefingModal';
@@ -304,6 +304,24 @@ import { acceptImperialMission, acknowledgeMissionResult, declineImperialMission
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
 import { EugenicsExperiment3D, type EugenicsCinematicScene } from './components/EugenicsExperiment3D';
+import { DomusCeremony3D } from './components/DomusCeremony3D';
+import {
+  announceDomusCeremony,
+  ceremonyForAdultery,
+  ceremonyForDiscipline,
+  ceremonyForSlaveOrder,
+  subscribeDomusCeremony,
+  type DomusCeremonyScene,
+} from './game/domusCeremony';
+import { DeedCinematic3D } from './components/DeedCinematic3D';
+import {
+  announceDeedCinematic,
+  deedCinematicScene,
+  statusCinematicScene,
+  subscribeDeedCinematic,
+  type DeedCinematicScene,
+} from './game/deedCinematic';
+import { nocturneLedger } from './game/nocturneStory';
 import { Zersetzung3D } from './components/Zersetzung3D';
 import { TortureDungeon3D } from './components/TortureDungeon3D';
 import { BeastZoo3D } from './components/BeastZoo3D';
@@ -440,6 +458,31 @@ function spotlightWorld3D() {
   }, 80);
 }
 
+const GUIDE_ANCHORS = new Set([
+  'household-hub-panel',
+  'domus-heir-card',
+  'civic-instruments',
+  'civic-role-panel',
+]);
+
+/**
+ * A guided CTA can name an in-page target. Wait for the theater/sub-tab to
+ * mount (it may take a frame or two), then bring that target to the middle of
+ * the viewport. Unknown anchors are ignored, never turned into selectors.
+ */
+function scrollGuideAnchor(anchor: string | undefined) {
+  if (!anchor || !GUIDE_ANCHORS.has(anchor)) return;
+  const tryScroll = (attempt: number) => {
+    const target = document.querySelector<HTMLElement>(`[data-testid="${anchor}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (attempt < 40) window.setTimeout(() => tryScroll(attempt + 1), 60);
+  };
+  window.setTimeout(() => tryScroll(0), 120);
+}
+
 export default function App() {
   const autostart =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -474,9 +517,10 @@ export default function App() {
   const [fieldManualOpen, setFieldManualOpen] = useState<boolean>(false);
   const [imperialBriefingOpen, setImperialBriefingOpen] = useState<boolean>(false);
   const [companionSeed, setCompanionSeed] = useState<{ text: string; nonce: number } | null>(null);
-  const [diceRoll, setDiceRoll] = useState<{ title: string; result: number; sides: number } | null>(null);
   const lastOfferedMissionRef = useRef<string | null>(null);
   const [guidePolityTab, setGuidePolityTab] = useState<'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null>(null);
+  const [civicFocusRequest, setCivicFocusRequest] = useState<{ dutyId: string; nonce: number } | null>(null);
+  const civicFocusNonceRef = useRef(0);
   // PolityView reports back once it has applied a guided sub-tab, so the request
   // is one-shot and cannot re-apply over the player's later manual choices.
   const consumeGuidePolityTab = useCallback(() => setGuidePolityTab(null), []);
@@ -495,6 +539,30 @@ export default function App() {
     mode: 'breed' | 'crossbreed';
   } | null>(null);
   const [eugenicsCinematic, setEugenicsCinematic] = useState<EugenicsCinematicScene | null>(null);
+  const [domusCeremony, setDomusCeremony] = useState<DomusCeremonyScene | null>(null);
+  useEffect(() => subscribeDomusCeremony((scene) => setDomusCeremony(scene)), []);
+  const [deedCinematic, setDeedCinematic] = useState<DeedCinematicScene | null>(null);
+  const deedQueueRef = useRef<DeedCinematicScene[]>([]);
+  const heavyOverlayRef = useRef(false);
+  useEffect(() => {
+    heavyOverlayRef.current = !!(eugenicsCinematic || domusCeremony);
+  }, [eugenicsCinematic, domusCeremony]);
+  useEffect(() => subscribeDeedCinematic((scene) => {
+    if (heavyOverlayRef.current) {
+      deedQueueRef.current.push(scene);
+    } else {
+      setDeedCinematic(scene);
+    }
+  }), []);
+  const flushDeedQueue = () => {
+    const next = deedQueueRef.current.shift();
+    if (next) setDeedCinematic(next);
+  };
+  // The Censor's Ledger: announce a brand for each newly earned deed.
+  const lastDeedIdRef = useRef<string>('');
+  const deedInitializedRef = useRef(false);
+  // Household status: someone fell to the bottle.
+  const householdAlcoholicRef = useRef(false);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   // A clean start (and the autostart/dev boot) lands in the living 3D city.
   // The title flow's startNewCampaign also sets world3d explicitly.
@@ -513,6 +581,32 @@ export default function App() {
     return () => window.removeEventListener('keydown', onCommandPaletteKey);
   }, []);
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
+  // The Censor's Ledger: announce a brand for each newly earned deed.
+  useEffect(() => {
+    const deeds = campaign.deeds ?? [];
+    const last = deeds.length ? deeds[deeds.length - 1].id : '';
+    if (!deedInitializedRef.current) {
+      lastDeedIdRef.current = last;
+      deedInitializedRef.current = true;
+      return;
+    }
+    if (last !== lastDeedIdRef.current) {
+      lastDeedIdRef.current = last;
+      if (last) {
+        announceDeedCinematic(deedCinematicScene(deeds[deeds.length - 1], campaign.notoriety));
+      }
+    }
+  }, [campaign.deeds, campaign.notoriety]);
+  // Household status: someone fell to the bottle.
+  useEffect(() => {
+    const dependents = nocturneLedger(campaign).alcoholDependents;
+    if (dependents > 0 && !householdAlcoholicRef.current) {
+      householdAlcoholicRef.current = true;
+      announceDeedCinematic(statusCinematicScene('alcoholic', campaign.cycle, campaign.notoriety));
+    } else if (dependents <= 0) {
+      householdAlcoholicRef.current = false;
+    }
+  }, [campaign, campaign.cycle, campaign.notoriety]);
   // Auto-open the Imperial Briefing the first time a new mission is offered.
   useEffect(() => {
     const m = campaign.assignedMission;
@@ -771,6 +865,11 @@ export default function App() {
   const applyLoadedPayload = useCallback(
     (payload: SaveGamePayload, notice: string) => {
       audioEngine.playSealStamp();
+      // Loading a ledger is not earning a brand: re-baseline the Censor's
+      // watcher so the last recorded deed (or an old drinking habit) does not
+      // replay its cinematic from the title screen / a quick resume.
+      deedInitializedRef.current = false;
+      householdAlcoholicRef.current = true;
       setCampaign(payload.campaign);
       setCombat(payload.combat);
       setCombatLoadEpoch((epoch) => epoch + 1);
@@ -819,6 +918,13 @@ export default function App() {
     (objective: CampaignObjective) => {
       audioEngine.playClick();
       setFieldManualOpen(false);
+      if (objective.opensTechTree && !hasResearchInstrument(campaign)) {
+        setGuidePolityTab(null);
+        showToast(
+          'Research is the Archivist instrument. Hold an Archivist office — Archivist, Scientist, Chemist, Psychiatrist, Eugenicist or Libitinarius — to open the Officina Scientiae.',
+        );
+        return;
+      }
       if (objective.opensTechTree) {
         setGuidePolityTab(null);
         if (canAccessStageTheater(campaign, 'world3d', Boolean(combat))) {
@@ -832,6 +938,10 @@ export default function App() {
         setGuidePolityTab(null);
         setTheater('polity');
         return;
+      }
+      if (objective.focusDutyId) {
+        civicFocusNonceRef.current += 1;
+        setCivicFocusRequest({ dutyId: objective.focusDutyId, nonce: civicFocusNonceRef.current });
       }
       if (objective.theater === 'polity') {
         const allowedSubs = getAllowedPolitySubTabsForStage(deriveProgressionStage(campaign));
@@ -852,13 +962,15 @@ export default function App() {
         if (!safeSub && deriveProgressionStage(campaign) === 'vetting') {
           spotlightVettingTrial();
         }
+        scrollGuideAnchor(objective.anchor);
         return;
       }
       setGuidePolityTab(null);
       setTheater(objectiveTheater);
       if (objectiveTheater === 'world3d') spotlightWorld3D();
+      scrollGuideAnchor(objective.anchor);
     },
-    [campaign, combat]
+    [campaign, combat, showToast]
   );
 
   // Advance one Imperial Cycle and surface a single in-fiction telegraph when a
@@ -2687,6 +2799,18 @@ export default function App() {
               audioEngine.playSealStamp();
               const res = applyForDoctrinalOffice(campaign, officeId, statement);
               setCampaign(res.state);
+              if (res.approved) {
+                const def = getOfficeDef(officeId);
+                announceDomusCeremony({
+                  kind: 'office',
+                  actorName: campaign.profile.name,
+                  title: def.title,
+                  subtitle: def.latinTitle,
+                  cost: def.requirements.applicationFee,
+                  ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
+                  tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
+                });
+              }
               return { approved: res.approved, message: res.message };
             }}
             onPetitionLaw={(lawId, overrideIntercessio) => {
@@ -2782,10 +2906,19 @@ export default function App() {
             onDisciplineSpouse={() => {
               audioEngine.playClick();
               const res = disciplineSpouse(campaign);
-              if (res.ok && typeof res.roll === 'number') {
-                setDiceRoll({ title: 'Household Discipline (Luck Check)', result: res.roll, sides: 100 });
-              }
               setCampaign(res.state);
+              if (res.ok && campaign.dynasty.spouseName) {
+                announceDomusCeremony(ceremonyForDiscipline({
+                  actorName: campaign.profile.name,
+                  targetName: campaign.dynasty.spouseName,
+                  targetRole: 'the spouse',
+                  detail: 'the rod',
+                  message: res.message,
+                  ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
+                  tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
+                  roll: res.roll,
+                }));
+              }
               return { ok: res.ok, message: res.message };
             }}
             onDefySpouse={() => {
@@ -2804,10 +2937,18 @@ export default function App() {
               audioEngine.playClick();
               const slave = campaign.slaves.find((s) => s.health > 0);
               const res = slave ? attemptAdulteryCore(campaign, slave.id) : { state: campaign, ok: false, message: 'You have no slave.' };
-              if (res.ok && typeof res.roll === 'number') {
-                setDiceRoll({ title: 'Secret Affair (Luck Check)', result: res.roll, sides: 100 });
-              }
               setCampaign(res.state);
+              if (res.ok && slave) {
+                announceDomusCeremony(ceremonyForAdultery({
+                  actorName: campaign.profile.name,
+                  targetName: slave.name,
+                  targetRole: 'a slave of the house',
+                  message: res.message,
+                  ethicsDelta: res.state.ethicalScore - campaign.ethicalScore,
+                  tyrannyDelta: (res.state.alignment?.tyranny ?? 0) - (campaign.alignment?.tyranny ?? 0),
+                  roll: res.roll,
+                }));
+              }
               return { ok: res.ok, message: res.message };
             }}
             onGiveSpouseGift={() => {
@@ -2951,7 +3092,18 @@ export default function App() {
             }}
             onDisciplineSlave={(slaveId, mode) => {
               audioEngine.playClick();
-              setCampaign((prev) => disciplineSlave(prev, slaveId, mode));
+              const next = disciplineSlave(campaign, slaveId, mode);
+              setCampaign(next);
+              // Announce only what the engine actually did: a maxed work rate or
+              // already-reduced rations is a no-op, not a lesson.
+              const scene = ceremonyForSlaveOrder({
+                actorName: campaign.profile.name,
+                before: campaign,
+                after: next,
+                slaveId,
+                mode,
+              });
+              if (scene) announceDomusCeremony(scene);
             }}
             onKillSlave={(slaveId) => {
               const slave = campaign.slaves.find((s) => s.id === slaveId);
@@ -3493,9 +3645,7 @@ export default function App() {
                   progenyName: progeny.name,
                   progenyColors: appearance,
                   progenyStrainName: appearance.strainName,
-                  cost: 350,
-                  ethicsDelta: 0,
-                  tyrannyDelta: 0,
+                  cost: res.cost,
                 });
               }
             }}
@@ -3560,9 +3710,9 @@ export default function App() {
                 progenyName: hybrid.name,
                 progenyColors: appearance,
                 progenyStrainName: appearance.strainName,
-                cost: 300,
-                ethicsDelta: -18,
-                tyrannyDelta: 5,
+                cost: res.cost,
+                ethicsDelta: res.ethicsDelta,
+                tyrannyDelta: res.tyrannyDelta,
               });
             }}
             onCloneBeast={(beastId) => {
@@ -3861,6 +4011,7 @@ export default function App() {
           <ImperiumWorld3DView
             {...worldRiteCallbacks}
             campaign={campaign}
+            civicFocusRequest={civicFocusRequest}
             onOpenOfficePractica={() => {
               audioEngine.playClick();
               // Clear first, then set on the next tick (same one-shot pattern
@@ -4678,7 +4829,13 @@ export default function App() {
 
       {beastLab3D && <BeastBreeding3D {...beastLab3D} onClose={() => setBeastLab3D(null)} />}
       {eugenicsCinematic && (
-        <EugenicsExperiment3D {...eugenicsCinematic} onClose={() => setEugenicsCinematic(null)} />
+        <EugenicsExperiment3D {...eugenicsCinematic} onClose={() => { setEugenicsCinematic(null); flushDeedQueue(); }} />
+      )}
+      {domusCeremony && (
+        <DomusCeremony3D {...domusCeremony} onClose={() => { setDomusCeremony(null); flushDeedQueue(); }} />
+      )}
+      {deedCinematic && (
+        <DeedCinematic3D {...deedCinematic} onClose={() => { setDeedCinematic(null); flushDeedQueue(); }} />
       )}
 
       {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}
@@ -4849,15 +5006,6 @@ export default function App() {
             showToast(res.message);
           }}
           onClose={() => setRace3DOpen(false)}
-        />
-      )}
-
-      {diceRoll && (
-        <DiceRollOverlay
-          title={diceRoll.title}
-          result={diceRoll.result}
-          sides={diceRoll.sides}
-          onClose={() => setDiceRoll(null)}
         />
       )}
 

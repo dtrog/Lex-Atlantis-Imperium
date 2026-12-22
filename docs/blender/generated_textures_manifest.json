@@ -70,5 +70,46 @@
   },
   "wave7": {
     "arena_sand": "public/textures/arena_sand.jpg replaced by the audited seamless candidate (same 1024x1024, repeat 2x2); report docs/gamedev-team/wave-7/03-texture-depth.md. Wave-6 capture texture-expansion-arena-live.png was taken before adoption."
+  },
+  "wave18": {
+    "generated": "2026-12-22",
+    "provider": "google-sub (gemini-3.1-flash-image) via generate_image",
+    "note": "Four more texture sheets for Wave 18 (Asylum court, Chancery wall, Mädchen drill floor, Palatium steps). Default Google API key returned 402 (prepayment credits depleted); google-sub worked. Source copies under dsh-image-gen/. No plate crops used.",
+    "files": [
+      {
+        "path": "public/textures/asylum_mindweb_mosaic.jpg",
+        "bytes": 1275238,
+        "sha256": "5577199d7a2e7874bb463d17ad78aeb7fb60eef5fde2e49e7b220353f3c1c11d",
+        "source": "google-sub / gemini-3.1-flash-image",
+        "note": "Asylum Isle court floor — eye-mandala opus sectile (Wave 18)"
+      },
+      {
+        "path": "public/textures/chancery_veil_velvet.jpg",
+        "bytes": 911331,
+        "sha256": "c94ddde320316db6f0f14dd52c81cbf2f8160a499e956a848d92d245120745a6",
+        "source": "google-sub / gemini-3.1-flash-image",
+        "note": "Chancery of the Veil back wall — violet velvet with gold thread (Wave 18)"
+      },
+      {
+        "path": "public/textures/madchen_drill_floor.jpg",
+        "bytes": 1196057,
+        "sha256": "30281e3cf2a702a7c0e9d789eea8909cbf1d6365576ebcd6324e5f40a8899f73",
+        "source": "google-sub / gemini-3.1-flash-image",
+        "note": "Mädchen training-yard drill floor — marble/basalt/crimson inlay (Wave 18)"
+      },
+      {
+        "path": "public/textures/palace_porphyry.jpg",
+        "bytes": 1293447,
+        "sha256": "163447a21470620502a66c8b79352b66c0477ae3f402b6b0e2a0cdff34388949",
+        "source": "google-sub / gemini-3.1-flash-image",
+        "note": "Palatium steps — imperial porphyry with eagle-and-laurel inlay (Wave 18)"
+      }
+    ],
+    "prompts": {
+      "asylum_mindweb_mosaic.jpg": "Seamless tileable square 3D surface texture for a dark psychiatric asylum court floor, flat orthographic top-down view, edge-to-edge, no perspective, no cast shadows, no objects, no readable text. Black-violet and deep teal mosaic tesserae forming concentric watchful-eye mandalas and faint cyan neural-filament circuitry, tarnished brass inlay lines, small ivory bone-white tesserae accents, subtle worn polish and hairline cracks. Lex Atlantis: Imperium ink-woodcut cyberpunk style, gothic Roman opus sectile, crisp, high detail, balanced mid-dark value so it reads under torch and holo light, no border, no frame, no watermark.",
+      "chancery_veil_velvet.jpg": "Seamless tileable square 3D surface texture for the wall of a secret tribunal chamber, flat orthographic front view, edge-to-edge, no perspective, no objects, no readable text. Near-black violet velvet drapery with ghostly veil folds, subtle woven gold thread of stars and closed-eye sigils, fine vertical threads, faint ink-blue aura like a curtain of secrets, aged linen dullness, deep shadows and restrained highlights, ink-woodcut cyberpunk gothic Roman style, no border, no frame, no watermark.",
+      "madchen_drill_floor.jpg": "Seamless tileable square 3D surface texture for the training-yard floor of an elite all-female vanguard order, flat orthographic top-down view, edge-to-edge, no perspective, no shadows, no objects, no readable text. Pale ivory-grey marble and charcoal basalt inlays, crimson ribbon-like bands crossing in disciplined chevrons, fine brass geometric lines and tiny gold rivets, hairline cracks and polished wear, restrained elegance, ink-woodcut cyberpunk Roman aesthetic, no border, no frame, no watermark.",
+      "palace_porphyry.jpg": "Seamless tileable square 3D surface texture for imperial palace steps, flat orthographic top-down view, edge-to-edge, no perspective, no cast shadows, no objects, no readable text. Deep imperial purple-red porphyry stone with polished crimson-black mottling, fine warm gold veins, subtle bronze inlaid striations repeating evenly, small chips and aged wear, high status, dark but readable midtones, gothic Roman and Byzantine opus sectile and ink-woodcut cyberpunk style, no border, no frame, no watermark."
+    }
   }
 }

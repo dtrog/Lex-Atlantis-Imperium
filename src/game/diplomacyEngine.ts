@@ -333,16 +333,30 @@ export function exchangeTech(
   if (!nation || nation.stance !== 'allied') {
     return { state: campaign, ok: false, message: 'Technology can only be exchanged with an allied nation.' };
   }
+  // Licensing is a follow-on shortcut, never a door into the tree: it obeys
+  // the same Trial-of-Spirit stage gate as domestic research.
+  const gate = canUseStageGatedFeature(campaign);
+  if (!gate.allowed) return { state: campaign, ok: false, message: gate.reason };
   const tech = getTechDef(techId);
   if (!tech) return { state: campaign, ok: false, message: 'Unknown technology.' };
   if (hasTech(campaign, techId)) return { state: campaign, ok: false, message: 'Already researched domestically.' };
+  // Tier-1 roots (and any future prerequisite-free node) are research-only:
+  // a licence can shortcut a follow-on tier, never the entry into the tree.
+  const prerequisites = [
+    ...(tech.requires ? [tech.requires] : []),
+    ...(tech.requiresAll ?? []),
+  ];
+  if (prerequisites.length === 0) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${tech.name} is a tier-1 root and must be researched domestically.`,
+    };
+  }
   // Licensing shortcuts the DA/energy price, never the research lanes: a
   // convergence node cannot be bought before its prerequisites are understood
   // (§17 tech gates are absolute).
-  const missingPrereqs = [
-    ...(tech.requires && !hasTech(campaign, tech.requires) ? [tech.requires] : []),
-    ...(tech.requiresAll ?? []).filter((id) => !hasTech(campaign, id)),
-  ];
+  const missingPrereqs = prerequisites.filter((id) => !hasTech(campaign, id));
   if (missingPrereqs.length > 0) {
     const names = missingPrereqs.map((id) => getTechDef(id)?.name ?? id).join(' + ');
     return {
