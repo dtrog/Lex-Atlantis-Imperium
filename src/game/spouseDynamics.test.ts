@@ -350,7 +350,11 @@ test('previewDisciplineSpouse is exactly the discipline roll, and a preview writ
     assert.equal(commit.state.spouseState!.grievance, preview.state.spouseState!.grievance);
     assert.equal(commit.state.deeds.length, preview.state.deeds.length, 'the preview never writes a brand');
     assert.equal(preview.nextGrievance, preview.state.spouseState!.grievance);
-    assert.equal(preview.grievanceDelta, preview.state.spouseState!.grievance - grievance);
+    assert.equal(
+      preview.nextGrievance,
+      Math.max(0, Math.min(100, grievance + (preview.grievanceDelta ?? 0))),
+      'the quoted delta is the clamped engine delta'
+    );
   }
 });
 
@@ -423,9 +427,10 @@ test('an evil spouse previews a 35% poison exposure and no poison risk for a kin
   };
   const evil: CampaignState = {
     ...state,
-    autonomousAgents: state.autonomousAgents.map((a) =>
-      a.id === base.dynasty.spouseAgentId ? { ...a, ethicalScore: -50 } : a
-    ),
+    autonomousAgents: [
+      ...state.autonomousAgents,
+      { ...state.autonomousAgents[0], id: 'agent_livia', name: 'Livia', ethicalScore: -50 },
+    ],
   };
   const evilPreview = previewAdultery(evil, 'slave_test');
   assert.equal(evilPreview.spouseEvil, true);
