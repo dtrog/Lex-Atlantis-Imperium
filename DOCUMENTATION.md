@@ -118,6 +118,7 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | **[`docs/living-atmosphere.md`](docs/living-atmosphere.md)** | **Living atmosphere & immersive mode:** GIMP-polished eclipse sky dome, animated tidal caustics and Aquila civic hologram; aether motes and arena embers with reduced-motion and cleanup paths; F/Esc world theater and app-wide full-screen controls; provenance, Blender usage and optional polish tools |
 
 | **[`docs/blender-mcp.md`](docs/blender-mcp.md)** | **Atlantis Blender bridge:** pinned mcp-for-blender 2.7.0 + add-on 2.11 on Blender 5.3.1; local @local/atlantis-blender-mcp bundle installed in DSH; live add-on status, scene introspection, viewport capture and safe-mode texture-decode receipts; loopback/telemetry guardrails and removal |
+| **[`docs/atlantis-aether-eclipse.md`](docs/atlantis-aether-eclipse.md)** | **ATLANTIS · Aether Eclipse:** a 1600×900 Blender 5.3.1 / EEVEE establishing preview authored through the live BlenderMCP bridge from the untouched 413-mesh Civic Quarter GLB and three GIMP-polished Living Atmosphere plates — tidal island and lantern causeway, eclipse sky, additive Aquila hologram, 64 motes, 11 lights, Fog Glow compositor, packed editable .blend, script, proof manifest, reopened-file receipts and limits |
 
 ### Archive Band III — Amphitheatrum, Beasts & Servitude
 

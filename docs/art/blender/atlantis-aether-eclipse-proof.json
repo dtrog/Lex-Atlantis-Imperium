@@ -1,0 +1,215 @@
+{
+  "id": "atlantis-aether-eclipse-blender-preview",
+  "title": "ATLANTIS · Aether Eclipse",
+  "date": "2026-12-22",
+  "status": "complete-preview / offline establishing shot",
+  "purpose": "Use the verified live BlenderMCP bridge and the GIMP-polished Living Atmosphere plates to author a polished, recoverable Blender establishing scene for the Atlantis Civic Quarter.",
+  "rules": {
+    "units": "1 Blender unit = 1 metre",
+    "axes": "Z up; -Y toward the opening camera",
+    "frame": "1 (static establishing shot)",
+    "still": [
+      1600,
+      900
+    ]
+  },
+  "authoredWith": {
+    "blender": "5.3.1",
+    "transport": "DSH mcp__blender__execute_blender_code on live GUI Blender at 127.0.0.1:9876",
+    "helper": "scripts/blender/atlantis_eclipse_preview.py",
+    "script": {
+      "bytes": 21500,
+      "md5": "a74a66ff4619b35f162516c1d33934db",
+      "sha256": "4f86186f9a8af35d3f724723d07c4b76e45ee065a90e4d07e102db751ce1664e"
+    },
+    "method": "main() sent as safe-mode code through DSH MCP; script read_homefile(use_empty=True) then built from the Civic Quarter GLB; four preview iterations followed by final regression check"
+  },
+  "sources": {
+    "model": {
+      "path": "public/models/civic_quarter.glb",
+      "bytes": 1332264,
+      "sha256": "060373179ca4eb218cec571af8e3f77b8deca2c9bb73ccdaf3d8ce0b4ac6300b",
+      "meshes": 413,
+      "triangles": 22112,
+      "vertices": 11860,
+      "bounds": {
+        "min": [
+          -6.275,
+          -5.35,
+          0
+        ],
+        "max": [
+          6.275,
+          5.92,
+          8.27
+        ],
+        "size": [
+          12.55,
+          11.27,
+          8.27
+        ]
+      },
+      "modified": false
+    },
+    "plates": [
+      {
+        "key": "sky",
+        "path": "public/textures/living-atmosphere/aether-eclipse-sky.jpg",
+        "width": 2048,
+        "height": 1024,
+        "bytes": 366191,
+        "md5": "dbf29d035d8aa9d4d5f152783ae5c096",
+        "sha256": "49b3fa6d80d4b01ad6446a61c92891ee90dfa9c05de232293042f05139762126",
+        "polish": "GIMP 3.2.8; see docs/living-atmosphere.md"
+      },
+      {
+        "key": "water",
+        "path": "public/textures/living-atmosphere/tidal-caustics.jpg",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 519864,
+        "md5": "1967708b085f357726f7ab7061690716",
+        "sha256": "0a9fc8df1d608373ff3f472a68620dfe9c659890c8eeea5e7bc0104567bfcf52",
+        "polish": "GIMP 3.2.8; see docs/living-atmosphere.md"
+      },
+      {
+        "key": "aquila",
+        "path": "public/textures/living-atmosphere/aquila-hologram.png",
+        "width": 1024,
+        "height": 1024,
+        "bytes": 902770,
+        "md5": "5ab61ab8339e0d6a69c0f4ad83df97f6",
+        "sha256": "89924c3453a895256ab7138293073d8e62921d3b50e9f45643e7598c5c9e7dd3",
+        "polish": "GIMP 3.2.8; see docs/living-atmosphere.md"
+      }
+    ],
+    "untouched": "The original studio/preview files and all source assets were not modified."
+  },
+  "scene": {
+    "blend": {
+      "path": "docs/art/blender/atlantis-aether-eclipse.blend",
+      "bytes": 2277194,
+      "md5": "d4e2de94072baf707ac7d2a4fdeed42b",
+      "sha256": "52b4b241388f122e16dfe3cce5378d18899ff3ac765e9039893142ccf97928f3",
+      "blenderVersion": "5.3.1",
+      "engine": "BLENDER_EEVEE",
+      "resolution": [
+        1600,
+        900
+      ],
+      "resolutionPercent": 100,
+      "samples": 64,
+      "colorTransform": "AgX / Medium High Contrast / exposure 0.15",
+      "camera": "CAM · Aether Eclipse opening",
+      "cameraLocation": [
+        9,
+        -24,
+        5
+      ],
+      "cameraTarget": [
+        0,
+        0.2,
+        3
+      ],
+      "lensMm": 30,
+      "sensorWidthMm": 36,
+      "compositor": "ATLANTIS · Aether glow / Fog Glow (threshold 1.05, size 8, strength 0.34)",
+      "world": "WORLD · Atlantis night ambience (eclipse environment 0.34)",
+      "collections": [
+        "01 · CIVIC QUARTER (source GLB)",
+        "02 · ISLAND & CAUSEWAY",
+        "03 · TIDAL CAUSTIC POOL",
+        "04 · AETHER ECLIPSE",
+        "05 · AQUILA HOLOGRAM",
+        "06 · LIGHTS & CAMERA",
+        "07 · MOTES & EMBERS"
+      ],
+      "objectCount": 531,
+      "meshCount": 519,
+      "lightCount": 11,
+      "materialCount": 19,
+      "meshObjectBreakdown": "413 imported Civic Quarter meshes + 106 staging meshes (island, causeway details, sky, water, hologram, 64 motes); source model geometry untouched",
+      "addedStage": [
+        "basalt upper terrace and lower tidal quay",
+        "tidal water plane (200m) with GIMP caustics, roughness .24, metallic .42, emission .56, bump .26/.14",
+        "camera-aligned overscanned 16:9 eclipse sky card at local z=-70 (emission, GIMP sky JPEG)",
+        "camera-aligned additive Aquila hologram (3.4m at [5.07,-.55,8.6], luminance key *1.65, emission 2.9)",
+        "causeway deck with bronze inlays, aqua seam and 10 lanterns",
+        "aether motes: 42 teal + 22 amber embers (64 total)",
+        "4 area lights + 7 warm/cyan practical points (11 total)",
+        "Fog Glow compositing"
+      ],
+      "assetsPacked": true,
+      "packedImageCount": 3,
+      "animation": "none: composition is a still, frame 1"
+    }
+  },
+  "render": {
+    "path": "docs/art/blender/atlantis-aether-eclipse.png",
+    "bytes": 2022608,
+    "md5": "a14c7d4dcc7444b62bdc659529389bfd",
+    "sha256": "147c8c88a83e777716ce3d06790e8010b4b5f8e7b7490f4fc61658340b3f443f",
+    "width": 1600,
+    "height": 900,
+    "source": "Blender EEVEE 64-sample render; no post-render edits"
+  },
+  "validation": {
+    "renderJob": {
+      "id": "job-ffa989b4-6682-4a26-bda0-e4a5ba0a27b7",
+      "tool": "blender_run action=submit kind=render",
+      "result": "completed",
+      "exitCode": 0,
+      "elapsedMs": 14907,
+      "artifactOriginalName": "atlantis-aether-eclipse.png0001.png",
+      "artifactRenamedTo": "docs/art/blender/atlantis-aether-eclipse.png"
+    },
+    "reopenJob": {
+      "id": "job-135661c4-6b50-4088-9665-31a066e106e5",
+      "tool": "blender_run action=submit kind=headless (reopen the saved blend)",
+      "result": "completed",
+      "exitCode": 0,
+      "elapsedMs": 1000,
+      "observed": {
+        "filepath": "docs/art/blender/atlantis-aether-eclipse.blend",
+        "scene": "ATLANTIS · Aether Eclipse",
+        "engine": "BLENDER_EEVEE",
+        "resolution": [
+          1600,
+          900,
+          100
+        ],
+        "samples": 64,
+        "camera": "CAM · Aether Eclipse opening",
+        "objects": 531,
+        "meshes": 519,
+        "lights": 11,
+        "compositor": true,
+        "world": "WORLD · Atlantis night ambience",
+        "packedImages": [
+          "aether-eclipse-sky.jpg",
+          "aquila-hologram.png",
+          "tidal-caustics.jpg"
+        ],
+        "packed": true
+      }
+    },
+    "pixelInspection": "The final PNG was opened with read_image after render (1600x900 preview). Low-resolution previews 1–3 were reviewed and drove changes: camera z/x/y + lens 35→30; holo moved from near the eclipse to above the right tower and reduced 4.8→3.4m; key/fill/rim raised; water emission lowered 0.66→0.56.",
+    "notRun": [
+      "Mesh audit gate on added staging geometry (source Civic Quarter mesh audit predates this preview).",
+      "Game runtime integration of this still (the Three.js living atmosphere remains the playable world).",
+      "A toon/character animation or camera animation for the preview.",
+      "GIMP re-polish of the final render."
+    ]
+  },
+  "provenance": {
+    "script": {
+      "bytes": 21500,
+      "md5": "a74a66ff4619b35f162516c1d33934db",
+      "sha256": "4f86186f9a8af35d3f724723d07c4b76e45ee065a90e4d07e102db751ce1664e"
+    },
+    "docsIndex": "docs/atlantis-aether-eclipse.md",
+    "priorArtPass": "docs/living-atmosphere.md",
+    "bridge": "docs/blender-mcp.md",
+    "notes": "The three source artworks were generated with DSH image generation (google-sub gemini-3.1-flash-image after the default channel payment failure), cropped/toned/sharpen-polished in GIMP 3.2.8 with scripts/gimp-polish-atlantis-art.py. This scene uses their final files; the .blend packs copies so the texture links survive moving the file."
+  }
+}
