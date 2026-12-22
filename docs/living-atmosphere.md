@@ -83,9 +83,9 @@ The game runtime is Three.js, so the delivered integration targets the actual wa
 - **Water:** Image Texture → Base Color and Emission Color on a Principled BSDF; roughness ≈0.27, emission strength ≈0.3–0.6. Both color maps are sRGB. For motion, feed Texture Coordinate → Mapping Location with a slowly varying Z (after a flat-plane UV layout).
 - **Aquila:** add a 2.05 m plane and connect the PNG through an Image Texture → Emission. Because it is black-keyed RGB rather than an alpha cutout, use an **Add / Screen** mix or a black-background key rather than Alpha Clip. Point the plane at the camera and keep it in front of the palace orb.
 
-## Optional tools for the next polish pass (not installed)
+## Further artwork tools for a later polish pass
 
-- **BlenderMCP** (the Blender add-on from `ahujasid/blender-mcp`, used with a local MCP client): useful for conversational duplicate-object checks, lighting passes, camera previews and batch render control. It exposes code execution; bind to localhost, keep the socket on your LAN only, pin a reviewed commit and test on a copy of the `.blend`.
+- **BlenderMCP — installed and verified in a follow-up.** A pinned mcp-for-blender 2.7.0 bridge, local DSH bundle and live Blender 5.3.1 tool receipts are documented in [the BlenderMCP bridge guide](blender-mcp.md). The game still runs in Three.js; the bridge is for follow-up Blender authoring and inspection.
 - **GIMP Python-Fu + GEGL** — already available here. For repeatable paint-overs/normal-map cleanup keep edits in GIMP drawables and export presets. A community GIMP MCP server can add tool-call access, but the built-in batch path above is deterministic and requires no extra trust surface.
 - **Poly Haven / ambientCG** — for CC0 HDRI and PBR sets to complement the handmade plates; verify each asset's licence and download via their official API. Third-party MCP wrappers exist but vary in maintenance; prefer a pinned wrapper or a tiny local script.
 - **Material Maker** (CC0 procedural PBR authoring) for animated water normal/roughness maps, and **glTF-Transform** + **KTX2/Basis Universal** when ready to ship compressed assets for the browser.

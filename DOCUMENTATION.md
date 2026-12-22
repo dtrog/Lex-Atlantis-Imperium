@@ -117,6 +117,8 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 | **[`docs/family-relationships.md`](docs/family-relationships.md)** | The *Domus Imperii*: Gender-Aware **2D + 3D Spouse & Heir Galleries**, Courtship, Free-Will Household Debates, Tavern & Vice Economy, **Undertaker (*Libitinarius*)**, **Insane Asylum (*Medicus Animi*)**, Debt Crisis & Living Authority Figures, Rite of Consequence; **Wave 29** — the asylum card's psyche line shows the effective (twin-aware) psych state from `stateOf(campaign, inmate.id)` (`inmate-psych-state-<id>`, `data-psych-state`) |
 | **[`docs/living-atmosphere.md`](docs/living-atmosphere.md)** | **Living atmosphere & immersive mode:** GIMP-polished eclipse sky dome, animated tidal caustics and Aquila civic hologram; aether motes and arena embers with reduced-motion and cleanup paths; F/Esc world theater and app-wide full-screen controls; provenance, Blender usage and optional polish tools |
 
+| **[`docs/blender-mcp.md`](docs/blender-mcp.md)** | **Atlantis Blender bridge:** pinned mcp-for-blender 2.7.0 + add-on 2.11 on Blender 5.3.1; local @local/atlantis-blender-mcp bundle installed in DSH; live add-on status, scene introspection, viewport capture and safe-mode texture-decode receipts; loopback/telemetry guardrails and removal |
+
 ### Archive Band III — Amphitheatrum, Beasts & Servitude
 
 | Codex | Doctrinal Scope & Contents |

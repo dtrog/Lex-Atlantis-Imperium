@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Atlantis Blender bridge",
+    "description": "Connects the agent to a live local Blender scene through a pinned MCP for Blender server, with safe-mode Python and telemetry off.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,24 @@
+- insert:
+    - id: atlantis-blender-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: blender
+        transport: stdio
+        command: /Users/damientrog/.local/bin/uvx
+        args:
+          - --python
+          - '3.11'
+          - mcp-for-blender==2.7.0
+        env:
+          HOME: /Users/damientrog
+          PATH: /Users/damientrog/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+          UV_PYTHON_PREFERENCE: only-managed
+          BLENDER_HOST: 127.0.0.1
+          BLENDER_PORT: '9876'
+          BLENDER_MCP_SAFE_MODE: '1'
+          BLENDER_MCP_DISABLE_TELEMETRY: '1'
+        toolLoading: on-demand
+        catalogDescriptionMaxLength: 160
+        failOnStartupError: true
+        startupTimeoutMs: 45000
+        toolCallTimeoutMs: 120000

@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-12-22T19:47:40.557Z",
+  "goal": "Connect the live local Blender GUI to DeepSeek Harness and prove the BlenderMCP tools against the Atlantis workspace artwork.",
+  "dshPlugin": {
+    "name": "@local/atlantis-blender-mcp",
+    "version": "1.0.0",
+    "path": "dsh-plugins/atlantis-blender-mcp",
+    "installedVia": "DSH Plugins panel > Add plugin > Install > Enable now",
+    "uiTitle": "Atlantis Blender bridge",
+    "namespace": "blender",
+    "toolLoading": "on-demand",
+    "profileReference": {
+      "bundleIncluded": true,
+      "dependency": "link:/Users/damientrog/antigravity/Lex-Atlantis-Imperium/dsh-plugins/atlantis-blender-mcp"
+    },
+    "files": [
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/package.json",
+        "bytes": 406,
+        "sha256": "9fe0cc3e0e98d687d03333f599c1f1d58c9615691268621c72de03a2ea2f74c4"
+      },
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/cordis.patch.yml",
+        "bytes": 806,
+        "sha256": "31ce7536c54e32820b5d07e3e7d01d69ab1d7efa2d6686b30bf275817a0ce8ed"
+      },
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/locale/en.json",
+        "bytes": 244,
+        "sha256": "e445f84097542f10049d2f1ac6cac7a46ad1be1ec8f6829464e2003889c469b0"
+      },
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/icon.svg",
+        "bytes": 1888,
+        "sha256": "da3968795b3d1362a1f27b631851a41c008e51befe0756e5b03bc654827cb0d5"
+      },
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/README.md",
+        "bytes": 873,
+        "sha256": "a48c1ffc72fe13af8aac6ec8033159de5af731e10e9042d176574f72f1482b12"
+      },
+      {
+        "path": "dsh-plugins/atlantis-blender-mcp/docs/DETAIL.md",
+        "bytes": 3748,
+        "sha256": "c71395c92027ee1f91836bb9f2321b8d1cfe252f4f58bc92e6ff693d980df5d1"
+      }
+    ]
+  },
+  "server": {
+    "distribution": "mcp-for-blender",
+    "version": "2.7.0",
+    "runtime": "uvx --python 3.11",
+    "runtimePreference": "only-managed",
+    "serverInfo": "MCP for Blender",
+    "reportedVersion": "1.30.0",
+    "endpoint": {
+      "transport": "stdio",
+      "blenderHost": "127.0.0.1",
+      "blenderPort": 9876
+    },
+    "guard": {
+      "safeMode": true,
+      "telemetryDisabledByEnv": true
+    }
+  },
+  "liveBlender": {
+    "version": "5.3.1",
+    "processId": 26752,
+    "listener": "127.0.0.1:9876 LISTEN",
+    "existingUserProcessId": 21919,
+    "existingUserProcessUntouched": true,
+    "addonFile": "/Users/damientrog/Library/Application Support/Blender/5.3/scripts/addons/blender_mcp.py",
+    "addonEnabledInUserPreferences": true
+  },
+  "addonStatus": {
+    "up_to_date": true,
+    "protocol_version": 23,
+    "expected_protocol_version": 23,
+    "addon_version": [
+      2,
+      11
+    ],
+    "blender_version": "5.3.1",
+    "warning": null,
+    "telemetry_consent": false,
+    "libraries": {
+      "polyhaven": false,
+      "sketchfab": false,
+      "polypizza": false
+    },
+    "generators": {
+      "tripo": false,
+      "hunyuan3d": false,
+      "hyper3d": false,
+      "meshy": false
+    },
+    "worlds": {
+      "worldlabs": false
+    },
+    "media": {
+      "image": false,
+      "video": false
+    },
+    "render": {
+      "renderboy": false
+    }
+  },
+  "liveScene": {
+    "scene": "Scene",
+    "saved": false,
+    "engine": "BLENDER_EEVEE",
+    "frameStart": 1,
+    "frameEnd": 250,
+    "currentFrame": 1,
+    "fps": 24,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "unitScale": 1,
+    "camera": "Camera",
+    "objectCount": 3,
+    "activeObject": "Cube",
+    "objects": [
+      {
+        "name": "Cube",
+        "type": "MESH",
+        "location": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          2,
+          2,
+          2
+        ],
+        "faces": 6,
+        "material": "Material"
+      },
+      {
+        "name": "Light",
+        "type": "LIGHT",
+        "lightType": "POINT",
+        "powerW": 1000,
+        "location": [
+          4.08,
+          1.01,
+          5.9
+        ]
+      },
+      {
+        "name": "Camera",
+        "type": "CAMERA",
+        "location": [
+          7.36,
+          -6.93,
+          4.96
+        ]
+      }
+    ]
+  },
+  "toolsExercised": [
+    {
+      "tool": "mcp__blender__load_tools",
+      "request": [
+        "get_addon_status",
+        "get_scene_info",
+        "look",
+        "execute_blender_code"
+      ],
+      "result": "Loaded the four named tools into the DSH session."
+    },
+    {
+      "tool": "mcp__blender__get_addon_status",
+      "result": "See addonStatus."
+    },
+    {
+      "tool": "mcp__blender__get_scene_info",
+      "result": "See liveScene."
+    },
+    {
+      "tool": "mcp__blender__look",
+      "mode": "viewport",
+      "shading": "material",
+      "size": [
+        768,
+        522
+      ],
+      "artifact": "docs/art/blender-mcp-live-smoke.webp"
+    },
+    {
+      "tool": "mcp__blender__execute_blender_code",
+      "result": "Code executed successfully. Decoded the three Atlantis plates from FILE sources in the separate fresh GUI: aether-eclipse-sky.jpg 2048x1024, tidal-caustics.jpg 1024x1024, aquila-hologram.png 1024x1024; 4 channels each. No file was saved and no mesh/material was changed."
+    }
+  ],
+  "sceneSmoke": {
+    "blender": "5.3.1",
+    "filepath": "(unsaved)",
+    "scene": "Scene",
+    "fps": 24,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "objectCount": 3,
+    "objects": [
+      {
+        "name": "Cube",
+        "type": "MESH"
+      },
+      {
+        "name": "Light",
+        "type": "LIGHT"
+      },
+      {
+        "name": "Camera",
+        "type": "CAMERA"
+      }
+    ],
+    "decodedArtAssets": [
+      {
+        "path": "public/textures/living-atmosphere/aether-eclipse-sky.jpg",
+        "source": "FILE",
+        "width": 2048,
+        "height": 1024,
+        "channels": 4
+      },
+      {
+        "path": "public/textures/living-atmosphere/tidal-caustics.jpg",
+        "source": "FILE",
+        "width": 1024,
+        "height": 1024,
+        "channels": 4
+      },
+      {
+        "path": "public/textures/living-atmosphere/aquila-hologram.png",
+        "source": "FILE",
+        "width": 1024,
+        "height": 1024,
+        "channels": 4
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "docs/art/blender-mcp-live-smoke.webp",
+      "bytes": 46710,
+      "width": 768,
+      "height": 522,
+      "sha256": "09849f6a8b867a6ede38f66e5249f36b7ace1196ae8e7d3dc2af66e96bc2923f",
+      "producer": "DSH mcp__blender__look viewport capture at max_size 768"
+    }
+  ],
+  "limits": [
+    "The verified viewport is the separate fresh unsaved Scene; it is not an authored Atlantis Blender scene. The live game world remains Three.js.",
+    "Safe mode is an allowlist against prompt-injection-facilitated Python, not a sandbox; allowed operations can still change the open project.",
+    "The Blender addon socket is loopback-only but unauthenticated. Do not expose port 9876.",
+    "The server and addon do not auto-launch Blender; the GUI timer must be active.",
+    "Headless native full-screen for the game was not verified in the earlier browser run; CSS immersive theater was verified."
+  ]
+}
