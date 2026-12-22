@@ -1647,14 +1647,30 @@ export class ActorAnimController {
     const tgt = this.poseTarget;
 
     if (this.state === 'idle') {
-      tgt.pelvisY = 0.022 * s * Math.sin(t * 2.4) * motionAmp;
-      tgt.torsoRx = 0.03 * Math.sin(t * 2.4) * motionAmp;
-      tgt.headRy = 0.14 * Math.sin(t * 1.15) * motionAmp;
-      tgt.leftArmRx = 0.06 * Math.sin(t * 2.4 + 0.5) * motionAmp;
-      tgt.rightArmRx = -0.06 * Math.sin(t * 2.4) * motionAmp;
+      // Living idle: the old breath-only loop gains a slow weight transfer,
+      // an unhurried look-around and small hand/fabric responses. Every term
+      // is absolute (never accumulated) and scales with motionAmp, so the
+      // reduced-motion setting keeps a restrained 20% version of the pose.
+      const breath = Math.sin(t * 2.4);
+      const weightShift = Math.sin(t * 0.59 + 0.4);
+      const lookSweep = Math.sin(t * 0.37 + 0.7) + 0.32 * Math.sin(t * 0.19 + 1.2);
+      tgt.pelvisX = 0.016 * s * weightShift * motionAmp;
+      tgt.pelvisY = (0.022 * breath + 0.004 * Math.sin(t * 0.62 + 1.1)) * s * motionAmp;
+      tgt.pelvisRz = 0.026 * weightShift * motionAmp;
+      tgt.torsoRx = (0.028 * breath + 0.014 * Math.sin(t * 0.62 + 0.6)) * motionAmp;
+      tgt.torsoRy = 0.035 * Math.sin(t * 0.47) * motionAmp;
+      tgt.torsoRz = -0.02 * weightShift * motionAmp;
+      tgt.headRy = (0.12 * lookSweep + 0.035 * Math.sin(t * 1.33 + 0.7)) * motionAmp;
+      tgt.headRz = 0.035 * Math.sin(t * 0.37 + 1.6) * motionAmp;
+      tgt.headRx = 0.018 * Math.sin(t * 0.83 + 0.2) * motionAmp;
+      tgt.leftArmRx = (0.06 * Math.sin(t * 2.4 + 0.5) + 0.022 * Math.sin(t * 0.55 + 1.2)) * motionAmp;
+      tgt.rightArmRx = (-0.06 * Math.sin(t * 2.4) + 0.022 * Math.sin(t * 0.55 + 2.1)) * motionAmp;
+      tgt.leftArmRz = 0.025 * Math.sin(t * 0.45 + 1.4) * motionAmp;
+      tgt.rightArmRz = -0.025 * Math.sin(t * 0.45 + 0.9) * motionAmp;
       tgt.weaponRx = 0.04 * Math.sin(t * 2.1 + 0.4) * motionAmp;
+      tgt.weaponRy = 0.02 * Math.sin(t * 0.53) * motionAmp;
       tgt.shieldRx = 0.03 * Math.sin(t * 1.9) * motionAmp;
-      tgt.cloakRx = 0.05 * Math.sin(t * 2.1) * motionAmp;
+      tgt.cloakRx = (0.05 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 0.68 + 0.5)) * motionAmp;
     } else if (this.state === 'move') {
       const stride = Math.sin(t * 8.5);
       tgt.leftLegRx = 0.62 * stride * motionAmp;
@@ -1733,9 +1749,17 @@ export class ActorAnimController {
     const tgt = this.poseTarget;
 
     if (this.state === 'idle') {
-      tgt.pelvisY = 0.018 * s * Math.sin(t * 2.8) * motionAmp;
-      tgt.headRy = 0.16 * Math.sin(t * 1.4) * motionAmp;
-      tgt.tailRy = 0.36 * Math.sin(t * 4.2) * motionAmp;
+      // Restless beast: slow flank breathing, a tracking head, and a tail that
+      // alternates between nervous flicks and broader swishes. Absolute
+      // targets retain the reduced-motion scaling used by the humanoid rig.
+      const breath = Math.sin(t * 2.8);
+      tgt.pelvisY = 0.018 * s * breath * motionAmp;
+      tgt.torsoRx = 0.012 * Math.sin(t * 2.8 + 0.2) * motionAmp;
+      tgt.headRy = (0.16 * Math.sin(t * 1.4) + 0.055 * Math.sin(t * 0.47 + 0.4)) * motionAmp;
+      tgt.headRx = 0.022 * Math.sin(t * 0.81) * motionAmp;
+      tgt.headRz = 0.035 * Math.sin(t * 0.61 + 0.8) * motionAmp;
+      tgt.tailRy = (0.36 * Math.sin(t * 4.2) + 0.1 * Math.sin(t * 1.1)) * motionAmp;
+      tgt.tailRx = 0.035 * Math.sin(t * 0.85 + 1.1) * motionAmp;
     } else if (this.state === 'move') {
       const trot = Math.sin(t * 9.5);
       tgt.beastLeg0Rx = 0.64 * trot * motionAmp;

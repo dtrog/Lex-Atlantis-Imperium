@@ -44,6 +44,56 @@ export interface LivingAtmosphereHandle {
 const HOLOGRAM_POSITION: [number, number, number] = [2.05, 4.7, -4.05];
 const ARENA_CENTER: [number, number] = [10.2, 6.2];
 
+/** World-space top of the original ocean cylinder; waves replace its flat cap. */
+export const OCEAN_WAVE_LEVEL = -0.3;
+export const OCEAN_MAX_WAVE = 0.07;
+
+/**
+ * Low, long Atlantic swell plus a faster cross-chop. Pure so tests can pin
+ * the envelope. Peak displacement is 0.07 m; city-scale silhouettes stay put.
+ */
+export function livingOceanHeight(x: number, z: number, t: number): number {
+  return (
+    Math.sin(x * 0.31 + z * 0.13 + t * 0.55) * 0.036 +
+    Math.sin(x * 0.17 - z * 0.37 + t * 0.42 + 1.7) * 0.024 +
+    Math.sin(x * 0.66 + z * 0.58 + t * 0.92 + 0.5) * 0.010
+  );
+}
+
+/**
+ * Annulus with radial UVs. A normal THREE.RingGeometry maps UVs in XY, so a
+ * texture cannot travel around the shoreline; this strip makes u run around
+ * the circumference and v across a narrow foam band.
+ */
+export function buildShoreFoamGeometry(
+  innerRadius: number,
+  outerRadius: number,
+  segments = 128,
+  tiles = 6,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const a = (i / segments) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    positions.push(c * innerRadius, 0, s * innerRadius);
+    positions.push(c * outerRadius, 0, s * outerRadius);
+    uvs.push((i / segments) * tiles, 0, (i / segments) * tiles, 1);
+    if (i < segments) {
+      const p = i * 2;
+      indices.push(p, p + 1, p + 2, p + 1, p + 3, p + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Tiny deterministic generator keeps screenshots stable across reloads. */
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -188,6 +238,33 @@ export function createLivingAtmosphere(
   let overlayMaterial: THREE.MeshBasicMaterial | null = null;
   let skyTexture: THREE.Texture | null = null;
   let aquilaTexture: THREE.Texture | null = null;
+  let foamTexture: THREE.Texture | null = null;
+  let foamMaterial: THREE.MeshBasicMaterial | null = null;
+  const foamRibbons: THREE.Mesh[] = [];
+
+  // ── A living sea surface: subdivided swell above the original flat disc ───
+  // The old cylinder cap had a centre fan only (292 vertices), so it could
+  // not ripple. Retain it for restore and give the water a 72×72 vertex grid
+  // (36×36 in software GL). Normals are recomputed so ripples catch the lights.
+  const oldOceanGeometry = ocean.geometry;
+  const oldOceanY = ocean.position.y;
+  const seaSegments = isSoftwareGl ? 36 : 72;
+  const seaGeometry = new THREE.PlaneGeometry(72, 72, seaSegments, seaSegments);
+  seaGeometry.rotateX(-Math.PI / 2);
+  ocean.geometry = seaGeometry;
+  ocean.position.y = OCEAN_WAVE_LEVEL;
+  disposables.add(seaGeometry);
+  container.setAttribute('data-atmosphere-sea-motion', '1');
+  const seaPosition = seaGeometry.getAttribute('position') as THREE.BufferAttribute;
+  const seaVertices = seaPosition.array as Float32Array;
+  const updateSeaSurface = (t: number) => {
+    for (let i = 1; i < seaVertices.length; i += 3) {
+      seaVertices[i] = livingOceanHeight(seaVertices[i - 1], seaVertices[i + 1], t);
+    }
+    seaPosition.needsUpdate = true;
+    seaGeometry.computeVertexNormals();
+  };
+  updateSeaSurface(0);
 
   const markLoaded = (asset: AtmosphereAsset) => {
     const spec = LIVING_ATMOSPHERE_TEXTURES[asset];
@@ -307,11 +384,56 @@ export function createLivingAtmosphere(
     causticVeil = new THREE.Mesh(veilGeometry, overlayMaterial);
     causticVeil.name = 'living_caustic_veil';
     causticVeil.rotation.x = -Math.PI / 2;
-    causticVeil.position.y = -0.286;
+    causticVeil.position.y = OCEAN_WAVE_LEVEL + OCEAN_MAX_WAVE + 0.003;
     causticVeil.renderOrder = 1;
     scene.add(causticVeil);
     disposables.add(veilGeometry);
     disposables.add(overlayMaterial);
+
+    // ── Bioluminescent shoreline foam: three thin pulsing ribbons ──────────
+    foamTexture = texture.clone();
+    foamTexture.wrapS = THREE.RepeatWrapping;
+    foamTexture.wrapT = THREE.ClampToEdgeWrapping;
+    foamTexture.offset.set(0.18, 0.27);
+    foamTexture.needsUpdate = true;
+    disposables.add(foamTexture);
+    foamMaterial = new THREE.MeshBasicMaterial({
+      map: foamTexture,
+      color: 0x8ff3e8,
+      transparent: true,
+      opacity: 0.3,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: false,
+    });
+    disposables.add(foamMaterial);
+    const foamLevel = OCEAN_WAVE_LEVEL + OCEAN_MAX_WAVE + 0.004;
+    const foamSpecs = [
+      { name: 'main', x: 0, z: 1, inner: 15.64, outer: 16.1 },
+      { name: 'civic', x: 0, z: -16.2, inner: 7.66, outer: 8.05 },
+      { name: 'asylum', x: 21.5, z: 2.0, inner: 5.0, outer: 5.3 },
+    ];
+    for (let i = 0; i < foamSpecs.length; i += 1) {
+      const spec = foamSpecs[i];
+      const ribbonGeo = buildShoreFoamGeometry(
+        spec.inner,
+        spec.outer,
+        isSoftwareGl ? 64 : 128,
+        6 + i,
+      );
+      const ribbon = new THREE.Mesh(ribbonGeo, foamMaterial);
+      ribbon.name = `living_shore_foam_${spec.name}`;
+      ribbon.position.set(spec.x, foamLevel, spec.z);
+      ribbon.renderOrder = 2;
+      ribbon.frustumCulled = false;
+      foamRibbons.push(ribbon);
+      scene.add(ribbon);
+      disposables.add(ribbonGeo);
+    }
+    container.setAttribute('data-atmosphere-foam-ribbons', String(foamRibbons.length));
     markLoaded('water');
     notify();
   };
@@ -382,8 +504,17 @@ export function createLivingAtmosphere(
       if (!reducedMotion) artTime += Math.min(Math.max(dt, 0), 0.1);
       const t = artTime;
 
+      updateSeaSurface(t);
       skyDome.rotation.y = Math.PI * 0.5 + Math.sin(t * 0.035) * 0.012;
       if (skyTexture) skyTexture.offset.x = Math.sin(t * 0.012) * 0.002;
+      if (foamTexture && foamMaterial) {
+        foamTexture.offset.x = 0.18 + t * 0.0043;
+        foamTexture.offset.y = 0.27 + Math.sin(t * 0.23) * 0.025;
+        foamMaterial.opacity = 0.3 + 0.07 * Math.sin(t * 0.56) + 0.03 * Math.sin(t * 1.9 + 0.6);
+        for (let i = 0; i < foamRibbons.length; i += 1) {
+          foamRibbons[i].scale.setScalar(1 + 0.006 * Math.sin(t * 0.7 + i * 1.5));
+        }
+      }
 
       if (waterTexture && waterMaterial) {
         waterTexture.offset.set(0.13 + t * 0.0042, 0.07 + t * 0.0024);
@@ -415,6 +546,12 @@ export function createLivingAtmosphere(
       scene.remove(skyDome, holo);
       if (causticVeil) scene.remove(causticVeil);
       scene.remove(aether.points, embers.points);
+      for (const ribbon of foamRibbons) scene.remove(ribbon);
+      foamRibbons.length = 0;
+      if (ocean.geometry === seaGeometry) {
+        ocean.geometry = oldOceanGeometry;
+        ocean.position.y = oldOceanY;
+      }
       if (oceanIsRetextured) {
         // Keep the ocean valid if a later owner reads it before teardown finishes.
         ocean.material = oldOceanMaterial;
@@ -425,6 +562,10 @@ export function createLivingAtmosphere(
       waterTexture = null;
       waterOverlayTexture = null;
       aquilaTexture = null;
+      foamTexture = null;
+      foamMaterial = null;
+      container.removeAttribute('data-atmosphere-sea-motion');
+      container.removeAttribute('data-atmosphere-foam-ribbons');
       for (const spec of Object.values(LIVING_ATMOSPHERE_TEXTURES)) {
         container.removeAttribute(spec.attr);
         container.removeAttribute(spec.fallbackAttr);

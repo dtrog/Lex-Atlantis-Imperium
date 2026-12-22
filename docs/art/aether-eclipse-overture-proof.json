@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "id": "aether-eclipse-overture",
+  "title": "Aether Eclipse Overture",
+  "completedAt": "2026-12-22",
+  "status": "verified",
+  "summary": "Explicit five-beat, 26-second title-screen cold open from the Blender establishing render and GIMP-polished Living Atmosphere plates.",
+  "storyboard": "docs/art/aether-eclipse-overture-brief.json",
+  "copy": {
+    "headline": "Night falls a second time.",
+    "totalMs": 26000,
+    "beats": [
+      "signal",
+      "ledger",
+      "watcher",
+      "city",
+      "invitation"
+    ]
+  },
+  "interaction": {
+    "launch": "title-aether-overture-btn",
+    "autoplay": false,
+    "finishHolds": true,
+    "autoStartsCampaign": false,
+    "keys": [
+      "ArrowLeft",
+      "ArrowRight",
+      "Space (heading)",
+      "Enter (heading)",
+      "F",
+      "Escape"
+    ],
+    "fullscreen": "Fullscreen API where supported; fixed full-viewport overlay is the verified fallback",
+    "reducedMotion": "starts paused; CSS animations none; manual controls still advance"
+  },
+  "verification": {
+    "lint": "pass",
+    "unit": {
+      "passed": 2272,
+      "failed": 0,
+      "newStoryboardTests": 3
+    },
+    "e2e": {
+      "script": "tests/e2e/aether-overture.mjs",
+      "result": "AETHER_OVERTURE_OK",
+      "browser": "headless Chrome / production build",
+      "assertions": [
+        "no autoplay",
+        "fixed overlay 1440×900",
+        "dialog labelled, progress 1/5, heading focused",
+        "pause holds 420 ms",
+        "ArrowRight/Left and Space/Enter heading controls",
+        "finale holds and does not begin campaign",
+        "Escape closes restores scroll/focus",
+        "reduced-motion starts paused; animationName none; no 520 ms auto advance",
+        "mobile 390×844 no clipping or horizontal overflow",
+        "clean console and WebGL"
+      ]
+    }
+  },
+  "sourceSha256": {
+    "src/components/AetherEclipseOverture.tsx": "aa384418a13ffbedec88837fbb7a59a53f6406b14d1878e3f8f15ff45eba7928",
+    "src/game/aetherOverture.ts": "4f577eb8348e177fc24ccb42a7626f531a4d8d4b9144ae6aefd1f56c023f4fab",
+    "src/game/aetherOverture.test.ts": "a9680809ea5916e57015275e8652811963caa0b1c3622535d1a7a660b522d460",
+    "src/components/TitleScreen.tsx": "39d732ed806aa13e75805f9dfefe793ecc738d1969bf7847723c3f37d36e6979",
+    "src/index.css": "031d0abbfd996712a00b974a6fd7a2c79c1ae39b64e073c94487d65c5002fcf0",
+    "tests/e2e/aether-overture.mjs": "4548c641ee7ac637c48cf26fcf678af6881c2735e98ac1022d75ad83daf28e86"
+  },
+  "screenshots": {
+    "docs/screenshots/aether-overture-black-sun.png": {
+      "width": 1440,
+      "height": 900,
+      "bytes": 1022861,
+      "md5": "c9a8306ef64d9d0f537f6ce7d65e1bf3",
+      "sha256": "481bb4c7517fa44834e57250d77aec94c98bc2c438c49932b1d0a5c03a591f3a"
+    },
+    "docs/screenshots/aether-overture-tidal-ledger.png": {
+      "width": 1440,
+      "height": 900,
+      "bytes": 1205611,
+      "md5": "d86a3dec77d42d20d086b31049348cc4",
+      "sha256": "d51731b23118c50732c7e79611fd96a58eb9f9a8fe03e0c3c5e1d4fffcbfbfc8"
+    },
+    "docs/screenshots/aether-overture-finale.png": {
+      "width": 1440,
+      "height": 900,
+      "bytes": 1204127,
+      "md5": "06f8721ee66403400ee1f87a9a8e37d7",
+      "sha256": "143e6a2e84a975f713aa5b4be9b49194ebe74f2e40f3359782aca2e88932fb63"
+    },
+    "docs/screenshots/aether-overture-mobile.png": {
+      "width": 390,
+      "height": 844,
+      "bytes": 289411,
+      "md5": "26c011c986310a4485c4994689c1116d",
+      "sha256": "59a83e9e3a4e348f22a3d43527d8dcc83bdb03056eece78d9dd71180040c2112"
+    }
+  },
+  "limits": [
+    "Headless Chrome returned null for native document.fullscreenElement; CSS full-viewport fallback is verified and the fullscreen controls call the standard API.",
+    "No new audio was added.",
+    "No save mutation, autoplay, or automatic campaign launch after the finale."
+  ]
+}

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { ImperialTitleLockup } from './GothicIcons';
 import { FullscreenToggle } from './FullscreenToggle';
+import { AetherEclipseOverture } from './AetherEclipseOverture';
 
 interface TitleScreenProps {
   hasSavedCampaign: boolean;
@@ -20,6 +21,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onCustomize,
   onStartDemo,
 }) => {
+  const [overtureOpen, setOvertureOpen] = useState(false);
   return (
     <main className="relative w-full h-screen min-h-[640px] overflow-hidden bg-[#0B0A0C] flex items-center">
       {/* Illustrated Key-Art Backdrop */}
@@ -106,6 +108,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             Watch Demo &amp; Test
           </button>
 
+          <button
+            type="button"
+            data-testid="title-aether-overture-btn"
+            onClick={() => setOvertureOpen(true)}
+            className="px-5 py-3.5 bg-[#161B26]/95 text-[#F5DBA0] border border-[#E0B04E]/60 font-display font-semibold text-sm tracking-wider uppercase rounded hover:border-[#F0C468] hover:text-[#FFF4D6] transition-colors duration-150 whitespace-nowrap shrink-0 shadow-[0_0_24px_rgba(62,232,210,0.12)]"
+          >
+            <span aria-hidden="true" className="mr-1.5 text-[#3EE8D2]">◈</span>
+            Aether Eclipse Overture
+          </button>
+
           {hasSavedCampaign && (
             <button
               type="button"
@@ -132,6 +144,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <span className="hidden sm:inline font-mono-num text-[#3EE8D2]/80">NEO-ROMA // LEX ATLANTIS VOL. 0–XIX</span>
         </div>
       </footer>
+
+      {overtureOpen && (
+        <AetherEclipseOverture
+          onClose={() => setOvertureOpen(false)}
+          onEnterImperium={() => {
+            setOvertureOpen(false);
+            onStartCampaign();
+          }}
+        />
+      )}
     </main>
   );
 };

@@ -1,0 +1,121 @@
+{
+  "title": "Aether Eclipse Overture",
+  "version": 1,
+  "summary": "A 26-second, explicitly launched cold open for the Lex Atlantis title screen. Five typographic beats move from the eclipse to the tidal ledger, the Aquila watcher, the mortal city, and finally the ledger invitation. It is an establishing overture, not a quest reward and not a forced introduction: Esc returns the visitor to the title screen unchanged. The sequence treats the Imperium with the game's usual dystopian irony — the city is magnificent, guarded, and waiting for someone to take the burden of rule.",
+  "media": {
+    "hero": "docs/art/blender/atlantis-aether-eclipse.png (1600×900 Blender establishing render)",
+    "sky": "public/textures/living-atmosphere/aether-eclipse-sky.jpg (2048×1024 GIMP-polished plate)",
+    "caustics": "public/textures/living-atmosphere/tidal-caustics.jpg (1024×1024 GIMP-polished plate)",
+    "aquila": "public/textures/living-atmosphere/aquila-hologram.png (1024×1024 GIMP-polished, black-backed additive plate)",
+    "palette": {
+      "obsidian": "#08090F",
+      "gold": "#E0B04E",
+      "cyan": "#3EE8D2"
+    }
+  },
+  "beats": [
+    {
+      "id": "signal",
+      "order": 1,
+      "durationMs": 4500,
+      "eyebrow": "I · THE BLACK SUN",
+      "headline": "Night falls a second time.",
+      "body": "Above the Civic Quarter, a black sun opens its crown of gold.",
+      "image": "sky",
+      "imageAlt": "A black eclipse crowned with gold above a dark sky with cyan aurora clouds.",
+      "treatment": "Full-bleed aether-eclipse-sky plate; object-position 50% 43% keeps the eclipse centred above the lettering; navy scrim.",
+      "motion": "Slow push from scale 1.00 to 1.07 around the eclipse; copy fades/rises 12px in 650ms. No looping pulse.",
+      "textPlacement": "Centre-left lower third; opening brand line is always visible in the top chrome.",
+      "reducedMotion": "Static 1.00 plate and copy immediately visible."
+    },
+    {
+      "id": "ledger",
+      "order": 2,
+      "durationMs": 5000,
+      "eyebrow": "II · THE TIDAL LEDGER",
+      "headline": "The sea keeps the city's accounts in light.",
+      "body": "Every caustic ripple is a line in cyan and gold.",
+      "image": "caustics",
+      "imageAlt": "Luminous cyan caustic ripples over dark water flecked with gold.",
+      "treatment": "Full-bleed tidal-caustics plate, slightly over-scanned; dark left-side scrim protects copy.",
+      "motion": "Scale 1.22 to 1.27 with a 1.5° rotation drift; slow horizontal glint sweep; copy fades/rises 12px in 650ms.",
+      "textPlacement": "Lower-left, max-width 700px.",
+      "reducedMotion": "Static plate at scale 1.22, no rotation or sweep."
+    },
+    {
+      "id": "watcher",
+      "order": 3,
+      "durationMs": 5000,
+      "eyebrow": "III · THE WATCHER",
+      "headline": "The Aquila keeps its post.",
+      "body": "No eyelids. No doubts. Only the teal fire of the vow.",
+      "image": "aquila",
+      "imageAlt": "A gold and cyan wireframe Aquila eagle with a laurel and orb.",
+      "treatment": "Large aquila-hologram plate at right (screen blend over dimmed, blurred hero); off-centre gold/cyan radial glow; small scanline detail restrained to art layer only.",
+      "motion": "Hologram floats ±8px and opacity 0.88→1.0→0.92 over 5s; copy enters from left. Nothing flashes faster than 1Hz.",
+      "textPlacement": "Left half, vertically centred; art takes right half.",
+      "reducedMotion": "Static aquila at right, no float/flicker, copy shown in full immediately."
+    },
+    {
+      "id": "city",
+      "order": 4,
+      "durationMs": 5500,
+      "eyebrow": "IV · THE MORTAL CITY",
+      "headline": "The heavens are silent. The lamps are not.",
+      "body": "Marble, bronze, and mortals who keep the windows burning.",
+      "image": "hero",
+      "imageAlt": "The civic quarter of Atlantis at night, ringed by teal light, with a causeway, warm windows and the eclipse overhead.",
+      "treatment": "Hero plate; focus zoom on the civic centre and lit windows, object-position 50% 56%; bottom-left scrim and fine gold rule.",
+      "motion": "Push from scale 1.08 to 1.16 toward the lit civic centre; copy fades/rises 12px in 650ms.",
+      "textPlacement": "Lower-left, max-width 760px.",
+      "reducedMotion": "Static full establishing plate; no zoom."
+    },
+    {
+      "id": "invitation",
+      "order": 5,
+      "durationMs": 6000,
+      "eyebrow": "V · THE LEDGER",
+      "headline": "The ledger is open.",
+      "body": "Take up the purple. The city is waiting for its sovereign.",
+      "image": "hero",
+      "imageAlt": "The Atlantis Aether Eclipse establishing shot with the civic quarter, causeway and hologram.",
+      "treatment": "Wide hero composition; atmospheric dark gradient; after the beat ends, the plate holds and a finale action row swaps in beneath the copy.",
+      "motion": "Gentle pull-back from scale 1.06 to 1.00 over 6s; after 6s the overlay stays open in a finished state (no auto-close).",
+      "textPlacement": "Centre; finale actions: Enter Imperium (primary), Replay overture, Return to title.",
+      "reducedMotion": "Static hero; auto-advance starts paused; ending appears without crossfade."
+    }
+  ],
+  "playback": {
+    "totalDurationMs": 26000,
+    "start": "Only after an explicit title-screen button click; never autoplay on page load.",
+    "autoAdvance": "One beat at a time. After beat 5 the overlay holds on a finale panel; it never auto-enters the game.",
+    "controls": "Play/Pause, Previous, Next, chapter markers, Close, Full screen. ArrowLeft/ArrowRight change beats; Space toggles pause when focus is not on a control; Escape closes; F asks the browser for full screen. All controls use buttons with visible labels or aria-label and 44px minimum targets.",
+    "finish": "Enter Imperium calls onStartCampaign explicitly; Replay returns to beat 1; Return to title closes. Escape always closes without changing game state."
+  },
+  "reducedMotion": {
+    "query": "window.matchMedia('(prefers-reduced-motion: reduce)')",
+    "initial": "If matched, start paused (manual advance) and show the copy immediately with no transition.",
+    "effects": "Disable all transform/zoom/pan, fades, floats and scans via CSS animation/transition none plus JS-controlled state; instant beat swaps.",
+    "liveChange": "If the media query becomes reduce while open, pause auto-advance but leave the controls usable; never disable manual navigation.",
+    "note": "Pausing by default is a deliberate conservative choice because the sequence changes content automatically for more than five seconds."
+  },
+  "accessibility": {
+    "semantics": "div role=\"dialog\" aria-modal=\"true\" aria-labelledby=<beat heading id>; the dialog has a distinct accessible name; decorative gradient layers and animated motes are aria-hidden.",
+    "focus": "On open save the invoking element, move focus inside the dialog to its heading (tabIndex=-1), trap Tab/Shift+Tab inside the dialog, and restore the invoking element focus after unmount.",
+    "keyboard": "Use a window keydown listener in capture phase and stopImmediatePropagation before App's title screen Enter/Space handler can call startNewCampaign. If a button is focused and Enter/Space is pressed, allow its native activation but still block the App handler. Never prevent modified shortcuts.",
+    "announcements": "A single aria-live=\"polite\" region announces \"Beat N of 5 — <headline>\" when the beat changes; the progress element exposes aria-valuemin/max/now. Headline is h2, not a giant h1 inside a dialog.",
+    "contrast": "Body copy ≥4.5:1 against the scrim (#ECE5D8 on near-black); gold #E0B04E only for large text/accents; focus ring #3EE8D2 2px with 3px offset. Never rely on cyan alone for state.",
+    "images": "Every plate carries descriptive alt text on an img; background decorative copy of the same plate is aria-hidden. No essential words are baked into artwork.",
+    "motionAndTiming": "Visible pause control is always present; auto-advance is pausable and resumable; Escape exits at any time; no flashing; body scroll is locked while open and restored on close.",
+    "responsive": "Use 100dvh/100vw, clamp() typography, and safe-area padding; verify at 1440×900 and 390×844 with no clipped action buttons. Respect fullscreen window; no pixel-only hit targets."
+  },
+  "risks": [
+    "TitleScreen App keydown (src/App.tsx:2098) starts a new campaign on Enter/Space in title. Capture-phase interception plus a browser test is mandatory; allowing a focused button's default click must not also start the campaign accidentally.",
+    "Blender render lives under docs/art, which vite does not copy. Import the hero as an ES module asset (Vite emits it) or copy/build it explicitly; verify the built page, not only dev.",
+    "Auto-advance timers can double-run under React StrictMode or when pausing/resuming. Use a single interval per active beat, clear on pause/index change/unmount, and pause on document visibility hidden if cheap.",
+    "Headless Chromium may reject documentElement.requestFullscreen; the fixed inset-0 overlay is the guaranteed full-viewport fallback. Do not report native top-layer as verified unless document.fullscreenElement is non-null.",
+    "Too much gold/cyan or a bright Aquila can obscure copy. Use dark scrims, restrict cyan to accent/light, and set the Aquila at right with the copy on the left.",
+    "Reduced-motion users must not get automatic panning or zoom. CSS alone is insufficient; start paused and swap beats instantly.",
+    "Do not silently take over the game, mutate saves, or auto-close after the last beat. Only explicit Enter Imperium starts a new campaign."
+  ]
+}

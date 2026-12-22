@@ -119,6 +119,8 @@ Every guide below is rendered live inside **Codex → Guide & Reference** via `/
 
 | **[`docs/blender-mcp.md`](docs/blender-mcp.md)** | **Atlantis Blender bridge:** pinned mcp-for-blender 2.7.0 + add-on 2.11 on Blender 5.3.1; local @local/atlantis-blender-mcp bundle installed in DSH; live add-on status, scene introspection, viewport capture and safe-mode texture-decode receipts; loopback/telemetry guardrails and removal |
 | **[`docs/atlantis-aether-eclipse.md`](docs/atlantis-aether-eclipse.md)** | **ATLANTIS · Aether Eclipse:** a 1600×900 Blender 5.3.1 / EEVEE establishing preview authored through the live BlenderMCP bridge from the untouched 413-mesh Civic Quarter GLB and three GIMP-polished Living Atmosphere plates — tidal island and lantern causeway, eclipse sky, additive Aquila hologram, 64 motes, 11 lights, Fog Glow compositor, packed editable .blend, script, proof manifest, reopened-file receipts and limits |
+| **[`docs/aether-eclipse-overture.md`](docs/aether-eclipse-overture.md)** | **Aether Eclipse Overture:** an explicit five-beat, 26-second full-viewport title-screen cold open built from the Blender establishing render and Living Atmosphere plates; autoplay prevention, keyboard/focus isolation, pause, reduced-motion manual mode, finale hold, mobile geometry, Chrome screenshots and proof hashes |
+| **[`docs/living-world-motion.md`](docs/living-world-motion.md)** | **Living World Motion:** animated 72×72 sea swell and three additive shore-foam ribbons, richer human/beast idle poses, nine phase-offset lantern/brazier light shimmers, sun/fog breathing and six windblown damask standards; reduced-motion scaling, Chrome frame-diff evidence and 2,276 passing tests |
 
 ### Archive Band III — Amphitheatrum, Beasts & Servitude
 

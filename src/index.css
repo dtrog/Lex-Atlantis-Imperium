@@ -500,3 +500,344 @@ html {
   height: 100vh;
   background: #050810;
 }
+
+
+/* ── Aether Eclipse overture ──────────────────────────────────────────────
+   A full-viewport, explicitly launched title cold open. The portal sits above
+   TitleScreen; all motion is background CSS, and data-reduced-motion="true"
+   freezes it while JS also starts the clock paused. */
+.aether-overture {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #05070d;
+  color: #ECE5D8;
+  font-family: var(--font-body);
+  --overture-left: clamp(22px, 5.8vw, 92px);
+  --overture-right: clamp(22px, 5.8vw, 92px);
+  --overture-bottom: clamp(138px, 17.5vh, 178px);
+}
+.aether-overture *,
+.aether-overture *::before,
+.aether-overture *::after { box-sizing: border-box; }
+.aether-overture-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #05070d; }
+.aether-overture-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+}
+.aether-overture[data-beat-id='signal'] .aether-overture-art {
+  object-position: 50% 43%;
+  transform-origin: 50% 43%;
+  animation: aether-sky-push var(--aether-beat-ms) cubic-bezier(.25,.45,.35,1) both;
+}
+.aether-overture[data-beat-id='ledger'] .aether-overture-art {
+  filter: brightness(.78) saturate(1.05);
+  animation: aether-water-drift var(--aether-beat-ms) ease-in-out both;
+}
+.aether-overture[data-beat-id='city'] .aether-overture-art {
+  object-position: 50% 56%;
+  transform-origin: 50% 58%;
+  animation: aether-city-push var(--aether-beat-ms) cubic-bezier(.25,.45,.35,1) both;
+}
+.aether-overture[data-beat-id='invitation'] .aether-overture-art {
+  object-position: 50% 50%;
+  transform-origin: 50% 50%;
+  animation: aether-final-pull var(--aether-beat-ms) cubic-bezier(.25,.45,.35,1) both;
+}
+.aether-overture-art--watcher-bg {
+  filter: brightness(.30) saturate(.64) blur(1px);
+  object-position: 50% 50%;
+  animation: aether-watcher-bg var(--aether-beat-ms) ease-out both;
+}
+.aether-overture-aquila-wrap {
+  position: absolute;
+  top: 50%;
+  right: 2.5vw;
+  width: min(55vw, 805px);
+  height: min(89vh, 820px);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: aether-aquila-float var(--aether-beat-ms) ease-in-out both;
+}
+.aether-overture-aquila {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  filter:
+    drop-shadow(0 0 26px rgba(62, 232, 210, .26))
+    drop-shadow(0 0 70px rgba(224, 176, 78, .16));
+  user-select: none;
+}
+.aether-overture-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .28;
+  background: repeating-linear-gradient(0deg, rgba(236, 229, 216, .035) 0 1px, transparent 1px 4px);
+  mix-blend-mode: soft-light;
+}
+.aether-overture-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(5, 7, 13, .94) 0%, rgba(5, 7, 13, .76) 27%, rgba(5, 7, 13, .18) 60%, rgba(5, 7, 13, 0) 84%),
+    linear-gradient(180deg, rgba(5, 7, 13, .66) 0%, rgba(5, 7, 13, 0) 19%, rgba(5, 7, 13, 0) 52%, rgba(5, 7, 13, .94) 100%);
+}
+.aether-overture[data-beat-id='watcher'] .aether-overture-scrim {
+  background:
+    linear-gradient(90deg, rgba(5, 7, 13, .94) 0%, rgba(5, 7, 13, .72) 34%, rgba(5, 7, 13, .16) 63%, rgba(5, 7, 13, 0) 86%),
+    radial-gradient(ellipse at 75% 48%, rgba(62, 232, 210, .12) 0%, rgba(62, 232, 210, 0) 43%),
+    linear-gradient(180deg, rgba(5, 7, 13, .70) 0%, rgba(5, 7, 13, 0) 19%, rgba(5, 7, 13, 0) 50%, rgba(5, 7, 13, .95) 100%);
+}
+.aether-overture-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(5, 7, 13, .55) 100%);
+}
+.aether-overture-motes { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.aether-overture-motes i {
+  position: absolute;
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  opacity: .44;
+  background: rgba(62, 232, 210, .88);
+  box-shadow: 0 0 10px 3px rgba(62, 232, 210, .36);
+  animation: aether-mote-drift 7.5s ease-in-out infinite;
+}
+.aether-overture-motes i:nth-child(1) { left: 10%; top: 30%; animation-delay: -2.2s; }
+.aether-overture-motes i:nth-child(2) { left: 31%; top: 22%; width: 3px; height: 3px; animation-delay: -5.1s; background: rgba(224, 176, 78, .9); box-shadow: 0 0 10px 2px rgba(224,176,78,.35); }
+.aether-overture-motes i:nth-child(3) { left: 74%; top: 19%; animation-delay: -1.5s; }
+.aether-overture-motes i:nth-child(4) { left: 89%; top: 57%; width: 2px; height: 2px; animation-delay: -3.8s; }
+.aether-overture-motes i:nth-child(5) { left: 51%; top: 37%; width: 2px; height: 2px; animation-delay: -6.2s; }
+.aether-overture-motes i:nth-child(6) { left: 19%; top: 62%; width: 2px; height: 2px; animation-delay: -.8s; background: rgba(224, 176, 78, .9); box-shadow: 0 0 10px 2px rgba(224,176,78,.35); }
+
+.aether-overture-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(19px + env(safe-area-inset-top)) var(--overture-right) 14px var(--overture-left);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: #E0B04E;
+  pointer-events: none;
+}
+.aether-overture-brand { display: inline-flex; align-items: center; gap: 10px; color: #C6BAA6; }
+.aether-overture-brand-diamond { color: #E0B04E; font-size: 9px; letter-spacing: 0; }
+.aether-overture-edition { text-align: right; white-space: nowrap; }
+
+.aether-overture-copy {
+  position: absolute;
+  z-index: 4;
+  left: var(--overture-left);
+  bottom: var(--overture-bottom);
+  max-width: min(80vw, 1040px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-shadow: 0 3px 34px rgba(0, 0, 0, .86);
+  animation: aether-copy-in 650ms cubic-bezier(.22,.72,.22,1) both;
+}
+.aether-overture[data-beat-id='watcher'] .aether-overture-copy { max-width: min(54vw, 760px); }
+.aether-overture-eyebrow {
+  margin: 0 0 13px;
+  font-family: var(--font-mono);
+  font-size: clamp(10px, .85vw, 12px);
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: #E0B04E;
+}
+.aether-overture-headline {
+  margin: 0 0 18px;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.15rem, 5.5vw, 5.4rem);
+  line-height: 1.025;
+  letter-spacing: .01em;
+  text-wrap: balance;
+  color: #F4EDE0;
+}
+.aether-overture-body {
+  margin: 0;
+  max-width: min(680px, 100%);
+  font-size: clamp(1rem, 1.35vw, 1.28rem);
+  line-height: 1.55;
+  color: #ECE5D8;
+}
+.aether-overture-finale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  animation: aether-copy-in 500ms cubic-bezier(.22,.72,.22,1) both;
+}
+.aether-overture-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 11px 18px;
+  border: 1px solid rgba(224, 176, 78, .5);
+  border-radius: 3px;
+  background: rgba(8, 9, 15, .82);
+  color: #F5DBA0;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.aether-overture-button:hover { border-color: #E0B04E; background: #17131D; color: #FFF4D6; }
+.aether-overture-button--primary { border-color: #E0B04E; background: #E0B04E; color: #090A10; font-weight: 700; }
+.aether-overture-button--primary:hover { background: #F0C468; color: #090A10; }
+.aether-overture-button--quiet { border-color: transparent; background: transparent; color: #C6BAA6; font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; }
+.aether-overture-button--quiet:hover { border-color: rgba(236,229,216,.2); background: rgba(8,9,15,.5); color: #ECE5D8; }
+.aether-overture-button:focus-visible { outline: 2px solid #3EE8D2; outline-offset: 3px; }
+
+.aether-overture-dock {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 26px var(--overture-right) calc(16px + env(safe-area-inset-bottom)) var(--overture-left);
+  background: linear-gradient(180deg, rgba(5,7,13,0) 0%, rgba(5,7,13,.58) 35%, rgba(5,7,13,.95) 100%);
+}
+.aether-overture-dock-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.aether-overture-count { flex: none; width: 74px; display: flex; align-items: baseline; gap: 5px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: #9EA4B3; white-space: nowrap; }
+.aether-overture-count-current { color: #E0B04E; font-size: 19px; letter-spacing: .02em; }
+.aether-overture-chapters { flex: 1 1 250px; min-width: 170px; display: flex; align-items: center; gap: 5px; }
+.aether-overture-chapter { flex: 1; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
+.aether-overture-chapter-track { display: block; width: 100%; height: 3px; overflow: hidden; background: rgba(236,229,216,.2); transition: height .15s ease, background-color .15s ease; }
+.aether-overture-chapter:hover .aether-overture-chapter-track { height: 5px; background: rgba(236,229,216,.32); }
+.aether-overture-chapter[aria-current='step'] .aether-overture-chapter-track { background: rgba(62,232,210,.23); }
+.aether-overture-chapter-fill { display: block; height: 100%; background: linear-gradient(90deg, #E0B04E 0%, #3EE8D2 100%); }
+.aether-overture-transport { display: flex; align-items: center; gap: 5px; }
+.aether-overture-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(224,176,78,.28);
+  border-radius: 999px;
+  background: rgba(8,9,15,.66);
+  color: #ECE5D8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+.aether-overture-control:hover:not(:disabled) { border-color: #E0B04E; background: rgba(24,21,30,.92); color: #F5DBA0; }
+.aether-overture-control:focus-visible { outline: 2px solid #3EE8D2; outline-offset: 3px; }
+.aether-overture-control:disabled { opacity: .35; cursor: not-allowed; }
+.aether-overture-control--play { min-width: 100px; border-color: rgba(62,232,210,.42); color: #BDF8EF; }
+.aether-overture-control--utility { border-color: transparent; background: transparent; color: #C6BAA6; }
+.aether-overture-control--utility:hover:not(:disabled) { border-color: rgba(224,176,78,.35); background: rgba(8,9,15,.5); color: #F5DBA0; }
+.aether-overture-utility { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.aether-overture-hint { margin: 7px 0 0; text-align: center; font-family: var(--font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #8E99A8; }
+.aether-overture[data-finished='true'] .aether-overture-eyebrow { color: #3EE8D2; }
+
+@keyframes aether-copy-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes aether-sky-push { from { transform: scale(1.0); filter: brightness(.94); } to { transform: scale(1.07); filter: brightness(1.04); } }
+@keyframes aether-water-drift { from { transform: scale(1.22) rotate(-.75deg); } to { transform: scale(1.27) rotate(.75deg); } }
+@keyframes aether-city-push { from { transform: scale(1.08); } to { transform: scale(1.16); } }
+@keyframes aether-final-pull { from { transform: scale(1.06); } to { transform: scale(1.0); } }
+@keyframes aether-watcher-bg { from { transform: scale(1.045); } to { transform: scale(1.14); } }
+@keyframes aether-aquila-float {
+  0% { transform: translateY(calc(-50% + 8px)); opacity: .86; }
+  50% { transform: translateY(calc(-50% - 8px)); opacity: 1; }
+  100% { transform: translateY(calc(-50% + 8px)); opacity: .9; }
+}
+@keyframes aether-mote-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: .16; }
+  50% { transform: translate3d(10px, -22px, 0); opacity: .58; }
+}
+.aether-overture[data-paused='true'] .aether-overture-art,
+.aether-overture[data-paused='true'] .aether-overture-aquila-wrap,
+.aether-overture[data-paused='true'] .aether-overture-motes i { animation-play-state: paused; }
+
+@media (max-width: 900px) {
+  .aether-overture { --overture-bottom: clamp(162px, 22vh, 206px); }
+  .aether-overture-top { font-size: 9px; letter-spacing: .16em; }
+  .aether-overture-brand { gap: 7px; }
+  .aether-overture-headline { font-size: clamp(2rem, 8.7vw, 4.4rem); }
+  .aether-overture[data-beat-id='watcher'] .aether-overture-copy { max-width: calc(100vw - var(--overture-left) - var(--overture-right)); }
+  .aether-overture[data-beat-id='watcher'] .aether-overture-aquila-wrap {
+    top: 39%; right: -11vw; width: 94vw; height: 58vh; opacity: .55;
+  }
+  .aether-overture[data-beat-id='watcher'] .aether-overture-scrim {
+    background:
+      linear-gradient(180deg, rgba(5,7,13,.58) 0%, rgba(5,7,13,.08) 28%, rgba(5,7,13,.72) 62%, rgba(5,7,13,.97) 100%);
+  }
+  .aether-overture-dock { padding-top: 30px; }
+  .aether-overture-dock-row { gap: 9px 12px; }
+  .aether-overture-count { width: auto; }
+  .aether-overture-chapters { order: 4; flex-basis: 100%; }
+  .aether-overture-utility { margin-left: auto; }
+  .aether-overture-hint { display: none; }
+}
+@media (max-width: 600px) {
+  .aether-overture-edition { max-width: 48%; white-space: normal; text-align: right; }
+  .aether-overture-body { font-size: 15px; line-height: 1.5; }
+  .aether-overture-headline { margin-bottom: 13px; }
+  .aether-overture-copy { bottom: 192px; }
+  .aether-overture-control--utility span:first-child { display: none; }
+  .aether-overture-control { padding: 0 10px; }
+  .aether-overture-control--play { min-width: 78px; }
+  .aether-overture-finale { margin-top: 15px; gap: 8px; }
+  .aether-overture-button { padding: 10px 13px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aether-overture *, .aether-overture *::before, .aether-overture *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.aether-overture[data-reduced-motion='true'] *,
+.aether-overture[data-reduced-motion='true'] *::before,
+.aether-overture[data-reduced-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+}

@@ -1559,6 +1559,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       sunLight.shadow.camera.bottom = -22;
     }
     scene.add(sunLight);
+    const sunBaseIntensity = sunLight.intensity;
+    const ambientPulseLights: Array<{ light: THREE.PointLight; base: number; phase: number; amount: number; speed: number }> = [];
 
     if (!isSoftwareGl) {
       const holoPoint = new THREE.PointLight(0x3ee8d2, 2.8, 18, 1.5);
@@ -1568,13 +1570,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const arenaFireLight = new THREE.PointLight(0xff7b32, 2.2, 14, 1.6);
       arenaFireLight.position.set(10.2, 2.6, 6.2);
       scene.add(arenaFireLight);
+      ambientPulseLights.push({ light: arenaFireLight, base: 2.2, phase: 0.2, amount: 0.16, speed: 5.2 });
 
       const civicForumGlow = new THREE.PointLight(0x3ee8d2, 2.6, 20, 1.5);
       civicForumGlow.position.set(0, 5.0, -16.2);
       scene.add(civicForumGlow);
+      ambientPulseLights.push({ light: civicForumGlow, base: 2.6, phase: 1.5, amount: 0.045, speed: 0.6 });
       const civicBridgeWarmth = new THREE.PointLight(0xffb45e, 2.2, 15, 1.6);
       civicBridgeWarmth.position.set(0, 2.6, -12.4);
       scene.add(civicBridgeWarmth);
+      ambientPulseLights.push({ light: civicBridgeWarmth, base: 2.2, phase: 2.7, amount: 0.06, speed: 0.8 });
     }
 
     // Static Architectural Materials (lightweight Lambert on large static surfaces under software WebGL)
@@ -1746,6 +1751,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       maxAnisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()),
       onChange: () => renderOnceRef.current?.(),
     });
+    container.setAttribute('data-living-world-motion', 'ocean+citizens+lamps+wind');
 
     const mainIsland = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 16.5, 0.7, 12), basaltMat);
     mainIsland.position.set(0, -0.35, 1.0);
@@ -3588,6 +3594,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const brazierLight = new THREE.PointLight(0xff9a4a, 2.4, 9, 1.6);
       brazierLight.position.set(-1.85, 1.55, 1.12);
       marbleGroup.add(brazierLight);
+      ambientPulseLights.push({ light: brazierLight, base: 2.4, phase: 1.3, amount: 0.22, speed: 5.0 });
     }
 
     // The Libitinarius, a grey lictor, and the live remains count on the slab.
@@ -4154,9 +4161,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const nocturneBarLight = new THREE.PointLight(0xff9a4a, 2.2, 8.5, 1.6);
       nocturneBarLight.position.set(0.78, 2.15, -0.45);
       nocturneGroup.add(nocturneBarLight);
+      ambientPulseLights.push({ light: nocturneBarLight, base: 2.2, phase: 0.6, amount: 0.17, speed: 4.6 });
       const nocturneHearthLight = new THREE.PointLight(0xffb45e, 1.8, 8, 1.6);
       nocturneHearthLight.position.set(-0.65, 2.2, 0.62);
       nocturneGroup.add(nocturneHearthLight);
+      ambientPulseLights.push({ light: nocturneHearthLight, base: 1.8, phase: 2.1, amount: 0.2, speed: 5.8 });
     }
 
     // --- Characters: the Tapster behind the bar, three seated hooded patrons ---
@@ -5022,9 +5031,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const chanceryWarmLight = new THREE.PointLight(0xffb45e, 1.9, 5.8, 1.6);
       chanceryWarmLight.position.set(-1.0, 2.1, -0.35);
       chanceryGroup.add(chanceryWarmLight);
+      ambientPulseLights.push({ light: chanceryWarmLight, base: 1.9, phase: 3.2, amount: 0.12, speed: 4.1 });
       const chanceryMapLight = new THREE.PointLight(0x3ee8d2, 1.5, 4.6, 1.7);
       chanceryMapLight.position.set(0.44, 1.28, 0.3);
       chanceryGroup.add(chanceryMapLight);
+      ambientPulseLights.push({ light: chanceryMapLight, base: 1.5, phase: 4.4, amount: 0.05, speed: 1.3 });
     }
 
     // Pickables: the hall group first, then the two character slots override
@@ -5621,6 +5632,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const aetherLight = new THREE.PointLight(0x3ee8d2, 2.4, 6.4, 1.6);
       aetherLight.position.set(0, 2.1, -0.1);
       aetherSanctuaryGroup.add(aetherLight);
+      ambientPulseLights.push({ light: aetherLight, base: 2.4, phase: 5.1, amount: 0.08, speed: 1.6 });
     }
 
     attachPickableTo(staticPickables, aetherSanctuaryGroup, 'entity_sanctuary_aetheris');
@@ -7565,6 +7577,33 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // 4) Update Pooled 3D VFX
       vfxManager.update(dt, reducedMotion);
       worldDust.update(dt, simElapsed);
+      // Living-world layer: a slow cloud-shadow breath over the key light, a
+      // phase-offset shimmer in the braziers and lanterns, and the six damask
+      // standards breathing in the salt wind. All absolute and reduced-motion-
+      // aware, so they always return to the same sculpted base while paused.
+      const livingMood = reducedMotion ? 0.2 : 1;
+      sunLight.intensity = sunBaseIntensity * (
+        1 + (Math.sin(simElapsed * 0.31) * 0.028 + Math.sin(simElapsed * 0.73 + 1.2) * 0.012) * livingMood
+      );
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.density = 0.012 * (1 + Math.sin(simElapsed * 0.11 + 0.4) * 0.04 * livingMood);
+      }
+      for (const pulse of ambientPulseLights) {
+        const shimmer =
+          Math.sin(simElapsed * pulse.speed + pulse.phase) * 0.62 +
+          Math.sin(simElapsed * pulse.speed * 2.37 + pulse.phase * 1.7) * 0.28 +
+          Math.sin(simElapsed * pulse.speed * 0.37 + pulse.phase * 0.4) * 0.1;
+        pulse.light.intensity = pulse.base * (1 + pulse.amount * shimmer * livingMood);
+      }
+      for (let i = 0; i < wave6DamaskBanners.length; i++) {
+        const banner = wave6DamaskBanners[i];
+        const windPhase = i * 1.31;
+        banner.rotation.x = (
+          Math.sin(simElapsed * 1.35 + windPhase) * 0.05 +
+          Math.sin(simElapsed * 0.63 + windPhase * 0.7) * 0.022
+        ) * livingMood;
+        banner.rotation.z = Math.sin(simElapsed * 0.87 + windPhase * 1.6) * 0.022 * livingMood;
+      }
       livingAtmosphere.update(dt, camera, reducedMotion);
 
       controls.update();
@@ -7636,6 +7675,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     return () => {
       disposed = true;
       for (const attr of WORLD_PERF_ATTRS) container.removeAttribute(attr);
+      container.removeAttribute('data-living-world-motion');
       if (qaWindow.__lexWorldLabelQa === collectWorldLabelQa) delete qaWindow.__lexWorldLabelQa;
       civicQuarterDisposed = true;
       basilicaTextureDisposed = true;

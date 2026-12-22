@@ -1,0 +1,198 @@
+{
+  "schema": "lex-atlantis.living-world-motion.v1",
+  "title": "Living World Motion",
+  "date": "2026-12-22",
+  "status": "pass",
+  "objective": "Animate the sea, characters and environment so the Atlantis 3D Imperium feels immersed and alive.",
+  "changes": {
+    "sea": {
+      "function": "livingOceanHeight",
+      "crestEnvelopeMeters": 0.07,
+      "waveLevelMeters": -0.3,
+      "gridSegments": "72×72 hardware / 36×36 software",
+      "desktopVertices": 5329,
+      "normalRecompute": true,
+      "markers": {
+        "data-atmosphere-sea-motion": "1",
+        "data-atmosphere-foam-ribbons": "3"
+      }
+    },
+    "foam": {
+      "ribbons": 3,
+      "segmentsHardware": 128,
+      "segmentsSoftware": 64,
+      "rings": [
+        {
+          "name": "main",
+          "x": 0,
+          "z": 1,
+          "inner": 15.64,
+          "outer": 16.1,
+          "tiles": 6
+        },
+        {
+          "name": "civic",
+          "x": 0,
+          "z": -16.2,
+          "inner": 7.66,
+          "outer": 8.05,
+          "tiles": 7
+        },
+        {
+          "name": "asylum",
+          "x": 21.5,
+          "z": 2,
+          "inner": 5,
+          "outer": 5.3,
+          "tiles": 8
+        }
+      ]
+    },
+    "citizens": {
+      "humans": "weight shift, slow look sweep, torso counter-rotation, arm/hand/weapon/cloak secondary motion",
+      "beasts": "two-frequency head tracking, flank breath, two-frequency tail swish",
+      "reducedMotionScale": 0.2,
+      "absoluteTargets": true
+    },
+    "environment": {
+      "ambientPulseLights": 9,
+      "sunBreath": true,
+      "fogBreath": true,
+      "damaskBanners": 6,
+      "reducedMotionScale": 0.2,
+      "marker": "ocean+citizens+lamps+wind"
+    }
+  },
+  "verification": {
+    "lint": "pass",
+    "unit": {
+      "command": "npm run lint && npm test",
+      "tests": 2276,
+      "pass": 2276,
+      "fail": 0,
+      "durationMs": 12386.9
+    },
+    "e2e": {
+      "command": "CIVIC_E2E_BUILD=1 node tests/e2e/living-world.mjs",
+      "result": "pass",
+      "viewport": [
+        1440,
+        900
+      ],
+      "thresholdChannelDelta": 10,
+      "frameSpacingMs": 1300,
+      "normal": {
+        "changedPixels": 147732,
+        "totalPixels": 1296000,
+        "diffRatio": 0.11399074074074074,
+        "maxChannelDelta": 185,
+        "meanChannelDelta": 2.474330439814815,
+        "water": {
+          "rect": {
+            "x": 276,
+            "y": 480,
+            "w": 150,
+            "h": 145
+          },
+          "changed": 11251,
+          "total": 21750,
+          "ratio": 0.5172873563218391,
+          "mean": 21.21222988505747
+        }
+      },
+      "reducedMotion": {
+        "changedPixels": 35352,
+        "totalPixels": 1296000,
+        "diffRatio": 0.02727777777777778,
+        "maxChannelDelta": 230,
+        "meanChannelDelta": 0.4997181712962963,
+        "water": {
+          "changed": 47,
+          "total": 21750,
+          "ratio": 0.002160919540229885,
+          "mean": 0.06970114942528735
+        }
+      },
+      "ratios": {
+        "wholeFrameCalmer": 4.18,
+        "waterCalmer": 239.38
+      },
+      "assertions": [
+        "normal whole-frame diffRatio > 0.015",
+        "normal water ratio > 0.015",
+        "reduced whole-frame ratio < normal×0.7",
+        "reduced water ratio < normal×0.4",
+        "all three atmosphere textures loaded=1",
+        "sea marker=1, foam ribbons=3, motion marker exact",
+        "no browser console errors"
+      ],
+      "screenshots": [
+        {
+          "file": "docs/screenshots/living-world-motion-a.png",
+          "bytes": 1094958,
+          "md5": "00fb6866ccfc8e9c51911b72e5f0ccd7",
+          "sha256": "3f008a9ec8bcd6be244e442a4974db55a46b47e1573be2df773cdf03d9005089",
+          "width": 1440,
+          "height": 900,
+          "colorsSampled": 1021,
+          "nonBackgroundRatio": 0.5405216049382716
+        },
+        {
+          "file": "docs/screenshots/living-world-motion-b.png",
+          "bytes": 1088315,
+          "md5": "95523f3364906c4ce882d90d7380c67e",
+          "sha256": "4e05a227550bb169fbbcb4923a50df70ec076075663ccd1451789fbf6bce6eb4",
+          "width": 1440,
+          "height": 900,
+          "colorsSampled": 1004,
+          "nonBackgroundRatio": 0.5250216049382717
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "file": "src/components/world3d/livingAtmosphere.ts",
+      "bytes": 21375,
+      "md5": "df7ce3c352abb131a95417fee3eec874",
+      "sha256": "5d1f9a9fd56398e1be4c5de6fc24c4a071146cd204645759c8ba6dca97db8d4c"
+    },
+    {
+      "file": "src/components/scene3d/actorAnimator.ts",
+      "bytes": 78139,
+      "md5": "df319e45d31c6416cf9222352920742e",
+      "sha256": "007a6a39f84a9479ded8ad3916e68973396b85f0ecbd90b460c676b3bce60f62"
+    },
+    {
+      "file": "src/components/ImperiumWorld3DView.tsx",
+      "bytes": 377816,
+      "md5": "d63669662d3595ea7edba9f38c4498d9",
+      "sha256": "7b155832bcb68af8666d052f08bfa931e7e4e310c02a35ba7a1757e351e7345f"
+    },
+    {
+      "file": "src/game/livingWorldMotion.test.ts",
+      "bytes": 6161,
+      "md5": "8a8bdf51d04eb378108cb7f927d7f165",
+      "sha256": "bff56f1524ec30c639ec5b291a23b4c55c989a7ff17f2355ff8230f28e492337"
+    },
+    {
+      "file": "tests/e2e/living-world.mjs",
+      "bytes": 5440,
+      "md5": "5a0290e1ebbf5f04fee7ca4e269dcb04",
+      "sha256": "3804e97d821a98b2c087c6291b2c853b83c5d962c5fa7d1aaa718468929f0bef"
+    }
+  ],
+  "reproduction": [
+    "npm run lint && npm test",
+    "CIVIC_E2E_BUILD=1 node tests/e2e/living-world.mjs"
+  ],
+  "limits": [
+    "Frame-difference measurements cover one 1.3s pair at 1440x900 in headless Chrome; whole-frame deltas include other scene motion, while the open-sea rectangle isolates water motion.",
+    "Reduced motion keeps 20% idle/environment amplitude; the sea and atmosphere clock freezes.",
+    "No new audio, generated plates, skeletal clips, or save fields were added."
+  ],
+  "related": [
+    "docs/living-world-motion.md",
+    "docs/art/living-atmosphere-manifest.json"
+  ]
+}
