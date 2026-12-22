@@ -16,6 +16,7 @@ import {
   GRADUS_OBSCURITATIS,
 } from '../game/optimizedCodex';
 import { getOfficeDef } from '../game/polityEngine';
+import { buildAiContextCard } from '../game/aiContext';
 import {
   canPerformStageGatedAction,
   intercessioVeto,
@@ -354,6 +355,9 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           imperatorWickedness: campaign.imperatorWickedness,
           currentOfficeId: campaign.currentOfficeId,
           vettingCompleted: campaign.vetting.completed,
+          // The shared world card grounds the throne in the petitioner's actual
+          // city, role, duty and Trial state (the server clamps it again).
+          campaignContext: buildAiContextCard(campaign),
           nations: campaign.nations.map((n) => ({
             id: n.id,
             name: n.name,

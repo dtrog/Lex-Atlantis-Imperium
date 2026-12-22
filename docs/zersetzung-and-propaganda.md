@@ -53,6 +53,8 @@ Every strike adds **`+3` Shadow** and inscribes a **`Zersetzer`** deed with **`�
 
 **One asylum record per person:** when a citizen's or heir's psyche reaches `0`, they leave their roster (the Polity for agents, the Domus for heirs — clearing arguments, mandates and ally pledges) and enter the Asylum. A committed target is never re-committed, duplicate `asylumInmates` records are never minted (legacy duplicates are reconciled to a single record), and the removed person can no longer be targeted by further *Zersetzung*. Unknown target kinds are refused before any DA, Shadow, or deed is spent.
 
+**Operations count:** a successful strike against a **rival faction** (not an heir, citizen, or slave) inscribes one executed scheme: `schemesExecuted` rises by `1`, with the new `rivalSchemesExecuted` subset marker recorded alongside it. Because the Legifer and every higher office gate reads Operations as `siegesWon + regulatorsAssassinated + schemesExecuted`, a rival *Zersetzung* now opens the same Operations gate as a Shadow scheme or a regulator assassination. Refused strikes and non-rival targets do not count. Legacy saves recover rival-faction strikes once from `zersetzungRecords` when normalized; the log is capped at 40 newest records.
+
 ---
 
 ## II. The State Security Commission — *Speculator Civitatis* (§18.1)

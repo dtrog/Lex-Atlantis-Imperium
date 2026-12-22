@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { resolveVettingInquiries } from '../game/polityEngine';
 import type { CampaignState } from '../game/types';
+import { voiceEngine } from '../game/voiceEngine';
 
 export interface VettingSpeechOverlayProps {
   campaign: CampaignState;
@@ -183,6 +184,39 @@ export const VettingSpeechOverlay: React.FC<VettingSpeechOverlayProps> = ({
     hadVerdictRef.current = activeVerdict !== null;
   }, [activeVerdict]);
 
+  // Voice the Trial like a scene: Examinator reads the current question (and
+  // the duel call) exactly once per inquiry; the verdict line is spoken by the
+  // answer callback in App with interrupt priority. TTS is a no-op where the
+  // host has no voices, and the text always stays on screen.
+  useEffect(() => {
+    if (!nearAgent || activeVerdict) return;
+    if (pendingInquiry) {
+      voiceEngine.speak(pendingInquiry.question, {
+        speaker: 'examinator',
+        priority: 'high',
+        dedupeKey: `vet:q:${pendingInquiry.id}`,
+      });
+    } else if (allPassed && !campaign.vetting.duelWon) {
+      voiceEngine.speak(
+        'All four inquiries are recorded. Only the sand remains. Enter the Regula Octava duel.',
+        { speaker: 'examinator', priority: 'high', dedupeKey: 'vet:duel' },
+      );
+    }
+  }, [nearAgent, pendingId, activeVerdict, allPassed, campaign.vetting.duelWon]);
+
+  useEffect(() => {
+    if (!nearAgent && voiceEngine.getDiagnostics().currentSpeaker === 'examinator') {
+      voiceEngine.stop();
+    }
+  }, [nearAgent]);
+
+  useEffect(
+    () => () => {
+      if (voiceEngine.getDiagnostics().currentSpeaker === 'examinator') voiceEngine.stop();
+    },
+    [],
+  );
+
   const handleAnswer = (optionIndex: number) => {
     if (!pendingInquiry || activeVerdict) return;
     const inquiry = pendingInquiry;
@@ -265,6 +299,7 @@ export const VettingSpeechOverlay: React.FC<VettingSpeechOverlayProps> = ({
             aria-label="Examinator-III, Vetting Agent"
             aria-describedby={activeVerdict ? undefined : 'vetting-question'}
             tabIndex={-1}
+            data-world-overlay="true"
             data-testid="vetting-speech-bubble"
             className={`pointer-events-auto w-full outline-none ${GLASS_CARD} ${CARD_FOCUS}`}
           >
@@ -432,6 +467,7 @@ export const VettingSpeechOverlay: React.FC<VettingSpeechOverlayProps> = ({
         /* ── Docket complete: the Regula Octava call to arms ── */
         <div
           data-testid="vetting-duel-bubble"
+          data-world-overlay="true"
           role="dialog"
           aria-label="Examinator-III, Vetting Agent — Regula Octava"
           tabIndex={-1}
@@ -479,7 +515,7 @@ export const VettingSpeechOverlay: React.FC<VettingSpeechOverlayProps> = ({
                 <span aria-hidden="true">▸</span>
               </button>
               <p className="font-mono-num text-[10px] leading-relaxed uppercase tracking-[0.14em] text-[#A39887]">
-                You can still review the Trial of Spirit in the Polity panel.
+                The Trial record stays open in the Polity docket.
               </p>
             </div>
           </div>

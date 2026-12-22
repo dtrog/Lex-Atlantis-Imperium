@@ -157,6 +157,7 @@ export function computeStructuralSceneKey(
     heirsKey,
     String(campaign.gladiatorWins),
     rivalsKey,
+    String((campaign.remains ?? []).length),
   ].join('::');
 }
 
@@ -210,11 +211,139 @@ export interface SovereignStepResult {
 
 export const SOVEREIGN_BOUNDS = {
   minX: -14,
-  maxX: 14,
+  // Extended east across the asylum bridge to reach the Medicus Animi isle.
+  maxX: 27.5,
   // Extended across the north bridge so the whole Civic Quarter island is walkable.
   minZ: -24,
   maxZ: 14,
 } as const;
+
+/**
+ * The walkable footprint is more than the bounding rectangle: the main island,
+ * the Civic Quarter island, Asylum Isle and the two bridges. Walking or clicking
+ * must never leave land, even though the rectangular bounds still allow ocean
+ * corners (e.g. 27.5, 8).
+ */
+const WALKABLE_ISLANDS = [
+  { x: 0, z: 1, radius: 15.2 }, // main Atlantis island
+  { x: 0, z: -16.2, radius: 7.2 }, // Civic Quarter island
+  { x: 21.5, z: 2, radius: 4.8 }, // Asylum Isle
+] as const;
+
+const WALKABLE_BRIDGES = [
+  { minX: -1.4, maxX: 1.4, minZ: -14.3, maxZ: -8.1 }, // north bridge to the Civic Quarter
+  { minX: 13.9, maxX: 18.9, minZ: 0.9, maxZ: 3.1 }, // east bridge to Asylum Isle
+] as const;
+
+/** Bridge gates used to route a click across water. */
+const WALK_GATES: ReadonlyArray<WalkWaypoint> = [
+  { x: 0, z: -8.1 },
+  { x: 0, z: -14.3 },
+  { x: 13.9, z: 2.0 },
+  { x: 18.9, z: 2.0 },
+];
+
+export interface WalkWaypoint {
+  x: number;
+  z: number;
+}
+
+/** True when a point lies on one of the three islands or either bridge. */
+export function isWalkableWorldPoint(x: number, z: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  for (const island of WALKABLE_ISLANDS) {
+    if (Math.hypot(x - island.x, z - island.z) <= island.radius) return true;
+  }
+  for (const bridge of WALKABLE_BRIDGES) {
+    if (
+      x >= bridge.minX &&
+      x <= bridge.maxX &&
+      z >= bridge.minZ &&
+      z <= bridge.maxZ
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Sample the straight line (0.2-unit steps) and report whether it stays on land. */
+export function isStraightWalkable(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+): boolean {
+  if (![fromX, fromZ, toX, toZ].every(Number.isFinite)) return false;
+  const distance = Math.hypot(toX - fromX, toZ - fromZ);
+  const steps = Math.max(1, Math.ceil(distance / 0.2));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    if (!isWalkableWorldPoint(fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Route a click target across the islands. If the straight line stays on land
+ * it returns the target alone. Otherwise it finds the shortest sequence of
+ * bridge gates whose connecting segments are all walkable (start -> gate(s) ->
+ * target). Returns [] if the target is water or no route exists.
+ */
+export function routeWalkTarget(
+  startX: number,
+  startZ: number,
+  targetX: number,
+  targetZ: number,
+): WalkWaypoint[] {
+  if (!isWalkableWorldPoint(targetX, targetZ)) return [];
+  if (isStraightWalkable(startX, startZ, targetX, targetZ)) {
+    return [{ x: targetX, z: targetZ }];
+  }
+
+  const nodes: WalkWaypoint[] = [
+    { x: startX, z: startZ },
+    ...WALK_GATES,
+    { x: targetX, z: targetZ },
+  ];
+  const targetIndex = nodes.length - 1;
+  const dist = new Array<number>(nodes.length).fill(Number.POSITIVE_INFINITY);
+  const prev = new Array<number>(nodes.length).fill(-1);
+  const visited = new Array<boolean>(nodes.length).fill(false);
+  dist[0] = 0;
+
+  for (let count = 0; count < nodes.length; count += 1) {
+    let current = -1;
+    for (let i = 0; i < nodes.length; i += 1) {
+      if (!visited[i] && dist[i] < Number.POSITIVE_INFINITY && (current === -1 || dist[i] < dist[current])) {
+        current = i;
+      }
+    }
+    if (current === -1 || current === targetIndex) break;
+    visited[current] = true;
+    for (let next = 0; next < nodes.length; next += 1) {
+      if (visited[next] || next === current) continue;
+      if (!isStraightWalkable(nodes[current].x, nodes[current].z, nodes[next].x, nodes[next].z)) continue;
+      const weight = Math.hypot(nodes[next].x - nodes[current].x, nodes[next].z - nodes[current].z);
+      if (dist[current] + weight < dist[next]) {
+        dist[next] = dist[current] + weight;
+        prev[next] = current;
+      }
+    }
+  }
+
+  if (prev[targetIndex] === -1) return [];
+  const path: WalkWaypoint[] = [];
+  let cursor = targetIndex;
+  while (cursor !== 0 && cursor !== -1) {
+    path.push(nodes[cursor]);
+    cursor = prev[cursor];
+  }
+  path.reverse();
+  return path;
+}
 
 export function isOnPalaceAcropolis(x: number, z: number): boolean {
   return Math.abs(x) < 3.8 && z < -2.2 && z > -8.6;
@@ -275,20 +404,31 @@ export function computeSovereignStep(
 
   if (vx !== 0 || vz !== 0) {
     const len = Math.hypot(vx, vz);
-    nextX = clampFinite(
+    const fromX = nextX;
+    const fromZ = nextZ;
+    const proposedX = clampFinite(
       nextX + (vx / len) * speed * dt,
       SOVEREIGN_BOUNDS.minX,
       SOVEREIGN_BOUNDS.maxX,
     );
-    nextZ = clampFinite(
+    const proposedZ = clampFinite(
       nextZ + (vz / len) * speed * dt,
       SOVEREIGN_BOUNDS.minZ,
       SOVEREIGN_BOUNDS.maxZ,
     );
+    if (isWalkableWorldPoint(proposedX, proposedZ)) {
+      nextX = proposedX;
+      nextZ = proposedZ;
+    } else if (isWalkableWorldPoint(proposedX, fromZ)) {
+      // Slide along the shore instead of walking onto the water.
+      nextX = proposedX;
+    } else if (isWalkableWorldPoint(fromX, proposedZ)) {
+      nextZ = proposedZ;
+    }
+    moving = nextX !== fromX || nextZ !== fromZ;
     nextYaw = Math.atan2(vx, vz);
     targetX = null;
     targetZ = null;
-    moving = true;
   } else if (targetX !== null && targetZ !== null) {
     const dx = targetX - nextX;
     const dz = targetZ - nextZ;
@@ -299,18 +439,33 @@ export function computeSovereignStep(
       moving = false;
     } else {
       const stepDist = Math.min(dist, speed * dt);
-      nextX = clampFinite(
+      const fromX = nextX;
+      const fromZ = nextZ;
+      const proposedX = clampFinite(
         nextX + (dx / dist) * stepDist,
         SOVEREIGN_BOUNDS.minX,
         SOVEREIGN_BOUNDS.maxX,
       );
-      nextZ = clampFinite(
+      const proposedZ = clampFinite(
         nextZ + (dz / dist) * stepDist,
         SOVEREIGN_BOUNDS.minZ,
         SOVEREIGN_BOUNDS.maxZ,
       );
+      if (isWalkableWorldPoint(proposedX, proposedZ)) {
+        nextX = proposedX;
+        nextZ = proposedZ;
+      } else if (isWalkableWorldPoint(proposedX, fromZ)) {
+        nextX = proposedX;
+      } else if (isWalkableWorldPoint(fromX, proposedZ)) {
+        nextZ = proposedZ;
+      }
+      moving = nextX !== fromX || nextZ !== fromZ;
       nextYaw = Math.atan2(dx, dz);
-      moving = true;
+      // A target across open water is refused rather than walked into.
+      if (!moving) {
+        targetX = null;
+        targetZ = null;
+      }
     }
   }
 

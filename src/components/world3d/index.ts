@@ -15,10 +15,13 @@ export {
   computeSovereignStep,
   computeSpousePatrolPose,
   computeStructuralSceneKey,
+  isStraightWalkable,
+  isWalkableWorldPoint,
   isOnPalaceAcropolis,
   isSoftwareWebGLRendererName,
   resolveCitizenArchetype,
   resolveSovereignRigOptions,
+  routeWalkTarget,
   shouldThrottleSoftwareFrame,
 } from './worldSimulators';
 export type {
@@ -29,5 +32,6 @@ export type {
   SimulatedActorPose,
   SovereignStepInput,
   SovereignStepResult,
+  WalkWaypoint,
   WorldVfxCue,
 } from './worldSimulators';

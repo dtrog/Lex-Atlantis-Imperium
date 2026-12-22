@@ -564,16 +564,30 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   resolvedChapterIds: (value) => stringArray(value),
   lastNarrativeOutcome: (value) => nullableString(value),
   markusBriefing: (value) => stringOr(value, ''),
-  stats: (value) => {
+  stats: (value, raw) => {
     const stats = isRawRecord(value) ? value : {};
     // Preserve any counter a newer build may have added, then repair the known
     // ones (a missing/NaN stat must not poison later arithmetic).
+    // Legacy campaigns counted rival-faction Zersetzung in `zersetzungRecords`
+    // but never in `schemesExecuted` (which gates the higher offices). On first
+    // load after this fix, recover those executed schemes from the durable
+    // history; the `rivalSchemesExecuted` marker then prevents re-adding them.
+    const rawRecords = isRawRecord(raw) && Array.isArray(raw.zersetzungRecords) ? raw.zersetzungRecords : [];
+    const legacyRivalSchemes = rawRecords.filter(
+      (entry) => isRawRecord(entry) && entry.targetKind === 'rival_faction'
+    ).length;
+    const hasRivalSchemeCounter =
+      Object.prototype.hasOwnProperty.call(stats, 'rivalSchemesExecuted') &&
+      Number.isFinite(stats.rivalSchemesExecuted);
     return {
       ...stats,
       siegesWon: finiteNumber(stats.siegesWon, 0),
       regulatorsAssassinated: finiteNumber(stats.regulatorsAssassinated, 0),
       combosDetonated: finiteNumber(stats.combosDetonated, 0),
-      schemesExecuted: finiteNumber(stats.schemesExecuted, 0),
+      schemesExecuted: finiteNumber(stats.schemesExecuted, 0) + (hasRivalSchemeCounter ? 0 : legacyRivalSchemes),
+      rivalSchemesExecuted: hasRivalSchemeCounter
+        ? finiteNumber(stats.rivalSchemesExecuted, 0)
+        : legacyRivalSchemes,
       itemsCrafted: finiteNumber(stats.itemsCrafted, 0),
       lawsDrafted: finiteNumber(stats.lawsDrafted, 0),
       scandalsUncovered: finiteNumber(stats.scandalsUncovered, 0),
@@ -1504,15 +1518,6 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
     ? objectArray<ImperialLaw>(document.extraLaws)
     : [];
   const rawCombat = isValidCombatState(document.combat) ? deepClone(document.combat) : null;
-  const requestedTheater = document.theater;
-  // The War Table / world map is retired from play. Legacy saves that were
-  // parked there resume in the walkable 3D city instead of reviving it.
-  const theater: ActiveTheater =
-    requestedTheater === 'wartable'
-      ? 'world3d'
-      : VALID_THEATERS.includes(requestedTheater as ActiveTheater)
-        ? (requestedTheater as ActiveTheater)
-        : 'polity';
   const savedAt =
     typeof document.savedAt === 'string' && Number.isFinite(Date.parse(document.savedAt))
       ? document.savedAt
@@ -1526,6 +1531,15 @@ function coerceSavePayload(document: RawSaveDocument): MigrateSaveResult {
       : rawCombat;
   const stage = campaign.progressionStage ?? deriveProgressionStage(campaign);
   const allowedTheaters = getAllowedTheatersForStage(stage, Boolean(combat));
+  const requestedTheater = VALID_THEATERS.includes(document.theater as ActiveTheater)
+    ? (document.theater as ActiveTheater)
+    : 'polity';
+  // The War Table is playable again from Magistrate rank. Only legacy saves
+  // that ask for it before that stage are repaired into the walkable city.
+  const theater: ActiveTheater =
+    requestedTheater === 'wartable' && !allowedTheaters.includes('wartable')
+      ? 'world3d'
+      : requestedTheater;
   const safeTheater: ActiveTheater = combat
     ? allowedTheaters.includes(theater)
       ? theater

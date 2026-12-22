@@ -1,0 +1,644 @@
+{
+  "assetFamily": "world_texture_decals",
+  "asset": "basilica_rose_window",
+  "title": "Basilica of Precedent - Rose Window Glass Decal",
+  "wave": 5,
+  "firstTexturePass": true,
+  "generator": "scripts/blender/basilica_rose_window.py",
+  "generatorSha256": "d3be8416cddffcd77d037471ee67d82b81d88c751c41e71ab4312534f14ab15d",
+  "textureBuilder": "scripts/blender/textures/build_textures.py",
+  "textureBuilderSha256": "200ef307a7cc2f03076f371dba83b5f0855f011f29f1a6499a001bf58ad339d0",
+  "textureSourcesManifest": {
+    "path": "docs/blender/texture_sources_manifest.json",
+    "bytes": 8794,
+    "sha256": "6a9850b6a03d800d57ee9b7d698f9223ad41a1a46e3784272d759f3210c64851",
+    "md5": "a5e80d659e2dcf8dd58734a30aa3c2f1"
+  },
+  "blender": "5.3.1",
+  "units": "metres",
+  "coordinateSystem": {
+    "authoring": "Blender Z-up; the disc is authored in the XZ plane facing -Y, front face at y=0, backing to y=+0.004; origin at the centre of the front face; scale 1 BU = 1 m",
+    "runtime": "glTF/Three.js Y-up: Blender (x, y, z) -> glTF (x, z, -y). The disc lies in the XY plane with front face at local z=0 and normal +Z; backing z=-0.004; +Y is image-up",
+    "facing": "+Z (front), -Z (backing); upright +Y",
+    "handednessNote": "UVs are non-mirrored: the +Y top of the disc maps to image top (v_gltf=0), +X maps to image right (u=1)."
+  },
+  "geometry": {
+    "object": "GEO-BASILICA-ROSE-DISC",
+    "collection": "COL_BASILICA_ROSE",
+    "factoryMeshName": "MESH-BASILICA-ROSE-DISC",
+    "shape": "closed thin cylinder (triangle-fan front + triangle-fan back + quad rim), flat shaded",
+    "radiusM": 1.02,
+    "diameterM": 2.04,
+    "thicknessM": 0.004,
+    "segments": 64,
+    "vertices": 130,
+    "glbVertices": 386,
+    "vertexCountNote": "130 unique Blender vertices; glTF splits the UV/normal seams so the GLB POSITION accessor/indices reference 386 split vertices for 256 triangles",
+    "polygons": 192,
+    "polygonsNote": "192 Blender polygons = 64 front tris + 64 back tris + 64 rim quads (256 tris after triangulation)",
+    "triangles": 256,
+    "materialSlots": 1,
+    "materials": [
+      "MAT_BASILICA_ROSE_GLASS"
+    ],
+    "boundsBlenderZUp": {
+      "min": [
+        -1.02,
+        0.0,
+        -1.02
+      ],
+      "max": [
+        1.02,
+        0.004,
+        1.02
+      ]
+    },
+    "boundsGltfYUp": {
+      "min": [
+        -1.02,
+        -1.02,
+        -0.004
+      ],
+      "max": [
+        1.02,
+        1.02,
+        0.0
+      ]
+    },
+    "uv": "single UVMap, planar 0..1 over the disc (u=0.5+0.5*x/R, v=0.5+0.5*z/R in authoring space)",
+    "whyClosed": "A 4 mm backing closes the shell so workflow.audit mesh/scene can pass (0 boundary edges, outward normals, 0 self intersections). A single open card would report 64 boundary edges by design. The backing is invisible from the front and sits 0.004 m behind the decal plane.",
+    "noRingOrSpokes": "No brass ring, spokes, backing plate or frame geometry is included: the world already owns the brass ring (radius 1.15 m) and spokes. The GLB is just the glass disc."
+  },
+  "textureMaps": {
+    "baseColorTexture": {
+      "path": "scripts/blender/textures/basilica_rose.jpg",
+      "width": 768,
+      "height": 768,
+      "format": "JPEG (sRGB, RGB, no alpha)",
+      "bytes": 123860,
+      "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5",
+      "embeddedInGlb": {
+        "index": 1,
+        "name": "basilica_rose",
+        "mimeType": "image/jpeg",
+        "embedded": true,
+        "bytes": 123860,
+        "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5",
+        "width": 768,
+        "height": 768
+      },
+      "textureIndex": 1
+    },
+    "emissiveTexture": {
+      "path": "scripts/blender/textures/basilica_rose_emissive.jpg",
+      "width": 768,
+      "height": 768,
+      "format": "JPEG (sRGB, RGB, no alpha)",
+      "bytes": 110446,
+      "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9",
+      "embeddedInGlb": {
+        "index": 0,
+        "name": "basilica_rose_emissive",
+        "mimeType": "image/jpeg",
+        "embedded": true,
+        "bytes": 110446,
+        "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9",
+        "width": 768,
+        "height": 768
+      },
+      "textureIndex": 0,
+      "derivation": "warm glass-only mask derived from basilica_rose.jpg by build_textures.py (luminance gate + R-G warmth gate); not a second source crop"
+    },
+    "embeddedImages": [
+      {
+        "index": 0,
+        "name": "basilica_rose_emissive",
+        "mimeType": "image/jpeg",
+        "embedded": true,
+        "bytes": 110446,
+        "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9",
+        "width": 768,
+        "height": 768
+      },
+      {
+        "index": 1,
+        "name": "basilica_rose",
+        "mimeType": "image/jpeg",
+        "embedded": true,
+        "bytes": 123860,
+        "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5",
+        "width": 768,
+        "height": 768
+      }
+    ],
+    "imageCountParsedFromGlb": 2,
+    "textureCountParsedFromGlb": 2,
+    "samplers": [
+      {
+        "magFilter": 9729,
+        "minFilter": 9987,
+        "wrapS": 33071,
+        "wrapT": 33071
+      }
+    ],
+    "sourceCrop": {
+      "source": "src/assets/images/lore_doctrine_basilica_1796066279679.jpg",
+      "plate": "LIII",
+      "title": "Basilica of Precedent",
+      "cropRectPx": {
+        "left": 856,
+        "top": 95,
+        "right": 990,
+        "bottom": 229,
+        "width": 134,
+        "height": 134,
+        "note": "PIL box, right/bottom exclusive, 1376x768 plate; centre ~(923,162), radius ~67 px"
+      },
+      "output": "scripts/blender/textures/basilica_rose.jpg",
+      "outputSize": [
+        768,
+        768
+      ],
+      "provenanceManifest": "docs/blender/texture_sources_manifest.json"
+    }
+  },
+  "material": {
+    "name": "MAT_BASILICA_ROSE_GLASS",
+    "gltfName": "MAT_BASILICA_ROSE_GLASS",
+    "workflow": "Principled BSDF -> glTF pbrMetallicRoughness + emissive",
+    "baseColorTextureIndex": 1,
+    "baseColorFactor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "emissiveTextureIndex": 0,
+    "emissiveFactor": [
+      0.8999999761581421,
+      0.8999999761581421,
+      0.8999999761581421
+    ],
+    "emissiveStrength": 0.9,
+    "metallicFactor": 0,
+    "roughnessFactor": 0.44999998807907104,
+    "alphaMode": "OPAQUE",
+    "doubleSided": false,
+    "extensions": {},
+    "opaque": true,
+    "alphaNote": "OPAQUE: the crop is a full-bleed JPEG roundel including dark glass, tracery and stone ring; there is no alpha channel / alphaTest. Do not enable transparent blending.",
+    "emissiveNote": "The glass-only emissive map keeps the tracery dark; effective emissive multiplier is 0.9 (emissiveFactor [0.9,0.9,0.9] * emissiveTexture, emissiveIntensity 1.0 when GLTFLoader reads it). If you override emissive to white, set emissiveIntensity ~0.9; ideal range 0.5..1.0.",
+    "blenderEmissionStrength": 0.9,
+    "roughnessNote": "0.45 dry-glass/matte choice to avoid a hot specular spot on the opaque decal; adjust in the loader if the world lighting calls for it."
+  },
+  "glb": {
+    "path": "public/models/basilica_rose_window.glb",
+    "bytes": 250148,
+    "sha256": "4c805be7f5b54b5ec8a0336600bdc7d9274f5a73254d98173c1df64d12bd6584",
+    "md5": "3dd01dc80af4d21932da9cf9e5607181",
+    "budgetBytes": 1500000,
+    "underBudget": true,
+    "check": {
+      "glbVersion": 2,
+      "generator": "Khronos glTF Blender I/O v5.3.43",
+      "declaredLength": 250148,
+      "actualFileBytes": 250148,
+      "jsonChunkBytes": 1924,
+      "binChunkBytes": 248196,
+      "nodes": 1,
+      "meshNodes": 1,
+      "nodeNames": [
+        "GEO-BASILICA-ROSE-DISC"
+      ],
+      "nodeTransforms": [
+        {
+          "name": "GEO-BASILICA-ROSE-DISC",
+          "translation": null,
+          "rotation": null,
+          "scale": null
+        }
+      ],
+      "meshes": 1,
+      "primitives": 1,
+      "materials": [
+        {
+          "name": "MAT_BASILICA_ROSE_GLASS",
+          "baseColorTexture": 1,
+          "baseColorFactor": null,
+          "metallicFactor": 0,
+          "roughnessFactor": 0.44999998807907104,
+          "emissiveTexture": 0,
+          "emissiveFactor": [
+            0.8999999761581421,
+            0.8999999761581421,
+            0.8999999761581421
+          ],
+          "alphaMode": "OPAQUE",
+          "doubleSided": false,
+          "extensions": {}
+        }
+      ],
+      "materialCount": 1,
+      "images": [
+        {
+          "index": 0,
+          "name": "basilica_rose_emissive",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "bytes": 110446,
+          "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9",
+          "width": 768,
+          "height": 768
+        },
+        {
+          "index": 1,
+          "name": "basilica_rose",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "bytes": 123860,
+          "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5",
+          "width": 768,
+          "height": 768
+        }
+      ],
+      "imageCount": 2,
+      "textures": [
+        {
+          "index": 0,
+          "source": 0,
+          "sampler": 0
+        },
+        {
+          "index": 1,
+          "source": 1,
+          "sampler": 0
+        }
+      ],
+      "textureCount": 2,
+      "samplers": [
+        {
+          "magFilter": 9729,
+          "minFilter": 9987,
+          "wrapS": 33071,
+          "wrapT": 33071
+        }
+      ],
+      "triangles": 256,
+      "vertices": 386,
+      "extensionsUsed": [],
+      "extensionsRequired": [],
+      "cameras": 0,
+      "animations": 0,
+      "skins": 0,
+      "worldBoundsYUp": {
+        "min": [
+          -1.02,
+          -1.02,
+          -0.004
+        ],
+        "max": [
+          1.02,
+          1.02,
+          0.0
+        ]
+      },
+      "worldBoundsNote": "computed from POSITION accessors + node TRS; glTF Y-up = Three.js coordinates",
+      "uvRange": {
+        "min": [
+          0.0,
+          0.0
+        ],
+        "max": [
+          1.0,
+          1.0
+        ]
+      },
+      "uvAnchors": {
+        "topVertex(+Y)": [
+          0.5,
+          0.0
+        ],
+        "rightVertex(+X)": [
+          1.0,
+          0.5
+        ],
+        "expect": "top -> u~0.5, v~0.0 (image top); right -> u~1.0, v~0.5"
+      },
+      "faceStats": {
+        "front(+Z)": {
+          "triangles": 64,
+          "areaM2": 3.26327,
+          "meanNormal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "back(-Z)": {
+          "triangles": 64,
+          "areaM2": 3.26327,
+          "meanNormal": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "rim": {
+          "triangles": 128,
+          "areaM2": 0.02563,
+          "meanNormal": null
+        }
+      },
+      "faceStatsNote": "front(+Z) mean normal must be [0,0,1]; back(-Z) [0,0,-1]; front area must equal pi*1.02^2 = 3.2687 m2"
+    }
+  },
+  "preview": {
+    "path": "docs/visuals/basilica_rose_window_preview.png",
+    "width": 1200,
+    "height": 1200,
+    "bytes": 1761378,
+    "sha256": "1d8f89f7ad13a9874dfc480fed718926f78b6b9e6eb74f6d2b1ca93213cb8d1a",
+    "md5": "50ad196f072ab4bc308ec7a0c2460598",
+    "renderer": "Blender EEVEE, 64 samples, AgX Medium High Contrast, exposure 0.25, Fog Glow compositor bloom (threshold 0.85, size 7, strength 0.22)",
+    "camera": {
+      "direction": [
+        0.09,
+        -1.0,
+        0.045
+      ],
+      "lensMm": 60.0,
+      "fieldOfView": "perspective, 36 mm sensor",
+      "worstNdc": 0.8572,
+      "distance": 5.596
+    },
+    "contents": "decal disc (r=1.02) mounted 5 cm in front of a dark slate brick wall; preview-only brass torus ring at r=1.15 (echo of the world ring); preview-only stone moulding torus at r=1.34; warm key + cool fill + pink glass spill; bloom",
+    "studioOnlyObjectsNOTInGlb": [
+      "STUDIO-WALL-SLATE (10 x 9 m dark slate brick wall slab, closed)",
+      "STUDIO-BRASS-RING (torus major 1.15, minor 0.032)",
+      "STUDIO-STONE-MOULDING (torus major 1.34, minor 0.10)",
+      "STUDIO-ROSE-Key / Fill / Top / GlassSpill lights",
+      "STUDIO-ROSE-Camera",
+      "ROSE_REVIEW_GLOW compositor node group"
+    ],
+    "warning": "The brass ring, stone moulding, wall, lights and bloom are preview staging only and are NOT exported. The preview is not an in-world screenshot."
+  },
+  "placement": {
+    "intended": "Basilica of Precedent apse rose window (world scene)",
+    "worldPosition": [
+      -10.2,
+      2.75,
+      -6.72
+    ],
+    "rotationEulerXYZ": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rotationUnit": "radians",
+    "quaternionXYZW": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "radiusM": 1.02,
+    "diameterM": 2.04,
+    "existingBrassRingRadiusM": 1.15,
+    "apseWallWorldZ": -6.85,
+    "decalWorldZ": -6.72,
+    "gapToWallM": 0.13,
+    "positioning": "The disc's local origin is the centre of its FRONT face on the local z=0 plane; the 4 mm backing goes to local z=-0.004 (toward the wall). Because the GLB is already authored facing +Z with +Y up, load it at the world position with NO rotation and NO scale change: position.set(-10.2, 2.75, -6.72); rotation (0,0,0); scale 1. This is 0.02 m behind the old roseGlow/brass-ring plane at -6.70 and 0.03 m behind the tracery at -6.69, so the existing ring and spokes stay in front of the glass.",
+    "facing": "+Z toward the nave / viewer",
+    "wallClearance": "The apse wall FRONT face is at world z = -6.85; the decal front face at -6.72 is 0.13 m in front of it. With the 4 mm backing, the rear of the shell sits at world z=-6.724, i.e. 0.126 m clear of the wall. No z-fighting is expected. The decal also sits behind the old roseGlow plane (-6.70, hidden on load) and the ring (-6.70) / tracery (-6.69).",
+    "rotationNote": "No rotation is needed. If you mount the GLB inside a parent that is itself identity (the usual case for gltf.scene), add gltf.scene as-is. Do NOT apply a further X rotation: the Y-up conversion has already put the disc in the XY plane.",
+    "opacity": "opaque; glTF alphaMode OPAQUE, doubleSided false (front face rendered, backing culled)",
+    "renderHints": "Default opaque pass. depthWrite=true, depthTest=true, transparent=false, alphaTest=0. Material is MeshStandardMaterial after GLTFLoader: map=basilica_rose (sRGB), emissiveMap=basilica_rose_emissive (sRGB), emissive=(0.9,0.9,0.9), emissiveIntensity=1.0, roughness=0.45, metalness=0.0, side=FrontSide. If cloning the material, copy these and keep both maps' colorSpace = SRGBColorSpace.",
+    "disposal": "On unmount traverse the loaded root, dispose geometry, material, material.map and material.emissiveMap (two distinct 768x768 textures) in addition to the material.",
+    "exampleThree": [
+      "const gltf = await new GLTFLoader().loadAsync('/models/basilica_rose_window.glb');",
+      "const decal = gltf.scene.getObjectByName('GEO-BASILICA-ROSE-DISC');",
+      "decal.position.set(-10.2, 2.75, -6.72); // rotation 0, scale 1",
+      "worldGroup.add(gltf.scene); // gltf.scene is identity; the disc mesh is its only child",
+      "// optional dial: decal.material.emissiveIntensity = 0.7..1.0 (current effective value 0.9)"
+    ],
+    "replaces": "the world's old cyan rose glow only: after load `roseGlow.visible = false`, while the procedural 12-spoke brass ring (-6.70) and tracery (-6.69) remain visible in front. Live in `ImperiumWorld3DView.tsx` since 2026-12-22; success sets `data-rose-texture-loaded=\"1\"` on the world container; failure keeps the glow and logs a warning."
+  },
+  "audit": {
+    "available": true,
+    "api": "K.api('workflow.audit')",
+    "mesh": {
+      "ok": true,
+      "state": "pass",
+      "verdict": "pass",
+      "clean": true,
+      "reason": "",
+      "totals": {
+        "objects": 1,
+        "tris": 256,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "loose_verts": 0,
+        "self_intersections": 0,
+        "normals_inverted": 0,
+        "out_of_bounds": 0,
+        "empty_objects": 0,
+        "loose_edges": 0,
+        "normals_unknown": 0,
+        "normals_checked": 1,
+        "normals_multi_shell": 0,
+        "analysis_incomplete": 0
+      },
+      "analysis": {
+        "self_intersections": "analyzed",
+        "normals": "checked",
+        "incomplete_objects": 0
+      },
+      "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+      "objects": [
+        {
+          "name": "GEO-BASILICA-ROSE-DISC",
+          "state": "pass",
+          "closed": true,
+          "normals_state": "pass",
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "self_intersections": 0,
+          "signed_volume": 0.013053,
+          "verts": 130,
+          "tris": 256
+        }
+      ]
+    },
+    "scene": {
+      "ok": true,
+      "state": "pass",
+      "verdict": "pass",
+      "clean": true,
+      "reason": "",
+      "totals": {
+        "objects": 4,
+        "tris": 3148,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "loose_verts": 0,
+        "self_intersections": 0,
+        "normals_inverted": 0,
+        "out_of_bounds": 0,
+        "empty_objects": 0,
+        "loose_edges": 0,
+        "normals_unknown": 0,
+        "normals_checked": 4,
+        "normals_multi_shell": 0,
+        "analysis_incomplete": 0
+      },
+      "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+      "count": 4,
+      "self_intersections_analyzed": true,
+      "worst": [
+        {
+          "name": "GEO-BASILICA-ROSE-DISC",
+          "tris": 256,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "STUDIO-WALL-SLATE",
+          "tris": 12,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "STUDIO-STONE-MOULDING",
+          "tris": 1440,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        },
+        {
+          "name": "STUDIO-BRASS-RING",
+          "tris": 1440,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "closed": true,
+          "loose_verts": 0,
+          "loose_edges": 0,
+          "self_intersections": 0,
+          "normals_outward": true,
+          "normals_state": "pass",
+          "state": "pass",
+          "score": 0
+        }
+      ]
+    }
+  },
+  "auditSummary": {
+    "meshVerdict": "pass",
+    "meshClean": true,
+    "sceneVerdict": "pass",
+    "sceneClean": true,
+    "api": "workflow.audit (K.api) -> mesh{objects:[GEO-BASILICA-ROSE-DISC], self_intersect:true} + scene{summary_only:true, self_intersect:true} (scene includes preview studio)",
+    "scopeNote": "Single-disc decal: no assembly/interference/connectivity gates or visualreport were run (nothing to assemble; one closed mesh). Mesh gate covers closedness, non-manifold edges, degenerates, loose geometry, self intersections and normals. Scene gate covers the decal plus the closed preview studio meshes.",
+    "glbSelfChecks": {
+      "passed": true,
+      "checks": [
+        "bbox = +-1.02 x +-1.02 x [-0.004, 0] (glTF Y-up)",
+        "front mean normal = +Z, back = -Z, front area = pi*1.02^2 within 0.01 m2",
+        "triangles = 256 (64*4)",
+        "images>=1 and textures>=1",
+        "material.baseColorTexture and material.emissiveTexture both present",
+        "alphaMode OPAQUE, doubleSided false",
+        "UV anchors: top vertex v~0, right vertex u~1",
+        "GLB <= 1.5 MB"
+      ]
+    }
+  },
+  "summary": {
+    "objects": 1,
+    "vertices": 130,
+    "glbSplitVertices": 386,
+    "triangles": 256,
+    "glb": "public/models/basilica_rose_window.glb",
+    "glbBytes": 250148,
+    "glbSha256": "4c805be7f5b54b5ec8a0336600bdc7d9274f5a73254d98173c1df64d12bd6584",
+    "glbMd5": "3dd01dc80af4d21932da9cf9e5607181",
+    "imageCount": 2,
+    "textureCount": 2,
+    "baseColorTexture": "scripts/blender/textures/basilica_rose.jpg",
+    "emissiveTexture": "scripts/blender/textures/basilica_rose_emissive.jpg",
+    "textureSize": [
+      768,
+      768
+    ],
+    "radiusM": 1.02,
+    "preview": "docs/visuals/basilica_rose_window_preview.png",
+    "previewBytes": 1761378,
+    "previewSha256": "1d8f89f7ad13a9874dfc480fed718926f78b6b9e6eb74f6d2b1ca93213cb8d1a",
+    "blend": "scripts/blender/basilica_rose_window.blend",
+    "blendBytes": 358009,
+    "blendSha256": "29b6a7b1139b4722730e9452aed64c74ab3aecb663b1e62af50ab49cead43798",
+    "meshAuditVerdict": "pass",
+    "sceneAuditVerdict": "pass",
+    "rebuildCommand": "blender_run(action='submit', kind='headless', script_file='scripts/blender/basilica_rose_window.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-rose-window')",
+    "textureRebuildCommand": "python3 scripts/blender/textures/build_textures.py",
+    "verifyCommand": "python3 scripts/blender/textures/verify_basilica_rose.py"
+  },
+  "blend": {
+    "path": "scripts/blender/basilica_rose_window.blend",
+    "bytes": 358009,
+    "sha256": "29b6a7b1139b4722730e9452aed64c74ab3aecb663b1e62af50ab49cead43798",
+    "md5": "d0d1f6cb144ed741fe6f2d8557e73606",
+    "contents": "decal + preview studio + packed textures (self-contained); generated by this script"
+  },
+  "honestLimits": [
+    "Source resolution is small: the rose roundel is only 134x134 px in the 1376x768 plate; it is LANCZOS-resampled to 768x768 and sharpened/bloomed. It is soft up close and carries the painterly hatching of the illustration; no new detail was generated.",
+    "Baked plate lighting and perspective: the right/lower petals are warm-bright and the left petals are cooler shadow (moonlit window). That asymmetry is baked into the base colour and emissive map; it is not re-lit in 3D and no horizontal mirror was applied. The drawn roundel is slightly irregular (hand-drawn ellipse); the square crop is centred on it, so a few px of masonry / lower tracery are trimmed by the circular mesh edge.",
+    "The texture includes the painted stone tracery/ring and is fully opaque; it is not a cut-out glass-only alpha texture. Emission is a 2D luminance/warmth mask, not HDR or real bloom.",
+    "JPEG quality 90 compression (progressive off); only baseColor + emissive maps exist - no normal, roughness/metallic or AO maps, no parallax/depth.",
+    "Preview staging (dark slate wall, brass ring at 1.15, stone moulding, lights, EEVEE bloom) is NOT part of the GLB and is not the actual in-world lighting; the preview is a studio presentation, not a game screenshot. The preview wall is a procedural preview-only material.",
+    "No advanced gates were run: this is a one-disc decal, so asm/interference/connectivity gates and visualreport do not apply. workflow.audit mesh (disc) and scene (decal + studio) were run; results are recorded under audit/auditSummary.",
+    "Wired into runtime after this manifest was first generated: the lead loads the GLB at (-10.2, 2.75, -6.72) in `ImperiumWorld3DView.tsx`, hides only the old cyan roseGlow, keeps the procedural ring/spokes, sets `data-rose-texture-loaded=\"1\"`, and keeps the glow on failure. The placement fields above were corrected on 2026-12-22 to match the live code (the original authoring notes said -6.66 and 'not wired').",
+    "Rebuild note: build_textures.py needs a Python 3 with Pillow (run it first); the Blender job then consumes the JPEGs and does not need Pillow."
+  ],
+  "rebuild": {
+    "textureStep": "python3 scripts/blender/textures/build_textures.py",
+    "blenderStep": "blender_run(action='submit', kind='headless', script_file='scripts/blender/basilica_rose_window.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-rose-window')",
+    "verifyStep": "python3 scripts/blender/textures/verify_basilica_rose.py",
+    "deterministic": "fixed constants and crop rects only - no random seeds, network or wall-clock values affect geometry, materials, textures or manifest",
+    "draftEnv": "ROSE_DRAFT=1 renders a 600 px / 16-sample preview while iterating; delivery run omits it (1200 px / 64 samples)"
+  }
+}

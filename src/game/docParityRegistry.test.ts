@@ -4989,7 +4989,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'new THREE.ConeGeometry(0.28, 0.52, 4)',
       'new THREE.BoxGeometry(0.4, 0.4, 0.4)',
       'new THREE.MeshBasicMaterial({ color: meta.colorNum })',
-      'addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);',
+      'addStaticLabel(officeGroup, meta.name, meta.color, 2.85, meta.latin);',
       'attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);',
       'const heldPlayableOffice = OFFICE_PRACTICE_IDS.find(',
       'offices: heldPlayableOffice',
@@ -6295,13 +6295,21 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'sigil.ring.rotation.z = simElapsed * 0.45 * sigil.direction * holoRate;',
       'sigil.ring.scale.setScalar(',
       '1 + Math.sin(simElapsed * 2.0 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1)',
-      'addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);',
+      'addStaticLabel(officeGroup, meta.name, meta.color, 2.85, meta.latin);',
       'attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);',
     ]) {
       assert.ok(world.includes(token), `ImperiumWorld3DView must include ${JSON.stringify(token)}`);
     }
     assert.equal(world.includes('officeGroup.add(glyph);'), false, 'the old direct glyph add is gone');
-    assert.equal(world.split('officeAnimations.push(').length - 1, 1, 'one animation entry per pavilion');
+    assert.equal(
+      world.split('officeAnimations.push(').length - 1,
+      2,
+      'four generic pavilion entries + the bespoke Eugenecist fifth sigil',
+    );
+    assert.ok(
+      world.includes('eugenicistGlyphPivot.position.set(-0.62, 2.95, -0.26)'),
+      'the Eugenecist pavilion carries its restored fifth sigil above the vat',
+    );
     assert.equal(world.split('for (const sigil of officeAnimations)').length - 1, 1, 'one sigil loop');
     assert.equal(world.includes('THREE.TorusGeometry(0.56, 0.022,'), true);
   },

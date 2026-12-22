@@ -391,6 +391,25 @@ export function applyZersetzung(
     zersetzungRecords: [record, ...(campaign.zersetzungRecords ?? [])].slice(0, ZERSETZUNG_LOG_LIMIT),
     markusBriefing: summary,
   };
+  // A rival legation is a foreign power; decomposing its standing is a covert
+  // scheme of state. Count it as one of the Operations that unlocks the
+  // higher doctrinal offices, alongside the legacy Shadow schemes and
+  // assassinations. `rivalSchemesExecuted` is the durable subset marker the
+  // save normalizer uses to backfill older campaigns without double counting.
+  if (targetKind === 'rival_faction') {
+    const priorSchemes = Number.isFinite(state.stats.schemesExecuted) ? state.stats.schemesExecuted : 0;
+    const priorRivalSchemes = Number.isFinite(state.stats.rivalSchemesExecuted)
+      ? state.stats.rivalSchemesExecuted
+      : 0;
+    state = {
+      ...state,
+      stats: {
+        ...state.stats,
+        schemesExecuted: priorSchemes + 1,
+        rivalSchemesExecuted: priorRivalSchemes + 1,
+      },
+    };
+  }
   state = recordDeed(state, 'zersetzung', summary);
   // recordDeed overwrites the briefing with the brand note; keep both.
   state = { ...state, markusBriefing: [summary, state.markusBriefing].filter(Boolean).join(' ') };

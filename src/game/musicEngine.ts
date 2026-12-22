@@ -2,6 +2,8 @@
 // A continuous director that adapts its mood to the current theater instead of
 // looping a single short jingle. Guarded for non-browser environments.
 
+import { audioEngine } from './audio';
+
 export type MusicMood =
   | 'title'
   | 'polity'
@@ -112,6 +114,27 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
   },
 };
 
+/**
+ * Four-bar chord cycles for the two hostile moods. Offsets are semitones from
+ * the mood root: world3d is C# Phrygian i(add ♭2) → ♭II → i → ♭vii→i; combat is
+ * E Phrygian i → ♭II → ♭vii → i. Other moods keep the original root/third/fifth
+ * triad from their own scale.
+ */
+export const MOOD_CHORD_PROGRESSIONS: Partial<Record<MusicMood, number[][]>> = {
+  world3d: [
+    [0, 1, 7, 12],
+    [1, 5, 8, 13],
+    [0, 3, 7, 12],
+    [10, 13, 17, 22],
+  ],
+  combat: [
+    [0, 3, 7],
+    [1, 5, 8],
+    [10, 13, 17],
+    [0, 3, 7],
+  ],
+};
+
 export function getMoodConfig(mood: MusicMood): MoodConfig {
   return MUSIC_MOODS[mood] ?? MUSIC_MOODS.polity;
 }
@@ -143,7 +166,7 @@ export function buildPattern(seed: number, scaleLength: number, length: number):
   return notes;
 }
 
-class AmbientMusicDirector {
+export class AmbientMusicDirector {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private padBus: GainNode | null = null;
@@ -155,6 +178,14 @@ class AmbientMusicDirector {
   private timer: ReturnType<typeof setInterval> | null = null;
   private seed = 7;
   private noiseBuffer: AudioBuffer | null = null;
+  private barIndex = 0;
+  // Score ducking: a 0..1 multiplier on the 0.55 master, self-restored after
+  // the hold. Requests arrive from audioEngine.duckMusic (battle call, verdict,
+  // whisper, arena horns / crowd).
+  private duckLevel = 1;
+  private duckUntil = 0;
+  private duckReleaseMs = 550;
+  private duckTimer: ReturnType<typeof setTimeout> | null = null;
 
   public start(): void {
     if (typeof window === 'undefined') return;
@@ -166,11 +197,11 @@ class AmbientMusicDirector {
 
     this.ctx = new AudioCtx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.14;
+    this.master.gain.value = this.muted ? 0 : 0.55;
     this.master.connect(this.ctx.destination);
 
     this.padBus = this.ctx.createGain();
-    this.padBus.gain.value = 0.5;
+    this.padBus.gain.value = 1.0;
     this.padBus.connect(this.master);
 
     // A gentle reverb-ish send via a short feedback delay.
@@ -190,6 +221,10 @@ class AmbientMusicDirector {
 
     this.started = true;
     this.nextStepTime = this.ctx.currentTime + 0.2;
+    this.barIndex = 0;
+    this.duckLevel = 1;
+    this.duckUntil = 0;
+    this.clearDuckTimer();
     this.timer = setInterval(() => this.scheduler(), 90);
     this.scheduler();
   }
@@ -197,6 +232,9 @@ class AmbientMusicDirector {
   public stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.clearDuckTimer();
+    this.duckLevel = 1;
+    this.duckUntil = 0;
     this.started = false;
     this.master?.disconnect();
     this.ctx?.close().catch(() => {});
@@ -208,8 +246,57 @@ class AmbientMusicDirector {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.14, this.ctx.currentTime, 0.15);
+      this.master.gain.setTargetAtTime(muted ? 0 : 0.55 * this.duckLevel, this.ctx.currentTime, 0.15);
     }
+  }
+
+  /**
+   * Briefly dip the score under a signature stinger. `level` is a 0..1
+   * multiplier on the 0.55 master, held for `holdMs`, then restored over
+   * `releaseMs`. Overlapping requests keep the deepest level and extend the
+   * hold; a pending restore is cancelled/re-armed. Safe while stopped or
+   * muted; the next setMuted(false) respects the active duck.
+   */
+  public duck(level: number = 0.35, holdMs: number = 800, releaseMs: number = 550): void {
+    if (!this.master || !this.ctx || this.muted) return;
+    const safeLevel = Number.isFinite(level) ? Math.min(1, Math.max(0.05, level)) : 0.35;
+    const safeHold = Number.isFinite(holdMs) ? Math.min(6000, Math.max(40, holdMs)) : 800;
+    const safeRelease = Number.isFinite(releaseMs) ? Math.min(4000, Math.max(40, releaseMs)) : 550;
+    this.duckLevel = Math.min(this.duckLevel, safeLevel);
+    try {
+      this.master.gain.setTargetAtTime(0.55 * this.duckLevel, this.ctx.currentTime, 0.06);
+    } catch {
+      this.master.gain.value = 0.55 * this.duckLevel;
+    }
+    const until = Date.now() + safeHold;
+    if (until >= this.duckUntil) {
+      this.duckUntil = until;
+      this.duckReleaseMs = safeRelease;
+      this.scheduleDuckRestore(safeHold);
+    }
+  }
+
+  private clearDuckTimer(): void {
+    if (this.duckTimer) clearTimeout(this.duckTimer);
+    this.duckTimer = null;
+  }
+
+  private scheduleDuckRestore(delayMs: number): void {
+    this.clearDuckTimer();
+    const timer = setTimeout(() => {
+      this.duckTimer = null;
+      this.duckLevel = 1;
+      this.duckUntil = 0;
+      if (!this.master || !this.ctx || this.muted) return;
+      try {
+        this.master.gain.setTargetAtTime(0.55, this.ctx.currentTime, Math.max(0.03, this.duckReleaseMs / 3000));
+      } catch {
+        this.master.gain.value = 0.55;
+      }
+    }, delayMs);
+    const maybeUnref = timer as unknown as { unref?: () => void };
+    if (typeof maybeUnref.unref === 'function') maybeUnref.unref();
+    this.duckTimer = timer;
   }
 
   public setMood(mood: MusicMood): void {
@@ -218,11 +305,18 @@ class AmbientMusicDirector {
     // Vary the melodic seed per mood change for an evolving feel.
     this.seed = mulberry32(this.seed ^ mood.length * 1013)() * 100000;
     this.stepIndex = 0;
+    this.barIndex = 0;
   }
 
   private scheduler(): void {
     if (!this.ctx || !this.master) return;
     const ctx = this.ctx;
+    // A tab stall must never schedule a pile of notes in the past.
+    if (this.nextStepTime < ctx.currentTime - 0.05) {
+      this.nextStepTime = ctx.currentTime + 0.06;
+      this.stepIndex = 0;
+      this.barIndex = 0;
+    }
     const lookahead = 0.35;
     while (this.nextStepTime < ctx.currentTime + lookahead) {
       this.scheduleStep(this.stepIndex, this.nextStepTime);
@@ -240,12 +334,18 @@ class AmbientMusicDirector {
     const scale = cfg.scale;
     const rand = mulberry32(this.seed + Math.floor(time * 1000));
 
-    // Pad chord every 8 steps (once per bar): a slow, filtered triad.
+    // Pad chord every 8 steps (once per bar): world3d / combat cycle four
+    // bars (Phrygian ♭2 included); the other moods keep their root/third/fifth.
     if (step === 0 && cfg.layers.pad > 0.02) {
-      const chord = [cfg.rootMidi, cfg.rootMidi + scale[2], cfg.rootMidi + scale[4], cfg.rootMidi + 12];
+      const progression = MOOD_CHORD_PROGRESSIONS[this.mood];
+      const offsets = progression
+        ? progression[this.barIndex % progression.length]
+        : [0, scale[2], scale[4], 12];
+      const chord = offsets.map((offset) => cfg.rootMidi + offset);
       chord.forEach((m, i) => {
         this.tone(noteToFreq(m), 6.4, 'sine', 0.05 * cfg.layers.pad, time + i * 0.02, 0.9);
       });
+      this.barIndex = (this.barIndex + 1) % 4;
     }
 
     // Choir swell on the off-bar.
@@ -327,7 +427,7 @@ class AmbientMusicDirector {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, when);
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak), when + attack);
+    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak * 2.0), when + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(gain);
     gain.connect(this.padBus);
@@ -344,7 +444,7 @@ class AmbientMusicDirector {
     osc.frequency.setValueAtTime(120, when);
     osc.frequency.exponentialRampToValueAtTime(42, when + 0.18);
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(0.06 * intensity, when + 0.005);
+    gain.gain.linearRampToValueAtTime(0.12 * intensity, when + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
     osc.connect(gain);
     gain.connect(this.padBus);
@@ -354,3 +454,9 @@ class AmbientMusicDirector {
 }
 
 export const musicEngine = new AmbientMusicDirector();
+
+// The shared SFX engine broadcasts duck requests; the director owns the gain
+// ramp and self-restores. One listener; a stopped/muted score no-ops safely.
+audioEngine.onMusicDuck((level, holdMs, releaseMs) => {
+  musicEngine.duck(level, holdMs, releaseMs);
+});

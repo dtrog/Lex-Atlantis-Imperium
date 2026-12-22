@@ -131,7 +131,11 @@ test('Portable JSON export and import round-trip validly and reject corrupt data
   assert.equal(parsed.ok, true);
   assert.equal(parsed.payload?.label, 'Backup Cycle 7');
   assert.equal(parsed.payload?.campaign.dominance, 63);
-  assert.equal(parsed.payload?.theater, 'world3d');
+  assert.equal(
+    parsed.payload?.theater,
+    'wartable',
+    'a Magistrate+ save parked at the War Table resumes there now that war is playable again'
+  );
 
   const invalid = parseImportedSaveJson('{"not":"a save"}');
   assert.equal(invalid.ok, false);

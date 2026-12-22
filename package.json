@@ -10,6 +10,7 @@
     "preview": "./node_modules/.bin/vite preview",
     "clean": "rm -rf dist server.js",
     "tidy": "node scripts/clean-workspace.mjs",
+    "wave:check": "node scripts/gamedev-wave.mjs",
     "lint": "./node_modules/.bin/tsc --noEmit",
     "test": "./node_modules/.bin/tsx --test src/game/*.test.ts",
     "android:sync": "./node_modules/.bin/vite build && ./node_modules/.bin/cap sync android",

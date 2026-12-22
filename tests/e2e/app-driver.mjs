@@ -344,17 +344,21 @@ export class AppDriver {
       stageOrder.indexOf(currentStage) >= stageOrder.indexOf(targetStage) &&
       (await this.hasButton(desiredNavRegex, 'nav[aria-label="Campaign Theaters"]'));
     if (!alreadyUnlocked) {
+      // The world-first trial bubble is also role="dialog"; target the ledger
+      // modal by its own label so the stage-unlock Save/Load flow is unambiguous.
+      const ledgerDialog = '[aria-labelledby="save-load-modal-title"]';
       await this.clickButton(/^Save$/i);
       await this.waitFor(
-        () => Boolean(document.querySelector('[role="dialog"]')),
+        (selector) => Boolean(document.querySelector(selector)),
         4000,
         25,
-        'Expected SaveLoadModal dialog to open'
+        'Expected SaveLoadModal dialog to open',
+        [ledgerDialog]
       );
-      if (await this.hasButton(/^Save Here$/i, '[role="dialog"]')) {
-        await this.clickButton(/^Save Here$/i, '[role="dialog"]');
-      } else if (await this.hasButton(/^Overwrite$/i, '[role="dialog"]')) {
-        await this.clickButton(/^Overwrite$/i, '[role="dialog"]');
+      if (await this.hasButton(/^Save Here$/i, ledgerDialog)) {
+        await this.clickButton(/^Save Here$/i, ledgerDialog);
+      } else if (await this.hasButton(/^Overwrite$/i, ledgerDialog)) {
+        await this.clickButton(/^Overwrite$/i, ledgerDialog);
       }
       await this.cdp.evaluate((stage) => {
         const key = 'lex_atlantis_imperium_slots_v2';
@@ -400,12 +404,13 @@ export class AppDriver {
         }
         localStorage.setItem(key, JSON.stringify(archive));
       }, targetStage);
-      await this.clickButton(/^Load$/i, '[role="dialog"]');
+      await this.clickButton(/^Load$/i, ledgerDialog);
       await this.waitFor(
-        () => !document.querySelector('[role="dialog"]'),
+        (selector) => !document.querySelector(selector),
         4000,
         25,
-        'Expected SaveLoadModal dialog to close after Load'
+        'Expected SaveLoadModal dialog to close after Load',
+        [ledgerDialog]
       );
       await this.waitFor(
         (src, flags) => {
@@ -751,7 +756,24 @@ export class AppDriver {
   }
 
   async launchVettingDuel() {
-    await this.clickSelector('[data-testid="vetting-duel-cta"]');
+    // World-first Trial: prefer the in-world Regula Octava CTA. Legacy tests
+    // may boot with 0/4 inquiries; complete them in the speech bubble first.
+    let cta = await this.cdp.evaluate(() => ({
+      legacy: Boolean(document.querySelector('[data-testid="vetting-duel-cta"]')),
+      world: Boolean(document.querySelector('[data-testid="vetting-duel-cta-world"]')),
+    }));
+    if (!cta.legacy && !cta.world) {
+      await this.completeVettingInquiries();
+      cta = await this.cdp.evaluate(() => ({
+        legacy: Boolean(document.querySelector('[data-testid="vetting-duel-cta"]')),
+        world: Boolean(document.querySelector('[data-testid="vetting-duel-cta-world"]')),
+      }));
+    }
+    if (cta.world) {
+      await this.clickSelector('[data-testid="vetting-duel-cta-world"]');
+    } else {
+      await this.clickSelector('[data-testid="vetting-duel-cta"]');
+    }
     await this.waitForCombatArenaReady();
   }
 
@@ -1363,24 +1385,74 @@ export class AppDriver {
   }
 
   async completeVettingInquiries() {
-    for (let round = 0; round < 6; round++) {
-      const clicked = await this.cdp.evaluate(() => {
-        const sec =
-          document.querySelector('[data-testid="vetting-trial-panel"]') ||
-          document.querySelector('section[aria-label="Mission 1 Trial of Spirit Vetting"]');
-        if (!sec) return false;
-        const cards = Array.from(sec.querySelectorAll('[data-testid^="vetting-inquiry-"]'));
-        for (const card of cards) {
-          const btns = Array.from(card.querySelectorAll('button'));
-          if (btns.length > 0) {
-            btns[0].click();
-            return true;
+    // World-first Trial: answer Examinator-III in the 3D city's speech bubble.
+    // The old Polity docket is read-only now and has no reply buttons.
+    const hasLegacyButtons = await this.cdp.evaluate(() => {
+      const sec = document.querySelector('[data-testid="vetting-trial-panel"]');
+      if (!sec) return false;
+      return Array.from(sec.querySelectorAll('[data-testid^="vetting-inquiry-"]')).some(
+        (card) => card.querySelectorAll('button').length > 0,
+      );
+    });
+    if (hasLegacyButtons) {
+      for (let round = 0; round < 6; round++) {
+        const clicked = await this.cdp.evaluate(() => {
+          const sec =
+            document.querySelector('[data-testid="vetting-trial-panel"]') ||
+            document.querySelector('section[aria-label="Mission 1 Trial of Spirit Vetting"]');
+          if (!sec) return false;
+          const cards = Array.from(sec.querySelectorAll('[data-testid^="vetting-inquiry-"]'));
+          for (const card of cards) {
+            const btns = Array.from(card.querySelectorAll('button'));
+            if (btns.length > 0) {
+              btns[0].click();
+              return true;
+            }
           }
-        }
-        return false;
-      });
-      if (!clicked) break;
-      await sleep(40);
+          return false;
+        });
+        if (!clicked) break;
+        await sleep(40);
+      }
+      return;
+    }
+
+    const onWorld = await this.cdp.evaluate(() =>
+      Boolean(document.querySelector('[data-testid="world3d-view"]')),
+    );
+    if (!onWorld) {
+      await this.clickNavTab(/^3D Imperium$/i);
+    }
+    // "Face Examinator-III" is the approach hint when the hero is not in range.
+    await this.cdp.evaluate(() => {
+      const face = Array.from(
+        document.querySelectorAll('[data-testid="vetting-approach-hint"] button'),
+      ).find((button) => /Face Examinator/i.test(button.textContent || ''));
+      face?.click();
+    });
+    await sleep(500);
+    for (let step = 0; step < 14; step++) {
+      const phase = await this.cdp.evaluate(() => ({
+        duel: Boolean(document.querySelector('[data-testid="vetting-duel-bubble"]')),
+        verdict: Boolean(document.querySelector('[data-testid="vetting-verdict-bubble"]')),
+        choice: Boolean(document.querySelector('[data-testid="vetting-choice-0"]')),
+      }));
+      if (phase.duel) break;
+      if (phase.verdict) {
+        await this.cdp.evaluate(() =>
+          document.querySelector('[data-testid="vetting-verdict-continue"]')?.click(),
+        );
+        await sleep(180);
+        continue;
+      }
+      if (phase.choice) {
+        await this.cdp.evaluate(() =>
+          document.querySelector('[data-testid="vetting-choice-0"]')?.click(),
+        );
+        await sleep(180);
+        continue;
+      }
+      await sleep(180);
     }
   }
 }

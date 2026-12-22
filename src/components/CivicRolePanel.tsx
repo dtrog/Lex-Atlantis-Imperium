@@ -12,6 +12,8 @@ export interface CivicRolePanelProps {
   onPerformDuty: (dutyId: string, choiceId: string) => void;
   /** Optionally request expansion of a duty (e.g. a 3D civic post dossier button). */
   focusDutyId?: string | null;
+  /** Advance the cycle so all three duties reopen. */
+  onAdvanceCycle?: () => void;
 }
 
 type DutyStatus = 'ready' | 'sealed' | 'locked';
@@ -63,6 +65,7 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
   campaign,
   onPerformDuty,
   focusDutyId = null,
+  onAdvanceCycle,
 }) => {
   const role = currentCivicRole(campaign);
   const progress = civicRoleProgress(campaign);
@@ -121,6 +124,10 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
     : undefined;
   const resultTitle = resultEntry?.duty.title ?? null;
   const showResult = Boolean(recentResult && resultTitle);
+  const nextReadyEntry = dutyEntries.find(
+    (entry) => !entry.completedThisCycle && !entry.locked && !entry.reason,
+  );
+  const allDutiesSealed = totalDuties > 0 && sealedCount === totalDuties;
 
   return (
     <section
@@ -235,6 +242,68 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
             <strong className="font-display text-[#F5DBA0]">{recentResult.label}.</strong>{' '}
             {recentResult.text}
           </p>
+        </div>
+      )}
+
+      {showResult && (
+        <div
+          data-testid="civic-next-step"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#3B322B] bg-[#0D0B12]/80 px-3 py-2"
+        >
+          {nextReadyEntry ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="font-mono-num text-[9px] uppercase tracking-[0.18em] text-[#A39887]">
+                  Next in the Quarter
+                </span>
+                <button
+                  type="button"
+                  data-testid="civic-next-duty"
+                  onClick={() => {
+                    setExpandedDutyId(nextReadyEntry.duty.id);
+                    window.setTimeout(() => {
+                      document
+                        .querySelector(`[data-testid="civic-duty-${nextReadyEntry.duty.id}"]`)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 40);
+                  }}
+                  className="px-2.5 py-1 rounded border border-[#3EE8D2]/60 bg-[#102427] hover:bg-[#153438] text-[11px] font-display font-bold text-[#8CF5E7]"
+                >
+                  Take Post {postNumeral(nextReadyEntry.index)} — {nextReadyEntry.duty.title}
+                </button>
+              </div>
+              {onAdvanceCycle && (
+                <button
+                  type="button"
+                  data-testid="civic-advance-cycle"
+                  onClick={onAdvanceCycle}
+                  className="px-2.5 py-1 rounded border border-[#D4A44A]/60 bg-[#211A12] hover:bg-[#2D2417] text-[10px] font-mono-num uppercase tracking-wider text-[#F5DBA0]"
+                >
+                  Advance Cycle (reopens all three)
+                </button>
+              )}
+            </>
+          ) : allDutiesSealed ? (
+            <>
+              <span className="text-[11px] text-[#C6BAA6]">
+                All three duties are sealed this cycle. A sealed duty reopens when you Advance Cycle.
+              </span>
+              {onAdvanceCycle && (
+                <button
+                  type="button"
+                  data-testid="civic-advance-cycle"
+                  onClick={onAdvanceCycle}
+                  className="px-2.5 py-1 rounded border border-[#D4A44A]/60 bg-[#211A12] hover:bg-[#2D2417] text-[10px] font-mono-num uppercase tracking-wider text-[#F5DBA0]"
+                >
+                  Advance Cycle (reopens all three)
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="text-[11px] text-[#C6BAA6]">
+              Your next duty unlocks as your role rank rises. Sealed duties reopen when you Advance Cycle.
+            </span>
+          )}
         </div>
       )}
 

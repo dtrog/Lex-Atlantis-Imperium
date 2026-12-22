@@ -1,0 +1,74 @@
+{
+  "generated": "2026-12-22",
+  "provider": "google-sub (gemini-3.1-flash-image) via dsh-image-gen / generate_image",
+  "reason": "The 2D plates are flattened scenes, so seamless surface textures are generated instead of cropped for tiling surfaces; plate crops are used for hero decals.",
+  "files": [
+    {
+      "path": "public/textures/atlantean_marble.jpg",
+      "bytes": 1100804,
+      "sha256": "adcecb91e53f6089307fe1dc49999b8c8918b63696bebe7b400813ec5e327520",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Square 1K seamless-style dark Atlantean marble with brass/oxblood veins and micro-ornament. Prompt in manifest."
+    },
+    {
+      "path": "public/textures/atlantean_marble_wide.jpg",
+      "bytes": 1183839,
+      "sha256": "7b420d0e5b702fd4ae363b41356add6d03cee8aefad7bce659811d02a13360b7",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Wide 16:9 variant of the same generated marble, kept as a candidate."
+    },
+    {
+      "path": "public/textures/oxblood_damask.jpg",
+      "bytes": 1254683,
+      "sha256": "bc3dadebbf15a77b80a3e137e2a2cf21d5ddd0319d2019193f45d84a234df913",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Deep oxblood crimson velvet damask, antique-gold laurel wreaths, eagle motifs and Roman meander — for banners/tapestries."
+    },
+    {
+      "path": "public/textures/gilded_bronze.jpg",
+      "bytes": 1257783,
+      "sha256": "74ebbbabd49ddd158b20455444c681303835d71b14adadac3c4d82920c300787",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Aged dark bronze repoussé panels with meander borders and eagle medallions — for doors, plaques and gate panels."
+    },
+    {
+      "path": "public/textures/arena_sand.jpg",
+      "bytes": 597801,
+      "sha256": "032a704354fecdc8fa4e29d1bfd46ff1dab44e319febc89a464b07c6903ae8c7",
+      "source": "google-sub / gemini-3.1-flash-image; seam-fixed with deterministic crossfade (scripts/blender/textures/candidates/arena_sand_seamless.jpg)",
+      "note": "Trampled ochre sand with bloodstains and occult rake marks — for the Amphitheatrum sand floor. Adopted Wave 7: torus-safe offset+blend seam candidate applied over the original generated sheet."
+    },
+    {
+      "path": "public/textures/basalt_ashlar.jpg",
+      "bytes": 936572,
+      "sha256": "cf11348e256457579765cfc71123299d0c6d110d7a86832acea9f12a1aecfa63",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Dark charcoal basalt ashlar blocks with spiral carvings and hairline brass joints — for walls and plinths."
+    },
+    {
+      "path": "public/textures/marble_opus.jpg",
+      "bytes": 1239720,
+      "sha256": "dd74b2bfc9fe0bec2330e1a3313e33a573a7042a6a3a259ed9139d8e37a77e9a",
+      "source": "google-sub / gemini-3.1-flash-image",
+      "note": "Worn ivory marble opus floor with green porphyry and brass inlay — for plaza/palace paving."
+    }
+  ],
+  "prompts": {
+    "atlantean_marble.jpg": "Seamless tileable square 3D surface texture for a dark Atlantean marble floor, flat orthographic top-down view, edge-to-edge, no perspective, no cast shadows, no objects, no readable text. Deep charcoal-blue stone with delicate warm brass veins, dark oxblood fissures, subtle chiselled spiral and rune-like micro-ornament, tiny gold flecks, ink-woodcut aesthetic, fine engraved lines, even soft lighting, mid-dark value with enough contrast to read as carved stone, perfectly seamless repeating pattern, 1024x1024.",
+    "atlantean_marble_wide.jpg": "Seamless tileable 3D surface texture, flat orthographic top-down view, edge-to-edge, no perspective, no cast shadows, no objects, no text. Deep charcoal-blue Atlantean marble: dark slate stone with delicate warm brass and oxblood veins, subtle chiselled micro-ornament and tiny gold flecks, ink-woodcut aesthetic, fine engraved lines, even soft studio lighting, mid-dark value with enough contrast to read as carved stone, 1024x1024, seamless repeating pattern.",
+    "oxblood_damask.jpg": "Seamless tileable square cloth texture: deep oxblood crimson velvet damask with muted antique-gold embroidered laurel wreaths, tiny Roman eagle motifs and geometric meander, flat orthographic front view, edge-to-edge, no perspective, no folds, no lighting gradient, no text, ink-woodcut gothic aesthetic, fine engraving lines, even soft light, dark rich value, perfectly repeating pattern, 1024x1024.",
+    "gilded_bronze.jpg": "Seamless tileable square embossed metal surface texture: aged dark bronze and brass repoussé panel, repeating Roman meander border, laurel-wreath medallions, small eagle and fasces motifs, fine chased engraving, green-black patina in recesses, flat orthographic front view, edge-to-edge, no perspective, no objects, no readable text, ink-woodcut gothic aesthetic, even light, mid-dark value, perfectly repeating pattern, 1024x1024.",
+    "arena_sand.jpg": "Seamless tileable square arena sand surface texture, flat orthographic top-down view, edge-to-edge, no perspective, no objects, no text: trampled ochre and umber sand with dark bloodstains, drag marks and raked ritual circles, scattered small pebbles and ash, subtle deep ink-woodcut grain, even diffuse daylight, high detail, perfectly repeating ground texture, 1024x1024.",
+    "basalt_ashlar.jpg": "Seamless tileable square dark basalt ashlar masonry wall texture, flat orthographic front view, edge-to-edge, no perspective, no objects, no text: large charcoal-black cut stone blocks with thin warm brass inlay lines, chiselled edges, subtle deep cracks and faint Atlantean spiral carvings, ink-woodcut gothic aesthetic, even soft light, mid-dark value, perfectly repeating pattern, 1024x1024.",
+    "marble_opus.jpg": "Seamless tileable square ancient marble floor tile texture, flat orthographic top-down view, edge-to-edge, no perspective, no objects, no text: worn ivory-grey marble tiles in a geometric Roman opus pattern, dark green porphyry and charcoal basalt inlay bands, thin antique-gold brass lines, subtle scratches and veining, ink-woodcut gothic aesthetic, even soft light, mid value, perfectly repeating pattern, 1024x1024."
+  },
+  "firstUse": "Basilica apse wall backdrop plane behind the rose-window decal; loaded with THREE.TextureLoader (SRGBColorSpace) in ImperiumWorld3DView.tsx.",
+  "limits": "Generated images are not guaranteed to tile perfectly; use as a single panel/backdrop or mirror-blend if tiling. Generated on 2026-12-22; default Google provider returned 402 (prepayment credits depleted), google-sub worked.",
+  "wave6": {
+    "generated": "2026-12-22",
+    "note": "Five more seamless-style surface textures generated for Wave 6 (banners, bronze, arena sand, basalt ashlar, marble opus). Source copies under scripts/blender/textures/generated/. Default Google API key remains 402; google-sub works."
+  },
+  "wave7": {
+    "arena_sand": "public/textures/arena_sand.jpg replaced by the audited seamless candidate (same 1024x1024, repeat 2x2); report docs/gamedev-team/wave-7/03-texture-depth.md. Wave-6 capture texture-expansion-arena-live.png was taken before adoption."
+  }
+}

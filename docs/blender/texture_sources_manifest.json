@@ -1,0 +1,193 @@
+{
+  "schema": "lex-atlantis-texture-sources/v1",
+  "wave": 5,
+  "pass": "first texture / decal crop pass",
+  "generatedBy": "scripts/blender/textures/build_textures.py",
+  "tool": "Pillow (PIL) crop + colour enhance + JPEG encode; no generative image model used",
+  "runCommand": "python3 scripts/blender/textures/build_textures.py",
+  "notes": [
+    "All crops are derived from the existing 97-plate 2D artwork in src/assets/images; no new files were added there.",
+    "Crop rects are PIL boxes (left, top, right, bottom) in native plate pixels, right/bottom exclusive.",
+    "Output textures are sRGB 8-bit JPEG, opaque (no alpha channel). The rose texture is deliberately opaque: it includes the dark glass and stone tracery of the roundel.",
+    "Primary delivered pair: basilica_rose.jpg (baseColorTexture) + basilica_rose_emissive.jpg (emissiveTexture), consumed by scripts/blender/basilica_rose_window.py.",
+    "The other three JPEGs are candidate sources only for future decals; they are not referenced by any GLB or app code in this pass.",
+    "Enhancement is baked into the pixels (brightness/contrast/saturation, unsharp mask, soft bloom on the rose) - it is not a live shader."
+  ],
+  "sources": [
+    {
+      "id": "lore_doctrine_basilica",
+      "plate": "LIII",
+      "title": "Basilica of Precedent",
+      "path": "src/assets/images/lore_doctrine_basilica_1796066279679.jpg",
+      "width": 1376,
+      "height": 768,
+      "bytes": 1013331,
+      "sha256": "f3f95e00ed3f1c3055f6b58c3a1574f3bf42021318ddc1862d052eb07ca90b13"
+    },
+    {
+      "id": "lore_tavern_vice_domus",
+      "plate": "IV",
+      "title": "Nocturne Tavern & Vice",
+      "path": "src/assets/images/lore_tavern_vice_domus.jpg",
+      "width": 1344,
+      "height": 756,
+      "bytes": 1009782,
+      "sha256": "43d7886253ff2987dc6f597e03ddf4f3f7aefbfc0c3dd878c053322d213aaa17"
+    },
+    {
+      "id": "lore_ludi_cursus_racing",
+      "plate": "IX",
+      "title": "The Ludi Cursus",
+      "path": "src/assets/images/lore_ludi_cursus_racing.jpg",
+      "width": 1344,
+      "height": 756,
+      "bytes": 1029784,
+      "sha256": "025dc02711b3d0701b0cfe823316328dcdae8f19fbc8d7267f85191b2866e66b"
+    }
+  ],
+  "entries": [
+    {
+      "id": "basilica_rose",
+      "output": "scripts/blender/textures/basilica_rose.jpg",
+      "format": "JPEG",
+      "mode": "RGB",
+      "width": 768,
+      "height": 768,
+      "bytes": 123860,
+      "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5",
+      "sourceId": "lore_doctrine_basilica",
+      "sourcePath": "src/assets/images/lore_doctrine_basilica_1796066279679.jpg",
+      "sourceSha256": "f3f95e00ed3f1c3055f6b58c3a1574f3bf42021318ddc1862d052eb07ca90b13",
+      "cropRectPx": {
+        "left": 856,
+        "top": 95,
+        "right": 990,
+        "bottom": 229,
+        "width": 134,
+        "height": 134,
+        "note": "PIL box, right/bottom exclusive, pixel coords in the native source plate"
+      },
+      "transform": "crop 134x134 -> LANCZOS 768x768; brightness x1.28, contrast x1.18, colour x1.45; unsharp (r2.4, 110%, thr2); screen-blend gaussian blur r11 @55% (soft bloom)",
+      "purpose": "Hero rose-window glass texture for the first textured decal GLB",
+      "intendedUse": "Basilica apse rose window decal (public/models/basilica_rose_window.glb): baseColorTexture",
+      "status": "delivered"
+    },
+    {
+      "id": "basilica_rose_emissive",
+      "output": "scripts/blender/textures/basilica_rose_emissive.jpg",
+      "format": "JPEG",
+      "mode": "RGB",
+      "width": 768,
+      "height": 768,
+      "bytes": 110446,
+      "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9",
+      "sourceId": "lore_doctrine_basilica",
+      "sourcePath": "src/assets/images/lore_doctrine_basilica_1796066279679.jpg",
+      "sourceSha256": "f3f95e00ed3f1c3055f6b58c3a1574f3bf42021318ddc1862d052eb07ca90b13",
+      "cropRectPx": null,
+      "transform": "derived per-pixel from basilica_rose.jpg: light=smoothstep(0.07..0.50, luma), warm=smoothstep(0.005..0.20, R-G); out=(R*1.22, G*1.05*0.90, B*1.05*0.84)*light*(0.30+0.70*warm)",
+      "purpose": "Warm glass-only emissive mask so the stone tracery stays dark while the petals glow",
+      "intendedUse": "Basilica apse rose window decal (public/models/basilica_rose_window.glb): emissiveTexture",
+      "status": "delivered",
+      "derivedFrom": "scripts/blender/textures/basilica_rose.jpg"
+    },
+    {
+      "id": "basilica_floor_ring",
+      "output": "scripts/blender/textures/basilica_floor_ring.jpg",
+      "format": "JPEG",
+      "mode": "RGB",
+      "width": 768,
+      "height": 478,
+      "bytes": 94825,
+      "sha256": "63562136fc123fae9550bf3a494654965514d5218883f914d05adb887f30465a",
+      "sourceId": "lore_doctrine_basilica",
+      "sourcePath": "src/assets/images/lore_doctrine_basilica_1796066279679.jpg",
+      "sourceSha256": "f3f95e00ed3f1c3055f6b58c3a1574f3bf42021318ddc1862d052eb07ca90b13",
+      "cropRectPx": {
+        "left": 670,
+        "top": 535,
+        "right": 895,
+        "bottom": 675,
+        "width": 225,
+        "height": 140,
+        "note": "PIL box, right/bottom exclusive, pixel coords in the native source plate"
+      },
+      "transform": "crop 225x140 -> LANCZOS 768x478; brightness x1.05, contrast x1.05, colour x1.10; unsharp (r1.6, 80%, thr2)",
+      "purpose": "Candidate decal source: cyan BFT emitter dais and concentric floor ring",
+      "intendedUse": "Future floor / dais glow decal under the BFT council well (Basilica interior); not wired, no GLB produced in this pass",
+      "status": "candidate"
+    },
+    {
+      "id": "nocturne_bar_still",
+      "output": "scripts/blender/textures/nocturne_bar_still.jpg",
+      "format": "JPEG",
+      "mode": "RGB",
+      "width": 562,
+      "height": 768,
+      "bytes": 138077,
+      "sha256": "c0df1ff769410f5f9224336fcbe8dd6dbe06728efcc86be1ace9e4a64c6472e0",
+      "sourceId": "lore_tavern_vice_domus",
+      "sourcePath": "src/assets/images/lore_tavern_vice_domus.jpg",
+      "sourceSha256": "43d7886253ff2987dc6f597e03ddf4f3f7aefbfc0c3dd878c053322d213aaa17",
+      "cropRectPx": {
+        "left": 400,
+        "top": 195,
+        "right": 660,
+        "bottom": 550,
+        "width": 260,
+        "height": 355,
+        "note": "PIL box, right/bottom exclusive, pixel coords in the native source plate"
+      },
+      "transform": "crop 260x355 -> LANCZOS 562x768; brightness x1.08, contrast x1.06, colour x1.10; unsharp (r1.6, 80%, thr2)",
+      "purpose": "Candidate decal source: Nocturne back-bar - copper Soma stills, cyan glassware, brass automaton tapsters, bottle shelf and carved bar front",
+      "intendedUse": "Future wall mural / back-bar panel decal for the Nocturne tavern interior; not wired, no GLB produced in this pass",
+      "status": "candidate"
+    },
+    {
+      "id": "cursus_pulvinar_panel",
+      "output": "scripts/blender/textures/cursus_pulvinar_panel.jpg",
+      "format": "JPEG",
+      "mode": "RGB",
+      "width": 678,
+      "height": 768,
+      "bytes": 128991,
+      "sha256": "5fb5a17a20bf8aabad3b0151d40fa18a4b782888a932f43ad7ddf82506430d22",
+      "sourceId": "lore_ludi_cursus_racing",
+      "sourcePath": "src/assets/images/lore_ludi_cursus_racing.jpg",
+      "sourceSha256": "025dc02711b3d0701b0cfe823316328dcdae8f19fbc8d7267f85191b2866e66b",
+      "cropRectPx": {
+        "left": 775,
+        "top": 58,
+        "right": 1015,
+        "bottom": 330,
+        "width": 240,
+        "height": 272,
+        "note": "PIL box, right/bottom exclusive, pixel coords in the native source plate"
+      },
+      "transform": "crop 240x272 -> LANCZOS 678x768; brightness x1.08, contrast x1.06, colour x1.10; unsharp (r1.6, 80%, thr2)",
+      "purpose": "Candidate decal source: Cursus pulvinar (Imperator's box) - gilded eagle pediment, crimson swags and banners, columns",
+      "intendedUse": "Future arena wall panel / box-front decal for the Circus Maximus (Ludi Cursus) grandstand; not wired, no GLB produced in this pass",
+      "status": "candidate"
+    }
+  ],
+  "delivered": {
+    "asset": "basilica_rose_window",
+    "glb": "public/models/basilica_rose_window.glb",
+    "glbManifest": "docs/blender/basilica_rose_window_manifest.json",
+    "generator": "scripts/blender/basilica_rose_window.py",
+    "baseColorTexture": {
+      "path": "scripts/blender/textures/basilica_rose.jpg",
+      "width": 768,
+      "height": 768,
+      "bytes": 123860,
+      "sha256": "8b2cc3a0c1b32df12014673cadd02c17790546645731c6c5a9acfcef32494db5"
+    },
+    "emissiveTexture": {
+      "path": "scripts/blender/textures/basilica_rose_emissive.jpg",
+      "width": 768,
+      "height": 768,
+      "bytes": 110446,
+      "sha256": "9c9ea3dfcf6f67a47cdac69f11b3b6649b004473de954fdd53bebdb2d1e04cb9"
+    }
+  }
+}

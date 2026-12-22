@@ -1,0 +1,986 @@
+{
+  "assetFamily": "civic_characters",
+  "asset": "magister_generis",
+  "title": "Magister Generis, Eugenicist",
+  "generator": "scripts/blender/magister_generis.py",
+  "generatorSha256": "55a834ec980cd7b6d5082465a620c1acd9ccb98989f025a2b9454c6740a0a4a7",
+  "blender": "5.3.1",
+  "units": "metres",
+  "coordinateSystem": {
+    "authoring": "Blender Z-up; character faces -Y; +X is the character's left; origin at feet centre on the ground plane z=0",
+    "runtime": "glTF/Three.js Y-up: Blender (x, y, z) -> glTF (x, z, -y); the character faces glTF/Three +Z",
+    "scale": "1 unit = 1 m",
+    "grounding": "lowest vertex (boot soles) at z=0.0 (measured bounds.minZ)"
+  },
+  "staticDisplayModels": true,
+  "rig": {
+    "skeleton": false,
+    "armature": false,
+    "animations": 0,
+    "skins": 0,
+    "note": "Static display model: no skeleton, rig, armature, skinning or animation is authored or exported."
+  },
+  "sourceArt": [
+    {
+      "path": "src/assets/images/office_eugenicist_magister_generis.jpg",
+      "bytes": 1077952,
+      "sha256": "eed3f60f2e6f1638053852e2e71618d011e54a18022cd7aca5e543c85056023b"
+    },
+    {
+      "path": "src/assets/images/lore_eugenicist.jpg",
+      "bytes": 506784,
+      "sha256": "6838f3adb526504831e572297e648c5f8e2f1df9f09c14fc026bbf9bfa7fb998"
+    }
+  ],
+  "character": {
+    "asset": "magister_generis",
+    "title": "Magister Generis, Eugenicist",
+    "sourceArt": [
+      "src/assets/images/office_eugenicist_magister_generis.jpg",
+      "src/assets/images/lore_eugenicist.jpg"
+    ],
+    "sourceArtSha256": {
+      "src/assets/images/office_eugenicist_magister_generis.jpg": "eed3f60f2e6f1638053852e2e71618d011e54a18022cd7aca5e543c85056023b",
+      "src/assets/images/lore_eugenicist.jpg": "6838f3adb526504831e572297e648c5f8e2f1df9f09c14fc026bbf9bfa7fb998"
+    },
+    "collection": "COL_CH_MAGISTER",
+    "objects": 330,
+    "vertices": 8244,
+    "triangles": 15448,
+    "bounds": {
+      "min": [
+        -0.37,
+        -0.4508,
+        0.0
+      ],
+      "max": [
+        0.3906,
+        0.2771,
+        1.7962
+      ],
+      "size": [
+        0.7606,
+        0.7279,
+        1.7962
+      ],
+      "minZ": 0.0
+    },
+    "heightM": 1.7962,
+    "bodyTopZ": 1.7962,
+    "propTops": {
+      "ledgerFinialTopZ": 1.3114,
+      "caliperTopZ": 1.4846,
+      "hairCrownZ": 1.7917,
+      "overallTopZ": 1.7962,
+      "topObjects": [
+        {
+          "name": "GEO-CH-MAG-HeadCaliperArcB",
+          "maxZ": 1.7962
+        },
+        {
+          "name": "GEO-CH-MAG-HeadCaliperArcA",
+          "maxZ": 1.7962
+        },
+        {
+          "name": "GEO-CH-MAG-CaliperArcBead1",
+          "maxZ": 1.7919
+        },
+        {
+          "name": "GEO-CH-MAG-CaliperArcBead0",
+          "maxZ": 1.7919
+        },
+        {
+          "name": "GEO-CH-MAG-HairCap",
+          "maxZ": 1.7917
+        },
+        {
+          "name": "GEO-CH-MAG-HairTop",
+          "maxZ": 1.7898
+        },
+        {
+          "name": "GEO-CH-MAG-HairTopR",
+          "maxZ": 1.7783
+        },
+        {
+          "name": "GEO-CH-MAG-HairTopL",
+          "maxZ": 1.7783
+        }
+      ]
+    },
+    "heightNote": "Overall height measured from bounds: 1.796 m (ground z=0.0 to the top of the brass head-caliper arc, top object HeadCaliperArcB; the silver hair crown reaches z=1.7917 m). The skull-topped ledger finial tops out at z=1.3114 m and the caliper knob at z=1.4846 m - both below the head, so the head apparatus is the overall top.",
+    "materials": [
+      "MAT-CH-MAG-Bone",
+      "MAT-CH-MAG-BrassAged",
+      "MAT-CH-MAG-BrassBright",
+      "MAT-CH-MAG-BrassPatina",
+      "MAT-CH-MAG-CyanGlass",
+      "MAT-CH-MAG-CyanSignal",
+      "MAT-CH-MAG-HairGrey",
+      "MAT-CH-MAG-HairSilver",
+      "MAT-CH-MAG-Leather",
+      "MAT-CH-MAG-Oxblood",
+      "MAT-CH-MAG-OxbloodDark",
+      "MAT-CH-MAG-Paper",
+      "MAT-CH-MAG-RedInk",
+      "MAT-CH-MAG-Skin",
+      "MAT-CH-MAG-SkinShadow",
+      "MAT-CH-MAG-Under"
+    ],
+    "materialCount": 16,
+    "glb": {
+      "path": "public/models/magister_generis.glb",
+      "bytes": 557428,
+      "sha256": "324de882197c5e8d78997f52ef43c0f69dbeeadf4df36ec6ef1c33ad8af6eab3",
+      "check": {
+        "glbVersion": 2,
+        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "nodes": 330,
+        "meshNodes": 330,
+        "meshes": 330,
+        "splitVertices": 11912,
+        "materials": [
+          "MAT-CH-MAG-Bone",
+          "MAT-CH-MAG-BrassAged",
+          "MAT-CH-MAG-BrassBright",
+          "MAT-CH-MAG-BrassPatina",
+          "MAT-CH-MAG-CyanGlass",
+          "MAT-CH-MAG-CyanSignal",
+          "MAT-CH-MAG-HairGrey",
+          "MAT-CH-MAG-HairSilver",
+          "MAT-CH-MAG-Leather",
+          "MAT-CH-MAG-Oxblood",
+          "MAT-CH-MAG-OxbloodDark",
+          "MAT-CH-MAG-Paper",
+          "MAT-CH-MAG-RedInk",
+          "MAT-CH-MAG-Skin",
+          "MAT-CH-MAG-SkinShadow",
+          "MAT-CH-MAG-Under"
+        ],
+        "materialCount": 16,
+        "triangles": 15448,
+        "animations": 0,
+        "skins": 0,
+        "cameras": 0,
+        "lightsExtension": false,
+        "extensionsUsed": [
+          "KHR_materials_emissive_strength"
+        ],
+        "nonIdentityNodes": 225,
+        "worldBoundsYUp": {
+          "min": [
+            -0.37,
+            0.0,
+            -0.2771
+          ],
+          "max": [
+            0.3906,
+            1.7962,
+            0.4508
+          ]
+        },
+        "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+      }
+    },
+    "preview": {
+      "path": "docs/visuals/character_magister_preview.png",
+      "width": 1200,
+      "height": 1200,
+      "bytes": 1434448,
+      "sha256": "cfb608815bea329ed39ad005112983abaf0a0190ac76e2a830cfbfee5296b7ea"
+    },
+    "audit": {
+      "available": true,
+      "mesh": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 330,
+          "tris": 15448,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 330,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "analysis": {
+          "self_intersections": "analyzed",
+          "normals": "checked",
+          "incomplete_objects": 0
+        },
+        "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+        "hint": "回执较大（279632 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+        "nonpassObjects": []
+      },
+      "scene": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 331,
+          "tris": 15644,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 331,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+        "count": 331,
+        "self_intersections_analyzed": true,
+        "worst": [
+          {
+            "name": "GEO-CH-MAG-SoleR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootR",
+            "tris": 108,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootToeR",
+            "tris": 96,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootToeCapR",
+            "tris": 12,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootStrapR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootStudR",
+            "tris": 48,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootShaftR",
+            "tris": 36,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-SoleL",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootL",
+            "tris": 108,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-MAG-BootToeL",
+            "tris": 96,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          }
+        ]
+      }
+    },
+    "auditVerdict": "pass"
+  },
+  "characters": {
+    "magister": {
+      "asset": "magister_generis",
+      "title": "Magister Generis, Eugenicist",
+      "sourceArt": [
+        "src/assets/images/office_eugenicist_magister_generis.jpg",
+        "src/assets/images/lore_eugenicist.jpg"
+      ],
+      "sourceArtSha256": {
+        "src/assets/images/office_eugenicist_magister_generis.jpg": "eed3f60f2e6f1638053852e2e71618d011e54a18022cd7aca5e543c85056023b",
+        "src/assets/images/lore_eugenicist.jpg": "6838f3adb526504831e572297e648c5f8e2f1df9f09c14fc026bbf9bfa7fb998"
+      },
+      "collection": "COL_CH_MAGISTER",
+      "objects": 330,
+      "vertices": 8244,
+      "triangles": 15448,
+      "bounds": {
+        "min": [
+          -0.37,
+          -0.4508,
+          0.0
+        ],
+        "max": [
+          0.3906,
+          0.2771,
+          1.7962
+        ],
+        "size": [
+          0.7606,
+          0.7279,
+          1.7962
+        ],
+        "minZ": 0.0
+      },
+      "heightM": 1.7962,
+      "bodyTopZ": 1.7962,
+      "propTops": {
+        "ledgerFinialTopZ": 1.3114,
+        "caliperTopZ": 1.4846,
+        "hairCrownZ": 1.7917,
+        "overallTopZ": 1.7962,
+        "topObjects": [
+          {
+            "name": "GEO-CH-MAG-HeadCaliperArcB",
+            "maxZ": 1.7962
+          },
+          {
+            "name": "GEO-CH-MAG-HeadCaliperArcA",
+            "maxZ": 1.7962
+          },
+          {
+            "name": "GEO-CH-MAG-CaliperArcBead1",
+            "maxZ": 1.7919
+          },
+          {
+            "name": "GEO-CH-MAG-CaliperArcBead0",
+            "maxZ": 1.7919
+          },
+          {
+            "name": "GEO-CH-MAG-HairCap",
+            "maxZ": 1.7917
+          },
+          {
+            "name": "GEO-CH-MAG-HairTop",
+            "maxZ": 1.7898
+          },
+          {
+            "name": "GEO-CH-MAG-HairTopR",
+            "maxZ": 1.7783
+          },
+          {
+            "name": "GEO-CH-MAG-HairTopL",
+            "maxZ": 1.7783
+          }
+        ]
+      },
+      "heightNote": "Overall height measured from bounds: 1.796 m (ground z=0.0 to the top of the brass head-caliper arc, top object HeadCaliperArcB; the silver hair crown reaches z=1.7917 m). The skull-topped ledger finial tops out at z=1.3114 m and the caliper knob at z=1.4846 m - both below the head, so the head apparatus is the overall top.",
+      "materials": [
+        "MAT-CH-MAG-Bone",
+        "MAT-CH-MAG-BrassAged",
+        "MAT-CH-MAG-BrassBright",
+        "MAT-CH-MAG-BrassPatina",
+        "MAT-CH-MAG-CyanGlass",
+        "MAT-CH-MAG-CyanSignal",
+        "MAT-CH-MAG-HairGrey",
+        "MAT-CH-MAG-HairSilver",
+        "MAT-CH-MAG-Leather",
+        "MAT-CH-MAG-Oxblood",
+        "MAT-CH-MAG-OxbloodDark",
+        "MAT-CH-MAG-Paper",
+        "MAT-CH-MAG-RedInk",
+        "MAT-CH-MAG-Skin",
+        "MAT-CH-MAG-SkinShadow",
+        "MAT-CH-MAG-Under"
+      ],
+      "materialCount": 16,
+      "glb": {
+        "path": "public/models/magister_generis.glb",
+        "bytes": 557428,
+        "sha256": "324de882197c5e8d78997f52ef43c0f69dbeeadf4df36ec6ef1c33ad8af6eab3",
+        "check": {
+          "glbVersion": 2,
+          "generator": "Khronos glTF Blender I/O v5.3.43",
+          "nodes": 330,
+          "meshNodes": 330,
+          "meshes": 330,
+          "splitVertices": 11912,
+          "materials": [
+            "MAT-CH-MAG-Bone",
+            "MAT-CH-MAG-BrassAged",
+            "MAT-CH-MAG-BrassBright",
+            "MAT-CH-MAG-BrassPatina",
+            "MAT-CH-MAG-CyanGlass",
+            "MAT-CH-MAG-CyanSignal",
+            "MAT-CH-MAG-HairGrey",
+            "MAT-CH-MAG-HairSilver",
+            "MAT-CH-MAG-Leather",
+            "MAT-CH-MAG-Oxblood",
+            "MAT-CH-MAG-OxbloodDark",
+            "MAT-CH-MAG-Paper",
+            "MAT-CH-MAG-RedInk",
+            "MAT-CH-MAG-Skin",
+            "MAT-CH-MAG-SkinShadow",
+            "MAT-CH-MAG-Under"
+          ],
+          "materialCount": 16,
+          "triangles": 15448,
+          "animations": 0,
+          "skins": 0,
+          "cameras": 0,
+          "lightsExtension": false,
+          "extensionsUsed": [
+            "KHR_materials_emissive_strength"
+          ],
+          "nonIdentityNodes": 225,
+          "worldBoundsYUp": {
+            "min": [
+              -0.37,
+              0.0,
+              -0.2771
+            ],
+            "max": [
+              0.3906,
+              1.7962,
+              0.4508
+            ]
+          },
+          "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+        }
+      },
+      "preview": {
+        "path": "docs/visuals/character_magister_preview.png",
+        "width": 1200,
+        "height": 1200,
+        "bytes": 1434448,
+        "sha256": "cfb608815bea329ed39ad005112983abaf0a0190ac76e2a830cfbfee5296b7ea"
+      },
+      "audit": {
+        "available": true,
+        "mesh": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 330,
+            "tris": 15448,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 330,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "analysis": {
+            "self_intersections": "analyzed",
+            "normals": "checked",
+            "incomplete_objects": 0
+          },
+          "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+          "hint": "回执较大（279632 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+          "nonpassObjects": []
+        },
+        "scene": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 331,
+            "tris": 15644,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 331,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+          "count": 331,
+          "self_intersections_analyzed": true,
+          "worst": [
+            {
+              "name": "GEO-CH-MAG-SoleR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootR",
+              "tris": 108,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootToeR",
+              "tris": 96,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootToeCapR",
+              "tris": 12,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootStrapR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootStudR",
+              "tris": 48,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootShaftR",
+              "tris": 36,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-SoleL",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootL",
+              "tris": 108,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-MAG-BootToeL",
+              "tris": 96,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            }
+          ]
+        }
+      },
+      "auditVerdict": "pass"
+    }
+  },
+  "sceneAudit": {
+    "ok": true,
+    "state": "pass",
+    "verdict": "pass",
+    "clean": true,
+    "reason": "",
+    "totals": {
+      "objects": 331,
+      "tris": 15644,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_faces": 0,
+      "loose_verts": 0,
+      "self_intersections": 0,
+      "normals_inverted": 0,
+      "out_of_bounds": 0,
+      "empty_objects": 0,
+      "loose_edges": 0,
+      "normals_unknown": 0,
+      "normals_checked": 331,
+      "normals_multi_shell": 0,
+      "analysis_incomplete": 0
+    },
+    "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+    "count": 331,
+    "self_intersections_analyzed": true,
+    "worst": [
+      {
+        "name": "GEO-CH-MAG-SoleR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootR",
+        "tris": 108,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootToeR",
+        "tris": 96,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootToeCapR",
+        "tris": 12,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootStrapR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootStudR",
+        "tris": 48,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootShaftR",
+        "tris": 36,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-SoleL",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootL",
+        "tris": 108,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-MAG-BootToeL",
+        "tris": 96,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      }
+    ]
+  },
+  "auditSummary": {
+    "characterMeshPass": true,
+    "sceneVerdict": "pass",
+    "sceneIncludesStudio": true,
+    "auditApi": "workflow.audit (K.api) -> mesh{objects, self_intersect:true} + scene{summary_only:true, self_intersect:true}",
+    "auditScopeNote": "mesh audit is per closed shell; rigid parts are separate closed objects that overlap at joints by design (same convention as scripts/blender/civic_characters.py). boundary/nonmanifold/degenerate/self-intersection/normals checks are per mesh object, not inter-object interference."
+  },
+  "blend": {
+    "path": "scripts/blender/magister_generis.blend",
+    "bytes": 306050,
+    "sha256": "25e8c01f07dcc39caea84d3abefa35e2f6d3a43196909cc8381cade10f8e9456"
+  },
+  "honestLimits": [
+    "Stylised, low/mid-poly interpretation of the two 2D plates - silhouette, palette and iconography are matched, not a portrait likeness.",
+    "Static display model: no skeleton, rig or animation. Posed rigid parts only.",
+    "No UVs or textures: all materials are Principled BSDF colour/metallic/roughness with sparing emission (emissive values and factors only, no texture maps).",
+    "Rigid shells overlap at joints (shoulder/neck/hip/belt overlaps, hand around the caliper stem, fingers over the ledger edge) by design; audit_mesh checks each mesh object's topology, not inter-object interference.",
+    "Preview renders include a studio floor/backdrop/lights that are NOT part of the exported GLB.",
+    "The two cyan vial prop and the ledger sigil are stylised emissive-glass accents, not transparent glass; no real-world heredity or anthropometric claim is made by the monocle, measuring band or caliper.",
+    "No body horror, no children, no bodies in vats: the model is the Magister alone with paper, brass and a skull prop."
+  ],
+  "rebuild": {
+    "tool": "blender_run(action='submit', kind='headless', script_file='scripts/blender/magister_generis.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-magister')",
+    "deterministic": "fixed constants only - no random seeds, network or wall-clock values affect geometry, materials or exported files",
+    "draftEnv": "MAGISTER_DRAFT=1 renders an 800px / 24-sample preview while iterating; the delivery run omits it (1200px, 64 samples)"
+  }
+}

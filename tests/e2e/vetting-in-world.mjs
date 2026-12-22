@@ -38,6 +38,18 @@ try {
     nav.some((label) => /3D Imperium/i.test(label)),
     `3D Imperium must be available during the vetting stage (got ${JSON.stringify(nav)})`,
   );
+  const landing = await driver.cdp.evaluate(() => ({
+    activeTab:
+      document
+        .querySelector('nav[aria-label="Campaign Theaters"] button[aria-current="page"]')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() || '',
+    has2dTrial: Boolean(document.querySelector('[data-testid="vetting-trial-panel"]')),
+    has2dDuel: Boolean(document.querySelector('[data-testid="vetting-duel-cta"]')),
+  }));
+  assert.match(landing.activeTab, /3D Imperium/i, 'A clean Enter Imperium must land in the 3D world');
+  assert.equal(landing.has2dTrial, false, 'The retired 2D trial panel must not compete after a clean start');
+  assert.equal(landing.has2dDuel, false, 'The 2D duel CTA must not exist after a clean start');
 
   await driver.clickNavTab(/^3D Imperium$/i);
   console.log('[vetting-e2e] 3D tab clicked');
@@ -76,6 +88,7 @@ try {
         .map((entry) => ({ name: entry.name, transferSize: entry.transferSize, duration: Math.round(entry.duration) })),
       hasOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       worldHeight: Math.round(document.querySelector('main canvas')?.getBoundingClientRect().height || 0),
+      dossierEntityId: document.querySelector('[data-testid="world3d-dossier"]')?.getAttribute('data-entity-id') || '',
     };
   });
   assert.ok(firstBubble.choiceCount >= 2, 'The question must render its reply choices in the bubble');
@@ -88,6 +101,29 @@ try {
   );
   assert.ok(firstBubble.worldHeight >= 500, `The 3D viewport must be large (got ${firstBubble.worldHeight}px)`);
   assert.equal(firstBubble.hasOverflow, false, 'The new large world layout must not cause horizontal overflow');
+  assert.equal(firstBubble.dossierEntityId, 'entity_examinator', 'The dossier should start on the Examinator');
+
+  // Regression: the stage-1 speech bubble is a non-modal world overlay; WASD
+  // must stay live while it is open (old role="dialog" guard froze the hero).
+  await driver.cdp.keyDown('KeyW');
+  await driver.waitFor(
+    () => /MOVE/i.test(document.querySelector('[data-testid="world3d-sovereign-state"]')?.textContent || ''),
+    2500,
+    30,
+    'WASD did not move the sovereign while the stage-1 speech bubble was open',
+  );
+  await sleep(450);
+  await driver.cdp.keyUp('KeyW');
+  await driver.waitFor(
+    () => /IDLE/i.test(document.querySelector('[data-testid="world3d-sovereign-state"]')?.textContent || ''),
+    2500,
+    30,
+    'Sovereign did not return to IDLE after releasing W',
+  );
+  const bubbleStillOpen = await driver.cdp.evaluate(() =>
+    Boolean(document.querySelector('[data-testid="vetting-speech-bubble"]')),
+  );
+  assert.equal(bubbleStillOpen, true, 'The speech bubble must remain open while the hero walks with WASD');
 
   await mkdir(OUT_DIR, { recursive: true });
   console.log('[vetting-e2e] starting inquiry loop');

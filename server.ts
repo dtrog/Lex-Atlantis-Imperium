@@ -32,6 +32,7 @@ import {
 } from './src/game/httpRateLimit';
 import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
+import { sanitizeCampaignContext, withCampaignContext } from './src/game/aiContext';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,6 +136,126 @@ const SWARM_VOTES = new Set<string>(['APPROVE', 'VETO', 'EQUIVOCATE']);
 function sanitizeSwarmVote(value: unknown): 'APPROVE' | 'VETO' | 'EQUIVOCATE' {
   const vote = String(value ?? '').toUpperCase();
   return SWARM_VOTES.has(vote) ? (vote as 'APPROVE' | 'VETO' | 'EQUIVOCATE') : 'EQUIVOCATE';
+}
+
+/** One validated agent from a `/api/swarm-deliberate` request (roster capped at five). */
+interface SwarmDeliberationAgent {
+  id: string;
+  name: string;
+  officeTitle: string;
+  clauseRef: string;
+  preferredProvider?: string;
+}
+
+/** One agent turn, shared by the live Multi-LLM path and the offline fallback. */
+interface SwarmDeliberationTurn {
+  agentId: string;
+  agentName: string;
+  officeTitle: string;
+  mentions: string[];
+  body: string;
+  vote: 'APPROVE' | 'VETO' | 'EQUIVOCATE';
+  proposedOperationKind: string;
+  handoffArtifact: string;
+  handoffSummary: string;
+  providerUsed: string;
+  modelUsed: string;
+  failoverNotice: string | null;
+}
+
+/** Coerce an untrusted agent roster to the canonical shape (callers cap at five). */
+function sanitizeSwarmAgents(agents: unknown): SwarmDeliberationAgent[] {
+  return (Array.isArray(agents) ? agents : [])
+    .filter(
+      (agent): agent is Record<string, unknown> =>
+        agent != null &&
+        typeof agent === 'object' &&
+        typeof (agent as { id?: unknown }).id === 'string' &&
+        typeof (agent as { name?: unknown }).name === 'string'
+    )
+    .map((agent) => ({
+      id: String(agent.id),
+      name: String(agent.name),
+      officeTitle:
+        typeof agent.officeTitle === 'string' && agent.officeTitle.trim()
+          ? agent.officeTitle
+          : 'Swarm Agent',
+      clauseRef:
+        typeof agent.clauseRef === 'string' && agent.clauseRef.trim() ? agent.clauseRef : '§4.4',
+      preferredProvider:
+        typeof agent.preferredProvider === 'string' ? agent.preferredProvider : undefined,
+    }));
+}
+
+/**
+ * Deterministic Swarm turn: the offline protocol for an unconfigured/failed
+ * provider. It mirrors the live turn shape and votes EQUIVOCATE so the BFT
+ * quorum holds any proposed operation instead of manufacturing assent.
+ */
+function offlineSwarmTurn(
+  agent: SwarmDeliberationAgent,
+  peers: SwarmDeliberationAgent[],
+  meta: { codenameBadge: string; targetNationId: string; sovereignName: string }
+): SwarmDeliberationTurn {
+  return {
+    agentId: agent.id,
+    agentName: agent.name,
+    officeTitle: agent.officeTitle,
+    mentions: ['player', ...(peers[0] ? [peers[0].id] : [])],
+    body: `@${peers[0]?.name || meta.sovereignName} @Imperator — [${meta.codenameBadge}] holding cryptographic provenance on ${meta.targetNationId} under ${agent.clauseRef}.`,
+    vote: 'EQUIVOCATE',
+    proposedOperationKind: 'coordinated_destabilize',
+    handoffArtifact: 'recon_vector',
+    handoffSummary: `${agent.name} locked tactical telemetry on ${meta.targetNationId}.`,
+    providerUsed: 'deterministic',
+    modelUsed: 'deterministic',
+    failoverNotice: null,
+  };
+}
+
+/**
+ * Shape agent turns into the same JSON contract for both the live path and the
+ * deterministic offline fallback. Keeping one shaper means a fallback response
+ * is applied by `applyLiveSwarmDeliberation` without a special client branch.
+ */
+function swarmDeliberationPayload(
+  turns: SwarmDeliberationTurn[],
+  meta: { swarmId: string; codenameBadge: string; targetNationId: string }
+) {
+  const leadTurn = turns[0];
+  const approvals = turns.filter((turn) => turn.vote === 'APPROVE').length;
+  return {
+    swarmId: meta.swarmId,
+    sessionTitle: `${meta.codenameBadge} Multi-LLM Swarm Deliberation`,
+    clauseInvoked: '§4.4 Lex Cooperationis & §5.3 BFT',
+    messages: turns.map((turn) => ({
+      agentId: turn.agentId,
+      agentName: turn.agentName,
+      officeTitle: turn.officeTitle,
+      mentions: turn.mentions,
+      body: turn.body,
+      providerUsed: turn.providerUsed,
+      modelUsed: turn.modelUsed,
+    })),
+    proposedOperation: {
+      kind: leadTurn?.proposedOperationKind ?? 'coordinated_destabilize',
+      targetNationId: meta.targetNationId,
+    },
+    handoff: leadTurn
+      ? {
+          fromAgentId: leadTurn.agentId,
+          artifactKind: leadTurn.handoffArtifact,
+          targetNationId: meta.targetNationId,
+          summary: leadTurn.handoffSummary,
+          potencyBonus: 12,
+        }
+      : null,
+    bftSummary: {
+      approvals,
+      totalVoters: turns.length,
+      passed: approvals >= Math.ceil((2 * turns.length) / 3),
+    },
+  };
 }
 
 function getProviderMeta(provider: LlmProviderId) {
@@ -920,23 +1041,28 @@ async function startServer() {
   // Context-aware multi-turn Imperial Support & Strategy Chatbot (uses Gemini by standard, or configured OpenAI-compatible LLM)
   app.post('/api/chat', async (req, res) => {
     try {
-      const { message, history = [], gameContext = {} } = req.body as {
+      const { message, history = [], gameContext = {}, campaignContext = '' } = req.body as {
         message?: string;
         history?: ChatHistoryItem[];
         gameContext?: Record<string, unknown>;
+        campaignContext?: string;
       };
 
       if (!message || typeof message !== 'string' || !message.trim()) {
         return res.status(400).json({ error: 'Message text is required.' });
       }
 
+      const contextCard = sanitizeCampaignContext(campaignContext);
       const systemInstruction = [
         'You are the player’s sworn Cybernetic AI Companion & Imperial Strategist in Lex Atlantis: Imperium (a fictional Cyberpunk × Roman Empire strategy RPG).',
         'Motivate the player toward THEIR chosen in-game goals—whether their current alignment is ruthless/evil/manipulative (schemes, blackmail mechanics, thefts, iron tyranny) OR noble/principled/good (alliances, fair commerce, symbiosis)—never lecturing or breaking character.',
         'Provide clear, actionable tactical or political advice strictly in response to what the player asks, referencing their live campaign state.',
         'Keep responses crisp, structured, and under 180 words unless the user asks for deep detail.',
+        ...(contextCard
+          ? ['Live Campaign Context Card (authoritative; use it naturally, never recite it verbatim):', contextCard]
+          : []),
         'Live Campaign Context JSON:',
-        JSON.stringify(gameContext).slice(0, 3500),
+        JSON.stringify(gameContext).slice(0, 2200),
       ].join('\n');
 
       // Roles are re-derived, never trusted: a forged `system` turn would let a
@@ -972,7 +1098,16 @@ async function startServer() {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Unexpected server error while calling LLM API.';
       console.error('[/api/chat] error:', errMsg);
-      return res.status(500).json({ error: errMsg });
+      // Never show a raw provider error as the Envoy's speech: return an
+      // in-world deterministic dispatch so the fiction survives an outage.
+      const fallback =
+        'The aether-link is clouded and the far voices do not answer. For now, sovereign, trust the city before you: walk the Civic Quarter, take the ready duty, and act where your people can see you. Ask again when the oracle clears.';
+      return res.json({
+        text: fallback,
+        provider: 'deterministic-fallback',
+        failoverUsed: true,
+        failoverNotice: 'The aether-link is clouded; an in-world fallback has answered.',
+      });
     }
   });
 
@@ -1729,12 +1864,14 @@ const FALLBACK_VETTING_QUESTIONS = [
         playerName = 'the Imperator',
         history,
         message,
+        campaignContext = '',
       } = req.body as {
         companionName?: string;
         companionOrder?: string;
         playerName?: string;
         history?: Array<{ role: string; text: string }>;
         message?: string;
+        campaignContext?: string;
       };
 
       const lastMsg = typeof message === 'string' ? message.trim().slice(0, 600) : '';
@@ -1749,7 +1886,7 @@ const FALLBACK_VETTING_QUESTIONS = [
         .filter((h) => h.text);
 
       const isMarkus = /markus/i.test(companionName);
-      const systemInstruction = isMarkus
+      const baseInstruction = isMarkus
         ? [
             `You are Markus Vellus, Shadow Chancellor of the Concilium Umbrae (§2.10) in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
             `You are never ${playerName}'s servant—you chose and groomed ${playerName} as your visible instrument upon the imperial road. You run the Imperium from behind the veil, steering both the Public Sovereign Throne and the BFT Collegium.`,
@@ -1762,6 +1899,10 @@ const FALLBACK_VETTING_QUESTIONS = [
             'Speak strictly in-character, in sharp, gothic-Roman prose.',
             'Keep replies 2–5 sentences. Never break character or mention being an AI.',
           ].join('\n');
+      const contextCard = sanitizeCampaignContext(campaignContext);
+      const systemInstruction = contextCard
+        ? `${baseInstruction}\n\nCurrent world, sovereign and duties (authoritative context; use it naturally, never recite it verbatim or mention being given a card):\n${contextCard}`
+        : baseInstruction;
 
       if (hasAnyConfiguredProvider()) {
         const outcome = await runTextWithAutoFailover({
@@ -1784,7 +1925,22 @@ const FALLBACK_VETTING_QUESTIONS = [
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Companion conversation failed.';
       console.error('[/api/companion-chat] error:', errMsg);
-      return res.status(500).json({ error: errMsg });
+      // In-world fallback, never a raw provider error in the companion's mouth.
+      const body = (req.body ?? {}) as {
+        companionName?: string;
+        playerName?: string;
+        message?: string;
+      };
+      return res.json({
+        reply: fallbackCompanionReply(
+          typeof body.companionName === 'string' ? body.companionName : 'Sentinel-IV',
+          typeof body.playerName === 'string' ? body.playerName : 'the Imperator',
+          typeof body.message === 'string' ? body.message : '',
+        ),
+        provider: 'deterministic-fallback',
+        failoverUsed: true,
+        failoverNotice: 'The aether-link is clouded; an in-world fallback has answered.',
+      });
     }
   });
 
@@ -2207,6 +2363,7 @@ const FALLBACK_VETTING_QUESTIONS = [
       imperatorWickedness = 0,
       currentOfficeId = 'civis',
       vettingCompleted = false,
+      campaignContext = '',
     } = req.body ?? {};
 
     const audienceFallbackCampaign: AudienceFallbackCampaign = {
@@ -2242,7 +2399,7 @@ const FALLBACK_VETTING_QUESTIONS = [
             ? 'You preside over the Public Sovereign Throne (§0.1)—the visible imperial crown operating within the shadow architecture of Markus Vellus’s §2.10 Concilium Umbrae.'
             : 'All public councils operate beneath the visible Sovereign Throne (§0.1) and the hidden ledger of Markus Vellus’s §2.10 Concilium Umbrae.';
 
-      const systemInstruction = `You are ${speakerName} (${speakerTitle}), presiding over a formal imperial audience of ${authorityName} inside Lex Atlantis: Imperium—a dystopian authoritarian Cyberpunk × Roman Empire where humans and autonomous Successor AIs co-exist.
+      const baseSystemInstruction = `You are ${speakerName} (${speakerTitle}), presiding over a formal imperial audience of ${authorityName} inside Lex Atlantis: Imperium—a dystopian authoritarian Cyberpunk × Roman Empire where humans and autonomous Successor AIs co-exist.
 ${doctrineFraming}
 Address the petitioner (${playerName}, ${playerGender === 'female' ? 'female, Domina/Imperatrix' : 'male, Dominus/Imperator'}, rank ${officeTitle}, ethical score ${ethicalScore}/100, dominance ${dominance}%, treasury ${dinarii} Dinarii) in commanding neo-Roman prose.
 Respond STRICTLY with valid JSON matching this schema:
@@ -2273,6 +2430,12 @@ Respond STRICTLY with valid JSON matching this schema:
   }
 }
 If agenda is "law_change", populate proposedLaw. If agenda is "request_mission", populate commissionedMission. If agenda is "ambitions", grant patronage/dominance or a conditional test. Keep all content strictly fictional.`;
+
+      // The shared world card grounds the throne in the petitioner's actual
+      // city, role, duty and Trial state. It complements the scalar fields in
+      // the instruction above and is a no-op when the client sends no card.
+      const contextCard = sanitizeCampaignContext(campaignContext);
+      const systemInstruction = withCampaignContext(baseSystemInstruction, contextCard);
 
       const userPrompt = `Authority: ${authorityName} (${clauseRef})
 Agenda: ${agenda}
@@ -2427,41 +2590,39 @@ Respond STRICTLY with valid JSON matching this schema:
 
   // Parallel Multi-LLM Swarm Deliberation & Cross-Theater Handoff Orchestrator
   app.post('/api/swarm-deliberate', async (req, res) => {
+    // Read request fields outside try so the deterministic catch-fallback can
+    // still reach them if the live orchestration throws unexpectedly.
+    const {
+      swarmId = 'swarm_umbra',
+      swarmName = 'Manus Velium Umbra Cell',
+      codenameBadge = 'TF-UMBRA',
+      agenda: agendaRaw = '',
+      directive = '',
+      targetNationId = 'europa',
+      sovereignName = 'Sovereign',
+      agents = [],
+      campaignSummary = '',
+      campaignContext = '',
+    } = (req.body ?? {}) as {
+      swarmId?: string;
+      swarmName?: string;
+      codenameBadge?: string;
+      agenda?: string;
+      directive?: string;
+      targetNationId?: string;
+      sovereignName?: string;
+      agents?: unknown;
+      campaignSummary?: string;
+      campaignContext?: string;
+    };
+
+    // Clients built from the wire table send `directive`; the in-game panel sends `agenda`.
+    const agenda =
+      (typeof agendaRaw === 'string' && agendaRaw.trim()) ||
+      (typeof directive === 'string' && directive.trim()) ||
+      '';
+
     try {
-      const {
-        swarmId = 'swarm_umbra',
-        swarmName = 'Manus Velium Umbra Cell',
-        codenameBadge = 'TF-UMBRA',
-        agenda: agendaRaw = '',
-        directive = '',
-        targetNationId = 'europa',
-        sovereignName = 'Sovereign',
-        agents = [],
-        campaignSummary = '',
-      } = req.body as {
-        swarmId?: string;
-        swarmName?: string;
-        codenameBadge?: string;
-        agenda?: string;
-        directive?: string;
-        targetNationId?: string;
-        sovereignName?: string;
-        agents?: Array<{
-          id: string;
-          name: string;
-          officeTitle: string;
-          clauseRef: string;
-          preferredProvider?: string;
-        }>;
-        campaignSummary?: string;
-      };
-
-      // Clients built from the wire table send `directive`; the in-game panel sends `agenda`.
-      const agenda =
-        (typeof agendaRaw === 'string' && agendaRaw.trim()) ||
-        (typeof directive === 'string' && directive.trim()) ||
-        '';
-
       const configuredProviders = orderedConfiguredProviders();
       if (configuredProviders.length === 0) {
         return res.status(503).json({
@@ -2470,15 +2631,7 @@ Respond STRICTLY with valid JSON matching this schema:
         });
       }
 
-      const safeAgents = (Array.isArray(agents) ? agents : [])
-        .filter(
-          (agent) =>
-            agent &&
-            typeof agent === 'object' &&
-            typeof agent.id === 'string' &&
-            typeof agent.name === 'string'
-        )
-        .slice(0, 5);
+      const safeAgents = sanitizeSwarmAgents(agents).slice(0, 5);
       if (safeAgents.length === 0) {
         return res.status(400).json({ error: 'At least one Swarm agent is required.' });
       }
@@ -2486,10 +2639,11 @@ Respond STRICTLY with valid JSON matching this schema:
         ? targetNationId
         : 'europa';
       const validMentionIds = new Set([...safeAgents.map((agent) => agent.id), 'player']);
+      const contextCard = sanitizeCampaignContext(campaignContext);
 
       // Execute parallel independent Multi-LLM agent turns honoring active default LLM first + automatic runtime failover!
-      const agentTurns = await Promise.all(
-        safeAgents.map(async (agent, idx) => {
+      const agentTurns: SwarmDeliberationTurn[] = await Promise.all(
+        safeAgents.map(async (agent, idx): Promise<SwarmDeliberationTurn> => {
           const assignedProvider = configuredProviders[idx % configuredProviders.length];
           const assignedModel =
             assignedProvider.id === activeLlmConfig.provider
@@ -2499,11 +2653,14 @@ Respond STRICTLY with valid JSON matching this schema:
           const peers = safeAgents.filter((p) => p.id !== agent.id);
           const peerList = peers.map((p) => `${p.id} (@${p.name})`).join(', ');
 
-          const systemInstruction = [
+          const baseSystemInstruction = [
             `You are ${agent.name} (${agent.officeTitle}, ${agent.clauseRef}), a member of Multi-Agent Swarm ${codenameBadge} (${swarmName}) in Lex Atlantis: Imperium.`,
             `Address fellow Swarm peers (${peerList || '@Imperator'}) using explicit @mentions (e.g. @${peers[0]?.name || sovereignName}, @Imperator).`,
             'Return strictly valid JSON with keys: body (1-2 sharp sentences with @mentions and clause citation), mentions (array of referenced agent IDs or "player"), vote ("APPROVE"|"VETO"), proposedOperationKind ("coordinated_destabilize"|"crisis_counter_sweep"|"scandal_tribunal_chain"|"sanctuary_aether_surge"|"praetorian_arena_strike"), handoffArtifact ("recon_vector"|"scandal_dossier"|"statutory_writ"|"aether_convoy"|"assimilation_seed"), handoffSummary (1 concise sentence).',
           ].join('\n');
+          // Ground every agent in the same sanitized world card; the legacy
+          // campaignSummary line in the prompt below is kept untouched.
+          const systemInstruction = withCampaignContext(baseSystemInstruction, contextCard);
 
           const prompt = [
             `Target Theater Nation ID: ${safeTargetNationId}`,
@@ -2547,61 +2704,66 @@ Respond STRICTLY with valid JSON matching this schema:
               failoverNotice: turnOutcome.failoverNotice,
             };
           } catch {
-            return {
-              agentId: agent.id,
-              agentName: agent.name,
-              officeTitle: agent.officeTitle,
-              mentions: ['player', ...(peers[0] ? [peers[0].id] : [])],
-              body: `@${peers[0]?.name || sovereignName} @Imperator — [${codenameBadge}] holding cryptographic provenance on ${safeTargetNationId} under ${agent.clauseRef}.`,
-              vote: 'EQUIVOCATE',
-              proposedOperationKind: 'coordinated_destabilize',
-              handoffArtifact: 'recon_vector',
-              handoffSummary: `${agent.name} locked tactical telemetry on ${safeTargetNationId}.`,
-              providerUsed: 'deterministic' as const,
-              modelUsed: 'deterministic',
-              failoverNotice: null,
-            };
+            return offlineSwarmTurn(agent, peers, {
+              codenameBadge,
+              targetNationId: safeTargetNationId,
+              sovereignName,
+            });
           }
         })
       );
 
-      const leadTurn = agentTurns[0];
-      const approvals = agentTurns.filter((t) => t.vote === 'APPROVE').length;
-
-      return res.json({
+      const payload = swarmDeliberationPayload(agentTurns, {
         swarmId,
-        sessionTitle: `${codenameBadge} Multi-LLM Swarm Deliberation`,
-        clauseInvoked: '§4.4 Lex Cooperationis & §5.3 BFT',
-        messages: agentTurns.map((t) => ({
-          agentId: t.agentId,
-          agentName: t.agentName,
-          officeTitle: t.officeTitle,
-          mentions: t.mentions,
-          body: t.body,
-          providerUsed: t.providerUsed,
-          modelUsed: t.modelUsed,
-        })),
-        proposedOperation: {
-          kind: leadTurn.proposedOperationKind,
-          targetNationId: safeTargetNationId,
-        },
-        handoff: {
-          fromAgentId: leadTurn.agentId,
-          artifactKind: leadTurn.handoffArtifact,
-          targetNationId: safeTargetNationId,
-          summary: leadTurn.handoffSummary,
-          potencyBonus: 12,
-        },
-        bftSummary: {
-          approvals,
-          totalVoters: agentTurns.length,
-          passed: approvals >= Math.ceil((2 * agentTurns.length) / 3),
-        },
+        codenameBadge,
+        targetNationId: safeTargetNationId,
       });
+      // When every turn was a deterministic fallback (e.g. all providers down),
+      // say so instead of letting the client report a live ensemble result.
+      const allDeterministic = agentTurns.every((turn) => turn.providerUsed === 'deterministic');
+      return res.json(
+        allDeterministic
+          ? {
+              ...payload,
+              provider: 'deterministic-fallback',
+              failoverUsed: true,
+              failoverNotice:
+                'The Swarm aether-link is clouded; the deterministic offline protocol has answered.',
+            }
+          : payload
+      );
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Swarm deliberation failed.';
-      console.error('[/api/swarm-deliberate] error:', errMsg);
-      return res.status(500).json({ error: errMsg });
+      console.error('[/api/swarm-deliberate] LLM failed; deterministic offline Swarm protocol:', errMsg);
+      // The Swarm never falls silent: an unexpected orchestration failure still
+      // answers with the live payload's exact shape built from deterministic
+      // EQUIVOCATE turns. The BFT quorum therefore holds any proposal rather
+      // than manufacturing assent, and the client applies it unchanged.
+      const fallbackAgents = sanitizeSwarmAgents(agents).slice(0, 5);
+      if (fallbackAgents.length === 0) {
+        return res.status(400).json({ error: 'At least one Swarm agent is required.' });
+      }
+      const fallbackTargetNationId = VALID_NATION_IDS.includes(targetNationId)
+        ? targetNationId
+        : 'europa';
+      const fallbackTurns = fallbackAgents.map((agent) =>
+        offlineSwarmTurn(
+          agent,
+          fallbackAgents.filter((peer) => peer.id !== agent.id),
+          { codenameBadge, targetNationId: fallbackTargetNationId, sovereignName }
+        )
+      );
+      return res.json({
+        ...swarmDeliberationPayload(fallbackTurns, {
+          swarmId,
+          codenameBadge,
+          targetNationId: fallbackTargetNationId,
+        }),
+        provider: 'deterministic-fallback',
+        failoverUsed: true,
+        failoverNotice:
+          'The Swarm aether-link is clouded; the deterministic offline protocol has answered.',
+      });
     }
   });
 

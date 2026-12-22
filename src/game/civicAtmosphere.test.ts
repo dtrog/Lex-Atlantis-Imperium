@@ -61,3 +61,66 @@ test('examinator speech approach and verdict SFX are wired through the determini
   assert.ok(world.includes('VETTING_AGENT_INTERACT_RADIUS = 4.4'));
   assert.ok(world.includes('nearExaminatorRef.current = nextNearExaminator'));
 });
+
+test('the world cue bus, hostile chords and louder score are wired', () => {
+  const world = read('src/components/ImperiumWorld3DView.tsx');
+  const audio = read('src/game/audio.ts');
+  const music = read('src/game/musicEngine.ts');
+  for (const cue of ["playWorldCue('ground_click'", "playWorldCue('footstep')", "playWorldCue('landmark')", "playWorldCue('zone'", "playWorldCue('examinator')"]) {
+    assert.ok(world.includes(cue), `world plays ${cue}`);
+  }
+  assert.ok(audio.includes('public playWorldCue('));
+  assert.ok(music.includes('MOOD_CHORD_PROGRESSIONS'));
+  assert.ok(music.includes('this.master.gain.value = this.muted ? 0 : 0.55'));
+  assert.ok(music.includes('this.barIndex'), 'four-bar harmony advances');
+  const worldAudioTest = read('src/game/worldAudio.test.ts');
+  assert.ok(worldAudioTest.includes('examinatorSting'));
+});
+
+test('Wave 2 audio remainder: whisper, crowd verdict/humour, Cursus audio and ducking are wired', () => {
+  const audio = read('src/game/audio.ts');
+  const music = read('src/game/musicEngine.ts');
+  const arenaAudioSrc = read('src/game/arenaAudio.ts');
+  const arena = read('src/components/CombatArena3D.tsx');
+  const race = read('src/components/RaceTrack3D.tsx');
+
+  // playWhisper + the shared score-duck hook.
+  assert.ok(audio.includes('public playWhisper()'));
+  assert.ok(audio.includes("playFilteredTone(196, 146.83, 0.2, 'sawtooth', 0.055, 560, 0)"));
+  assert.ok(audio.includes('public duckMusic('));
+  assert.ok(audio.includes('public onMusicDuck('));
+  assert.ok(audio.includes('this.duckMusic(0.35, 1000, 700)'), 'the battle call ducks the score');
+  assert.ok(audio.includes('this.duckMusic(0.5, 550, 500)'), 'the verdict ducks the score');
+  assert.ok(music.includes('public duck('));
+  assert.ok(music.includes('audioEngine.onMusicDuck('));
+  assert.ok(arenaAudioSrc.includes('audioEngine.duckMusic(duck[0], duck[1], duck[2])'));
+
+  // Arena: verdict boo/murmur, comical-rig laugh, and the delayed start horn.
+  assert.ok(arena.includes('arenaCrowdForVerdict(crowdView.id)'));
+  assert.ok(arena.includes('arenaAudio.playArenaCrowd(cue)'));
+  assert.ok(arena.includes("arenaAudio.playArenaCrowd('laugh')"));
+  assert.ok(arena.includes('arenaGearSummaryForCombat(campaign, combat, combat.spectatorBout)'));
+  assert.ok(arena.includes('ARENA_START_CUE_DELAY_MS = 1150'));
+  assert.ok(arena.includes('ARENA_START_CUE_REDUCED_MS = 280'));
+  assert.ok(arena.includes('reducedMotion ? ARENA_START_CUE_REDUCED_MS : ARENA_START_CUE_DELAY_MS'));
+
+  // Cursus: every crowd reaction kind maps to the mob + start/finish stings.
+  assert.ok(race.includes('arenaCrowdForReaction(reaction.kind)'));
+  assert.ok(race.includes('arenaAudio.playArenaCrowd(crowdVoice)'));
+  assert.ok(race.includes('arenaAudio.startArenaAmbience(raceAmbienceIntensityRef.current)'));
+  assert.ok(race.includes("arenaAudio.playArenaHorn('start')"));
+  assert.ok(race.includes("arenaAudio.playArenaHorn(houseWon ? 'victory' : 'defeat')"));
+  assert.ok(race.includes("arenaAudio.playArenaCrowd(houseWon ? 'cheer' : 'gasp')"));
+  assert.ok(race.includes('arenaAudio.setArenaAmbience(raceAmbienceIntensity)'));
+  assert.ok(race.includes('arenaAudio.stopArenaAmbience()'));
+
+  // The crowd bed grew stereo halves + vocal formants with no new asset.
+  assert.ok(arenaAudioSrc.includes('createStereoPanner'));
+  assert.ok(arenaAudioSrc.includes('freq: 620, q: 4'));
+  assert.ok(arenaAudioSrc.includes('freq: 1320, q: 5'));
+  assert.ok(arenaAudioSrc.includes('export function arenaCrowdForReaction('));
+  assert.ok(arenaAudioSrc.includes('export function arenaCrowdForVerdict('));
+
+  // The new focused suite pins the whisper + duck contract.
+  assert.ok(read('src/game/audioEngine.test.ts').includes('playWhisper'));
+});

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getActiveCompanionDef } from '../game/companionLore';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { deriveProgressionStage } from '../game/progressionGuide';
+import { buildAiContextCard } from '../game/aiContext';
 import { AgentChatMessage, CampaignState, CombatState, NationState } from '../game/types';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { HumanoidArchetype } from './scene3d';
@@ -219,6 +220,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
             message: trimmed,
             history: historyPayload,
             gameContext,
+            campaignContext: buildAiContextCard(campaign, { landmark: activeTheater }),
           }),
         });
         const json = await res.json();
@@ -283,7 +285,7 @@ export const EnvoyDrawer: React.FC<EnvoyDrawerProps> = ({
           role: 'assistant',
           mode: effectiveMode,
           error: true,
-          text: err instanceof Error ? err.message : 'Unable to reach Imperial Envoy endpoint.',
+          text: 'The aether-link is clouded and the oracle cannot see the road. Stay with the living city and try the dispatch again shortly.',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);

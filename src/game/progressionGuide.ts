@@ -18,7 +18,7 @@ import type {
   ProgressionStage,
 } from './types';
 import { canPerformAction } from './actionGating';
-import { currentCivicRole } from './civicRoleEngine';
+import { civicRoleDuties, currentCivicRole } from './civicRoleEngine';
 
 export type PolitySubTabId =
   | 'overview'
@@ -324,8 +324,8 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   }
 
   if (stage === 'citizen') {
+    const role = currentCivicRole(campaign);
     if (!campaign.civicRole?.lastResult) {
-      const role = currentCivicRole(campaign);
       return {
         stage,
         stageNumber: 2,
@@ -334,6 +334,25 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         title: `Walk the Civic Quarter as ${role.name}`,
         detail: `Take one of your three ${role.verb} duties at a civic post. Each role has its own decisions and consequences — the city is the game now: no world map, no war abroad.`,
         cta: 'Enter the Civic Quarter',
+        theater: 'world3d',
+      };
+    }
+    // After sealing a duty the next ready post is the real next step in the
+    // street — do not jump the player to the 2D Skills tree while Post II is
+    // still ready. Only when no duty is available do the older steps return.
+    const nextReadyDuty = civicRoleDuties(campaign).find(
+      (entry) => !entry.completedThisCycle && !entry.locked && !entry.reason,
+    );
+    if (nextReadyDuty) {
+      const post = ['I', 'II', 'III'][nextReadyDuty.index] ?? 'I';
+      return {
+        stage,
+        stageNumber: 2,
+        totalStages: 5,
+        stageLabel: 'Stage 2 of 5 · Civis Atlantis',
+        title: `Take Post ${post} — ${nextReadyDuty.duty.title}`,
+        detail: `Your ${role.name} duties for this cycle are not done. ${nextReadyDuty.duty.description} When all three are sealed, Advance Cycle reopens the posts — or claim a new office in Polity → Offices.`,
+        cta: `Take Post ${post}`,
         theater: 'world3d',
       };
     }

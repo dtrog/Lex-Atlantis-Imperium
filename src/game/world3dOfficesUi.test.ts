@@ -58,7 +58,7 @@ test('the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and
   assert.ok(world.includes('new THREE.SphereGeometry(0.27'));
   assert.ok(world.includes('new THREE.ConeGeometry(0.28, 0.52, 4)'));
   assert.ok(world.includes('new THREE.BoxGeometry(0.4, 0.4, 0.4)'));
-  assert.ok(world.includes('addStaticLabel(officeGroup, meta.name, meta.color, 2.4, meta.latin);'));
+  assert.ok(world.includes('addStaticLabel(officeGroup, meta.name, meta.color, 2.85, meta.latin);'));
   assert.ok(world.includes('attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);'));
   assert.ok(world.includes('scene.add(officeGroup);'));
 
@@ -97,7 +97,10 @@ test('office pavilions animate their sigil crests and the dossier shows the offi
   assert.ok(world.includes('for (const sigil of officeAnimations) {'), 'animation loop walks the office registrations');
   assert.ok(world.includes('sigil.pivot.rotation.y = simElapsed * sigil.spin * holoRate + sigil.phase;'));
   assert.ok(world.includes('sigil.pivot.position.y ='), 'pivot bobs');
-  assert.ok(world.includes('1.62 + Math.sin(simElapsed * 1.6 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1)'));
+  assert.ok(world.includes('1.62 + Math.sin(simElapsed * 1.6 + sigil.phase) * 0.07 * (reducedMotion ? 0.2 : 1);'));
+  assert.ok(world.includes('sigil.pivot.position.y = sigilBob + ((sigil.baseY ?? 1.62) - 1.62);'));
+  assert.ok(world.includes('eugenicistGlyphPivot.position.set(-0.62, 2.95, -0.26)'), 'the Eugenecist hall carries the fifth sigil above its vat');
+  assert.ok(world.includes('baseY: 2.95'), 'the vat sigil bobs at its own height');
   assert.ok(world.includes('sigil.ring.rotation.z = simElapsed * 0.45 * sigil.direction * holoRate;'));
   assert.ok(world.includes('sigil.ring.scale.setScalar('), 'ring breathes by scale');
   assert.ok(world.includes('reducedMotion ? 0.2 : 1') && world.includes('holoRate'), 'motion slows with reduced motion');

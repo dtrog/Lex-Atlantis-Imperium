@@ -19,9 +19,12 @@ import {
   computeSoftwareGlCooldownMs,
   computeSovereignStep,
   computeStructuralSceneKey,
+  isStraightWalkable,
+  isWalkableWorldPoint,
   isSoftwareWebGLRendererName,
   resolveCitizenArchetype,
   resolveSovereignRigOptions,
+  routeWalkTarget,
   shouldThrottleSoftwareFrame,
 } from '../components/world3d';
 import { createInitialCampaign } from './strategyEngine';
@@ -193,6 +196,95 @@ test('computeSovereignStep enforces bounds, acropolis elevation, WASD/target loc
   }
   assert.equal(walk.moving, false);
   assert.equal(walk.targetX, null);
+});
+
+test('walkable land mask rejects ocean corners and keeps WASD on the shore', () => {
+  assert.equal(isWalkableWorldPoint(0, 1), true, 'main island centre');
+  assert.equal(isWalkableWorldPoint(0, -16.2), true, 'Civic Quarter centre');
+  assert.equal(isWalkableWorldPoint(21.5, 2), true, 'Asylum Isle centre');
+  assert.equal(isWalkableWorldPoint(16.4, 2), true, 'east bridge deck');
+  assert.equal(isWalkableWorldPoint(0, -11.2), true, 'north bridge deck');
+  assert.equal(isWalkableWorldPoint(27.5, 8), false, 'east ocean corner');
+  assert.equal(isWalkableWorldPoint(27.5, 14), false, 'south-east ocean corner');
+  assert.equal(isWalkableWorldPoint(27.5, -24), false, 'north-east ocean corner');
+  assert.equal(isWalkableWorldPoint(Number.NaN, 1), false, 'NaN is not land');
+
+  // Hold D from the main island: the old rectangle allowed (27.5, 8) in open
+  // water. The mask now slides along the shoreline and stops on land.
+  let shore = { x: 10, z: 8 };
+  for (let i = 0; i < 400; i += 1) {
+    const step = computeSovereignStep({
+      x: shore.x,
+      z: shore.z,
+      targetX: null,
+      targetZ: null,
+      yaw: 0,
+      pressedKeys: new Set(['d']),
+      dt: 0.05,
+    });
+    assert.equal(isWalkableWorldPoint(step.x, step.z), true, `sample ${i} stayed on land`);
+    shore = { x: step.x, z: step.z };
+  }
+  assert.ok(shore.x < 27.5, 'held D cannot reach the rectangular ocean corner');
+});
+
+test('bridge-routed click walking stays on land and reaches Asylum Isle', () => {
+  const route = routeWalkTarget(8, 9, 21.5, 2);
+  assert.ok(route.length >= 2, 'a cross-water click uses at least one bridge gate');
+  assert.deepEqual(route[route.length - 1], { x: 21.5, z: 2 }, 'route ends at the clicked tile');
+
+  let from = { x: 8, z: 9 };
+  for (const [i, waypoint] of route.entries()) {
+    assert.equal(
+      isStraightWalkable(from.x, from.z, waypoint.x, waypoint.z),
+      true,
+      `leg ${i} stays on land`,
+    );
+    from = waypoint;
+  }
+
+  // Walk the route through the real step function; no frame may enter water.
+  let pos = { x: 8, z: 9 };
+  for (const waypoint of route) {
+    for (let frame = 0; frame < 900; frame += 1) {
+      const step = computeSovereignStep({
+        x: pos.x,
+        z: pos.z,
+        targetX: waypoint.x,
+        targetZ: waypoint.z,
+        yaw: 0,
+        pressedKeys: new Set(),
+        dt: 0.05,
+      });
+      assert.equal(isWalkableWorldPoint(step.x, step.z), true, `frame ${frame} on land`);
+      pos = { x: step.x, z: step.z };
+      if (step.targetX === null && step.targetZ === null) break;
+    }
+  }
+  assert.ok(Math.hypot(pos.x - 21.5, pos.z - 2) < 0.2, 'arrives at Asylum Isle');
+
+  // Direct same-island clicks stay a single waypoint; a water target is refused.
+  assert.deepEqual(routeWalkTarget(0, 1, 5, 5), [{ x: 5, z: 5 }]);
+  assert.deepEqual(routeWalkTarget(0, 1, 27.5, 8), []);
+
+  // A raw cross-water target handed to the step function may slide along the
+  // shore and find a land-only path, but no frame may ever enter water.
+  let raw = { x: 8, z: 9 };
+  for (let i = 0; i < 300; i += 1) {
+    const step = computeSovereignStep({
+      x: raw.x,
+      z: raw.z,
+      targetX: 21.5,
+      targetZ: 2,
+      yaw: 0,
+      pressedKeys: new Set(),
+      dt: 0.05,
+    });
+    assert.equal(isWalkableWorldPoint(step.x, step.z), true, `raw target frame ${i} on land`);
+    raw = { x: step.x, z: step.z };
+    if (step.targetX === null && step.targetZ === null) break;
+  }
+  assert.equal(isWalkableWorldPoint(raw.x, raw.z), true, 'raw target never teleports into water');
 });
 
 test('ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and recover with typed VFX cues', () => {

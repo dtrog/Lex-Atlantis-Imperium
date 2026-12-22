@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getActiveCompanionDef } from '../game/companionLore';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { SELECTABLE_AI_COMPANIONS } from '../game/data';
+import { buildAiContextCard } from '../game/aiContext';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -127,12 +128,20 @@ export const CompanionChatDrawer: React.FC<CompanionChatDrawerProps> = ({
           playerName: campaign.profile.name,
           history: log.map((m) => ({ role: m.role === 'companion' ? 'assistant' : 'user', text: m.text })),
           message: text,
+          campaignContext: buildAiContextCard(campaign),
         }),
       });
       const data = (await res.json()) as { reply?: string; error?: string };
-      setLog((prev) => [...prev, { role: 'companion', text: data.reply || data.error || '…' }]);
+      if (!res.ok || !data.reply) throw new Error('fallback');
+      setLog((prev) => [...prev, { role: 'companion', text: data.reply as string }]);
     } catch {
-      setLog((prev) => [...prev, { role: 'companion', text: '…' }]);
+      setLog((prev) => [
+        ...prev,
+        {
+          role: 'companion',
+          text: 'The aether-link is clouded, my sovereign. Walk the Civic Quarter, take the ready duty, and let the city answer for now.',
+        },
+      ]);
     } finally {
       setSending(false);
     }

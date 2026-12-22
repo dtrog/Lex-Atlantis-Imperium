@@ -57,6 +57,7 @@ import {
 } from '../game/cursusChampionship';
 import type { CursusPostRaceBeat } from '../game/cursusChampionship';
 import type { TavernForecast } from '../game/tavernEngine';
+import { arenaAudio, arenaCrowdForReaction } from '../game/arenaAudio';
 
 export interface RaceTrack3DProps {
   race: RaceEvent;
@@ -167,6 +168,11 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
   const hilarityNow = clampHilarity(race.hilarity ?? 0);
   const moodRef = useRef<{ energy: number; hilarity: number }>({ energy: 0.22, hilarity: 0 });
   moodRef.current = { energy: raceCrowdEnergy(hilarityNow, momentumForMood, reducedMotion), hilarity: hilarityNow };
+  // Wave 2 — the Ludi Cursus mob: the shared arena crowd bed, scaled by the
+  // same hilarity-driven energy the 3D stands animate to.
+  const raceAmbienceIntensity = Math.min(1, 0.25 + 0.75 * moodRef.current.energy);
+  const raceAmbienceIntensityRef = useRef<number>(raceAmbienceIntensity);
+  raceAmbienceIntensityRef.current = raceAmbienceIntensity;
 
   const [phase, setPhase] = useState<'racing' | 'photo' | 'results'>('racing');
   const [selectedTarget, setSelectedTarget] = useState<string>(race.playerKey);
@@ -195,6 +201,36 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
     return () => window.clearInterval(interval);
   }, [race.status]);
 
+  // Wave 2 — the track has a voice: war horn + the shared crowd bed at the
+  // gate while the race runs (the finish sting lives in the render loop), and
+  // a fade-out on unmount so closing the track never leaves a mob behind.
+  useEffect(() => {
+    if (raceRef.current.status === 'resolved') return;
+    try {
+      arenaAudio.unlock();
+      arenaAudio.startArenaAmbience(raceAmbienceIntensityRef.current);
+      arenaAudio.playArenaHorn('start');
+    } catch {
+      // Sound is a nicety.
+    }
+    return () => {
+      try {
+        arenaAudio.stopArenaAmbience();
+      } catch {
+        // Sound is a nicety.
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (race.status !== 'running') return;
+    try {
+      arenaAudio.setArenaAmbience(raceAmbienceIntensity);
+    } catch {
+      // Sound is a nicety.
+    }
+  }, [race.status, raceAmbienceIntensity]);
+
   useEffect(() => {
     const len = race.interventions.length;
     const h = hilarityNow;
@@ -214,6 +250,14 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
         boo,
       });
       setReactionInfo({ key: len, line: reaction.line });
+      // Wave 2 — every Cursus reaction (boo / gasp / cheer / laugh / silence)
+      // now has a crowd voice; silence is the mob's polite murmur.
+      try {
+        const crowdVoice = arenaCrowdForReaction(reaction.kind);
+        if (crowdVoice) arenaAudio.playArenaCrowd(crowdVoice);
+      } catch {
+        // Sound is a nicety.
+      }
     }
     prevCountRef.current = len;
     prevHilarityRef.current = h;
@@ -392,6 +436,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
     let resolvedMatched = false;
     let resultsReported = false;
     let finishFxDone = false;
+    let finishAudioDone = false;
     let wheelTriggered = false;
     let petalsTriggered = false;
     let olaFinalDone = false;
@@ -539,6 +584,20 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
             }
           }
         }
+        // Wave 2 — the finish sting: victory fanfare + cheer for a house win,
+        // the defeat drone + a gasp when the race goes to a rival. The bed is
+        // faded before the fanfare so the horn and the mob land clean.
+        if (!finishAudioDone) {
+          finishAudioDone = true;
+          try {
+            const houseWon = current.finish[0] === (houseKeyForColour || initial.playerKey);
+            arenaAudio.stopArenaAmbience();
+            arenaAudio.playArenaHorn(houseWon ? 'victory' : 'defeat');
+            arenaAudio.playArenaCrowd(houseWon ? 'cheer' : 'gasp');
+          } catch {
+            // Sound is a nicety.
+          }
+        }
         if (resolvedMatched) {
           const ct = elapsed - resolvedAt;
           const houseFinal = resolvedOutcome === 'house';
@@ -604,6 +663,11 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
       if (initial.cursus && !startOlaDone && elapsed > 0.4) {
         startOlaDone = true;
         stage.triggerCrowdWave();
+        try {
+          arenaAudio.playArenaCrowd('cheer');
+        } catch {
+          // Sound is a nicety.
+        }
       }
       const currentH = clampHilarity(current.hilarity ?? 0);
       if (currentH > prevLoopHilarity) {

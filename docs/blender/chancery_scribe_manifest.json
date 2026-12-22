@@ -1,0 +1,1082 @@
+{
+  "assetFamily": "civic_characters",
+  "asset": "chancery_scribe",
+  "title": "The Margin, Chancery Scribe",
+  "characterLabel": "The Margin",
+  "role": "Silent scribe of the Chancery of the Veil (Storyteller brief section 2)",
+  "generator": "scripts/blender/chancery_scribe.py",
+  "generatorSha256": "ab30f44138d60daba8f00679e46243da0d3553d7ab166ba057327ab8274aec25",
+  "blender": "5.3.1",
+  "units": "metres",
+  "coordinateSystem": {
+    "authoring": "Blender Z-up; character faces -Y; +X is the character's left; origin at feet centre on the ground plane z=0",
+    "runtime": "glTF/Three.js Y-up: Blender (x, y, z) -> glTF (x, z, -y); the character faces glTF/Three +Z",
+    "scale": "1 unit = 1 m",
+    "grounding": "lowest vertex (boot soles) at z=0.0 (measured bounds.minZ)"
+  },
+  "staticDisplayModels": true,
+  "rig": {
+    "skeleton": false,
+    "armature": false,
+    "animations": 0,
+    "skins": 0,
+    "note": "Static display model: no skeleton, rig, armature, skinning or animation is authored or exported."
+  },
+  "sourceArt": [
+    {
+      "path": "docs/gamedev-team/wave-1/05-storyteller-lore.md",
+      "bytes": 36415,
+      "sha256": "e7bf49a362b0014869ab84e55a81ad9db82f869e6879d050d116699ee420eedc"
+    }
+  ],
+  "sourceNote": "No portrait plate exists for the scribe: the design is built from the written Storyteller brief (Chancery of the Veil - 'the Scribe (silent, label The Margin)') plus the ink/charcoal/brass/cyan art direction; the brief file's sha256 is recorded above.",
+  "design": {
+    "summary": "The Margin: a slender, slightly stooped ink-black-robed clerk with a deep hood, muted brass trim, a brass chain of office with a lacuna seal, ink-stained fingers, an open ledger carrying a glowing cyan witness hash, a stylus, and a belt ring of keys, ink flask and lacuna plaque.",
+    "silhouette": "Narrow shoulders, forward-bowed head and rounded upper back under a shoulder capelet; long pleated ink-black cassock with a thin muted-teal hem lining; a drooping pointed hood peak with a brass bead.",
+    "palette": [
+      "ink-black / charcoal cloth",
+      "muted aged brass",
+      "dark veil-teal lining",
+      "pale parchment",
+      "pale skin with blue-black ink stains",
+      "cyan witness-hash emission"
+    ],
+    "distinctFrom": {
+      "magister_generis": "Magister is red-brown robed with a bare silver head, monocle and caliper; The Margin is hooded in ink-black with no monocle, no caliper, no skull.",
+      "nocturne_tapster": "The Tapster is stocky with an oxblood apron, brass half-mask and tray; The Margin is slender, hood-shrouded, empty-handed but for a ledger and stylus."
+    },
+    "props": [
+      "open ledger with cyan witness hash",
+      "brass-ferruled stylus with cyan-inked nib",
+      "brass chain of office + round lacuna seal",
+      "key ring with three keys",
+      "ink flask",
+      "lacuna plaque (blank slot + cyan hash)",
+      "wax seal + teal bookmark ribbon",
+      "scroll case at the far hip"
+    ],
+    "explicitlyAbsent": [
+      "no weapon",
+      "no gore / blood",
+      "no body horror",
+      "no children"
+    ],
+    "expression": "head bowed 24 degrees, eyes lowered to slits, thin closed mouth: silent and secretive.",
+    "camera": {
+      "direction": [
+        0.42,
+        -1.0,
+        0.255
+      ],
+      "lensMm": 62.0,
+      "margin": 1.045,
+      "note": "three-quarter from the character's left/front (+X, -Y, above), framing solved by fit_view() and verified by projecting every vertex"
+    }
+  },
+  "character": {
+    "asset": "chancery_scribe",
+    "title": "The Margin, Chancery Scribe",
+    "sourceArt": [
+      "docs/gamedev-team/wave-1/05-storyteller-lore.md"
+    ],
+    "sourceArtSha256": {
+      "docs/gamedev-team/wave-1/05-storyteller-lore.md": "e7bf49a362b0014869ab84e55a81ad9db82f869e6879d050d116699ee420eedc"
+    },
+    "collection": "COL_CH_SCRIBE",
+    "objects": 358,
+    "vertices": 8698,
+    "triangles": 16200,
+    "bounds": {
+      "min": [
+        -0.326,
+        -0.4459,
+        0.0
+      ],
+      "max": [
+        0.357,
+        0.2584,
+        1.8
+      ],
+      "size": [
+        0.683,
+        0.7043,
+        1.8
+      ],
+      "minZ": 0.0
+    },
+    "heightM": 1.8,
+    "propTops": {
+      "hoodCrownTopZ": 1.8,
+      "hoodPeakTopZ": 1.743,
+      "ledgerTopZ": 1.34,
+      "ledgerBottomZ": 0.9044,
+      "stylusTopZ": 1.4859,
+      "sealTopZ": 1.4115,
+      "keyRingTopZ": 0.9962,
+      "plaqueTopZ": 1.0185,
+      "overallTopZ": 1.8,
+      "topObjects": [
+        {
+          "name": "GEO-CH-SCR-HoodCrown",
+          "maxZ": 1.8
+        },
+        {
+          "name": "GEO-CH-SCR-HoodEdgeTrimR",
+          "maxZ": 1.746
+        },
+        {
+          "name": "GEO-CH-SCR-HoodEdgeTrimL",
+          "maxZ": 1.746
+        },
+        {
+          "name": "GEO-CH-SCR-HoodBack",
+          "maxZ": 1.744
+        },
+        {
+          "name": "GEO-CH-SCR-HoodRimPipeOuter",
+          "maxZ": 1.744
+        },
+        {
+          "name": "GEO-CH-SCR-HoodPeak",
+          "maxZ": 1.743
+        },
+        {
+          "name": "GEO-CH-SCR-HoodRim",
+          "maxZ": 1.7391
+        },
+        {
+          "name": "GEO-CH-SCR-HoodRimPipe",
+          "maxZ": 1.7284
+        },
+        {
+          "name": "GEO-CH-SCR-HoodLining",
+          "maxZ": 1.6949
+        },
+        {
+          "name": "GEO-CH-SCR-Cranium",
+          "maxZ": 1.6878
+        }
+      ]
+    },
+    "heightNote": "Overall height measured from bounds: 1.800 m (ground z=0.0 to the top of the hood crown, top object HoodCrown; the drooping hood peak reaches z=1.743 m, below the crown). The ledger assembly (open pages, covers and the hanging bookmark ribbon) spans z=0.9044..1.34 m; the stylus butt tops out at z=1.4859 m, the chain seal at z=1.4115 m, the belt key ring at z=0.9962 m and the lacuna plaque at z=1.0185 m - all below the hood crown, so the crown is the overall top.",
+    "materials": [
+      "MAT-CH-SCR-BrassBright",
+      "MAT-CH-SCR-BrassMuted",
+      "MAT-CH-SCR-BrassPatina",
+      "MAT-CH-SCR-HairLank",
+      "MAT-CH-SCR-Ink",
+      "MAT-CH-SCR-InkGlass",
+      "MAT-CH-SCR-Leather",
+      "MAT-CH-SCR-LeatherDark",
+      "MAT-CH-SCR-MantleCharcoal",
+      "MAT-CH-SCR-PaperEdge",
+      "MAT-CH-SCR-Parchment",
+      "MAT-CH-SCR-RobeInk",
+      "MAT-CH-SCR-RobeInkDark",
+      "MAT-CH-SCR-SkinInkStained",
+      "MAT-CH-SCR-SkinPale",
+      "MAT-CH-SCR-SkinShadow",
+      "MAT-CH-SCR-VeilTeal",
+      "MAT-CH-SCR-VeilTealDark",
+      "MAT-CH-SCR-WaxSeal",
+      "MAT-CH-SCR-WitnessCyan",
+      "MAT-CH-SCR-WitnessCyanDim"
+    ],
+    "materialCount": 21,
+    "glb": {
+      "path": "public/models/chancery_scribe.glb",
+      "bytes": 603476,
+      "sha256": "69d3653aad2e416539fe97d9307da06cf2efe6943549376dba16e931604f8abd",
+      "check": {
+        "glbVersion": 2,
+        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "nodes": 358,
+        "meshNodes": 358,
+        "meshes": 358,
+        "splitVertices": 11826,
+        "materials": [
+          "MAT-CH-SCR-BrassBright",
+          "MAT-CH-SCR-BrassMuted",
+          "MAT-CH-SCR-BrassPatina",
+          "MAT-CH-SCR-HairLank",
+          "MAT-CH-SCR-Ink",
+          "MAT-CH-SCR-InkGlass",
+          "MAT-CH-SCR-Leather",
+          "MAT-CH-SCR-LeatherDark",
+          "MAT-CH-SCR-MantleCharcoal",
+          "MAT-CH-SCR-PaperEdge",
+          "MAT-CH-SCR-Parchment",
+          "MAT-CH-SCR-RobeInk",
+          "MAT-CH-SCR-RobeInkDark",
+          "MAT-CH-SCR-SkinInkStained",
+          "MAT-CH-SCR-SkinPale",
+          "MAT-CH-SCR-SkinShadow",
+          "MAT-CH-SCR-VeilTeal",
+          "MAT-CH-SCR-VeilTealDark",
+          "MAT-CH-SCR-WaxSeal",
+          "MAT-CH-SCR-WitnessCyan",
+          "MAT-CH-SCR-WitnessCyanDim"
+        ],
+        "materialCount": 21,
+        "triangles": 16200,
+        "animations": 0,
+        "skins": 0,
+        "cameras": 0,
+        "lightsExtension": false,
+        "extensionsUsed": [],
+        "nonIdentityNodes": 358,
+        "worldBoundsYUp": {
+          "min": [
+            -0.326,
+            -0.0,
+            -0.2584
+          ],
+          "max": [
+            0.357,
+            1.8,
+            0.4459
+          ]
+        },
+        "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+      }
+    },
+    "preview": {
+      "path": "docs/visuals/character_chancery_scribe_preview.png",
+      "width": 1200,
+      "height": 1200,
+      "bytes": 1375291,
+      "sha256": "4a532ea1e56a25f10ef06c96cb4dafd34c63a3faf1ca1bebe8f50d415ee85d6b"
+    },
+    "audit": {
+      "available": true,
+      "mesh": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 358,
+          "tris": 16200,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 358,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "analysis": {
+          "self_intersections": "analyzed",
+          "normals": "checked",
+          "incomplete_objects": 0
+        },
+        "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+        "hint": "回执较大（303310 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+        "nonpassObjects": []
+      },
+      "scene": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 359,
+          "tris": 16396,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 359,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+        "count": 359,
+        "self_intersections_analyzed": true,
+        "worst": [
+          {
+            "name": "GEO-CH-SCR-SoleR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootToeR",
+            "tris": 60,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootToeCapR",
+            "tris": 12,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootStrapR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootStudR",
+            "tris": 32,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootShaftR",
+            "tris": 28,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BreechR",
+            "tris": 96,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-SoleL",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-SCR-BootL",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          }
+        ]
+      }
+    },
+    "auditVerdict": "pass"
+  },
+  "characters": {
+    "scribe": {
+      "asset": "chancery_scribe",
+      "title": "The Margin, Chancery Scribe",
+      "sourceArt": [
+        "docs/gamedev-team/wave-1/05-storyteller-lore.md"
+      ],
+      "sourceArtSha256": {
+        "docs/gamedev-team/wave-1/05-storyteller-lore.md": "e7bf49a362b0014869ab84e55a81ad9db82f869e6879d050d116699ee420eedc"
+      },
+      "collection": "COL_CH_SCRIBE",
+      "objects": 358,
+      "vertices": 8698,
+      "triangles": 16200,
+      "bounds": {
+        "min": [
+          -0.326,
+          -0.4459,
+          0.0
+        ],
+        "max": [
+          0.357,
+          0.2584,
+          1.8
+        ],
+        "size": [
+          0.683,
+          0.7043,
+          1.8
+        ],
+        "minZ": 0.0
+      },
+      "heightM": 1.8,
+      "propTops": {
+        "hoodCrownTopZ": 1.8,
+        "hoodPeakTopZ": 1.743,
+        "ledgerTopZ": 1.34,
+        "ledgerBottomZ": 0.9044,
+        "stylusTopZ": 1.4859,
+        "sealTopZ": 1.4115,
+        "keyRingTopZ": 0.9962,
+        "plaqueTopZ": 1.0185,
+        "overallTopZ": 1.8,
+        "topObjects": [
+          {
+            "name": "GEO-CH-SCR-HoodCrown",
+            "maxZ": 1.8
+          },
+          {
+            "name": "GEO-CH-SCR-HoodEdgeTrimR",
+            "maxZ": 1.746
+          },
+          {
+            "name": "GEO-CH-SCR-HoodEdgeTrimL",
+            "maxZ": 1.746
+          },
+          {
+            "name": "GEO-CH-SCR-HoodBack",
+            "maxZ": 1.744
+          },
+          {
+            "name": "GEO-CH-SCR-HoodRimPipeOuter",
+            "maxZ": 1.744
+          },
+          {
+            "name": "GEO-CH-SCR-HoodPeak",
+            "maxZ": 1.743
+          },
+          {
+            "name": "GEO-CH-SCR-HoodRim",
+            "maxZ": 1.7391
+          },
+          {
+            "name": "GEO-CH-SCR-HoodRimPipe",
+            "maxZ": 1.7284
+          },
+          {
+            "name": "GEO-CH-SCR-HoodLining",
+            "maxZ": 1.6949
+          },
+          {
+            "name": "GEO-CH-SCR-Cranium",
+            "maxZ": 1.6878
+          }
+        ]
+      },
+      "heightNote": "Overall height measured from bounds: 1.800 m (ground z=0.0 to the top of the hood crown, top object HoodCrown; the drooping hood peak reaches z=1.743 m, below the crown). The ledger assembly (open pages, covers and the hanging bookmark ribbon) spans z=0.9044..1.34 m; the stylus butt tops out at z=1.4859 m, the chain seal at z=1.4115 m, the belt key ring at z=0.9962 m and the lacuna plaque at z=1.0185 m - all below the hood crown, so the crown is the overall top.",
+      "materials": [
+        "MAT-CH-SCR-BrassBright",
+        "MAT-CH-SCR-BrassMuted",
+        "MAT-CH-SCR-BrassPatina",
+        "MAT-CH-SCR-HairLank",
+        "MAT-CH-SCR-Ink",
+        "MAT-CH-SCR-InkGlass",
+        "MAT-CH-SCR-Leather",
+        "MAT-CH-SCR-LeatherDark",
+        "MAT-CH-SCR-MantleCharcoal",
+        "MAT-CH-SCR-PaperEdge",
+        "MAT-CH-SCR-Parchment",
+        "MAT-CH-SCR-RobeInk",
+        "MAT-CH-SCR-RobeInkDark",
+        "MAT-CH-SCR-SkinInkStained",
+        "MAT-CH-SCR-SkinPale",
+        "MAT-CH-SCR-SkinShadow",
+        "MAT-CH-SCR-VeilTeal",
+        "MAT-CH-SCR-VeilTealDark",
+        "MAT-CH-SCR-WaxSeal",
+        "MAT-CH-SCR-WitnessCyan",
+        "MAT-CH-SCR-WitnessCyanDim"
+      ],
+      "materialCount": 21,
+      "glb": {
+        "path": "public/models/chancery_scribe.glb",
+        "bytes": 603476,
+        "sha256": "69d3653aad2e416539fe97d9307da06cf2efe6943549376dba16e931604f8abd",
+        "check": {
+          "glbVersion": 2,
+          "generator": "Khronos glTF Blender I/O v5.3.43",
+          "nodes": 358,
+          "meshNodes": 358,
+          "meshes": 358,
+          "splitVertices": 11826,
+          "materials": [
+            "MAT-CH-SCR-BrassBright",
+            "MAT-CH-SCR-BrassMuted",
+            "MAT-CH-SCR-BrassPatina",
+            "MAT-CH-SCR-HairLank",
+            "MAT-CH-SCR-Ink",
+            "MAT-CH-SCR-InkGlass",
+            "MAT-CH-SCR-Leather",
+            "MAT-CH-SCR-LeatherDark",
+            "MAT-CH-SCR-MantleCharcoal",
+            "MAT-CH-SCR-PaperEdge",
+            "MAT-CH-SCR-Parchment",
+            "MAT-CH-SCR-RobeInk",
+            "MAT-CH-SCR-RobeInkDark",
+            "MAT-CH-SCR-SkinInkStained",
+            "MAT-CH-SCR-SkinPale",
+            "MAT-CH-SCR-SkinShadow",
+            "MAT-CH-SCR-VeilTeal",
+            "MAT-CH-SCR-VeilTealDark",
+            "MAT-CH-SCR-WaxSeal",
+            "MAT-CH-SCR-WitnessCyan",
+            "MAT-CH-SCR-WitnessCyanDim"
+          ],
+          "materialCount": 21,
+          "triangles": 16200,
+          "animations": 0,
+          "skins": 0,
+          "cameras": 0,
+          "lightsExtension": false,
+          "extensionsUsed": [],
+          "nonIdentityNodes": 358,
+          "worldBoundsYUp": {
+            "min": [
+              -0.326,
+              -0.0,
+              -0.2584
+            ],
+            "max": [
+              0.357,
+              1.8,
+              0.4459
+            ]
+          },
+          "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+        }
+      },
+      "preview": {
+        "path": "docs/visuals/character_chancery_scribe_preview.png",
+        "width": 1200,
+        "height": 1200,
+        "bytes": 1375291,
+        "sha256": "4a532ea1e56a25f10ef06c96cb4dafd34c63a3faf1ca1bebe8f50d415ee85d6b"
+      },
+      "audit": {
+        "available": true,
+        "mesh": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 358,
+            "tris": 16200,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 358,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "analysis": {
+            "self_intersections": "analyzed",
+            "normals": "checked",
+            "incomplete_objects": 0
+          },
+          "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+          "hint": "回执较大（303310 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+          "nonpassObjects": []
+        },
+        "scene": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 359,
+            "tris": 16396,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 359,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+          "count": 359,
+          "self_intersections_analyzed": true,
+          "worst": [
+            {
+              "name": "GEO-CH-SCR-SoleR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootToeR",
+              "tris": 60,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootToeCapR",
+              "tris": 12,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootStrapR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootStudR",
+              "tris": 32,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootShaftR",
+              "tris": 28,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BreechR",
+              "tris": 96,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-SoleL",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-SCR-BootL",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            }
+          ]
+        }
+      },
+      "auditVerdict": "pass"
+    }
+  },
+  "sceneAudit": {
+    "ok": true,
+    "state": "pass",
+    "verdict": "pass",
+    "clean": true,
+    "reason": "",
+    "totals": {
+      "objects": 359,
+      "tris": 16396,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_faces": 0,
+      "loose_verts": 0,
+      "self_intersections": 0,
+      "normals_inverted": 0,
+      "out_of_bounds": 0,
+      "empty_objects": 0,
+      "loose_edges": 0,
+      "normals_unknown": 0,
+      "normals_checked": 359,
+      "normals_multi_shell": 0,
+      "analysis_incomplete": 0
+    },
+    "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+    "count": 359,
+    "self_intersections_analyzed": true,
+    "worst": [
+      {
+        "name": "GEO-CH-SCR-SoleR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootToeR",
+        "tris": 60,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootToeCapR",
+        "tris": 12,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootStrapR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootStudR",
+        "tris": 32,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootShaftR",
+        "tris": 28,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BreechR",
+        "tris": 96,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-SoleL",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-SCR-BootL",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      }
+    ]
+  },
+  "auditSummary": {
+    "characterMeshPass": true,
+    "sceneVerdict": "pass",
+    "sceneIncludesStudio": true,
+    "auditApi": "workflow.audit (K.api) -> mesh{objects, self_intersect:true} + scene{summary_only:true, self_intersect:true}",
+    "auditScopeNote": "mesh audit is per closed shell; rigid parts are separate closed objects that overlap at joints by design (same convention as scripts/blender/civic_characters.py, magister_generis.py and nocturne_tapster.py). boundary/nonmanifold/degenerate/self-intersection/normals checks are per mesh object, not inter-object interference."
+  },
+  "blend": {
+    "path": "scripts/blender/chancery_scribe.blend",
+    "bytes": 326630,
+    "sha256": "66e37c24c5b7b5fa4c592e7ec763dbb72e2e834a5b38c9e34c149abbccd3a975"
+  },
+  "summary": {
+    "objects": 358,
+    "vertices": 8698,
+    "triangles": 16200,
+    "glbBytes": 603476,
+    "glbSha256": "69d3653aad2e416539fe97d9307da06cf2efe6943549376dba16e931604f8abd",
+    "previewBytes": 1375291,
+    "previewSha256": "4a532ea1e56a25f10ef06c96cb4dafd34c63a3faf1ca1bebe8f50d415ee85d6b",
+    "heightM": 1.8,
+    "materialCount": 21,
+    "meshAuditVerdict": "pass",
+    "sceneAuditVerdict": "pass",
+    "sourceArt": [
+      "docs/gamedev-team/wave-1/05-storyteller-lore.md"
+    ],
+    "glb": "public/models/chancery_scribe.glb",
+    "rebuildCommand": "blender_run(action='submit', kind='headless', script_file='scripts/blender/chancery_scribe.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-scribe')"
+  },
+  "honestLimits": [
+    "Original stylised low/mid-poly interpretation built from the written Storyteller brief (there is no 2D portrait plate for the scribe): the face, ink smudges and prop arrangement are the artist's reading of 'slender, stooped, ink-black robes, deep hood, bowed head, secretive, ink-stained fingers, ledger with a cyan witness hash + stylus, brass chain/seal and belt key ring or lacuna plaque'.",
+    "Static display model: no skeleton, rig or animation. Posed rigid parts only.",
+    "No UVs or textures: all materials are Principled BSDF colour/metallic/roughness with sparing emission (cyan witness hash, stylus tip, seal bead, plaque hash); no texture maps.",
+    "Rigid shells overlap at joints (shoulder/elbow/wrist/cuff overlaps, neck under the jaw, fingers around the stylus shaft, straps behind the belt, chain links) by design; audit_mesh checks each mesh object's topology, not inter-object interference.",
+    "Preview renders include a studio floor/backdrop/lights that are NOT part of the exported GLB; a fog-glow compositor pass adds a little bloom to the emissive cyan.",
+    "The witness hash is decorative geometry (cyan emissive bars, ring and ticks), not readable text; the ledger 'writing' is represented by ink bars.",
+    "No weapon, no gore, no body horror, no nudity, no children: the model is the scribe alone with ledger, stylus and belt kit."
+  ],
+  "rebuild": {
+    "tool": "blender_run(action='submit', kind='headless', script_file='scripts/blender/chancery_scribe.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-scribe')",
+    "deterministic": "fixed constants only - no random seeds, network or wall-clock values affect geometry, materials or the exported GLB. Three consecutive delivery runs (jobs 4bc51ab4, 1e0c5296, 5b1126a4) produced the identical GLB sha256 69d3653a...; preview pixels were identical across runs (the PNG tEXt timestamp chunk is stripped in-script so the preview bytes are stable too) and the .blend differs by only a few bytes of transcript/session metadata.",
+    "draftEnv": "SCRIBE_DRAFT=1 renders an 800 px / 24-sample preview while iterating; the delivery run omits it (1200 px, 64 samples)",
+    "cameraEnv": "SCRIBE_CAM='x,y,z' overrides the hero camera direction for review renders only; the delivery run uses the default 0.42,-1.0,0.255"
+  }
+}

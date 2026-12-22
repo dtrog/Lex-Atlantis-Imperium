@@ -5,6 +5,7 @@ import {
   deriveAgentSpecialization,
   LiveSwarmDeliberationPayload,
 } from '../game/swarmEngine';
+import { buildAiContextCard } from '../game/aiContext';
 import {
   AgentSwarm,
   BftConsensusTopicKind,
@@ -194,10 +195,16 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
             };
           }),
           campaignSummary: `Cycle ${campaign.cycle}, Dominance ${campaign.dominance}%, Treasury ${campaign.dinarii} DA, Ethics ${campaign.ethicalScore}.`,
+          // The shared world card grounds all agents in the player's actual
+          // city, role, duty and Trial state (the server clamps it again).
+          campaignContext: buildAiContextCard(campaign),
         }),
       });
 
-      const data = (await res.json()) as LiveSwarmDeliberationPayload & { error?: string };
+      const data = (await res.json()) as LiveSwarmDeliberationPayload & {
+        error?: string;
+        provider?: string;
+      };
       if (!res.ok || data.error) {
         // Clean deterministic offline fallback when server secrets aren't configured!
         onStepSwarms();
@@ -207,7 +214,9 @@ export const SwarmCommandPanel: React.FC<SwarmCommandPanelProps> = ({
       } else {
         onApplyLiveSwarmDeliberation(data);
         setSwarmNotice(
-          `Live Multi-LLM Swarm deliberation completed for ${swarm.codenameBadge} (${data.messages?.length ?? 0} parallel agent turns)!`
+          data.provider === 'deterministic-fallback'
+            ? `Deterministic offline Swarm protocol completed for ${swarm.codenameBadge} (${data.messages?.length ?? 0} agent turns) — configure a live model key in Settings → Secrets for live Multi-LLM ensemble turns.`
+            : `Live Multi-LLM Swarm deliberation completed for ${swarm.codenameBadge} (${data.messages?.length ?? 0} parallel agent turns)!`
         );
       }
     } catch {

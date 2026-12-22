@@ -1,0 +1,999 @@
+{
+  "assetFamily": "civic_characters",
+  "asset": "nocturne_tapster",
+  "title": "The Nocturne's Tapster",
+  "generator": "scripts/blender/nocturne_tapster.py",
+  "generatorSha256": "28543e9c6675a6565444f50d3566f3616136024dd3e0721ff6be1f2aea7f6155",
+  "blender": "5.3.1",
+  "units": "metres",
+  "coordinateSystem": {
+    "authoring": "Blender Z-up; character faces -Y; +X is the character's left; origin at feet centre on the ground plane z=0",
+    "runtime": "glTF/Three.js Y-up: Blender (x, y, z) -> glTF (x, z, -y); the character faces glTF/Three +Z",
+    "scale": "1 unit = 1 m",
+    "grounding": "lowest vertex (boot soles) at z=0.0 (measured bounds.minZ)"
+  },
+  "staticDisplayModels": true,
+  "rig": {
+    "skeleton": false,
+    "armature": false,
+    "animations": 0,
+    "skins": 0,
+    "note": "Static display model: no skeleton, rig, armature, skinning or animation is authored or exported."
+  },
+  "sourceArt": [
+    {
+      "path": "src/assets/images/lore_tavern_vice_domus.jpg",
+      "bytes": 1009782,
+      "sha256": "43d7886253ff2987dc6f597e03ddf4f3f7aefbfc0c3dd878c053322d213aaa17"
+    }
+  ],
+  "character": {
+    "asset": "nocturne_tapster",
+    "title": "The Nocturne's Tapster",
+    "sourceArt": [
+      "src/assets/images/lore_tavern_vice_domus.jpg"
+    ],
+    "sourceArtSha256": {
+      "src/assets/images/lore_tavern_vice_domus.jpg": "43d7886253ff2987dc6f597e03ddf4f3f7aefbfc0c3dd878c053322d213aaa17"
+    },
+    "collection": "COL_CH_TAPSTER",
+    "objects": 291,
+    "vertices": 8290,
+    "triangles": 15628,
+    "bounds": {
+      "min": [
+        -0.4344,
+        -0.5908,
+        0.0
+      ],
+      "max": [
+        0.5172,
+        0.2967,
+        1.8
+      ],
+      "size": [
+        0.9516,
+        0.8875,
+        1.8
+      ],
+      "minZ": 0.0
+    },
+    "heightM": 1.8,
+    "propTops": {
+      "hoodCrownTopZ": 1.8,
+      "hoodPeakTopZ": 1.792,
+      "trayTopZ": 1.5032,
+      "somaVialTopZ": 1.4778,
+      "caskTapTopZ": 1.0102,
+      "neckerchiefTopZ": 1.4971,
+      "overallTopZ": 1.8,
+      "topObjects": [
+        {
+          "name": "GEO-CH-TAP-HoodCrown",
+          "maxZ": 1.8
+        },
+        {
+          "name": "GEO-CH-TAP-HoodPeak",
+          "maxZ": 1.792
+        },
+        {
+          "name": "GEO-CH-TAP-HoodBack",
+          "maxZ": 1.7484
+        },
+        {
+          "name": "GEO-CH-TAP-HoodPeakTrim",
+          "maxZ": 1.7332
+        },
+        {
+          "name": "GEO-CH-TAP-HoodRim",
+          "maxZ": 1.72
+        },
+        {
+          "name": "GEO-CH-TAP-Cranium",
+          "maxZ": 1.7196
+        },
+        {
+          "name": "GEO-CH-TAP-HoodRimPipe",
+          "maxZ": 1.7077
+        },
+        {
+          "name": "GEO-CH-TAP-MaskCirclet",
+          "maxZ": 1.7014
+        }
+      ]
+    },
+    "heightNote": "Overall height measured from bounds: 1.800 m (ground z=0.0 to the top of the hood crown, top object HoodCrown; the hood's drooping peak reaches z=1.792 m). The tray and its vial/bottle reach z=1.5032 m (vial crown 1.4778 m), the hip cask tops out at z=1.0102 m - all below the hood, so the hood crown is the overall top.",
+    "materials": [
+      "MAT-CH-TAP-BottleGlass",
+      "MAT-CH-TAP-BrassAged",
+      "MAT-CH-TAP-BrassBright",
+      "MAT-CH-TAP-BrassPatina",
+      "MAT-CH-TAP-Charcoal",
+      "MAT-CH-TAP-CharcoalDark",
+      "MAT-CH-TAP-CyanGlass",
+      "MAT-CH-TAP-CyanSoma",
+      "MAT-CH-TAP-Hair",
+      "MAT-CH-TAP-Leather",
+      "MAT-CH-TAP-Linen",
+      "MAT-CH-TAP-Oak",
+      "MAT-CH-TAP-Oxblood",
+      "MAT-CH-TAP-OxbloodDark",
+      "MAT-CH-TAP-Skin",
+      "MAT-CH-TAP-SkinShadow"
+    ],
+    "materialCount": 16,
+    "glb": {
+      "path": "public/models/nocturne_tapster.glb",
+      "bytes": 510780,
+      "sha256": "959102a970605b8b048a5e72cae9ceda0febc7abd667f628578257b0d265c55e",
+      "check": {
+        "glbVersion": 2,
+        "generator": "Khronos glTF Blender I/O v5.3.43",
+        "nodes": 291,
+        "meshNodes": 291,
+        "meshes": 291,
+        "splitVertices": 10314,
+        "materials": [
+          "MAT-CH-TAP-BottleGlass",
+          "MAT-CH-TAP-BrassAged",
+          "MAT-CH-TAP-BrassBright",
+          "MAT-CH-TAP-BrassPatina",
+          "MAT-CH-TAP-Charcoal",
+          "MAT-CH-TAP-CharcoalDark",
+          "MAT-CH-TAP-CyanGlass",
+          "MAT-CH-TAP-CyanSoma",
+          "MAT-CH-TAP-Hair",
+          "MAT-CH-TAP-Leather",
+          "MAT-CH-TAP-Linen",
+          "MAT-CH-TAP-Oak",
+          "MAT-CH-TAP-Oxblood",
+          "MAT-CH-TAP-OxbloodDark",
+          "MAT-CH-TAP-Skin",
+          "MAT-CH-TAP-SkinShadow"
+        ],
+        "materialCount": 16,
+        "triangles": 15628,
+        "animations": 0,
+        "skins": 0,
+        "cameras": 0,
+        "lightsExtension": false,
+        "extensionsUsed": [
+          "KHR_materials_emissive_strength"
+        ],
+        "nonIdentityNodes": 291,
+        "worldBoundsYUp": {
+          "min": [
+            -0.4344,
+            -0.0,
+            -0.2967
+          ],
+          "max": [
+            0.5172,
+            1.8,
+            0.5908
+          ]
+        },
+        "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+      }
+    },
+    "preview": {
+      "path": "docs/visuals/character_nocturne_tapster_preview.png",
+      "width": 1200,
+      "height": 1200,
+      "bytes": 1458960,
+      "sha256": "96a09e8f081632b9dc4591a89ee247a348a49b97b33360cbf1c5f38333f1a625"
+    },
+    "audit": {
+      "available": true,
+      "mesh": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 291,
+          "tris": 15628,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 291,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "analysis": {
+          "self_intersections": "analyzed",
+          "normals": "checked",
+          "incomplete_objects": 0
+        },
+        "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+        "hint": "回执较大（247155 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+        "nonpassObjects": []
+      },
+      "scene": {
+        "ok": true,
+        "state": "pass",
+        "verdict": "pass",
+        "clean": true,
+        "reason": "",
+        "totals": {
+          "objects": 292,
+          "tris": 15824,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "degenerate_faces": 0,
+          "loose_verts": 0,
+          "self_intersections": 0,
+          "normals_inverted": 0,
+          "out_of_bounds": 0,
+          "empty_objects": 0,
+          "loose_edges": 0,
+          "normals_unknown": 0,
+          "normals_checked": 292,
+          "normals_multi_shell": 0,
+          "analysis_incomplete": 0
+        },
+        "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+        "count": 292,
+        "self_intersections_analyzed": true,
+        "worst": [
+          {
+            "name": "GEO-CH-TAP-SoleR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootToeR",
+            "tris": 60,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootToeCapR",
+            "tris": 12,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootStrapR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootBuckleR",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootShaftR",
+            "tris": 28,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BootCuffR",
+            "tris": 72,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-BreechR",
+            "tris": 140,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          },
+          {
+            "name": "GEO-CH-TAP-SoleL",
+            "tris": 44,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "closed": true,
+            "loose_verts": 0,
+            "loose_edges": 0,
+            "self_intersections": 0,
+            "normals_outward": true,
+            "normals_state": "pass",
+            "state": "pass",
+            "score": 0
+          }
+        ]
+      }
+    },
+    "auditVerdict": "pass"
+  },
+  "characters": {
+    "tapster": {
+      "asset": "nocturne_tapster",
+      "title": "The Nocturne's Tapster",
+      "sourceArt": [
+        "src/assets/images/lore_tavern_vice_domus.jpg"
+      ],
+      "sourceArtSha256": {
+        "src/assets/images/lore_tavern_vice_domus.jpg": "43d7886253ff2987dc6f597e03ddf4f3f7aefbfc0c3dd878c053322d213aaa17"
+      },
+      "collection": "COL_CH_TAPSTER",
+      "objects": 291,
+      "vertices": 8290,
+      "triangles": 15628,
+      "bounds": {
+        "min": [
+          -0.4344,
+          -0.5908,
+          0.0
+        ],
+        "max": [
+          0.5172,
+          0.2967,
+          1.8
+        ],
+        "size": [
+          0.9516,
+          0.8875,
+          1.8
+        ],
+        "minZ": 0.0
+      },
+      "heightM": 1.8,
+      "propTops": {
+        "hoodCrownTopZ": 1.8,
+        "hoodPeakTopZ": 1.792,
+        "trayTopZ": 1.5032,
+        "somaVialTopZ": 1.4778,
+        "caskTapTopZ": 1.0102,
+        "neckerchiefTopZ": 1.4971,
+        "overallTopZ": 1.8,
+        "topObjects": [
+          {
+            "name": "GEO-CH-TAP-HoodCrown",
+            "maxZ": 1.8
+          },
+          {
+            "name": "GEO-CH-TAP-HoodPeak",
+            "maxZ": 1.792
+          },
+          {
+            "name": "GEO-CH-TAP-HoodBack",
+            "maxZ": 1.7484
+          },
+          {
+            "name": "GEO-CH-TAP-HoodPeakTrim",
+            "maxZ": 1.7332
+          },
+          {
+            "name": "GEO-CH-TAP-HoodRim",
+            "maxZ": 1.72
+          },
+          {
+            "name": "GEO-CH-TAP-Cranium",
+            "maxZ": 1.7196
+          },
+          {
+            "name": "GEO-CH-TAP-HoodRimPipe",
+            "maxZ": 1.7077
+          },
+          {
+            "name": "GEO-CH-TAP-MaskCirclet",
+            "maxZ": 1.7014
+          }
+        ]
+      },
+      "heightNote": "Overall height measured from bounds: 1.800 m (ground z=0.0 to the top of the hood crown, top object HoodCrown; the hood's drooping peak reaches z=1.792 m). The tray and its vial/bottle reach z=1.5032 m (vial crown 1.4778 m), the hip cask tops out at z=1.0102 m - all below the hood, so the hood crown is the overall top.",
+      "materials": [
+        "MAT-CH-TAP-BottleGlass",
+        "MAT-CH-TAP-BrassAged",
+        "MAT-CH-TAP-BrassBright",
+        "MAT-CH-TAP-BrassPatina",
+        "MAT-CH-TAP-Charcoal",
+        "MAT-CH-TAP-CharcoalDark",
+        "MAT-CH-TAP-CyanGlass",
+        "MAT-CH-TAP-CyanSoma",
+        "MAT-CH-TAP-Hair",
+        "MAT-CH-TAP-Leather",
+        "MAT-CH-TAP-Linen",
+        "MAT-CH-TAP-Oak",
+        "MAT-CH-TAP-Oxblood",
+        "MAT-CH-TAP-OxbloodDark",
+        "MAT-CH-TAP-Skin",
+        "MAT-CH-TAP-SkinShadow"
+      ],
+      "materialCount": 16,
+      "glb": {
+        "path": "public/models/nocturne_tapster.glb",
+        "bytes": 510780,
+        "sha256": "959102a970605b8b048a5e72cae9ceda0febc7abd667f628578257b0d265c55e",
+        "check": {
+          "glbVersion": 2,
+          "generator": "Khronos glTF Blender I/O v5.3.43",
+          "nodes": 291,
+          "meshNodes": 291,
+          "meshes": 291,
+          "splitVertices": 10314,
+          "materials": [
+            "MAT-CH-TAP-BottleGlass",
+            "MAT-CH-TAP-BrassAged",
+            "MAT-CH-TAP-BrassBright",
+            "MAT-CH-TAP-BrassPatina",
+            "MAT-CH-TAP-Charcoal",
+            "MAT-CH-TAP-CharcoalDark",
+            "MAT-CH-TAP-CyanGlass",
+            "MAT-CH-TAP-CyanSoma",
+            "MAT-CH-TAP-Hair",
+            "MAT-CH-TAP-Leather",
+            "MAT-CH-TAP-Linen",
+            "MAT-CH-TAP-Oak",
+            "MAT-CH-TAP-Oxblood",
+            "MAT-CH-TAP-OxbloodDark",
+            "MAT-CH-TAP-Skin",
+            "MAT-CH-TAP-SkinShadow"
+          ],
+          "materialCount": 16,
+          "triangles": 15628,
+          "animations": 0,
+          "skins": 0,
+          "cameras": 0,
+          "lightsExtension": false,
+          "extensionsUsed": [
+            "KHR_materials_emissive_strength"
+          ],
+          "nonIdentityNodes": 291,
+          "worldBoundsYUp": {
+            "min": [
+              -0.4344,
+              -0.0,
+              -0.2967
+            ],
+            "max": [
+              0.5172,
+              1.8,
+              0.5908
+            ]
+          },
+          "worldBoundsNote": "exact world-space bounds read back from the GLB POSITION buffers + node TRS; Y-up (Blender x, z, -y)"
+        }
+      },
+      "preview": {
+        "path": "docs/visuals/character_nocturne_tapster_preview.png",
+        "width": 1200,
+        "height": 1200,
+        "bytes": 1458960,
+        "sha256": "96a09e8f081632b9dc4591a89ee247a348a49b97b33360cbf1c5f38333f1a625"
+      },
+      "audit": {
+        "available": true,
+        "mesh": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 291,
+            "tris": 15628,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 291,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "analysis": {
+            "self_intersections": "analyzed",
+            "normals": "checked",
+            "incomplete_objects": 0
+          },
+          "note": "判据：boundary/nonmanifold/degenerate/loose_verts/loose_edges/self_intersections/normals_inverted/out_of_bounds/empty 任一非 0 → clean=false 且 state=fail；normals_outward 逐**连通壳**判（聚合有符号体积会被大正向壳+小反向壳抵消成正数），只对闭合网格有意义（closed=true 时才给），判不出来时给 normals_state=unknown；多壳但各壳朝向可确证时给 normals_state=pass_multi_shell（不算 degraded：碎块簇/布景多壳件是合法的）；自交检查被跳过（self_intersect=false）或抛异常 ⇒ state=degraded，clean=false —— 不假通过",
+          "hint": "回执较大（247155 字符）：要精简用 summary_only=true（只回判据字段），或 audit_scene(top_k=N) 只看最脏的几个",
+          "nonpassObjects": []
+        },
+        "scene": {
+          "ok": true,
+          "state": "pass",
+          "verdict": "pass",
+          "clean": true,
+          "reason": "",
+          "totals": {
+            "objects": 292,
+            "tris": 15824,
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "degenerate_faces": 0,
+            "loose_verts": 0,
+            "self_intersections": 0,
+            "normals_inverted": 0,
+            "out_of_bounds": 0,
+            "empty_objects": 0,
+            "loose_edges": 0,
+            "normals_unknown": 0,
+            "normals_checked": 292,
+            "normals_multi_shell": 0,
+            "analysis_incomplete": 0
+          },
+          "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+          "count": 292,
+          "self_intersections_analyzed": true,
+          "worst": [
+            {
+              "name": "GEO-CH-TAP-SoleR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootToeR",
+              "tris": 60,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootToeCapR",
+              "tris": 12,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootStrapR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootBuckleR",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootShaftR",
+              "tris": 28,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BootCuffR",
+              "tris": 72,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-BreechR",
+              "tris": 140,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            },
+            {
+              "name": "GEO-CH-TAP-SoleL",
+              "tris": 44,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "degenerate_faces": 0,
+              "closed": true,
+              "loose_verts": 0,
+              "loose_edges": 0,
+              "self_intersections": 0,
+              "normals_outward": true,
+              "normals_state": "pass",
+              "state": "pass",
+              "score": 0
+            }
+          ]
+        }
+      },
+      "auditVerdict": "pass"
+    }
+  },
+  "sceneAudit": {
+    "ok": true,
+    "state": "pass",
+    "verdict": "pass",
+    "clean": true,
+    "reason": "",
+    "totals": {
+      "objects": 292,
+      "tris": 15824,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_faces": 0,
+      "loose_verts": 0,
+      "self_intersections": 0,
+      "normals_inverted": 0,
+      "out_of_bounds": 0,
+      "empty_objects": 0,
+      "loose_edges": 0,
+      "normals_unknown": 0,
+      "normals_checked": 292,
+      "normals_multi_shell": 0,
+      "analysis_incomplete": 0
+    },
+    "note": "worst 按 score=boundary+3*nonmanifold+2*degenerate+2*selfint+loose 排序；深挖用 audit_mesh(objects=[...])；本 op 默认**不跑自交检查** ⇒ verdict=degraded（clean=false）——要能当门用的完整结论请传 self_intersect=true；回执太大时加 summary_only=true / top_k=N",
+    "count": 292,
+    "self_intersections_analyzed": true,
+    "worst": [
+      {
+        "name": "GEO-CH-TAP-SoleR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootToeR",
+        "tris": 60,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootToeCapR",
+        "tris": 12,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootStrapR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootBuckleR",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootShaftR",
+        "tris": 28,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BootCuffR",
+        "tris": 72,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-BreechR",
+        "tris": 140,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      },
+      {
+        "name": "GEO-CH-TAP-SoleL",
+        "tris": 44,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "degenerate_faces": 0,
+        "closed": true,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "self_intersections": 0,
+        "normals_outward": true,
+        "normals_state": "pass",
+        "state": "pass",
+        "score": 0
+      }
+    ]
+  },
+  "auditSummary": {
+    "characterMeshPass": true,
+    "sceneVerdict": "pass",
+    "sceneIncludesStudio": true,
+    "auditApi": "workflow.audit (K.api) -> mesh{objects, self_intersect:true} + scene{summary_only:true, self_intersect:true}",
+    "auditScopeNote": "mesh audit is per closed shell; rigid parts are separate closed objects that overlap at joints by design (same convention as scripts/blender/civic_characters.py and magister_generis.py). boundary/nonmanifold/degenerate/self-intersection/normals checks are per mesh object, not inter-object interference."
+  },
+  "blend": {
+    "path": "scripts/blender/nocturne_tapster.blend",
+    "bytes": 298883,
+    "sha256": "dcf940076185cd32b2db66624c67fa904d779b3b1086983c5a817a04306a8f8a"
+  },
+  "summary": {
+    "objects": 291,
+    "vertices": 8290,
+    "triangles": 15628,
+    "glbBytes": 510780,
+    "glbSha256": "959102a970605b8b048a5e72cae9ceda0febc7abd667f628578257b0d265c55e",
+    "previewBytes": 1458960,
+    "previewSha256": "96a09e8f081632b9dc4591a89ee247a348a49b97b33360cbf1c5f38333f1a625",
+    "heightM": 1.8,
+    "materialCount": 16,
+    "meshAuditVerdict": "pass",
+    "sceneAuditVerdict": "pass",
+    "sourceArt": [
+      "src/assets/images/lore_tavern_vice_domus.jpg"
+    ],
+    "glb": "public/models/nocturne_tapster.glb",
+    "rebuildCommand": "blender_run(action='submit', kind='headless', script_file='scripts/blender/nocturne_tapster.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-tapster')"
+  },
+  "honestLimits": [
+    "Stylised, low/mid-poly original character interpretation: the source plate shows the Nocturne tavern interior and its hooded oxblood-robed staff rather than a single portrait, so the Tapster is built from the brief plus the plate's palette and architecture (hooded staff, oxblood, brass, cyan Soma glass, copper still).",
+    "Static display model: no skeleton, rig or animation. Posed rigid parts only.",
+    "No UVs or textures: all materials are Principled BSDF colour/metallic/roughness with sparing emission (emissive values and factors only, no texture maps).",
+    "Rigid shells overlap at joints (shoulder/hip/neck/cuff overlaps, palm under the tray, fingers around the tap lever, straps behind the belt) by design; audit_mesh checks each mesh object's topology, not inter-object interference.",
+    "Preview renders include a studio floor/backdrop/lights that are NOT part of the exported GLB.",
+    "Soma is a fictional in-game compound: the glowing cyan vial, the tap drip and the jigger measure are stylised emissive props only - no real substance, recipe, dosage or instructions are depicted or implied.",
+    "No body horror, no children, no nudity: the model is the Tapster alone with tray, bottle, cask, keys, corkscrew and coin pouch."
+  ],
+  "rebuild": {
+    "tool": "blender_run(action='submit', kind='headless', script_file='scripts/blender/nocturne_tapster.py', preload='workflow.audit', workdir='<repo>', outdir='artifacts/blender-tapster')",
+    "deterministic": "fixed constants only - no random seeds, network or wall-clock values affect geometry, materials or exported files",
+    "draftEnv": "TAPSTER_DRAFT=1 renders an 800 px / 24-sample preview while iterating; the delivery run omits it (1200 px, 64 samples)"
+  }
+}

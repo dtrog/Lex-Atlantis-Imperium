@@ -471,6 +471,7 @@ export function createInitialCampaign(profile: CharacterProfile): CampaignState 
       regulatorsAssassinated: 0,
       combosDetonated: 0,
       schemesExecuted: 0,
+      rivalSchemesExecuted: 0,
       itemsCrafted: 0,
       lawsDrafted: 0,
       scandalsUncovered: 0,
@@ -2818,7 +2819,7 @@ export function establishTradeRoute(
  * hostility, active war, or a closed chokepoint — sorted highest gross yield
  * first so limited DA always opens the richest lanes.
  */
-function listOpenableTradePairs(
+export function listOpenableTradePairs(
   campaign: CampaignState
 ): Array<{ fromNationId: string; toNationId: string; grossYield: number }> {
   if (!canUseStageGatedFeature(campaign).allowed) return [];

@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/**
+ * gamedev-wave — offline gate for the Atlantis gamedevelopment team reports.
+ *
+ *   npm run wave:check -- --wave 1 [--json] [--require-synthesis] [--root <dir>]
+ *
+ * Dependency-free. Validates the expected seat files, the required report
+ * headings, a non-empty Wave-2 task, leftover placeholders, local links and a
+ * synthesis file when required. Exits 1 with a readable issue list, or 0 when
+ * the wave is complete. `--root` exists so the gate can be smoke-tested against
+ * a temporary fixture without touching the real wave directory.
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+const WAVE1_SEATS = [
+  '01-redteam-and-testing.md',
+  '02-gameplay-and-onboarding.md',
+  '03-player-psychology-personas.md',
+  '04-eugenicist-doctrine.md',
+  '05-storyteller-lore.md',
+  '06-art-director.md',
+  '07-art-refiner.md',
+  '08-programmer.md',
+  '09-audio-engineer.md',
+  '10-deepseek-harness.md',
+];
+
+const REQUIRED_HEADINGS = [
+  { key: 'verdict', pattern: /^##\s+Verdict\b/im },
+  { key: 'wave2', pattern: /^##\s+Wave-2 task\b/im },
+  { key: 'confidence', pattern: /^##\s+Confidence\b/im },
+];
+
+const args = process.argv.slice(2);
+const readArg = (name, fallback = null) => {
+  const eq = args.find((arg) => arg.startsWith(`${name}=`));
+  if (eq) return eq.slice(name.length + 1);
+  const at = args.indexOf(name);
+  return at >= 0 && args[at + 1] && !args[at + 1].startsWith('--') ? args[at + 1] : fallback;
+};
+
+const wave = Number(readArg('--wave', '1'));
+const root = path.resolve(readArg('--root', process.cwd()));
+const json = args.includes('--json');
+const requireSynthesis = args.includes('--require-synthesis');
+const waveDir = path.join(root, 'docs', 'gamedev-team', `wave-${wave}`);
+
+const issues = [];
+const warnings = [];
+const missing = [];
+const reports = [];
+let synthesis = null;
+
+if (!Number.isInteger(wave) || wave < 1) {
+  issues.push('--wave must be a positive integer');
+  process.exitCode = 1;
+}
+
+if (!issues.length && !existsSync(waveDir)) {
+  issues.push(`wave directory not found: ${path.relative(root, waveDir)}`);
+} else if (!issues.length) {
+  const present = readdirSync(waveDir).filter((f) => f.endsWith('.md'));
+  const expected =
+    wave === 1
+      ? WAVE1_SEATS
+      : present.filter((f) => f !== '00-synthesis.md').sort();
+  if (wave !== 1 && expected.length === 0) {
+    issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);
+  }
+
+  for (const file of expected) {
+    const full = path.join(waveDir, file);
+    if (!existsSync(full)) {
+      missing.push(file);
+      issues.push(`${file}: missing seat report`);
+      continue;
+    }
+    const text = readFileSync(full, 'utf8');
+    const lines = text.split('\n').length;
+    const headings = {};
+    for (const { key, pattern } of REQUIRED_HEADINGS) {
+      headings[key] = pattern.test(text);
+      if (!headings[key]) {
+        issues.push(`${file}: missing required heading "${key === 'wave2' ? 'Wave-2 task' : key}"`);
+      }
+    }
+
+    const wave2Match = text.match(/^##\s+Wave-2 task\b[^\n]*\n([\s\S]*?)(?=\n##\s+|(?![\s\S]))/im);
+    const wave2Text = (wave2Match?.[1] ?? '').trim();
+    if (wave2Text.length < 80) {
+      issues.push(`${file}: Wave-2 task section is empty or too short (${wave2Text.length} chars)`);
+    }
+
+    if (/\bTODO\b|\bTBD\b|\bFIXME\b|\{\{[^}]+\}\}|\[PLACEHOLDER\]/i.test(text)) {
+      issues.push(`${file}: leftover placeholder token`);
+    }
+
+    for (const match of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+      const raw = match[1].trim().replace(/^<|>$/g, '');
+      if (!raw || /^(https?:|mailto:|tel:|#|data:)/i.test(raw)) continue;
+      const target = raw.split('#')[0];
+      if (!target) continue;
+      const candidates = [
+        path.resolve(path.dirname(full), target),
+        path.resolve(root, target),
+      ];
+      if (!candidates.some((candidate) => existsSync(candidate))) {
+        issues.push(`${file}: broken local link -> ${raw}`);
+      }
+    }
+
+    if (lines > 300) {
+      warnings.push(`${file}: ${lines} lines (>300); consider trimming for synthesis`);
+    }
+    reports.push({ file, lines, headings });
+  }
+
+  const titles = new Map();
+  for (const file of expected) {
+    const full = path.join(waveDir, file);
+    if (!existsSync(full)) continue;
+    const text = readFileSync(full, 'utf8');
+    const match = text.match(/^##\s+Wave-2 task\b[^\n]*\n([\s\S]*?)(?=\n##\s+|(?![\s\S]))/im);
+    if (!match) continue;
+    const titleLine = match[1]
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => /^###\s+|^\*\*[^*].+\*\*/.test(line));
+    if (!titleLine) continue;
+    const title = titleLine.replace(/^###\s+|^\*\*|\*\*$/g, '').replace(/\s+/g, ' ').trim();
+    if (titles.has(title)) {
+      issues.push(`${file}: duplicate Wave-2 task title "${title}" (also in ${titles.get(title)})`);
+    } else {
+      titles.set(title, file);
+    }
+  }
+
+  const synthesisPath = path.join(waveDir, '00-synthesis.md');
+  if (existsSync(synthesisPath) && statSync(synthesisPath).size > 200) {
+    synthesis = {
+      file: '00-synthesis.md',
+      lines: readFileSync(synthesisPath, 'utf8').split('\n').length,
+    };
+  } else if (requireSynthesis) {
+    missing.push('00-synthesis.md');
+    issues.push('00-synthesis.md: missing or too short (required by --require-synthesis)');
+  } else {
+    warnings.push('00-synthesis.md is not present yet');
+  }
+}
+
+const ok = issues.length === 0;
+if (json) {
+  console.log(JSON.stringify({ wave, ok, reports, missing, issues, warnings, synthesis }, null, 2));
+} else {
+  console.log(`gamedev-wave check · wave ${wave} · ${ok ? 'PASS' : 'FAIL'}`);
+  console.log(`  reports: ${reports.length} checked · missing: ${missing.length} · issues: ${issues.length}`);
+  for (const report of reports) {
+    console.log(`  ok  ${report.file} (${report.lines} lines)`);
+  }
+  for (const issue of issues) console.log(`  !!  ${issue}`);
+  for (const warning of warnings) console.log(`  ~   ${warning}`);
+}
+process.exit(ok ? 0 : 1);

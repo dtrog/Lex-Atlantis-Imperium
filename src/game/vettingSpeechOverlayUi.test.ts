@@ -89,11 +89,12 @@ test('exports the frozen props contract and imports only React, CampaignState, t
   assert.match(src, /onFocusAgent\?: \(\) => void;/);
   assert.match(src, /export const VettingSpeechOverlay: React\.FC<VettingSpeechOverlayProps>/);
 
-  // Import allowlist: React, the read helper, CampaignState and the 2D portrait map.
+  // Import allowlist: React, the read helper, CampaignState, the 2D portrait
+  // map, and the additive TTS voice layer (text always stays on screen).
   const imports = [...src.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
   assert.deepEqual(
     [...new Set(imports)].sort(),
-    ['../game/data', '../game/polityEngine', '../game/types', 'react'],
+    ['../game/data', '../game/polityEngine', '../game/types', '../game/voiceEngine', 'react'],
     'imports stay inside the frozen allowlist (no App, world view, or mutation helpers)'
   );
 
@@ -503,4 +504,32 @@ test('the overlay is positioned for the 3D viewport, keeps the world visible and
   // The portrait asset is the shared 2D one from the game's asset map.
   assert.ok(src.includes('ASSET_PATHS.examinatorPortrait'));
   assert.ok(src.includes('import { ASSET_PATHS } from \'../game/data\''));
+});
+
+test('the two in-world speech bubbles are non-modal world overlays and leave WASD live', async () => {
+  const src = await read('components/VettingSpeechOverlay.tsx');
+  assert.equal(
+    (src.match(/data-world-overlay="true"/g) ?? []).length,
+    2,
+    'exactly the speech bubble and duel bubble carry the world-overlay opt-out',
+  );
+  for (const id of ['vetting-speech-bubble', 'vetting-duel-bubble']) {
+    const marker = src.indexOf(`data-testid="${id}"`);
+    assert.ok(marker >= 0, `${id} exists`);
+    const around = src.slice(Math.max(0, marker - 400), marker + 400);
+    assert.ok(around.includes('data-world-overlay="true"'), `${id} is flagged as a world overlay`);
+  }
+
+  // The 3D world must gate real dialogs only; the old any-dialog guard froze
+  // WASD at spawn because the stage-1 speech bubble is always open there.
+  const world = await read('components/ImperiumWorld3DView.tsx');
+  assert.ok(
+    world.includes('[role="dialog"]:not([data-world-overlay="true"])'),
+    'WASD guard ignores only the world-overlay bubbles',
+  );
+  assert.equal(
+    world.includes("document.querySelector('[role=\"dialog\"]')"),
+    false,
+    'no unconditional dialog guard remains in the keyboard handler',
+  );
 });

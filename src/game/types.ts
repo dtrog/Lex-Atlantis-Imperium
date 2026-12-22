@@ -3227,6 +3227,8 @@ export interface CampaignState {
     regulatorsAssassinated: number;
     combosDetonated: number;
     schemesExecuted: number;
+    /** Rival-legation strikes counted inside `schemesExecuted` (Wave 8 balance fix). */
+    rivalSchemesExecuted: number;
     itemsCrafted: number;
     lawsDrafted: number;
     scandalsUncovered: number;

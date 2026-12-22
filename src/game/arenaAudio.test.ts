@@ -10,6 +10,8 @@ import {
   arenaCueForCrowd,
   arenaCueForHorn,
   arenaCueForIntervention,
+  arenaCrowdForReaction,
+  arenaCrowdForVerdict,
   arenaAudio,
   clampArenaIntensity,
   cueForArenaVisualEvent,
@@ -411,6 +413,135 @@ test('facade stays safe when window exists but AudioContext does not', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Wave 2 — Cursus mapping, crowd voice coverage, stereo/formant bed, ducking
+// ---------------------------------------------------------------------------
+
+test('cursus crowd reactions and crowd-verdict bands map to arena crowd voices', () => {
+  assert.equal(arenaCrowdForReaction('cheer'), 'cheer');
+  assert.equal(arenaCrowdForReaction('gasp'), 'gasp');
+  assert.equal(arenaCrowdForReaction('boo'), 'boo');
+  assert.equal(arenaCrowdForReaction('laugh'), 'laugh');
+  assert.equal(arenaCrowdForReaction('silence'), 'murmur');
+  assert.equal(arenaCrowdForReaction('BOO'), 'boo');
+  assert.equal(arenaCrowdForReaction('unknown'), null);
+  assert.equal(arenaCrowdForReaction(null), null);
+  assert.equal(arenaCrowdForReaction({}), null);
+
+  assert.equal(arenaCrowdForVerdict('restless'), 'murmur');
+  assert.equal(arenaCrowdForVerdict('bored'), 'boo');
+  assert.equal(arenaCrowdForVerdict('BORED'), 'boo');
+  assert.equal(arenaCrowdForVerdict('watchful'), null);
+  assert.equal(arenaCrowdForVerdict('roaring'), null);
+  assert.equal(arenaCrowdForVerdict('baying'), null);
+  assert.equal(arenaCrowdForVerdict(null), null);
+});
+
+test('crowd ambience adds stereo halves and vocal formants, then tears down cleanly', async () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.startArenaAmbience(0.6);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+
+    assert.ok(mockStats.panners.length >= 2, 'the crowd bed is split into stereo halves');
+    const pans = mockStats.panners.map((panner) => panner.pan.value);
+    assert.ok(pans.some((pan) => pan <= -0.5), 'a left half is panned left');
+    assert.ok(pans.some((pan) => pan >= 0.5), 'a right half is panned right');
+
+    const formants = mockStats.filters.filter(
+      (filter) =>
+        filter.type === 'bandpass' &&
+        (Math.abs(filter.frequency.value - 620) < 1e-6 || Math.abs(filter.frequency.value - 1320) < 1e-6),
+    );
+    assert.equal(formants.length, 2, 'the 620 Hz / 1320 Hz vocal formant beds exist');
+    assert.ok(formants.every((filter) => filter.Q.value >= 3.5), 'the formants are narrow Q peaks');
+    assert.ok(mockStats.oscillators >= 7, 'each bed and the formants carry a modulation LFO (+ the drone)');
+
+    arenaAudio.stopArenaAudio();
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.deepEqual(connectedNonMasterNodes(), [], 'stop tears down panners, formants and all');
+  } finally {
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+});
+
+test('crowd ambience falls back to a mono bed when StereoPanner is unavailable', () => {
+  const proto = MockAudioContext.prototype as unknown as { createStereoPanner?: () => MockStereoPannerNode };
+  const original = proto.createStereoPanner;
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  delete proto.createStereoPanner;
+  try {
+    arenaAudio.startArenaAmbience(0.5);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+    assert.equal(mockStats.panners.length, 0, 'no panner is created without the API');
+    const formants = mockStats.filters.filter(
+      (filter) => Math.abs(filter.frequency.value - 620) < 1e-6 || Math.abs(filter.frequency.value - 1320) < 1e-6,
+    );
+    assert.equal(formants.length, 2, 'the formant beds still build in mono');
+    assert.ok(mockStats.gains.some((gain) => gain.connectedTargets.length > 0), 'the bed still reaches the master');
+  } finally {
+    proto.createStereoPanner = original;
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+});
+
+test('arena horns and crowd cues ask the score to duck; muted or throttled cues never do', () => {
+  const ducks: Array<[number, number, number]> = [];
+  const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => ducks.push([level, holdMs, releaseMs]));
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    arenaAudio.playArenaHorn('start');
+    assert.equal(ducks.length, 1, 'the war horn ducks the score once');
+    assert.deepEqual(ducks[0], [0.32, 1100, 700]);
+
+    arenaAudio.playArenaCrowd('boo');
+    arenaAudio.playArenaCrowd('laugh');
+    arenaAudio.playArenaCrowd('murmur');
+    arenaAudio.playArenaCrowd('cheer');
+    assert.equal(ducks.length, 5, 'each scheduled crowd cue ducks the score');
+    assert.deepEqual(ducks[1], [0.5, 900, 600]);
+    assert.deepEqual(ducks[2], [0.55, 500, 450]);
+    assert.deepEqual(ducks[3], [0.62, 800, 600]);
+    assert.deepEqual(ducks[4], [0.55, 850, 600]);
+
+    // Unknown cues and a throttled repeat never reach the score bus.
+    const before = ducks.length;
+    arenaAudio.playArenaCue('not_a_cue' as ArenaSfxCue);
+    arenaAudio.playArenaCrowd('boo'); // within crowd_boo's 900 ms min gap
+    assert.equal(ducks.length, before, 'unknown or throttled cues do not duck');
+
+    // Muted: no cue is scheduled and nothing is ducked.
+    audioEngine.setMuted(true);
+    const mutedBefore = ducks.length;
+    arenaAudio.playArenaHorn('victory');
+    arenaAudio.playArenaCrowd('gasp');
+    assert.equal(ducks.length, mutedBefore, 'muted cues never ask for a duck');
+  } finally {
+    off();
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Mock Web Audio: scheduling, mute, ambience loop lifecycle, overlap bounds
 // ---------------------------------------------------------------------------
 
@@ -422,6 +553,8 @@ interface MockStats {
   /** Every non-destination node created by the mock, for connection-leak checks. */
   nodes: MockAudioNode[];
   compressors: MockDynamicsCompressorNode[];
+  filters: MockBiquadFilterNode[];
+  panners: MockStereoPannerNode[];
 }
 
 const mockStats: MockStats = {
@@ -431,6 +564,8 @@ const mockStats: MockStats = {
   gains: [],
   nodes: [],
   compressors: [],
+  filters: [],
+  panners: [],
 };
 
 function resetMockStats(): void {
@@ -440,6 +575,8 @@ function resetMockStats(): void {
   mockStats.gains = [];
   mockStats.nodes = [];
   mockStats.compressors = [];
+  mockStats.filters = [];
+  mockStats.panners = [];
 }
 
 /**
@@ -521,6 +658,16 @@ class MockBiquadFilterNode extends MockAudioNode {
   gain = new MockAudioParam();
   constructor() {
     super();
+    mockStats.filters.push(this);
+    mockStats.nodes.push(this);
+  }
+}
+
+class MockStereoPannerNode extends MockAudioNode {
+  pan = new MockAudioParam();
+  constructor() {
+    super();
+    mockStats.panners.push(this);
     mockStats.nodes.push(this);
   }
 }
@@ -614,6 +761,9 @@ class MockAudioContext {
   }
   createBiquadFilter(): MockBiquadFilterNode {
     return new MockBiquadFilterNode();
+  }
+  createStereoPanner(): MockStereoPannerNode {
+    return new MockStereoPannerNode();
   }
   createDynamicsCompressor(): MockDynamicsCompressorNode {
     return new MockDynamicsCompressorNode();

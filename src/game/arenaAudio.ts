@@ -649,6 +649,22 @@ const CUE_MIN_GAP_MS: Partial<Record<ArenaSfxCue, number>> = {
   move_step: 90,
 };
 
+/**
+ * Score duck (level 0..1, hold ms, release ms) for the big arena beats. The
+ * shared audioEngine broadcasts the request; musicEngine lowers its master
+ * and self-restores. Only cues that actually get scheduled duck the score.
+ */
+const CUE_MUSIC_DUCK: Partial<Record<ArenaSfxCue, readonly [number, number, number]>> = {
+  war_horn: [0.32, 1100, 700],
+  victory_fanfare: [0.3, 1300, 800],
+  defeat_drone: [0.35, 1400, 900],
+  crowd_cheer: [0.55, 850, 600],
+  crowd_gasp: [0.5, 500, 500],
+  crowd_boo: [0.5, 900, 600],
+  crowd_murmur: [0.62, 800, 600],
+  crowd_laugh: [0.55, 500, 450],
+};
+
 // ---------------------------------------------------------------------------
 // Pure mapping helpers (never touch Web Audio, never throw)
 // ---------------------------------------------------------------------------
@@ -851,6 +867,39 @@ export function arenaCueForCrowd(kind: unknown): ArenaSfxCue | null {
   if (/boo|jeer|hiss|disapprov/.test(token)) return 'crowd_boo';
   if (/laugh|mock|derision/.test(token)) return 'crowd_laugh';
   if (/murmur|murmurs|whisper|hush/.test(token)) return 'crowd_murmur';
+  return null;
+}
+
+/**
+ * Pure mapping from a Ludi Cursus crowd reaction kind (`cursusCrowdReaction`)
+ * to the arena crowd voice. A "silence" is a polite mutter, not dead air.
+ */
+export function arenaCrowdForReaction(kind: unknown): ArenaCrowdKind | 'laugh' | null {
+  switch (normalizeKindToken(kind)) {
+    case 'cheer':
+      return 'cheer';
+    case 'gasp':
+      return 'gasp';
+    case 'boo':
+      return 'boo';
+    case 'laugh':
+      return 'laugh';
+    case 'silence':
+      return 'murmur';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Pure mapping from a crowd-verdict band to a negative crowd voice: a
+ * restless cavea murmurs, a bored cavea starts to boo. Rising bands stay with
+ * the existing cheer / surge beats, and a watchful mob stays quiet.
+ */
+export function arenaCrowdForVerdict(verdict: unknown): ArenaCrowdKind | null {
+  const token = normalizeKindToken(verdict);
+  if (token === 'restless') return 'murmur';
+  if (token === 'bored') return 'boo';
   return null;
 }
 
@@ -1274,11 +1323,17 @@ function buildAmbience(ctx: AudioContext): AmbienceGraph | null {
       level: number;
       lfoHz: number;
       lfoDepth: number;
+      /** Stereo position (−0.55…0.55): two decorrelated halves, not one centred wall. */
+      pan: number;
     }> = [
-      { color: 'brown', freq: 380, q: 0.55, level: 0.5, lfoHz: 0.11, lfoDepth: 0.22 },
-      { color: 'pink', freq: 1100, q: 0.9, level: 0.26, lfoHz: 0.17, lfoDepth: 0.1 },
-      { color: 'brown', freq: 170, q: 0.8, level: 0.34, lfoHz: 0.07, lfoDepth: 0.12 },
-      { color: 'white', freq: 2600, q: 0.7, level: 0.08, lfoHz: 0.23, lfoDepth: 0.03 },
+      { color: 'brown', freq: 380, q: 0.55, level: 0.5, lfoHz: 0.11, lfoDepth: 0.22, pan: -0.55 },
+      { color: 'pink', freq: 1100, q: 0.9, level: 0.26, lfoHz: 0.17, lfoDepth: 0.1, pan: 0.55 },
+      { color: 'brown', freq: 170, q: 0.8, level: 0.34, lfoHz: 0.07, lfoDepth: 0.12, pan: -0.3 },
+      { color: 'white', freq: 2600, q: 0.7, level: 0.08, lfoHz: 0.23, lfoDepth: 0.03, pan: 0.3 },
+      // Vocal formants: a low vowel and a nasal upper resonance, fluttered at
+      // syllable rate so the bed reads as throats rather than wind.
+      { color: 'pink', freq: 620, q: 4, level: 0.11, lfoHz: 4.2, lfoDepth: 0.03, pan: -0.55 },
+      { color: 'pink', freq: 1320, q: 5, level: 0.055, lfoHz: 4.7, lfoDepth: 0.015, pan: 0.55 },
     ];
 
     const pending: Array<{ source: AudioScheduledSourceNode; offset?: number }> = [];
@@ -1300,8 +1355,23 @@ function buildAmbience(ctx: AudioContext): AmbienceGraph | null {
       level.gain.setValueAtTime(bed.level, now);
       source.connect(filter);
       filter.connect(level);
-      level.connect(gain);
       nodes.push(source, filter, level);
+      // Two stereo halves where the platform supports StereoPanner; a pure
+      // mono fallback (older engines, the node mock without panners) stays safe.
+      let panned = false;
+      if (typeof ctx.createStereoPanner === 'function') {
+        try {
+          const panner = ctx.createStereoPanner();
+          panner.pan.setValueAtTime(bed.pan, now);
+          level.connect(panner);
+          panner.connect(gain);
+          nodes.push(panner);
+          panned = true;
+        } catch {
+          // fall through to the centred mono path
+        }
+      }
+      if (!panned) level.connect(gain);
 
       const lfo = ctx.createOscillator();
       lfo.type = 'sine';
@@ -1517,6 +1587,8 @@ function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0): boole
     for (const noise of recipe.noises ?? []) {
       if (!scheduleNoiseLayer(ctx, master, noise, startAt, scale)) break;
     }
+    const duck = CUE_MUSIC_DUCK[definition.id];
+    if (duck) audioEngine.duckMusic(duck[0], duck[1], duck[2]);
     return true;
   } catch {
     return false;

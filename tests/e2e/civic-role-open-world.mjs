@@ -3,9 +3,18 @@
  * Focused E2E proof for the role-based 3D civic open world.
  *
  * Boots the real production client, unlocks the citizen stage through the
- * normal Save/Load flow, opens the 3D world, confirms the retired War Table is
- * absent from navigation, opens a role duty from a 3D civic post, resolves a
- * choice, checks the persisted civicRole state, and captures two review shots.
+ * normal Save/Load flow, opens the 3D world, confirms the stage-gated War Table
+ * is absent from the citizen navigation, opens a role duty from a 3D civic post, resolves a
+ * choice, checks the persisted civicRole state, promotes the campaign to the
+ * Vetting Agent office through Save & Load and checks that the whole duty board
+ * switches with the role, visits Asylum Isle and the Medicus Animi, and
+ * captures the review shots.
+ *
+ * The Marble Remains board (clean campaign, seeded 3 remains, `marble-live.png`)
+ * moved to its own focused run in tests/e2e/marble-remains.mjs (Wave 5): macOS
+ * Background Task Management force-quits headless Google Chrome about 30 s
+ * after it goes non-foreground (see the header of marble-remains.mjs), so both
+ * runs must stay short — keep this file lean and do not add long sleeps here.
  *
  * Usage:
  *   E2E_CHROME_NO_SANDBOX=1 node tests/e2e/civic-role-open-world.mjs
@@ -24,6 +33,7 @@ const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
 const PANEL_SHOT = path.join(OUT_DIR, 'civic-role-quarter-live.png');
 const ROLE_PANEL_SHOT = path.join(OUT_DIR, 'civic-role-panel-live.png');
 const WORLD_SHOT = path.join(OUT_DIR, 'civic-quarter-world-live.png');
+const ASYLUM_SHOT = path.join(OUT_DIR, 'asylum-isle-live.png');
 const SAVE_STORAGE_KEY = 'lex_atlantis_imperium_slots_v2';
 
 const driver = await AppDriver.start({
@@ -42,7 +52,7 @@ try {
   );
   assert.ok(
     !nav.some((label) => /War Table/i.test(label)),
-    `War Table must not be reachable from the campaign nav (got ${JSON.stringify(nav)})`,
+    `War Table must stay hidden below Magistrate in the campaign nav (got ${JSON.stringify(nav)})`,
   );
   assert.ok(nav.some((label) => /3D Imperium/i.test(label)), '3D Imperium must be available at the citizen stage');
 
@@ -235,6 +245,58 @@ try {
     `Civic Quarter canvas capture should show substantial scene content (got ${worldStats.nonBackgroundRatio})`,
   );
 
+  // Asylum Isle iteration: the new east-bridge district must be reachable from
+  // the landmark bar, select its dossier, and render a non-blank 3D canvas.
+  const clickedAsylum = await driver.cdp.evaluate(() => {
+    const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
+      /Asylum Isle · Medicus Animi/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),
+    );
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  assert.equal(clickedAsylum, true, 'Asylum Isle landmark button was not found');
+  await sleep(1400);
+  const asylumFacts = await driver.cdp.evaluate(() => {
+    const dossier = document.querySelector('[data-testid="world3d-dossier"]');
+    const text = (dossier?.innerText || '').replace(/\s+/g, ' ').trim();
+    return {
+      dossierEntityId: dossier?.getAttribute('data-entity-id') || '',
+      dossierText: text.slice(0, 2000),
+      bodyHasAsylum: /Insane Asylum/i.test(document.body.innerText || ''),
+      bodyHasMedicus: /Medicus Animi/i.test(document.body.innerText || ''),
+      bodyHasSpeculum: /Speculum Mentis/i.test(document.body.innerText || ''),
+    };
+  });
+  assert.equal(asylumFacts.dossierEntityId, 'entity_asylum', 'The Asylum landmark must select entity_asylum in the dossier');
+  assert.match(asylumFacts.dossierText, /Speculum Mentis/i, 'Selected Asylum dossier should describe the Speculum Mentis');
+  assert.match(asylumFacts.dossierText, /Medicus Animi/i, 'Selected Asylum dossier should mention the Medicus Animi');
+  const asylumShot = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
+  await writeFile(ASYLUM_SHOT, asylumShot);
+  const asylumStats = analyzePng(asylumShot);
+  assert.ok(!asylumStats.isBlank, 'Asylum Isle canvas capture must not be blank');
+  assert.ok(
+    asylumStats.nonBackgroundRatio > 0.08,
+    `Asylum Isle canvas capture should show substantial scene content (got ${asylumStats.nonBackgroundRatio})`,
+  );
+
+  // Character-by-character: selecting the Medicus Animi from the roster must
+  // switch the dossier entity id, not merely match text already on the page.
+  const clickedMedicus = await driver.cdp.evaluate(() => {
+    const button = Array.from(document.querySelectorAll('[data-testid="world3d-dossier"] button')).find((candidate) =>
+      /Medicus Animi/i.test(candidate.textContent || ''),
+    );
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  assert.equal(clickedMedicus, true, 'Medicus Animi roster button was not found');
+  await sleep(500);
+  const medicusEntityId = await driver.cdp.evaluate(() =>
+    document.querySelector('[data-testid="world3d-dossier"]')?.getAttribute('data-entity-id') || '',
+  );
+  assert.equal(medicusEntityId, 'entity_medicus_animi', 'Clicking the Medicus roster entry must select entity_medicus_animi');
+
   // Role switch proof: promote the same campaign to Vetting Agent through the
   // real Save & Load flow and confirm the whole duty board changes with the role.
   await driver.activateButtonByText(/^Save$/i);
@@ -324,8 +386,11 @@ try {
           dutyCycles: after.stored.dutyCycles,
           lastResult: after.stored.lastResult,
         },
-        screenshots: { top: PANEL_SHOT, rolePanel: ROLE_PANEL_SHOT, world: WORLD_SHOT },
+        screenshots: { top: PANEL_SHOT, rolePanel: ROLE_PANEL_SHOT, world: WORLD_SHOT, asylum: ASYLUM_SHOT },
         worldStats: { nonBackgroundRatio: worldStats.nonBackgroundRatio, isBlank: worldStats.isBlank },
+        asylumFacts,
+        asylumStats: { nonBackgroundRatio: asylumStats.nonBackgroundRatio, isBlank: asylumStats.isBlank },
+        marbleCoverage: 'tests/e2e/marble-remains.mjs',
       },
       null,
       2,

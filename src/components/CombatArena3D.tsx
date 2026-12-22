@@ -75,7 +75,7 @@ import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt
 import { arenaStipulationById } from '../game/arenaStipulations';
 import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
-import { arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
+import { arenaGearSummaryForCombat, arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
 import { attachArenaGear } from './scene3d/arenaGearProps';
 import { arenaWoundEffectLabel, arenaWoundForUnit } from '../game/arenaWounds';
 import { arenaTitleForUnit } from '../game/arenaHonour';
@@ -93,6 +93,7 @@ import {
   liveBookOdds,
 } from '../game/arenaShow';
 import { arenaAudio } from '../game/arenaAudio';
+import { arenaCrowdForVerdict } from '../game/arenaAudio';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -271,6 +272,16 @@ const ARENA_PREFS_KEY = 'lex_atlantis_arena_prefs_v2';
  * engine state or save data; it ends with the surge.
  */
 const SURGE_FERVOR_BOOST = 0.22;
+/**
+ * Wave 2 — let the 1.08 s battle swirl and App's battle call clear before the
+ * arena's own horn + crowd bed enter, so the two stings no longer collide.
+ */
+const ARENA_START_CUE_DELAY_MS = 1150;
+const ARENA_START_CUE_REDUCED_MS = 280;
+/** Wave 2 — floor between crowd-verdict reactions (restless murmur / bored boo). */
+const CROWD_VERDICT_CUE_GAP_MS = 6000;
+/** Wave 2 — floor between the mob's laughs at a comical / humiliating rig. */
+const COMICAL_LAUGH_GAP_MS = 2600;
 
 interface ArenaPrefs {
   speed: 1 | 2;
@@ -1232,6 +1243,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const onArenaShowTickRef = useRef(onArenaShowTick);
   onArenaShowTickRef.current = onArenaShowTick;
   const arenaShowStartedRef = useRef<boolean>(false);
+  const arenaStartTimerRef = useRef<number | null>(null);
   const arenaTerminalRef = useRef<string | null>(null);
   const ledgerCountRef = useRef<number>((spectacleLedger ?? []).length);
   const prefsPersistReadyRef = useRef<boolean>(false);
@@ -1393,6 +1405,24 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     () => Math.max(0, Math.min(1, stadiumFervor(crowd))),
     [crowd],
   );
+  // Wave 2 — the delayed arena start reads the latest meter when its timer
+  // fires, and the verdict / comical effects keep tiny reaction floors.
+  const crowdIntensityRef = useRef<number>(crowdIntensity);
+  crowdIntensityRef.current = crowdIntensity;
+  const crowdVerdictSeenRef = useRef<string>(crowdView.id);
+  const crowdVerdictCueAtRef = useRef<number>(-Infinity);
+  const comicalLaughAtRef = useRef<number>(-Infinity);
+  // Comical / humiliation rigs (rubber chicken, diaper of shame, motley bells…)
+  // are the units the mob laughs at — the same pure gear summary the verdict
+  // card reads, so the cue always agrees with the rig the crowd can see.
+  const comicalUnitIds = useMemo(() => {
+    const summary = arenaGearSummaryForCombat(campaign, combat, combat.spectatorBout);
+    return new Set(
+      summary.weapons
+        .filter((weapon) => weapon.comical || weapon.humiliation)
+        .map((weapon) => weapon.unitId),
+    );
+  }, [campaign, combat]);
   const isArenaCard = combat.missionType === 'gladiator_games';
   const challengeDispatch = combat.livingWorldChallengeId
     ? worldDispatchById(campaign, combat.livingWorldChallengeId)
@@ -1497,15 +1527,35 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // crowd bed scaled from the same meter the HUD shows, and one-shot result
   // stings when the show ends. Every call is guarded — Web Audio may be absent
   // in headless browsers and audio must never break the simulation tick.
+  // Wave 2 — the arena's own horn waits out the 1.08 s battle swirl (and the
+  // App battle call with it): one stinger at a time, then the mob and the horn.
   useEffect(() => {
     if (!arenaShowLive || arenaShowStartedRef.current) return;
     arenaShowStartedRef.current = true;
+    const startArenaCue = () => {
+      if (!arenaShowLiveRef.current) return;
+      try {
+        const crowdIntensity = crowdIntensityRef.current;
+        arenaAudio.unlock();
+        arenaAudio.startArenaAmbience(crowdIntensity);
+        arenaAudio.playArenaHorn('start');
+      } catch {
+        // Sound is a nicety.
+      }
+    };
     try {
-      arenaAudio.unlock();
-      arenaAudio.startArenaAmbience(crowdIntensity);
-      arenaAudio.playArenaHorn('start');
+      if (arenaStartTimerRef.current !== null) window.clearTimeout(arenaStartTimerRef.current);
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      arenaStartTimerRef.current = window.setTimeout(() => {
+        arenaStartTimerRef.current = null;
+        startArenaCue();
+      }, reducedMotion ? ARENA_START_CUE_REDUCED_MS : ARENA_START_CUE_DELAY_MS);
     } catch {
-      // Sound is a nicety.
+      // A host without timers still gets the cue immediately.
+      startArenaCue();
     }
   }, [arenaShowLive, crowdIntensity]);
 
@@ -1532,6 +1582,25 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // Sound is a nicety.
     }
   }, [arenaShow, combat.phase]);
+
+  // Wave 2 — the mob answers a slipping verdict: a restless cavea murmurs, a
+  // bored cavea starts to boo. Rising bands stay with the existing cheer/surge
+  // beats; the 6 s floor keeps verdict flapping from becoming a cue loop.
+  useEffect(() => {
+    const prev = crowdVerdictSeenRef.current;
+    crowdVerdictSeenRef.current = crowdView.id;
+    if (prev === crowdView.id || !arenaShowLive) return;
+    const cue = arenaCrowdForVerdict(crowdView.id);
+    if (!cue) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - crowdVerdictCueAtRef.current < CROWD_VERDICT_CUE_GAP_MS) return;
+    crowdVerdictCueAtRef.current = now;
+    try {
+      arenaAudio.playArenaCrowd(cue);
+    } catch {
+      // Sound is a nicety.
+    }
+  }, [crowdView.id, arenaShowLive]);
 
   // Wave 10 — surge beat: each NEW Crowd Surge (a higher surgeCount while the
   // show is live) gets exactly one cheer, war horn and Imperator "awe". The
@@ -1560,6 +1629,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   useEffect(
     () => () => {
       try {
+        if (arenaStartTimerRef.current !== null) {
+          window.clearTimeout(arenaStartTimerRef.current);
+          arenaStartTimerRef.current = null;
+        }
         arenaAudio.stopArenaAudio();
       } catch {
         // Sound is a nicety.
@@ -3116,6 +3189,25 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               maxRadius: 1.9,
             });
             break;
+        }
+        // Wave 2 — farce & humiliation: the mob laughs when a comical /
+        // humiliating rig swings or takes a blow. Throttled so a flurry is one
+        // laugh, not a cue per hit; only arena cards field these rigs.
+        if (
+          (ev.kind === 'attack' || ev.kind === 'hit') &&
+          (arenaShow || combat.spectacle) &&
+          (comicalUnitIds.has(ev.unitId) ||
+            (ev.targetUnitId !== undefined && comicalUnitIds.has(ev.targetUnitId)))
+        ) {
+          const laughAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          if (laughAt - comicalLaughAtRef.current >= COMICAL_LAUGH_GAP_MS) {
+            comicalLaughAtRef.current = laughAt;
+            try {
+              arenaAudio.playArenaCrowd('laugh');
+            } catch {
+              // Sound is a nicety.
+            }
+          }
         }
         if (ev.kind === 'attack') lastAttackEvent = ev;
       };

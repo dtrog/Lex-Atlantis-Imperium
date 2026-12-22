@@ -9,6 +9,7 @@ import { CompanionChatDrawer } from './components/CompanionChatDrawer';
 import { EndingModal, EpilogueModal, PauseModal } from './components/GameModals';
 import { HouseSigilIcon } from './components/GothicIcons';
 import { ImperiumWorld3DView } from './components/ImperiumWorld3DView';
+import type { WorldRiteOutcome } from './components/WorldRitesPanel';
 import { PolityView } from './components/PolityView';
 import { SaveLoadModal } from './components/SaveLoadModal';
 import { SkillTreeView } from './components/SkillTreeView';
@@ -18,6 +19,7 @@ import { WarTableView } from './components/WarTableView';
 import { WorldDispatchInbox } from './components/WorldDispatchInbox';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
+import { voiceEngine } from './game/voiceEngine';
 import {
   CENSUS_AUDIT_THRESHOLD,
   CENSUS_FINE_CAP,
@@ -28,7 +30,11 @@ import {
 } from './game/censusEngine';
 import { applyDamnatio } from './game/damnatioEngine';
 import { getImperatorMood } from './game/imperatorTemperament';
-import { performCivicRoleDuty } from './game/civicRoleEngine';
+import {
+  civicRoleDuties,
+  currentCivicRole,
+  performCivicRoleDuty,
+} from './game/civicRoleEngine';
 import { executeMissionPlan } from './game/missionPlannerEngine';
 import {
   abandonCursusChampionship,
@@ -55,7 +61,7 @@ import {
   captureCycleSnapshot,
   type CycleDigest,
 } from './components/CycleLedgerDigest';
-import { BattleSummary } from './components/BattleSummary';
+import { BattleSummary, type BattleRoleReveal } from './components/BattleSummary';
 import { BattleTransition } from './components/BattleTransition';
 import {
   createInitialDemoResults,
@@ -199,6 +205,7 @@ import {
   equipItem,
   establishTradeRoute,
   maximizeTradeRoutes,
+  TRADE_ROUTE_COST,
   executeShadowScheme,
   executeSpyMission,
   instructSleeperCell,
@@ -412,6 +419,26 @@ function spotlightVettingTrial() {
   }, 60);
 }
 
+/**
+ * Bring the living 3D city into view when a guided CTA already points at
+ * world3d (the old CTA set the same theater and visibly did nothing).
+ */
+function spotlightWorld3D() {
+  window.setTimeout(() => {
+    const world = document.querySelector<HTMLElement>('[data-testid="world3d-view"]');
+    if (!world) return;
+    world.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const originalOutline = world.style.outline;
+    const originalOffset = world.style.outlineOffset;
+    world.style.outline = '2px solid #D4A44A';
+    world.style.outlineOffset = '4px';
+    window.setTimeout(() => {
+      world.style.outline = originalOutline;
+      world.style.outlineOffset = originalOffset;
+    }, 1600);
+  }, 80);
+}
+
 export default function App() {
   const autostart =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -438,6 +465,7 @@ export default function App() {
     levelAfter: number;
     skillPointsGained: number;
     newMaxAp: number;
+    roleReveal?: BattleRoleReveal | null;
   } | null>(null);
   const [race3DOpen, setRace3DOpen] = useState<boolean>(false);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
@@ -466,7 +494,9 @@ export default function App() {
     mode: 'breed' | 'crossbreed';
   } | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
-  const [theater, setTheater] = useState<ActiveTheater>('polity');
+  // A clean start (and the autostart/dev boot) lands in the living 3D city.
+  // The title flow's startNewCampaign also sets world3d explicitly.
+  const [theater, setTheater] = useState<ActiveTheater>(() => (autostart ? 'world3d' : 'polity'));
   const [battleTransition, setBattleTransition] = useState<'enter' | 'exit' | null>(null);
   const previousTheaterRef = useRef<ActiveTheater>('polity');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -509,6 +539,9 @@ export default function App() {
     const startMusic = () => {
       musicEngine.start();
       musicEngine.setMuted(muted);
+      // Prime Web Speech inside the same first gesture; a silent no-op where
+      // the host has no voices (headless/SSR) and respects the shared mute.
+      voiceEngine.unlock();
     };
     // Browsers require a user gesture before audio can begin.
     window.addEventListener('pointerdown', startMusic, { once: true });
@@ -591,9 +624,9 @@ export default function App() {
   // Clamp active theater whenever progression stage changes outside live Demo playback
   useEffect(() => {
     if (screen !== 'playing' || demoActive) return;
-    // The war-table / world-map theater is retired from play. Legacy saves and
-    // old callbacks are redirected into the walkable city instead.
-    if (theater === 'wartable') {
+    // War is playable again at Magistrate rank. Old saves and tampered payloads
+    // that ask for the War Table before that stage still resume in the city.
+    if (theater === 'wartable' && !canAccessStageTheater(campaign, 'wartable', Boolean(combat))) {
       setTheater(canAccessStageTheater(campaign, 'world3d', Boolean(combat)) ? 'world3d' : 'polity');
       return;
     }
@@ -792,8 +825,7 @@ export default function App() {
         setTechTreeOpen(true);
         return;
       }
-      const objectiveTheater: ActiveTheater =
-        objective.theater === 'wartable' ? 'world3d' : objective.theater;
+      const objectiveTheater: ActiveTheater = objective.theater;
       if (!canAccessStageTheater(campaign, objectiveTheater, Boolean(combat))) {
         setGuidePolityTab(null);
         setTheater('polity');
@@ -822,6 +854,7 @@ export default function App() {
       }
       setGuidePolityTab(null);
       setTheater(objectiveTheater);
+      if (objectiveTheater === 'world3d') spotlightWorld3D();
     },
     [campaign, combat]
   );
@@ -870,7 +903,9 @@ export default function App() {
     setBoutEvents([]);
     setSpectacleLedger([]);
     setWorldInboxOpen(false);
-    setTheater('polity');
+    // World-first: a clean Enter Imperium lands in the living 3D city, where
+    // Examinator-III's in-world Trial of Spirit waits at the Gate.
+    setTheater('world3d');
     setSandboxContinued(false);
     setScreen('playing');
   }, []);
@@ -1034,12 +1069,6 @@ export default function App() {
 
   const launchCombatMission = useCallback(
     (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string) => {
-      if (missionType === 'siege' || missionType === 'assassination') {
-        showToast(
-          'Foreign campaigns are closed in the civic age. Walk the Civic Quarter and take a role duty instead.',
-        );
-        return;
-      }
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, missionType);
         if (!gate.allowed) {
@@ -1351,13 +1380,57 @@ export default function App() {
       const res = performOfficePractice(campaign, officeId, protocolId, subjectId);
       if (!res.ok) {
         showToast(res.message);
-        return;
+        return { ok: false, message: res.message };
       }
       setCampaign(res.state);
       showToast(res.message);
+      return { ok: true, message: res.message };
     },
     [campaign, showToast]
   );
+
+  /**
+   * W2-H — Three Dark Verbs: the world view's `onWorldSentence` callback.
+   * The Sentence at the Carnifex's Dais routes through the existing office
+   * practice handler: Executioner → Public Example on the first war captive.
+   */
+  const performWorldSentence = useCallback(
+    (subjectId: string): WorldRiteOutcome =>
+      performOfficePracticeAction('executioner', 'public_example', subjectId),
+    [performOfficePracticeAction]
+  );
+
+  /**
+   * W2-H — Three Dark Verbs: the world view's `onWorldWhisper` callback.
+   * The Whisper uses the existing Zersetzung engine (and its exact Council
+   * gate): Rumor Seeding against a rival legation — 60 DA, influence −9,
+   * Shadow +3. Returns the outcome so WorldRitesPanel can echo it inline.
+   */
+  const performWorldWhisper = useCallback(
+    (rivalId: string): WorldRiteOutcome => {
+      const res = applyZersetzung(campaign, rivalId, 'rival_faction', 'rumor_seeding');
+      if (!res.ok) {
+        showToast(res.message);
+        return { ok: false, message: res.message };
+      }
+      setCampaign(res.state);
+      showToast(res.message);
+      return { ok: true, message: res.message };
+    },
+    [campaign, showToast]
+  );
+
+  /**
+   * W2-H — spread into <ImperiumWorld3DView> below. The lead's world-view
+   * integration adds these two optional props to ImperiumWorld3DViewProps
+   * and forwards them to <WorldRitesPanel onWorldSentence onWorldWhisper>.
+   * Spreading a typed object keeps App type-safe even before that prop pair
+   * lands in the view; the handlers then go live with no further App edit.
+   */
+  const worldRiteCallbacks = {
+    onWorldSentence: performWorldSentence,
+    onWorldWhisper: performWorldWhisper,
+  };
 
   /** Open a living-world arena challenge (C6) as a normal Gladiator Games bout. */
   const launchWorldArenaChallenge = useCallback(
@@ -1679,11 +1752,11 @@ export default function App() {
       audioEngine.playDefeat();
     }
     const returnTheater: ActiveTheater =
-      combat.missionType === 'vetting_duel' ||
-      combat.missionType === 'brawl' ||
-      combat.missionType === 'gladiator_games'
+      combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'
         ? 'polity'
-        : 'world3d';
+        : combat.missionType === 'siege' || combat.missionType === 'assassination'
+          ? 'wartable'
+          : 'world3d';
 
     const levelBefore = campaign.level;
     let next = applyCombatOutcome(campaign, graded);
@@ -1708,6 +1781,23 @@ export default function App() {
     const levelAfter = next.level;
     const skillPointsGained = next.skillPoints - campaign.skillPoints;
     const newMaxAp = Math.min(6, 2 + Math.floor(levelAfter / 3));
+    // The won Regula Octava is where the sovereign first meets their civic
+    // role. Reveal it in the battle summary and return them to the street.
+    let roleReveal: BattleRoleReveal | null = null;
+    if (outcome.victory && combat.missionType === 'vetting_duel' && next.vetting.completed) {
+      const role = currentCivicRole(next);
+      roleReveal = {
+        name: role.name,
+        latin: role.latin,
+        verb: role.verb,
+        summary: role.summary,
+        accent: role.accent,
+        duties: civicRoleDuties(next).map((entry) => ({
+          post: ['I', 'II', 'III'][entry.index] ?? 'I',
+          title: entry.duty.title,
+        })),
+      };
+    }
 
     setCampaign(next);
     setBattleSummary({
@@ -1718,6 +1808,7 @@ export default function App() {
       levelAfter,
       skillPointsGained,
       newMaxAp,
+      roleReveal,
     });
     setBoutEvents([]);
     setSpectacleLedger([]);
@@ -2076,7 +2167,7 @@ export default function App() {
   const worldDispatchCount = pendingWorldDispatchCount(campaign);
   const stageGuide = getGuidedNextStep(campaign);
   const allowedTheaters = getAllowedTheatersForStage(progressionStage, Boolean(combat));
-  const visibleTheaters: ActiveTheater[] = allowedTheaters.filter((id) => id !== 'wartable');
+  const visibleTheaters: ActiveTheater[] = allowedTheaters;
   const theaterLabels: Record<ActiveTheater, string> = {
     polity: progressionStage === 'vetting' ? 'Vetting — Trial of Spirit' : 'Polity',
     world3d: '3D Imperium',
@@ -2561,10 +2652,20 @@ export default function App() {
             onOpenSkills={() => setTheater('skills')}
             externalSubTab={demoActive ? demoPolityTab : guidePolityTab}
             onExternalSubTabConsumed={demoActive ? undefined : consumeGuidePolityTab}
+            onEnterTrialInCity={() => {
+              audioEngine.playClick();
+              setTheater('world3d');
+              spotlightWorld3D();
+            }}
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
               const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
               audioEngine.playVettingVerdict(res.accepted);
+              voiceEngine.speak(res.feedback, {
+                speaker: 'examinator',
+                priority: 'interrupt',
+                dedupeKey: `vet:verdict:${inquiryId}:${res.accepted ? 'a' : 'r'}`,
+              });
               setCampaign(res.state);
               return { accepted: res.accepted, feedback: res.feedback };
             }}
@@ -3702,6 +3803,7 @@ export default function App() {
 
         {theater === 'world3d' && (
           <ImperiumWorld3DView
+            {...worldRiteCallbacks}
             campaign={campaign}
             onOpenOfficePractica={() => {
               audioEngine.playClick();
@@ -3712,31 +3814,90 @@ export default function App() {
               window.setTimeout(() => setGuidePolityTab('arena'), 0);
               setTheater('polity');
             }}
+            onOpenResearchWindow={() => {
+              audioEngine.playClick();
+              setTechTreeOpen(true);
+            }}
+            onLicenseTech={(nationId, techId) => {
+              const result = exchangeTech(campaign, nationId, techId);
+              if (result.ok) {
+                audioEngine.playSealStamp();
+                setCampaign(result.state);
+              }
+              showToast(result.message);
+              return { ok: result.ok, message: result.message };
+            }}
+            onOpenTradeRoute={(fromNationId, toNationId) => {
+              if (campaign.dinarii < TRADE_ROUTE_COST) {
+                const message = `Requires ${TRADE_ROUTE_COST} DA to open a trade corridor.`;
+                showToast(message);
+                return { ok: false, message };
+              }
+              const before = campaign.tradeRoutes.length;
+              const next = establishTradeRoute(campaign, fromNationId, toNationId);
+              if (next.tradeRoutes.length <= before) {
+                const message = 'No corridor was opened — the lane is already open, blocked, or the treasury is short.';
+                showToast(message);
+                return { ok: false, message };
+              }
+              audioEngine.playCoins();
+              setCampaign(next);
+              const newest = next.tradeRoutes[next.tradeRoutes.length - 1];
+              const from = next.nations.find((nation) => nation.id === fromNationId);
+              const to = next.nations.find((nation) => nation.id === toNationId);
+              const message = `Opened a trade corridor: ${from?.name ?? fromNationId} ↔ ${to?.name ?? toNationId} · +${newest?.netYield ?? 0} DA/cycle (${TRADE_ROUTE_COST} DA).`;
+              showToast(message);
+              return { ok: true, message };
+            }}
+            onMaximizeTradeRoutes={() => {
+              const result = maximizeTradeRoutes(campaign);
+              if (result.opened === 0) {
+                const message = `No new corridor could be opened with ${campaign.dinarii} DA.`;
+                showToast(message);
+                return { ok: false, message };
+              }
+              audioEngine.playCoins();
+              setCampaign(result.state);
+              const message = `Opened ${result.opened} corridor${result.opened === 1 ? '' : 's'} for ${result.spent} DA.`;
+              showToast(message);
+              return { ok: true, message };
+            }}
             onNavigateTheater={(nextTheater) => {
               audioEngine.playClick();
-              if (nextTheater !== 'wartable' && canAccessStageTheater(campaign, nextTheater, Boolean(combat))) {
+              if (canAccessStageTheater(campaign, nextTheater, Boolean(combat))) {
                 setTheater(nextTheater);
               }
             }}
             onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
-            onPerformCivicDuty={(dutyId, choiceId) => {
+            onPerformCivicDuty={(dutyId, choiceId): WorldRiteOutcome => {
               const result = performCivicRoleDuty(campaign, dutyId, choiceId);
               showToast(result.message);
               if (result.ok) {
                 audioEngine.playSealStamp();
                 setCampaign(result.state);
               }
+              // W2-H: hand the outcome back so WorldRitesPanel can echo it inline.
+              return { ok: result.ok, message: result.message };
             }}
             onAnswerVetting={(inquiryId, optionIdx) => {
               audioEngine.playClick();
               const result = answerVettingInquiry(campaign, inquiryId, optionIdx);
               audioEngine.playVettingVerdict(result.accepted);
+              voiceEngine.speak(result.feedback, {
+                speaker: 'examinator',
+                priority: 'interrupt',
+                dedupeKey: `vet:verdict:${inquiryId}:${result.accepted ? 'a' : 'r'}`,
+              });
               setCampaign(result.state);
               return { accepted: result.accepted, feedback: result.feedback };
             }}
             onLaunchVettingDuel={() =>
               launchCombatMission(campaign.nations[0].id, 'vetting_duel')
             }
+            onAdvanceCycle={() => {
+              audioEngine.playClick();
+              advanceCycle();
+            }}
           />
         )}
 
@@ -4445,6 +4606,7 @@ export default function App() {
           levelAfter={battleSummary.levelAfter}
           skillPointsGained={battleSummary.skillPointsGained}
           newMaxAp={battleSummary.newMaxAp}
+          roleReveal={battleSummary.roleReveal}
           onDismiss={() => setBattleSummary(null)}
         />
       )}

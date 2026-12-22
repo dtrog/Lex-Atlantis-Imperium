@@ -1,5 +1,14 @@
 import React from 'react';
 
+export interface BattleRoleReveal {
+  name: string;
+  latin: string;
+  verb: string;
+  summary: string;
+  accent: string;
+  duties: Array<{ post: string; title: string }>;
+}
+
 export interface BattleSummaryProps {
   victory: boolean;
   xpEarned: number;
@@ -8,6 +17,8 @@ export interface BattleSummaryProps {
   levelAfter: number;
   skillPointsGained: number;
   newMaxAp: number;
+  /** Shown after a won Regula Octava duel: the civic role the sovereign now holds. */
+  roleReveal?: BattleRoleReveal | null;
   onDismiss: () => void;
 }
 
@@ -20,6 +31,7 @@ export const BattleSummary: React.FC<BattleSummaryProps> = ({
   levelAfter,
   skillPointsGained,
   newMaxAp,
+  roleReveal = null,
   onDismiss,
 }) => {
   const leveled = levelAfter > levelBefore;
@@ -32,6 +44,35 @@ export const BattleSummary: React.FC<BattleSummaryProps> = ({
         <h2 className={`font-display text-2xl font-bold uppercase tracking-wider ${victory ? 'text-[#F5DBA0]' : 'text-[#F08E8E]'}`}>
           {victory ? 'Battle Won' : 'Battle Lost'}
         </h2>
+
+        {roleReveal && (
+          <div
+            data-testid="civic-role-reveal"
+            className="rounded-md border-2 bg-[#121018] px-4 py-3 text-left space-y-2"
+            style={{ borderColor: roleReveal.accent || '#D4A44A' }}
+          >
+            <div
+              className="font-mono-num text-[10px] uppercase tracking-[0.2em]"
+              style={{ color: roleReveal.accent || '#D4A44A' }}
+            >
+              Citizen sealed · {roleReveal.name} · {roleReveal.latin} · {roleReveal.verb}
+            </div>
+            <p className="text-[11px] leading-snug text-[#D2C8B6]">{roleReveal.summary}</p>
+            <ol className="space-y-1 text-[11px] text-[#EAE1D0]">
+              {roleReveal.duties.map((duty) => (
+                <li key={duty.post} className="flex gap-2">
+                  <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#D4A44A] shrink-0">
+                    Post {duty.post}
+                  </span>
+                  <span>{duty.title}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="text-[10px] text-[#7CE0C9]">
+              Walk the Civic Quarter · take a role duty at any Civic Post I–III.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2 text-left">
           <div className="bg-[#141019] border border-[#4A3E33] rounded p-3">

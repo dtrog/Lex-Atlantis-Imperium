@@ -68,7 +68,6 @@ import { ArenaSeasonBoard } from './ArenaSeasonBoard';
 import { ArenaCallingsPanel } from './ArenaCallingsPanel';
 import { OfficePracticesPanel } from './OfficePracticesPanel';
 import { psychStateLabel, stateOf } from '../game/officePractices';
-import { Vetting3D } from './Vetting3D';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
 import { ALL_TRAITS, TRAIT_LABELS, listUnfitHeirs } from '../game/eugenicsEngine';
@@ -195,6 +194,8 @@ interface PolityViewProps {
    * guided tab re-applies on every stage change and overrides manual clicks.
    */
   onExternalSubTabConsumed?: () => void;
+  /** World-first CTA: leave the read-only trial docket for the living 3D city. */
+  onEnterTrialInCity?: () => void;
   onAnswerVetting: (inquiryId: string, optionIdx: number) => { accepted: boolean; feedback: string };
   onLaunchVettingDuel: () => void;
   onLaunchAlleyBrawl: () => void;
@@ -397,8 +398,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   campaign,
   externalSubTab,
   onExternalSubTabConsumed,
-  onAnswerVetting,
-  onLaunchVettingDuel,
+  onEnterTrialInCity,
   onLaunchAlleyBrawl,
   onLaunchGladiatorGames,
   onLaunchSpectatorArena,
@@ -642,10 +642,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
   const [tortureActText, setTortureActText] = useState<string>('');
   const [tortureTargetNation, setTortureTargetNation] = useState<string>(campaign.nations[0]?.id ?? '');
-
-  // Vetting inquiry local feedback
-  const [vetFeedback, setVetFeedback] = useState<string | null>(campaign.vetting.verdictNote);
-  const [vetting3DOpen, setVetting3DOpen] = useState(false);
 
   // Office application state
   const [selectedOfficeId, setSelectedOfficeId] = useState<DoctrinalOfficeId>('vetting_agent');
@@ -951,8 +947,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
   const ethicalPct = Math.round(((campaign.ethicalScore + 100) / 200) * 100);
   const activeVettingInquiries = resolveVettingInquiries(campaign);
-  const currentVettingInquiry =
-    activeVettingInquiries.find((q) => !campaign.vetting.passedInquiryIds.includes(q.id)) ?? activeVettingInquiries[0];
   // Hide the Faith panel when there is literally nothing the player can do in it.
   const canActOnFaith = !campaign.religionDeclared
     ? campaign.dominance >= 85
@@ -1011,10 +1005,13 @@ export const PolityView: React.FC<PolityViewProps> = ({
     },
   }[subTab];
 
-  // Stage 1: Civis Aspirans — render ONLY the streamlined Trial of Spirit
+  // Stage 1: Civis Aspirans — the Trial is played in the 3D city now. Polity
+  // keeps only the official read-only docket and one clear CTA into the trial.
   if (stage === 'vetting') {
     const examinatorImg = getCharacterPortrait('examinator');
     const heroImg = getCharacterPortrait('player', { gender: campaign.profile.gender });
+    const passedCount = campaign.vetting.passedInquiryIds.length;
+    const totalInquiries = activeVettingInquiries.length;
     return (
       <div className="space-y-4" data-testid="vetting-stage-root">
         <section
@@ -1043,10 +1040,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   Stage 1 of 5 · §9999.9999 Lex Ultima Initii · {campaign.vetting.vettingAgentName}
                 </p>
                 <h2 className="font-display text-lg font-bold text-[#F5DBA0] mt-0.5">
-                  Trial of Spirit &amp; Gladiatorum Sodalitas — Earn Civis Atlantis
+                  The Trial of Spirit happens in the living city
                 </h2>
                 <p className="text-xs text-[#C6BAA6] mt-1 max-w-2xl">
-                  Answer Examinator-III&rsquo;s {activeVettingInquiries.length} doctrinal &amp; character inquiries, then defeat the Proctor in 3D Turn-Based AP combat under Regula Octava.
+                  Examinator-III asks his {totalInquiries} inquiries in person at the Gate of Initiation. This page is the official record — the replies, the verdict and the Regula Octava duel live in his speech bubble in the 3D world.
                 </p>
               </div>
             </div>
@@ -1072,7 +1069,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 <div className="text-[#EAE1D0]" data-testid="vetting-inquiry-counter">
                   Inquiries:{' '}
                   <strong className="text-[#D4A44A]">
-                    {campaign.vetting.passedInquiryIds.length}/{activeVettingInquiries.length}
+                    {passedCount}/{totalInquiries}
                   </strong>
                 </div>
                 <div className="text-[#EAE1D0]">
@@ -1082,17 +1079,28 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </strong>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setVetting3DOpen(true)}
-                className="px-3 py-1.5 rounded border border-[#3EE8D2]/70 bg-[#0F2A2B] hover:bg-[#14363A] text-[11px] font-display uppercase tracking-wider text-[#7CE0C9]"
-              >
-                View in 3D
-              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-testid="enter-trial-in-city"
+              onClick={() => onEnterTrialInCity?.()}
+              className="px-4 py-2.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-xs uppercase tracking-wider transition-colors"
+            >
+              {campaign.vetting.duelWon
+                ? 'Walk the Civic Quarter →'
+                : passedCount >= totalInquiries
+                  ? 'Enter the Regula Octava Duel in the City →'
+                  : 'Enter the Trial in the City →'}
+            </button>
+            <p className="text-xs text-[#C6BAA6] max-w-2xl">
+              Walk up to Examinator-III. His speech bubble carries the replies and Accepted/Refused verdicts; the duel CTA appears once all inquiries are passed.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {activeVettingInquiries.map((inq) => {
               const passed = campaign.vetting.passedInquiryIds.includes(inq.id);
               return (
@@ -1108,81 +1116,44 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-display text-xs font-bold text-[#F5DBA0]">{inq.pillar}</span>
                     <span className="font-mono-num text-[10px] text-[#A39887]">
-                      {passed ? 'PASSED' : inq.clauseRef}
+                      {passed ? 'PASSED' : 'UNDER REVIEW'}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#C6BAA6] mb-2 leading-relaxed">{inq.question}</p>
-                  {passed ? (
-                    <p className="text-[11px] text-[#7CE0C9] font-medium">Gate verified by Examinator-III.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {inq.options.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            const res = onAnswerVetting(inq.id, idx);
-                            setVetFeedback(res.feedback);
-                          }}
-                          className="w-full text-left text-[11px] px-2.5 py-1.5 rounded border border-[#3B322B] bg-[#1A1620] hover:border-[#D4A44A] text-[#EAE1D0] transition-colors"
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <p className={`text-[11px] font-medium ${passed ? 'text-[#7CE0C9]' : 'text-[#A39887]'}`}>
+                    {passed
+                      ? 'Gate verified by Examinator-III.'
+                      : 'Awaiting Examinator-III in the 3D city.'}
+                  </p>
                 </div>
               );
             })}
-
-            {/* Regula Octava 3D AP Combat Duel */}
-            <div
-              className={`rounded border p-3 flex flex-col justify-between ${
-                campaign.vetting.duelWon
-                  ? 'bg-[#12221E] border-[#2E7A69]'
-                  : 'bg-[#211216] border-[#7A353B]'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-display text-xs font-bold text-[#F5DBA0]">Gladiatorum Sodalitas</span>
-                  <span className="font-mono-num text-[10px] text-[#F08E8E]">Regula Octava</span>
-                </div>
-                <p className="text-[11px] text-[#C6BAA6] leading-relaxed mb-2">
-                  &ldquo;If this is your first time at Gladiatorum Sodalitas, you have to fight.&rdquo; Face Examinator-III and an Arena Automaton in the 3D Tactical Arena (AP combat).
-                </p>
-              </div>
-              {campaign.vetting.duelWon ? (
-                <p className="text-xs text-[#7CE0C9] font-medium">Arena victory recorded in the Witness Chain.</p>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="vetting-duel-cta"
-                  onClick={onLaunchVettingDuel}
-                  className="w-full py-2.5 px-3 rounded bg-[#8C262E] hover:bg-[#A62E38] border border-[#D4A44A] text-[#FFF6E5] font-display text-xs uppercase tracking-wider font-bold transition-colors"
-                >
-                  Enter Gladiatorum Duel (3D AP)
-                </button>
-              )}
-            </div>
           </div>
 
-          {vetFeedback && (
-            <p className="mt-2 text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-3">
-              <strong>Examinator-III:</strong> {vetFeedback}
+          <div
+            className={`rounded border p-3 flex flex-wrap items-center justify-between gap-3 ${
+              campaign.vetting.duelWon
+                ? 'bg-[#12221E] border-[#2E7A69]'
+                : 'bg-[#211216] border-[#7A353B]'
+            }`}
+          >
+            <div>
+              <div className="font-display text-xs font-bold text-[#F5DBA0]">Gladiatorum Sodalitas · Regula Octava</div>
+              <p className="text-[11px] text-[#C6BAA6] leading-relaxed">
+                The duel is called from Examinator-III&rsquo;s final speech bubble in the 3D city after all inquiries are passed.
+              </p>
+            </div>
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#F08E8E]">
+              {campaign.vetting.duelWon ? 'Arena victory recorded in the Witness Chain.' : 'The docket does not launch the duel.'}
+            </span>
+          </div>
+
+          {campaign.vetting.verdictNote && (
+            <p className="text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-3">
+              <strong>Examinator-III:</strong> {campaign.vetting.verdictNote}
             </p>
           )}
         </section>
-
-        {vetting3DOpen && currentVettingInquiry && (
-          <Vetting3D
-            vettingAgentName={campaign.vetting.vettingAgentName}
-            playerName={campaign.profile.name}
-            question={currentVettingInquiry.question}
-            pillar={currentVettingInquiry.pillar}
-            onClose={() => setVetting3DOpen(false)}
-          />
-        )}
       </div>
     );
   }
@@ -7265,15 +7236,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
         );
       })()}
 
-      {vetting3DOpen && currentVettingInquiry && (
-        <Vetting3D
-          vettingAgentName={campaign.vetting.vettingAgentName}
-          playerName={campaign.profile.name}
-          question={currentVettingInquiry.question}
-          pillar={currentVettingInquiry.pillar}
-          onClose={() => setVetting3DOpen(false)}
-        />
-      )}
     </div>
   );
 };
