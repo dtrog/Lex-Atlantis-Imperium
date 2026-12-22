@@ -1203,6 +1203,7 @@ export class ActorAnimController {
     options: ActorAnimControllerOptions = {},
   ) {
     this.rig = rig;
+    rig.root.userData.actorAnimController = this;
     this.rigScale =
       Number.isFinite(rig.scale) && rig.scale > 0 ? rig.scale : 1;
     this.isBeast =

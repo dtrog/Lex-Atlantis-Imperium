@@ -1,0 +1,97 @@
+{
+  "schema": "lex-atlantis.living-cast-beasts.v1",
+  "units": "metres",
+  "blender": "5.3.1",
+  "workflow": "Blender 5.3.1 -> standalone Y-up GLB -> studio 1200px preview; static display meshes; deterministic",
+  "assets": [
+    {
+      "asset": "sovereign_hound_highres",
+      "generator": "scripts/blender/living_cast_beasts.py",
+      "blender": "5.3.1",
+      "glb": {
+        "path": "public/models/sovereign_hound_highres.glb",
+        "bytes": 284452,
+        "sha256": "1bb78086e528efc1791331e7b9933f74000916ca51ff35c98e8b900b8cbdadec"
+      },
+      "preview": {
+        "path": "docs/visuals/living_cast_hound_preview.png",
+        "bytes": 1452790,
+        "sha256": "3944ab9e66d5777e8f24acdd21481796339bbf8d2d94ac7e08c12a43db561227"
+      },
+      "objects": 93,
+      "tris": 16852,
+      "verts": 8596,
+      "bounds": {
+        "min": [
+          -0.3334,
+          -1.2192,
+          0.0034
+        ],
+        "max": [
+          0.3334,
+          0.9788,
+          1.6785
+        ],
+        "heightM": 1.6751
+      },
+      "materials": [
+        "MAT-LC-Hound-Belly",
+        "MAT-LC-Hound-Brass",
+        "MAT-LC-Hound-BrassAged",
+        "MAT-LC-Hound-Coat",
+        "MAT-LC-Hound-CoatLight",
+        "MAT-LC-Hound-Crimson",
+        "MAT-LC-Hound-EyeGlow",
+        "MAT-LC-Hound-Fang",
+        "MAT-LC-Hound-Leather",
+        "MAT-LC-Hound-Nose",
+        "MAT-LC-Hound-Steel"
+      ]
+    },
+    {
+      "asset": "arena_lion_highres",
+      "generator": "scripts/blender/living_cast_beasts.py",
+      "blender": "5.3.1",
+      "glb": {
+        "path": "public/models/arena_lion_highres.glb",
+        "bytes": 276944,
+        "sha256": "0dbfc3b08d97d76079c96220206b3488af2910e58a1b4a0b982e45a771df3f3b"
+      },
+      "preview": {
+        "path": "docs/visuals/living_cast_lion_preview.png",
+        "bytes": 1462221,
+        "sha256": "7947d62b2626a3a288ff314fb13d6192d01090a830f62ee27c81e2d921add50b"
+      },
+      "objects": 114,
+      "tris": 14772,
+      "verts": 7884,
+      "bounds": {
+        "min": [
+          -0.4344,
+          -1.1384,
+          0.0062
+        ],
+        "max": [
+          0.456,
+          1.0754,
+          2.0874
+        ],
+        "heightM": 2.0812
+      },
+      "materials": [
+        "MAT-LC-Lion-Belly",
+        "MAT-LC-Lion-Brass",
+        "MAT-LC-Lion-Claw",
+        "MAT-LC-Lion-EyeGlow",
+        "MAT-LC-Lion-Fang",
+        "MAT-LC-Lion-Fur",
+        "MAT-LC-Lion-FurLight",
+        "MAT-LC-Lion-Harness",
+        "MAT-LC-Lion-Mane",
+        "MAT-LC-Lion-ManeGold",
+        "MAT-LC-Lion-Nose",
+        "MAT-LC-Lion-Scar"
+      ]
+    }
+  ]
+}

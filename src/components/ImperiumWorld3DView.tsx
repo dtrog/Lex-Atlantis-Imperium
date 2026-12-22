@@ -109,7 +109,7 @@ import {
   civicRoleProgress,
   currentCivicRole,
 } from '../game/civicRoleEngine';
-import { ActiveTheater, CampaignState, OfficePracticeId } from '../game/types';
+import { ActiveTheater, ArenaWeaponId, CampaignState, OfficePracticeId } from '../game/types';
 import { CharacterStage3D, type CharacterStage3DProps } from './CharacterStage3D';
 import { CivicRolePanel } from './CivicRolePanel';
 import { CivicInstrumentsPanel } from './CivicInstrumentsPanel';
@@ -148,6 +148,17 @@ import {
 import { WORLD_TEXTURES, WORLD_TEXTURE_KEYS, type WorldTextureKey } from './world3d/worldTextures';
 import { WAVE18_TEXTURES, WAVE18_TEXTURE_KEYS, type Wave18TextureKey } from './world3d/worldTexturesWave18';
 import { createLivingAtmosphere } from './world3d/livingAtmosphere';
+import {
+  HighResCastLibrary,
+  attachHighResClone,
+  liftArenaGearToHighRes,
+  resolveLivingRetinue,
+  retinueFormationPoint,
+  type HighResModelId,
+  type RetinueMember,
+} from './world3d/livingCast';
+import { attachArenaGear, createArenaGearProp } from './scene3d/arenaGearProps';
+import { arenaWeaponForUnit } from '../game/arenaGear';
 import {
   InkOutlineBudget,
   InkOutlineLodController,
@@ -424,7 +435,7 @@ const LANDMARK_CAMERAS: Record<
   councils: { label: 'Councils & AI Senate', pos: [-4.2, 4.8, 1.6], target: [-10.2, 1.5, -3.5] },
   domus: { label: 'Domus: Spouse & Children', pos: [-4.5, 4.2, 12.2], target: [-9.2, 1.2, 7.2] },
   houses: { label: 'Houses & Citizens', pos: [-13.8, 5.2, 13.0], target: [-8.5, 1.0, 8.2] },
-  gladiators: { label: 'Gladiator Arena Fight', pos: [10.2, 6.2, 13.4], target: [10.2, 1.2, 6.2] },
+  gladiators: { label: 'Gladiator Arena Fight', pos: [10.2, 6.5, 18.0], target: [10.2, 2.25, 6.2] },
   rivals: { label: 'Rival Leaders Pavilion', pos: [4.5, 4.6, 0.8], target: [10.0, 1.4, -4.5] },
   forum: { label: 'Civic Quarter & Forum', pos: [9.7, 8.4, -3.4], target: [0, 1.5, -16.2] },
   vetting: { label: 'Trial of Spirit · Examinator', pos: [1.4, 3.39, 4.42], target: [-0.85, 1.4, 0.5] },
@@ -636,6 +647,16 @@ interface DynamicActorSlot {
   ctrl: ActorAnimController;
   isMartial?: boolean;
   wasAttacking?: boolean;
+  /** Campaign id for active ally / slave / pet matching. */
+  memberId?: string;
+}
+
+interface LivingRetinueSlot {
+  member: RetinueMember;
+  slot: DynamicActorSlot;
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 interface DynamicSceneState {
@@ -656,6 +677,8 @@ interface DynamicSceneState {
   heirSlots: DynamicActorSlot[];
   heirMartialFlags: boolean[];
   houndSlot: DynamicActorSlot;
+  slaveSlots: DynamicActorSlot[];
+  retinueSlots: LivingRetinueSlot[];
 }
 
 interface SceneRuntimeState {
@@ -824,6 +847,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     () => computeStructuralSceneKey(campaign, officeDef.title),
     [campaign, officeDef.title],
   );
+
+  const battleBound = useMemo(() => resolveLivingRetinue(campaign), [campaign]);
 
   // Build rich WorldEntityMetadata directory dynamically from live CampaignState
   const worldEntities = useMemo<WorldEntityMetadata[]>(() => {
@@ -1681,6 +1706,20 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const staticPickables: THREE.Object3D[] = [];
     const staticRigs: ArticulatedActorRig[] = [];
     const actorRigById = new Map<string, ArticulatedActorRig>();
+
+    // High-resolution living cast: the established Blender GLBs are loaded once,
+    // merged by material and cloned onto the animated rigs. A missing asset
+    // leaves the working procedural actor visible. No gameplay state is replaced.
+    let refreshLivingCast: () => void = () => {};
+    let highResCastDisposed = false;
+    const highResCast = new HighResCastLibrary(() => {
+      if (highResCastDisposed) return;
+      container.setAttribute('data-highres-cast-loaded', highResCast.loadedIds().join(','));
+      container.setAttribute('data-highres-cast-failed', highResCast.failedIds().join(','));
+      refreshLivingCast();
+      renderOnceRef.current?.();
+    });
+    highResCast.preload();
     const worldDust = addDustMotes(scene, {
       count: isSoftwareGl ? 90 : 300,
       color: 0xffd3a0,
@@ -2483,7 +2522,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     fountain.position.set(-8.2, 0.18, 7.6);
     scene.add(fountain);
 
-    const arenaCrowdBobbers: Array<{ mesh: THREE.Object3D; phase: number }> = [];
+    const arenaCrowdBobbers: Array<{ mesh: THREE.Object3D; phase: number; baseY: number }> = [];
+    const arenaMobAnchors: Array<{ anchor: THREE.Group; modelId: HighResModelId; desiredHeight: number }> = [];
+    const arenaMobSigns: Array<{ sign: THREE.Object3D; phase: number }> = [];
 
     // ==================== 5. AMPHITHEATRUM ATLANTIDIS (ARTICULATED DUEL + VFX) ====================
     const arenaGroup = new THREE.Group();
@@ -2553,53 +2594,217 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       pennant.rotation.y = Math.PI / 2 - angle;
       arenaGroup.add(pennant);
     }
-    for (let i = 0; i < (isSoftwareGl ? 12 : 22); i += 1) {
-      const angle = (i / (isSoftwareGl ? 12 : 22)) * Math.PI * 2;
-      const spectator = new THREE.Group();
-      const torso = new THREE.Mesh(
-        new THREE.ConeGeometry(0.2, 0.58, 5),
-        i % 4 === 0 ? marbleMat : basaltMat,
-      );
-      torso.position.y = 2.6;
-      const head = new THREE.Mesh(
-        isSoftwareGl
-          ? new THREE.SphereGeometry(0.125, 6, 5)
-          : new THREE.SphereGeometry(0.125, 8, 6),
-        i % 5 === 0 ? windowGlowMat : basaltMat,
-      );
-      head.position.y = 3.02;
-      spectator.add(torso, head);
-      spectator.position.set(Math.cos(angle) * 5.27, 0, Math.sin(angle) * 5.27);
-      spectator.rotation.y = Math.PI - angle;
-      spectator.scale.setScalar(0.92 + (i % 3) * 0.07);
-      arenaGroup.add(spectator);
-      arenaCrowdBobbers.push({ mesh: spectator, phase: i * 0.83 });
+    // Wave 31 — The mob is no longer anonymous cones. A thinner ring of
+    // Blender-authored high-resolution spectators stands on the new gallery
+    // around the sand. Each has a readable placard, varied silhouette, and
+    // the humiliating arena props from the real armory (rubber chicken,
+    // pacifier scepter, shame crown, shock collar, gilded manacles).
+    const arenaMobBaseY = 2.24;
+    const arenaMobWalkway = new THREE.Mesh(
+      new THREE.RingGeometry(4.72, 6.22, isSoftwareGl ? 24 : 72, 1),
+      outerWallMat,
+    );
+    arenaMobWalkway.rotation.x = -Math.PI / 2;
+    arenaMobWalkway.position.y = arenaMobBaseY;
+    arenaMobWalkway.receiveShadow = receiveShadow;
+    arenaGroup.add(arenaMobWalkway);
+    const arenaMobRail = new THREE.Mesh(
+      new THREE.TorusGeometry(6.18, 0.075, isSoftwareGl ? 5 : 8, isSoftwareGl ? 24 : 64),
+      brassMat,
+    );
+    arenaMobRail.rotation.x = Math.PI / 2;
+    arenaMobRail.position.y = arenaMobBaseY - 0.01;
+    arenaGroup.add(arenaMobRail);
+
+    const createMobSign = (headline: string, subline: string, accent: string, boardScale = 1): THREE.Group => {
+      const cw = 512;
+      const ch = 232;
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+      const sign = new THREE.Group();
+      sign.userData.arenaMobSign = true;
+      if (ctx) {
+        ctx.fillStyle = '#20080c';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = '#d2a04a';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(7, 7, cw - 14, ch - 14);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(23, 23, cw - 46, ch - 46);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let size = 76;
+        ctx.font = '700 ' + size + 'px Georgia, serif';
+        while (size > 34 && ctx.measureText(headline).width > cw - 58) {
+          size -= 3;
+          ctx.font = '700 ' + size + 'px Georgia, serif';
+        }
+        ctx.fillStyle = '#fff0c8';
+        ctx.fillText(headline, cw / 2, ch * 0.43);
+        ctx.font = 'italic 600 30px Georgia, serif';
+        ctx.fillStyle = accent;
+        ctx.fillText(subline, cw / 2, ch * 0.76);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        staticTextures.push(texture);
+        const boardMat = new THREE.MeshBasicMaterial({
+          map: texture,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        });
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.58), boardMat);
+        board.position.set(0, 2.03 * boardScale, 0.02);
+        board.scale.set(boardScale, boardScale, 1);
+        const stick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.55 * boardScale, 0.06), brassMat);
+        stick.position.set(0, 1.31 * boardScale, 0);
+        sign.add(board, stick);
+        sign.traverse((item) => {
+          item.userData.arenaMobCostume = true;
+        });
+      }
+      return sign;
+    };
+
+    const arenaMobSpecs: Array<{
+      theta: number;
+      modelId: HighResModelId;
+      height: number;
+      gear?: ArenaWeaponId;
+      gearScale?: number;
+      gearAt?: [number, number, number];
+      gearRot?: [number, number, number];
+      sign: [string, string];
+      accent: string;
+    }> = [
+      { theta: 3.05, modelId: 'citizen', height: 1.86, gear: 'rubber_chicken', gearScale: 1.55, gearAt: [0.36, 1.02, 0.22], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
+      { theta: 3.34, modelId: 'vanguard', height: 1.8, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.36, 0.72, 0.15], sign: ['NO MERCY', 'LAUGH WHILE HE BLEEDS'], accent: '#e6b24a' },
+      { theta: 3.66, modelId: 'citizen', height: 1.89, gear: 'cap_and_bells', gearScale: 1.05, gearAt: [0, 1.7, 0], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
+      { theta: 3.96, modelId: 'executioner', height: 1.95, gear: 'thorn_crown', gearScale: 1.05, gearAt: [0, 1.8, 0], sign: ['TEAR HIM APART', 'SIC SEMPER LUSOR'], accent: '#ea6652' },
+      { theta: 4.26, modelId: 'vanguard', height: 1.82, gear: 'gilded_manacles', gearScale: 1.25, gearAt: [0.31, 1.33, 0.16], sign: ['MAKE HIM DANCE', 'ANOTHER ROUND'], accent: '#e6b24a' },
+      { theta: 5.12, modelId: 'citizen', height: 1.86, gear: 'shock_collar', gearScale: 1.15, gearAt: [0, 1.58, 0], sign: ['SHAME! SHAME!', 'THE LEDGER REMEMBERS'], accent: '#ea6652' },
+      { theta: 5.42, modelId: 'psychiatrist', height: 1.84, gear: 'rubber_chicken', gearScale: 1.65, gearAt: [0.36, 1.0, 0.22], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
+      { theta: 5.74, modelId: 'vanguard', height: 1.9, gear: 'wooden_rudis', gearScale: 1.05, gearAt: [0.33, 0.8, 0.16], sign: ['CRUSH THE CHAMPION', 'DEATH IS A SPECTACLE'], accent: '#e6b24a' },
+      { theta: 6.02, modelId: 'executioner', height: 1.96, gear: 'rubber_chicken', gearScale: 1.7, gearAt: [0.36, 1.02, 0.22], gearRot: [0, 0.05, -0.18], sign: ['LAUGH AT THE FALLEN', 'MORS VEL GLORIA'], accent: '#ea6652' },
+      { theta: 6.21, modelId: 'citizen', height: 1.86, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.36, 0.72, 0.15], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
+    ];
+    const arenaMobGearIds = new Set<string>();
+    for (let i = 0; i < arenaMobSpecs.length; i += 1) {
+      if (isSoftwareGl && i % 3 === 1) continue;
+      const spec = arenaMobSpecs[i];
+      const anchor = new THREE.Group();
+      anchor.name = 'arena_highres_mob_' + i;
+      anchor.position.set(Math.cos(spec.theta) * 5.5, arenaMobBaseY, Math.sin(spec.theta) * 5.5);
+      anchor.rotation.y = Math.atan2(-anchor.position.x, -anchor.position.z);
+      arenaGroup.add(anchor);
+      anchor.userData.arenaCrowdGesture = 'idle';
+      anchor.userData.actorAnimController = {
+        getState: () => (anchor.userData.arenaCrowdGesture as ActorAnimState | undefined) ?? 'idle',
+      };
+      arenaMobAnchors.push({ anchor, modelId: spec.modelId, desiredHeight: spec.height });
+      const sign = createMobSign(spec.sign[0], spec.sign[1], spec.accent);
+      anchor.add(sign);
+      arenaMobSigns.push({ sign, phase: i * 0.83 });
+      if (spec.gear) {
+        const prop = createArenaGearProp(spec.gear, spec.gearScale ?? 1);
+        if (prop) {
+          const at = spec.gearAt ?? [0.34, 1.02, 0.2];
+          prop.position.set(at[0], at[1], at[2]);
+          if (spec.gearRot) prop.rotation.set(spec.gearRot[0], spec.gearRot[1], spec.gearRot[2]);
+          prop.traverse((item) => {
+            item.userData.arenaMobCostume = true;
+          });
+          anchor.add(prop);
+          arenaMobGearIds.add(spec.gear);
+        }
+      }
+      arenaCrowdBobbers.push({ mesh: anchor, phase: i * 0.83, baseY: arenaMobBaseY });
     }
-    [
-      { ox: -3.55, oz: -2.65, h: 2.2, spire: 2.35 },
-      { ox: 3.55, oz: -2.65, h: 2.2, spire: 2.35 },
-      { ox: 0, oz: -3.75, h: 1.65, spire: 1.9 },
-    ].forEach((spire) => {
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, spire.h, 0.42),
-        basaltMat,
-      );
-      tower.position.set(spire.ox, 2.2 + spire.h / 2, spire.oz);
-      arenaGroup.add(tower);
-      const cap = new THREE.Mesh(
-        new THREE.ConeGeometry(0.36, spire.spire, 4),
-        roofTileMat,
-      );
-      cap.rotation.y = Math.PI / 4;
-      cap.position.set(spire.ox, 2.2 + spire.h + spire.spire / 2, spire.oz);
-      arenaGroup.add(cap);
-    });
+    container.setAttribute('data-arena-vicious-atmosphere', 'imperator-pulvinar+vicious-mob+humiliation-gear');
+    container.setAttribute('data-arena-humiliation-gear', [...arenaMobGearIds].join(','));
+    container.setAttribute('data-arena-highres-mob', '0');
+
+    // A proper royal pulvinar gives the wicked Imperator a face, a crown and
+    // a throne above the mob. The old centre spire was removed so he reads
+    // clearly from the arena camera, rather than hiding behind its shaft.
+    const arenaRoyalBox = new THREE.Group();
+    arenaRoyalBox.name = 'arena_imperators_pulvinar';
+    arenaGroup.add(arenaRoyalBox);
+    const royalDais = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.98, 1.27), marbleMat);
+    royalDais.position.set(0, 2.73, -5.66);
+    royalDais.castShadow = castShadow;
+    royalDais.receiveShadow = receiveShadow;
+    arenaRoyalBox.add(royalDais);
+    const royalStep = new THREE.Mesh(new THREE.BoxGeometry(3.34, 0.27, 0.54), marbleMat);
+    royalStep.position.set(0, 2.375, -4.98);
+    arenaRoyalBox.add(royalStep);
+    const royalCarpet = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.025, 1.2), skylineBannerMat);
+    royalCarpet.position.set(0, 3.228, -5.66);
+    arenaRoyalBox.add(royalCarpet);
+    for (const px of [-1.3, 1.3]) {
+      const canopyPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.35, 0.12), basaltMat);
+      canopyPost.position.set(px, 4.395, -5.62);
+      arenaRoyalBox.add(canopyPost);
+      const postCap = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.2), brassMat);
+      postCap.position.set(px, 5.56, -5.62);
+      arenaRoyalBox.add(postCap);
+      const brazierBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.16, 10), brassMat);
+      brazierBowl.position.set(px * 0.86, 3.42, -4.92);
+      arenaRoyalBox.add(brazierBowl);
+      const brazierFlame = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), windowGlowMat);
+      brazierFlame.position.set(px * 0.86, 3.6, -4.92);
+      brazierFlame.scale.y = 1.26;
+      arenaRoyalBox.add(brazierFlame);
+    }
+    const royalCanopy = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.2, 1.38), roofTileMat);
+    royalCanopy.position.set(0, 5.68, -5.66);
+    royalCanopy.castShadow = castShadow;
+    arenaRoyalBox.add(royalCanopy);
+    const royalTrim = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 1.54), brassMat);
+    royalTrim.position.set(0, 5.56, -5.66);
+    arenaRoyalBox.add(royalTrim);
+    const royalValance = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.3, 0.07), skylineBannerMat);
+    royalValance.position.set(0, 5.39, -4.95);
+    arenaRoyalBox.add(royalValance);
+    const royalBackdrop = new THREE.Mesh(new THREE.BoxGeometry(2.64, 1.1, 0.06), skylineBannerMat);
+    royalBackdrop.position.set(0, 4.72, -6.27);
+    arenaRoyalBox.add(royalBackdrop);
+    const royalFinial = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 4), brassMat);
+    royalFinial.rotation.y = Math.PI / 4;
+    royalFinial.position.set(0, 6.08, -5.66);
+    arenaRoyalBox.add(royalFinial);
+
+    const arenaRoyalAnchor = new THREE.Group();
+    arenaRoyalAnchor.name = 'arena_highres_imperator';
+    arenaRoyalAnchor.position.set(0, 3.23, -5.66);
+    arenaGroup.add(arenaRoyalAnchor);
+    arenaRoyalAnchor.userData.arenaCrowdGesture = 'idle';
+    arenaRoyalAnchor.userData.actorAnimController = {
+      getState: () => (arenaRoyalAnchor.userData.arenaCrowdGesture as ActorAnimState | undefined) ?? 'idle',
+    };
+    arenaMobAnchors.push({ anchor: arenaRoyalAnchor, modelId: 'executioner', desiredHeight: 2.22 });
+    const imperialLaurel = createArenaGearProp('laurel_dominator', 1.2);
+    if (imperialLaurel) {
+      imperialLaurel.position.set(0, 1.99, 0.03);
+      imperialLaurel.traverse((item) => {
+        item.userData.arenaMobCostume = true;
+      });
+      arenaRoyalAnchor.add(imperialLaurel);
+    }
+    const imperialNameSign = createMobSign('IMPERATOR AURELIAN', 'CAESAR · THUMBS DOWN', '#ffd369', 0.95);
+    imperialNameSign.position.set(0, 0.01, 0.72);
+    imperialNameSign.children[1].visible = false;
+    arenaRoyalAnchor.add(imperialNameSign);
+
     addStaticLabel(
       arenaGroup,
       'PANEM ET CIRCENSES',
       '#F08E8E',
-      5.25,
-      'MORS VEL GLORIA · THE MOB IS WATCHING',
+      6.72,
+      'MORS VEL GLORIA · IMPERATOR AURELIAN · THE MOB IS WATCHING',
     );
 
     const combatPivot = new THREE.Group();
@@ -2610,6 +2815,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       castShadow,
       receiveShadow,
     });
+    murmilloRig.root.userData.highResModel = 'executioner';
     const murmilloCtrl = createActorAnimController(murmilloRig, { phaseOffset: 0.15 });
     staticRigs.push(murmilloRig);
     actorRigById.set('murmillo', murmilloRig);
@@ -2619,6 +2825,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       castShadow,
       receiveShadow,
     });
+    retiariusRig.root.userData.highResModel = 'vanguard';
     const retiariusCtrl = createActorAnimController(retiariusRig, { phaseOffset: 0.55 });
     staticRigs.push(retiariusRig);
     actorRigById.set('retiarius', retiariusRig);
@@ -2628,6 +2835,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       castShadow,
       receiveShadow,
     });
+    arenaLionRig.root.userData.highResModel = 'lion';
     const arenaLionCtrl = createActorAnimController(arenaLionRig, { phaseOffset: 0.95 });
     staticRigs.push(arenaLionRig);
     actorRigById.set('arenaLion', arenaLionRig);
@@ -3403,6 +3611,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     });
     medicusRig.root.position.set(-1.4, 0.2, 1.2);
     medicusRig.root.rotation.y = Math.atan2(0 - -1.4, 0.3 - 1.2);
+    medicusRig.root.userData.highResModel = 'psychiatrist';
     const medicusCtrl = createActorAnimController(medicusRig, { phaseOffset: 0.4 });
     asylumActorControllers.push(medicusCtrl);
     staticRigs.push(medicusRig);
@@ -3418,6 +3627,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       });
       orderly.root.position.set(1.9, 0.2, oz);
       orderly.root.rotation.y = Math.atan2(-1.9, 0 - oz);
+      orderly.root.userData.highResModel = 'executioner';
       asylumActorControllers.push(createActorAnimController(orderly, { phaseOffset: 0.8 + idx * 0.6 }));
       staticRigs.push(orderly);
       asylumGroup.add(orderly.root);
@@ -3436,6 +3646,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       });
       inmate.root.position.set(patient.x, 0.2, patient.z);
       inmate.root.rotation.y = patient.yaw;
+      inmate.root.userData.highResModel = 'scribe';
       asylumActorControllers.push(createActorAnimController(inmate, { phaseOffset: 1.2 + idx * 0.7 }));
       staticRigs.push(inmate);
       asylumGroup.add(inmate.root);
@@ -6429,6 +6640,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // W2-PALACE-01: the Imperator now stands on the front throne dais at
       // world z −3.14, in front of the hall face; the guards flank him there.
       imperatorRig.root.position.set(0, 1.3, -3.14);
+      imperatorRig.root.userData.highResModel = 'executioner';
       {
         const stageBox = new THREE.Box3().setFromObject(imperatorRig.root);
         palaceStageRef.current = {
@@ -6453,6 +6665,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           receiveShadow,
         });
         guardRig.root.position.set(gx, 1.3, -2.86);
+        guardRig.root.userData.highResModel = 'citizen';
         const guardCtrl = createActorAnimController(guardRig, {
           phaseOffset: 0.7 + gIdx * 1.2,
         });
@@ -6491,6 +6704,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           receiveShadow,
         });
         const ctrl = createActorAnimController(rig, { phaseOffset: idx * 0.63 });
+        rig.root.userData.highResModel = agent.gender === 'female' ? 'vanguard' : 'citizen';
         addDynLabel(rig.root, agent.name, '#3EE8D2', 1.7, agent.officeTitle);
         rigs.push(rig);
         allControllers.push(ctrl);
@@ -6542,6 +6756,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         1.7,
         camp.dynasty.spouseName ? 'Sworn Spouse' : 'Patrician Courtier',
       );
+      spouseRig.root.userData.highResModel = spouseGender === 'female' ? 'vanguard' : 'citizen';
       const spouseCtrl = createActorAnimController(spouseRig, { phaseOffset: 0.45 });
       rigs.push(spouseRig);
       allControllers.push(spouseCtrl);
@@ -6563,6 +6778,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             castShadow,
             receiveShadow,
           });
+          rig.root.userData.highResModel = heir.gender === 'female' ? 'vanguard' : 'citizen';
           addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, heirOverlayLabel(heir));
           const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
           rigs.push(rig);
@@ -6582,6 +6798,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             castShadow,
             receiveShadow,
           });
+          rig.root.userData.highResModel = idx === 0 ? 'citizen' : 'vanguard';
           if (idx === 0) {
             addDynLabel(rig.root, 'Villa Youths', '#7CE0C9', 1.28, 'Academy Wards');
           }
@@ -6600,12 +6817,78 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         castShadow,
         receiveShadow,
       });
+      houndRig.root.userData.highResModel = 'hound';
+      houndRig.root.userData.retinuePetSlot = true;
       const houndCtrl = createActorAnimController(houndRig, { phaseOffset: 0.8 });
       rigs.push(houndRig);
       allControllers.push(houndCtrl);
       attachPickableTo(pickables, houndRig.root, 'entity_domus_villa');
       dynamicRoot.add(houndRig.root);
-      const houndSlot: DynamicActorSlot = { rig: houndRig, ctrl: houndCtrl };
+      const houndSlot: DynamicActorSlot = { rig: houndRig, ctrl: houndCtrl, memberId: camp.activePetId ?? undefined };
+
+      // Slaves are real people, not scenery: up to two living souls stand by the
+      // Domus in the high-resolution cast. The one enlisted for battle follows.
+      const slaveSlots: DynamicActorSlot[] = [];
+      const livingSlaves = camp.slaves
+        .filter((slave) => slave.health > 0)
+        .sort((a, b) => Number(b.id === camp.activeSlaveId) - Number(a.id === camp.activeSlaveId))
+        .slice(0, 2);
+      livingSlaves.forEach((slave, idx) => {
+        const rig = buildArticulatedHumanoid({
+          archetype: 'citizen',
+          gender: slave.gender,
+          scale: 0.94,
+          castShadow,
+          receiveShadow,
+        });
+        rig.root.userData.highResModel = slave.gender === 'female' ? 'vanguard' : 'citizen';
+        rig.root.position.set(-8.7 + idx * 0.56, 0, 8.25 + idx * 0.3);
+        const bound = slave.id === camp.activeSlaveId;
+        addDynLabel(rig.root, slave.name, '#E0B04E', 1.68, bound ? 'Enlisted Slave · Battle-bound' : 'Household Slave');
+        const ctrl = createActorAnimController(rig, { phaseOffset: 0.9 + idx * 0.55 });
+        rigs.push(rig);
+        allControllers.push(ctrl);
+        slaveSlots.push({ rig, ctrl, memberId: slave.id });
+        attachPickableTo(pickables, rig.root, 'entity_domus_villa');
+        dynamicRoot.add(rig.root);
+      });
+
+      // The Polity enlist buttons (activeAllySupport / activeSlaveId /
+      // activePetId) already decide who fights. The same choices now put those
+      // actors in a battle-bound formation behind the Sovereign.
+      const retinueSlots: Array<{ member: RetinueMember; slot: DynamicActorSlot; x: number; z: number; yaw: number }> = [];
+      const resolvedRetinue = resolveLivingRetinue(camp);
+      for (let mi = 0; mi < resolvedRetinue.length; mi += 1) {
+        const member = resolvedRetinue[mi];
+        let slot: DynamicActorSlot | undefined;
+        if (member.kind === 'ally') {
+          if (camp.dynasty.spouseAgentId === member.id) slot = spouseSlot;
+          else {
+            const hi = camp.dynasty.heirs.slice(0, 4).findIndex((heir) => heir.id === member.id);
+            if (hi >= 0) slot = heirSlots[hi];
+            else {
+              const ci = camp.autonomousAgents.slice(0, 7).findIndex((agent) => agent.id === member.id);
+              if (ci >= 0) slot = citizenSlots[ci];
+            }
+          }
+        } else if (member.kind === 'slave') {
+          slot = slaveSlots.find((candidate) => candidate.memberId === member.id);
+        } else {
+          slot = houndSlot;
+        }
+        if (!slot) continue;
+        slot.rig.root.userData.highResModel = member.modelId;
+        slot.rig.root.userData.retinueBound = member.kind;
+        const unitKey = member.kind === 'pet' ? 'pet_' + member.id : member.kind === 'slave' ? 'slave_' + member.id : 'ally_' + member.id;
+        const gear = arenaWeaponForUnit(camp, unitKey);
+        if (gear) attachArenaGear(slot.rig, gear);
+        const fp = retinueFormationPoint(heroPosRef.current.x, heroPosRef.current.z, heroPosRef.current.yaw, retinueSlots.length);
+        retinueSlots.push({ member, slot, x: fp.x, z: fp.z, yaw: heroPosRef.current.yaw });
+      }
+
+      container.setAttribute('data-living-retinue', String(retinueSlots.length));
+      container.setAttribute('data-living-retinue-names', retinueSlots.map((bound) => bound.member.name).join(','));
+      container.setAttribute('data-living-retinue-gear', retinueSlots.map((bound) => bound.member.gearName ?? '').filter(Boolean).join(','));
 
       // Rival Holograms
       camp.rivalFactions.forEach((rival, idx) => {
@@ -6643,6 +6926,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           1.78,
           `Rival · Inf ${rival.influence}%`,
         );
+        rivalRig.root.userData.highResModel = idx % 2 === 0 ? 'citizen' : 'vanguard';
+        rivalRig.root.userData.highResHologram = true;
         const rivalCtrl = createActorAnimController(rivalRig, {
           isHologram: true,
           phaseOffset: idx * 0.9,
@@ -6659,6 +6944,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         resolveSovereignRigOptions(camp, castShadow, receiveShadow),
       );
       sovereignRig.root.rotation.y = heroPosRef.current.yaw;
+      sovereignRig.root.userData.highResModel = camp.profile.gender === 'female' ? 'vanguard' : 'citizen';
       const sovereignCtrl = createActorAnimController(sovereignRig, { phaseOffset: 0 });
       rigs.push(sovereignRig);
       allControllers.push(sovereignCtrl);
@@ -6723,6 +7009,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         heirSlots,
         heirMartialFlags: heirSlots.map((h) => Boolean(h.isMartial)),
         houndSlot,
+        slaveSlots,
+        retinueSlots,
       };
       // Seed initial patrol positions, facing yaws, and anim states before frame 0 render
       npcCrowd.update(
@@ -6733,12 +7021,74 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       applyNpcCrowdPoses(runtime.dynamic);
       runtime.pickableObjects = [...runtime.staticPickables, ...pickables];
       runtime.builtKey = computeStructuralSceneKey(camp, officeTitle);
+      refreshLivingCast();
+    };
+
+    refreshLivingCast = () => {
+      const dyn = runtime.dynamic;
+      const candidates: ArticulatedActorRig[] = [...staticRigs, ...(dyn?.rigs ?? [])];
+      const seen = new Set<THREE.Object3D>();
+      let applied = 0;
+      for (const rig of candidates) {
+        if (!rig.root.visible || seen.has(rig.root)) continue;
+        seen.add(rig.root);
+        const modelId = (rig.root.userData.highResModel as HighResModelId | undefined) ?? (rig.kind === 'beast' ? 'hound' : 'citizen');
+        const desiredHeight =
+          modelId === 'lion' ? 2.03 * rig.scale : modelId === 'hound' ? 1.70 * rig.scale : 1.85 * rig.scale;
+        if (attachHighResClone(rig.root, highResCast, modelId, {
+          desiredHeight,
+          hologram: Boolean(rig.root.userData.highResHologram),
+        })) {
+          applied += 1;
+          liftArenaGearToHighRes(rig.root, desiredHeight, rig.scale);
+        }
+      }
+      // The amphitheatre gallery now has its own high-resolution cast. Its
+      // placards and arena-gear props are deliberately excluded from the
+      // placeholder hide pass: they are the joke, not scaffolding.
+      let mobApplied = 0;
+      for (const mob of arenaMobAnchors) {
+        if (attachHighResClone(mob.anchor, highResCast, mob.modelId, {
+          desiredHeight: mob.desiredHeight,
+        })) mobApplied += 1;
+        mob.anchor.traverse((item) => {
+          if (!item.userData.arenaMobCostume) return;
+          const mesh = item as THREE.Mesh;
+          const line = item as THREE.LineSegments;
+          if (mesh.isMesh || line.isLine || line.isLineSegments) item.visible = true;
+        });
+      }
+      container.setAttribute('data-highres-cast-applied', String(applied));
+      container.setAttribute('data-highres-cast-eligible', String(seen.size));
+      let liftedRetinueGear = 0;
+      for (const appliedRoot of seen) appliedRoot.traverse((item) => { if (item.userData.highResGearLift) liftedRetinueGear += 1; });
+      container.setAttribute('data-highres-retinue-gear', String(liftedRetinueGear));
+      container.setAttribute('data-arena-highres-mob', String(mobApplied));
+      container.setAttribute('data-arena-highres-eligible', String(arenaMobAnchors.length));
+      let arenaSkinnedMeshes = 0;
+      arenaGroup.traverse((item) => {
+        if ((item as THREE.SkinnedMesh).isSkinnedMesh) arenaSkinnedMeshes += 1;
+      });
+      container.setAttribute('data-arena-skeletal-meshes', String(arenaSkinnedMeshes));
+      const activeCastRoots = new Set<THREE.Object3D>();
+      for (const candidate of candidates) activeCastRoots.add(candidate.root);
+      for (const mob of arenaMobAnchors) activeCastRoots.add(mob.anchor);
+      highResCast.pruneAnimators(activeCastRoots);
+      const skeletal = highResCast.updateAnimations(0, false);
+      container.setAttribute('data-highres-skeletal-animators', String(skeletal.animatorCount));
+      container.setAttribute('data-highres-skeletal-bones', String(skeletal.animatedBones));
+      container.setAttribute('data-highres-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
+      container.setAttribute('data-highres-skeletal-states', JSON.stringify(skeletal.states));
     };
 
     rebuildDynamicRef.current = rebuildDynamicActors;
     rebuildDynamicActors(campaignRef.current, officeTitleRef.current);
+    refreshLivingCast();
 
     let lastHudSovState: ActorAnimState = 'idle';
+    let lastRetinueDiagnosticAt = -1;
+    let lastSkeletalDiagnosticAt = -1;
+    let lastArenaStateSignature = '';
     let footstepClock = 0;
     let lastWorldZone: WorldZoneId | null = worldZoneFor(
       heroPosRef.current.x,
@@ -6750,17 +7100,71 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const m = arenaDuelSim.murmillo;
       murmilloRig.root.position.set(m.x, m.y, m.z);
       murmilloRig.root.rotation.y = m.yaw;
-      murmilloCtrl.setState('idle');
 
       const ret = arenaDuelSim.retiarius;
       retiariusRig.root.position.set(ret.x, ret.y, ret.z);
       retiariusRig.root.rotation.y = ret.yaw;
-      retiariusCtrl.setState('idle');
 
       const lion = arenaDuelSim.arenaLion;
       arenaLionRig.root.position.set(lion.x, lion.y, lion.z);
       arenaLionRig.root.rotation.y = lion.yaw;
-      arenaLionCtrl.setState('idle');
+
+      // The simulator revises stateRevision whenever a new phase (including a
+      // repeated hit) begins. Only then restart the controller one-shot; the
+      // controller otherwise auto-returns its pose to idle while the sim state
+      // is unchanged. Durations match the real arena phase clock so the last
+      // frame of a strike is not cut off mid-swing.
+      const signature = [m.state, m.stateRevision, ret.state, ret.stateRevision, lion.state, lion.stateRevision].join('|');
+      if (signature !== lastArenaStateSignature) {
+        lastArenaStateSignature = signature;
+        const applyArenaState = (ctrl: ActorAnimController, pose: typeof m) => {
+          if (pose.state === 'attack') {
+            ctrl.setState('attack', {
+              variant: pose.attackVariant ?? 'slash',
+              duration: 0.65,
+              forceRestart: true,
+            });
+          } else if (pose.state === 'hit') {
+            ctrl.setState('hit', { duration: 0.65, forceRestart: true });
+          } else if (pose.state === 'defeat') {
+            ctrl.setState('defeat', { duration: 1.35, forceRestart: true });
+          } else {
+            ctrl.setState(pose.state, { forceRestart: true });
+          }
+        };
+        applyArenaState(murmilloCtrl, m);
+        applyArenaState(retiariusCtrl, ret);
+        applyArenaState(arenaLionCtrl, lion);
+      }
+
+      // A crowd needs faces, not a wall of static cones. Each spectator gets a
+      // deterministic, staggered skeletal reaction to the bout: they surge
+      // forward for the killing phase, swing arms during exchanges and settle
+      // between actions. Royal gestures stay deliberate; reduced motion keeps
+      // the gallery calm while the skinned gladiators still duel at low speed.
+      const arenaPhase = arenaDuelSim.getPhase();
+      for (let i = 0; i < arenaMobAnchors.length; i += 1) {
+        const anchor = arenaMobAnchors[i].anchor;
+        const isRoyal = i === arenaMobAnchors.length - 1;
+        let gesture: ActorAnimState = 'idle';
+        if (!reducedMotion) {
+          if (isRoyal) {
+            if (arenaPhase === 'finisher_defeat') gesture = 'attack';
+            else if (arenaPhase === 'murmillo_slash' || arenaPhase === 'retiarius_thrust') gesture = 'block';
+          } else if (arenaPhase === 'finisher_defeat') {
+            gesture = i % 3 === 0 ? 'block' : 'attack';
+          } else if (arenaPhase === 'lion_pounce') {
+            gesture = i % 2 === 0 ? 'attack' : 'idle';
+          } else if (arenaPhase === 'murmillo_slash' || arenaPhase === 'retiarius_thrust') {
+            const tick = (simElapsed * 1.18 + i * 0.37) % 2.2;
+            if (tick < 0.52) gesture = i % 2 === 0 ? 'attack' : 'block';
+          } else if (arenaPhase === 'idle_stance') {
+            const tick = (simElapsed * 0.8 + i * 0.43) % 3.4;
+            if (tick < 0.45 && (i === 2 || i === 6 || i === 8)) gesture = 'attack';
+          }
+        }
+        anchor.userData.arenaCrowdGesture = gesture;
+      }
     };
 
     // ==================== RAYCASTING & DRAG-VS-CLICK GUARD (< 5px) ====================
@@ -7277,6 +7681,25 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       lastSimNow = now;
       simElapsed += dt;
 
+      // 0) Advance the live Amphitheatrum duel on the same reduced-motion-aware
+      // clock. Its cues feed the existing pooled VFX manager and its pose state
+      // is copied to the rigs every frame before their skeletal mixers update.
+      const arenaVfxCues = arenaDuelSim.step(reducedMotion ? dt * 0.25 : dt);
+      for (const cue of arenaVfxCues) {
+        if (cue.kind === 'slashArc') {
+          vfxManager.spawnSlashArc({ origin: cue.origin, directionYaw: cue.directionYaw, element: cue.element, scale: cue.scale, duration: cue.duration });
+        } else if (cue.kind === 'projectile') {
+          vfxManager.spawnProjectile({ from: cue.from, to: cue.to, element: cue.element, speed: cue.speed, arcHeight: cue.arcHeight });
+        } else if (cue.kind === 'hitBurst') {
+          vfxManager.spawnHitBurst({ position: cue.position, element: cue.element, count: cue.count, speed: cue.speed });
+        } else if (cue.kind === 'shockwaveRing') {
+          vfxManager.spawnShockwaveRing({ position: cue.position, element: cue.element, maxRadius: cue.maxRadius });
+        } else if (cue.kind === 'callout') {
+          vfxManager.spawnFloatingCallout({ position: cue.position, text: cue.text, color: cue.color, duration: cue.duration });
+        }
+      }
+      syncSimulatorPosesAndStates();
+
       // 1) Animate Palace Planetary Hologram & Council BFT Core
       const holoRate = reducedMotion ? 0.25 : 1.0;
       holoSphere.rotation.y += dt * 0.45 * holoRate;
@@ -7373,7 +7796,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         }
       }
 
-      // 2) Peaceful amphitheatre idle poses (no real-time combat)
+      // 2) Living amphitheatre: skeletal duel, crowd gestures and rings
       marbleLattice.rotation.y = simElapsed * 0.16 * holoRate;
       marbleLattice.position.y = 1.4 + Math.sin(simElapsed * 1.3) * 0.03;
       marbleFlameOuter.scale.y = 1 + Math.sin(simElapsed * 5.4) * 0.12;
@@ -7384,7 +7807,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       arenaLionCtrl.update(dt, simElapsed, reducedMotion);
       for (const bobber of arenaCrowdBobbers) {
         bobber.mesh.position.y =
-          Math.sin(simElapsed * 2.1 + bobber.phase) * 0.055 * holoRate;
+          bobber.baseY + Math.sin(simElapsed * 2.1 + bobber.phase) * 0.055 * holoRate;
+      }
+      for (const mobSign of arenaMobSigns) {
+        mobSign.sign.rotation.x =
+          Math.sin(simElapsed * 2.3 + mobSign.phase) * 0.035 * holoRate;
+        mobSign.sign.rotation.z =
+          Math.sin(simElapsed * 1.4 + mobSign.phase * 0.7) * 0.046 * holoRate;
       }
       for (const asylumCtrl of asylumActorControllers) {
         asylumCtrl.update(dt, simElapsed, reducedMotion);
@@ -7554,6 +7983,40 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         npcCrowd.update(simElapsed, dyn.citizenSlots.length, dyn.heirMartialFlags);
         applyNpcCrowdPoses(dyn);
 
+        // Battle-bound retinue: the ally, slave and pet already enlisted in
+        // Polity fall in behind the Sovereign in a staggered wedge. The old
+        // patrol pose was applied above; override it here before the controllers
+        // sample their move/idle state. A light smoothing lag sells the walk.
+        if (dyn.retinueSlots.length > 0) {
+          const followBlend = 1 - Math.exp(-dt * (reducedMotion ? 3.4 : 6.5));
+          for (let i = 0; i < dyn.retinueSlots.length; i += 1) {
+            const bound = dyn.retinueSlots[i];
+            const target = retinueFormationPoint(step.x, step.z, step.yaw, i);
+            const beforeX = bound.x;
+            const beforeZ = bound.z;
+            bound.x += (target.x - beforeX) * followBlend;
+            bound.z += (target.z - beforeZ) * followBlend;
+            const moving = Math.hypot(bound.x - beforeX, bound.z - beforeZ) > dt * 0.085;
+            bound.slot.rig.root.position.set(bound.x, step.y, bound.z);
+            bound.slot.rig.root.rotation.y = step.yaw;
+            if (bound.slot.ctrl.getState() !== 'attack') {
+              bound.slot.ctrl.setState(moving ? 'move' : 'idle');
+            }
+          }
+          // Read-only proof hook for browser tests: after smoothing, every
+          // battle-bound follower should remain within the wedge behind the hero.
+          if (simElapsed - lastRetinueDiagnosticAt >= 0.15) {
+            lastRetinueDiagnosticAt = simElapsed;
+            let maxDistance = 0;
+            for (let i = 0; i < dyn.retinueSlots.length; i += 1) {
+              const bound = dyn.retinueSlots[i];
+              const distance = Math.hypot(bound.x - step.x, bound.z - step.z);
+              if (distance > maxDistance) maxDistance = distance;
+            }
+            container.setAttribute('data-living-retinue-max-distance', maxDistance.toFixed(2));
+          }
+        }
+
         for (let i = 0; i < dyn.allControllers.length; i++) {
           dyn.allControllers[i].update(dt, simElapsed, reducedMotion);
         }
@@ -7574,7 +8037,26 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         }
       }
 
-      // 4) Update Pooled 3D VFX
+      // 4) Advance every high-resolution skeleton after controllers choose
+      // idle/move/attack/etc. The mixer animates real bones, not the rig root.
+      const skeletal = highResCast.updateAnimations(dt, reducedMotion);
+      if (simElapsed - lastSkeletalDiagnosticAt >= 0.2) {
+        lastSkeletalDiagnosticAt = simElapsed;
+        container.setAttribute('data-highres-skeletal-animators', String(skeletal.animatorCount));
+        container.setAttribute('data-highres-skeletal-bones', String(skeletal.animatedBones));
+        container.setAttribute('data-highres-skeletal-moving', String(skeletal.movingCount));
+        container.setAttribute('data-highres-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
+        container.setAttribute('data-highres-skeletal-states', JSON.stringify(skeletal.states));
+        container.setAttribute('data-arena-skeletal-state', JSON.stringify({
+          phase: arenaDuelSim.getPhase(),
+          bout: arenaDuelSim.getBoutCount(),
+          murmillo: arenaDuelSim.murmillo.state,
+          retiarius: arenaDuelSim.retiarius.state,
+          lion: arenaDuelSim.arenaLion.state,
+        }));
+      }
+
+      // 5) Update Pooled 3D VFX
       vfxManager.update(dt, reducedMotion);
       worldDust.update(dt, simElapsed);
       // Living-world layer: a slow cloud-shadow breath over the key light, a
@@ -7647,6 +8129,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         } else {
           sprite.visible = inSafeArea && distance <= 9.5;
         }
+        if (
+          container.getAttribute('data-world-arena-focus') === '1' &&
+          label.title !== 'PANEM ET CIRCENSES' &&
+          label.title !== 'Amphitheatrum Show'
+        ) {
+          sprite.visible = false;
+        }
       }
       inkOutlineLod?.update(camera);
       renderFrame();
@@ -7676,6 +8165,29 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       disposed = true;
       for (const attr of WORLD_PERF_ATTRS) container.removeAttribute(attr);
       container.removeAttribute('data-living-world-motion');
+      for (const attr of [
+        'data-highres-cast-loaded',
+        'data-highres-cast-failed',
+        'data-highres-cast-applied',
+        'data-highres-cast-eligible',
+        'data-highres-skeletal-animators',
+        'data-highres-skeletal-bones',
+        'data-highres-skeletal-moving',
+        'data-highres-skeletal-motion',
+        'data-highres-skeletal-states',
+        'data-arena-skeletal-meshes',
+        'data-arena-skeletal-state',
+        'data-highres-retinue-gear',
+        'data-arena-highres-eligible',
+        'data-living-retinue',
+        'data-living-retinue-names',
+        'data-living-retinue-gear',
+        'data-living-retinue-max-distance',
+        'data-arena-vicious-atmosphere',
+        'data-arena-humiliation-gear',
+        'data-arena-highres-mob',
+      ]) container.removeAttribute(attr);
+      highResCastDisposed = true;
       if (qaWindow.__lexWorldLabelQa === collectWorldLabelQa) delete qaWindow.__lexWorldLabelQa;
       civicQuarterDisposed = true;
       basilicaTextureDisposed = true;
@@ -7716,6 +8228,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       vfxManager.dispose();
       worldDust.dispose();
       livingAtmosphere.dispose();
+      highResCast.dispose();
       inkBudget?.dispose();
 
       const disposedGeos = new Set<THREE.BufferGeometry>();
@@ -7792,6 +8305,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     audioEngine.playWorldCue('landmark');
     if (id === 'madchen') audioEngine.playWorldCue('madchen_yard');
     setActiveLandmark(id);
+    if (containerRef.current) {
+      if (id === 'gladiators') containerRef.current.setAttribute('data-world-arena-focus', '1');
+      else containerRef.current.removeAttribute('data-world-arena-focus');
+    }
     setFollowSovereign(false);
     const preset = LANDMARK_CAMERAS[id];
     if (cameraRef.current && controlsRef.current) {
@@ -8162,6 +8679,41 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 Polity Ledger
               </button>
             </div>
+          </div>
+
+          <div
+            data-testid="world3d-retinue"
+            data-count={battleBound.length}
+            data-members={battleBound.map((member) => member.name).join(",")}
+            data-gears={battleBound.map((member) => member.gearName ?? "").filter(Boolean).join(",")}
+            role="status"
+            aria-live="polite"
+            className="px-3.5 py-2 bg-[#121621]/95 border-t border-[#2E3244] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] font-mono-num text-[#9EA8BA]"
+          >
+            <span className="uppercase tracking-[0.16em] text-[#E0B04E]">Battle-bound retinue</span>
+            {battleBound.length === 0 ? (
+              <span>None yet · enlist in Polity to bring allies, slaves or beasts into your wake.</span>
+            ) : (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+                {battleBound.map((member) => (
+                  <span
+                    key={member.kind + ":" + member.id}
+                    data-testid={"world3d-retinue-" + member.kind}
+                    data-following="true"
+                    className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[12px] border border-[#3E8B85]/80 bg-[#102427] px-2.5 py-1 text-[#D9F8F2]"
+                  >
+                    <strong className="font-display text-[11px] tracking-wide text-[#FFF3D2]">{member.name}</strong>
+                    <span>{member.roleTag.replace(" · Battle-bound", "")}</span>
+                    {member.gearName ? (
+                      <span data-testid={"world3d-retinue-gear-" + member.kind} className={member.humiliation ? "text-[#F3A7A0]" : "text-[#E0B04E]"}>
+                        {member.humiliation ? "Humiliation · " : "Equipped · "}{member.gearName}
+                      </span>
+                    ) : null}
+                    <span className="uppercase tracking-[0.12em] text-[#3EE8D2]">Following</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="px-3.5 py-2 bg-[#10111A]/95 border-t border-[#2E3244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#9EA8BA]">

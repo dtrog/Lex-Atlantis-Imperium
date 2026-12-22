@@ -143,6 +143,16 @@ export function computeStructuralSceneKey(
 
   const theme: VisualThemeId = campaign.visualTheme ?? 'imperial_gold';
   const gender = campaign.profile.gender === 'female' ? 'female' : 'male';
+  const slavesKey = campaign.slaves
+    .filter((slave) => slave.health > 0)
+    .slice(0, 2)
+    .map((slave) => `${slave.id}|${slave.name}|${slave.gender}`)
+    .join(';');
+  const activeRetinueKey = [
+    campaign.activeAllySupport?.id ?? '',
+    campaign.activeSlaveId ?? '',
+    campaign.activePetId ?? '',
+  ].join('|');
 
   return [
     campaign.profile.name,
@@ -158,6 +168,8 @@ export function computeStructuralSceneKey(
     String(campaign.gladiatorWins),
     rivalsKey,
     String((campaign.remains ?? []).length),
+    slavesKey,
+    activeRetinueKey,
   ].join('::');
 }
 

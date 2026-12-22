@@ -1,0 +1,298 @@
+{
+  "schema": "lex-atlantis.living-cast-arena-proof.v1",
+  "date": "2026-12-22",
+  "goal": "High-resolution characters for the player/heir/spouse/slaves/pets; battle-bound followers; a smaller, more violent high-resolution amphitheatre mob with a crowned Imperator and visible humiliation props; make the existing dice rolls visible (gladiator games and arena are the same amphitheatre).",
+  "status": "pass",
+  "models": {
+    "loadedIds": [
+      "citizen",
+      "vanguard",
+      "executioner",
+      "scribe",
+      "psychiatrist",
+      "hound",
+      "lion"
+    ],
+    "failedIds": [],
+    "newBeastExports": [
+      {
+        "asset": "sovereign_hound_highres",
+        "tris": 16852,
+        "verts": 8596,
+        "bytes": 284452,
+        "sha256": "1bb78086e528efc1791331e7b9933f74000916ca51ff35c98e8b900b8cbdadec"
+      },
+      {
+        "asset": "arena_lion_highres",
+        "tris": 14772,
+        "verts": 7884,
+        "bytes": 276944,
+        "sha256": "0dbfc3b08d97d76079c96220206b3488af2910e58a1b4a0b982e45a771df3f3b"
+      }
+    ],
+    "manifest": "docs/blender/living_cast_manifest.json",
+    "sharedExistingSources": [
+      "civic_citizen.glb",
+      "madchen_vanguard.glb",
+      "executioner_carnifex_imperii.glb",
+      "chancery_scribe.glb",
+      "psychiatrist_medicus_mentis.glb"
+    ]
+  },
+  "runtimeProof": {
+    "cast": {
+      "bootApplied": 33,
+      "bootEligible": 33,
+      "seededApplied": 34,
+      "seededEligible": 34
+    },
+    "arena": {
+      "mobApplied": 11,
+      "mobEligible": 11,
+      "gearIds": [
+        "rubber_chicken",
+        "pacifier_scepter",
+        "cap_and_bells",
+        "thorn_crown",
+        "gilded_manacles",
+        "shock_collar",
+        "wooden_rudis"
+      ],
+      "vicious": "imperator-pulvinar+vicious-mob+humiliation-gear"
+    },
+    "retinue": {
+      "count": 3,
+      "names": [
+        "Aurelia-VII",
+        "Lyra the Unbroken",
+        "Brutus (Molossian War Hound)"
+      ],
+      "gearNames": [
+        "Ceremonial Rubber Chicken",
+        "Motley Cap & Bells",
+        "Pacifier Scepter"
+      ],
+      "liftedGear": 3,
+      "followDistanceBefore": 2.8,
+      "followDistanceMaxDuringWalk": 3.45,
+      "followDistanceAfter": 2.8,
+      "followSamples": 10
+    }
+  },
+  "dice": {
+    "engine": "existing committed roll; no RNG/threshold/outcome change",
+    "tumbleMs": 1450,
+    "domusSurfaces": [
+      "DomusCeremony3D adultery ledger",
+      "DomusCeremony3D household discipline ledger"
+    ],
+    "warTableSurface": "WarTableView after-action report",
+    "live": {
+      "dataRolling": "true",
+      "sides": 100,
+      "threshold": 50
+    },
+    "settled": {
+      "face": 42,
+      "outcome": "CAUGHT",
+      "ledger": "42 / 100 · 50 TO CATCH · CAUGHT",
+      "dieWidthPx": 208,
+      "ledgerWidthPx": 264
+    },
+    "reducedMotion": {
+      "immediate": true,
+      "face": 82,
+      "threshold": 20,
+      "outcome": "HELD"
+    }
+  },
+  "checks": {
+    "lint": "pass",
+    "unit": {
+      "command": "npm test",
+      "passed": 2284,
+      "failed": 0
+    },
+    "e2e": {
+      "command": "node tests/e2e/highres-cast-arena.mjs",
+      "result": "pass",
+      "loaded": 7,
+      "castApplied": 34,
+      "castEligible": 34,
+      "arenaMob": 11,
+      "arenaEligible": 11,
+      "retinueCount": 3,
+      "gearLift": 3,
+      "followDistanceMaxDuringWalk": 3.45
+    },
+    "luckE2e": {
+      "command": "node tests/e2e/luck-dice.mjs",
+      "result": "pass"
+    },
+    "domusE2e": {
+      "command": "CIVIC_E2E_BUILD=1 node tests/e2e/domus-ceremonies.mjs",
+      "result": "pass"
+    }
+  },
+  "visuals": [
+    {
+      "path": "docs/visuals/living_cast_hound_preview.png",
+      "bytes": 1452790,
+      "md5": "db8ae2027842c9f998c13ec7ebaeedef",
+      "sha256": "3944ab9e66d5777e8f24acdd21481796339bbf8d2d94ac7e08c12a43db561227"
+    },
+    {
+      "path": "docs/visuals/living_cast_lion_preview.png",
+      "bytes": 1462221,
+      "md5": "deb5c0b11dfeecbe2699e19edb424bd1",
+      "sha256": "7947d62b2626a3a288ff314fb13d6192d01090a830f62ee27c81e2d921add50b"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "src/components/world3d/livingCast.ts",
+      "bytes": 12989,
+      "md5": "b22585ed123e09a7e42537c1a994998c",
+      "sha256": "f6865662bc4d309211f5cfe459fc39c22dc27fcde0c47b51ecbc550b702a59ac"
+    },
+    {
+      "path": "src/components/LuckDie.tsx",
+      "bytes": 5543,
+      "md5": "0a1f05b6c26237c28ecd507a53c44f21",
+      "sha256": "779c8e4180a6c861501802426d00cfc710522210eca977e012857542ef502beb"
+    },
+    {
+      "path": "src/components/ImperiumWorld3DView.tsx",
+      "bytes": 400840,
+      "md5": "7ca7eec7a0a9d623c0e3567baedb905d",
+      "sha256": "453ca4fd74a2363424a53677b0aeabd9d7dc6e3e6db8f911b854a748544a6091"
+    },
+    {
+      "path": "src/components/DomusCeremony3D.tsx",
+      "bytes": 26517,
+      "md5": "28cd66f84858b9ec1433b9430f0e6e20",
+      "sha256": "1d13287f6f8f18bf333937e0d440df1d599257882037886b32fd76be62a3415f"
+    },
+    {
+      "path": "src/components/WarTableView.tsx",
+      "bytes": 101237,
+      "md5": "c8ffa719dce4a03b84d4d55edb3c6329",
+      "sha256": "49fd50d84a347a71795220aae7b3e5c5c15ea6ca998a424c36a72b47d629e4e3"
+    },
+    {
+      "path": "src/components/scene3d/arenaGearProps.ts",
+      "bytes": 17454,
+      "md5": "795c138ab9f72584cd501259b4bddd86",
+      "sha256": "681a64ff298ab44f5014d196b71cd7571082892f196211f094aec302f5d29265"
+    },
+    {
+      "path": "src/components/world3d/worldSimulators.ts",
+      "bytes": 34912,
+      "md5": "d2fdfcc8524db3951bbf0332375e45a3",
+      "sha256": "b17c810c435388d46276981e2db48da46ddb3650e94ed6a4e4bc0af17f45b18d"
+    },
+    {
+      "path": "src/game/livingCast.test.ts",
+      "bytes": 10872,
+      "md5": "aa7a096ee10d7446e3342249bef204e5",
+      "sha256": "b3d306be84f2319cfcfd970db4fc1d8219263fdc0a380ad9157c7fcfba960c91"
+    },
+    {
+      "path": "tests/e2e/highres-cast-arena.mjs",
+      "bytes": 17280,
+      "md5": "83c9506d39ca4b8f559967609880b3cb",
+      "sha256": "8cd97c6e7015fb2841ec220ce62b2fd519a911cf5582460feb83d54bae3c1bf1"
+    },
+    {
+      "path": "tests/e2e/luck-dice.mjs",
+      "bytes": 12417,
+      "md5": "d0edaf9deceaed4c8c88ebe080aa4c83",
+      "sha256": "f93cde64afb7f24bdf007e2d10c51114a23e229b7d55c88696d29f9c8f626071"
+    },
+    {
+      "path": "scripts/blender/living_cast_beasts.py",
+      "bytes": 18544,
+      "md5": "7631bbab2e9d822e5b19d9a3013cf329",
+      "sha256": "3daef305c857663293badf5e7cabca594d20af610c318bb6e5854cc657e28798"
+    },
+    {
+      "path": "docs/blender/living_cast_manifest.json",
+      "bytes": 2602,
+      "md5": "80cb1ea4d38d92b0cc4039c4426c24b3",
+      "sha256": "c867b7aa1eb7f65043e8b95a59bf3d092abf04c715bfabc317af158991aeec44"
+    }
+  ],
+  "guides": [
+    "docs/living-cast-arena.md",
+    "DOCUMENTATION.md"
+  ],
+  "limits": [
+    "The high-res GLBs are static display meshes (no skeleton/skin); existing root/follow/action controllers run, while hidden placeholder limb idle is not visible on the overrides.",
+    "The five human GLB sources are reused established Blender models chosen by role/gender; the hound and lion are the two new exports authored in this pass.",
+    "Coverage is applied==eligible over actor roots in staticRigs plus dynamic rig lists (33 at boot, 34 with the seeded ally and slave), and 11/11 arena anchors.",
+    "No rules, save field, combat RNG, or result changed for the dice; LuckDie visualises the already-committed face.",
+    "Native browser fullscreen remains the CSS-fallback behaviour documented in living-atmosphere.md."
+  ],
+  "screenshots": [
+    {
+      "path": "docs/screenshots/highres-cast-overview-live.png",
+      "bytes": 1015908,
+      "md5": "c93f317107cb4ce8c773e5d89c4ad94c",
+      "sha256": "1bbf04c8caacaadfef5b57574d08dc3c4c6718d80e35d2e8c36af96dc740cea5"
+    },
+    {
+      "path": "docs/screenshots/highres-cast-palace-live.png",
+      "bytes": 807714,
+      "md5": "59414f017a4d793c74f67cf62d767f08",
+      "sha256": "e78c54fb1b74a742c335fffab6ed54fe28d4b7c6bbd65cad6a453430ba531439"
+    },
+    {
+      "path": "docs/screenshots/arena-highres-mob-live.png",
+      "bytes": 938573,
+      "md5": "1c28cfb1d0d7435ca6f7df3a3c330643",
+      "sha256": "c2c51ca821d3164f11ac905bc9a10992964f78065b5ce04f63c3720f1161a68c"
+    },
+    {
+      "path": "docs/screenshots/highres-retinue-live.png",
+      "bytes": 1043103,
+      "md5": "0983d1deaaa3a9d35890aca6aa8b11bc",
+      "sha256": "243788ee0abdb56b356c25de7b1871c466f5f7cfba01d3a6fcfc7384d9e41015"
+    },
+    {
+      "path": "docs/screenshots/highres-retinue-gear-live.png",
+      "bytes": 901412,
+      "md5": "135be71ba0cdec7d968ca8299bda4b16",
+      "sha256": "5d66ec880b75aa93336aad998badbdd511bb08c9c08f9fe2a51f9eb0c013aab0"
+    },
+    {
+      "path": "docs/screenshots/domus-luck-dice-rolling-live.png",
+      "bytes": 1563063,
+      "md5": "9a1f3111d71014ff4edb20b51da76a3c",
+      "sha256": "53b0848721c0622d8fab6ba3756fcad9a588d71bb065ab7f605a2177136c0e8c"
+    },
+    {
+      "path": "docs/screenshots/domus-luck-dice-settled-live.png",
+      "bytes": 1556056,
+      "md5": "eb3c029fef1b24301a93f5313bf66fc7",
+      "sha256": "7873576c28591f08b0b38fdf38eb69646192a03b939894522bf8f7d2116c56a7"
+    },
+    {
+      "path": "docs/screenshots/domus-luck-dice-reduced-live.png",
+      "bytes": 1618769,
+      "md5": "2e06759658aee595c550afc1151ba6cc",
+      "sha256": "3ecf0d7cf7bad38935b5bd0fd574180e19b9c772fa80012a729e8be4bd6d77c7"
+    },
+    {
+      "path": "docs/screenshots/domus-adultery-live.png",
+      "bytes": 1562288,
+      "md5": "63d5a2580aa60d8b4d664d80c75ccd6b",
+      "sha256": "4cfb5241084a7c305f304d9ac92e27eacc981b9948ee07b79890697b7a1b7c81"
+    },
+    {
+      "path": "docs/screenshots/domus-discipline-live.png",
+      "bytes": 1627717,
+      "md5": "1504542813da41e7465b746800256457",
+      "sha256": "55ce2c6800619312b9ceab7481dd2ee2092726f90ff4366272b2250675d2c02a"
+    }
+  ]
+}

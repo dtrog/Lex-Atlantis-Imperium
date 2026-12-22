@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS, RESOURCE_META } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
+import { LuckDie } from './LuckDie';
 import { techLicenseOptions } from '../game/civicInstruments';
 import { projectAetherCycle } from '../game/aetherCycle';
 import {
@@ -735,13 +736,26 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                         )}
 
                         {report && (
-                          <div className={'mt-2 rounded border p-2.5 space-y-1 ' + (report.success ? 'border-[#3DA68F] bg-[#0F1E1B]' : 'border-[#8C3B3B] bg-[#1F1215]')}>
-                            <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
-                              After-Action · {report.success ? 'Success' : 'Failure'} · roll {report.roll} vs chance {report.successChance}%
+                          <div className={'mt-2 rounded border p-2.5 ' + (report.success ? 'border-[#3DA68F] bg-[#0F1E1B]' : 'border-[#8C3B3B] bg-[#1F1215]')}>
+                            <div className="flex flex-wrap items-start gap-3">
+                              <LuckDie
+                                face={report.roll}
+                                sides={100}
+                                thresholdPct={report.successChance}
+                                thresholdLabel={`need under ${report.successChance}`}
+                                outcomeLabel={report.success ? 'Success' : 'Failure'}
+                                rollKey={report.id}
+                                testId="war-table-luck-die"
+                              />
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                                  After-Action · {report.success ? 'Success' : 'Failure'} · d100 {report.roll} vs chance {report.successChance}%
+                                </div>
+                                <p className="text-[11px] text-[#C6BAA6]">{report.outcomeSummary}</p>
+                                <p className="text-[10px] text-[#F5DBA0]">{report.imperatorReaction}</p>
+                                <p className="text-[10px] text-[#E6C7F5]">{report.markusReaction}</p>
+                              </div>
                             </div>
-                            <p className="text-[11px] text-[#C6BAA6]">{report.outcomeSummary}</p>
-                            <p className="text-[10px] text-[#F5DBA0]">{report.imperatorReaction}</p>
-                            <p className="text-[10px] text-[#E6C7F5]">{report.markusReaction}</p>
                           </div>
                         )}
                       </div>

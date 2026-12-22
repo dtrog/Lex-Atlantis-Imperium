@@ -19,6 +19,8 @@ import {
   type DomusCeremonyScene,
 } from '../game/domusCeremony';
 import { audioEngine, type DomusCueBeat } from '../game/audio';
+import { rollToFace } from '../game/diceRoll';
+import { LuckDie } from './LuckDie';
 
 type Phase = 'one' | 'two' | 'three';
 const PHASE_ORDER: Phase[] = ['one', 'two', 'three'];
@@ -64,7 +66,7 @@ export interface DomusCeremony3DProps extends DomusCeremonyScene {
  * `announceDomusCeremony`.
  */
 export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
-  const { kind, actorName, targetName, targetRole, title, subtitle, detail, onClose } = props;
+  const { kind, actorName, targetName, targetRole, title, subtitle, detail, roll, threshold, outcome, onClose } = props;
   const copy = domusCeremonyCopy(props);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>('one');
@@ -467,6 +469,15 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
 
+  const hasLuckRoll = typeof roll === 'number' && Number.isFinite(roll);
+  const luckFace = hasLuckRoll ? rollToFace(roll as number, 100) : null;
+  const luckThresholdPct = typeof threshold === 'number' && Number.isFinite(threshold) ? Math.round(threshold * 100) : undefined;
+  const luckThresholdLabel =
+    luckThresholdPct === undefined
+      ? undefined
+      : `${luckThresholdPct} ${outcome === 'caught' || outcome === 'hidden' ? 'to catch' : 'to backfire'}`;
+  const luckOutcomeLabel = outcome === 'hidden' ? 'unseen' : outcome;
+
   const phaseIndex = PHASE_ORDER.indexOf(phase);
   const phaseCopy = copy.phases[phaseIndex] ?? copy.phases[0];
   const accentCss = { office: '#D7A64C', dose: '#B695FF', adultery: '#D98A84', discipline: '#E08074' }[kind];
@@ -533,14 +544,27 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
 
         <div
           data-testid="domus-ceremony-ledger"
-          className="pointer-events-none absolute right-4 top-4 w-[230px] rounded-lg border border-[#3B322B] bg-[#09080C]/88 px-4 py-3 shadow-xl sm:right-6 sm:top-6"
+          className="pointer-events-none absolute right-4 top-4 w-[264px] rounded-lg border border-[#3B322B] bg-[#09080C]/88 px-4 py-3 shadow-xl sm:right-6 sm:top-6"
         >
           <div className="font-mono-num text-[10px] uppercase tracking-[0.28em] text-[#9B8FB0]">THE HOUSEHOLD LEDGER</div>
+          {hasLuckRoll && luckFace !== null && (
+            <div className="mt-2 rounded-md border border-[#6B4E27] bg-[#121019] p-2.5 shadow-[inset_0_0_22px_rgba(224,176,78,0.06)]">
+              <LuckDie
+                face={luckFace}
+                sides={100}
+                thresholdPct={luckThresholdPct}
+                thresholdLabel={luckThresholdLabel}
+                outcomeLabel={luckOutcomeLabel}
+                rollKey={`${kind}-${actorName}-${roll}`}
+                testId="domus-luck-dice"
+              />
+            </div>
+          )}
           <div className="mt-2 space-y-1.5">
             {copy.ledger.map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-3 font-mono-num text-[11px]">
-                <span className="text-[#A39887]">{row.label}</span>
-                <span style={{ color: accentCss }} data-testid="domus-ledger-value">{row.value}</span>
+                <span className="shrink-0 whitespace-nowrap text-[#A39887]">{row.label}</span>
+                <span className="text-right" style={{ color: accentCss }} data-testid="domus-ledger-value">{row.value}</span>
               </div>
             ))}
           </div>

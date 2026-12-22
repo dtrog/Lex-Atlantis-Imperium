@@ -237,6 +237,63 @@ function addWoodenRudis(group: THREE.Object3D, s: number): void {
  * with no prop mesh of its own (gladius, falx, goad) is a no-op here — the
  * weapon-kind override draws it.
  */
+function addArenaGearGeometry(group: THREE.Object3D, id: ArenaWeaponId, s: number): boolean {
+  switch (id) {
+    case 'rubber_chicken':
+      addChicken(group, s);
+      return true;
+    case 'man_dress':
+      addDress(group, s);
+      return true;
+    case 'pacifier_scepter':
+      addPacifierScepter(group, s);
+      return true;
+    case 'diaper_of_shame':
+      addDiaper(group, s);
+      return true;
+    case 'pram_of_the_fallen':
+      addPram(group, s);
+      return true;
+    case 'shock_collar':
+      addCollar(group, s);
+      return true;
+    case 'thorn_crown':
+      addThornCrown(group, s);
+      return true;
+    case 'gilded_manacles':
+      addManacles(group, s);
+      return true;
+    case 'laurel_dominator':
+      addLaurel(group, s);
+      return true;
+    case 'caestus':
+      addCaestus(group, s);
+      return true;
+    case 'cap_and_bells':
+      addCapAndBells(group, s);
+      return true;
+    case 'wooden_rudis':
+      addWoodenRudis(group, s);
+      return true;
+    case 'trident_net':
+      addNet(group, s);
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Build a standalone arena-gear prop for the high-resolution amphitheatre
+ * mob. Unlike attachArenaGear it has no rig anchors; the caller positions the
+ * returned group (chicken, crown, collar, etc.) at the desired point. */
+export function createArenaGearProp(id: ArenaWeaponId, scale = 1): THREE.Group | null {
+  const group = new THREE.Group();
+  group.name = `${GEAR_PREFIX}${id}`;
+  group.userData.gearId = id;
+  if (!addArenaGearGeometry(group, id, scale)) return null;
+  return group;
+}
+
 export function attachArenaGear(rig: ArticulatedActorRig, weapon: ArenaWeaponDef): boolean {
   if (!rig || !weapon) return false;
   const name = `${GEAR_PREFIX}${weapon.id}`;
@@ -274,50 +331,8 @@ export function attachArenaGear(rig: ArticulatedActorRig, weapon: ArenaWeaponDef
     return false;
   }
 
-  switch (weapon.id) {
-    case 'rubber_chicken':
-      addChicken(group, s);
-      break;
-    case 'man_dress':
-      addDress(group, s);
-      break;
-    case 'pacifier_scepter':
-      addPacifierScepter(group, s);
-      break;
-    case 'diaper_of_shame':
-      addDiaper(group, s);
-      break;
-    case 'pram_of_the_fallen':
-      addPram(group, s);
-      break;
-    case 'shock_collar':
-      addCollar(group, s);
-      break;
-    case 'thorn_crown':
-      addThornCrown(group, s);
-      break;
-    case 'gilded_manacles':
-      addManacles(group, s);
-      break;
-    case 'laurel_dominator':
-      addLaurel(group, s);
-      break;
-    case 'caestus':
-      addCaestus(group, s);
-      break;
-    case 'cap_and_bells':
-      addCapAndBells(group, s);
-      break;
-    case 'wooden_rudis':
-      addWoodenRudis(group, s);
-      break;
-    case 'trident_net':
-      addNet(group, s);
-      position = [0.26 * s, 0.55 * s, 0.02 * s];
-      break;
-    default:
-      return false;
-  }
+  if (!addArenaGearGeometry(group, weapon.id, s)) return false;
+  if (weapon.id === 'trident_net') position = [0.26 * s, 0.55 * s, 0.02 * s];
   group.position.set(position[0], position[1], position[2]);
   parent.add(group);
   // Two-handed gear gets its prop on the other wrist too.
