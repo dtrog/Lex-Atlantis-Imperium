@@ -303,6 +303,7 @@ import { ImperialBriefingModal } from './components/ImperialBriefingModal';
 import { acceptImperialMission, acknowledgeMissionResult, declineImperialMission } from './game/imperialMissionEngine';
 import { Interrogation3D } from './components/Interrogation3D';
 import { BeastBreeding3D } from './components/BeastBreeding3D';
+import { EugenicsExperiment3D, type EugenicsCinematicScene } from './components/EugenicsExperiment3D';
 import { Zersetzung3D } from './components/Zersetzung3D';
 import { TortureDungeon3D } from './components/TortureDungeon3D';
 import { BeastZoo3D } from './components/BeastZoo3D';
@@ -493,6 +494,7 @@ export default function App() {
     progenyColors: BeastAppearance;
     mode: 'breed' | 'crossbreed';
   } | null>(null);
+  const [eugenicsCinematic, setEugenicsCinematic] = useState<EugenicsCinematicScene | null>(null);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
   // A clean start (and the autostart/dev boot) lands in the living 3D city.
   // The title flow's startNewCampaign also sets world3d explicitly.
@@ -3471,11 +3473,31 @@ export default function App() {
             }}
             onCrossBreedBeasts={(a, b) => {
               audioEngine.playSealStamp();
-              setCampaign((prev) => {
-                const res = crossBreedBeasts(prev, a, b);
-                if (!res.ok) showToast(res.message);
-                return res.state;
-              });
+              const res = crossBreedBeasts(campaign, a, b);
+              if (!res.ok) {
+                showToast(res.message);
+                return;
+              }
+              const beastA = campaign.pets.find((p) => p.id === a);
+              const beastB = campaign.pets.find((p) => p.id === b);
+              const progeny = res.state.pets[res.state.pets.length - 1];
+              setCampaign(res.state);
+              if (beastA && beastB && progeny) {
+                const appearance = beastAppearance(progeny);
+                setEugenicsCinematic({
+                  mode: 'beast',
+                  sireName: beastA.name,
+                  sireColors: beastAppearance(beastA),
+                  damName: beastB.name,
+                  damColors: beastAppearance(beastB),
+                  progenyName: progeny.name,
+                  progenyColors: appearance,
+                  progenyStrainName: appearance.strainName,
+                  cost: 350,
+                  ethicsDelta: 0,
+                  tyrannyDelta: 0,
+                });
+              }
             }}
             onSellBeast={(beastId) => {
               audioEngine.playClick();
@@ -3503,10 +3525,44 @@ export default function App() {
             }}
             onHybridBreedSentient={(beastId, targetId, kind) => {
               audioEngine.playAttack(true);
-              setCampaign((prev) => {
-                const res = hybridBreedSentient(prev, beastId, targetId, kind);
-                if (!res.ok) showToast(res.message);
-                return res.state;
+              const res = hybridBreedSentient(campaign, beastId, targetId, kind);
+              if (!res.ok) {
+                showToast(res.message);
+                return;
+              }
+              const beast = campaign.pets.find((p) => p.id === beastId);
+              const hybrid = res.state.pets[res.state.pets.length - 1];
+              if (!beast || !hybrid) {
+                setCampaign(res.state);
+                return;
+              }
+              const subjectName =
+                kind === 'slave'
+                  ? campaign.slaves.find((s) => s.id === targetId)?.name ?? 'the condemned'
+                  : kind === 'heir'
+                    ? campaign.dynasty.heirs.find((h) => h.id === targetId)?.name ?? 'the condemned'
+                    : campaign.dynasty.spouseName ?? 'the condemned';
+              const subjectRole =
+                kind === 'slave'
+                  ? 'a slave of the house'
+                  : kind === 'heir'
+                    ? 'an heir of the house'
+                    : "the Sovereign's spouse";
+              const appearance = beastAppearance(hybrid);
+              setCampaign(res.state);
+              setEugenicsCinematic({
+                mode: 'sentient',
+                sireName: beast.name,
+                sireColors: beastAppearance(beast),
+                subjectName,
+                subjectRole,
+                subjectKind: kind,
+                progenyName: hybrid.name,
+                progenyColors: appearance,
+                progenyStrainName: appearance.strainName,
+                cost: 300,
+                ethicsDelta: -18,
+                tyrannyDelta: 5,
               });
             }}
             onCloneBeast={(beastId) => {
@@ -4621,6 +4677,9 @@ export default function App() {
       )}
 
       {beastLab3D && <BeastBreeding3D {...beastLab3D} onClose={() => setBeastLab3D(null)} />}
+      {eugenicsCinematic && (
+        <EugenicsExperiment3D {...eugenicsCinematic} onClose={() => setEugenicsCinematic(null)} />
+      )}
 
       {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}
 

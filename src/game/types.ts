@@ -565,6 +565,8 @@ export interface BeastCompanion {
   parents?: string[];
   /** Source beast id when this animal is vat-stock (copied, not born). */
   cloneOf?: string;
+  /** Domus indulgences: the substances a tamed pet was given, oldest first. */
+  dosed?: { substance: SubstanceId; cycle: number }[];
 }
 
 /** The tournaments of the Amphitheatrum — separate ludi for each kind of fighter. */

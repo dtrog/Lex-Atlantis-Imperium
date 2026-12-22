@@ -25,8 +25,10 @@ import {
   buySubstance,
   consumeSubstance,
   sellSubstance,
+  substanceLabel,
   treatDrugAddiction,
 } from '../game/viceEngine';
+import { domusPets, dosePet, lastPetDose, servePetAlcohol } from '../game/domusPets';
 import { RiteOfConsequence, diffConsequences, type RitePrompt } from './RiteOfConsequence';
 
 interface HouseholdHubPanelProps {
@@ -87,6 +89,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const vice = campaign.viceState;
   const drugLabs = campaign.drugLabs ?? [];
   const hasDrugLabs = drugLabs.length > 0;
+  const householdPets = domusPets(campaign);
   // Staffing selections degrade to the first lab/worker when a saved id no
   // longer exists (sold, dead, or a lab removed by a sabotage/repair pass).
   const livingSlaves = campaign.slaves.filter((s) => s.health > 0);
@@ -370,6 +373,64 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
                 )}
               </div>
             </details>
+          )}
+
+          {householdPets.length > 0 && (
+            <div className={card} data-testid="domus-pets">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Pets of the Domus</div>
+                <span className="font-mono-num text-[10px] text-[#A39887]">{householdPets.length} at the hearth</span>
+              </div>
+              <p className="text-[10px] text-[#8B7B63]">
+                The hounds and cats of the house sit beneath the table — pour them from the tavern cellar or hand them a dose from the vice stock.
+              </p>
+              <div className="space-y-2">
+                {householdPets.map((pet) => {
+                  const last = lastPetDose(pet);
+                  return (
+                    <div
+                      key={pet.id}
+                      data-testid={`domus-pet-${pet.id}`}
+                      className="rounded border border-[#3B322B] px-2 py-1.5 text-[10px] font-mono-num"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[#F5DBA0]">{pet.name}</span>
+                        <span className="text-[#A39887]">
+                          loyalty {pet.loyalty} · attack {pet.stats?.attack ?? 0}
+                          {last ? ` · last dose: ${last}` : ''}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        <button
+                          type="button"
+                          className={btn}
+                          data-testid={`domus-pet-serve-${pet.id}`}
+                          disabled={!tavern || (tavern?.stock ?? 0) <= 0}
+                          onClick={() => apply(servePetAlcohol(campaign, pet.id))}
+                        >
+                          Serve Alcohol
+                        </button>
+                        {(['soma', 'nectar', 'dust'] as SubstanceId[]).map((id) => {
+                          const stock = vice?.substances?.[id]?.stock ?? 0;
+                          if (stock <= 0) return null;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              className={btn}
+                              data-testid={`domus-pet-dose-${pet.id}-${id}`}
+                              onClick={() => apply(dosePet(campaign, pet.id, id))}
+                            >
+                              Dose {substanceLabel(id)} ({stock})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       )}
