@@ -50,23 +50,8 @@ def build_female():
                mv.build_front, mv.build_sash, mv.build_arms, mv.build_head, mv.build_hair,
                mv.build_diadem):
         fn(m)
-    # Distinctive female heir prop: a vertically held, glowing codex scroll instead of a sword.
-    cx, cy, cz = 0.350, -0.197, 1.040
-    mv.box("HeirScrollPage", (0.112, 0.014, 0.360), (cx, cy, cz), m["cyan"], bevel=0.012, segments=2)
-    mv.box("HeirScrollInnerGlow", (0.077, 0.006, 0.300), (cx, cy-0.009, cz), m["cyan_dim"], bevel=0.004, segments=1)
-    for i, z in enumerate((1.188, 1.105, 1.020, .935)):
-        w = (0.056, 0.069, 0.047, .063)[i]
-        mv.box("HeirScrollGlyph%d" % i, (w, .008, .010), (cx - .032 + w*.5, cy - .017, z), m["gold_hi"], bevel=.002, segments=1)
-        if i < 3:
-            mv.box("HeirScrollGlyphDot%d" % i, (.014, .008, .010), (cx + .044, cy - .017, z - .025), m["cyan_hi"], bevel=.002, segments=1)
-    for tag, z in (("Top", 1.244), ("Bottom", .836)):
-        mv.limb("HeirScrollRoller"+tag, (cx-.073, cy-.002, z), (cx+.073, cy-.002, z), .0165, .0165, m["gold"], segs=14)
-        for sgn, st in ((1,"L"),(-1,"R")):
-            mv.ellipsoid("HeirScrollRollerKnob"+tag+st, (.022,.022,.022), (cx+sgn*.083, cy-.002, z), m["gold_hi"], segs=12, rings=5)
-    for sgn in (1,-1):
-        mv.box("HeirScrollEdge%s" % ("L" if sgn>0 else "R"), (.009,.018,.364), (cx+sgn*.061,cy,cz), m["gold"], bevel=.003, segments=1)
-    mv.box("HeirScrollSeal", (.032,.019,.036), (cx, cy-.018, 1.050), m["gold"], bevel=.007, segments=2)
-    mv.ellipsoid("HeirScrollSealGem", (.012,.007,.015), (cx, cy-.030, 1.050), m["crimson"], segs=10, rings=4)
+    # The old vertical codex scroll was retired: the daughter now carries a real
+    # weapon (selected per heir by src/components/world3d/heirWardrobe.ts).
     # an ivory shoulder mantle echoes the daughter portrait without masking the crimson sash
     for sgn, tag in ((1,"L"),(-1,"R")):
         mv.leaf("HeirMantle"+tag, (sgn*.185,-.060,1.540), (sgn*.305,-.005,1.315), .122,.030,m["trouser"],normal=(sgn*.35,-1,.30),widest=.46)

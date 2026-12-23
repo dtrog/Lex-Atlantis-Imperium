@@ -7,7 +7,7 @@ SRC = os.path.join(ROOT, "public", "models")
 OUT = os.path.join(ROOT, "public", "models", "rigged")
 REPORT = "/tmp/rig-heir-classification-report.json"
 
-MODELS = ["heir_female","heir_male"]
+MODELS = [m.strip() for m in os.environ.get("HEIR_RIG_MODELS", "heir_female,heir_male").split(",") if m.strip()]
 
 # Rest-pose joint centres measured from the authored meshes (Blender metres, Z-up, faces -Y for humans; quadrupeds face +Y).
 HS = {

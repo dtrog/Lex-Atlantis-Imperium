@@ -1,5 +1,7 @@
 # The Whole Household — Three Mädchen and Two Sons in 3D
 
+> Later pass (m07542): the children now have per-sibling recoloured wardrobes and real hand-held weapons; the old scroll was removed. See [heir-wardrobe-weapons.md](heir-wardrobe-weapons.md) and `screenshots/heir-wardrobe-live.png`. Text below describing the earlier household pass is kept as history.
+
 **Short answer.** There were never five separate Blender child sculpts. Atlantis has one rigged daughter mesh (`heir_female`, used by every Mädchen and daughter) and one rigged son mesh (`heir_male`). The game also had a real bug: a four-heir cap in the world view dropped the fifth child before it could attach its Blender clone. With three enrolled Mädchen and two sons, only four children were ever created, so the second son did not exist in the 3D scene at all. The old close Domus camera also hid the last visible child behind the terrace colonnade. Both are fixed.
 
 ## What changed
@@ -26,18 +28,18 @@
 
 ## Run it yourself
 
-The household sits at **3D Imperium → Domus: Spouse & Children**. With three enrolled daughters and two sons, the portrait opens wide enough to show all five: left to right, the three Mädchen wear teal braided coats with scrolls, and the two sons wear broad teal coats with red sashes and short curls. Click **Show Labels** to inspect names; the roster rows on the right can also focus each child individually.
+The household sits at **3D Imperium → Domus: Spouse & Children**. With three enrolled daughters and two sons, the portrait opens wide enough to show all five: left to right, the three Mädchen wear teal, red and green coats with a glaive, sabre and trident; the two sons wear blue and ochre with a longsword and mace. All five palettes and weapons are described in [heir-wardrobe-weapons.md](heir-wardrobe-weapons.md). Click **Show Labels** to inspect names; the roster rows on the right can also focus each child individually.
 
 ```bash
 npm run lint
-npm test                       # 2,319 pass
+npm test                       # 2,319 pass at this pass (2,323 after the wardrobe pass)
 npm run build
 node tests/e2e/heir-household.mjs
 ```
 
 ## Limits
 
-- This is shared-rig instance display, not five independent character designs: every daughter/Mädchen uses the same 19-bone `heir_female` GLB and every son the same 19-bone `heir_male` GLB. No additional distinct Blender sculpts were created by this pass.
+- This is shared-rig instance display, not five independent character designs: every daughter/Mädchen uses the same 19-bone `heir_female` GLB and every son the same 19-bone `heir_male` GLB. The later wardrobe pass gives their outfits and weapons individual identities; no additional distinct head/body sculpts were created.
 - The five-child composition is browser-verified. Slots 6–8 are now accepted by the cap and helper math, but no 6–8-child screenshot is claimed.
 - The E2E runs in headless Chrome with software WebGL; screenshot evidence is 1440×900. Values such as moving count and motion are live snapshots and vary with the animation phase.
 - The static Mädchen-yard diorama (Vanguard plus Drillmaster) is separate from these dynamic daughters. The three enrolled daughters are the actual dynasty heirs shown in the Domus household fan.

@@ -1,0 +1,229 @@
+{
+  "schema": "lex-atlantis.heir-wardrobe-proof.v1",
+  "date": "2026-12-23",
+  "status": "pass",
+  "goal": "m07542 — vary the heirs, remove the scroll, and give them real hand-held weapons",
+  "unitGate": {
+    "tests": 2323,
+    "pass": 2323,
+    "fail": 0,
+    "durationMs": 11797
+  },
+  "browserRun": {
+    "script": "tests/e2e/heir-wardrobe.mjs",
+    "exit": 0,
+    "after": {
+      "eligible": 37,
+      "applied": 37,
+      "heirFemale": 5,
+      "heirMale": 2,
+      "animators": 53,
+      "bones": 20,
+      "moving": 52,
+      "motion": 0.06955
+    },
+    "wardrobeStyles": [
+      "tidebound",
+      "emberbloom",
+      "jadewarden",
+      "nocturne",
+      "sundown",
+      "rosecourt",
+      "ashsilver"
+    ],
+    "weaponGroupCount": 7,
+    "dynamicCast": [
+      {
+        "name": "Seraphina Corvus",
+        "model": "heir_female",
+        "wardrobe": "tidebound",
+        "weapon": "Tideglass Glaive",
+        "sx": 567
+      },
+      {
+        "name": "Lyra Corvus",
+        "model": "heir_female",
+        "wardrobe": "emberbloom",
+        "weapon": "Ember Sabre",
+        "sx": 687
+      },
+      {
+        "name": "Cornelia Corvus",
+        "model": "heir_female",
+        "wardrobe": "jadewarden",
+        "weapon": "Jadefall Trident",
+        "sx": 818
+      },
+      {
+        "name": "Aurelian Corvus",
+        "model": "heir_male",
+        "wardrobe": "nocturne",
+        "weapon": "Nocturne Longsword",
+        "sx": 920
+      },
+      {
+        "name": "Gaius Corvus",
+        "model": "heir_male",
+        "wardrobe": "sundown",
+        "weapon": "Sundial Mace",
+        "sx": 1000
+      }
+    ]
+  },
+  "blender": {
+    "source": "public/models/heir_female.glb",
+    "rigged": "public/models/rigged/heir_female_rigged.glb",
+    "bones": 19,
+    "skinnedPrimitives": 18,
+    "vertices": 10244,
+    "unweightedVertices": 0,
+    "scrollRemoved": true
+  },
+  "limits": [
+    "All daughters share one 19-bone heir_female GLB and both sons one heir_male GLB; this pass changes palette and weapon, not the base sculpt.",
+    "Weapons are procedurally built Three.js meshes attached to handR, not separate Blender exports.",
+    "Five-sibling wardrobe and weapons are browser-verified; the no-duplicate arena finisher branch for an armed heir is source-contract tested, not live-captured with a Mädchen attacker."
+  ],
+  "manifest": {
+    "sources": [
+      {
+        "path": "src/components/world3d/heirWardrobe.ts",
+        "bytes": 12660,
+        "md5": "f8a874bae74df2a8ef540c601d4f2e84",
+        "sha256": "783a633515de8e57f103712bef2d85d57f6d6d9e1e99dcdd324109e0a0088aa3"
+      },
+      {
+        "path": "src/components/world3d/livingCast.ts",
+        "bytes": 18760,
+        "md5": "05eb0c66e867a2103a7f99f6d27174c5",
+        "sha256": "ec1beb9f077f39c3ae359f911219184eb3685620924c27fcb1a8e318b9967c91"
+      },
+      {
+        "path": "src/components/ImperiumWorld3DView.tsx",
+        "bytes": 415421,
+        "md5": "d708f0735ed059d34401e728f4872e74",
+        "sha256": "ee63a65b1a0a6ad1bccdaf6454be5b350a0f7d0611f61a78029240b5d31597e5"
+      },
+      {
+        "path": "src/components/CombatArena3D.tsx",
+        "bytes": 329779,
+        "md5": "b42b2f0c5511daa10dc33c6a7c957310",
+        "sha256": "ea19590d15c43a15712407cf5d2961ea2c166a83eb73e4285e5c89e9987265cf"
+      },
+      {
+        "path": "src/game/heirWardrobe.test.ts",
+        "bytes": 2742,
+        "md5": "85df1818e1372e40689a762b1dadecff",
+        "sha256": "26b97623ead37513931d7abfe5307a3667ab443a4e12b8bdfbe18020a24f60c3"
+      },
+      {
+        "path": "src/game/arenaSkeletalAction.test.ts",
+        "bytes": 1761,
+        "md5": "d963e70428074f2ef88fc8f9d659baa3",
+        "sha256": "028b66d0f64948fe72496d060fe207a49a63824975e09d7e9a5189ce9c1a87b3"
+      },
+      {
+        "path": "scripts/blender/heir_models.py",
+        "bytes": 9634,
+        "md5": "8045137a96435a27cf36809cc6376687",
+        "sha256": "438b83a5e2ead1e53b1c5065768b45923e832cd39fe66892c621157ae1bbd416"
+      },
+      {
+        "path": "scripts/blender/rig_heir_cast.py",
+        "bytes": 14004,
+        "md5": "54ce0808f8cdcba8b695cd76fd47d521",
+        "sha256": "9331caf431974051d59fafcf2cfd1023b826915dea9e6d814c5ef9f21f99b83c"
+      },
+      {
+        "path": "tests/e2e/heir-wardrobe.mjs",
+        "bytes": 11209,
+        "md5": "2092ff5544dc2348f8a39fa152e3c3e6",
+        "sha256": "1b7ca267f32759372d88da90c46f7d6b69b50340c37dc9e75858594697ec35ca"
+      },
+      {
+        "path": "tests/e2e/heir-household.mjs",
+        "bytes": 10077,
+        "md5": "831260ef233ad637a577d37056588a4a",
+        "sha256": "8c61fa4245317da8e90286816b290848464b0b37d7bb6fb39071464b12aacd35"
+      },
+      {
+        "path": "docs/heir-wardrobe-weapons.md",
+        "bytes": 6444,
+        "md5": "983ae8b97fdf5daf03b157b88f5c3b6a",
+        "sha256": "509a04c72f682ef38c64eb9d11ae99dcccc86ad89bdd07d0706cbd0d5c4733d9"
+      },
+      {
+        "path": "docs/heir-household-five.md",
+        "bytes": 5470,
+        "md5": "dc2f8193927f800b2654cc65eff7246a",
+        "sha256": "8a831759551de6166680ac08a2bb2a2b37a0f2ab1b331b1eb59a438a4cdb5335"
+      },
+      {
+        "path": "DOCUMENTATION.md",
+        "bytes": 201197,
+        "md5": "d05d6510574c30553758eed2f4ad22cf",
+        "sha256": "e1ae5c6379eef460959374df0d1da2e79974af4002a24f3da71ac8b50e2604b9"
+      }
+    ],
+    "models": [
+      {
+        "path": "public/models/heir_female.glb",
+        "bytes": 492280,
+        "md5": "d11495923be9abf94b3673669e0d1090",
+        "sha256": "92a15ca5f2c60f82ee0f6ea6254d0e3eaffbe32ba59a462b564a807cf1974f48"
+      },
+      {
+        "path": "public/models/rigged/heir_female_rigged.glb",
+        "bytes": 586128,
+        "md5": "057a1613cede1c5f8b3880cd899e9a67",
+        "sha256": "c1e604be748cff913b7b9c819a1fe0e7e8904a8e1a246ac26317c55fa067b370"
+      },
+      {
+        "path": "public/models/heir_male.glb",
+        "bytes": 419816,
+        "md5": "740cac7f12be469fe36385013f114e64",
+        "sha256": "9dc7f1872e1de85333ba36d9a415171a3426eac3e07bafeeebbf10e19df51bed"
+      },
+      {
+        "path": "public/models/rigged/heir_male_rigged.glb",
+        "bytes": 604924,
+        "md5": "a70dd7dbca44642598b97bb22b4f6d4a",
+        "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
+      }
+    ],
+    "visuals": [
+      {
+        "path": "docs/visuals/character_heir_female_preview.png",
+        "bytes": 1466091,
+        "md5": "6605f6bb077ac20ff664592e2c5b1fc7",
+        "sha256": "23731e0ed829e6ff55c940bd798108bcb9c14b778f06b9111f5dc7a6ce17081f"
+      }
+    ],
+    "screenshots": [
+      {
+        "path": "docs/screenshots/heir-wardrobe-live.png",
+        "bytes": 707771,
+        "md5": "e15033ad5cb97fc541227a0991a56066",
+        "sha256": "60846239997aeca2943e6c670eefe1e964f73fd4c897f9d21430768e51e6e677"
+      },
+      {
+        "path": "docs/screenshots/heir-wardrobe-immersive-live.png",
+        "bytes": 872446,
+        "md5": "fbad311918feee0d357bfcb6adb62ee8",
+        "sha256": "2b7af3ceb086eb720c679475771515dd4123d752966c0cee5ab2f57de2c2e950"
+      },
+      {
+        "path": "docs/screenshots/heir-household-five-live.png",
+        "bytes": 713266,
+        "md5": "5e8b47286639b2bf5d75687fd7d97c08",
+        "sha256": "0a61f5ae18af5c1fb518f60f86f12e170082bbc97b3d9895580c733e944e964a"
+      },
+      {
+        "path": "docs/screenshots/heir-household-five-immersive-live.png",
+        "bytes": 870322,
+        "md5": "47d881732df7235ec7155565a19ec2d4",
+        "sha256": "7b5695b02456af11ecf16ff77f30d360374f46fdf7ae7d9a47ec862b265f2705"
+      }
+    ]
+  }
+}

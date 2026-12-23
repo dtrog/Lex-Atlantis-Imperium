@@ -19,3 +19,11 @@ test('the skinned attack peak leads the arena impact with the hand-mounted gear'
   assert.match(arena, /data-arena-cinematic-gear/);
   assert.match(arena, /const held = humTargets\.find\(/);
 });
+
+test('an armed heir reuses her wardrobe weapon for slay and swaps it for a mock prop in humiliation', () => {
+  const arena = source('../components/CombatArena3D.tsx');
+  assert.match(arena, /const wardrobeWeapon = cloneRoot\.getObjectByName\('heir_weapon'\)/);
+  assert.match(arena, /wardrobeWeapon\.visible = false;[\s\S]{0,80}hiddenWardrobeWeapon = wardrobeWeapon/);
+  assert.match(arena, /if \(hiddenWardrobeWeapon\) \{[\s\S]{0,100}hiddenWardrobeWeapon\.visible = true/);
+  assert.match(arena, /\} else if \(wardrobeWeapon\) \{[\s\S]{0,400}return label;/);
+});

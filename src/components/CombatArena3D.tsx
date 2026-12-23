@@ -3698,7 +3698,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     try { arenaAudio.playArenaCrowd('gasp'); } catch { /* sound is a nicety */ }
 
     const stillMine = () => fatalityTokenRef.current === token && sceneRef.current === ctx;
+    let hiddenWardrobeWeapon: THREE.Object3D | null = null;
     const clearHumiliationProps = () => {
+      if (hiddenWardrobeWeapon) {
+        hiddenWardrobeWeapon.visible = true;
+        hiddenWardrobeWeapon = null;
+      }
       for (const prop of humiliationPropsRef.current) prop.removeFromParent();
       humiliationPropsRef.current = [];
     };
@@ -3716,10 +3721,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       attacker.rig.root.updateWorldMatrix(true, true);
       let weapon: THREE.Object3D | null = null;
       let label = '';
+      const wardrobeWeapon = cloneRoot.getObjectByName('heir_weapon');
       if (cineKind === 'humiliation') {
+        if (wardrobeWeapon) {
+          wardrobeWeapon.visible = false;
+          hiddenWardrobeWeapon = wardrobeWeapon;
+        }
         const held = humTargets.find((target) => target.propId === 'pacifier_scepter' || target.propId === 'rubber_chicken')?.propId ?? 'rubber_chicken';
         weapon = createArenaGearProp(held as ArenaWeaponId, held === 'rubber_chicken' ? 1.15 : 1.0);
         label = held;
+      } else if (wardrobeWeapon) {
+        // The daughter or son already carries a real hand-bound weapon. Reuse it
+        // for the execution rather than mounting a second blade in the same hand.
+        label = String(wardrobeWeapon.userData.heirWeaponName ?? 'heir_weapon');
+        containerRef.current?.setAttribute('data-arena-cinematic-gear', label);
+        return label;
       } else {
         const legacy = attacker.rig.root.getObjectByName('weapon_arm');
         if (legacy) {

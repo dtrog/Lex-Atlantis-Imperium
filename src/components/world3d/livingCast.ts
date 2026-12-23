@@ -11,6 +11,7 @@ import {
 } from './skinnedCastAnimation';
 import type { CampaignState } from '../../game/types';
 import { arenaWeaponForUnit } from '../../game/arenaGear';
+import { applyHeirWardrobe } from './heirWardrobe';
 
 /** The roster-facing high-resolution meshes are the same Blender-authored GLBs
  * used by the existing office keepers. Each source is merged by material once
@@ -263,6 +264,8 @@ export class HighResCastLibrary {
 export interface HighResAttachOptions {
   desiredHeight: number;
   hologram?: boolean;
+  /** Stable sibling index; the shared heir sculpt is recoloured per wardrobe. */
+  heirWardrobeIndex?: number;
 }
 
 /** Attach a high-res clone to an animated rig root and hide the placeholder
@@ -322,6 +325,9 @@ export function attachHighResClone(
   if (entityId) clone.traverse((item) => { item.userData.entityId = entityId; });
   rigRoot.add(clone);
   rigRoot.userData.highResApplied = modelId;
+  if (!options.hologram && (modelId === 'heir_female' || modelId === 'heir_male')) {
+    applyHeirWardrobe(rigRoot, modelId, options.heirWardrobeIndex ?? (modelId === 'heir_male' ? 3 : 0));
+  }
   if (source.clips) {
     const controller = (rigRoot.userData.actorAnimController as SkeletalController | undefined) ?? null;
     library.registerAnimator(rigRoot, clone, source.clips, controller);

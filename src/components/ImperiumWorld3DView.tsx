@@ -6131,6 +6131,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     // This is a Mädchen: never let the generic high-res fallback turn her into
     // the male citizen model when the skinned Vanguard is chosen.
     madchenVanguardFallback.root.userData.highResModel = 'heir_female';
+    madchenVanguardFallback.root.userData.heirWardrobeIndex = 6;
 
     // The drillmaster — a stock dynamic-style rig, grounded on the plinth.
     const madchenTrainerGroup = new THREE.Group();
@@ -6170,6 +6171,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     asylumActorControllers.push(madchenTrainerCtrl);
     staticRigs.push(madchenTrainerFallback);
     madchenTrainerFallback.root.userData.highResModel = 'heir_female';
+    madchenTrainerFallback.root.userData.heirWardrobeIndex = 7;
 
     addInkOutline(madchenYardGroup);
     attachPickableTo(staticPickables, madchenYardGroup, 'entity_madchen_yard');
@@ -6505,12 +6507,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       __lexWorldCastList?: () => Array<{
         id: string; name: string; parent: string; entityId: string;
         x: number; y: number; z: number; sx: number; sy: number;
+        wardrobe: string; weapon: string;
       }>;
     };
     qaHeirWindow.__lexWorldCastList = () => {
       const out: Array<{
         id: string; name: string; parent: string; entityId: string;
         x: number; y: number; z: number; sx: number; sy: number;
+        wardrobe: string; weapon: string;
       }> = [];
       const p = new THREE.Vector3();
       const canvasRect = container.getBoundingClientRect();
@@ -6519,12 +6523,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         const id = obj.userData?.highResApplied;
         if (typeof id !== 'string' || !id.startsWith('heir_')) return;
         obj.getWorldPosition(p);
+        const styledClone = obj.getObjectByName('hires_cast_override');
         const q = p.clone().project(camera);
         let entityId = '';
         for (let eo: THREE.Object3D | null = obj; eo && !entityId; eo = eo.parent) {
           if (typeof eo.userData?.entityId === 'string') entityId = eo.userData.entityId;
         }
-        out.push({ id, name: obj.name, parent: obj.parent?.name ?? '', entityId, x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), sx: Math.round(canvasRect.left + (q.x * 0.5 + 0.5) * canvasRect.width), sy: Math.round(canvasRect.top + (-q.y * 0.5 + 0.5) * canvasRect.height) });
+        out.push({ id, name: obj.name, parent: obj.parent?.name ?? '', entityId, wardrobe: typeof styledClone?.userData?.heirWardrobeApplied === 'string' ? styledClone.userData.heirWardrobeApplied : '', weapon: typeof styledClone?.userData?.heirWeaponName === 'string' ? styledClone.userData.heirWeaponName : '', x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), sx: Math.round(canvasRect.left + (q.x * 0.5 + 0.5) * canvasRect.width), sy: Math.round(canvasRect.top + (-q.y * 0.5 + 0.5) * canvasRect.height) });
       });
       return out;
     };
@@ -6779,6 +6784,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           });
           const heirGender = heir.gender === 'female' || heir.madchen?.enrolled ? 'female' : 'male';
           rig.root.userData.highResModel = heirGender === 'female' ? 'heir_female' : 'heir_male';
+          rig.root.userData.heirWardrobeIndex = idx;
           addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, heirOverlayLabel(heir));
           const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
           rigs.push(rig);
@@ -6799,6 +6805,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             receiveShadow,
           });
           rig.root.userData.highResModel = idx === 0 ? 'heir_male' : 'heir_female';
+          rig.root.userData.heirWardrobeIndex = 4 + idx;
           if (idx === 0) {
             addDynLabel(rig.root, 'Villa Youths', '#7CE0C9', 1.28, 'Academy Wards');
           }
@@ -7031,19 +7038,30 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       let applied = 0;
       let heirFemaleApplied = 0;
       let heirMaleApplied = 0;
+      let heirWeapons = 0;
+      const heirWardrobes: string[] = [];
       for (const rig of candidates) {
         if (!rig.root.visible || seen.has(rig.root)) continue;
         seen.add(rig.root);
         const modelId = (rig.root.userData.highResModel as HighResModelId | undefined) ?? (rig.kind === 'beast' ? 'hound' : 'citizen');
         const desiredHeight =
           modelId === 'lion' ? 2.03 * rig.scale : modelId === 'hound' ? 1.70 * rig.scale : 1.85 * rig.scale;
+        const heirBoutique = modelId === 'heir_female' || modelId === 'heir_male';
         if (attachHighResClone(rig.root, highResCast, modelId, {
           desiredHeight,
           hologram: Boolean(rig.root.userData.highResHologram),
+          heirWardrobeIndex: heirBoutique && typeof rig.root.userData.heirWardrobeIndex === 'number'
+            ? rig.root.userData.heirWardrobeIndex
+            : undefined,
         })) {
           applied += 1;
           if (modelId === 'heir_female') heirFemaleApplied += 1;
           if (modelId === 'heir_male') heirMaleApplied += 1;
+          if (heirBoutique) {
+            const wardrobe = rig.root.getObjectByName('hires_cast_override')?.userData.heirWardrobeApplied;
+            if (typeof wardrobe === 'string') heirWardrobes.push(wardrobe);
+            rig.root.traverse((item) => { if (item.userData.heirWeapon === true) heirWeapons += 1; });
+          }
           if (rig.root === madchenVanguardFallback.root) container.setAttribute('data-madchen-vanguard-loaded', '1');
           liftArenaGearToHighRes(rig.root, desiredHeight, rig.scale);
         }
@@ -7067,6 +7085,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       container.setAttribute('data-highres-cast-eligible', String(seen.size));
       container.setAttribute('data-highres-heir-female', String(heirFemaleApplied));
       container.setAttribute('data-highres-heir-male', String(heirMaleApplied));
+      container.setAttribute('data-highres-heir-wardrobes', heirWardrobes.join(','));
+      container.setAttribute('data-highres-heir-weapons', String(heirWeapons));
       let liftedRetinueGear = 0;
       for (const appliedRoot of seen) appliedRoot.traverse((item) => { if (item.userData.highResGearLift) liftedRetinueGear += 1; });
       container.setAttribute('data-highres-retinue-gear', String(liftedRetinueGear));
@@ -8213,6 +8233,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         'data-highres-cast-eligible',
         'data-highres-heir-female',
         'data-highres-heir-male',
+        'data-highres-heir-wardrobes',
+        'data-highres-heir-weapons',
         'data-highres-skeletal-animators',
         'data-highres-skeletal-bones',
         'data-highres-skeletal-moving',
