@@ -66,6 +66,8 @@ export interface ArenaStadiumOptions {
   lowFidelity?: boolean;
   /** 0..1 crowd energy driving bob amplitude/speed and banner sway. */
   crowdFervor?: number;
+  /** Generated artworks for the hanging cloth banners, cycled across the rows. */
+  bannerArtUrls?: string[];
 }
 
 export interface ArenaStadiumHandle {
@@ -903,6 +905,72 @@ export function buildArenaStadium(
     metalness: 0.04,
     side: THREE.DoubleSide,
   });
+
+  // Hanging cloth: a vertex shader ripple pinned at the top edge and growing to
+  // the hem, plus a slight lateral curl. Shared by the painted fallback and the
+  // generated artworks so wind behaves the same whichever map is attached.
+  const bannerWind = { time: { value: 0 }, strength: { value: 1 } };
+  const makeBannerWindMaterial = (map: THREE.Texture | null): THREE.MeshStandardMaterial => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: map ? 0xffffff : 0x5c0e18,
+      map,
+      roughness: 0.86,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    mat.onBeforeCompile = (shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string }) => {
+      shader.uniforms.uBannerTime = bannerWind.time;
+      shader.uniforms.uBannerStrength = bannerWind.strength;
+      shader.vertexShader =
+        'uniform float uBannerTime;\nuniform float uBannerStrength;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          [
+            '#include <begin_vertex>',
+            'float bannerHang = clamp(-position.y, 0.0, 1.0);',
+            'float bannerPhase = instanceMatrix[3].x * 0.73 + instanceMatrix[3].z * 0.41;',
+            'float bannerWave = sin(uBannerTime * 2.4 + position.y * 7.0 + bannerPhase) + 0.45 * sin(uBannerTime * 4.6 + position.y * 13.0 - bannerPhase * 1.7);',
+            'transformed.z += bannerWave * 0.055 * bannerHang * bannerHang * uBannerStrength;',
+            'transformed.x += sin(uBannerTime * 1.8 + position.y * 5.0 + bannerPhase) * 0.018 * bannerHang * uBannerStrength;',
+          ].join('\n')
+        );
+    };
+    mat.customProgramCacheKey = () => 'atlantis-banner-wind-v1';
+    return mat;
+  };
+  const bannerWindMat = makeBannerWindMaterial(bannerTexture);
+
+  // dsg-images-gen artworks: one texture per banner family. TextureLoader is
+  // browser-only; the procedural paint remains the map until each arrives.
+  const bannerArtMaterials: THREE.MeshStandardMaterial[] = [];
+  if (typeof document !== 'undefined' && Array.isArray(opts.bannerArtUrls)) {
+    const loader = new THREE.TextureLoader();
+    for (const url of opts.bannerArtUrls) {
+      const mat = makeBannerWindMaterial(null);
+      mat.name = `banner_art_${bannerArtMaterials.length}`;
+      mat.userData.bannerArtUrl = url;
+      loader.load(
+        url,
+        (tex) => {
+          if (disposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = 4;
+          mat.map = tex;
+          mat.color.set(0xffffff);
+          mat.needsUpdate = true;
+          textures.push(tex);
+          root.userData.bannerTexturesLoaded =
+            Number(root.userData.bannerTexturesLoaded ?? 0) + 1;
+        },
+        undefined,
+        () => undefined
+      );
+      bannerArtMaterials.push(mat);
+    }
+  }
   const velariumMat = new THREE.MeshStandardMaterial({
     color: 0x5e1220,
     roughness: 0.9,
@@ -1449,12 +1517,31 @@ export function buildArenaStadium(
   bannerRow(lowFidelity ? 8 : 16, 17.8, 10.55, 1.2, 2.8, 1, 0);
   bannerRow(lowFidelity ? 6 : 12, 9.35, 1.42, 0.6, 1.15, 0.4, 0.26);
 
-  const bannerGeometry = new THREE.PlaneGeometry(1, 1);
+  // Enough segments for the hem to visibly undulate; the top row still hangs
+  // from a flat pin line so the cloth never detaches from its pole.
+  const bannerGeometry = new THREE.PlaneGeometry(1, 1, lowFidelity ? 6 : 10, lowFidelity ? 12 : 20);
   bannerGeometry.translate(0, -0.5, 0);
-  const bannerMesh = new THREE.InstancedMesh(bannerGeometry, bannerMat, Math.max(1, banners.length));
-  bannerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  bannerMesh.frustumCulled = false;
-  root.add(bannerMesh);
+  const bannerGroups: { mesh: THREE.InstancedMesh; indices: number[] }[] = [];
+  if (bannerArtMaterials.length > 0) {
+    const buckets: number[][] = bannerArtMaterials.map(() => []);
+    banners.forEach((_, i) => buckets[i % bannerArtMaterials.length].push(i));
+    buckets.forEach((indices, art) => {
+      if (indices.length === 0) return;
+      const mesh = new THREE.InstancedMesh(bannerGeometry, bannerArtMaterials[art], indices.length);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      root.add(mesh);
+      bannerGroups.push({ mesh, indices });
+    });
+  } else {
+    const bannerMesh = new THREE.InstancedMesh(bannerGeometry, bannerWindMat, Math.max(1, banners.length));
+    bannerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    bannerMesh.frustumCulled = false;
+    root.add(bannerMesh);
+    bannerGroups.push({ mesh: bannerMesh, indices: banners.map((_, i) => i) });
+  }
+  root.userData.bannerRipple = true;
+  root.userData.bannerArtFamilies = bannerArtMaterials.length;
 
   interface PennantInfo {
     x: number;
@@ -2212,6 +2299,8 @@ export function buildArenaStadium(
     const dt = Math.min(0.1, Math.max(0, rawDt));
     const elapsed = Number.isFinite(rawElapsed) ? rawElapsed : 0;
     const motionScale = reducedMotion ? 0.18 : 1;
+    bannerWind.time.value = elapsed;
+    bannerWind.strength.value = reducedMotion ? 0.3 : 0.8 + crowdFervor * 0.5 + pulse * 0.7;
     pulse = Math.max(0, pulse - dt * 0.42);
     if (waveTimer >= 0) {
       waveTimer += dt;
@@ -2335,17 +2424,19 @@ export function buildArenaStadium(
 
     // Banners sway from their top edge; a victory pulse whips them.
     const swayAmp = (0.035 + crowdFervor * 0.05) * (reducedMotion ? 0.3 : 1) + pulse * 0.28;
-    for (let i = 0; i < banners.length; i += 1) {
-      const banner = banners[i];
-      const sway = Math.sin(elapsed * (1.4 + crowdFervor * 1.6) + banner.phase) * swayAmp * banner.swayScale;
-      const twist = Math.cos(elapsed * 1.1 + banner.phase * 1.4) * swayAmp * 0.6 * banner.swayScale;
-      scratch.position.set(banner.x, banner.topY, banner.z);
-      scratch.rotation.set(sway, banner.yaw, twist);
-      scratch.scale.set(banner.width, banner.height, 1);
-      scratch.updateMatrix();
-      bannerMesh.setMatrixAt(i, scratch.matrix);
+    for (const group of bannerGroups) {
+      for (let j = 0; j < group.indices.length; j += 1) {
+        const banner = banners[group.indices[j]];
+        const sway = Math.sin(elapsed * (1.4 + crowdFervor * 1.6) + banner.phase) * swayAmp * banner.swayScale;
+        const twist = Math.cos(elapsed * 1.1 + banner.phase * 1.4) * swayAmp * 0.6 * banner.swayScale;
+        scratch.position.set(banner.x, banner.topY, banner.z);
+        scratch.rotation.set(sway, banner.yaw, twist);
+        scratch.scale.set(banner.width, banner.height, 1);
+        scratch.updateMatrix();
+        group.mesh.setMatrixAt(j, scratch.matrix);
+      }
+      group.mesh.instanceMatrix.needsUpdate = true;
     }
-    bannerMesh.instanceMatrix.needsUpdate = true;
 
     for (let i = 0; i < pennants.length; i += 1) {
       const pennant = pennants[i];

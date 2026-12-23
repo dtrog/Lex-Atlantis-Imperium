@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
+import { CIVIC_DUTIES } from './civicRoleEngine';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -147,3 +148,112 @@ test('deriveProgressionStage progresses cleanly through all 5 stages without ski
   assert.equal(getGuidedNextStep(domus).stageNumber, 4);
   assert.equal(getGuidedNextStep(hegemon).stageNumber, 5);
 });
+
+test('W2-KINDS-02 — a Stage-4 household is told where its own vice lives', () => {
+  const base = createInitialCampaign(PROFILE);
+  const household: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+    dominance: 30,
+    cycle: 2,
+    dynasty: {
+      ...base.dynasty,
+      spouseName: 'Livia Vex',
+      heirs: [
+        {
+          id: 'heir_guide',
+          name: 'Aemilia Vex',
+          gender: 'female',
+          // Grit below the Mädchen bar: the guide stays on the Domus Hub rite.
+          stats: { might: 2, agility: 2, intellect: 5, charisma: 5, cunning: 4, resilience: 2 },
+          generation: 2,
+          bornCycle: 1,
+          ageCycles: 4,
+          parentSpouseName: 'Livia Vex',
+          inheritedTraitIds: [],
+          potentialStats: {},
+          doctrineFocus: 'Martial',
+          isDesignatedHeir: false,
+          tutoringLevel: 0,
+          affinity: 40,
+          politicalStance: 'Civic Reform',
+          autonomyMood: 'Harmonious',
+          willingToJoinMission: true,
+          psyche: 100,
+        },
+      ],
+    },
+  };
+  const guided = getGuidedNextStep(household);
+  assert.equal(guided.title, 'Hold a rite in the Domus Hub');
+  assert.match(guided.detail, /Vice & Labs/);
+  assert.match(guided.detail, /your own habit/);
+  assert.match(guided.detail, /Take Soma/);
+
+  // Stage 5 also names where the dark instruments live.
+  const hegemon = getGuidedNextStep({ ...household, dominance: 45 });
+  assert.equal(hegemon.stageNumber, 5);
+  assert.match(hegemon.detail, /Operative Cadre|interrogation theatre|Vice & Labs/);
+
+  // Copy-only: the stage itself is unchanged.
+  assert.equal(deriveProgressionStage(household), 'domus');
+  assert.equal(deriveProgressionStage({ ...household, dominance: 45 }), 'hegemon');
+});
+
+test("W2-KINDS-02 — the Broker's Scale objective is shown until the last result paid coin", () => {
+  const base = createInitialCampaign(PROFILE);
+  const before = getCampaignObjectives(base).find((o) => o.id === 'brokers_scale');
+  assert.ok(before, 'the dark-signpost objective is listed');
+  assert.equal(before?.done, false);
+  assert.match(before?.title ?? '', /Gutter's Cut/);
+  assert.match(before?.detail ?? '', /Broker's Scale/);
+  assert.match(before?.detail ?? '', /Gutter's Cut/);
+  assert.ok(before && before.priority > 5, 'it does not displace the opening objectives');
+
+  // The Gutter's Cut by definition is the choice whose effects pay coin.
+  const paid = civicDutyChoices().find(({ choice }) => (choice.effects.dinarii ?? 0) > 0);
+  assert.ok(paid, 'at least one authored choice pays coin');
+  const took: CampaignState = {
+    ...base,
+    civicRole: {
+      ...(base.civicRole ?? {}),
+      lastResult: {
+        dutyId: paid!.duty.id,
+        choiceId: paid!.choice.id,
+        label: `${paid!.duty.title} — ${paid!.choice.label}`,
+        text: paid!.choice.outcome,
+        cycle: 2,
+      },
+    },
+  };
+  const after = getCampaignObjectives(took).find((o) => o.id === 'brokers_scale');
+  assert.equal(after?.done, true, 'a recorded paying choice marks the cut as taken');
+
+  const notPaid = civicDutyChoices().find(({ choice }) => (choice.effects.dinarii ?? 0) <= 0);
+  assert.ok(notPaid);
+  const clean: CampaignState = {
+    ...base,
+    civicRole: {
+      ...(base.civicRole ?? {}),
+      lastResult: {
+        dutyId: notPaid!.duty.id,
+        choiceId: notPaid!.choice.id,
+        label: `${notPaid!.duty.title} — ${notPaid!.choice.label}`,
+        text: notPaid!.choice.outcome,
+        cycle: 2,
+      },
+    },
+  };
+  assert.equal(
+    getCampaignObjectives(clean).find((o) => o.id === 'brokers_scale')?.done,
+    false,
+    'a choice that paid nothing does not complete the dark objective'
+  );
+});
+
+/** The authored duty + choice pairs (used by the W2-KINDS-02 proxy test). */
+function civicDutyChoices() {
+  return CIVIC_DUTIES.flatMap((duty) => duty.choices.map((choice) => ({ duty, choice })));
+}

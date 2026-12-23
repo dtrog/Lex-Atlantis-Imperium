@@ -7,6 +7,7 @@ import {
   matchLoreImageForTopic,
 } from '../game/companionLore';
 import { getCharacterPortrait } from '../game/characterPortraits';
+import { cityMoodLine } from '../game/cityChronicle';
 import { NARRATIVE_CHAPTERS } from '../game/data';
 import { getMoralAlignmentInfo } from '../game/lifeSimEngine';
 import { getOfficeDef } from '../game/polityEngine';
@@ -1080,6 +1081,11 @@ export const CodexView: React.FC<CodexViewProps> = ({
                   <div className="text-base font-semibold text-[#F08E8E] mt-0.5">{campaign.alignment.ethicalDebt}/24</div>
                 </div>
               </div>
+              {/* Wave 83 — the Codex reads the same live city temper as the 3D HUD
+                  (trust · fear · resentment), not Tyranny alone (PK-07). */}
+              <p data-testid="codex-city-mood" className="text-xs font-mono-num leading-relaxed text-[#A39887]">
+                {cityMoodLine(campaign)}
+              </p>
             </section>
 
             <section className="gothic-panel rounded-md p-5 space-y-3">

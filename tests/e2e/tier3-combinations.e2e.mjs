@@ -550,6 +550,11 @@ export function registerTests(register) {
     name: 'Arena enforces real-time watch-only Gladiator Games (no auto-tournaments/bouts, no AP turns): spectator show clock, live book and terminal settlement',
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
+      // '?autostart=1' now lands on the 3D Imperium. Reach the Polity tab before
+      // selecting its Arena section; the checks below are unchanged.
+      if (!(await driver.cdp.evaluate(() => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]'))))) {
+        await driver.clickNavTab(/^Polity$/i);
+      }
       await driver.clickSelector('[data-testid="polity-subtab-arena"]');
       // Auto-resolved tournament / bout buttons must NOT exist in DOM
       assert.equal(await driver.hasButton(/Enter Tournament|3D Arena Bout|Gamble 100 DA|Send to Fight/i), false);
@@ -728,6 +733,11 @@ export function registerTests(register) {
       assert.equal(closedBook.open, 'false', 'a terminal spectator show must close its live book');
       assert.equal(closedBook.placeDisabled, true, 'a terminal spectator show must refuse new live tickets');
 
+      // Every arenaShow now opens the full-viewport theatre. A terminal show
+      // parks its verdict in a side sheet; open that sheet before concluding.
+      if (await driver.cdp.evaluate(() => Boolean(document.querySelector('[data-testid="arena-theatre-verdict-open"]')))) {
+        await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+      }
       await driver.clickSelector('[data-testid="combat-conclude"]');
       await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
       if (await driver.hasButton(/^Continue$/i)) {

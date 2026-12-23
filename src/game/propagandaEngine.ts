@@ -102,6 +102,31 @@ const PROPAGANDA_TARGET_KINDS: readonly PropagandaCampaign['targetKind'][] = [
   'rival_faction',
 ];
 
+/**
+ * Wave 80 (W2-DARK-03 / PK-05) — the domestic broadcast is no longer
+ * technique-blind. Before this every one of the eight authored techniques paid
+ * the identical `+3 Dominance, +4 State Control` at home, so 60 DA of white
+ * truth and 170 DA of memetic warfare were the same lever. The domestic effect
+ * is now tiered by technique kind, mirroring the foreign spread tiers above:
+ * truthful white broadcasts sway the citizenry most, the black/deepfake and
+ * active-measures/memetic crafts trade on State Control, and rumor/gray sit in
+ * between. The `black`/`deepfake` shadow-and-tyranny stain below still applies
+ * on top, and every broadcast still inscribes the Propagandist brand.
+ */
+export const DOMESTIC_PROPAGANDA_EFFECTS: Record<
+  PropagandaTechniqueDef['kind'],
+  { dominance: number; stateControl: number }
+> = {
+  white: { dominance: 5, stateControl: 2 },
+  gray: { dominance: 3, stateControl: 4 },
+  rumor: { dominance: 2, stateControl: 5 },
+  subversion: { dominance: 3, stateControl: 4 },
+  black: { dominance: 2, stateControl: 6 },
+  deepfake: { dominance: 2, stateControl: 6 },
+  active_measures: { dominance: 2, stateControl: 6 },
+  memetic: { dominance: 2, stateControl: 6 },
+};
+
 /** Valid target kinds for a Zersetzung technique. */
 const ZERSETZUNG_TARGET_KINDS: readonly ZersetzungRecord['targetKind'][] = [
   'rival_faction',
@@ -217,13 +242,16 @@ export function spreadPropaganda(
     };
     summary = `${technique.name} against ${faction.name} (-${drop} influence).`;
   } else {
-    // Domestic propaganda: tighten the citizenry, raise Dominance and control.
+    // Domestic propaganda: tighten the citizenry. The effect is tiered by
+    // technique kind (DOMESTIC_PROPAGANDA_EFFECTS) — a white truth and a
+    // memetic assault no longer buy the same sway.
+    const effect = DOMESTIC_PROPAGANDA_EFFECTS[technique.kind];
     state = {
       ...state,
-      dominance: clamp((state.dominance ?? 0) + 3, 0, 100),
-      stateControl: clamp((state.stateControl ?? 0) + 4, 0, 100),
+      dominance: clamp((state.dominance ?? 0) + effect.dominance, 0, 100),
+      stateControl: clamp((state.stateControl ?? 0) + effect.stateControl, 0, 100),
     };
-    summary = `${technique.name} broadcast across the Imperium (+3% Dominance, +4 State Control).`;
+    summary = `${technique.name} broadcast across the Imperium (+${effect.dominance}% Dominance, +${effect.stateControl} State Control).`;
   }
 
   // Dark arts leave a stain.

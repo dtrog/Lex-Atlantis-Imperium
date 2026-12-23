@@ -111,8 +111,10 @@ test('ethical standing words cover the moral ledger from -100 to +100', () => {
 
 test('the world card carries public mood, State Control, Notoriety and the newest broadcast', () => {
   let campaign = { ...createInitialCampaign(PROFILE), dinarii: 5000 };
+  // Wave 80: saturate with the State Control craft (memetic warfare) — white
+  // truth now sways the citizenry instead of buying State Control.
   for (let i = 0; i < 28; i += 1) {
-    const result = spreadPropaganda(campaign, 'atlantis', 'atlantis', 'white_propaganda');
+    const result = spreadPropaganda(campaign, 'atlantis', 'atlantis', 'memetic_warfare');
     assert.equal(result.ok, true);
     campaign = result.state;
   }
@@ -121,7 +123,7 @@ test('the world card carries public mood, State Control, Notoriety and the newes
   assert.match(card, /Public mood: fear \(trust \d+ · fear \d+ · resentment \d+\)/);
   assert.ok(card.includes('State Control 100%'));
   assert.ok(card.includes('Notoriety 100'));
-  assert.ok(card.includes('Last broadcast: White Propaganda'));
+  assert.ok(card.includes('Last broadcast: Memetic Warfare'));
   assert.ok(card.includes('Public mood:'));
 });
 

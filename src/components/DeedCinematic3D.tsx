@@ -59,6 +59,9 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>('one');
   const [done, setDone] = useState(false);
+  // W2-PSY-01 — after a one-second beat the brand may be skipped (Escape or
+  // the Skip button); the deed is already in the ledger before the stage opens.
+  const [skippable, setSkippable] = useState(false);
   const phaseRef = useRef<Phase>('one');
   const cueRef = useRef<DeedCueBeat | null>(null);
 
@@ -66,6 +69,8 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
     phaseRef.current = 'one';
     setPhase('one');
     setDone(false);
+    setSkippable(false);
+    const tSkip = window.setTimeout(() => setSkippable(true), 1000);
     const t1 = window.setTimeout(() => {
       phaseRef.current = 'two';
       setPhase('two');
@@ -79,6 +84,7 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(tSkip);
     };
   }, [props.epithet, props.note]);
 
@@ -98,11 +104,12 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && done) closeLedger();
+      // Esc skips the rest of the brand once its first beat has played.
+      if (event.key === 'Escape' && (done || skippable)) closeLedger();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [done, closeLedger]);
+  }, [done, skippable, closeLedger]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -368,6 +375,7 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
       data-deed={props.deedKind ?? props.statusId ?? ''}
       data-virtue={copy.virtue}
       data-phase={phase}
+      data-deed-skip={skippable ? 'true' : 'false'}
       data-cast="censor,accused,witness-1,witness-2"
       role="dialog"
       aria-modal="true"
@@ -394,6 +402,16 @@ export const DeedCinematic3D: React.FC<DeedCinematic3DProps> = (props) => {
             <span style={{ color: accentCss }}>{done ? 'DONE' : 'IN PROGRESS'}</span>
             <span>{phaseCopy.label.replace(/^[IVX]+ · /, '')}</span>
           </span>
+          {skippable && !done && (
+            <button
+              type="button"
+              data-testid="deed-cinematic-skip"
+              onClick={closeLedger}
+              className="rounded border border-[#5A4632] bg-[#16101A] px-3 py-2 font-display text-[11px] uppercase tracking-[0.16em] text-[#C6BAA6] transition hover:border-[#8C6B3D] hover:text-[#F5DBA0]"
+            >
+              Skip the brand ›
+            </button>
+          )}
           <button
             type="button"
             data-testid="deed-cinematic-close"

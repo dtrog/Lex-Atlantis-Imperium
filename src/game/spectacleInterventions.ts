@@ -43,7 +43,10 @@ function roll01(seed: number): number {
 
 export type SpectacleSubstance = 'alcohol' | 'soma' | 'nectar' | 'dust';
 export type SpectacleSabotageMethod = 'chemical' | 'alcohol' | 'comfort';
-export type SpectacleBeast = 'wolf' | 'lion' | 'chimera';
+export type SpectacleBeast = 'wolf' | 'lion' | 'chimera' | 'bear' | 'hyena';
+
+/** The vivarium's full roster, in the order shown on the show controls. */
+export const SPECTACLE_BEASTS: readonly SpectacleBeast[] = ['wolf', 'lion', 'chimera', 'bear', 'hyena'];
 export type SpectacleMobKind = 'laurels' | 'chant';
 
 export interface SpectacleInterventionResult {
@@ -316,6 +319,8 @@ export const SPECTACLE_INTERVENTION_COSTS = {
   unleash_wolf: 180,
   unleash_lion: 220,
   unleash_chimera: 300,
+  unleash_bear: 260,
+  unleash_hyena: 210,
   mob_laurels: 150,
   mob_chant: 250,
 } as const;
@@ -392,6 +397,9 @@ interface UnleashedBeastStats {
   armor: number;
   beastArchetype: string;
   scale: number;
+  furColor?: number;
+  bardingColor?: number;
+  eyeColor?: number;
 }
 
 const UNLEASHED_BEASTS: Record<SpectacleBeast, UnleashedBeastStats> = {
@@ -418,6 +426,28 @@ const UNLEASHED_BEASTS: Record<SpectacleBeast, UnleashedBeastStats> = {
     armor: 5,
     beastArchetype: 'arena_lion',
     scale: 1.5,
+  },
+  bear: {
+    name: 'Unleashed Cave Bear',
+    hp: 112,
+    attack: 22,
+    armor: 6,
+    beastArchetype: 'arena_lion',
+    scale: 1.32,
+    furColor: 0x4b3524,
+    bardingColor: 0x8a6d3a,
+    eyeColor: 0xff8a3d,
+  },
+  hyena: {
+    name: 'Unleashed Pack Hyena',
+    hp: 74,
+    attack: 18,
+    armor: 2,
+    beastArchetype: 'dire_wolf',
+    scale: 1.07,
+    furColor: 0x8a7752,
+    bardingColor: 0x3a3128,
+    eyeColor: 0xffc857,
   },
 };
 
@@ -614,9 +644,9 @@ export function spectacleUnleashBeast(
     visualArchetype: stats.beastArchetype,
     beastArchetype: stats.beastArchetype,
     beastColors: {
-      furColor: 0xb23a2a,
-      bardingColor: 0xd4a44a,
-      eyeColor: 0xffd24a,
+      furColor: stats.furColor ?? 0xb23a2a,
+      bardingColor: stats.bardingColor ?? 0xd4a44a,
+      eyeColor: stats.eyeColor ?? 0xffd24a,
       scale: stats.scale,
     },
     x: tile.x,
@@ -768,11 +798,14 @@ export function spectacleVerdict(
         ...campaign.alignment,
         tyranny: clamp((campaign.alignment?.tyranny ?? 0) + 1, 0, 100),
       },
+      // Humiliation does not end at the jest: the laughter spares nobody and
+      // every fighter in the next arena bout enters shaken (−2 attack, −1 armour).
+      arenaDestabilisation: { cycle: campaign.cycle, attack: 2, armor: 1, source: 'humiliation' },
     };
     // No recordRemains: a humiliation is a jest, not a death. The fallen opponent
     // lives to be laughed at, and the crowd's merriment is the greater punishment.
     const crowdLine = humiliationProp(assignments[0].propId).crowdLine;
-    const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}”`;
+    const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}” The laughter spares no one: every fighter in the next bout enters shaken (−2 attack, −1 armour).`;
     const nextCombat = pushSpectacleLog(
       { ...combat, spectacleVerdict: 'humiliate', spectacleHumiliations: assignments },
       outcomeText,

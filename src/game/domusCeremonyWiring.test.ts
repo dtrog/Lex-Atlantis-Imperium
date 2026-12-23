@@ -99,10 +99,18 @@ test('Domus wagers are armed before they fire: preview, prompt, then structured 
   // into the chamber instead of letting English prose decide the outcome.
   const app = source('../App.tsx');
   assert.equal((app.match(/outcome: res\.outcome,/g) ?? []).length, 1, 'discipline passes the structured outcome');
-  assert.match(app, /outcome: res\.outcome === 'hidden' \? 'hidden' : 'caught',/, 'adultery passes the structured outcome');
+  assert.match(
+    app,
+    /outcome: res\.outcome === 'hidden' \? 'hidden' : res\.outcome === 'poisoned' \? 'poisoned' : 'caught',/,
+    'adultery passes the structured outcome — including the fatal poisoned branch (W2-PSY-01)',
+  );
   assert.equal((app.match(/threshold: res\.threshold,/g) ?? []).length, 2);
   assert.equal((app.match(/chance: res\.chance,/g) ?? []).length, 2);
-  assert.match(app, /outcome: res\.outcome === 'hidden' \? 'hidden' : 'caught',/);
+  assert.doesNotMatch(
+    app,
+    /outcome: res\.outcome === 'hidden' \? 'hidden' : 'caught',/,
+    'the old two-way coercion is gone: a poisoned outcome is never re-labelled caught',
+  );
 
   // Household brawls use the same gate: preview diff, confirm, re-run on commit.
   const hub = source('../components/HouseholdHubPanel.tsx');

@@ -786,10 +786,11 @@ export function arenaCallingOffer(
         title: tradeTitle,
         assetId: patient.id,
         assetName: patient.name,
-        payout: arenaCallingTradePayout(
-          ARENA_CALLING_PSYCH_BASE + Math.floor(Math.max(0, patient.psyche) / 4),
-          progress.standing
-        ),
+        // Wave 79 (W2-PSYCH-03) — the consulting fee is neutral in psyche.
+        // Before this the asylum billed 25 + floor(psyche / 4): a *healthier*
+        // patient paid more, so every healing raised the next invoice. The fee
+        // is now the flat ARENA_CALLING_PSYCH_BASE regardless of recovery.
+        payout: arenaCallingTradePayout(ARENA_CALLING_PSYCH_BASE, progress.standing),
         detail: `Treat ${patient.name}: psyche +${ARENA_CALLING_PSYCH_HEAL}, consulting fee paid by the asylum.`,
       };
     }

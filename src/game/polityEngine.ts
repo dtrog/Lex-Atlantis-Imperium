@@ -7,6 +7,7 @@ import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { applyBondedCitizenDividends } from './civicRolesEngine';
 import { canPerformAction } from './actionGating';
 import { generatePersona, suggestCitizenCandidates, suggestHeirNames } from './characterGeneration';
+import { computeNotorietyFromDeeds } from './deedsEngine';
 import {
   AutonomousAgent,
   AutonomousAgentMission,
@@ -2312,6 +2313,9 @@ export function requestNewIdentity(campaign: CampaignState): { state: CampaignSt
       profile: { ...campaign.profile, name: newName },
       newIdentity: { name: newName, persona: persona.persona, history: persona.history, cycle: campaign.cycle },
       clearedStigmaDeeds: Array.from(cleared),
+      // The forged identity must also lighten what the city whispers: the
+      // cleared brands' weight leaves Notoriety (and the Opposition it feeds).
+      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], Array.from(cleared)),
       markusBriefing: `Markus Vellus has forged you a new identity: ${newName}. The Torturer's brands are struck from the ledger — you are no one's past.`,
     },
     ok: true,

@@ -153,8 +153,10 @@ test('cityMoodLine speaks for the default, one-broadcast and saturated city', ()
   assert.notEqual(oneLine, quiet);
 
   let sat = { ...base, dinarii: 5000 };
+  // Wave 80: white truth now sways rather than controls, so the fear-saturation
+  // case uses the State Control craft (memetic warfare, +6 State Control).
   for (let i = 0; i < 28; i += 1) {
-    const result = spreadPropaganda(sat, 'atlantis', 'atlantis', 'white_propaganda');
+    const result = spreadPropaganda(sat, 'atlantis', 'atlantis', 'memetic_warfare');
     assert.equal(result.ok, true);
     sat = result.state;
   }
@@ -199,4 +201,11 @@ test('source guard: the city admits the war and the house is said once', async (
     assert.ok(!world.includes(bad), `house name must not be doubled: ${bad}`);
   }
   assert.match(guide, /War Table once you hold a magistrate's chair/);
+});
+
+test('Wave 83 — the Codex legacy panel reads the same live city temper (PK-07)', async () => {
+  const codex = await readSource('../../src/components/CodexView.tsx');
+  assert.ok(codex.includes("import { cityMoodLine } from '../game/cityChronicle';"));
+  assert.ok(codex.includes('{cityMoodLine(campaign)}'));
+  assert.ok(codex.includes('data-testid="codex-city-mood"'));
 });

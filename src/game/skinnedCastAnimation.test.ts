@@ -7,7 +7,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinnedObject } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HIGH_RES_CAST_MODELS, HighResCastLibrary } from '../components/world3d/livingCast';
 import {
-  SKELETAL_CLIP_DURATIONS, SKELETAL_CLIP_NAMES, SkinnedCastAnimator, buildSkinnedCastClips,
+  SKELETAL_ATTACK_VARIANTS, SKELETAL_CLIP_DURATIONS, SKELETAL_CLIP_NAMES, SkinnedCastAnimator, buildSkinnedCastClips,
   type SkeletalKind,
 } from '../components/world3d/skinnedCastAnimation';
 
@@ -75,6 +75,15 @@ test('a real rigged humanoid produces six clips and the mixer rotates its bones 
     assert.ok(built.clips[name].tracks.length >= 10);
     assert.ok(built.clips[name].tracks.every((track) => track.name.endsWith('.quaternion')));
   }
+  const signatures = new Set<string>();
+  for (const variant of SKELETAL_ATTACK_VARIANTS) {
+    const clip = built.attackClips[variant];
+    assert.ok(clip && clip.tracks.length >= 5, variant + ' has its own skeletal tracks');
+    if (variant === 'claw' || variant === 'bite') continue;
+    const signature = JSON.stringify(clip.tracks.map((track) => [track.name, ...track.values]));
+    assert.ok(!signatures.has(signature), variant + ' is not a duplicate generic attack');
+    signatures.add(signature);
+  }
   let state: string = 'idle';
   const animator = new SkinnedCastAnimator(gltf.scene, built, { getState: () => state }, 0);
   let idleStep = 0;
@@ -88,6 +97,21 @@ test('a real rigged humanoid produces six clips and the mixer rotates its bones 
     assert.ok(step > 0.0001, name + ' clip produces actual bone rotation');
   }
   animator.dispose();
+
+  const leftRoot = cloneSkinnedObject(gltf.scene);
+  const rightRoot = cloneSkinnedObject(gltf.scene);
+  const variantController = (attackVariant: string) => ({
+    getState: () => 'attack',
+    getSnapshot: () => ({ state: 'attack', attackVariant, stateTime: 15, stateDuration: 30, progress: 0.5 }),
+  });
+  const thrust = new SkinnedCastAnimator(leftRoot, built, variantController('thrust'), 0);
+  const cleave = new SkinnedCastAnimator(rightRoot, built, variantController('cleave'), 0);
+  thrust.update(0.2, false); thrust.update(0, false);
+  cleave.update(0.2, false); cleave.update(0, false);
+  const thrustArm = leftRoot.getObjectByName('upperArmR')!;
+  const cleaveArm = rightRoot.getObjectByName('upperArmR')!;
+  assert.ok(thrustArm.quaternion.angleTo(cleaveArm.quaternion) > 0.1, 'controller variant selects a different live bone pose');
+  thrust.dispose(); cleave.dispose();
 });
 
 test('the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced motion scales the mixer', async () => {
@@ -98,6 +122,10 @@ test('the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced m
   assert.ok(built);
   assert.equal(built.sampleBone, 'tail1');
   assert.ok(built.animatedBones.includes('jaw') && built.animatedBones.includes('foreUpperL') && built.animatedBones.includes('tail3'));
+  const claw = built.attackClips.claw;
+  const bite = built.attackClips.bite;
+  assert.ok(claw && bite && claw.tracks.length >= 5 && bite.tracks.length >= 5);
+  assert.notDeepEqual(claw.tracks.map((track) => [track.name, ...track.values]), bite.tracks.map((track) => [track.name, ...track.values]), 'bite and claw have different skeletal choreography');
   let state = 'idle';
   const controller = { getState: () => state };
   const fastRoot = gltf.scene;

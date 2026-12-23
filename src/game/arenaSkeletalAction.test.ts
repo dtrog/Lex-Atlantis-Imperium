@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { skeletalAttackLeadSeconds } from '../components/world3d/skinnedCastAnimation';
+import { FATALITY_ATTACK_DURATION } from './arenaFinisher';
 
 const source = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 
-test('the skinned attack peak leads the arena impact with the hand-mounted gear', () => {
-  assert.ok(Math.abs(skeletalAttackLeadSeconds('humanoid') - 0.2304) < 1e-9);
-  assert.ok(Math.abs(skeletalAttackLeadSeconds('quadruped') - 0.2432) < 1e-9);
+test('each skinned verdict variant leads its own contact frame with the hand-mounted gear', () => {
+  assert.ok(Math.abs(skeletalAttackLeadSeconds('humanoid') - 0.32) < 1e-9);
+  assert.ok(Math.abs(skeletalAttackLeadSeconds('quadruped') - 0.3328) < 1e-9);
+  assert.ok(Math.abs(skeletalAttackLeadSeconds('humanoid', 'overhead', FATALITY_ATTACK_DURATION) - 0.672) < 1e-9);
+  assert.ok(Math.abs(skeletalAttackLeadSeconds('humanoid', 'thrust', FATALITY_ATTACK_DURATION) - 0.576) < 1e-9);
+  assert.ok(Math.abs(skeletalAttackLeadSeconds('quadruped', 'bite', FATALITY_ATTACK_DURATION) - 0.6) < 1e-9);
   const arena = source('../components/CombatArena3D.tsx');
-  assert.match(arena, /const attackStart = skinnedAttacker[\s\S]{0,160}skeletalAttackLeadSeconds\(attacker\.isBeast \? 'quadruped' : 'humanoid'\)/);
+  assert.match(arena, /const attackStart = skinnedAttacker[\s\S]{0,260}skeletalAttackLeadSeconds\([\s\S]{0,100}finisher\.clip,[\s\S]{0,60}FATALITY_ATTACK_DURATION/);
   assert.match(arena, /beat\(attackStart, \(\) => \{/);
   assert.match(arena, /getObjectByName\('hires_cast_override'\)/);
   assert.match(arena, /getObjectByName\('handR'\)/);

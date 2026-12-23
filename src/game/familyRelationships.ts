@@ -12,7 +12,7 @@
 import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
 import { welcomeHeir } from './lifeSimEngine';
-import { recordDeed } from './deedsEngine';
+import { computeNotorietyFromDeeds, recordDeed } from './deedsEngine';
 import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
 import { applyTitheReputation } from './titheEngine';
@@ -265,6 +265,7 @@ export function clearSpouseStigma(campaign: CampaignState): { state: CampaignSta
       dinarii: campaign.dinarii - ASYLUM_TREATMENT_COST,
       spouseState: next,
       clearedStigmaDeeds: Array.from(cleared),
+      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], Array.from(cleared)),
       asylumInmates: campaign.asylumInmates.filter((i) => i.id !== `asylum_spouse_${agent.id}`),
       markusBriefing: `The Psychiatrist has cleared your name. ${name} returns to the household, and the brands of the doormat and the abuser are lifted.`,
     },

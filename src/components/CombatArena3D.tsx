@@ -24,6 +24,7 @@ import {
 // environment module (not the barrel) so the PiP camera and the Imperator /
 // Crowd presets can never drift apart.
 import { ARENA_CAMERA_ANCHORS } from './scene3d/arenaEnvironment';
+import { madchenBloodlust, madchenBloodlustTier } from '../game/madchenOperations';
 import {
   IMPERATOR_OBJECT_NAME,
   IMPERATOR_RIG_SCALE,
@@ -71,9 +72,11 @@ import { VISIBLE_BARKER_LINES, barkerLines } from '../game/arenaBarker';
 import { crowdVerdict, deriveCrowd, stadiumFervor } from '../game/crowdMoodEngine';
 import { computeBrands } from '../game/deedsEngine';
 import {
+  SPECTACLE_BEASTS,
   SPECTACLE_INTERVENTION_COSTS,
   spectacleInterventionAvailable,
   spectacleMobBought,
+  type SpectacleBeast,
 } from '../game/spectacleInterventions';
 import {
   WAGER_LIMITS,
@@ -138,7 +141,7 @@ export interface CombatArena3DProps {
   spectacleLedger?: SpectacleInterventionEntry[];
   /** Grade computed ONCE by App; the single source of truth for the verdict card. */
   grade?: SpectacleGrade | null;
-  onSpectacleUnleashBeast?: (beast: 'wolf' | 'lion' | 'chimera') => void;
+  onSpectacleUnleashBeast?: (beast: SpectacleBeast) => void;
   onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
   onSpectacleVerdict?: (choice: 'spare' | 'slay' | 'humiliate') => void;
   /** The sovereign's pre-fight wager (Wave 2). Optional: absent means the purse stays shut. */
@@ -986,13 +989,13 @@ function buildEnemyMarkers(unitName: string): THREE.Object3D[] {
   return markers;
 }
 
-function buildPlayerMarkers(isControllable: boolean, unitName: string): {
+function buildPlayerMarkers(isControllable: boolean, unitName: string, berserk = false): {
   markers: THREE.Object3D[];
   selectionRing: THREE.Mesh;
 } {
   const markers: THREE.Object3D[] = [];
-  const baseColor = isControllable ? 0xd4a44a : 0x45c4a8;
-  const ringColor = isControllable ? 0xf5dba0 : 0x7ce0c9;
+  const baseColor = berserk ? 0xc42f20 : isControllable ? 0xd4a44a : 0x45c4a8;
+  const ringColor = berserk ? 0xff6b45 : isControllable ? 0xf5dba0 : 0x7ce0c9;
 
   const disc = new THREE.Mesh(
     new THREE.CircleGeometry(0.88, 32),
@@ -1017,9 +1020,9 @@ function buildPlayerMarkers(isControllable: boolean, unitName: string): {
   markers.push(
     buildNameplate(
       unitName,
-      'HOUSE',
-      isControllable ? '#D4A44A' : '#45C4A8',
-      isControllable ? '#F5DBA0' : '#7CE0C9',
+      berserk ? 'BERSERK HEIR' : 'HOUSE',
+      berserk ? '#FF5A3C' : isControllable ? '#D4A44A' : '#45C4A8',
+      berserk ? '#FFD1B8' : isControllable ? '#F5DBA0' : '#7CE0C9',
     ),
   );
 
@@ -2089,7 +2092,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         Boolean(campaign.imperatorArenaDemand) ||
         (campaign.imperatorWickedness ?? 0) > 35,
       crowdFervor: combat.spectacle ? 0.85 : 0.45,
+      bannerArtUrls: [
+        '/textures/arena-banner-crimson.jpg',
+        '/textures/arena-banner-teal.jpg',
+        '/textures/arena-banner-lion.jpg',
+      ],
     });
+
+    container.setAttribute('data-arena-banner-ripple', String(stadium.root.userData.bannerRipple === true));
+    container.setAttribute('data-arena-banner-families', String(stadium.root.userData.bannerArtFamilies ?? 0));
+    container.setAttribute('data-arena-banner-textures-loaded', String(stadium.root.userData.bannerTexturesLoaded ?? 0));
 
     const ctx: SceneCtx = {
       scene,
@@ -2412,6 +2424,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       }
 
       stadium.update(dt, clock.elapsed);
+      const bannerTexturesLoaded = String(stadium.root.userData.bannerTexturesLoaded ?? 0);
+      if (container.getAttribute('data-arena-banner-textures-loaded') !== bannerTexturesLoaded) {
+        container.setAttribute('data-arena-banner-textures-loaded', bannerTexturesLoaded);
+      }
       vfx.update(animDt, reduced);
       controls.update();
 
@@ -2820,7 +2836,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             enemyMarkers.forEach((m) => rig.root.add(m));
             markers.push(...enemyMarkers);
           } else {
-            const pm = buildPlayerMarkers(unit.controller !== 'npc', unit.name);
+            const pm = buildPlayerMarkers(unit.controller !== 'npc', unit.name, Boolean(unit.berserk));
             pm.markers.forEach((m) => rig.root.add(m));
             markers.push(...pm.markers);
             selectionRing = pm.selectionRing;
@@ -3224,8 +3240,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 color: 0x3ee8d2,
               });
             }
-            if (combat.spectacle || ev.defeated) {
+            if (combat.spectacle || ev.defeated || (ev.damage ?? 0) > 0) {
               vfx.spawnBloodMist({ position: hitChest, power: hitPower });
+            }
+            // A telling blow throws a second, heavier gout of blood over the
+            // first (the old mist call above stays untouched for its tests).
+            if (bloodOnSand && Boolean(ev.strikeId) && !ev.isSplash && (ev.damage ?? 0) >= 12) {
+              vfx.spawnBloodMist({
+                position: ctx.dustScratch.set(hitChest.x, hitChest.y + 0.08, hitChest.z),
+                power: Math.min(4, hitPower * 1.35),
+              });
             }
             // Wave 8 — heavy hits leave a smaller persistent pool at the
             // defender's feet on the sand. The mist above stays unchanged.
@@ -3805,11 +3829,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     };
 
     // Beat 1 - start the real skinned swing early enough that its contact
-    // peak lands on strikeDelay. The mixer ignores the controller's longer
-    // duration, so the procedural attack clip (.64s) must own the lead.
+    // peak lands on strikeDelay. The mixer stretches the selected variant over
+    // the controller's duration, so that variant's contact frame owns the lead.
     const skinnedAttacker = Boolean(attacker.rig.root.getObjectByName('hires_cast_override'));
     const attackStart = skinnedAttacker
-      ? Math.max(FATALITY_ATTACK_START, strikeDelay - skeletalAttackLeadSeconds(attacker.isBeast ? 'quadruped' : 'humanoid'))
+      ? Math.max(FATALITY_ATTACK_START, strikeDelay - skeletalAttackLeadSeconds(
+          attacker.isBeast ? 'quadruped' : 'humanoid',
+          finisher.clip,
+          FATALITY_ATTACK_DURATION,
+        ))
       : FATALITY_ATTACK_START;
     beat(attackStart, () => {
       attacker.ctrl.setState('attack', {
@@ -4194,6 +4222,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     combat.units.find((u) => u.faction === 'enemy' && u.hp > 0)?.name ??
     combat.units.find((u) => u.faction === 'enemy')?.name ??
     'the opponent';
+  // The Mädchen's bloodlust meter: shown in the real-time show whenever the
+  // bespoke Mädchen bout is on the sand. Stored bloodlust is the ledger; fallen
+  // opponents and a live bout add a visible surge up to the 100 cap.
+  const berserkHeirUnit = combat.units.find((unit) => unit.berserk && unit.hp > 0);
+  const madchenBoutFighter =
+    combat.spectatorBout?.fighter.kind === 'madchen' ? combat.spectatorBout.fighter : undefined;
+  const madchenMeterHeir = madchenBoutFighter
+    ? campaign.dynasty.heirs.find((h) => h.id === (madchenBoutFighter.heirId ?? madchenBoutFighter.id))
+    : undefined;
+  const madchenFallenEnemies = combat.units.filter((u) => u.faction === 'enemy' && u.hp <= 0).length;
+  const madchenBloodlustValue = madchenBoutFighter && madchenMeterHeir
+    ? Math.min(100, madchenBloodlust(madchenMeterHeir) + madchenFallenEnemies * 10)
+    : 0;
+  const madchenBloodlustState = madchenBloodlustTier(madchenBloodlustValue);
   const spectacleResultLine =
     combat.phase === 'victory'
       ? isOwnSpectacle
@@ -4590,7 +4632,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           <div className="space-y-1.5 border-t border-[#2B241E] pt-2">
             <div className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">Shape the Show</div>
             <div className="flex flex-wrap gap-1.5">
-              {(['wolf', 'lion', 'chimera'] as const).map((beast) => { const cost = SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`]; const blocked = !onSpectacleUnleashBeast ? 'The sands await an imperial order.' : (beastAvailability.reason ?? (campaign.dinarii < cost ? `Loosing a ${beast} costs ${cost} DA.` : null)); return (<button key={beast} type="button" data-testid={`arena-overlay-unleash-${beast}`} disabled={Boolean(blocked)} title={blocked ?? `Loose a ${beast} for ${cost} DA — +3 Suspicion, −4 Ethics`} onClick={() => onSpectacleUnleashBeast?.(beast)} className={`${overlayChrome} border-[#6B4A22] bg-[#221810] text-[#E0B04E]`}>unleash {beast} · {cost} DA</button>); })}
+              {SPECTACLE_BEASTS.map((beast) => { const cost = SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`]; const blocked = !onSpectacleUnleashBeast ? 'The sands await an imperial order.' : (beastAvailability.reason ?? (campaign.dinarii < cost ? `Loosing a ${beast} costs ${cost} DA.` : null)); return (<button key={beast} type="button" data-testid={`arena-overlay-unleash-${beast}`} disabled={Boolean(blocked)} title={blocked ?? `Loose a ${beast} for ${cost} DA — +3 Suspicion, −4 Ethics`} onClick={() => onSpectacleUnleashBeast?.(beast)} className={`${overlayChrome} border-[#6B4A22] bg-[#221810] text-[#E0B04E]`}>unleash {beast} · {cost} DA</button>); })}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(['laurels', 'chant'] as const).map((kind) => { const cost = kind === 'laurels' ? SPECTACLE_INTERVENTION_COSTS.mob_laurels : SPECTACLE_INTERVENTION_COSTS.mob_chant; const bought = spectacleMobBought(combat, kind); const blocked = !onSpectacleBuyMob ? 'The sands await an imperial order.' : bought ? (kind === 'laurels' ? 'The mob has already been wined this bout.' : 'The mob has already chanted for the house this bout.') : (mobAvailability.reason ?? (campaign.dinarii < cost ? `The mob costs ${cost} DA.` : null)); return (<button key={kind} type="button" data-testid={`arena-overlay-mob-${kind}`} disabled={Boolean(blocked)} title={blocked ?? (kind === 'laurels' ? 'Scatter laurels for the house' : 'The mob chants for the house')} onClick={() => onSpectacleBuyMob?.(kind)} className={`${overlayChrome} border-[#3DA68F] bg-[#102220] text-[#7CE0C9]`}>mob {kind} · {cost} DA</button>); })}
@@ -4619,6 +4661,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-battle-clean={battleClean ? 'true' : 'false'}
       data-battle-intel={battleIntelOpen ? 'open' : 'closed'}
       data-arena-theatre={arenaTheatre ? 'true' : 'false'}
+      data-arena-berserk={berserkHeirUnit ? 'true' : 'false'}
       data-arena-overlay={arenaOverlay ?? 'none'}
       data-arena-cinematic={fatalityCine ? 'true' : 'false'}
       data-arena-fatality={fatalityCine?.kind === 'fatality' ? fatalityCine.stage : 'none'}
@@ -4911,6 +4954,40 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               {showPurse} DA · LETHAL CARD
             </p>
           </div>
+          {berserkHeirUnit && (
+            <div
+              data-testid="arena-berserk-badge"
+              title="Ludi Pueriles: the heir is in battle-fury — +5 attack, −1 armour"
+              className="rounded border border-[#B83726] bg-[#40130e]/90 px-2.5 py-1 font-display text-[10px] uppercase tracking-[0.13em] text-[#FFD1B8]"
+            >
+              Battle-fury · {berserkHeirUnit.name} is berserk
+            </div>
+          )}
+          {madchenBoutFighter && (
+            <div
+              data-testid="madchen-bloodlust-meter"
+              data-bloodlust={madchenBloodlustValue}
+              data-tier={madchenBloodlustState.id}
+              data-berserk={madchenBloodlustState.id === 'berserk' ? 'true' : 'false'}
+              className="min-w-[170px] flex-1 px-3 sm:max-w-[280px]"
+              title="Mädchen bloodlust: rises with arena kills, spent on sabotage, bombing and assassination"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[9px] font-display uppercase tracking-[0.18em] text-[#C89B54]">Mädchen Bloodlust</span>
+                <span className="text-[10px] font-mono-num" style={{ color: madchenBloodlustState.colour }}>
+                  {madchenBloodlustState.label} · {madchenBloodlustValue}/100
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded bg-[#211A1F]" aria-hidden="true">
+                <div className="h-full transition-all" style={{ width: `${madchenBloodlustValue}%`, background: madchenBloodlustState.colour }} />
+              </div>
+              <div className="mt-0.5 text-[9px] font-mono-num uppercase tracking-wider text-[#A39887]">
+                {madchenMeterHeir?.madchen?.firstBloodCycle === undefined
+                  ? 'First blood awaits'
+                  : `First blood · cycle ${madchenMeterHeir.madchen.firstBloodCycle}`}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <CameraPresetBar
               preset={cameraPreset}
@@ -6379,7 +6456,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#D4A44A] mr-1">
                   Shape the show:
                 </span>
-                {(['wolf', 'lion', 'chimera'] as const).map((beast) => {
+                {SPECTACLE_BEASTS.map((beast) => {
                   const cost = SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`];
                   const blocked = !onSpectacleUnleashBeast
                     ? 'The sands await an imperial order.'

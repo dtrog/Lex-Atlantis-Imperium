@@ -1,0 +1,415 @@
+{
+  "schema": "lex-atlantis.return-humiliation-ledger-proof.v1",
+  "date": "2026-12-23",
+  "status": "pass",
+  "goal": "Close the origin-correct arena return, the non-lethal 3D Humiliation verdict, and the one-shot ledger announcement with live measurements and reproducible hashes.",
+  "unitGate": {
+    "command": "npm run lint && npm test",
+    "tests": 2323,
+    "pass": 2323,
+    "fail": 0,
+    "note": "Recorded after the heir wardrobe weapon pass; all three E2Es below ran afterwards against the unchanged production build."
+  },
+  "returnFlow": {
+    "e2e": "tests/e2e/arena-return.mjs",
+    "exit": 0,
+    "terminal": {
+      "phase": "victory",
+      "text": "Return to Arena",
+      "control": "arena-theatre-return",
+      "visible": true
+    },
+    "landed": {
+      "view": true,
+      "hasCombat": false,
+      "hasPolityArena": false,
+      "hasContinue": false,
+      "active": "gladiators",
+      "focus": "1",
+      "eligible": 36,
+      "applied": 36,
+      "animals": [
+        "lion",
+        "hound"
+      ],
+      "animators": 50,
+      "bones": 20,
+      "motion": "0.03598",
+      "canvas": {
+        "width": 1147,
+        "height": 720
+      },
+      "bodyOverflow": ""
+    },
+    "polityControl": {
+      "terminalText": "The Crowd Roars — Return to the Arena",
+      "control": "combat-conclude",
+      "landed": {
+        "view": false,
+        "hasCombat": false,
+        "hasPolityArena": true,
+        "hasContinue": false
+      }
+    }
+  },
+  "humiliation": {
+    "e2e": "tests/e2e/arena-humiliation.mjs",
+    "exit": 0,
+    "gradeBefore": 56,
+    "gradeAfter": 68,
+    "props": [
+      "pacifier_scepter",
+      "cap_and_bells",
+      "rubber_chicken"
+    ],
+    "propsText": "Pacifier Sceptre · Cap and Bells · Rubber Chicken",
+    "title": "HUMILIATION",
+    "move": "The Pacifier Decree",
+    "attacker": "Valerius Corvus",
+    "victim": "Murmillo Arena Champion",
+    "duel": "Valerius Corvus humbles Murmillo Arena Champion",
+    "crowd": "The crowd roars with laughter — “Suck on that, champion!”",
+    "wordBox": {
+      "x": 174,
+      "y": 82,
+      "width": 1092,
+      "height": 205,
+      "right": 1266,
+      "bottom": 287
+    },
+    "wordOpacity": 0.862146,
+    "ritualDuringStrike": 0,
+    "stage": {
+      "x": 12,
+      "y": 0,
+      "width": 1416,
+      "height": 890,
+      "right": 1428,
+      "bottom": 890
+    },
+    "rootScroll": {
+      "top": 0,
+      "height": 900,
+      "client": 900
+    },
+    "restoredStage": {
+      "x": 12,
+      "y": 134,
+      "width": 1416,
+      "height": 756
+    },
+    "restoredReceipt": "The tiers roar with laughter at Murmillo Arena Champion — Pacifier Sceptre · Retiarius Trident-Master — Cap and Bells · Caspian Arena Lion — Rubber Chicken. No blood is spilled. Spectacle rises.",
+    "skinned": {
+      "eligible": 9,
+      "applied": 9,
+      "meshes": 151,
+      "animators": 9,
+      "bones": 20
+    },
+    "rules": {
+      "deck": [
+        "pacifier_scepter",
+        "rubber_chicken",
+        "pram_of_the_fallen",
+        "cap_and_bells",
+        "diaper_of_shame"
+      ],
+      "spectacleBonus": 10,
+      "slaySpectacleBonus": 6,
+      "ethicsDeltas": {
+        "spare": 4,
+        "slay": -6,
+        "humiliate": -2
+      },
+      "dominanceDeltas": {
+        "spare": -2,
+        "slay": 0,
+        "humiliate": 2
+      },
+      "tyrannyDeltas": {
+        "spare": 0,
+        "slay": 3,
+        "humiliate": 1
+      },
+      "crowdDeltas": {
+        "spare": {
+          "fervor": -10,
+          "boredom": 2,
+          "bloodlust": -8
+        },
+        "slay": {
+          "fervor": 14,
+          "boredom": -4,
+          "bloodlust": 6
+        },
+        "humiliate": {
+          "fervor": 16,
+          "boredom": -6,
+          "bloodlust": -2
+        }
+      },
+      "remainsRecorded": false
+    }
+  },
+  "ledgerOnce": {
+    "filter": "takeFreshDeeds(deeds, seen)",
+    "unitTests": [
+      "src/game/deedCinematic.test.ts",
+      "src/game/deedCinematicWiring.test.ts"
+    ],
+    "e2e": "tests/e2e/deed-cinematic.mjs",
+    "exit": 0,
+    "e2eObserved": {
+      "kind": "adultery",
+      "brand": "Adulterer",
+      "target": "Aelia the Bound",
+      "notoriety": 6
+    },
+    "dedupeCoverage": "unit and source-contract; existing E2E proves the first announcement still fires"
+  },
+  "manifest": {
+    "sources": [
+      {
+        "path": "src/App.tsx",
+        "bytes": 210882,
+        "md5": "e9cf87b4b6d9cb3b731bfdbb01dec45c",
+        "sha256": "377a90883ac4110760015b5811e0bb5aa9c5c007c19ea8f57ad40c5e958febd5"
+      },
+      {
+        "path": "src/components/CombatArena3D.tsx",
+        "bytes": 329779,
+        "md5": "b42b2f0c5511daa10dc33c6a7c957310",
+        "sha256": "ea19590d15c43a15712407cf5d2961ea2c166a83eb73e4285e5c89e9987265cf"
+      },
+      {
+        "path": "src/components/ImperiumWorld3DView.tsx",
+        "bytes": 415421,
+        "md5": "d708f0735ed059d34401e728f4872e74",
+        "sha256": "ee63a65b1a0a6ad1bccdaf6454be5b350a0f7d0611f61a78029240b5d31597e5"
+      },
+      {
+        "path": "src/components/scene3d/combatVfx3d.ts",
+        "bytes": 50815,
+        "md5": "bd0fa4e68e37c8abc8910811e96f0fa0",
+        "sha256": "da5c6e565e315a3d410f49787cf939bfe1046cf674358061acaf5d5de9282a68"
+      },
+      {
+        "path": "src/components/scene3d/arenaGearProps.ts",
+        "bytes": 17454,
+        "md5": "795c138ab9f72584cd501259b4bddd86",
+        "sha256": "681a64ff298ab44f5014d196b71cd7571082892f196211f094aec302f5d29265"
+      },
+      {
+        "path": "src/components/scene3d/arenaEnvironment.ts",
+        "bytes": 98232,
+        "md5": "cabc42cdd56d54d81a911b994cfe599a",
+        "sha256": "75eb8774d39f43e61affc053ebe09c64d4adced1a98b3da44068217fadd8cd65"
+      },
+      {
+        "path": "src/game/deedCinematic.ts",
+        "bytes": 5652,
+        "md5": "9f4ae9330703c6c18d176b24bb94d739",
+        "sha256": "2a9e746db8bac2df330891a567d4ad597dafb1f1d1ee57073af55ebd0ec70480"
+      },
+      {
+        "path": "src/game/arenaHumiliation.ts",
+        "bytes": 3448,
+        "md5": "07a4fbab6b7485a8f84d04e34711dd5f",
+        "sha256": "c20d52d1933f420ceb646e1c4e305f44c1aa98c17b4fd81aa08a92f2a13edc3b"
+      },
+      {
+        "path": "src/game/spectacleInterventions.ts",
+        "bytes": 31158,
+        "md5": "9b76d9a926fa5d3ca95fe5eab0d724df",
+        "sha256": "eb30defeecc22ffc4dd2987181f0f0b121a9334d9f017740ae86498ffe58e42e"
+      },
+      {
+        "path": "src/game/spectacleGrade.ts",
+        "bytes": 9746,
+        "md5": "999433d47026037a5426c938ebd0b862",
+        "sha256": "877b3a34cde0f0ef6a03effabcaf8fa3571107da8ecca7d48199e7bf351d26db"
+      },
+      {
+        "path": "src/game/crowdMoodEngine.ts",
+        "bytes": 10868,
+        "md5": "b7fbc323ac27f355a0ccf67a9c2bc196",
+        "sha256": "2a6ba16e230058ea3735c1ac61a9563645f61598ff91edf2eb356c477a7983ea"
+      },
+      {
+        "path": "src/game/arenaBarker.ts",
+        "bytes": 16517,
+        "md5": "8b6ad6dde77e366524e09ec562b0b3b0",
+        "sha256": "a3022f5df93d57299973d050a686a117de3e1c144f1a283acdcda234a0391c3f"
+      },
+      {
+        "path": "src/game/types.ts",
+        "bytes": 108986,
+        "md5": "9967f1fe3e960b4303bed56f8793c22e",
+        "sha256": "80000616489e2bf977a33064bd750bea18257c19d9b54064f4611bc225795780"
+      },
+      {
+        "path": "src/components/world3d/skinnedCastAnimation.ts",
+        "bytes": 20097,
+        "md5": "07be248e4d03261b6e387c08f4325936",
+        "sha256": "d8c170218fc0b2901115f4c7931dc137bfdb3ae52beb6dd9053bb0a9dd7bc811"
+      },
+      {
+        "path": "src/components/world3d/heirWardrobe.ts",
+        "bytes": 12660,
+        "md5": "f8a874bae74df2a8ef540c601d4f2e84",
+        "sha256": "783a633515de8e57f103712bef2d85d57f6d6d9e1e99dcdd324109e0a0088aa3"
+      }
+    ],
+    "tests": [
+      {
+        "path": "src/game/arenaReturnFlow.test.ts",
+        "bytes": 3497,
+        "md5": "6f6fc754ffffc01c880401ed19e68b2f",
+        "sha256": "40022f4e848450a340735239da19dc3c3be16d807385ce30d2bce2fbfb4e95f7"
+      },
+      {
+        "path": "src/game/arenaHumiliation.test.ts",
+        "bytes": 2703,
+        "md5": "2cb05a933acaed0447d933aebf5f3724",
+        "sha256": "83ae351a2fd030ceff2f4b97448c32ce2c4c2a722e5935380b3a5b3220179cf9"
+      },
+      {
+        "path": "src/game/spectacleInterventions.test.ts",
+        "bytes": 45859,
+        "md5": "42c956a734bf92f21eb9681bb902c3a1",
+        "sha256": "f6017ed9e2786ab9102edec81864db017af0c142ca199bf28f9adccf8e15918a"
+      },
+      {
+        "path": "src/game/spectacleGrade.test.ts",
+        "bytes": 14864,
+        "md5": "8011a0c34907fe32c40e403a304046c7",
+        "sha256": "220ca31b30cfbb4b0f616a6a6f2d43517b3bf0763ff61e25f3b5a1c163490c29"
+      },
+      {
+        "path": "src/game/crowdMoodEngine.test.ts",
+        "bytes": 10253,
+        "md5": "85dafbcc5904105f992b21b7c6728cf3",
+        "sha256": "17a6eae4268d1613cb4668499f9722cda0915feec8b0e307043a777dbe187b48"
+      },
+      {
+        "path": "src/game/arenaBarker.test.ts",
+        "bytes": 10658,
+        "md5": "d203c2864219cce647262612a272d258",
+        "sha256": "fef7e9a8a3e83ee2679f0a5d60afcc37f45e60eb7d711e3bbb3fe17a683c02ea"
+      },
+      {
+        "path": "src/game/deedCinematic.test.ts",
+        "bytes": 4687,
+        "md5": "15ff81ea3fde41d830b2bd5207ce573f",
+        "sha256": "b4a3704e6dc6dea65631e03de0c844cd59a575c0eced437e4e11006bfc53c707"
+      },
+      {
+        "path": "src/game/deedCinematicWiring.test.ts",
+        "bytes": 3739,
+        "md5": "3010513f34e06ee3b5431ea736f00702",
+        "sha256": "351118f4b48fdea8d405a0c14646bc89fd5d28f4a165cdff53b002567e86918f"
+      },
+      {
+        "path": "src/game/arenaSkeletalAction.test.ts",
+        "bytes": 1761,
+        "md5": "d963e70428074f2ef88fc8f9d659baa3",
+        "sha256": "028b66d0f64948fe72496d060fe207a49a63824975e09d7e9a5189ce9c1a87b3"
+      },
+      {
+        "path": "tests/e2e/arena-return.mjs",
+        "bytes": 9902,
+        "md5": "7ec760c12f171c2bb6342c0734f1f9ac",
+        "sha256": "4512712dbe3e113be6053e8dc4ae246bfbee712c4618c8a8f4d79302d936bb99"
+      },
+      {
+        "path": "tests/e2e/arena-humiliation.mjs",
+        "bytes": 12245,
+        "md5": "4a236ca1dceba97e36d43f6fdc94d305",
+        "sha256": "f016be01ffc33d47208fbd5690413935ae04c78f2b039e7a7066b523866e32c5"
+      },
+      {
+        "path": "tests/e2e/deed-cinematic.mjs",
+        "bytes": 12175,
+        "md5": "8b3b94bbf2afb2a8d76b550de9aa6826",
+        "sha256": "adb867a7fd548dcf636ff00aa24f258926096878362f4ba30ccf04ba03a8b950"
+      },
+      {
+        "path": "tests/e2e/arena-fatality.mjs",
+        "bytes": 13029,
+        "md5": "c502c38e827f7d457a7764c46897ac2e",
+        "sha256": "2ba503bd57b3a9ca87bcb3a87d4f911a1a30488ae8f3ad4bb47741770cd2f80d"
+      }
+    ],
+    "screenshots": [
+      {
+        "path": "docs/screenshots/arena-return-world-live.png",
+        "bytes": 950395,
+        "md5": "93e99427d5469a79c2d37d31bd40e51a",
+        "sha256": "147ca99ba29a5707fd4d59d26cfda1b518a5a13a7296da57dfa4596847fc21c7"
+      },
+      {
+        "path": "docs/screenshots/arena-humiliation-windup-live.png",
+        "bytes": 1191760,
+        "md5": "9171eb9430dbe069754c81bec71c44d2",
+        "sha256": "2a68d668f1835596d267140db8a5eae727164ffe5dc5c4cbd077943f5879c655"
+      },
+      {
+        "path": "docs/screenshots/arena-humiliation-strike-live.png",
+        "bytes": 1233942,
+        "md5": "eced8b49c05e5179cb083e0a9509c757",
+        "sha256": "7663df531000b4e89ba853a2cdc29823e797414cb065dfc5a935737b8ba4293e"
+      },
+      {
+        "path": "docs/screenshots/arena-humiliation-restored-live.png",
+        "bytes": 1116572,
+        "md5": "96e6196e521aba8175fd65469f5408bc",
+        "sha256": "e75f0a6e165f80c441dedf6f12f355386b4b0aa3fed1c19614c6c819c2d9b928"
+      },
+      {
+        "path": "docs/screenshots/deed-cinematic-live.png",
+        "bytes": 274760,
+        "md5": "266cde826b34655705b236a8c962074a",
+        "sha256": "0d9b8cdd3605e67032accbfc21307e0a06c6e0d24ef0295d831a7b0ece15c4e0"
+      }
+    ],
+    "guides": [
+      {
+        "path": "docs/return-to-world-arena.md",
+        "bytes": 3620,
+        "md5": "13d826ac06876a6357de0e4519c0c413",
+        "sha256": "afb2f6cdcc82bb5e9d8d42d490673ba0ee10dbce402f77813ff20bff78f9cde4"
+      },
+      {
+        "path": "docs/arena-humiliation-verdict.md",
+        "bytes": 6679,
+        "md5": "ca1f2fbb75cae17d21778fc64e04534b",
+        "sha256": "146af6551d4b1f3dc81b8410d3f55a069666c2751eb64b2f4cba89f8b591ad81"
+      },
+      {
+        "path": "docs/ledger-announces-once.md",
+        "bytes": 2870,
+        "md5": "632fcf2a851396cfe49a71db43a4a23d",
+        "sha256": "36bc3550bbfb4fd1ad87679389c101ff6a924151c9e431158d5ccb3169844db6"
+      },
+      {
+        "path": "docs/arena-realtime-theatre-and-fatality.md",
+        "bytes": 11052,
+        "md5": "ccd1c22e4bf4a3dd1138c1a7964fb01c",
+        "sha256": "971318fbeec1788e7ced3c0be66648f312f9a3531e6cd3560d6ca2c5b4da1823"
+      },
+      {
+        "path": "DOCUMENTATION.md",
+        "bytes": 202178,
+        "md5": "1ff7e0ac4e526fd181068d734eee6e3a",
+        "sha256": "8fcbe9333883c50784096124d4bb4ff09020198e1dbe7036295b51f70dcf29d3"
+      }
+    ]
+  },
+  "limits": [
+    "Native browser fullscreen is a requested enhancement; the verified arena uses the fixed CSS theatre in headless Chrome at 1440×900.",
+    "The final Humiliation browser run drew three of the five possible props; other props were exercised by earlier runs and the pure deck tests.",
+    "Only the default hero Slay/Humiliation is live-captured; other eventual attacker archetypes use source-contract timing tests.",
+    "The deed one-shot filter is covered by unit/source tests; the existing deed-cinematic E2E covers the first-announcement flow, not a fresh browser reload.",
+    "The earlier docs/art/arena-realtime-theatre-heir-proof.json manifest predates later source changes; this manifest is the current evidence set for the closure above."
+  ]
+}

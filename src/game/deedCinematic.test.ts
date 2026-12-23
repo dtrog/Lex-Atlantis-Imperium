@@ -80,6 +80,21 @@ test('the alcoholic household status maps into a status scene', () => {
   assert.equal(copy.eyebrow, 'THE HOUSEHOLD LEDGER · CYCLE 4');
   assert.equal(copy.title, 'Alcoholic');
   assert.equal(copy.secondaryValue, 'Lost to the bottle');
+  // W2-PSY-16 — a household status is not a deed: no weight, no notoriety gain.
+  assert.deepEqual(
+    copy.ledger.map((r) => `${r.label}:${r.value}`),
+    ['CYCLE:4'],
+    'a status scene prints no DEED WEIGHT or NOTORIETY row (nothing records them)'
+  );
+});
+
+test('W2-PSY-16 — a real deed keeps its weight and notoriety rows (the status fix never touches deeds)', () => {
+  const scene = deedCinematicScene(deed({ kind: 'adultery', ethical: -12 }), 6);
+  const copy = deedCinematicCopy(scene);
+  assert.deepEqual(
+    copy.ledger.map((r) => `${r.label}:${r.value}`),
+    ['DEED WEIGHT:12', 'NOTORIETY:+6 · 6 / 100', 'CYCLE:3']
+  );
 });
 
 test('announceDeedCinematic broadcasts to subscribers and clearDetaches them', () => {

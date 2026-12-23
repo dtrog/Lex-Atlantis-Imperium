@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
 import { suspicionBand } from './suspicionBand';
+import { computeBrands } from '../game/deedsEngine';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
@@ -85,6 +86,7 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import MadchenOperationsPanel from './MadchenOperationsPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
   arenaWoundEffectLabel,
@@ -101,7 +103,7 @@ import { arenaTrainingOptions } from '../game/arenaTraining';
 import { arenaFallenFervor, arenaFallenKeySet } from '../game/arenaFallen';
 import { arenaLedger } from '../game/arenaLedger';
 import { getArenaCircuitRank, nextCircuitRank } from '../game/arenaCircuitEngine';
-import { OPERATIVE_ARCHETYPES } from '../game/operativeEngine';
+import { OPERATIVE_ARCHETYPES, zersetzerTargetOptions } from '../game/operativeEngine';
 import { canUseOffice, hasTech } from '../game/access';
 import {
   canPerformAction,
@@ -307,6 +309,7 @@ interface PolityViewProps {
   onEmancipateSlaves: () => void;
   onDemocratizeSociety: () => void;
   onRehabilitateInmate: (inmateId: string) => void;
+  onDischargeInmate: (inmateId: string) => void;
   onTryOwnOfficers: () => void;
   onPardonPrisoners: () => void;
   onDeclareAtlantisReligion: () => void;
@@ -325,8 +328,18 @@ interface PolityViewProps {
   onTreatArenaWounds: (fighterKey: string) => void;
   onTrainArenaFighter: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
+  onExecuteMadchenOperation: (
+    heirId: string,
+    kind: import('../game/madchenOperations').MadchenOperationKind,
+    targetId: string
+  ) => { ok: boolean; message: string };
   onSpawnOperative: (roleId: OperativeRoleId) => void;
   onDismissOperative: (operativeId: string) => void;
+  /** Wave 81 — standing orders for the Zersetzer (target faction / technique). */
+  onDirectOperative: (
+    operativeId: string,
+    directive: { targetId?: string | null; techniqueId?: string | null }
+  ) => void;
   onAscendAsHeir: (heirId: string) => { ok: boolean; message: string };
   onAdoptOrTameBeast: (beastId: string) => { ok: boolean; message: string };
   onTrainBeast: (beastId: string) => void;
@@ -496,6 +509,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onEmancipateSlaves,
   onDemocratizeSociety,
   onRehabilitateInmate,
+  onDischargeInmate,
   onTryOwnOfficers,
   onPardonPrisoners,
   onDeclareAtlantisReligion,
@@ -510,8 +524,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTreatArenaWounds,
   onTrainArenaFighter,
   onEnrollMadchen,
+  onExecuteMadchenOperation,
   onSpawnOperative,
   onDismissOperative,
+  onDirectOperative,
   onAscendAsHeir,
   onAdoptOrTameBeast,
   onTrainBeast,
@@ -2024,7 +2040,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <AccusationEmblem className="w-4 h-4" /> Deeds Ledger · Notoriety {campaign.notoriety ?? 0}/100
                 </span>
                 {(() => {
-                  const brands = Array.from(new Set(campaign.deeds.filter((d) => d.ethical < 0).map((d) => d.epithet)));
+                  // A cleared stigma (New Identity / absolution) must not linger as
+                  // a chip: read the computed brands, the same reader as the ledger.
+                  const brands = computeBrands(campaign);
                   return brands.length > 0 ? (
                     <span className="flex flex-wrap gap-1">
                       {brands.map((b) => (
@@ -2514,7 +2532,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="space-y-1.5">
                     {campaign.operatives.map((op) => {
                       const opImg = getCharacterPortrait('operative', { role: op.roleId });
-                      const readiness = describeOperativeReadiness(campaign, op.roleId);
+                      const readiness = describeOperativeReadiness(campaign, op.roleId, op);
                       return (
                         <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-[#2F2823] bg-[#131017] p-2">
                           <div className="flex items-start gap-2 min-w-0">
@@ -2545,6 +2563,56 @@ export const PolityView: React.FC<PolityViewProps> = ({
                                 >
                                   {readiness.cycleCostDinarii} DA/cycle · {readiness.techniqueName}
                                   {readiness.targetName ? ` → ${readiness.targetName}` : ''}
+                                </div>
+                              )}
+                              {op.roleId === 'zersetzung' && stage === 'hegemon' && (
+                                <div
+                                  data-testid={`operative-directive-${op.id}`}
+                                  className="mt-1 flex flex-wrap items-center gap-1.5"
+                                >
+                                  <select
+                                    data-testid={`operative-target-${op.id}`}
+                                    aria-label="Zersetzer target faction"
+                                    className="rounded border border-[#4A3E33] bg-[#1A1620] px-1 py-0.5 text-[10px] text-[#C6BAA6]"
+                                    value={op.targetId ?? ''}
+                                    onChange={(e) =>
+                                      onDirectOperative(op.id, { targetId: e.target.value || null })
+                                    }
+                                    title="Standing order: which rival faction this Zersetzer decomposes each cycle"
+                                  >
+                                    <option value="">Auto · first active faction</option>
+                                    {zersetzerTargetOptions(campaign).map((t) => (
+                                      <option key={t.id} value={t.id}>
+                                        {t.name}
+                                      </option>
+                                    ))}
+                                    {op.targetId &&
+                                      !zersetzerTargetOptions(campaign).some((t) => t.id === op.targetId) && (
+                                        <option value={op.targetId}>Ordered faction (gone)</option>
+                                      )}
+                                  </select>
+                                  <select
+                                    data-testid={`operative-technique-${op.id}`}
+                                    aria-label="Zersetzer technique"
+                                    className="rounded border border-[#4A3E33] bg-[#1A1620] px-1 py-0.5 text-[10px] text-[#C6BAA6]"
+                                    value={
+                                      ZERSETZUNG_TECHNIQUES.some((t) => t.id === op.techniqueId)
+                                        ? op.techniqueId
+                                        : 'pebble_counters'
+                                    }
+                                    onChange={(e) =>
+                                      onDirectOperative(op.id, {
+                                        techniqueId: e.target.value === 'pebble_counters' ? null : e.target.value,
+                                      })
+                                    }
+                                    title="Standing order: the Zersetzung technique used each cycle (priced per strike)"
+                                  >
+                                    {ZERSETZUNG_TECHNIQUES.map((t) => (
+                                      <option key={t.id} value={t.id}>
+                                        {t.name} · {t.costDinarii} DA
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
                               )}
                               <div className="text-[10px] text-[#C6BAA6] italic">&ldquo;{op.lastResult}&rdquo;</div>
@@ -2616,9 +2684,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
                                 </span>
                               ))}
                             </div>
-                            <button type="button" onClick={() => onMakeExample(prisoner.id)} className="w-full px-2.5 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#B83232]">
-                              Make an Example (Deterrent)
-                            </button>
+                            {(canUseOffice(campaign, 'torturer') || canUseOffice(campaign, 'executioner')) && (
+                              <button type="button" onClick={() => onMakeExample(prisoner.id)} className="w-full px-2.5 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:border-[#B83232]">
+                                Make an Example (Deterrent)
+                              </button>
+                            )}
                             {(() => {
                               const beast = campaign.pets.find((b) => b.tamed);
                               return beast ? (
@@ -2696,6 +2766,20 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           >
                             Rehabilitate
                           </button>
+                          {canUseOffice(campaign, 'psychiatrist') &&
+                            !inmate.enslaved &&
+                            psychState === 'steady' &&
+                            Number(inmate.psyche) >= 100 && (
+                              <button
+                                type="button"
+                                onClick={() => onDischargeInmate(inmate.id)}
+                                data-testid={`inmate-discharge-${inmate.id}`}
+                                title="Steady and whole: discharge this patient back to their household."
+                                className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D8B06A] bg-[#241E12] text-[#F5DBA0]"
+                              >
+                                Discharge
+                              </button>
+                            )}
                           {canUseOffice(campaign, 'psychiatrist') && (
                             <button type="button" onClick={() => onTortureInmate(inmate.id)} className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E]">
                               Rehabilitate by Torture
@@ -4655,6 +4739,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </div>
               )}
             </section>
+
+            <MadchenOperationsPanel campaign={campaign} onExecute={onExecuteMadchenOperation} />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}
 

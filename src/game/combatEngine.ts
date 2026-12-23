@@ -1002,6 +1002,17 @@ export function createCombatEncounter(
   if (isSpectator && options?.spectatorBout) {
     const bout = options.spectatorBout;
     if (bout.fighter.kind === 'madchen' && bout.victim) {
+      // First blood used to fall in 7.8s — half a house card — because a 26 hp
+      // branded child met a freshly graduated Mädchen's 22 attack. Field him as
+      // a cornered but dangerous opponent: 52 hp at 22 attack, then scale hp
+      // with her live attack so tutoring and combat levels cannot shorten the
+      // set-piece below the house card's ~15.6s. His reward and identity stay
+      // untouched; this is the only first-blood opponent with these numbers.
+      const heir = campaign.dynasty.heirs.find((h) => h.id === (bout.fighter.heirId ?? bout.fighter.id));
+      const live = heir ? getFighterCombatStats(campaign, 'child', heir.id) : null;
+      const gear = heir ? arenaWeaponForFighter(campaign, 'child', heir.id) : null;
+      const attack = Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0));
+      const firstBloodHp = Math.max(52, Math.ceil(attack * 2.36));
       enemies.splice(0, enemies.length, {
         id: 'enemy_bout_unterkind',
         name: bout.victim.name,
@@ -1012,12 +1023,12 @@ export function createCombatEncounter(
         gender: 'male',
         x: 4,
         y: 2,
-        hp: 26,
-        maxHp: 26,
+        hp: firstBloodHp,
+        maxHp: firstBloodHp,
         shield: 0,
         ap: 2,
         maxAp: 2,
-        attack: 7,
+        attack: 10,
         armor: 0,
         moveRange: 2,
         hasMoved: false,
@@ -2182,6 +2193,25 @@ export function createCombatEncounter(
   // all feed the deterministic seed; non-arena missions never get one.
   if (missionType === 'gladiator_games') {
     state.crowdDemand = createCrowdDemand(campaign, state);
+    // A humiliation shakes everyone who stood on the sand. The next arena
+    // bout inherits the laughingstock's residue for the cycle of the verdict.
+    const shock = campaign.arenaDestabilisation;
+    if (shock && campaign.cycle <= shock.cycle + 1) {
+      state.units = state.units.map((unit) => ({
+        ...unit,
+        attack: Math.max(1, unit.attack - shock.attack),
+        armor: Math.max(0, unit.armor - shock.armor),
+      }));
+      state.logs = [
+        ...state.logs,
+        {
+          id: 'log_humiliation_shock',
+          turn: 1,
+          text: `The crowd is still laughing: every fighter enters shaken (−${shock.attack} attack, −${shock.armor} armour).`,
+          tone: 'warning',
+        },
+      ];
+    }
   }
 
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);

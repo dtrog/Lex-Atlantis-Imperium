@@ -127,6 +127,8 @@ async function readChamber() {
       closeLabel: close ? (close.textContent || '').trim() : '',
       canvas: Boolean(wrap?.querySelector('canvas')),
       inkLines: Number(wrap?.getAttribute('data-ink-stage-lines') || 0),
+      outcomeStaging: wrap?.getAttribute('data-outcome-staging') || null,
+      witness: wrap?.getAttribute('data-witness') || null,
     };
   });
 }

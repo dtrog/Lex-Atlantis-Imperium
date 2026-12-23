@@ -53,18 +53,27 @@ export function recordDeed(
   return {
     ...campaign,
     deeds,
-    notoriety: computeNotorietyFromDeeds(deeds),
+    notoriety: computeNotorietyFromDeeds(deeds, campaign.clearedStigmaDeeds),
     markusBriefing: `Markus Vellus notes your deed: ${def.label} — the court will remember the brand "${def.epithet}".`,
   };
 }
 
-/** Notoriety 0-100, derived from the weight of unethical deeds. */
-export function computeNotorietyFromDeeds(deeds: DeedEntry[]): number {
+/**
+ * Notoriety 0-100, derived from the weight of unethical deeds.
+ *
+ * A cleared stigma (a forged New Identity, a Psychiatrist's absolution) must be
+ * gone at EVERY reader of the ledger, not only from the brand chips. Pass the
+ * campaign's `clearedStigmaDeeds` so the weight of a cleared kind no longer
+ * feeds Notoriety — nor the Opposition index derived from it.
+ */
+export function computeNotorietyFromDeeds(deeds: DeedEntry[], clearedStigmaDeeds?: readonly DeedKind[]): number {
+  const cleared = new Set(clearedStigmaDeeds ?? []);
   // Imported saves are only structurally validated, so a deed can carry a
   // non-numeric weight. Ignore it rather than poisoning Notoriety (and the
   // derived Opposition index) with NaN.
   const raw = (deeds ?? []).reduce(
-    (sum, d) => sum + (Number.isFinite(d?.ethical) ? Math.max(0, -(d.ethical as number)) : 0),
+    (sum, d) =>
+      sum + (!cleared.has(d?.kind) && Number.isFinite(d?.ethical) ? Math.max(0, -(d.ethical as number)) : 0),
     0
   );
   const value = Number.isFinite(raw) ? Math.round(raw / 2) : 0;

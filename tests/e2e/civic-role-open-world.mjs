@@ -266,11 +266,16 @@ try {
       bodyHasAsylum: /Insane Asylum/i.test(document.body.innerText || ''),
       bodyHasMedicus: /Medicus Animi/i.test(document.body.innerText || ''),
       bodyHasSpeculum: /Speculum Mentis/i.test(document.body.innerText || ''),
+      wardBoard: !!dossier?.querySelector('[data-testid="asylum-ward-board"]'),
+      wardEmpty: dossier?.querySelector('[data-testid="asylum-ward-empty"]')?.textContent?.trim() || '',
     };
   });
   assert.equal(asylumFacts.dossierEntityId, 'entity_asylum', 'The Asylum landmark must select entity_asylum in the dossier');
   assert.match(asylumFacts.dossierText, /Speculum Mentis/i, 'Selected Asylum dossier should describe the Speculum Mentis');
   assert.match(asylumFacts.dossierText, /Medicus Animi/i, 'Selected Asylum dossier should mention the Medicus Animi');
+  // Wave 82 — Asylum Isle is a ward, not a doorway: the dossier shows the roll.
+  assert.equal(asylumFacts.wardBoard, true, 'The Asylum dossier must render the ward roll');
+  assert.match(asylumFacts.wardEmpty, /ward is empty/i, 'A fresh campaign has no inmates held');
   const asylumShot = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
   await writeFile(ASYLUM_SHOT, asylumShot);
   const asylumStats = analyzePng(asylumShot);
@@ -296,6 +301,10 @@ try {
     document.querySelector('[data-testid="world3d-dossier"]')?.getAttribute('data-entity-id') || '',
   );
   assert.equal(medicusEntityId, 'entity_medicus_animi', 'Clicking the Medicus roster entry must select entity_medicus_animi');
+  const medicusWardBoard = await driver.cdp.evaluate(() =>
+    !!document.querySelector('[data-testid="world3d-dossier"] [data-testid="asylum-ward-board"]'),
+  );
+  assert.equal(medicusWardBoard, true, 'The Medicus Animi dossier must render the ward roll too');
 
   // Role switch proof: promote the same campaign to Vetting Agent through the
   // real Save & Load flow and confirm the whole duty board changes with the role.

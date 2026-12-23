@@ -17,11 +17,13 @@ import type {
   AutonomousAgent,
   AutonomousAgentRole,
   CampaignState,
+  Operative,
   OperativeRoleId,
   PolityChronicleEntry,
 } from './types';
 import { projectAetherCycle } from './aetherCycle';
 import { ZERSETZUNG_TECHNIQUES } from './propagandaEngine';
+import { zersetzerTarget, zersetzerTechniqueId } from './operativeEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const fin = (v: unknown, fallback = 0) =>
@@ -531,7 +533,8 @@ export interface OperativeReadiness {
 
 export function describeOperativeReadiness(
   campaign: CampaignState,
-  roleId: OperativeRoleId
+  roleId: OperativeRoleId,
+  operative?: Operative
 ): OperativeReadiness {
   switch (roleId) {
     case 'interrogator':
@@ -576,17 +579,25 @@ export function describeOperativeReadiness(
         : { ready: false, targetLabel: 'All nations subjugated' };
     }
     case 'zersetzung': {
-      // This mirrors `runOperative('zersetzung')`: Pebble Counters (65 DA)
-      // against the first active rival. The readiness badge must agree with
-      // what the cycle will actually do — including when the purse is short.
-      const active = (campaign.rivalFactions ?? []).filter((f) => !f.disenfranchised);
-      const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === 'pebble_counters');
+      // Wave 81 (W2-KINDS-04) — the readiness badge must quote the standing
+      // order: the named technique's price and the named faction, and a gone
+      // ordered target reads as idle instead of silently re-targeting.
+      const techniqueId = zersetzerTechniqueId(operative);
+      const technique = ZERSETZUNG_TECHNIQUES.find((t) => t.id === techniqueId);
       const cost = technique?.costDinarii ?? 65;
       const techniqueName = technique?.name ?? 'Pebble Counters';
-      const target = active[0];
+      const target = zersetzerTarget(campaign, operative);
       const targetName = target
         ? `${target.leaderTitle} ${target.leaderName}`.trim() || target.name
         : undefined;
+      if (operative?.targetId && !target) {
+        return {
+          ready: false,
+          targetLabel: 'Ordered faction gone',
+          cycleCostDinarii: cost,
+          techniqueName,
+        };
+      }
       if (!target) {
         return {
           ready: false,
@@ -604,9 +615,12 @@ export function describeOperativeReadiness(
           targetName,
         };
       }
+      const activeCount = (campaign.rivalFactions ?? []).filter((f) => !f.disenfranchised).length;
       return {
         ready: true,
-        targetLabel: `${active.length} active faction${active.length === 1 ? '' : 's'}`,
+        targetLabel: operative?.targetId
+          ? 'Ordered target'
+          : `${activeCount} active faction${activeCount === 1 ? '' : 's'}`,
         cycleCostDinarii: cost,
         techniqueName,
         targetName,

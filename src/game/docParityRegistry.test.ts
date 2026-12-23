@@ -2183,7 +2183,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const psychBase: CampaignState = { ...callingCampaign(), asylumInmates: [calm, distressed] };
     const psychOffer = arenaCallingOffer(psychBase, 'psychiatrist');
     assert.equal(psychOffer.trade.assetId, distressed.id);
-    assert.equal(psychOffer.trade.payout, 25 + Math.floor(12 / 4));
+    assert.equal(psychOffer.trade.payout, 25, 'Wave 79: the consulting fee is flat, whatever the psyche');
     assert.equal(psychOffer.spectacle.assetId, calm.id, 'the show uses asylumInmates[0], like launchSpectatorBout');
     const treated = performArenaCallingTrade(psychBase, 'psychiatrist');
     assert.equal(treated.ok, true, treated.message);
@@ -2505,7 +2505,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(arenaCallingOffer(base, 'slaver', 'strong').trade.payout, slaveValue(strongSlave));
 
     assert.equal(arenaCallingOffer(base, 'psychiatrist', 'calm_patient').trade.assetId, 'calm_patient');
-    assert.equal(arenaCallingOffer(base, 'psychiatrist', 'calm_patient').trade.payout, 25 + Math.floor(70 / 4));
+    assert.equal(arenaCallingOffer(base, 'psychiatrist', 'calm_patient').trade.payout, 25, 'Wave 79: a calm patient pays the same flat fee');
 
     const execDefault = arenaCallingOffer(base, 'executioner');
     const execChosen = arenaCallingOffer(base, 'executioner', 'p_two');
@@ -6551,6 +6551,66 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(polity.includes(token), `PolityView must contain ${JSON.stringify(token)}`);
     }
+  },
+  'office-practica-wave40-twin-care': () => {
+    const base = practiceCampaign({
+      ethicalScore: 10,
+      asylumInmates: [
+        callingInmate('slot_twin', { enslaved: true, psyche: 40, criminalRecord: 60, psychState: 'steady' }),
+      ],
+      slaves: [
+        callingSlave('slave_asylum_slot_twin', { psychState: 'feral', health: 60 }),
+      ],
+    });
+    assert.equal(stateOf(base, 'slot_twin'), 'feral', 'before care the twin owns the condition');
+    const cared = rehabilitateInmate(base, 'slot_twin');
+    assert.equal(cared.ok, true, cared.message);
+    assert.equal(stateOf(cared.state, 'slot_twin'), 'steady', 'care now steadies what the arena reads');
+    const twin = cared.state.slaves.find((s) => s.id === 'slave_asylum_slot_twin');
+    assert.equal(twin?.psychState, 'steady', 'the twin is steadied');
+    assert.equal(twin?.lastCareCycle, base.cycle, 'the twin carries the care stamp');
+    assert.equal(cared.state.asylumInmates[0].psyche, 70, 'psyche +30 still lands on the ward row');
+    assert.equal(cared.state.asylumInmates[0].criminalRecord, 45, 'criminalRecord −15 still lands');
+    assert.equal(cared.state.ethicalScore, 12, 'care still pays +2 ethics');
+    assert.ok(cared.state.deeds.some((d) => d.kind === 'mercy'));
+    assert.equal(base.slaves.find((s) => s.id === 'slave_asylum_slot_twin')?.psychState, 'feral', 'input untouched');
+
+    const repeat = rehabilitateInmate(cared.state, 'slot_twin');
+    assert.equal(repeat.ok, false);
+    assert.equal(repeat.state, cared.state, 'the once-per-cycle cap still holds for the twin path');
+    const nextCycle = rehabilitateInmate({ ...cared.state, cycle: base.cycle + 1 }, 'slot_twin');
+    assert.equal(nextCycle.ok, true, 'the next cycle reopens care');
+    assert.equal(nextCycle.state.slaves.find((s) => s.id === 'slave_asylum_slot_twin')?.lastCareCycle, base.cycle + 1);
+
+    const saved = normalizeCampaign(cared.state);
+    assert.equal(saved.slaves.find((s) => s.id === 'slave_asylum_slot_twin')?.psychState, 'steady');
+    assert.equal(saved.slaves.find((s) => s.id === 'slave_asylum_slot_twin')?.lastCareCycle, base.cycle);
+    assert.equal(stateOf(saved, 'slot_twin'), 'steady');
+
+    // Legacy: the twin never carried a state — stateOf falls back to the inmate's own feral value.
+    const legacy = practiceCampaign({
+      asylumInmates: [callingInmate('slot_legacy', { enslaved: true, psyche: 40, psychState: 'feral' })],
+      slaves: [callingSlave('slave_asylum_slot_legacy')],
+    });
+    assert.equal(stateOf(legacy, 'slot_legacy'), 'feral');
+    const legacyCared = rehabilitateInmate(legacy, 'slot_legacy');
+    assert.equal(legacyCared.ok, true);
+    assert.equal(stateOf(legacyCared.state, 'slot_legacy'), 'steady');
+    assert.equal(legacyCared.state.slaves.find((s) => s.id === 'slave_asylum_slot_legacy')?.psychState, 'steady');
+
+    const engine = source('src/game/benevolenceEngine.ts');
+    for (const token of [
+      'if (inmate.enslaved) {',
+      'const twinId = `slave_asylum_${inmateId}`;',
+      "{ ...s, psychState: 'steady', lastCareCycle: campaign.cycle }",
+      'slaves: state.slaves.map((s) =>',
+    ]) {
+      assert.ok(engine.includes(token), `benevolenceEngine must contain ${JSON.stringify(token)}`);
+    }
+    const types = source('src/game/types.ts');
+    assert.ok(types.includes('lastCareCycle?: number;'), 'the care-cycle field stays typed');
+    const polity = source('src/components/PolityView.tsx');
+    assert.ok(polity.includes('onClick={() => onRehabilitateInmate(inmate.id)}'), 'the care button is unchanged');
   },
   'torture-aether-coil-wave24': () => {
     const coil = TORTURE_TECHNIQUES.find((technique) => technique.id === 'aether_coil');

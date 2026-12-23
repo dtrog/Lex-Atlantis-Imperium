@@ -698,6 +698,19 @@ export function startArenaShow(combat: CombatState, campaign: CampaignState): Co
       next.facing = spot.facing;
     }
     if (!Array.isArray(next.abilityIds)) next.abilityIds = [];
+    // Ludi Pueriles — a child of the house does not fight like a drilled recruit.
+    // The sand takes the heir and battle-fury answers: the offspring goes berserk,
+    // roaring into the lion with +5 attack and one less point of armour.
+    if (
+      combat.spectatorBout?.category === 'child_ludus' &&
+      unit.faction === 'player' &&
+      unit.visualArchetype === 'heir' &&
+      finiteOr(unit.hp, 0) > 0
+    ) {
+      next.berserk = true;
+      next.attack = next.attack + 5;
+      next.armor = Math.max(0, next.armor - 1);
+    }
     return next;
   });
 
@@ -749,6 +762,15 @@ export function startArenaShow(combat: CombatState, campaign: CampaignState): Co
     text: `The gates open — ${house.length} of the house against ${enemies.length} on the sand. The real-time show begins.`,
     tone: 'neutral',
   };
+  const berserkHeir = units.find((unit) => unit.berserk && unit.hp > 0);
+  const berserkLog: CombatLogEntry | null = berserkHeir
+    ? {
+        id: 'log_heir_berserk',
+        turn: 1,
+        text: `${berserkHeir.name} is seized by battle-fury — the child roars at the lion (+5 attack, −1 armour).`,
+        tone: 'warning',
+      }
+    : null;
 
   const arenaShow: ArenaShowRuntime = {
     version: 1,
@@ -779,7 +801,7 @@ export function startArenaShow(combat: CombatState, campaign: CampaignState): Co
     lastActionEvents: [],
     lastActionSeq: 0,
     units,
-    logs: [startLog, ...logs].slice(0, MAX_LOGS),
+    logs: [startLog, ...(berserkLog ? [berserkLog] : []), ...logs].slice(0, MAX_LOGS),
     arenaShow,
   };
 }

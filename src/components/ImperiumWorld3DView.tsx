@@ -15,6 +15,7 @@ import {
 } from '../game/artworkCatalog';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { getOfficeDef, resolveVettingInquiries } from '../game/polityEngine';
+import { asylumWardBoard } from '../game/asylumWard';
 import { bierCountFor, libitinariusLine, marbleRemainsBoard } from '../game/marbleStory';
 import {
   NOCTURNE_INTERACT_RADIUS,
@@ -8993,6 +8994,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                       <p className="text-[10px] leading-snug text-[#A39887]">
                         Every lineage recorded; every failure struck through in crimson. The roll reads the living
                         state — this lectern writes nothing.
+                      </p>
+                    </div>
+                  );
+                })()}
+
+                {(selectedEntity.id === 'entity_asylum' || selectedEntity.id === 'entity_medicus_animi') && (() => {
+                  // Wave 82 — the ward is no longer a count string: every inmate,
+                  // psyche and twin-aware condition, exactly as the Polity card reads.
+                  const board = asylumWardBoard(campaign);
+                  return (
+                    <div
+                      data-testid="asylum-ward-board"
+                      className="rounded border border-[#4E3E5E] bg-[#111018] px-2.5 py-2 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-mono-num text-[9px] uppercase tracking-[0.16em] text-[#C9A8E8]">
+                        <span>Asylum Isle · Ward roll</span>
+                        <span>{board.count} held</span>
+                      </div>
+                      {board.lines.length === 0 ? (
+                        <p data-testid="asylum-ward-empty" className="text-[11px] text-[#A39887]">
+                          {board.emptyLine}
+                        </p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {board.lines.map((line, index) => (
+                            <li key={line.id} data-testid={`asylum-ward-${index}`}>
+                              <div className="font-display text-[11px] text-[#F5DBA0]">{line.name}</div>
+                              <div className="text-[10px] font-mono-num text-[#C9A8E8]">{line.detail}</div>
+                              {line.disorder && (
+                                <div className="text-[10px] text-[#F08E8E]">{line.disorder}</div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="text-[10px] leading-snug text-[#A39887]">
+                        The Medicus reads every mind he holds — catharsis, aversion and conditioning are still
+                        chosen in the Polity ward. This roll writes nothing.
                       </p>
                     </div>
                   );

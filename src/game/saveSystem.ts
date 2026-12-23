@@ -19,6 +19,7 @@ import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
 import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
 import { deriveProgressionStage, getAllowedTheatersForStage } from './progressionGuide';
+import { computeNotorietyFromDeeds } from './deedsEngine';
 import {
   createInitialHandoffs,
   createInitialSwarmComms,
@@ -866,6 +867,18 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   deeds: (value) => objectArray(value),
   clearedStigmaDeeds: (value) => stringArray(value),
   notoriety: (value) => finiteNumber(value, 0),
+  arenaDestabilisation: (value) => {
+    // Optional legacy field: an invalid or absent shock is simply no shock.
+    if (!value || typeof value !== 'object') return null;
+    const v = value as Record<string, unknown>;
+    if (typeof v.cycle !== 'number' || !Number.isFinite(v.cycle)) return null;
+    return {
+      cycle: v.cycle,
+      attack: Math.max(0, finiteNumber(v.attack, 0)),
+      armor: Math.max(0, finiteNumber(v.armor, 0)),
+      source: typeof v.source === 'string' ? v.source : 'humiliation',
+    };
+  },
   foodStockpile: (value) => finiteNumber(value, 100),
   prisoners: (value) => objectArray(value),
   propagandaCampaigns: (value) => objectArray(value),
@@ -1374,6 +1387,12 @@ export function normalizeCampaign(
         VETTING_INQUIRIES.every((inquiry) => passedInquiryIds.includes(inquiry.id)));
   if (campaign.vetting.completed && !vettingLegitimate) {
     campaign.vetting = { ...campaign.vetting, completed: false };
+  }
+  // A laundered stigma must stay laundered after a reload. Older saves wrote
+  // `clearedStigmaDeeds` without reducing `notoriety`; recompute the derived
+  // number when any stigma is cleared so the ledger and the city agree.
+  if (Array.isArray(campaign.clearedStigmaDeeds) && campaign.clearedStigmaDeeds.length > 0) {
+    campaign.notoriety = computeNotorietyFromDeeds(campaign.deeds ?? [], campaign.clearedStigmaDeeds);
   }
   // Always recompute progressionStage from the normalized campaign state — never
   // trust a raw/tampered JSON `progressionStage` field.

@@ -150,6 +150,53 @@ test('domus ceremony copy — a hidden affair stays unseen and carries the secre
   assert.equal(copy.ledger.find((row) => row.label === 'LUCK CHECK')?.value, '99 / 100');
 });
 
+test('domus ceremony copy — a poisoned outcome is staged as the fatal branch and never coerced to caught', () => {
+  // W2-PSY-01: the worst domestic outcome the engine returns. It must reach the
+  // stage as a poisoning — not be renamed 'caught' at the last hop.
+  const poisoned = domusCeremonyCopy({
+    ...SCENES.adultery,
+    outcome: 'poisoned',
+    roll: 0.41443988191895187,
+    threshold: 0.5,
+  });
+  assert.equal(poisoned.title, 'The Poisoned Bed');
+  assert.notEqual(poisoned.title, 'A Discovered Affair');
+  assert.match(poisoned.subtitle, /and/);
+  assert.match(poisoned.secondaryValue, /spouse/i);
+  assert.match(poisoned.phases[2].line, /poison|bitter/i, 'the third beat names the poisoning');
+  assert.match(poisoned.phases[2].line, /does not rise from the bed/i, 'the third beat is a fatal scene');
+  assert.equal(poisoned.phases[2].label, 'III · THE POISON');
+  assert.ok(
+    poisoned.ledger.some((row) => row.label === 'THE HOUSE' && row.value === 'POISONED'),
+    'the ledger carries a THE HOUSE row that is not CAUGHT',
+  );
+  assert.ok(
+    !poisoned.ledger.some((row) => row.label === 'THE HOUSE' && row.value === 'CAUGHT'),
+    'a poisoning is never sold as a mere discovery',
+  );
+  assert.doesNotMatch(poisoned.title, /Secret|Discovered/);
+  assert.equal(poisoned.ledger.find((row) => row.label === 'LUCK CHECK')?.value, '42 / 100 · 50 TO CATCH · POISONED');
+
+  // The builder must pass the structured outcome through verbatim — message
+  // says only "discovered", so the old message-only fallback would say caught.
+  const scene = ceremonyForAdultery({
+    actorName: 'Valerius Corvus',
+    targetName: 'Aelia the Bound',
+    message: 'Your adultery has been discovered.',
+    outcome: 'poisoned',
+    roll: 0.41443988191895187,
+    threshold: 0.5,
+  });
+  assert.equal(scene.outcome, 'poisoned');
+  assert.equal(domusCeremonyCopy(scene).title, 'The Poisoned Bed');
+  // Legacy callers without a structured outcome still read the message as before.
+  const legacy = ceremonyForAdultery({ actorName: 'A', targetName: 'B', message: 'Your adultery has been discovered.' });
+  assert.equal(legacy.outcome, 'caught');
+  // A no-roll discipline scene still never says HELD (PSY-11 regression guard).
+  const noRoll = domusCeremonyCopy({ ...SCENES.discipline, outcome: 'struck', roll: undefined });
+  assert.ok(!noRoll.ledger.some((row) => row.value === 'HELD'));
+});
+
 test('domus ceremony copy — backfired discipline says so; a held lesson stays a landed lesson', () => {
   const backfired = domusCeremonyCopy({ ...SCENES.discipline, outcome: 'backfired', roll: 0.14458474493585527 });
   assert.equal(backfired.title, 'The Lesson Backfires');

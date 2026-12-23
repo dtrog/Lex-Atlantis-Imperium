@@ -129,6 +129,47 @@ export function makeExample(
   const prisoner = (campaign.prisoners ?? []).find((p) => p.id === prisonerId);
   if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found.' };
 
+  // Wave 78 (W2-DARK-02) — the deterrent is office-bound. Before this the
+  // Torturer's graded `mirror_soul` technique fired for ANY holder, even the
+  // Executioner, whose own `public_example` practice (+4 dominance, −3 imperial
+  // suspicion, −4 ethical score, +2 tyranny, −2 origin stability) was bypassed.
+  const office = campaign.currentOfficeId;
+  if (office !== 'torturer' && office !== 'executioner' && office !== 'imperator') {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'Only the Torturer, Executioner or Imperator may make a public example.',
+    };
+  }
+
+  if (office === 'executioner') {
+    // The Executioner's own `public_example` practice — the graded Torturer
+    // technique never fires under this office.
+    let state: CampaignState = {
+      ...campaign,
+      prisoners: campaign.prisoners.filter((p) => p.id !== prisonerId),
+      dominance: clamp(num(campaign.dominance) + 4, 0, 100),
+      imperialSuspicion: clamp(num(campaign.imperialSuspicion) - 3, 0, 100),
+      nations: campaign.nations.map((n) =>
+        n.id === prisoner.originNationId ? { ...n, stability: clamp(n.stability - 2, 0, 100) } : n
+      ),
+      ethicalScore: clamp(num(campaign.ethicalScore) - 4, -100, 100),
+      alignment: {
+        ...campaign.alignment,
+        tyranny: num(campaign.alignment?.tyranny) + 2,
+      },
+      markusBriefing: `${prisoner.name} was made an example before the Imperium — ${prisoner.originNationName} will not soon forget the spectacle.`,
+    };
+    state = recordDeed(state, 'execution', `Made an example of ${prisoner.name}.`);
+    state = recordRemains(state, { name: prisoner.name, kind: 'prisoner', cause: 'made an example before the Imperium', location: 'the marble' });
+    return {
+      state,
+      ok: true,
+      message: `The Executioner makes a public example of ${prisoner.name}: dominance +4, imperial suspicion −3, tyranny +2, ethical score −4, origin stability −2. An execution deed and a body for the marble remain. The prisoner is gone.`,
+    };
+  }
+
+  // Torturer / Imperator — the maximum-deterrence technique (mirror_soul).
   const technique = TORTURE_TECHNIQUES.reduce((max, t) => (t.deterrence > max.deterrence ? t : max)); // fullest deterrent
   const deterrent = technique.deterrence;
 

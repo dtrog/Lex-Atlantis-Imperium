@@ -32,6 +32,10 @@
 
 **Wave 38 at a glance.** (1) **One arithmetic for preview and practice:** `officePractices.ts` now keeps the Chemist and Eugenicist protocol constants in shared `CHEMIST_EFFECTS` / `EUGENICIST_EFFECTS` tables, and `spliceOrDose` runs through the new exported `previewChemistOutcome(subject, protocolId)` and `previewEugenicistOutcome(subject, protocolId)` instead of its own copies. The helpers return a `ChemistOutcomePreview` or `EugenicistOutcomePreview` with `strain`, `nextState`, before/after stats, health and stat changes (Chemist also `dosesBefore`/`dosesAfter`/`capped`/`healthDelta`; Eugenicist `tierBefore`/`tierAfter`), clamp stats `1–12`, health `1–100`, doses `0–2` and tier `0–3`, and return `null` for an unknown protocol, a missing subject, missing/non-finite health metadata or a Chemist war captive. Health previews read `rawHealth ?? health` — the Chemist/Eugenicist slave subject options now carry `rawHealth: finite(s.health)` (unrounded) beside the floored Wave 34 `health` — and the real Chemist branch writes `stats: outcome.statsAfter` in both quickened and capped doses, so the outcome and preview agree even on corrupt stats. (2) **The card reads the dose before the rite:** only the Chemist and Eugenicist cards render, inside their `hidden={!open}` body after the subject ledger and before the Psychiatrist/Executioner previews and the protocol grid, one `office-chemist-outcome-preview` / `office-eugenicist-outcome-preview` block. The Chemist header is `Chemist outcome preview · Dose N/2` (plus ` · capped` at two prior doses); each protocol line is the short protocol name, an arrow, the next condition, the stat changes and health, or `stats fixed · only the condition shifts` when capped. The Eugenicist header is `Eugenicist outcome preview`; each line gives the bump changes, health, tier and next condition. (3) **No gameplay or save change:** no new field, cost, eligibility, lock, audit, purse or protocol outcome moves; the same numbers are now produced from one shared source. §XVII has the exact contract and copy; §XVIII the provenance.
 
+**Wave 39 at a glance.** **The ward lets go.** `dischargeInmate(campaign, inmateId)` (`benevolenceEngine.ts`) is the asylum's exit: a **non-enslaved** inmate whose `psyche >= DISCHARGE_PSYCHE_MIN` (`100`) and whose effective condition is `steady` is removed from `asylumInmates` and returned to their origin roster — heir → `dynasty.heirs`, spouse → `spouseState` + agent, everyone else → `autonomousAgents` — each carrying `psychState: 'steady'`, with a `mercy` deed and a briefing. An enslaved body, a patient below the band or a non-steady condition is refused with the campaign unchanged (`===`) and a named reason. The asylum card shows the gold **Discharge** button (`inmate-discharge-<id>`) only when all three hold; no save field is added, because the destination roster is the record. §XIX has the exact contract.
+
+**Wave 40 at a glance.** **Care reaches the twin.** `rehabilitateInmate` on an enslaved inmate now also writes `psychState: 'steady'` and the same `lastCareCycle: campaign.cycle` stamp onto the `slave_asylum_<id>` twin (`Slave.lastCareCycle?: number`), so `stateOf` — the resolver the arena and the card both use — agrees with the care toast. Everything else about care is unchanged (once per cycle, `+2` ethics, `psyche +30`, `criminalRecord −15`, `mercy` deed). §XX has the exact contract.
+
 ---
 
 ## I. The Offices at Work — One Practice per Office Each Cycle
@@ -225,6 +229,8 @@ In source that is the pair `encounter = applySubjectPsychologyToEncounter(encoun
 So the psych state applies to **normal arena cards** as well as **calling spectacles**, and stacks with the calling's rank boon (`+8%` per tier, see [`docs/arena-callings.md`](arena-callings.md) §XIII) because both are applied to the same encounter before `startArenaShow`. It is a single-show effect — nothing about the state is consumed or changed by the fight. A beast, spouse or heir has no psych state field and is unaffected; a slave, inmate or (Wave 18) prisoner with a state gets the bonus whenever their unit is fielded under one of the four ids above.
 
 **Wave 19 — enslavement carries the condition.** When the asylum sells an inmate into the chain, `enslaveInmate` (`src/game/psychwarEngine.ts`) now copies the inmate's **`psychState`** (when present) onto the new slave record, and clears the source **`AsylumInmate.psychState` to `'steady'`** as the inmate is marked `enslaved: true`. The arena condition therefore lives on exactly one record — the slave — instead of being left behind on an enslaved asylum patient (no split-brain). An inmate with no `psychState` produces a slave with no field, which `psychStateOf` normalizes to `steady`; the `psychState` the slave carries then feeds `applySubjectPsychologyToEncounter` normally. Because Ludi Asyli and Supplicium Gallinaceum can still field an enslaved inmate under the original id, `stateOf` follows an enslaved inmate id to its `slave_asylum_<id>` twin; those paths keep reading the carried state through the slave twin. Nothing else about enslavement changes (`slave_asylum_<inmateId>`, origin `Insane Asylum`, health `60`, workRate `30`, the `enslave` gate and `−5` Ethical Score; see [`docs/family-relationships.md`](family-relationships.md) §VIII).
+
+**Wave 40 — care reaches the twin.** The one state-change verb still offered on an enslaved patient used to lie to its own ledger: `rehabilitateInmate` wrote `psychState: 'steady'` only on the asylum row while `stateOf` read the twin, so the toast promised steady and the sand still fielded the old condition. Now, when `inmate.enslaved` is true, care also writes **`psychState: 'steady'`** and the same **`lastCareCycle: campaign.cycle`** stamp onto the **`slave_asylum_<id>`** twin (`Slave.lastCareCycle?: number`, new optional field). The non-enslaved write path, the once-per-cycle guard, the `+2` ethics, `psyche +30`, `criminalRecord −15`, the `mercy` deed and the briefing are byte-identical; the stamp and the steadied condition survive the save normalizer. Full contract: §XX.
 
 ---
 
@@ -841,6 +847,38 @@ The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-gui
 
 ---
 
+## XXI. Wave 41 — The Deterrent Belongs to Its Office
+
+> *Markus Vellus:* "In the forty-first wave the axe remembered whose hand held it. The Torturer's mirror is his own; the Executioner's public sentence is his own. No hand may borrow the other's."
+
+### 1. The bug and the fix
+
+`makeExample` in `src/game/tortureEngine.ts` had **no office gate** (contrast `interrogatePrisoner`, which refuses a technique whose `requiresOffice` is not held) and always picked the maximum-deterrence technique — **`mirror_soul`** (`deterrence 90`, `requiresOffice: 'torturer'`). Under the **Executioner** the button still fired, but with the *Torturer's* deltas: `dominance +round(90/20) = +5`, `oppositionPower −5`, origin nation `stability −round(90/15) = −6`, `ethicalScore −40`, `tyranny +4`, `shadow +4`. The Executioner's own **`public_example`** protocol (§V: `dominance +4`, `imperialSuspicion −3`, `ethicalScore −4`, `tyranny +2`, origin `stability −2`) was bypassed, and any unrelated office could make the example at all.
+
+The fix binds the deterrent to the hand that holds it, using the same office predicate as `applyTortureAct`:
+
+| Office | Resolution |
+| :--- | :--- |
+| **Torturer / Imperator** | Unchanged — the maximum-deterrence technique (`mirror_soul`, deterrence 90): `dominance +5`, `oppositionPower −5`, origin `stability −6`, `ethicalScore −40`, `tyranny +4`, `shadow +4`, an `execution` deed and prisoner remains. |
+| **Executioner** | Now the **`public_example`** practice: `dominance +4`, `imperialSuspicion −3`, `ethicalScore −4`, `tyranny +2`, origin `stability −2`, an `execution` deed and prisoner remains; the graded Torturer technique never fires. |
+| **Any other office / none** | Refused: `Only the Torturer, Executioner or Imperator may make a public example.` — the campaign is returned unchanged and the prisoner stays. |
+
+The **Executioner operative** (`operativeEngine.ts`, archetype `executioner`) now temporarily assumes its own office for its autonomous run and restores the sovereign seat afterwards — the same precedent as the Eugenicist and the Zersetzer. The **PolityView** dungeon button *Make an Example (Deterrent)* renders only when `canUseOffice(campaign, 'torturer') || canUseOffice(campaign, 'executioner')` (the Imperator passes both).
+
+### 2. Coverage
+
+- **Focused unit tests:** `src/game/tortureEngine.test.ts` — no office refuses with the named reason and no state change; the Executioner resolves `public_example` (+4 dominance, opposition untouched, suspicion −3, tyranny +2, origin stability −2, Executioner brand, remains) and never prints the graded deterrence; the Torturer still fires the maximum-deterrence technique; corrupt-state finiteness and the prisoner-remains contract hold under the new gate.
+- **Operative test:** `src/game/operativeEngine.test.ts` — the executioner operative makes its example autonomously, its own practice resolves, and the sovereign seat is restored.
+- **Guides:** [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md) §VII.5, [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) (Wave 47 bullet).
+
+---
+
+## XXII. Wave 42 — A Flat Consulting Fee
+
+The psychiatrist **calling** trade (`arenaCallings.ts`, Private Practice / Medicus Mentis) no longer scales its fee with the patient's psyche. Before this wave it paid `ARENA_CALLING_PSYCH_BASE + floor(max(0, psyche) / 4)`, so a *healthier* patient billed more and the calling's own `+12` psyche heal — like the Catharsis practice's `+20` — quietly raised the next invoice. The fee is now a flat **25 DA** (`ARENA_CALLING_PSYCH_BASE`), scaled only by the calling standing formula. The heal, lowest-psyche selection, standing gain and per-cycle lock are unchanged; the office practices themselves are untouched. Rule: [`docs/arena-callings.md`](arena-callings.md).
+
+---
+
 ## XVIII. Archival Provenance & Cross-References
 
 | Concern | Source File |
@@ -853,6 +891,9 @@ The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-gui
 | Types (`PsychState`, `OfficePracticeId`, `OfficePracticesState`, optional slave/inmate/prisoner fields, Wave 24 `AsylumInmate.lastCareCycle`, `CampaignState.officePractices`) | `src/game/types.ts` |
 | Save normalization mapping (`chemistDoses` 0–2, prisoner `psychState`) | `src/game/saveSystem.ts` (`normalizeOfficePractices`) |
 | Rehabilitate → `psychState: 'steady'`, Wave 24 `lastCareCycle` once-per-cycle cap and `+2` ethics | `src/game/benevolenceEngine.ts` (`rehabilitateInmate`) |
+| Wave 40 twin care (`psychState: 'steady'` + `lastCareCycle` on the `slave_asylum_<id>` twin when enslaved; `Slave.lastCareCycle?: number`) | `src/game/benevolenceEngine.ts` (`rehabilitateInmate`), `src/game/types.ts` |
+| Wave 39 discharge (`dischargeInmate`, `DISCHARGE_PSYCHE_MIN = 100`, refusals, heir/spouse/citizen return, `mercy` deed) | `src/game/benevolenceEngine.ts`, `src/App.tsx` (`onDischargeInmate`) |
+| Wave 39 asylum-card **Discharge** button (`inmate-discharge-<id>`, non-enslaved + steady + psyche 100) | `src/components/PolityView.tsx` |
 | Deeds & remains queued by the Executioner | `src/game/deedsEngine.ts`, `src/game/undertakerEngine.ts` |
 | Aether grid capacity (`aetherCapacity` 300 / 500) | `src/game/diplomacyEngine.ts` |
 | Panel, accordion, art banners, crests, audit strip, purse copy/chips, audit chips, testids, psych legend & Wave 24 Libitinarius aether pips | `src/components/OfficePracticesPanel.tsx` |
@@ -882,3 +923,52 @@ The gameplay reference [`docs/gameplay-complete-guide.md`](gameplay-complete-gui
 | Unit verification suites | `src/game/officePractices.test.ts`, `src/game/wave22Balance.test.ts`, `src/game/eugenicsGeneticsEngine.test.ts`, `src/game/officePracticesUi.test.ts`, `src/game/world3dOfficesUi.test.ts`, `src/game/benevolenceEngine.test.ts`, `src/game/tortureEngine.test.ts`, `src/game/wave24CareClarityUi.test.ts`, `src/game/wave26FinePrint.test.ts`, `src/game/wave29AsylumPreview.test.ts`, `src/game/wave34DocketLedger.test.ts`, `src/game/wave38OutcomePreview.test.ts`, `src/game/docParityRegistry.test.ts`, `src/game/arenaDocParity.test.ts` |
 
 - See also: [`docs/arena-callings.md`](arena-callings.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md), [`docs/eugenics-doctrine.md`](eugenics-doctrine.md), [`docs/family-relationships.md`](family-relationships.md), [`docs/feature-overview-good-and-evil.md`](feature-overview-good-and-evil.md), [`docs/zersetzung-and-propaganda.md`](zersetzung-and-propaganda.md), [`docs/servitude-and-the-slaver.md`](servitude-and-the-slaver.md), [`docs/artwork-gallery.md`](artwork-gallery.md)
+
+## XIX. Wave 39 — The Ward Lets Go
+
+> *Markus Vellus:* "In the thirty-ninth wave the ward grew a door. Care makes a patient whole; the seal of discharge makes them a citizen again. I read the reasons as closely as the mercy: an enslaved body stays, a half-healed mind stays, and only steady hands sign."
+
+### 1. The contract
+
+`dischargeInmate(campaign, inmateId): { state: CampaignState; ok: boolean; message: string }` lives in `src/game/benevolenceEngine.ts` and returns the campaign **unchanged by reference** for every refusal, so a caller can compare with `===`:
+
+| Check (in order) | Refusal message |
+| :--- | :--- |
+| the id exists in `campaign.asylumInmates` | `Inmate not found.` |
+| `!inmate.enslaved` | `${inmate.name} is enslaved — the ward cannot discharge a patient whose body the house owns.` |
+| `psyche >= DISCHARGE_PSYCHE_MIN` (`100`) | `${inmate.name} is not yet whole: psyche ${floor(psyche)}/100. Only a patient made whole (100) may be discharged.` |
+| `psychStateOf(inmate.psychState) === 'steady'` | `${inmate.name} is ${label.toLowerCase()}, not steady — restore their condition before discharge.` |
+
+The check reads the inmate's own `psychState` (the ward record), not the `slave_asylum_<id>` twin — an enslaved body is refused before the twin can matter. On success the row leaves `asylumInmates` and the person re-enters their origin roster:
+
+- **`originKind: 'heir'`** — an existing heir with that `originId` keeps its id and gets `psyche: 100`, `disorder: null`, `psychState: 'steady'`; when the heir no longer exists, a minimal `DynastyHeir` is rebuilt from the inmate record (generation `dynasty.generation + 1`, born last cycle, `affinity 40`, designated only when the house has no heir), and the briefing reads `… returned to your household as an heir.`
+- **`originKind: 'spouse'` with a matching `spouseAgentId`** — `spouseState.committedToAsylum` goes `false`, `spouseState.psychState` becomes `steady`, and the matching autonomous agent is steadied; the briefing reads `… returned to the household.`
+- **everyone else** (citizen, rival, citizenry, an unmatched spouse) — the autonomous agent with that `originId` is steadied, or rebuilt as a Civic agent (`Civis Atlantis (Discharged)`, `status: 'Living Civic Life'`, energy `80`, loyalty `50`) when it is gone; the briefing reads `… returned to civic life.`
+
+Every success records the `mercy` deed (`Discharged ${name} from the Insane Asylum.`) and sets `markusBriefing`. No new campaign or save field is introduced; `institutionalized` on the removed row is simply gone with it.
+
+### 2. The card and the calling
+
+`PolityView.tsx` renders one extra button inside the asylum card — after **Rehabilitate** and before **Rehabilitate by Torture** — with `data-testid="inmate-discharge-${inmate.id}"`, the label **Discharge**, and the condition `canUseOffice(campaign, 'psychiatrist') && !inmate.enslaved && psychState === 'steady' && Number(inmate.psyche) >= 100`. The row it sits in still prints the effective condition (`inmate-psych-state-<id>`), so the button, the label and the engine always agree. The Psychiatrist's Ludi Asyli spectacle subjects are derived from `asylumInmates`, so the discharged id disappears from `arena-calling-spectacle-subject-psychiatrist` in the same render; the returned heir appears in the Domus roster.
+
+### 3. Coverage
+
+- **Focused unit tests:** `src/game/asylumDischarge.test.ts` — the heir return (same id, steady/100, no leftover `originId` row, `mercy` deed, spectacle list shrinks), the three refusals with `state === campaign`, a legacy record with no `psychState` (reads steady at 100 and discharges), and the citizen/spouse return paths.
+- **Browser proof:** `tests/e2e/asylum-discharge.mjs` — seeds the three-patient ward plus the Psychiatrist chain, asserts the button appears only for `psyche 100 · Steady`, discharges, asserts the ward count drops and the spectacle list loses the id, captures the returned heir in the Domus roster (`docs/screenshots/asylum-discharge-live.png`), then saves, relaunches and reloads to prove the discharge persisted.
+- **Guides:** [`docs/family-relationships.md`](family-relationships.md) §3 (Wave 30 paragraph), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) (Wave 44 bullet).
+
+## XX. Wave 40 — Care Reaches the Twin
+
+> *Markus Vellus:* "In the fortieth wave the ward's mercy followed the body it healed. A patient sold into the chain carries one mind; the seal of care now lands on that mind, not on the empty cell it left behind."
+
+### 1. The bug and the fix
+
+Wave 19 moved an enslaved inmate's arena condition onto the **`slave_asylum_<id>`** twin and cleared the ward row to `steady`, and `stateOf` follows that twin whenever it carries a `psychState`. The asylum card, the Psychiatrist calling selector and the arena statline all read through `stateOf` — but **`rehabilitateInmate` wrote only the ward row**. The result: the card flipped its label while the arena still fielded the old condition, and the briefing (`… their arena condition returns to steady.`) was a promise the engine did not keep.
+
+The fix is one conditional write in `src/game/benevolenceEngine.ts`: when `inmate.enslaved` is true, care also maps the twin to **`{ ...twin, psychState: 'steady', lastCareCycle: campaign.cycle }`**. The new optional **`Slave.lastCareCycle?: number`** records the same care stamp the ward row carries. Everything else is unchanged: the non-enslaved write path is byte-identical, the once-per-cycle guard (`Already received care this cycle.`, campaign returned unchanged), `psyche +30`, `criminalRecord −15`, `ethicalScore +2`, the `mercy` deed and the briefing all behave exactly as in Wave 24. Legacy saves whose twin never carried a state are steadied on the next care; before that care `stateOf` still falls back to the inmate's own value, so no state is invented. The save normalizer passes slaves through its object spread, so the stamp and the steadied condition round-trip.
+
+### 2. Coverage
+
+- **Focused unit tests:** `src/game/asylumTwinCare.test.ts` — an enslaved feral inmate (created through the real `enslaveInmate`) reads `feral` before care and `steady` after; the twin is steadied and stamped, the ward row still gets `psyche +30` / `criminalRecord −15`, the once-per-cycle cap holds, the next cycle reopens care, and the stamp survives `normalizeCampaign`. A legacy twin with no carried state is steadied without inventing a state before care.
+- **Browser proof:** `tests/e2e/asylum-twin-care.mjs` — seeds an enslaved feral inmate with its twin, asserts the card reads `psyche 40 · Feral` and Rehabilitate is offered, clicks it, asserts the label becomes `psyche 70 · Steady` with `data-psych-state="steady"` and the button disables, captures `docs/screenshots/asylum-twin-care-live.png`, asserts the twin in the autosave archive is `steady` with this cycle's care stamp, then save → reload → Quick Resume keeps the steadied label.
+- **Guides:** [`docs/family-relationships.md`](family-relationships.md) §3 (Wave 31 paragraph), [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md) (Wave 45 bullet).

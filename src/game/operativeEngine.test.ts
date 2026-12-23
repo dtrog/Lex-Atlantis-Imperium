@@ -190,6 +190,26 @@ test('the interrogator operative embodies its office for gated techniques', () =
   assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
 });
 
+test('the executioner operative embodies its office for the public example (W2-DARK-02)', () => {
+  const prisoner = {
+    id: 'pr_exec',
+    name: 'Vex',
+    originNationId: 'europa',
+    originNationName: 'Europan Regulatory Directorate',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 50,
+    broken: false,
+  };
+  let state: CampaignState = { ...rich(), prisoners: [prisoner] };
+  state = spawnOperative(state, 'executioner').state;
+  const stepped = stepOperatives(state);
+  assert.equal(stepped.prisoners.length, 0, 'the autonomous executioner makes its example');
+  assert.ok(stepped.operatives[0].lastResult.includes('The Executioner makes a public example'), 'its own practice resolves');
+  assert.doesNotMatch(stepped.operatives[0].lastResult, /Only the Torturer/);
+  assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
+});
+
 test('the Zersetzer operative embodies the Custos Umbrae office', () => {
   let state = rich();
   const faction = state.rivalFactions.find((f) => !f.disenfranchised) ?? state.rivalFactions[0];

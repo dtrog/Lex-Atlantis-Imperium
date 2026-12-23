@@ -82,6 +82,7 @@ import { createInitialCivicRoleState } from './civicRoleEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { stepMadchenTraining } from './madchenEngine';
+import { recordMadchenArenaVictory } from './madchenOperations';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
@@ -3799,6 +3800,9 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
           'execution',
           `${fighter.name} took her first kill — ${victim?.name ?? 'an Unterkind'} died on the sand.`
         );
+        // The arena feeds the Mädchen ledger: first blood is set once and
+        // lifts bloodlust sharply; later victories add a smaller surge.
+        next = recordMadchenArenaVictory(next, fighter.heirId ?? fighter.id);
         return {
           ...next,
           dinarii: campaign.dinarii + outcome.dinariiEarned,

@@ -6,7 +6,13 @@ import * as THREE from 'three';
  * without touching the original GLBs. */
 export type SkeletalClipName = 'idle' | 'move' | 'attack' | 'block' | 'hit' | 'defeat';
 export type SkeletalKind = 'humanoid' | 'quadruped';
+export type SkeletalAttackVariant =
+  | 'slash' | 'thrust' | 'slam' | 'cast' | 'overhead'
+  | 'cleave' | 'claw' | 'bite' | 'combo' | 'salute';
 export const SKELETAL_CLIP_NAMES: SkeletalClipName[] = ['idle', 'move', 'attack', 'block', 'hit', 'defeat'];
+export const SKELETAL_ATTACK_VARIANTS: SkeletalAttackVariant[] = [
+  'slash', 'thrust', 'slam', 'cast', 'overhead', 'cleave', 'claw', 'bite', 'combo', 'salute',
+];
 
 export const SKELETAL_CLIP_DURATIONS: Record<SkeletalClipName, number> = {
   idle: 4.0,
@@ -17,15 +23,36 @@ export const SKELETAL_CLIP_DURATIONS: Record<SkeletalClipName, number> = {
   defeat: 1.25,
 };
 
-/** Peak-contact fraction of the procedural attack clips: used to start the
- * swing so the visible skeletal peak lands on the arena's impact beat. */
-export const SKELETAL_ATTACK_PEAK_FRACTION: Record<SkeletalKind, number> = {
-  humanoid: 0.36,
-  quadruped: 0.38,
+/** Contact fractions mirror actorAnimator's authored clips. Verdicts stretch
+ * these same poses over 1.2 seconds, so their variant must participate in the
+ * lead calculation as well as in clip selection. */
+export const SKELETAL_ATTACK_PEAK_FRACTION: Record<SkeletalKind, Record<SkeletalAttackVariant, number>> = {
+  humanoid: {
+    slash: 0.50, thrust: 0.48, slam: 0.62, cast: 0.62, overhead: 0.56,
+    cleave: 0.55, claw: 0.50, bite: 0.50, combo: 0.34, salute: 0.42,
+  },
+  quadruped: {
+    slash: 0.52, thrust: 0.52, slam: 0.52, cast: 0.52, overhead: 0.52,
+    cleave: 0.52, claw: 0.52, bite: 0.50, combo: 0.52, salute: 0.52,
+  },
 };
 
-export function skeletalAttackLeadSeconds(kind: SkeletalKind): number {
-  return SKELETAL_CLIP_DURATIONS.attack * SKELETAL_ATTACK_PEAK_FRACTION[kind];
+function isAttackVariant(value: string | undefined): value is SkeletalAttackVariant {
+  return Boolean(value && (SKELETAL_ATTACK_VARIANTS as string[]).includes(value));
+}
+
+function resolvedAttackVariant(kind: SkeletalKind, variant: string | undefined): SkeletalAttackVariant {
+  const selected = isAttackVariant(variant) ? variant : kind === 'humanoid' ? 'slash' : 'claw';
+  if (kind === 'humanoid') return selected === 'claw' || selected === 'bite' ? 'slash' : selected;
+  return selected === 'bite' ? 'bite' : 'claw';
+}
+
+export function skeletalAttackLeadSeconds(
+  kind: SkeletalKind,
+  variant: SkeletalAttackVariant = kind === 'humanoid' ? 'slash' : 'claw',
+  duration = SKELETAL_CLIP_DURATIONS.attack,
+): number {
+  return duration * SKELETAL_ATTACK_PEAK_FRACTION[kind][variant];
 }
 
 const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
@@ -39,6 +66,7 @@ const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
 
 export interface SkinnedCastClips {
   clips: Record<SkeletalClipName, THREE.AnimationClip>;
+  attackClips: Partial<Record<SkeletalAttackVariant, THREE.AnimationClip>>;
   kind: SkeletalKind;
   animatedBones: string[];
   trackCount: number;
@@ -47,6 +75,13 @@ export interface SkinnedCastClips {
 
 export interface SkeletalController {
   getState(): string;
+  getSnapshot?(): {
+    state: string;
+    attackVariant?: string;
+    stateTime: number;
+    stateDuration: number;
+    progress: number;
+  };
 }
 
 type A3 = [number, number, number];
@@ -75,7 +110,118 @@ function keyed(p: number, frames: [number, number][]): number {
   return frames[frames.length - 1][1];
 }
 
-function humanPose(clip: SkeletalClipName, p: number): Pose {
+function humanAttackPose(variant: SkeletalAttackVariant, p: number): Pose {
+  const pose: Pose = {};
+  const a = TAU * p;
+  if (variant === 'salute') {
+    const raise = keyed(p, [[0, 0], [0.22, 1], [0.74, 1], [1, 0]]);
+    add(pose, 'spine', -0.16 * raise, 0, 0);
+    add(pose, 'chest', -0.12 * raise, 0, 0);
+    add(pose, 'head', -0.22 * raise, 0, 0);
+    add(pose, 'upperArmR', -2.35 * raise, 0, -0.16 * raise);
+    add(pose, 'foreArmR', -0.28 * raise, 0, 0);
+    add(pose, 'upperArmL', -0.35 * raise, 0, 0.18 * raise);
+    add(pose, 'cape', 0.10 * raise, 0, 0);
+    return pose;
+  }
+  if (variant === 'cast') {
+    const invoke = keyed(p, [[0, 0], [0.35, 0.75], [0.62, 1], [0.85, 0.25], [1, 0]]);
+    add(pose, 'spine', -0.18 * invoke, 0, 0);
+    add(pose, 'chest', -0.14 * invoke, 0.08 * invoke, 0);
+    add(pose, 'head', -0.18 * invoke, 0, 0);
+    add(pose, 'upperArmL', -1.65 * invoke, 0, 0.72 * invoke);
+    add(pose, 'foreArmL', -0.42 * invoke, 0, 0);
+    add(pose, 'handL', -0.35 * invoke, 0, 0);
+    add(pose, 'upperArmR', -0.55 * invoke, 0, -0.28 * invoke);
+    add(pose, 'cape', 0.16 * invoke, 0, 0);
+    return pose;
+  }
+  if (variant === 'combo') {
+    const first = keyed(p, [[0, 0], [0.16, 0.65], [0.34, -1], [0.50, 0.25], [1, 0]]);
+    const second = keyed(p, [[0, 0], [0.42, 0], [0.50, 0.8], [0.68, -1], [0.86, 0], [1, 0]]);
+    add(pose, 'pelvis', 0, 0.42 * first - 0.48 * second, 0);
+    add(pose, 'spine', 0.08 * Math.abs(first + second), 0.50 * first - 0.55 * second, 0);
+    add(pose, 'chest', 0, 0.55 * first - 0.50 * second, 0.12 * second);
+    add(pose, 'upperArmR', 1.05 * first + 0.75 * second, 0, -0.55 * first + 0.45 * second);
+    add(pose, 'foreArmR', -0.55 * Math.max(first, second), 0, 0);
+    add(pose, 'upperArmL', 0.35 * first - 0.75 * second, 0, 0.30 * first);
+    add(pose, 'thighL', -0.24 * Math.abs(first), 0, 0);
+    add(pose, 'thighR', 0.26 * Math.abs(second), 0, 0);
+    add(pose, 'cape', 0.20 * Math.sin(a), 0.22 * (first - second), 0);
+    return pose;
+  }
+  if (variant === 'thrust') {
+    const drive = keyed(p, [[0, 0], [0.26, -0.45], [0.48, 1], [0.72, 0.45], [1, 0]]);
+    add(pose, 'pelvis', 0.20 * drive, -0.24 * drive, 0);
+    add(pose, 'spine', 0.18 * drive, 0.28 * drive, 0);
+    add(pose, 'chest', 0.12 * drive, 0.32 * drive, 0);
+    add(pose, 'head', 0, -0.12 * drive, 0);
+    add(pose, 'upperArmR', -1.85 * drive, 0, -0.22 * drive);
+    add(pose, 'foreArmR', -0.28 * Math.max(0, -drive), 0, 0);
+    add(pose, 'handR', -0.20 * drive, 0, 0);
+    add(pose, 'upperArmL', 0.42 * drive, 0, 0.24 * drive);
+    add(pose, 'thighL', -0.38 * Math.max(0, drive), 0, 0);
+    add(pose, 'thighR', 0.42 * Math.max(0, drive), 0, 0);
+    add(pose, 'cape', 0.22 * drive, 0.10 * drive, 0);
+    return pose;
+  }
+  if (variant === 'slam' || variant === 'overhead') {
+    const overhead = variant === 'overhead';
+    const peak = overhead ? 0.56 : 0.62;
+    const smash = keyed(p, [[0, 0], [0.30, -1], [peak, 1], [0.82, 0.35], [1, 0]]);
+    add(pose, 'pelvis', 0.10 * smash, 0, 0);
+    add(pose, 'spine', -0.42 * smash, 0, 0);
+    add(pose, 'chest', -0.30 * smash, 0, 0);
+    add(pose, 'neck', 0.22 * smash, 0, 0);
+    add(pose, 'head', 0.24 * smash, 0, 0);
+    add(pose, 'upperArmR', 1.55 * smash, 0, -0.12 * smash);
+    add(pose, 'upperArmL', (overhead ? 0.55 : 1.55) * smash, 0, 0.12 * smash);
+    add(pose, 'foreArmR', -0.35 * Math.max(0, -smash), 0, 0);
+    add(pose, 'foreArmL', -0.35 * Math.max(0, -smash), 0, 0);
+    add(pose, 'thighL', -0.22 * Math.max(0, smash), 0, 0);
+    add(pose, 'thighR', 0.26 * Math.max(0, smash), 0, 0);
+    add(pose, 'cape', -0.24 * smash, 0, 0);
+    return pose;
+  }
+  if (variant === 'cleave') {
+    const cut = keyed(p, [[0, 0], [0.30, -1], [0.55, 1], [0.78, 0.30], [1, 0]]);
+    add(pose, 'pelvis', 0.04 * cut, 0.62 * cut, 0);
+    add(pose, 'spine', 0.10 * cut, 0.72 * cut, -0.26 * cut);
+    add(pose, 'chest', 0.08 * cut, 0.76 * cut, -0.30 * cut);
+    add(pose, 'head', 0, -0.24 * cut, 0.16 * cut);
+    add(pose, 'upperArmR', 1.25 * cut, 0, 0.72 * cut);
+    add(pose, 'foreArmR', -0.40 * Math.max(0, -cut), 0, 0);
+    add(pose, 'upperArmL', -0.30 * cut, 0, -0.35 * cut);
+    add(pose, 'thighL', -0.30 * Math.max(0, cut), 0, 0);
+    add(pose, 'thighR', 0.34 * Math.max(0, cut), 0, 0);
+    add(pose, 'cape', 0.24 * cut, 0.28 * cut, 0);
+    return pose;
+  }
+  // Horizontal slash (also the humanoid fallback for claw and bite).
+  const arm = keyed(p, [[0, 0], [0.26, 0.90], [0.50, -1.20], [0.72, -0.35], [1, 0]]);
+  const fore = keyed(p, [[0, 0], [0.26, -1.05], [0.50, -0.25], [0.72, -0.50], [1, 0]]);
+  const twist = keyed(p, [[0, 0], [0.26, 0.48], [0.50, -0.62], [0.72, -0.16], [1, 0]]);
+  const lean = keyed(p, [[0, 0], [0.26, -0.08], [0.50, 0.24], [0.72, 0.10], [1, 0]]);
+  add(pose, 'pelvis', 0.03 * Math.sin(Math.PI * p), twist * 0.65, 0);
+  add(pose, 'spine', lean, twist, 0);
+  add(pose, 'chest', lean * 0.55, twist * 0.8, 0.03 * Math.sin(Math.PI * p));
+  add(pose, 'neck', -0.03 * Math.sin(Math.PI * p), -twist * 0.35, 0);
+  add(pose, 'head', 0.02 * Math.sin(Math.PI * p), -twist * 0.25, 0);
+  add(pose, 'upperArmL', arm * 0.35, 0, 0.12);
+  add(pose, 'upperArmR', arm, 0, -0.35 * arm);
+  add(pose, 'foreArmL', fore * 0.35, 0, 0);
+  add(pose, 'foreArmR', fore - 0.06, 0, 0);
+  add(pose, 'handL', 0.12 * Math.sin(Math.PI * p), 0, 0);
+  add(pose, 'handR', 0.22 * Math.sin(Math.PI * p), 0, 0);
+  add(pose, 'thighL', -0.24 * Math.sin(Math.PI * p), 0, 0.025);
+  add(pose, 'thighR', 0.20 * Math.sin(Math.PI * p), 0, -0.025);
+  add(pose, 'shinL', 0.27 * Math.sin(Math.PI * p), 0, 0);
+  add(pose, 'shinR', 0.10 * Math.sin(Math.PI * p), 0, 0);
+  add(pose, 'cape', 0.14 * Math.sin(a), twist * 0.45, 0.035 * Math.sin(a));
+  return pose;
+}
+
+function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'slash'): Pose {
   const pose: Pose = {};
   const a = TAU * p;
   if (clip === 'idle') {
@@ -120,29 +266,7 @@ function humanPose(clip: SkeletalClipName, p: number): Pose {
     add(pose, 'cape', 0.12 + 0.12 * Math.sin(2 * a + 0.5), 0.055 * s, 0.045 * Math.cos(a));
     return pose;
   }
-  if (clip === 'attack') {
-    const arm = keyed(p, [[0, 0], [0.18, 0.65], [0.36, -1.20], [0.52, -0.65], [1, 0]]);
-    const fore = keyed(p, [[0, 0], [0.18, -1.05], [0.36, -0.25], [0.52, -0.50], [1, 0]]);
-    const twist = keyed(p, [[0, 0], [0.18, 0.26], [0.36, -0.32], [0.55, -0.10], [1, 0]]);
-    const lean = keyed(p, [[0, 0], [0.18, -0.06], [0.36, 0.22], [0.55, 0.10], [1, 0]]);
-    add(pose, 'pelvis', 0.03 * Math.sin(Math.PI * p), twist * 0.65, 0);
-    add(pose, 'spine', lean, twist, 0);
-    add(pose, 'chest', lean * 0.55, twist * 0.8, 0.03 * Math.sin(Math.PI * p));
-    add(pose, 'neck', -0.03 * Math.sin(Math.PI * p), -twist * 0.35, 0);
-    add(pose, 'head', 0.02 * Math.sin(Math.PI * p), -twist * 0.25, 0);
-    add(pose, 'upperArmL', arm, 0, 0.025);
-    add(pose, 'upperArmR', arm, 0, -0.025);
-    add(pose, 'foreArmL', fore, 0, 0);
-    add(pose, 'foreArmR', fore - 0.06, 0, 0);
-    add(pose, 'handL', 0.22 * Math.sin(Math.PI * p), 0, 0);
-    add(pose, 'handR', 0.22 * Math.sin(Math.PI * p), 0, 0);
-    add(pose, 'thighL', -0.24 * Math.sin(Math.PI * p), 0, 0.025);
-    add(pose, 'thighR', 0.20 * Math.sin(Math.PI * p), 0, -0.025);
-    add(pose, 'shinL', 0.27 * Math.sin(Math.PI * p), 0, 0);
-    add(pose, 'shinR', 0.10 * Math.sin(Math.PI * p), 0, 0);
-    add(pose, 'cape', 0.14 * Math.sin(a), twist * 0.45, 0.035 * Math.sin(a));
-    return pose;
-  }
+  if (clip === 'attack') return humanAttackPose(attackVariant, p);
   if (clip === 'block') {
     const breath = Math.sin(a);
     add(pose, 'pelvis', 0.05, 0, 0);
@@ -201,7 +325,45 @@ function humanPose(clip: SkeletalClipName, p: number): Pose {
   return pose;
 }
 
-function quadrupedPose(clip: SkeletalClipName, p: number): Pose {
+function quadrupedAttackPose(variant: SkeletalAttackVariant, p: number): Pose {
+  const pose: Pose = {};
+  if (variant === 'bite') {
+    const lunge = keyed(p, [[0, 0], [0.30, -0.22], [0.50, 1], [0.72, 0.35], [1, 0]]);
+    const jaw = keyed(p, [[0, 0], [0.30, 0.65], [0.50, -0.25], [0.72, 0], [1, 0]]);
+    add(pose, 'root', -0.28 * lunge, 0.08 * lunge, 0);
+    add(pose, 'spine', -0.18 * lunge, 0.04 * lunge, 0);
+    add(pose, 'neck', -0.48 * lunge, 0, 0);
+    add(pose, 'head', -0.42 * lunge, 0, -0.08 * lunge);
+    add(pose, 'jaw', 0.62 * jaw, 0, 0);
+    add(pose, 'foreUpperL', -0.20 * lunge, 0, 0.04);
+    add(pose, 'foreUpperR', -0.20 * lunge, 0, -0.04);
+    add(pose, 'hindUpperL', 0.28 * lunge, 0, 0);
+    add(pose, 'hindUpperR', 0.28 * lunge, 0, 0);
+    add(pose, 'tail1', -0.16 * lunge, 0.16 * lunge, 0);
+    add(pose, 'tail2', 0, 0.16 * lunge, 0);
+    return pose;
+  }
+  // Raking claw (also the quadruped fallback for humanoid-only variants).
+  const rake = keyed(p, [[0, 0], [0.28, -0.45], [0.52, 1], [0.72, 0.25], [1, 0]]);
+  add(pose, 'root', -0.10 * rake, 0.12 * rake, 0);
+  add(pose, 'spine', 0.16 * rake, -0.08 * rake, 0);
+  add(pose, 'neck', -0.20 * rake, 0.08 * rake, 0);
+  add(pose, 'head', -0.18 * rake, 0.06 * rake, 0.10 * rake);
+  add(pose, 'jaw', 0.12 * Math.max(0, rake), 0, 0);
+  add(pose, 'foreUpperL', -1.05 * rake, 0, 0.28 * rake);
+  add(pose, 'foreUpperR', -0.82 * rake, 0, -0.24 * rake);
+  add(pose, 'foreLowerL', -0.42 * Math.max(0, rake), 0, 0);
+  add(pose, 'foreLowerR', -0.32 * Math.max(0, rake), 0, 0);
+  add(pose, 'forePawL', 0.30 * rake, 0, 0);
+  add(pose, 'forePawR', 0.24 * rake, 0, 0);
+  add(pose, 'hindUpperL', 0.30 * rake, 0, 0);
+  add(pose, 'hindUpperR', 0.26 * rake, 0, 0);
+  add(pose, 'tail1', -0.12 * rake, -0.20 * rake, 0.08 * rake);
+  add(pose, 'tail2', 0, -0.20 * rake, 0);
+  return pose;
+}
+
+function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'claw'): Pose {
   const pose: Pose = {};
   const a = TAU * p;
   if (clip === 'idle') {
@@ -242,23 +404,7 @@ function quadrupedPose(clip: SkeletalClipName, p: number): Pose {
     add(pose, 'tail3', 0, 0.32 * Math.sin(a + 1.2), 0.04 * s);
     return pose;
   }
-  if (clip === 'attack') {
-    const lunge = keyed(p, [[0, 0], [0.2, -0.08], [0.38, 1], [0.58, 0.55], [1, 0]]);
-    add(pose, 'root', -0.18 * lunge, 0.05 * lunge, 0);
-    add(pose, 'spine', -0.10 * lunge, 0.05 * lunge, 0);
-    add(pose, 'neck', -0.22 * lunge, -0.05 * lunge, 0);
-    add(pose, 'head', -0.12 * lunge, -0.04 * lunge, 0.03 * lunge);
-    add(pose, 'jaw', 0.42 * lunge, 0, 0);
-    add(pose, 'foreUpperL', -0.40 * lunge, 0, 0.05);
-    add(pose, 'foreUpperR', -0.24 * lunge, 0, -0.05);
-    add(pose, 'foreLowerL', -0.20 * lunge, 0, 0);
-    add(pose, 'forePawL', -0.10 * lunge, 0, 0);
-    add(pose, 'hindUpperL', 0.14 * lunge, 0, 0);
-    add(pose, 'hindUpperR', 0.12 * lunge, 0, 0);
-    add(pose, 'tail1', -0.10 * lunge, 0.10 * lunge, 0.04 * lunge);
-    add(pose, 'tail2', 0, 0.10 * lunge, 0);
-    return pose;
-  }
+  if (clip === 'attack') return quadrupedAttackPose(attackVariant, p);
   if (clip === 'block') {
     const breath = Math.sin(a);
     add(pose, 'spine', -0.05, 0, 0.02 * breath);
@@ -318,8 +464,8 @@ function makeQuaternion(rest: BoneRest, angles: A3): THREE.Quaternion {
   return qx.multiply(qy).multiply(qz).multiply(rest.restLocal);
 }
 
-/** Build six clips directly in bone-local quaternion space. The arithmetic
- * uses the rest pose's world frame so X/Y/Z always mean pitch/twist/roll. */
+/** Build the six public states plus internal attack variants directly in
+ * bone-local quaternion space. Rest-world X/Y/Z mean pitch/twist/roll. */
 export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind): SkinnedCastClips | null {
   root.updateMatrixWorld(true);
   const bones = new Map<string, THREE.Bone>();
@@ -336,9 +482,12 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
   }
   const poseFn = kind === 'humanoid' ? humanPose : quadrupedPose;
   const clips = {} as Record<SkeletalClipName, THREE.AnimationClip>;
+  const attackClips: Partial<Record<SkeletalAttackVariant, THREE.AnimationClip>> = {};
   const animatedBones = new Set<string>();
   let trackCount = 0;
   for (const name of SKELETAL_CLIP_NAMES) {
+    const variants: (SkeletalAttackVariant | undefined)[] = name === 'attack' ? SKELETAL_ATTACK_VARIANTS : [undefined];
+    for (const variant of variants) {
     const frames = CLIP_SAMPLES[name];
     const times: number[] = [];
     const values: number[][] = [];
@@ -347,7 +496,7 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
     for (let i = 0; i < frames; i += 1) {
       const p = i / (frames - 1);
       times.push(p * SKELETAL_CLIP_DURATIONS[name]);
-      const pose = poseFn(name, p);
+      const pose = poseFn(name, p, variant);
       for (const [boneName, angles] of Object.entries(pose)) {
         const r = rest.get(boneName);
         if (!r) continue;
@@ -366,20 +515,32 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
       tracks.push(new THREE.QuaternionKeyframeTrack(boneName + '.quaternion', times, arr));
       trackCount += 1;
     }
-    clips[name] = new THREE.AnimationClip('skinned_cast_' + kind + '_' + name, SKELETAL_CLIP_DURATIONS[name], tracks);
+    const clip = new THREE.AnimationClip(
+      'skinned_cast_' + kind + '_' + name + (variant ? '_' + variant : ''),
+      SKELETAL_CLIP_DURATIONS[name],
+      tracks,
+    );
+    if (variant) {
+      attackClips[variant] = clip;
+      if (variant === resolvedAttackVariant(kind, undefined)) clips[name] = clip;
+    } else {
+      clips[name] = clip;
+    }
+    }
   }
   const sampleBone = kind === 'humanoid' ? 'head' : 'tail1';
-  return { clips, kind, animatedBones: [...animatedBones], trackCount, sampleBone };
+  return { clips, attackClips, kind, animatedBones: [...animatedBones], trackCount, sampleBone };
 }
 
 /** Owns one AnimationMixer for one skinned clone and maps the existing
- * ActorAnimController state onto the six procedural clips. */
+ * ActorAnimController state and attack snapshot onto procedural clips. */
 export class SkinnedCastAnimator {
   private readonly mixer: THREE.AnimationMixer;
-  private readonly actions: Record<SkeletalClipName, THREE.AnimationAction>;
+  private readonly actions: Record<string, THREE.AnimationAction>;
   private readonly sampleBone: THREE.Bone | null;
   private readonly lastSample = new THREE.Quaternion();
   private current: SkeletalClipName = 'idle';
+  private currentAction = 'idle';
   private disposed = false;
 
   constructor(
@@ -389,12 +550,20 @@ export class SkinnedCastAnimator {
     phaseSeed = 0,
   ) {
     this.mixer = new THREE.AnimationMixer(cloneRoot);
-    this.actions = {} as Record<SkeletalClipName, THREE.AnimationAction>;
+    this.actions = {} as Record<string, THREE.AnimationAction>;
     for (const name of SKELETAL_CLIP_NAMES) {
+      if (name === 'attack') continue;
       const action = this.mixer.clipAction(clipSet.clips[name]);
-      action.clampWhenFinished = name === 'attack' || name === 'hit' || name === 'defeat';
+      action.clampWhenFinished = name === 'hit' || name === 'defeat';
       action.loop = action.clampWhenFinished ? THREE.LoopOnce : THREE.LoopRepeat;
       this.actions[name] = action;
+    }
+    for (const [variant, clip] of Object.entries(clipSet.attackClips)) {
+      if (!clip) continue;
+      const action = this.mixer.clipAction(clip);
+      action.clampWhenFinished = true;
+      action.loop = THREE.LoopOnce;
+      this.actions['attack_' + variant] = action;
     }
     const idle = this.actions.idle;
     idle.reset().play();
@@ -408,9 +577,9 @@ export class SkinnedCastAnimator {
   get animatedBoneCount(): number { return this.clipSet.animatedBones.length; }
   get trackCount(): number { return this.clipSet.trackCount; }
 
-  private transition(next: SkeletalClipName): void {
-    const previous = this.actions[this.current];
-    const action = this.actions[next];
+  private transition(next: SkeletalClipName, actionName: string = next): void {
+    const previous = this.actions[this.currentAction];
+    const action = this.actions[actionName];
     if (!action) return;
     action.stopFading();
     action.reset();
@@ -423,14 +592,25 @@ export class SkinnedCastAnimator {
       previous.fadeOut(0.16);
     }
     this.current = next;
+    this.currentAction = actionName;
   }
 
   /** Advance mixer and return how far the sampled joint rotated this frame. */
   update(dt: number, reducedMotion: boolean): number {
     if (this.disposed) return 0;
-    const raw = this.controller ? this.controller.getState() : 'idle';
+    const snapshot = this.controller?.getSnapshot?.();
+    const raw = snapshot?.state ?? (this.controller ? this.controller.getState() : 'idle');
     const next = (SKELETAL_CLIP_NAMES as string[]).includes(raw) ? (raw as SkeletalClipName) : 'idle';
-    if (next !== this.current) this.transition(next);
+    const variant = next === 'attack' ? resolvedAttackVariant(this.clipSet.kind, snapshot?.attackVariant) : undefined;
+    const actionName = variant ? 'attack_' + variant : next;
+    if (next !== this.current || actionName !== this.currentAction) this.transition(next, actionName);
+    if (variant && snapshot) {
+      const action = this.actions[actionName];
+      const duration = Number.isFinite(snapshot.stateDuration) ? Math.max(0.05, snapshot.stateDuration) : SKELETAL_CLIP_DURATIONS.attack;
+      const progress = Number.isFinite(snapshot.progress) ? THREE.MathUtils.clamp(snapshot.progress, 0, 1) : 0;
+      action.setEffectiveTimeScale(SKELETAL_CLIP_DURATIONS.attack / duration);
+      action.time = progress * SKELETAL_CLIP_DURATIONS.attack;
+    }
     this.mixer.timeScale = reducedMotion ? 0.24 : 1;
     this.mixer.update(dt);
     if (!this.sampleBone) return 0;
@@ -442,7 +622,7 @@ export class SkinnedCastAnimator {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const name of SKELETAL_CLIP_NAMES) this.actions[name].stop();
+    for (const action of Object.values(this.actions)) action.stop();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.cloneRoot);
   }

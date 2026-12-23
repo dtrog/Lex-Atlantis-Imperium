@@ -108,7 +108,7 @@ test('an execution leaves remains for the Undertaker', () => {
     infoValue: 40,
     broken: false,
   };
-  const res = makeExample({ ...base(), prisoners: [prisoner] }, 'pr_ut');
+  const res = makeExample({ ...base(), currentOfficeId: 'executioner', prisoners: [prisoner] }, 'pr_ut');
   assert.equal(res.ok, true);
   assert.ok(pendingRemains(res.state).some((r) => r.name === 'Vex'), 'the executed leave a body');
 });

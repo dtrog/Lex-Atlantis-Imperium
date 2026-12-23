@@ -27,6 +27,13 @@ const EXPANDED_SEATS = [
   '15-propagandist.md',
   '16-economist.md',
 ];
+// Wave 74 (user direction 2026-12-23) adds the dark-gamers seat and the
+// dedicated Psychiatrist; expanded review waves from 74 require all eighteen.
+const EXPANDED_74_SEATS = [
+  ...EXPANDED_SEATS,
+  '17-wicked-sadistic-machiavellian-gamers.md',
+  '18-psychiatrist.md',
+];
 
 const report = (title = 'W2-FIXTURE-01 — A fixture task') => `# Wave 99 — Fixture Review
 
@@ -73,8 +80,8 @@ function runGate(root: string, wave: number, ...extra: string[]) {
 }
 
 test('expanded review wave fails closed when seats are missing', () => {
-  withRoot({ [EXPANDED_SEATS[0]]: report() }, 99, (root) => {
-    const { status, parsed } = runGate(root, 99);
+  withRoot({ [EXPANDED_SEATS[0]]: report() }, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
     assert.equal(status, 1);
     assert.equal(parsed.reports.length, 1);
     assert.equal(parsed.missing.length, 15);
@@ -83,10 +90,29 @@ test('expanded review wave fails closed when seats are missing', () => {
   });
 });
 
+test('wave 74 review waves require all eighteen seats and fail closed', () => {
+  const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
+  withRoot(files, 74, (root) => {
+    const { status, parsed } = runGate(root, 74);
+    assert.equal(status, 1);
+    assert.equal(parsed.missing.length, 2);
+    assert.ok(parsed.missing.includes('17-wicked-sadistic-machiavellian-gamers.md'));
+    assert.ok(parsed.missing.includes('18-psychiatrist.md'));
+  });
+  const full = Object.fromEntries(EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
+  withRoot(full, 74, (root) => {
+    const { status, parsed } = runGate(root, 74);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 18);
+    assert.deepEqual(parsed.missing, []);
+  });
+});
+
 test('a complete sixteen-seat expanded wave passes', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
-  withRoot(files, 99, (root) => {
-    const { status, parsed } = runGate(root, 99);
+  withRoot(files, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
     assert.equal(status, 0);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.reports.length, 16);
@@ -97,16 +123,16 @@ test('a complete sixteen-seat expanded wave passes', () => {
 test('an expanded report without a Findings section fails', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   files[EXPANDED_SEATS[0]] = files[EXPANDED_SEATS[0]].replace(/## Findings[\s\S]*?(?=## Wave-2 task)/, '');
-  withRoot(files, 99, (root) => {
-    const { status, parsed } = runGate(root, 99);
+  withRoot(files, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
     assert.equal(status, 1);
     assert.ok(parsed.issues.some((issue: string) => issue.includes('Findings')));
   });
 });
 
 test('a synthesis alone cannot satisfy an expanded wave', () => {
-  withRoot({ '00-synthesis.md': '# Wave 99 synthesis\n\n' + 'Content. '.repeat(40) }, 99, (root) => {
-    const { status, parsed } = runGate(root, 99, '--require-synthesis');
+  withRoot({ '00-synthesis.md': '# Wave 73 synthesis\n\n' + 'Content. '.repeat(40) }, 73, (root) => {
+    const { status, parsed } = runGate(root, 73, '--require-synthesis');
     assert.equal(status, 1);
     assert.equal(parsed.reports.length, 0);
     assert.equal(parsed.missing.length, 16);
@@ -145,8 +171,8 @@ test('an implementation wave declares itself and validates its present reports',
 test('duplicate Wave-2 task titles fail in an expanded wave', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   files[EXPANDED_SEATS[1]] = report('W2-FIXTURE-1 — Seat 1');
-  withRoot(files, 99, (root) => {
-    const { status, parsed } = runGate(root, 99);
+  withRoot(files, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
     assert.equal(status, 1);
     assert.ok(parsed.issues.some((issue: string) => issue.includes('duplicate Wave-2 task title')));
   });

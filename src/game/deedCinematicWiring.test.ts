@@ -66,7 +66,8 @@ test('the branding chamber has its sound spine and lifts the duck only on a deli
     'Close lifts the score duck before leaving the chamber',
   );
   assert.match(chamber, /onClick=\{closeLedger\}/);
-  assert.match(chamber, /if \(event\.key === 'Escape' && done\) closeLedger\(\);/);
+  // W2-PSY-01: after the first beat the brand can be skipped with Escape too.
+  assert.match(chamber, /if \(event\.key === 'Escape' && \(done \|\| skippable\)\) closeLedger\(\);/);
   assert.equal(
     (chamber.match(/releaseDuck\(\)/g) ?? []).length,
     1,

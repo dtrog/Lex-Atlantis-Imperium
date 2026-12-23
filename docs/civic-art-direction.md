@@ -105,6 +105,8 @@ The first topic-level district built on the new east bridge (`SOVEREIGN_BOUNDS.m
 
 *Live capture (`docs/screenshots/asylum-isle-live.png`, from `tests/e2e/civic-role-open-world.mjs`): the Asylum Isle landmark jump, dossier and canvas are asserted by the E2E.*
 
+**Wave 82 — the isle is a ward, not a doorway (`W2-PSYCH-06`).** Both Asylum Isle dossiers (`entity_asylum`, `entity_medicus_animi`) now carry the **Ward roll** (`data-testid="asylum-ward-board"`, `src/game/asylumWard.ts`): every inmate by name with the Polity card's own wording — `psyche N · <condition>`, twin-aware through `stateOf`, enslaved inmates marked — plus the disorder line. An empty ward reads *"The ward is empty. No minds await the Medicus."* (`asylum-ward-empty`). The roll writes nothing; catharsis, aversion, conditioning, discharge and experiment still happen in the Polity ward. Proof: `src/game/asylumWard.test.ts` (empty roll, Polity-wording mirror, enslaved-twin condition, dossier wiring) and the same E2E now asserts the roll on both entities.
+
 ### The Marble — Domus Libitinae (W2-F)
 
 The first district built after the W2-C repair pass is **The Marble**, the Libitinarius's mortuary on the south lane at `(4.0, 11.8)`, from the Storyteller's P0 and the art director's *Domus Libitinae* concept. It is a self-contained, open-vaulted columbarium court (`5.2 × 3.4 m`, inside the walkable main island, clear of the arena ring):
@@ -458,6 +460,32 @@ The Domus stage now has a door with a price on it. `PolityView` opens the shared
 *Live capture (`docs/screenshots/domus-wager-live.png`, 1440×900): the stakes prompt before `Adultery`; the gold seal is one `Risk the bed` press away.*
 
 **Evidence.** `spouseDynamics.test.ts`, `domusCeremony.test.ts`, `domusCeremonyWiring.test.ts`, `deedCinematic.test.ts` (60 focused tests); full `npm test` **2,266 pass / 0 fail**; lint + build clean; docs + parity + artwork **184 pass**; `domus-ceremonies.mjs` re-run with the prompt assertions and `domus-wager-live.png`.
+
+### Wave 26 — the chamber names the poison
+
+The rite theatre no longer flattens every bad night into a discovery. `attemptAdultery` can return `outcome: 'poisoned'` (spouse agent `ethicalScore < −20`, 35% exposure → `murderedBySpouse: true`); `ceremonyForAdultery` now carries that structured outcome through `App.tsx` (never `poisoned → caught`), and `domusCeremonyCopy` stages the fatal branch: heading `THE UNLAWFUL BED`, title **`The Poisoned Bed`**, subtitle `Valerius Corvus and Aelia the Bound`, secondary `The spouse knows — and has already acted`, beat III `III · THE POISON` ("the wine was already bitter. Valerius Corvus does not rise from the bed."), and a `THE HOUSE: POISONED` ledger row beside `LUCK CHECK 42 / 100 · 50 TO CATCH · POISONED`. The authored `copy.title` was not rendered before — the chamber now shows it under the heading (`data-testid="domus-ceremony-title"`), and the ledger labels carry `data-testid="domus-ledger-label"` so the row reads as a pair. On stage, a small side table with a brass goblet of green poison (`0x86e09a`, one unshadowed `PointLight` `0x7fd18a` on the hardware path only) joins the bed, the door and the spouse. Both the chamber and the Deed Cinema can be skipped after their **first one-second beat** (`Skip the rite ›`, `Skip the brand ›`; `Escape` likewise) — `data-domus-skip` / `data-deed-skip` turn `true` at 1 s, the close button stays locked until the end; while either theatre is open the global `Escape` no longer pauses the campaign behind it.
+
+![The poisoned bed, beat III](screenshots/domus-rite-poisoned-live.png)
+
+*Live capture (`docs/screenshots/domus-rite-poisoned-live.png`, 1440×900): `III · THE POISON` in the chamber — `The Poisoned Bed`, `THE HOUSE: POISONED`, the goblet on the side table, and the `Skip the rite ›` control already offered.*
+
+**Evidence.** `src/game/domusCeremony.test.ts` (17 tests, incl. the new poisoned-branch test), `domusCeremonyWiring.test.ts`, `deedCinematicWiring.test.ts`, full `npm test` **2,337 pass / 0 fail**; lint + build clean; docs + parity + artwork **184 pass**; **28 focused E2Es**, including the new `domus-rite-poisoned.mjs` (seeds an evil spouse at cycle 2; asserts the fatal title/beat/`POISONED` row, `data-domus-skip` at 1 s, `Escape` closes the chamber and the brand while their close buttons are still locked, and the adultery deed persists) and a re-run `domus-ceremonies.mjs`.
+
+### Wave 27 — the guide names the dark path (W2-KINDS-02)
+
+Seat 11's finding was a signpost, not a new system: at Stage 4 the guidance pointed only at the Domus Hub, never at the player's own habit, and the Field Manual never sent anyone to the one place where a citizen could pay themselves first. `getGuidedNextStep` now appends to the Stage-4 sentence: "The Vice & Labs tab in the same hub owns your own habit: Take Soma, watch Your habit climb, and Treat Your Own Addiction before withdrawal takes the Aether grid." At Hegemon the guide names the instruments of the shadow state — "The Operative Cadre and its theatre of interrogation answer to High Power; the Vice & Labs tab names your own habit." `getCampaignObjectives` gains **"Weigh The Gutter's Cut at The Broker's Scale"** (`theater: 'world3d'`, `cta: "Walk to The Broker's Scale"`, detail: "The Broker's Scale stands at the corner of the Civic Quarter. Its Gutter's Cut is your role's first predatory choice — a quiet payment now, someone else's burden later. Take the cut or leave the scale clean."). It is done by `tookGutterCut(campaign)` — the campaign's own `civicRole.lastResult` names a choice whose `effects.dinarii > 0` — so **zero new save fields**: take the cut and the objective is gone. Both new guide sentences are read from state the guide already derives from, so they hold for old saves too.
+
+![The Field Manual names The Broker's Scale](screenshots/guide-dark-signpost-live.png)
+
+*Live capture (`docs/screenshots/guide-dark-signpost-live.png`, 1440×900): the Stage-4 Field Manual over the campaign panel — The Broker's Scale / Gutter's Cut is listed with its "Civic Quarter" placement, while the Stage-4 guide behind it carries the Vice & Labs sentence.*
+
+**Evidence.** `src/game/progressionGuide.test.ts` (2 new W2-KINDS-02 tests: the Stage-4 guide names Vice & Labs + your own habit and the Broker's Scale objective completes only on a paying `lastResult`; the Hegemon guide names the Operative Cadre / theatre of interrogation); `tests/e2e/guide-dark-signpost.mjs` (seeds an incomplete household → Stage-4 guide + Field Manual listing the Scale; seeds a paid `lastResult` → the Scale objective is gone; dominance 45 → Hegemon guide); full `npm test` **2,339 pass / 0 fail**; lint + build clean; docs + parity + artwork **184 pass**; **29 focused E2Es**.
+
+### Wave 28 — a household status is not a deed (W2-PSY-16)
+
+The Censor's Ledger had one last invented number. `statusCinematicScene` mints the **Alcoholic** epithet when the household gains an alcohol-dependent soul, but `deedsEngine` has no `alcoholic` deed kind — nothing ever records a weight or a notoriety gain for it. Yet `deedCinematicCopy` printed `DEED WEIGHT 8` and `NOTORIETY +4` on that status film, so the chamber claimed a brand arithmetic no ledger held. Now a **`kind === 'status'`** scene prints only its **`CYCLE`** row (the household ledger's own stamp); a real deed keeps `DEED WEIGHT` + `NOTORIETY` exactly as before. The brand card (`Alcoholic`), the three beats and the one-second skip are unchanged.
+
+**Evidence.** `src/game/deedCinematic.test.ts` (the status scene prints only `CYCLE`; a real deed keeps its weight/notoriety rows), `tests/e2e/deed-status-ledger.mjs` (a seeded alcoholic spouse opens the film, the ledger reads only the cycle, the film skips after its first beat and announces once; capture `docs/screenshots/deed-status-ledger-live.png`).
 
 ### W2-C — the repair pass (basilica, framing, nameplates, value)
 

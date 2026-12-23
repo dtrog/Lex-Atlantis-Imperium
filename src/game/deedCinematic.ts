@@ -99,11 +99,18 @@ export function deedCinematicCopy(scene: DeedCinematicScene): DeedCinematicCopy 
       ? Math.abs(DEED_DEFINITIONS[scene.deedKind].ethical)
       : Math.abs(scene.ethical);
   const notorietyGain = Math.round(Math.max(0, -scene.ethical) / 2);
-  const ledger: DeedCinematicLedgerRow[] = [
-    { label: 'DEED WEIGHT', value: `${weight}` },
-    { label: 'NOTORIETY', value: `+${notorietyGain} · ${Math.max(0, Math.round(scene.notoriety))} / 100` },
-    { label: 'CYCLE', value: `${scene.cycle}` },
-  ];
+  // W2-PSY-16 — a household status is not a deed. `statusCinematicScene` mints
+  // the Alcoholic epithet without any `deedsEngine` record, so a status scene
+  // must not print a deed weight or a notoriety gain nothing recorded. The
+  // ledger keeps only the cycle (the household ledger's own stamp).
+  const ledger: DeedCinematicLedgerRow[] =
+    scene.kind === 'status'
+      ? [{ label: 'CYCLE', value: `${scene.cycle}` }]
+      : [
+          { label: 'DEED WEIGHT', value: `${weight}` },
+          { label: 'NOTORIETY', value: `+${notorietyGain} · ${Math.max(0, Math.round(scene.notoriety))} / 100` },
+          { label: 'CYCLE', value: `${scene.cycle}` },
+        ];
 
   const eyebrow =
     scene.kind === 'status'

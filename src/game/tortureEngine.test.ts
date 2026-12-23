@@ -109,7 +109,7 @@ test('Aether Coil yields 40/200 DA at intel 20/100 — double Truth Serum — wh
 });
 
 test('making an example deters enemies and brands the player an Executioner', () => {
-  const base: CampaignState = createInitialCampaign(PROFILE);
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   let state = capturePrisoner(base, nation.id, 'siege');
   const prisoner = state.prisoners[0];
@@ -125,7 +125,7 @@ test('making an example deters enemies and brands the player an Executioner', ()
 });
 
 test('makeExample picks the maximum-deterrence technique', () => {
-  const base: CampaignState = createInitialCampaign(PROFILE);
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const state = capturePrisoner(base, nation.id, 'siege');
   const prisoner = state.prisoners[0];
@@ -139,6 +139,61 @@ test('makeExample picks the maximum-deterrence technique', () => {
     res.message.includes(`deterrence ${maxDeterrence}`),
     `makeExample reports the max deterrence (${maxDeterrence}), not the last technique's (${lastTechniqueDeterrence})`
   );
+});
+
+test('makeExample requires the Torturer, Executioner or Imperator office (W2-DARK-02)', () => {
+  const base: CampaignState = createInitialCampaign(PROFILE);
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const state = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = state.prisoners[0];
+
+  const res = makeExample(state, prisoner.id);
+  assert.equal(res.ok, false, 'no office, no example');
+  assert.equal(res.message, 'Only the Torturer, Executioner or Imperator may make a public example.');
+  assert.equal(res.state, state, 'a refused example changes nothing');
+  assert.equal(res.state.prisoners.length, 1);
+});
+
+test('the Executioner uses public_example, never the graded Torturer technique (W2-DARK-02)', () => {
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'executioner' };
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const state = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = state.prisoners[0];
+  const maxDeterrence = Math.max(...TORTURE_TECHNIQUES.map((t) => t.deterrence));
+
+  const domBefore = state.dominance;
+  const oppBefore = state.oppositionPower;
+  const suspicionBefore = state.imperialSuspicion;
+  const tyrannyBefore = state.alignment.tyranny;
+  const stabilityBefore = state.nations.find((n) => n.id === prisoner.originNationId)!.stability;
+
+  const res = makeExample(state, prisoner.id);
+  assert.equal(res.ok, true);
+  assert.ok(res.message.includes('The Executioner makes a public example'), 'the Executioner practice resolves');
+  assert.ok(!res.message.includes(`deterrence ${maxDeterrence}`), 'the graded technique never fires');
+  assert.equal(res.state.prisoners.length, 0, 'the prisoner is gone');
+  assert.equal(res.state.dominance, Math.min(100, domBefore + 4), 'dominance +4');
+  assert.equal(res.state.oppositionPower, oppBefore, 'opposition untouched');
+  assert.equal(res.state.imperialSuspicion, Math.max(0, suspicionBefore - 3), 'imperial suspicion −3');
+  assert.equal(res.state.alignment.tyranny, tyrannyBefore + 2, 'tyranny +2');
+  assert.equal(
+    res.state.nations.find((n) => n.id === prisoner.originNationId)!.stability,
+    Math.max(0, stabilityBefore - 2),
+    'origin stability −2'
+  );
+  assert.ok(computeBrands(res.state).includes('Executioner'), 'branded an Executioner');
+  assert.ok((res.state.remains ?? []).some((r) => r.name === prisoner.name), 'a body for the marble remains');
+});
+
+test('the Torturer still fires the maximum-deterrence technique (W2-DARK-02)', () => {
+  const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
+  const nation = base.nations.find((n) => n.stance === 'hostile')!;
+  const state = capturePrisoner(base, nation.id, 'siege');
+  const prisoner = state.prisoners[0];
+  const maxDeterrence = Math.max(...TORTURE_TECHNIQUES.map((t) => t.deterrence));
+  const res = makeExample(state, prisoner.id);
+  assert.equal(res.ok, true);
+  assert.ok(res.message.includes(`deterrence ${maxDeterrence}`));
 });
 
 test('a coercive interrogation deposits an atrocity debt and yields reduced, unreliable intel', () => {

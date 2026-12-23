@@ -212,8 +212,8 @@ From Wave 15 the player chooses **which eligible subject** stages a calling's sp
 
 - **Eligibility:** a **non-enslaved asylum inmate** (`!enslaved`).
 - **Selection:** the inmate with the **lowest `psyche`**; ties break by ascending `id`. This is the **default**; from Wave 14 any non-enslaved inmate may be chosen via the subject selector (§II.1), the option detail reading `psyche N`, and the chosen patient is the one healed.
-- **Payout:** base **`25 + floor(max(0, psyche) / 4)`** (`ARENA_CALLING_PSYCH_BASE = 25`), then the standing formula of §II. The payout is computed from the patient's psyche **before** the treatment's healing.
-- **Effect:** the patient is **not removed** — the consultation **heals `+12` psyche** (`ARENA_CALLING_PSYCH_HEAL = 12`), clamped to **`0–100`**; the coin is added; `+8` standing; the trade locks for the cycle. The healed inmate's higher psyche also raises the fee base if they are treated again later (the lowest-psyche rule moves on to the next most distressed eligible inmate first). The detail reads `Treat <name>: psyche +12, consulting fee paid by the asylum.`
+- **Payout:** base **`25`** (`ARENA_CALLING_PSYCH_BASE = 25`), then the standing formula of §II. **Wave 79 (W2-PSYCH-03):** the fee is now **neutral in psyche** — before this it was `25 + floor(max(0, psyche) / 4)`, so a *healthier* patient billed more and every healing raised the next invoice. Recovery no longer changes the consulting fee.
+- **Effect:** the patient is **not removed** — the consultation **heals `+12` psyche** (`ARENA_CALLING_PSYCH_HEAL = 12`), clamped to **`0–100`**; the coin is added; `+8` standing; the trade locks for the cycle. The healed inmate's higher psyche **no longer changes the fee** (Wave 79); the lowest-psyche rule still moves on to the next most distressed eligible inmate first. The detail reads `Treat <name>: psyche +12, consulting fee paid by the asylum.`
 - **Missing stock copy:** `An asylum inmate is needed for a consultation.`
 
 ### Ludi Asyli — the spectacle

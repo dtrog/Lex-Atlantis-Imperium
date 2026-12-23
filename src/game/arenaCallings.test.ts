@@ -444,7 +444,9 @@ test('Psychiatrist: private practice treats the lowest-psyche inmate, pays and h
   const offer = arenaCallingOffer(base, 'psychiatrist');
   assert.equal(offer.trade.available, true);
   assert.equal(offer.trade.assetId, distressed.id, 'the patient with the lowest psyche is treated first');
-  assert.equal(offer.trade.payout, 25 + Math.floor(12 / 4));
+  assert.equal(offer.trade.payout, 25, 'the consulting fee is flat, not a psyche meter');
+  const calmOffer = arenaCallingOffer({ ...base, asylumInmates: [calm] }, 'psychiatrist');
+  assert.equal(calmOffer.trade.payout, 25, 'a healthier patient pays the same fee');
   assert.equal(offer.spectacle.assetId, calm.id, 'the spectacle asset matches launchSpectatorBout’s first-inmate choice');
   const traded = performArenaCallingTrade(base, 'psychiatrist');
   assert.equal(traded.ok, true, traded.message);
@@ -867,7 +869,7 @@ test('preferred prisoner, remains and patient choices are honoured; Chemist igno
 
   const calmOffer = arenaCallingOffer(base, 'psychiatrist', 'calm');
   assert.equal(calmOffer.trade.assetId, 'calm');
-  assert.equal(calmOffer.trade.payout, 25 + Math.floor(70 / 4));
+  assert.equal(calmOffer.trade.payout, 25, 'the preferred patient pays the same flat fee');
   const treated = performArenaCallingTrade(base, 'psychiatrist', 'calm');
   assert.equal(treated.ok, true, treated.message);
   assert.equal(treated.state.asylumInmates.find((p) => p.id === 'calm')!.psyche, 82);

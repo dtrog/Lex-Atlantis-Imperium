@@ -1,0 +1,322 @@
+{
+  "schema": "lex-atlantis.madchen-arena-gameplay-proof.v1",
+  "tree": "tree-6616da926e750b97",
+  "goal": "Mädchen first blood -> bloodlust ledger -> sabotage, bombing, assassination; arena life, art and blood",
+  "state": "verified",
+  "unitGate": {
+    "command": "npm run lint && npm test",
+    "exitCode": 0,
+    "tests": 2330,
+    "pass": 2330,
+    "fail": 0,
+    "newMadchenOperationsTests": 7
+  },
+  "build": {
+    "command": "npm run build",
+    "result": "success",
+    "note": "production bundle already rebuilt after source edits; later edits are E2E assertions and documentation only"
+  },
+  "e2e": {
+    "command": "node tests/e2e/madchen-arena-gameplay.mjs",
+    "exitCode": 0,
+    "sentinel": "MADCHEN_ARENA_GAMEPLAY_OK",
+    "theatre": true,
+    "show": "live",
+    "stageAt1440x900": {
+      "w": 1416,
+      "h": 723
+    },
+    "bannerTexturesLoaded": 3,
+    "bannerFamilies": 3,
+    "bannerRipple": true,
+    "initialBloodlust": 0,
+    "initialTier": "cold",
+    "victoryBloodlust": 10,
+    "afterConclusion": {
+      "firstBloodCycle": 1,
+      "bloodlust": 22,
+      "operations": 0
+    },
+    "beforeOps": {
+      "sabotageEnabled": true,
+      "bombingDisabled": true,
+      "assassinationDisabled": true
+    },
+    "operations": [
+      "sabotage",
+      "bombing",
+      "assassination"
+    ],
+    "operationsSucceeded": 3,
+    "cost": 285,
+    "heatAfter": 39,
+    "bloodlustAfter": 0,
+    "europaAfter": {
+      "stability": 20,
+      "infiltration": 13,
+      "garrisonPower": 1,
+      "regulatorAlive": false,
+      "regulatorName": "High Commissioner Astrid Lindholm"
+    },
+    "deterministicRoll": 0.01
+  },
+  "regression": {
+    "command": "node tests/e2e/tier3-combinations.e2e.mjs (T3-19)",
+    "result": "pass",
+    "note": "updated for world -> Polity navigation and theatre verdict before conclude; 5655 ms run"
+  },
+  "liveSignals": {
+    "bloodlustMeter": "madchen-bloodlust-meter",
+    "berserkBadge": "arena-berserk-badge",
+    "bannerDiag": [
+      "data-arena-banner-ripple",
+      "data-arena-banner-families",
+      "data-arena-banner-textures-loaded"
+    ],
+    "opsPanel": "madchen-operations-panel"
+  },
+  "imageGeneration": {
+    "provider": "google-sub",
+    "model": "gemini-3.1-flash-image",
+    "aspectRatio": "2:3",
+    "imageSize": "1K",
+    "originals": [
+      "dsh-image-gen/image-d6d1f6a4.jpg",
+      "dsh-image-gen/image-22b79b22.jpg",
+      "dsh-image-gen/image-9a79b676.jpg"
+    ],
+    "served": [
+      "public/textures/arena-banner-crimson.jpg",
+      "public/textures/arena-banner-teal.jpg",
+      "public/textures/arena-banner-lion.jpg"
+    ]
+  },
+  "checks": {
+    "windShader": "two sine waves weighted by banner hang and instance phase; uBannerTime/uBannerStrength; reduced-motion strength 0.3",
+    "beasts": [
+      "wolf",
+      "lion",
+      "chimera",
+      "bear",
+      "hyena"
+    ],
+    "berserk": {
+      "trigger": "spectatorBout.category === child_ludus, player heir",
+      "attackDelta": 5,
+      "armorDelta": -1,
+      "logId": "log_heir_berserk"
+    },
+    "humiliationShock": {
+      "attack": 2,
+      "armor": 1,
+      "logId": "log_humiliation_shock",
+      "scope": "next gladiator bout in this or next cycle"
+    },
+    "blood": "mist on every damaging hit plus heavier mist at >=12 damage; persistent pools remain >=14 damage, max 16"
+  },
+  "limits": [
+    "The browser E2E covers successful guarded path deterministically; failure/locks/caps use unit coverage only.",
+    "Headless screenshots use software WebGL at 1440x900, not a GPU timing benchmark.",
+    "No new Blender mesh was authored in this pass; the new art is three generated textile textures plus the mesh wind shader."
+  ],
+  "files": [
+    {
+      "path": "src/game/madchenOperations.ts",
+      "bytes": 10694,
+      "md5": "4d7db1970edaa808690111ea5bb87e93",
+      "sha256": "4d2db4cbab7821f15856c71d0ae8d01923618ddf589263e083424e96e47f98fd"
+    },
+    {
+      "path": "src/game/madchenOperations.test.ts",
+      "bytes": 10130,
+      "md5": "34e4edf3e1c7c49e641e3edfc649af6a",
+      "sha256": "ee1fc834e0d7e0f7b4662335fb6b63a759ebd4b88f5a4f1439113b7576643cf4"
+    },
+    {
+      "path": "src/game/types.ts",
+      "bytes": 109860,
+      "md5": "837828a9a28e06716c7aaa727b15cb09",
+      "sha256": "4e719daeef83ec4aa131f073c0132eedf6b2931eb34f70e68c0154cf5da0d492"
+    },
+    {
+      "path": "src/game/strategyEngine.ts",
+      "bytes": 190857,
+      "md5": "3d09b709d4117e8e68217eb99184b6a2",
+      "sha256": "1c0f2c531ed8011ca952359b1c8ff1691b72a358554999297ff776c516f13cc3"
+    },
+    {
+      "path": "src/game/combatEngine.ts",
+      "bytes": 111308,
+      "md5": "aef632b1d48e9b9bf46feb2da3cf9d59",
+      "sha256": "c8c7413c7305929590308d01193d5418ebe716bbd3b9ce6b72e3855c9754fa75"
+    },
+    {
+      "path": "src/game/arenaShow.ts",
+      "bytes": 69365,
+      "md5": "54d4001dce8d2835dd5abc505be233c6",
+      "sha256": "b0d3bd180b8586934122b09fd0ac1d285f27ff53adaac6602c5fb1be156ef338"
+    },
+    {
+      "path": "src/game/spectacleInterventions.ts",
+      "bytes": 32329,
+      "md5": "07ccae85909361b90707c8cef3c12e0e",
+      "sha256": "b0a020f7438a23031539713460567ef12768c295fb0354ac539788f73d1be54d"
+    },
+    {
+      "path": "src/game/saveSystem.ts",
+      "bytes": 82404,
+      "md5": "a55d8988121ec9145f8bf24649d980d6",
+      "sha256": "79883151e10f8e88744c2cb82da87f2002e31aee7c23f122a5877fde8fa2a164"
+    },
+    {
+      "path": "src/components/MadchenOperationsPanel.tsx",
+      "bytes": 5493,
+      "md5": "80353dd70f8dcac2ea9ed2118a779eb0",
+      "sha256": "29a433d4112ab87fcedcdad0bf0e5fc3f6b9509d6ab851279a2618ad1c2940b5"
+    },
+    {
+      "path": "src/components/PolityView.tsx",
+      "bytes": 418411,
+      "md5": "781dc4f544d80c225ed3058b345ef3bb",
+      "sha256": "e68b68fa482dd16b0cc85a6c3319c9aa6e0505c1ff14a7d97741525e2683e70f"
+    },
+    {
+      "path": "src/components/CombatArena3D.tsx",
+      "bytes": 334299,
+      "md5": "0c3adbad508f3966447e824a50570bc8",
+      "sha256": "78f6909d6a365214761833a308e341262a90cb5b1ede0e509965ba6fa68397c9"
+    },
+    {
+      "path": "src/components/scene3d/arenaEnvironment.ts",
+      "bytes": 102437,
+      "md5": "2b1e439fcc64f965380aa7a5326192e1",
+      "sha256": "e5096fa4a9155a09d83c2d19e82684c89a566f7e0b5befdeb79182a24166b237"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 211451,
+      "md5": "8e86ce73c0e66cc8ad2a9821f4acd4fb",
+      "sha256": "1ec1042e4496ba19a746e73a5d99653860e7595adedabbd40a0b0d807956c8fe"
+    },
+    {
+      "path": "src/game/arenaPlayability.test.ts",
+      "bytes": 60063,
+      "md5": "0d2ef1c52403653b6dd8449e8e52e885",
+      "sha256": "8f429f3ca0a5f184a2a5204656f896776fc3f770f25e6d38a026cedfe5b0fd4e"
+    },
+    {
+      "path": "tests/e2e/madchen-arena-gameplay.mjs",
+      "bytes": 14355,
+      "md5": "7c651527a0839cb29f6ea7c559203a53",
+      "sha256": "8a6e46e0dc99c39a4f2595688fc021a81f9a14b0482aa1c86c7f3fd2c18a2f53"
+    },
+    {
+      "path": "tests/e2e/tier3-combinations.e2e.mjs",
+      "bytes": 38038,
+      "md5": "418b5edff775c1b1ea97d9d90af336a7",
+      "sha256": "bed29968a97e0851e900c4ab06bab6d923db9949e2996fb4957154d4de55f848"
+    },
+    {
+      "path": "public/textures/arena-banner-crimson.jpg",
+      "bytes": 195437,
+      "md5": "967173c371691c4b0c3d82d106ccca7e",
+      "sha256": "d69f0996b27a7c1d0871a2f2f2e8852a6f821dca18570ffd54134a071972e867"
+    },
+    {
+      "path": "public/textures/arena-banner-teal.jpg",
+      "bytes": 230312,
+      "md5": "1f14962bfac5c786e486d12354027fdc",
+      "sha256": "2049dacf4aa654e51cb9150d38fef2d296bdeadf8ec317bddcbd1ff66a750f57"
+    },
+    {
+      "path": "public/textures/arena-banner-lion.jpg",
+      "bytes": 177001,
+      "md5": "c85d3195ccb5eb9613b79737661abad2",
+      "sha256": "c0ee95907973e73a75d466d16f1d0be6bb3b207aa8adf57a4af628bd9dd15aad"
+    },
+    {
+      "path": "dsh-image-gen/image-d6d1f6a4.jpg",
+      "bytes": 1129653,
+      "md5": "f6fb5ec9de22fb45cdc742fcfc8b8f8e",
+      "sha256": "d6d1f6a402ed4bcf56760cc742652f96d776067b0c92bcab94f6e426ab14ad80"
+    },
+    {
+      "path": "dsh-image-gen/image-22b79b22.jpg",
+      "bytes": 1156890,
+      "md5": "9a97946de43f4c9304e6b53ab999c1fa",
+      "sha256": "22b79b22850aacaf005401869294f07ecd5210da6a7bbca5b2f4ba58027305a9"
+    },
+    {
+      "path": "dsh-image-gen/image-9a79b676.jpg",
+      "bytes": 1037100,
+      "md5": "ff3f4164412abcb88ab53e7af244c1a4",
+      "sha256": "9a79b6765f9dff5f0e98dd4178a26eabb0833e9cd1078c2ccc14d20a56cde5d9"
+    },
+    {
+      "path": "docs/screenshots/madchen-first-blood-show-live.png",
+      "bytes": 1073324,
+      "md5": "3dd6b8ec1842284281b74f08fdf0885b",
+      "sha256": "5938027e852928f4bc6b3383d571a8d6720215efba1d0bdaf737de68f76ce5ad",
+      "pixels": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "docs/screenshots/madchen-first-blood-verdict-live.png",
+      "bytes": 1200805,
+      "md5": "77c41d6013bcafbe95ac53c57c487232",
+      "sha256": "ed10c09e470651a93d89a3eecc3327cd52de37c5142835b293cbc00625d45ab9",
+      "pixels": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "docs/screenshots/madchen-operations-firstblood-live.png",
+      "bytes": 275842,
+      "md5": "abdc03465c1957b5881d879dfffb2d6c",
+      "sha256": "60676ff5c53d56cb53316ff8794e8208b7696a3f461bd457aa822ab420ded0fc",
+      "pixels": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "docs/screenshots/madchen-operations-chain-live.png",
+      "bytes": 270790,
+      "md5": "b8fa3b243ba5c8b8d8f561e30398d1c3",
+      "sha256": "e09dc438d67ed70babd70e7fad3a4d69d46e5c6b54bac07b0503425f0ba811a3",
+      "pixels": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "docs/madchen-first-blood-to-knife.md",
+      "bytes": 9804,
+      "md5": "c77acd860de54576939b43b86ba36473",
+      "sha256": "3d2923c05dded72e1f7b7f58d810640f05c26c6fa97045d9bedf6fcfa0c50860"
+    },
+    {
+      "path": "DOCUMENTATION.md",
+      "bytes": 202618,
+      "md5": "a46da4d0d77e09e641ed42358bed7976",
+      "sha256": "35f28902302bed422160feb38a6d2b0d05e1e2c6daf106a7ffe616752a052cba"
+    }
+  ],
+  "postDocGate": {
+    "command": "npm run lint && npm test",
+    "lintExit": 0,
+    "testSummary": "2329 pass, 0 fail, 1 cancelled: unrelated H16 httpRateLimit.server.test.ts timed out after 90000ms",
+    "retry": {
+      "command": "./node_modules/.bin/tsx --test src/game/httpRateLimit.server.test.ts",
+      "exitCode": 0,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "note": "isolated rerun completed after a long host delay; unrelated to these changes"
+    },
+    "gitDiffCheckExit": 0
+  }
+}

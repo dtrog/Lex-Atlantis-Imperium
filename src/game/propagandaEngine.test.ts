@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  DOMESTIC_PROPAGANDA_EFFECTS,
   PROPAGANDA_TECHNIQUES,
   ZERSETZUNG_DEFAULT_PSYCHE_HIT,
   ZERSETZUNG_TECHNIQUES,
@@ -44,6 +45,37 @@ test('domestic propaganda raises Dominance and State Control', () => {
   assert.equal(res.ok, true);
   assert.ok(res.state.dominance > state.dominance);
   assert.ok(res.state.stateControl > state.stateControl);
+});
+
+test('domestic propaganda effect is tiered by technique kind (W2-DARK-03)', () => {
+  // Every technique must pay its own tier: white truth sways most, the dark
+  // crafts trade on State Control — 60 DA of white truth is no longer the
+  // same lever as 170 DA of memetic warfare.
+  for (const technique of PROPAGANDA_TECHNIQUES) {
+    const state = rich();
+    const before = { dominance: state.dominance, stateControl: state.stateControl };
+    const res = spreadPropaganda(state, 'atlantis', 'atlantis', technique.id);
+    assert.equal(res.ok, true, `${technique.id} broadcasts`);
+    const expected = DOMESTIC_PROPAGANDA_EFFECTS[technique.kind];
+    assert.equal(
+      res.state.dominance - before.dominance,
+      expected.dominance,
+      `${technique.id} pays +${expected.dominance} Dominance at home`,
+    );
+    assert.equal(
+      res.state.stateControl - before.stateControl,
+      expected.stateControl,
+      `${technique.id} pays +${expected.stateControl} State Control at home`,
+    );
+    const record = res.state.propagandaCampaigns[0];
+    assert.ok(
+      record.summary.includes(`+${expected.dominance}% Dominance, +${expected.stateControl} State Control`),
+      `${technique.id} ledger quotes its own tier`,
+    );
+  }
+  // The white/black asymmetry is the point of the fix.
+  assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.white.dominance > DOMESTIC_PROPAGANDA_EFFECTS.black.dominance);
+  assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.black.stateControl > DOMESTIC_PROPAGANDA_EFFECTS.white.stateControl);
 });
 
 test('propaganda against a rival faction drains its influence', () => {

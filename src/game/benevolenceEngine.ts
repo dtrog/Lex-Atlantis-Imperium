@@ -4,9 +4,10 @@
  * aid neighbouring nations. Alliances form naturally with nations of matching
  * moral character.
  */
-import type { CampaignState } from './types';
+import type { AutonomousAgent, CampaignState, DynastyHeir, PsychState } from './types';
 import { recordDeed } from './deedsEngine';
 import { addMaintenance } from './maintenance';
+import { psychStateLabel, psychStateOf } from './officePractices';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -157,8 +158,194 @@ export function rehabilitateInmate(
     ),
     ethicalScore: clamp(campaign.ethicalScore + 2, -100, 100),
   };
+  // W2-PSYCH-02 — care reaches the body, not just the ward record. Wave 19
+  // moved an enslaved inmate's condition onto the `slave_asylum_<id>` twin,
+  // and `stateOf` reads that twin for the arena. Writing only the asylum row
+  // left the sand reading the old condition while the toast promised steady.
+  // The twin carries the same steadying (and the same care stamp).
+  if (inmate.enslaved) {
+    const twinId = `slave_asylum_${inmateId}`;
+    state = {
+      ...state,
+      slaves: state.slaves.map((s) =>
+        s.id === twinId
+          ? { ...s, psychState: 'steady', lastCareCycle: campaign.cycle }
+          : s
+      ),
+    };
+  }
   state = recordDeed(state, 'mercy', `Rehabilitated ${inmate.name} by care.`);
   const briefing = `${inmate.name} was healed by care, not cruelty. Their psyche recovers toward wholeness and their arena condition returns to steady.`;
+  state = { ...state, markusBriefing: briefing };
+  return { state, ok: true, message: briefing };
+}
+
+/** The psyche band at which the ward lets a steady patient walk out. */
+export const DISCHARGE_PSYCHE_MIN = 100;
+
+/**
+ * W2-PSYCH-01 — Discharge the cured. An inmate who is free, steady and whole
+ * (psyche 100) leaves the ward and returns to the roster they came from —
+ * heir, spouse or citizen — carrying `psychState: 'steady'`. The therapy
+ * ladder has an end: the ward is not a waiting room. Enslaved patients and
+ * anyone below the band are refused with a named reason; the state is
+ * returned untouched (same reference) on every refusal.
+ *
+ * No new save field: the asylum row is removed and the returned record gets
+ * only the optional `psychState` that office practica already use.
+ */
+export function dischargeInmate(
+  campaign: CampaignState,
+  inmateId: string
+): { state: CampaignState; ok: boolean; message: string } {
+  const inmate = (campaign.asylumInmates ?? []).find((i) => i && i.id === inmateId);
+  if (!inmate) return { state: campaign, ok: false, message: 'Inmate not found.' };
+  const name = inmate.name || 'This inmate';
+  if (inmate.enslaved) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${name} is enslaved — the ward cannot discharge a patient whose body the house owns.`,
+    };
+  }
+  const rawPsyche = Number(inmate.psyche);
+  const psyche = Number.isFinite(rawPsyche) ? Math.max(0, Math.min(100, rawPsyche)) : 0;
+  if (psyche < DISCHARGE_PSYCHE_MIN) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${name} is not yet whole: psyche ${Math.floor(psyche)}/100. Only a patient made whole (${DISCHARGE_PSYCHE_MIN}) may be discharged.`,
+    };
+  }
+  const condition = psychStateOf(inmate.psychState);
+  if (condition !== 'steady') {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${name} is ${psychStateLabel(condition).toLowerCase()}, not steady — restore their condition before discharge.`,
+    };
+  }
+
+  const origin = inmate.originId ?? '';
+  const now = Math.max(0, Math.floor(Number(campaign.cycle) || 0));
+  const steady: PsychState = 'steady';
+  let state: CampaignState = {
+    ...campaign,
+    asylumInmates: (campaign.asylumInmates ?? []).filter((i) => i && i.id !== inmateId),
+  };
+
+  if (inmate.originKind === 'heir') {
+    const existing = state.dynasty.heirs.find((h) => h.id === origin);
+    if (existing) {
+      state = {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          heirs: state.dynasty.heirs.map((h) =>
+            h.id === origin ? { ...h, psyche: 100, disorder: null, psychState: steady } : h
+          ),
+        },
+      };
+    } else {
+      // The ward kept no copy of the heir's full record; rebuild from the
+      // inmate under the house's defaults — same id, steady and whole.
+      const returnedHeir: DynastyHeir = {
+        id: origin,
+        name: inmate.name,
+        gender: 'female',
+        stats: { might: 6, agility: 6, intellect: 7, charisma: 7, cunning: 6, resilience: 6, luck: 6 },
+        generation: state.dynasty.generation + 1,
+        bornCycle: Math.max(0, now - 1),
+        ageCycles: 1,
+        parentSpouseName: state.dynasty.spouseName ?? '',
+        inheritedTraitIds: [],
+        potentialStats: {},
+        doctrineFocus: 'Jurisprudence',
+        isDesignatedHeir: state.dynasty.heirs.length === 0,
+        tutoringLevel: 0,
+        affinity: 40,
+        politicalStance: 'Civic Reform',
+        autonomyMood: 'Harmonious',
+        willingToJoinMission: false,
+        psyche: 100,
+        disorder: null,
+        psychState: steady,
+      };
+      state = {
+        ...state,
+        dynasty: { ...state.dynasty, heirs: [...state.dynasty.heirs, returnedHeir] },
+      };
+    }
+  } else if (
+    inmate.originKind === 'spouse' &&
+    state.dynasty.spouseAgentId === origin
+  ) {
+    state = {
+      ...state,
+      spouseState: state.spouseState
+        ? { ...state.spouseState, committedToAsylum: false, psychState: steady }
+        : state.spouseState,
+      autonomousAgents: (state.autonomousAgents ?? []).map((a) =>
+        a && a.id === origin ? { ...a, psyche: 100, disorder: null, psychState: steady } : a
+      ),
+    };
+  } else {
+    // Circus thieves, rivals, spouses whose household is gone and legacy
+    // 'citizenry' records all re-enter civic life as a citizen.
+    const already = (state.autonomousAgents ?? []).some((a) => a && a.id === origin);
+    if (!already) {
+      const returnedCitizen: AutonomousAgent = {
+        id: origin,
+        name: inmate.name,
+        designation: 'LIB-0',
+        role: 'civis_merchant',
+        officeTitle: 'Civis Atlantis (Discharged)',
+        clauseRef: '§4.1 Rights of AI Citizens',
+        status: 'Living Civic Life',
+        location: 'Forum of Echoes',
+        energy: 80,
+        loyalty: 50,
+        dinarii: 30,
+        ethicalScore: 55,
+        currentActivity: 'Returned from the Insane Asylum, restored to civic life.',
+        activeMission: {
+          id: `am_discharge_${origin || inmate.id}`,
+          title: 'Civic Reintegration',
+          kind: 'recon',
+          targetNationId: 'mediterranean',
+          progress: 0,
+          rewardDinarii: 30,
+          summary: 'Re-entering civic life after discharge from the ward.',
+        },
+        completedMissions: 0,
+        relationship: {
+          affinity: 20,
+          bondStatus: 'Acquaintance',
+          owedFavors: 0,
+          lastInteraction: `Discharged from the Insane Asylum (Cycle ${now})`,
+        },
+        psyche: 100,
+        disorder: null,
+        psychState: steady,
+      };
+      state = { ...state, autonomousAgents: [...(state.autonomousAgents ?? []), returnedCitizen] };
+    } else {
+      state = {
+        ...state,
+        autonomousAgents: (state.autonomousAgents ?? []).map((a) =>
+          a && a.id === origin ? { ...a, psyche: 100, disorder: null, psychState: steady } : a
+        ),
+      };
+    }
+  }
+
+  state = recordDeed(state, 'mercy', `Discharged ${name} from the Insane Asylum.`);
+  const briefing =
+    inmate.originKind === 'heir'
+      ? `${name} was discharged from the Insane Asylum — steady and whole, returned to your household as an heir.`
+      : inmate.originKind === 'spouse'
+        ? `${name} was discharged from the Insane Asylum — steady and whole, returned to the household.`
+        : `${name} was discharged from the Insane Asylum — steady and whole, returned to civic life.`;
   state = { ...state, markusBriefing: briefing };
   return { state, ok: true, message: briefing };
 }

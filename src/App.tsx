@@ -90,6 +90,7 @@ import {
   spectacleSabotage,
   spectacleUnleashBeast,
   spectacleVerdict,
+  type SpectacleBeast,
 } from './game/spectacleInterventions';
 import { gradeBout } from './game/spectacleGrade';
 import { placeArenaWager, settleArenaWager } from './game/arenaWager';
@@ -263,7 +264,7 @@ import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/pr
 import { conductSurveillanceSweep } from './game/stateSecurityEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage, sentenceUnfitToOrphanage } from './game/eugenicsEngine';
-import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
+import { abolishEugenics, emancipateSlaves, democratizeSociety, rehabilitateInmate, dischargeInmate, humanitarianAid, proposeAlliance, tryOwnOfficers, pardonPrisoners } from './game/benevolenceEngine';
 import { infiltrateGovernment, rewriteForeignLaws, swayPublicOpinion } from './game/infiltrationEngine';
 import { experimentGenetics } from './game/eugenicsGeneticsEngine';
 import { declareAtlantisReligion, declareImperatorGod, proclaimDivus } from './game/religionEngine';
@@ -280,7 +281,8 @@ import { buyArenaWeapon, equipArenaWeapon, unequipArenaWeapon, isHybridBeast } f
 import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
-import { spawnOperative, dismissOperative } from './game/operativeEngine';
+import { performMadchenOperation, type MadchenOperationKind } from './game/madchenOperations';
+import { spawnOperative, dismissOperative, directOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
 import { RaceTrack3D } from './components/RaceTrack3D';
@@ -2048,7 +2050,7 @@ export default function App() {
 
   /** Loose a beast on the sand (once per bout, cost printed on the button). */
   const handleUnleashBeast = useCallback(
-    (beast: 'wolf' | 'lion' | 'chimera') => {
+    (beast: SpectacleBeast) => {
       if (!combat) return;
       const res = spectacleUnleashBeast(campaign, combat, beast);
       if (!res.ok) {
@@ -2161,6 +2163,10 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
+        // A rite theatre owns Escape while it is open: it skips after one beat
+        // or closes after the last. Without this, the global handler also
+        // paused the campaign behind the chamber (and re-rendered it mid-key).
+        if (domusCeremony || deedCinematic || eugenicsCinematic) return;
         if (ritePrompt) {
           setRitePrompt(null);
           return;
@@ -2243,6 +2249,9 @@ export default function App() {
     ritePrompt,
     cycleDigest,
     cyclePreflight,
+    domusCeremony,
+    deedCinematic,
+    eugenicsCinematic,
     startNewCampaign,
     savedCombat,
     handleEndCombatTurn,
@@ -2990,7 +2999,9 @@ export default function App() {
                   targetName: slave.name,
                   targetRole: 'a slave of the house',
                   message: res.message,
-                  outcome: res.outcome === 'hidden' ? 'hidden' : 'caught',
+                  // W2-PSY-01 — never coerce 'poisoned' into 'caught': the
+                  // chamber stages the fatal branch the engine actually rolled.
+                  outcome: res.outcome === 'hidden' ? 'hidden' : res.outcome === 'poisoned' ? 'poisoned' : 'caught',
                   threshold: res.threshold,
                   chance: res.chance,
                   roll: res.roll,
@@ -3500,6 +3511,14 @@ export default function App() {
                 return res.state;
               });
             }}
+            onDischargeInmate={(inmateId) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = dischargeInmate(prev, inmateId);
+                showToast(res.message);
+                return res.state;
+              });
+            }}
             onTryOwnOfficers={() => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -3612,6 +3631,15 @@ export default function App() {
                 return res.state;
               });
             }}
+            onExecuteMadchenOperation={(heirId: string, kind: MadchenOperationKind, targetId: string) => {
+              const res = performMadchenOperation(campaign, heirId, kind, targetId);
+              if (res.ok) {
+                setCampaign(res.state);
+                showToast(res.message);
+                audioEngine.playSealStamp();
+              }
+              return { ok: res.ok, message: res.message };
+            }}
             onSpawnOperative={(roleId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -3624,6 +3652,14 @@ export default function App() {
               audioEngine.playClick();
               setCampaign((prev) => {
                 const res = dismissOperative(prev, operativeId);
+                if (!res.ok) showToast(res.message);
+                return res.state;
+              });
+            }}
+            onDirectOperative={(operativeId, directive) => {
+              audioEngine.playClick();
+              setCampaign((prev) => {
+                const res = directOperative(prev, operativeId, directive);
                 if (!res.ok) showToast(res.message);
                 return res.state;
               });
@@ -4436,7 +4472,7 @@ export default function App() {
             combat={combat}
             campaign={campaign}
             loadEpoch={combatLoadEpoch}
-            autoTheatre={arenaTheatreEntryRef.current === combat}
+            autoTheatre={arenaTheatreEntryRef.current === combat || Boolean(combat.arenaShow)}
             onSelectUnit={(unitId) => {
               audioEngine.playClick();
               const unit = combat.units.find((u) => u.id === unitId);

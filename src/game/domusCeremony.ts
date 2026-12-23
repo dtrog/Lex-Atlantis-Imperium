@@ -13,7 +13,7 @@ import type { CampaignState } from './types';
 export type DomusCeremonyKind = 'office' | 'dose' | 'adultery' | 'discipline';
 
 /** What the engine actually did — a rite must not tell a luckier story than the ledger. */
-export type DomusCeremonyOutcome = 'caught' | 'hidden' | 'backfired' | 'held' | 'struck' | 'ordered';
+export type DomusCeremonyOutcome = 'caught' | 'hidden' | 'poisoned' | 'backfired' | 'held' | 'struck' | 'ordered';
 
 export interface DomusCeremonyScene {
   kind: DomusCeremonyKind;
@@ -88,19 +88,28 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
   if (typeof scene.roll === 'number' && Number.isFinite(scene.roll)) {
     const face = rollToFace(scene.roll, 100);
     const rollable =
-      scene.outcome === 'caught' || scene.outcome === 'hidden' || scene.outcome === 'backfired' || scene.outcome === 'held';
+      scene.outcome === 'caught' ||
+      scene.outcome === 'hidden' ||
+      scene.outcome === 'poisoned' ||
+      scene.outcome === 'backfired' ||
+      scene.outcome === 'held';
     if (rollable && typeof scene.threshold === 'number' && Number.isFinite(scene.threshold)) {
       // One row carries the roll, the threshold it was tested against and the
       // outcome the engine applied — a player can check the arithmetic.
-      const word = scene.outcome === 'caught' || scene.outcome === 'hidden' ? 'TO CATCH' : 'TO BACKFIRE';
+      const word =
+        scene.outcome === 'caught' || scene.outcome === 'hidden' || scene.outcome === 'poisoned'
+          ? 'TO CATCH'
+          : 'TO BACKFIRE';
       const label =
         scene.outcome === 'caught'
           ? 'CAUGHT'
           : scene.outcome === 'hidden'
             ? 'UNSEEN'
-            : scene.outcome === 'backfired'
-              ? 'BACKFIRED'
-              : 'HELD';
+            : scene.outcome === 'poisoned'
+              ? 'POISONED'
+              : scene.outcome === 'backfired'
+                ? 'BACKFIRED'
+                : 'HELD';
       ledger.push({
         label: 'LUCK CHECK',
         value: `${face} / 100 · ${Math.round(scene.threshold * 100)} ${word} · ${label}`,
@@ -110,8 +119,11 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
       ledger.push({ label: 'LUCK CHECK', value: `${face} / 100` });
     }
   }
-  if (!outcomeOnRoll && (scene.outcome === 'caught' || scene.outcome === 'hidden')) {
-    ledger.push({ label: 'THE HOUSE', value: scene.outcome === 'caught' ? 'CAUGHT' : 'UNSEEN' });
+  if (!outcomeOnRoll && (scene.outcome === 'caught' || scene.outcome === 'hidden' || scene.outcome === 'poisoned')) {
+    ledger.push({
+      label: 'THE HOUSE',
+      value: scene.outcome === 'caught' ? 'CAUGHT' : scene.outcome === 'hidden' ? 'UNSEEN' : 'POISONED',
+    });
   } else if (!outcomeOnRoll && (scene.outcome === 'backfired' || scene.outcome === 'held')) {
     ledger.push({ label: 'DISCIPLINE', value: scene.outcome === 'backfired' ? 'BACKFIRED' : 'HELD' });
   } else if (scene.outcome === 'struck') {
@@ -119,6 +131,11 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
     if (scene.brand) ledger.push({ label: 'THE BRAND', value: scene.brand.toUpperCase() });
   } else if (scene.outcome === 'ordered') {
     ledger.push({ label: 'THE ORDER', value: 'CARRIED OUT' });
+  }
+  // A poisoned bed is never a mere discovery: even when the luck row already
+  // named the roll, the ledger states the fatal outcome in its own row.
+  if (scene.outcome === 'poisoned') {
+    ledger.push({ label: 'THE HOUSE', value: 'POISONED' });
   }
 
   if (scene.kind === 'office') {
@@ -164,6 +181,31 @@ export function domusCeremonyCopy(scene: DomusCeremonyScene): DomusCeremonyCopy 
   if (scene.kind === 'adultery') {
     const caught = scene.outcome === 'caught';
     const hidden = scene.outcome === 'hidden';
+    const poisoned = scene.outcome === 'poisoned';
+    // W2-PSY-01 — the spouse's poison must be staged as the fatal branch, never
+    // dressed as a mere discovery. This is the worst domestic outcome the
+    // engine can return; the chamber tells it straight.
+    if (poisoned) {
+      return {
+        eyebrow: 'DOMUS CORVUS · THE CURTAINED ROOM',
+        heading: 'THE UNLAWFUL BED',
+        title: 'The Poisoned Bed',
+        subtitle: `${actor} and ${target}`,
+        primaryLabel: 'THE VOW',
+        primaryValue: 'Broken in the dark',
+        secondaryLabel: 'THE WITNESS',
+        secondaryValue: 'The spouse knows — and has already acted',
+        phases: [
+          { label: 'I · THE CURTAIN', line: 'The curtain is drawn. The household sleeps.' },
+          { label: 'II · THE VOW BREAKS', line: 'A promise is undone without a sound — and a goblet is poured in the dark.' },
+          {
+            label: 'III · THE POISON',
+            line: `${target} slips out, but a lamp is still lit. The spouse has seen — and the wine was already bitter. ${actor} does not rise from the bed.`,
+          },
+        ],
+        ledger: ledger.length ? ledger : [{ label: 'THE HOUSE', value: 'POISONED' }],
+      };
+    }
     return {
       eyebrow: 'DOMUS CORVUS · THE CURTAINED ROOM',
       heading: 'THE UNLAWFUL BED',
@@ -268,7 +310,7 @@ export interface AdulteryCeremonyInput {
   threshold?: number;
   chance?: number;
   /** Structured outcome from the preview/commit result; falls back to the message for old callers. */
-  outcome?: 'caught' | 'hidden';
+  outcome?: 'caught' | 'hidden' | 'poisoned';
 }
 
 /** Build the adultery scene from the real `attemptAdultery` result message. */

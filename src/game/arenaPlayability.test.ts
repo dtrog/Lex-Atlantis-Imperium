@@ -397,8 +397,9 @@ test('Wave 7 — 3D detail: hazards, player nameplates, action-camera default, a
   // Player-side nameplates mirror enemy plates.
   assert.ok(arena.includes('function buildNameplate('));
   assert.ok(arena.includes("buildNameplate(unitName, 'ENEMY', '#ff4438', '#ff7b6e')"));
-  assert.ok(arena.includes("buildNameplate(\n      unitName,\n      'HOUSE',"));
-  assert.ok(arena.includes('buildPlayerMarkers(unit.controller !== \'npc\', unit.name)'));
+  // Berserk heirs keep their house plate but gain a red battle-fury prefix.
+  assert.ok(arena.includes("buildNameplate(\n      unitName,\n      berserk ? 'BERSERK HEIR' : 'HOUSE',"));
+  assert.ok(arena.includes('buildPlayerMarkers(unit.controller !== \'npc\', unit.name, Boolean(unit.berserk))'));
 
   // Real-time shows default to the closer Action camera (v2 prefs key); old
   // v1 board-camera preferences are intentionally ignored.
@@ -657,7 +658,8 @@ test('Wave 9 — Imperator/Crowd presets read the shared anchors, saved prefs an
     /\['tactical', 'Tactical'\],\s*\n\s*\['close', 'Close'\],\s*\n\s*\.\.\.arenaPresets,\s*\n\s*\['overhead', 'Top'\],/
   );
   assert.match(bar, /className="flex flex-wrap items-center gap-1"/);
-  const barUses = arena.match(/<CameraPresetBar[\s\S]*?\/>/g) ?? [];
+  // Match JSX uses, not the `<CameraPresetBarProps>` interface declaration.
+  const barUses = arena.match(/<CameraPresetBar\n[\s\S]*?\/>/g) ?? [];
   assert.ok(barUses.length >= 2, 'spectacle and tactical headers both render the bar');
   for (const use of barUses) {
     assert.match(use, /includeArenaPresets=\{Boolean\(arenaShow\)\}/);

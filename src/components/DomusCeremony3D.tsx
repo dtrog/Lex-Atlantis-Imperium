@@ -71,6 +71,10 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>('one');
   const [done, setDone] = useState(false);
+  // W2-PSY-01 — a repeat offender must not be held for the full 6.6 s. After a
+  // one-second beat the rite can be skipped (Escape or the Skip button); the
+  // engine result was already committed before the chamber opened.
+  const [skippable, setSkippable] = useState(false);
   const phaseRef = useRef<Phase>('one');
   // One cue per beat per mount, even if React replays the mount effect (StrictMode).
   const cueRef = useRef<{ key: string; fired: Set<DomusCueBeat> }>({ key: '', fired: new Set() });
@@ -88,7 +92,9 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     phaseRef.current = 'one';
     setPhase('one');
     setDone(false);
+    setSkippable(false);
     fire('one');
+    const tSkip = window.setTimeout(() => setSkippable(true), 1000);
     const t1 = window.setTimeout(() => {
       phaseRef.current = 'two';
       setPhase('two');
@@ -107,16 +113,19 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(tSkip);
     };
   }, [kind, actorName, targetName, title, detail]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && done) onClose();
+      // Esc skips the remainder of a rite once its first beat has played, and
+      // closes it after the last beat — never before the player has seen a beat.
+      if (event.key === 'Escape' && (done || skippable)) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [done, onClose]);
+  }, [done, skippable, onClose]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -284,6 +293,9 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     let laurel: THREE.Mesh | null = null;
     let cupLight: THREE.PointLight | null = null;
     let roseMat: THREE.MeshBasicMaterial | null = null;
+    let poisonLight: THREE.PointLight | null = null;
+    let discoveryLight: THREE.PointLight | null = null;
+    let witnessRig: ReturnType<typeof buildArticulatedHumanoid> | null = null;
 
     if (kind === 'office') {
       addBox(4.6, 0.28, 2.6, marbleMat, 0, 0.14, 0.4);
@@ -357,8 +369,39 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
         petal.position.set(Math.sin(i * 2.3) * 2.6, 0.045, 0.7 + Math.abs(Math.cos(i * 1.7)) * 2.4);
         scene.add(petal);
       }
+      if (outcome === 'poisoned') {
+        // W2-PSY-01 — the fatal branch gets its own prop: a poured goblet by
+        // the bed and a sickly green lamp that comes up at the last beat.
+        addBox(0.5, 0.55, 0.5, darkWoodMat, 2.05, 0.28, 1.05);
+        addCyl(0.14, 0.07, 0.24, 16, brassMat, 2.05, 0.69, 1.05);
+        addCyl(
+          0.11,
+          0.11,
+          0.03,
+          16,
+          new THREE.MeshBasicMaterial({ color: 0x86e09a }),
+          2.05,
+          0.82,
+          1.05,
+        );
+        if (!isSoftwareGl) {
+          poisonLight = new THREE.PointLight(0x7fd18a, 1.8, 6.5, 2);
+          poisonLight.position.set(2.05, 1.35, 1.05);
+          scene.add(poisonLight);
+        }
+      }
       addRig('sovereign', -1.35, 1.3, 1.15, 'male', 0x3a1820);
       targetRig = addRig('citizen', 1.35, 1.3, -1.15, 'female', 0x5a2030);
+      if (outcome === 'caught') {
+        // W2-PSY-14 — a discovered affair has a witness at the door and a cold
+        // lamp that comes up at the last beat; an unseen affair keeps the dark.
+        witnessRig = addRig('citizen', 2.55, 2.45, -2.2, 'male', 0x8a8fa0);
+        if (!isSoftwareGl) {
+          discoveryLight = new THREE.PointLight(0xdfe8ff, 0, 8, 1.8);
+          discoveryLight.position.set(2.2, 2.4, 1.8);
+          scene.add(discoveryLight);
+        }
+      }
     } else {
       // Discipline: low stool, a rod and a fasces on the wall.
       for (const sx of [-1.1, 1.3]) {
@@ -383,6 +426,10 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     // Ink Stage Kit — every stage mesh (props and cast) takes a crisp contour.
     const inkLines = addInkOutline(scene, { isSoftwareGl });
     container.dataset.inkStageLines = String(inkLines);
+    // W2-PSY-14 — the stage now diverges by outcome; E2E can read which
+    // staging branch was built (witness at the door / upright target / base).
+    container.dataset.outcomeStaging = outcome === 'caught' ? 'witness' : outcome === 'backfired' ? 'upright' : 'base';
+    container.dataset.witness = witnessRig ? 'true' : 'false';
 
     let raf = 0;
     let flash = 0;
@@ -411,6 +458,9 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       if (laurel) laurel.rotation.z = Math.sin(elapsed * 0.9) * 0.05;
       if (cupLight) cupLight.intensity = 2.0 + Math.sin(elapsed * 5.2) * 0.5 + (stage === 'two' ? 1.2 : 0);
       if (roseMat) roseMat.opacity = 0.7 + Math.sin(elapsed * 1.8) * 0.12;
+      if (poisonLight) poisonLight.intensity = 1.5 + Math.sin(elapsed * 3.1) * 0.5 + (stage === 'three' ? 0.9 : 0);
+      if (discoveryLight) discoveryLight.intensity = stage === 'three' ? 2.6 + Math.sin(elapsed * 3.4) * 0.4 : 0;
+      if (witnessRig) witnessRig.root.rotation.x = stage === 'three' ? 0.12 : 0;
 
       // Dosing: the cup-bearer tips the vial; the dosed guest sags at the last beat.
       if (kind === 'dose' && targetRig) {
@@ -421,7 +471,10 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       if (kind === 'discipline' && targetRig) {
         const k = stage === 'three' ? Math.min(1, Math.max(0, (elapsed - AT.three) / 1.2)) : 0;
         const eased = 1 - Math.pow(1 - k, 3);
-        targetRig.root.rotation.x = eased * 0.34;
+        // W2-PSY-14 — a backfired discipline ends with the target standing
+        // straighter, not cowed; only a held/struck order bows them.
+        const sag = outcome === 'backfired' ? -0.2 : 0.34;
+        targetRig.root.rotation.x = eased * sag;
         if (rod) rod.rotation.z = -1.05 + Math.sin(elapsed * 5.5) * (stage === 'two' ? 0.22 : 0.03);
       }
       if (kind === 'adultery' && targetRig) {
@@ -487,6 +540,7 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       data-testid="domus-cinematic"
       data-kind={kind}
       data-phase={phase}
+      data-domus-skip={skippable ? 'true' : 'false'}
       role="dialog"
       aria-modal="true"
       aria-labelledby="domus-cinematic-title"
@@ -503,6 +557,11 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
           <h2 id="domus-cinematic-title" className="font-display text-xl text-[#F5DBA0]">
             {copy.heading}
           </h2>
+          {/* The authored title ("A Secret Affair", "The Poisoned Bed", "The Blow Is
+              Struck") is the chamber's honest one-line verdict — show it. */}
+          <div data-testid="domus-ceremony-title" className="mt-0.5 font-display text-sm text-[#D9C7A0]">
+            {copy.title}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span
@@ -512,6 +571,16 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
             <span style={{ color: accentCss }}>{done ? 'DONE' : 'IN PROGRESS'}</span>
             <span>{phaseCopy.label.replace(/^[IVX]+ · /, '')}</span>
           </span>
+          {skippable && !done && (
+            <button
+              type="button"
+              data-testid="domus-ceremony-skip"
+              onClick={onClose}
+              className="rounded border border-[#5A4632] bg-[#16101A] px-3 py-2 font-display text-[11px] uppercase tracking-[0.16em] text-[#C6BAA6] transition hover:border-[#8C6B3D] hover:text-[#F5DBA0]"
+            >
+              Skip the rite ›
+            </button>
+          )}
           <button
             type="button"
             data-testid="domus-ceremony-close"
@@ -563,7 +632,7 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
           <div className="mt-2 space-y-1.5">
             {copy.ledger.map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-3 font-mono-num text-[11px]">
-                <span className="shrink-0 whitespace-nowrap text-[#A39887]">{row.label}</span>
+                <span className="shrink-0 whitespace-nowrap text-[#A39887]" data-testid="domus-ledger-label">{row.label}</span>
                 <span className="text-right" style={{ color: accentCss }} data-testid="domus-ledger-value">{row.value}</span>
               </div>
             ))}

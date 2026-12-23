@@ -43,6 +43,15 @@ const EXPANDED_SEATS = [
   '16-economist.md',
 ];
 
+// At the user's direction (2026-12-23) Wave 74 added three more seats: the
+// dark-gamers panel (seat 17) and the dedicated Psychiatrist (seat 18).
+// Expanded review waves from Wave 74 require all nineteen reports.
+const EXPANDED_74_SEATS = [
+  ...EXPANDED_SEATS,
+  '17-wicked-sadistic-machiavellian-gamers.md',
+  '18-psychiatrist.md',
+];
+
 const REQUIRED_HEADINGS = [
   { key: 'verdict', pattern: /^##\s+Verdict\b/im },
   { key: 'wave2', pattern: /^##\s+Wave-2 task\b/im },
@@ -90,7 +99,9 @@ if (!issues.length && !existsSync(waveDir)) {
     wave === 1 || wave === 13
       ? CORE_SEATS
       : expandedWave
-        ? EXPANDED_SEATS
+        ? wave >= 74
+          ? EXPANDED_74_SEATS
+          : EXPANDED_SEATS
         : present.filter((f) => f !== '00-synthesis.md').sort();
   if (wave !== 1 && wave !== 13 && expected.length === 0) {
     issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);

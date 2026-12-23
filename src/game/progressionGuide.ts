@@ -18,7 +18,7 @@ import type {
   ProgressionStage,
 } from './types';
 import { canPerformAction } from './actionGating';
-import { civicRoleDuties, currentCivicRole } from './civicRoleEngine';
+import { CIVIC_DUTIES, civicRoleDuties, currentCivicRole } from './civicRoleEngine';
 import { civicInstrumentForRole } from './civicInstruments';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
 
@@ -512,7 +512,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
         title: 'Hold a rite in the Domus Hub',
         detail:
-          'Open Polity → House & Lineage and use the Domus Hub to hold a rite — invest an office, dose a household member, or discipline the house.',
+          'Open Polity → House & Lineage and use the Domus Hub to hold a rite — invest an office, dose a household member, or discipline the house. The Vice & Labs tab in the same hub owns your own habit: Take Soma, watch Your habit climb, and Treat Your Own Addiction before withdrawal takes the Aether grid.',
         cta: 'Open the Domus Hub',
         theater: 'polity',
         politySubTab: 'lineage',
@@ -544,8 +544,8 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         : 'Claim the Public Imperator Throne (§0.1)',
     detail:
       campaign.currentOfficeId === 'imperator'
-        ? 'Walk the Civic Quarter as Steward, hear the ward’s petitions, and weigh the Faith of Atlantis while Markus Vellus’s Shadow Chancery tends the ledger.'
-        : 'Reach Custos Umbrae (Rank 6 — Guardian of Shadows) and 72% Dominance to claim the public Imperator seat under Markus Vellus’s Concilium Umbrae (Shadow Council, §2.10).',
+        ? 'Walk the Civic Quarter as Steward, hear the ward’s petitions, and weigh the Faith of Atlantis while Markus Vellus’s Shadow Chancery tends the ledger. Command the Operative Cadre and its theatre of interrogation from the Polity tabs, and open Vice & Labs for your own habit.'
+        : 'Reach Custos Umbrae (Rank 6 — Guardian of Shadows) and 72% Dominance to claim the public Imperator seat under Markus Vellus’s Concilium Umbrae (Shadow Council, §2.10). The Operative Cadre and its theatre of interrogation answer to High Power; the Vice & Labs tab names your own habit.',
     cta: campaign.currentOfficeId === 'imperator' ? 'Walk the Civic Quarter' : 'Open Offices',
     theater: campaign.currentOfficeId === 'imperator' ? 'world3d' : 'polity',
     politySubTab: campaign.currentOfficeId === 'imperator' ? undefined : 'offices',
@@ -554,6 +554,20 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
 
 const has = (campaign: CampaignState, techId: string) =>
   (campaign.researchedTechs ?? []).includes(techId);
+
+/**
+ * The Gutter's Cut is the first ready civic choice whose effects pay coin
+ * (see `worldRites.gutterCutOffer`). We do not store a separate flag: the
+ * campaign's own `lastResult` names the duty and the choice, and the choice
+ * definition says whether it paid. Read-only: no save shape changes.
+ */
+function tookGutterCut(campaign: CampaignState): boolean {
+  const last = campaign.civicRole?.lastResult;
+  if (!last) return false;
+  const duty = CIVIC_DUTIES.find((entry) => entry.id === last.dutyId);
+  const choice = duty?.choices.find((entry) => entry.id === last.choiceId);
+  return (choice?.effects.dinarii ?? 0) > 0;
+}
 
 export function getCampaignObjectives(campaign: CampaignState): CampaignObjective[] {
   const gladiatorWins = campaign.gladiatorWins ?? 0;
@@ -622,6 +636,16 @@ export function getCampaignObjectives(campaign: CampaignState): CampaignObjectiv
       politySubTab: 'lineage',
       done: hasSpouse && heirs > 0 && tamedCount >= 2,
       priority: 3,
+    },
+    {
+      id: 'brokers_scale',
+      title: "Weigh The Gutter's Cut at The Broker's Scale",
+      detail:
+        "The Broker's Scale stands at the corner of the Civic Quarter. Its Gutter's Cut is your role's first predatory choice — a quiet payment now, someone else's burden later. Take the cut or leave the scale clean.",
+      cta: "Walk to The Broker's Scale",
+      theater: 'world3d',
+      done: tookGutterCut(campaign),
+      priority: 6,
     },
     {
       id: 'first_research',

@@ -8,7 +8,7 @@
 import type { AsylumInmate, CampaignState, Operative, OperativeRoleId } from './types';
 import { doctrineStance } from './doctrineStance';
 import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
-import { spreadPropaganda, applyZersetzung } from './propagandaEngine';
+import { spreadPropaganda, applyZersetzung, ZERSETZUNG_TECHNIQUES } from './propagandaEngine';
 import { interrogatePrisoner, makeExample } from './tortureEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
 import { rehabilitateInmate, healPsyche } from './benevolenceEngine';
@@ -126,6 +126,82 @@ function firstAsylumInmate(campaign: CampaignState) {
   return campaign.asylumInmates[0];
 }
 
+// ---- standing orders (Wave 81 / W2-KINDS-04) --------------------------------
+
+/** The default technique an undirected Zersetzer uses (Pebble Counters, 65 DA). */
+export const ZERSETZER_DEFAULT_TECHNIQUE = 'pebble_counters';
+
+/** The technique a Zersetzer will actually use: the ordered one when valid. */
+export function zersetzerTechniqueId(op: Pick<Operative, 'techniqueId'> | undefined): string {
+  const id = op?.techniqueId;
+  return id && ZERSETZUNG_TECHNIQUES.some((t) => t.id === id) ? id : ZERSETZER_DEFAULT_TECHNIQUE;
+}
+
+/** The faction a Zersetzer will strike, honouring its standing target order. */
+export function zersetzerTarget(campaign: CampaignState, op: Pick<Operative, 'targetId'> | undefined) {
+  if (op?.targetId) {
+    const named = campaign.rivalFactions.find((f) => f.id === op.targetId);
+    return named && !named.disenfranchised ? named : undefined;
+  }
+  return firstRivalFaction(campaign);
+}
+
+/** Target options for the Cadre's Zersetzer directive select. */
+export function zersetzerTargetOptions(campaign: CampaignState): { id: string; name: string }[] {
+  return (campaign.rivalFactions ?? [])
+    .filter((f) => !f.disenfranchised)
+    .map((f) => ({ id: f.id, name: `${f.leaderTitle} ${f.leaderName}`.trim() || f.name }));
+}
+
+/**
+ * Give a spawned operative a standing order. `targetId` / `techniqueId` set the
+ * Zersetzer's next strikes; `null` clears a field back to the autonomous
+ * default. Only the Zersetzer takes orders in this wave.
+ */
+export function directOperative(
+  campaign: CampaignState,
+  operativeId: string,
+  directive: { targetId?: string | null; techniqueId?: string | null }
+): { state: CampaignState; ok: boolean; message: string } {
+  const op = campaign.operatives.find((o) => o.id === operativeId);
+  if (!op) return { state: campaign, ok: false, message: 'Operative not found.' };
+  if (op.roleId !== 'zersetzung') {
+    return { state: campaign, ok: false, message: `${op.name} follows its own doctrine — no standing orders.` };
+  }
+  if (directive.targetId) {
+    const faction = campaign.rivalFactions.find((f) => f.id === directive.targetId && !f.disenfranchised);
+    if (!faction) return { state: campaign, ok: false, message: 'That faction is no longer an active rival.' };
+  }
+  if (directive.techniqueId && !ZERSETZUNG_TECHNIQUES.some((t) => t.id === directive.techniqueId)) {
+    return { state: campaign, ok: false, message: 'Unknown Zersetzung technique.' };
+  }
+  const next: Operative = { ...op };
+  if (directive.targetId !== undefined) {
+    if (directive.targetId === null) delete next.targetId;
+    else next.targetId = directive.targetId;
+  }
+  if (directive.techniqueId !== undefined) {
+    if (directive.techniqueId === null) delete next.techniqueId;
+    else next.techniqueId = directive.techniqueId;
+  }
+  const targetName = directive.targetId
+    ? zersetzerTargetOptions(campaign).find((t) => t.id === directive.targetId)?.name
+    : undefined;
+  const techniqueName = ZERSETZUNG_TECHNIQUES.find((t) => t.id === next.techniqueId)?.name;
+  const parts = [
+    targetName ? `target ${targetName}` : directive.targetId === null ? 'target back to first active faction' : '',
+    techniqueName ? `technique ${techniqueName}` : directive.techniqueId === null ? 'technique back to Pebble Counters' : '',
+  ].filter(Boolean);
+  return {
+    state: {
+      ...campaign,
+      operatives: campaign.operatives.map((o) => (o.id === operativeId ? next : o)),
+    },
+    ok: true,
+    message: `${op.name} standing order updated${parts.length ? ` — ${parts.join(' · ')}` : ''}.`,
+  };
+}
+
 // ---- per-role execution -----------------------------------------------------
 
 /** Execute one operative's role for this cycle. Returns the new state + a result note. */
@@ -155,14 +231,20 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
       return { state: res.ok ? res.state : campaign, note: res.message };
     }
     case 'zersetzung': {
-      const faction = firstRivalFaction(campaign);
+      // Wave 81 (W2-KINDS-04 / PK-04 / DARK-05) — the sovereign may name the
+      // faction and the technique. A named faction that is gone (disenfranchised
+      // or removed) leaves the Zersetzer idle rather than re-targeting silently.
+      const faction = zersetzerTarget(campaign, op);
+      if (op.targetId && !faction) {
+        return { state: campaign, note: 'Idle — the ordered rival faction is gone.' };
+      }
       // A Zersetzer with nothing left to decompose must not keep paying 65 DA
       // (and adding Shadow + a ledger row) for a strike that cannot land.
       if (!faction) return { state: campaign, note: 'No active rival faction to decompose.' };
       // Zersetzung is office-gated (Custos Umbrae / Speculator); the spawned
       // Zersetzer embodies that office for its own autonomous run.
       const assumed = { ...campaign, currentOfficeId: 'custos_umbrae' as const };
-      const res = applyZersetzung(assumed, faction.id, 'rival_faction', 'pebble_counters');
+      const res = applyZersetzung(assumed, faction.id, 'rival_faction', zersetzerTechniqueId(op));
       const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
       return { state, note: res.message };
     }
@@ -197,8 +279,13 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
     case 'executioner': {
       const p = campaign.prisoners[0];
       if (!p) return { state: campaign, note: 'No prisoner to make an example of.' };
-      const res = makeExample(campaign, p.id);
-      return { state: res.ok ? res.state : campaign, note: res.message };
+      // Wave 78 (W2-DARK-02) — makeExample is office-bound; the spawned
+      // Executioner embodies its own office for its autonomous run, exactly as
+      // the Eugenicist / Zersetzer precedents above.
+      const assumed = { ...campaign, currentOfficeId: 'executioner' as const };
+      const res = makeExample(assumed, p.id);
+      const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;
+      return { state, note: res.message };
     }
     case 'psychiatrist': {
       // An heir broken by the household (e.g. the Undertaker's toll) is seen first.

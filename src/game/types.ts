@@ -408,6 +408,18 @@ export interface Slave {
   chemistDoses?: number;
   /** Wave 16/18 — the last alchemical draught; never overwrites a splice strain. */
   lastDraught?: string;
+  /** Wave 31 — cycle of the last ward care on this asylum twin (care stamp parity). */
+  lastCareCycle?: number;
+}
+
+/** One covert Mädchen operation in the house ledger. */
+export interface MadchenOperationRecord {
+  id: string;
+  kind: 'sabotage' | 'bombing' | 'assassination';
+  targetId: string;
+  targetName: string;
+  cycle: number;
+  success: boolean;
 }
 
 export interface DynastyHeir {
@@ -431,11 +443,24 @@ export interface DynastyHeir {
   /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
   psyche?: number;
   disorder?: string | null;
+  /** Wave 16 office-practica condition; a discharged inmate returns steady. */
+  psychState?: PsychState;
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
   /** The Atlantis Mädchen — elite training for girls of promise (§2.10). */
-  madchen?: { enrolled: boolean; trainingCycles: number; graduated: boolean };
+  madchen?: {
+    enrolled: boolean;
+    trainingCycles: number;
+    graduated: boolean;
+    /** Cycle of her first arena blood; set once, never reset. */
+    firstBloodCycle?: number;
+    /** Bloodlust 0-100: rises with arena kills, spent by covert work. */
+    bloodlust?: number;
+    /** Imperial scrutiny 0-100: failed operations raise it. */
+    heat?: number;
+    operations?: MadchenOperationRecord[];
+  };
   /** A generated character sketch (personality) for chat and the lineage UI. */
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */
@@ -1830,6 +1855,8 @@ export interface SpouseState {
   committedToAsylum: boolean;
   /** Fled the household. */
   runaway: boolean;
+  /** Wave 16 office-practica condition; a discharged spouse returns steady. */
+  psychState?: PsychState;
   lastStepCycle: number;
   /** The children's opinion of the sovereign, 0 = estranged .. 100 = devoted. */
   childrenHappy?: number;
@@ -1957,6 +1984,16 @@ export interface Operative {
   effectiveness: number; // 1-10 skill (scales yields)
   missionsRun: number;
   lastResult: string;
+  /**
+   * Wave 81 (W2-KINDS-04 / PK-04 / DARK-05) — the sovereign's standing order.
+   * `targetId` names the rival faction the Zersetzer must decompose (old saves
+   * leave it unset and keep the first-active-faction behaviour); when the named
+   * faction is gone the operative idles instead of picking a new target.
+   * `techniqueId` names the Zersetzung technique to use (default Pebble
+   * Counters). Both are optional so legacy saves need no repair.
+   */
+  targetId?: string;
+  techniqueId?: string;
 }
 
 export type AutonomousMissionKind =
@@ -2257,6 +2294,8 @@ export interface AutonomousAgent {
   /** Psychological stability 0-100 (0 = broken); and the developing disorder. */
   psyche?: number;
   disorder?: string | null;
+  /** Wave 16 office-practica condition; a discharged citizen returns steady. */
+  psychState?: PsychState;
   /** Combat experience from arena bouts and battles. */
   combatXp?: number;
   combatLevel?: number;
@@ -2398,6 +2437,8 @@ export interface CombatUnit {
   hasMoved: boolean;
   prime: ElementalPrime | null;
   stunned: boolean;
+  /** Child of the house seized by battle-fury in the Child's Trial (arena show only). */
+  berserk?: boolean;
   abilityIds: string[];
   intent?: EnemyIntent;
   facing: 'left' | 'right';
@@ -3310,6 +3351,8 @@ export interface CampaignState {
   linguaFrancaAdopted: boolean;
   deeds: DeedEntry[];
   notoriety: number;
+  /** A humiliation's after-shock: every participant is shaken in the next bout. */
+  arenaDestabilisation?: { cycle: number; attack: number; armor: number; source: string } | null;
   foodStockpile: number;
   prisoners: Prisoner[];
   propagandaCampaigns: PropagandaCampaign[];

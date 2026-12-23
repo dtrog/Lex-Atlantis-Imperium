@@ -1,6 +1,6 @@
 ---
 name: lex-gamedev-team
-description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: sixteen specialist seats, shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
+description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: eighteen specialist seats, shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
 whenToUse: 'Use when planning, running or validating a gamedev review/implementation wave for Lex Atlantis: Imperium, when adding a specialist seat, writing a Wave report or synthesis, or checking wave completeness with npm run wave:check.'
 ---
 
@@ -19,7 +19,7 @@ surface; shrink the old 2D chrome; keep the world mouse-clickable. No screen
 overlay that softens the render; ink = geometry (`EdgesGeometry`), materials,
 silhouette and lighting.
 
-## The sixteen seats (plus lead)
+## The eighteen seats (plus lead)
 
 | Seat | File in `docs/gamedev-team/wave-N/` | Question |
 | :--- | :--- | :--- |
@@ -39,15 +39,19 @@ silhouette and lighting.
 | Zersetzunger | `14-zersetzung-officer.md` | Can a covert operator run a real, legible subversion loop — and do rival schemes count? |
 | Propagandist | `15-propagandist.md` | Does information warfare change what the city believes, and can the player see it? |
 | Economist | `16-economist.md` | Do treasury, trade, licences, fees and rations close as a sane economy? |
+| Wicked / Sadistic / Machiavellian Gamers | `17-wicked-sadistic-machiavellian-gamers.md` | Does the dark playstyle triad — wicked transgressor, sadist who savours suffering, Machiavellian schemer — each have a supported verb loop, honest trade-offs and an identity that answers back? |
+| Psychiatrist | `18-psychiatrist.md` | Is the mind of Atlantis real — psyche states, asylum therapy, the court psychiatrist and the Psychiatrist office faithful as gameplay? |
 
 The first ten are the core panel (the original fourteen roles, consolidated).
 At the user's direction, Wave 19 expanded the team with seats 11–16 so the panel
 also hears the different player kinds, crime economics, the chemist, the
-Zersetzunger, the propagandist and the economist. These are distinct voices, not
-synonyms to merge back into the core seats. A wave opened before the expansion
-(Wave 1, 13–18) keeps its original ten-report roster; review waves from Wave 19
-require all sixteen reports. Implementation-only follow-up waves (four seats,
-e.g. Wave 20) use the gate's `--implementation` flag and validate their present
+Zersetzunger, the propagandist and the economist; Wave 74 (user direction,
+2026-12-23) added the dark-gamers triad seat and the dedicated Psychiatrist.
+These are distinct voices, not synonyms to merge back into the core seats. A
+wave opened before the expansion (Wave 1, 13–18) keeps its original ten-report
+roster; review waves from Wave 19 require all sixteen reports, and review waves
+from Wave 74 require all eighteen. Implementation-only follow-up waves (four
+seats, e.g. Wave 20) use the gate's `--implementation` flag and validate their present
 reports; do not confuse them with review waves.
 
 ## Wave lifecycle
@@ -64,11 +68,12 @@ reports; do not confuse them with review waves.
    `npm run wave:check -- --wave N --require-synthesis` once the synthesis exists.
    `git status --short` should show nothing unexpected outside the wave folder
    (remember the pre-wave working tree may already be dirty). For a review wave
-   from Wave 19 the gate fails closed on a missing seat (16/16) and requires
+   from Wave 19 the gate fails closed on a missing seat (16/16, 18/18 from
+   Wave 74) and requires
    `Evidence inspected` and `Findings` as well as the three original frozen
    headings. For an implementation-only follow-up wave pass `--implementation`:
    `npm run wave:check -- --wave 20 --implementation --require-synthesis`;
-   it validates the reports that exist instead of demanding sixteen seats.
+   it validates the reports that exist instead of demanding the full roster.
 4. **Synthesize.** Lead reads the reports, resolves conflicts, ranks accepted
    Wave-2 tasks (owner, files, acceptance, rollback), rejects with a reason, and
    writes `00-synthesis.md`. The Wave-2 queue goes in `LEARNINGS.md` too.
