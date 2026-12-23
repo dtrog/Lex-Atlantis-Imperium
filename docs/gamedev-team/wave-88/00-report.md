@@ -6,8 +6,8 @@
 ## Verdict
 
 **PASS WITH NOTES.** Every one of the 10 accepted Wave-87 tasks landed in the working tree and
-each reported unit tests + `npm run lint` clean. The final combined state: `npm run lint` exit 0;
-`npm test` **2,464 pass / 0 fail**; `npm run build` exit 0; focused E2E green on the final build:
+each reported unit tests + `npm run lint` clean. After the red-team fixes the final combined state: `npm run lint` exit 0;
+`npm test` **2,465 pass / 0 fail**; `npm run build` exit 0; focused E2E green on the final build:
 `city-story-truth.mjs` (exit 0 — first frame + Eclipse Cathedral loaded marker),
 `arena-fatality.mjs` (exit 0 — the finisher contact path with the new cues),
 `world-dynamic-rebuilds.mjs` (exit 0 — rebuilds 3→3, draws 2490→2490), `living-atmosphere.mjs`
@@ -173,8 +173,8 @@ each reported unit tests + `npm run lint` clean. The final combined state: `npm 
 | Check | Result |
 |---|---|
 | `npm run lint` | exit 0, clean |
-| `npm test` | 2,464 tests / 2,464 pass / 0 fail (16.97 s) |
-| `npm run build` | exit 0 (built in 2.10 s) |
+| `npm test` (after the red-team fixes) | 2,465 tests / 2,465 pass / 0 fail |
+| `npm run build` (after the red-team fixes) | exit 0 (built in 1.35 s) |
 | `node tests/e2e/city-story-truth.mjs` (E2E_CHROME_NO_SANDBOX=1) | exit 0, `ok:true`; firstFrame canvasTop 204 / visibleStage 696 / controlsBeforeCanvas 1 / travelOpen false / cameraInImmersiveControls true; pickables 44 (magistrate + citizen); Eclipse loaded marker passed; pixelGate measured; 1440×1260 capture assertions pass |
 | `node tests/e2e/arena-fatality.mjs` | exit 0, `ok:true`; FATALITY STRIKE at strikeAt 778 style imperial; camera windup/strike clearances 16.9°/13.62°; 5 screenshots regenerated; proves the new `finisherContactCues` call runs in the real arena show |
 | `node tests/e2e/world-dynamic-rebuilds.mjs` | exit 0: rebuildsBefore 3 = rebuildsAfter 3; drawCalls 2490 → 2490 (delta 0) after Advance Cycle |
@@ -184,9 +184,39 @@ each reported unit tests + `npm run lint` clean. The final combined state: `npm 
 | other ~33 modified E2E files | `node --check` clean only; not executed (host flake + time-box) |
 | `npm run wave:check -- --wave 87 --require-synthesis` | PASS (18 checked, 0 missing, 0 issues; 19-asset-forge extra not counted). Wave 88 is an implementation wave — no 18-seat gate applies. |
 
-## Red-team review
+## Red-team review (redteam-88, read-only; 12 focused test files re-run, 181 pass)
 
-*(filled from the redteam-88 read-only review of the Wave 88 diff; see below)*
+- **RT88-01 · HIGH · FIXED.** `stepAutonomousPolityManual` closed the seed and the
+  "legacy manual-first" cases but not the "legacy advance-first" case: a legacy save
+  (`cycle: 30, polityTick: 1`) → `advanceGlobalCycle` gave cycle 31 / polityTick 2 and Step Citizens
+  stayed enabled, paying a second tick (460 → 828 → 1304 DA). Fix in `strategyEngine.ts`: after
+  the advance step chain, pin the tick to the new cycle when behind —
+  `newCycle = campaign.cycle + 1; withPolity = withPolityStepped.polityTick < newCycle ?
+  { ...withPolityStepped, polityTick: newCycle } : withPolityStepped`. Regression test
+  "RT88-01: a legacy save that advances first cannot pay a second tick in the new cycle" in
+  `wave87PolityFaucet.test.ts` (6/6).
+- **RT88-04 · LOW · FIXED.** The new Arena/Domus guide branch now requires
+  `allDutiesSealed` (`civicRoleDuties(campaign).length > 0 && every(completedThisCycle)`);
+  a rank-locked / otherwise unavailable duty no longer reads "Your three duties are sealed"
+  and falls back to the existing "Serve as …" docket. Guide suites 17/17.
+- **RT88-05 · LOW · FIXED.** `ImperiumWorld3DView.tsx` GLTFLoader success after unmount now
+  traverses `gltf.scene` and disposes maps/emissiveMaps/materials/geometries before returning.
+- **RT88-02 · LOW · FIXED.** Swarm fallback now uses a functional update
+  `onReplaceCampaign((prev) => stepSwarmSimulation(prev))`; the `onReplaceCampaign` prop type
+  accepts `CampaignState | ((prev: CampaignState) => CampaignState)` (App's `setCampaign`
+  already supports it).
+- **RT88-03 · LOW · accepted (noted).** `demoWalkthrough.ts:776` still calls raw
+  `stepAutonomousPolity` ×4 → demo `polityTick` 5 at cycle 1, so Step Citizens is locked for the
+  demo until cycle 5 (no double pay; showcase only).
+- **RT88-06 · LOW · accepted (noted).** Humiliation's contact stack includes `crowd_laugh`
+  while the same beat also calls `playArenaCrowd('laugh')` ~10 lines later; both share the
+  550 ms min-gap so the second is suppressed — no audible double, only redundant/order-fragile.
+  Left as is (`finisherContactCues` contract expects `crowd_laugh` in the humiliation stack).
+- Verdicts: 1 OK · 2 OK · 3 NEEDS-FIX → fixed · 4 OK-with-note → fixed · 5 OK · 6 OK · 7 OK ·
+  8 OK · 9 OK (36 E2E files use `openWorldTravel`, 70 call sites; the test comment discloses
+  the thresholds ≤260 / ≥540 / ≤3; 204 / 696 / 1 are measured values) · 10 OK-with-note → fixed.
+  Redteam independently spot-checked the pixel gate with PIL (mean 48.18, bright 1,016, dark
+  29.3%) and the manifest hashes against disk.
 
 ## Deferred from the Wave-87 synthesis (not funded in Wave 88)
 

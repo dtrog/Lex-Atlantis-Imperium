@@ -2280,7 +2280,24 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     new GLTFLoader().load(
       '/models/eclipse_cathedral.glb',
       (gltf) => {
-        if (eclipseCathedralDisposed) return;
+        if (eclipseCathedralDisposed) {
+          // RT88-05: the unmount cleanup ran before this late parse finished.
+          // Dispose what the loader just created so the glTF textures/geometries do not leak.
+          gltf.scene.traverse((child) => {
+            const mesh = child as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const standard = mat as THREE.MeshStandardMaterial;
+              if (!standard) continue;
+              standard.map?.dispose();
+              standard.emissiveMap?.dispose();
+              standard.dispose();
+            }
+            mesh.geometry?.dispose();
+          });
+          return;
+        }
         const root = gltf.scene;
         root.name = 'eclipse_cathedral_glb';
         root.position.set(0, -0.45, -32.0);

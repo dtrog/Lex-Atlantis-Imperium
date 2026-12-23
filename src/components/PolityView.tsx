@@ -228,7 +228,7 @@ interface PolityViewProps {
   ) => void;
   onVetNewCitizen: (name: string, role: 'legifer' | 'civis_merchant' | 'civis_gladiator') => { ok: boolean; message: string };
   onVetCitizenCandidate: (candidate: VettingCandidate) => { ok: boolean; message: string };
-  onReplaceCampaign: (next: CampaignState) => void;
+  onReplaceCampaign: (next: CampaignState | ((prev: CampaignState) => CampaignState)) => void;
   onApplyGeminiCollab: (payload: GeminiCollabPayload) => void;
   onInteractCitizen: (agentId: string, action: CitizenInteractionKind) => { success: boolean; summary: string };
   onCallCitizenRoleService?: (agentId: string) => { ok: boolean; message: string };
@@ -2076,7 +2076,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           onRunBftConsensus={onRunBftConsensus}
           onDispatchSwarmDirective={onDispatchSwarmDirective}
           onApplyLiveSwarmDeliberation={onApplyLiveSwarmDeliberation}
-          onStepSwarms={() => onReplaceCampaign(stepSwarmSimulation(campaign))}
+          onStepSwarms={() => onReplaceCampaign((prev) => stepSwarmSimulation(prev))}
           onDeploySwarmToBattle={onDeploySwarmToBattle}
           onStartLanguageForge={onStartLanguageForge}
           onForgeLanguageStep={onForgeLanguageStep}

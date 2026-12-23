@@ -424,7 +424,13 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
     // All three duties sealed this cycle: re-arm the guide instead of sending
     // the player back to a docket whose posts all read "Sealed". First name
     // the Amphitheatrum show, then the courtship → Domus on-ramp.
-    if (nextReadyCivicDutyId(campaign) === undefined) {
+    // RT88-04: only an actually sealed slate re-arms the guide. A rank-locked or
+    // otherwise unavailable duty also makes nextReadyCivicDutyId undefined — that
+    // player must still read the "Serve as …" docket, not "your three duties are sealed".
+    const dutiesThisCycle = civicRoleDuties(campaign);
+    const allDutiesSealed =
+      dutiesThisCycle.length > 0 && dutiesThisCycle.every((entry) => entry.completedThisCycle);
+    if (nextReadyCivicDutyId(campaign) === undefined && allDutiesSealed) {
       const firstArenaDone =
         getCampaignObjectives(campaign).find((objective) => objective.id === 'first_arena')?.done ?? false;
       if (!firstArenaDone) {

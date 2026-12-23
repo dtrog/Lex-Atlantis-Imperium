@@ -90,3 +90,20 @@ test('W2-ECON-02: the raw stepAutonomousPolity stays unguarded for engine tests'
   assert.equal(first.polityTick, 2);
   assert.ok(first.dinarii > 460, 'the existing engine step still pays when called directly');
 });
+
+test('RT88-01: a legacy save that advances first cannot pay a second tick in the new cycle', () => {
+  const legacy: CampaignState = { ...seed(), cycle: 30, polityTick: 1 };
+  const advanced = advanceGlobalCycle(legacy);
+  assert.equal(advanced.cycle, 31);
+  assert.equal(advanced.polityTick, 31, 'advance pins the tick to the cycle it opens');
+  const manual = stepAutonomousPolityManual(advanced);
+  assert.equal(manual, advanced, 'the manual helper is a no-op after the advance settled the cycle');
+  assert.equal(manual.dinarii, advanced.dinarii);
+  assert.equal(manual.amsTreasury, advanced.amsTreasury);
+  assert.equal(manual.dominance, advanced.dominance);
+  assert.equal(manual.polityTick, advanced.polityTick);
+  // The next cycle still advances and pays its own single tick.
+  const next = advanceGlobalCycle(manual);
+  assert.equal(next.cycle, 32);
+  assert.equal(next.polityTick, 32);
+});

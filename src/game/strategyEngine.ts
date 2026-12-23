@@ -4515,7 +4515,16 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
       ? accrueImperialSuspicion(withPlans, 10, '§4.2 Conduct contrary to the Imperator and the Imperium')
       : withPlans;
   const dominanceBefore = campaign.dominance;
-  const withPolity = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(decayAetherHoarding(chargeAetherUpkeep(accrueEnergy(stepAutonomousPolity(withSuspicion))))))));
+  const withPolityStepped = stepOperatives(stepLegioHunger(stepImperialFinance(stepSlaveEconomy(decayAetherHoarding(chargeAetherUpkeep(accrueEnergy(stepAutonomousPolity(withSuspicion))))))));
+  // RT88-01 (W2-ECON-02): a legacy/imported save can arrive with polityTick far
+  // behind cycle (a missing tick normalizes to 1). The advance tick must settle
+  // the cycle it opens: pin the tick to the new cycle so Step Citizens cannot
+  // pay a second autonomous-polity tick in that same cycle.
+  const newCycle = campaign.cycle + 1;
+  const withPolity =
+    withPolityStepped.polityTick < newCycle
+      ? { ...withPolityStepped, polityTick: newCycle }
+      : withPolityStepped;
   // Dominance is earned by deeds, not by the calendar. The autonomous polity may
   // still advance the empire each cycle, but no idle cycle hands the throne more
   // than the tapered idle allowance — player actions (dictates, sieges,
