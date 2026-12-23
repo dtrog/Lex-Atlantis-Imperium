@@ -74,6 +74,8 @@ export interface ArenaStadiumHandle {
   dispose(): void;
   setImperatorPresent(present: boolean): void;
   setCrowdFervor(fervor: number): void;
+  /** Cinema control: 0 removes the hovering holographic seal and rune hoops; 1 restores the full ritual. */
+  setRitualLevel?(level: number): void;
   triggerVictoryPulse(): void;
   /**
    * Play a short (1.6 s) Imperator reaction beat — approve / rage / awe —
@@ -1075,6 +1077,7 @@ export function buildArenaStadium(
   if (sealMat) {
     const sealGeometry = new THREE.PlaneGeometry(9.2, 9.2);
     const seal = new THREE.Mesh(sealGeometry, sealMat);
+    seal.name = 'arena_ritual_seal';
     seal.rotation.x = -Math.PI / 2;
     seal.position.y = 0.015;
     seal.renderOrder = 3;
@@ -1091,6 +1094,7 @@ export function buildArenaStadium(
     tilt: number;
   }
   const holoRings: HoloRing[] = [];
+  let ritualLevel = 1;
   if (holoRingMat) {
     const ringGeometry = new THREE.PlaneGeometry(1, 1);
     const ringSpecs = [
@@ -1105,6 +1109,7 @@ export function buildArenaStadium(
       pivot.position.set(0, spec.height, 0);
       pivot.rotation.set(Math.PI / 2 - spec.tilt, spec.yaw, spec.roll);
       const plane = new THREE.Mesh(ringGeometry, holoRingMat);
+      plane.name = 'arena_ritual_ring';
       plane.scale.setScalar(spec.size);
       plane.renderOrder = 4;
       pivot.add(plane);
@@ -2198,6 +2203,10 @@ export function buildArenaStadium(
   let petalTimer = 0;
   const flameCount = brazierCount * 2;
 
+  const setRitualLevel = (level: number): void => {
+    ritualLevel = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 1;
+  };
+
   const update = (rawDt: number, rawElapsed: number): void => {
     if (disposed) return;
     const dt = Math.min(0.1, Math.max(0, rawDt));
@@ -2244,19 +2253,21 @@ export function buildArenaStadium(
     const ringFlare = 1 + pulse * 0.24;
     for (let i = 0; i < holoRings.length; i += 1) {
       const ring = holoRings[i];
+      ring.pivot.visible = ritualLevel > 0.004;
       ring.spin += dt * ring.spinSpeed * motionScale;
       ring.plane.rotation.z = ring.spin;
       const wobble = reducedMotion ? 0 : Math.sin(elapsed * 0.45 + i * 1.7) * 0.03;
       ring.plane.scale.setScalar(ring.baseSize * ringFlare * (1 + wobble));
     }
     if (holoRingMat) {
-      holoRingMat.opacity = 0.74 + Math.sin(elapsed * 1.4) * 0.05 + pulse * 0.16;
+      holoRingMat.opacity = (0.74 + Math.sin(elapsed * 1.4) * 0.05 + pulse * 0.16) * ritualLevel;
     }
     if (sealMesh && sealMat) {
+      sealMesh.visible = ritualLevel > 0.004;
       sealSpin += dt * 0.03 * motionScale;
       sealMesh.rotation.z = sealSpin;
       sealMesh.scale.setScalar(1 + Math.sin(elapsed * 1.1) * (reducedMotion ? 0.004 : 0.014) + pulse * 0.035);
-      sealMat.opacity = 0.76 + Math.sin(elapsed * 1.25) * 0.05 + pulse * 0.16;
+      sealMat.opacity = (0.76 + Math.sin(elapsed * 1.25) * 0.05 + pulse * 0.16) * ritualLevel;
     }
 
     // Crowd: per-seat bob, faster and larger with fervour.
@@ -2639,6 +2650,7 @@ export function buildArenaStadium(
     dispose,
     setImperatorPresent,
     setCrowdFervor,
+    setRitualLevel,
     triggerVictoryPulse,
     triggerImperatorReaction,
     triggerCrowdWave,

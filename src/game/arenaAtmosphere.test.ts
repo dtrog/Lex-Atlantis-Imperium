@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import {
   buildArenaStadium,
@@ -243,4 +244,28 @@ test('stadium adds bounded camera-flash and sand-mote layers (full and low fidel
   reduced.dispose();
   assert.equal(driftScene.children.length, 0);
   assert.equal(reducedScene.children.length, 0);
+});
+
+test('arena ritual-level wiring dims the seal and rune hoops in the clean theatre and clears them for the fatality', async () => {
+  const env = await readFile(new URL('../components/scene3d/arenaEnvironment.ts', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+  assert.match(env, /setRitualLevel\?\(level: number\): void;/, 'the stadium handle exposes the ritual control');
+  assert.match(env, /ring\.pivot\.visible = ritualLevel > 0\.004;/, 'floating rings hidden at zero');
+  assert.match(env, /holoRingMat\.opacity = \(0\.74 \+ Math\.sin\(elapsed \* 1\.4\) \* 0\.05 \+ pulse \* 0\.16\) \* ritualLevel;/, 'ring opacity is gated');
+  assert.match(env, /sealMesh\.visible = ritualLevel > 0\.004;/, 'sand seal hidden at zero');
+  assert.match(env, /sealMat\.opacity = \(0\.76 \+ Math\.sin\(elapsed \* 1\.25\) \* 0\.05 \+ pulse \* 0\.16\) \* ritualLevel;/, 'seal opacity is gated');
+  assert.ok(ui.includes('setRitualLevel?.(level)'), 'the combat scene calls the stadium ritual control');
+  assert.ok(ui.includes('fatalityCine ? 0 : arenaTheatre && !battleIntelOpen ? 0.08 : 1'), 'zero during the kill; 8% for the clean show; full when HUD or tactical');
+  assert.ok(ui.includes("containerRef.current?.setAttribute('data-arena-ritual-level', String(level));"), 'the chosen level is observable for the E2E proof');
+  assert.ok(ui.includes('fatalityCine, arenaTheatre, battleIntelOpen, loadEpoch'), 'effect re-applies when the cinematic or show chrome changes');
+});
+
+
+test('the clean fight theatre hides in-world nameplates and selection discs, then restores them outside the clean show', async () => {
+  const ui = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+  assert.ok(ui.includes('const theatreMarkersHiddenRef = useRef(false);'), 'the marker visibility state is tracked');
+  assert.ok(ui.includes('if (arenaTheatreCleanRef.current) {\n          for (const marker of actor.markers) marker.visible = false;'), 'clean theatre suppresses sprite markers');
+  assert.ok(ui.includes("container.setAttribute('data-arena-inworld-markers', 'hidden');"), 'the hidden state is observable in the browser proof');
+  assert.ok(ui.includes('for (const marker of actor.markers) marker.visible = true;'), 'opening the HUD restores the marker affordances');
+  assert.ok(ui.includes("'data-arena-inworld-markers',"), 'the diagnostic attribute is part of effect cleanup');
 });

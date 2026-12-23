@@ -22,7 +22,9 @@ export type HighResModelId =
   | 'scribe'
   | 'psychiatrist'
   | 'hound'
-  | 'lion';
+  | 'lion'
+  | 'heir_female'
+  | 'heir_male';
 
 export const HIGH_RES_CAST_MODELS: Record<HighResModelId, { url: string; label: string; sourceUrl: string }> = {
   citizen: { url: '/models/rigged/civic_citizen_rigged.glb', sourceUrl: '/models/civic_citizen.glb', label: 'Veteran Citizen' },
@@ -32,6 +34,8 @@ export const HIGH_RES_CAST_MODELS: Record<HighResModelId, { url: string; label: 
   psychiatrist: { url: '/models/rigged/psychiatrist_medicus_mentis_rigged.glb', sourceUrl: '/models/psychiatrist_medicus_mentis.glb', label: 'Medicus Mentis' },
   hound: { url: '/models/rigged/sovereign_hound_highres_rigged.glb', sourceUrl: '/models/sovereign_hound_highres.glb', label: 'Molossian War Hound' },
   lion: { url: '/models/rigged/arena_lion_highres_rigged.glb', sourceUrl: '/models/arena_lion_highres.glb', label: 'Arena Lion' },
+  heir_female: { url: '/models/rigged/heir_female_rigged.glb', sourceUrl: '/models/heir_female.glb', label: 'Imperial Heir · Daughter' },
+  heir_male: { url: '/models/rigged/heir_male_rigged.glb', sourceUrl: '/models/heir_male.glb', label: 'Imperial Heir · Son' },
 };
 
 export interface HighResModel {
@@ -341,6 +345,11 @@ function genderModel(gender: 'male' | 'female' | undefined): HighResModelId {
   return gender === 'female' ? 'vanguard' : 'citizen';
 }
 
+/** Heirs are bespoke art, not a recoloured adult: daughters get the teal scroll-bearer and sons the laurel-and-mantle prince. */
+export function heirModelIdForGender(gender: 'male' | 'female' | undefined): HighResModelId {
+  return gender === 'female' ? 'heir_female' : 'heir_male';
+}
+
 /** The people who have actually been asked to join the next battle. This
  * mirrors the existing Polity enlist buttons; no new combat state is invented. */
 export function resolveLivingRetinue(campaign: CampaignState): RetinueMember[] {
@@ -353,6 +362,7 @@ export function resolveLivingRetinue(campaign: CampaignState): RetinueMember[] {
       : undefined;
     const heir = campaign.dynasty.heirs.find((child) => child.id === ally.id);
     const citizen = campaign.autonomousAgents.find((agent) => agent.id === ally.id);
+    const heirModelId = heir ? heirModelIdForGender(heir.gender) : null;
     const gear = arenaWeaponForUnit(campaign, 'ally_' + ally.id);
     result.push({
       kind: 'ally',
@@ -360,7 +370,7 @@ export function resolveLivingRetinue(campaign: CampaignState): RetinueMember[] {
       name: ally.name,
       roleTag: ally.source === 'Spouse' ? 'Consort · Battle-bound'
         : ally.source === 'Child' ? 'Heir · Battle-bound' : 'Ally · Battle-bound',
-      modelId: genderModel(spouseAgent?.gender ?? heir?.gender ?? citizen?.gender),
+      modelId: heirModelId ?? genderModel(spouseAgent?.gender ?? citizen?.gender),
       ...(gear ? { gearId: gear.id, gearName: gear.name, humiliation: Boolean(gear.humiliation) } : {}),
     });
   }

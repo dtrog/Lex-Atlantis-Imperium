@@ -225,9 +225,13 @@ test('the recorded thumbs move the meter: slay heats it, spare cools it', () => 
   const combat = makeCombat(campaign);
   const slay = deriveCrowd({ ...input(combat, campaign, []), combat: { ...combat, spectacleVerdict: 'slay' } });
   const spare = deriveCrowd({ ...input(combat, campaign, []), combat: { ...combat, spectacleVerdict: 'spare' } });
+  const humiliate = deriveCrowd({ ...input(combat, campaign, []), combat: { ...combat, spectacleVerdict: 'humiliate' } });
   const neutral = deriveCrowd(input(combat, campaign, []));
   assert.deepEqual([slay.fervor - neutral.fervor, slay.boredom - neutral.boredom], [14, -4]);
   assert.deepEqual([spare.fervor - neutral.fervor, spare.boredom - neutral.boredom], [-10, 2]);
+  assert.deepEqual([humiliate.fervor - neutral.fervor, humiliate.boredom - neutral.boredom, humiliate.bloodlust - neutral.bloodlust], [16, -6, -2]);
+  assert.ok(humiliate.fervor > slay.fervor, 'mockery heats the tiers more than drawing blood');
+  assert.ok(humiliate.bloodlust < slay.bloodlust, 'the laughing crowd wants pageantry, not another kill');
   assert.equal(slay.peakFervor, Math.max(neutral.peakFervor, slay.fervor));
 });
 

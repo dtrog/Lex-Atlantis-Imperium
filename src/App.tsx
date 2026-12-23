@@ -1182,8 +1182,15 @@ export default function App() {
     }
   }, []);
 
+  // Only the world's “Enter the Real-Time Show” owns this first-show theatre
+  // request. Comparing the object identity prevents a later unrelated arena
+  // from inheriting the flag after a combat tick has replaced the object.
+  const arenaTheatreEntryRef = useRef<CombatState | null>(null);
+  // One-shot request from the world-launched show back to the arena terrace.
+  const [arenaReturnFocusRequest, setArenaReturnFocusRequest] = useState<{ landmarkId: 'gladiators'; nonce: number } | null>(null);
+  const arenaReturnFocusNonceRef = useRef(0);
   const launchCombatMission = useCallback(
-    (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string) => {
+    (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string, theatreOnOpen = false) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, missionType);
         if (!gate.allowed) {
@@ -1212,8 +1219,13 @@ export default function App() {
         missionType === 'gladiator_games'
           ? startArenaShow(encounter, campaign)
           : executeNpcAlliesTurn(encounter, campaign);
-      setBoutEvents((started.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
-      setCombat(started);
+      // The origin travels on the combat state so a tick cannot lose it.
+      const shown = theatreOnOpen && missionType === 'gladiator_games'
+        ? { ...started, arenaOrigin: 'world3d' as const }
+        : started;
+      arenaTheatreEntryRef.current = shown === started ? null : shown;
+      setBoutEvents((shown.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
+      setCombat(shown);
       setTheater('combat');
     },
     [campaign, demoActive, showToast]
@@ -1866,8 +1878,10 @@ export default function App() {
     } else {
       audioEngine.playDefeat();
     }
-    const returnTheater: ActiveTheater =
-      combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'
+    const returnToWorldArena = combat.missionType === 'gladiator_games' && combat.arenaOrigin === 'world3d';
+    const returnTheater: ActiveTheater = returnToWorldArena
+      ? 'world3d'
+      : combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'
         ? 'polity'
         : combat.missionType === 'siege' || combat.missionType === 'assassination'
           ? 'wartable'
@@ -1928,6 +1942,12 @@ export default function App() {
     setBoutEvents([]);
     setSpectacleLedger([]);
     setCombat(null);
+    if (returnToWorldArena) {
+      // A fresh world mount starts at its default camera. Bump a nonce so the
+      // remounted view frames the gladiator terrace and its beasts exactly once.
+      const nonce = ++arenaReturnFocusNonceRef.current;
+      setArenaReturnFocusRequest({ landmarkId: 'gladiators', nonce });
+    }
     setTheater(returnTheater);
     if (wagerMessage) showToast(wagerMessage);
   }, [combat, campaign, spectacleGrade, showToast]);
@@ -2073,7 +2093,7 @@ export default function App() {
 
   /** The sovereign's thumbs — once per bout, and never a ledger entry (its own card). */
   const handleSpectacleVerdict = useCallback(
-    (choice: 'spare' | 'slay') => {
+    (choice: 'spare' | 'slay' | 'humiliate') => {
       if (!combat) return;
       const res = spectacleVerdict(campaign, combat, choice);
       if (!res.ok) {
@@ -4032,6 +4052,8 @@ export default function App() {
             {...worldRiteCallbacks}
             campaign={campaign}
             civicFocusRequest={civicFocusRequest}
+            arenaReturnFocusRequest={arenaReturnFocusRequest}
+            onArenaReturnFocusHandled={() => setArenaReturnFocusRequest(null)}
             onOpenOfficePractica={() => {
               audioEngine.playClick();
               // Clear first, then set on the next tick (same one-shot pattern
@@ -4095,7 +4117,7 @@ export default function App() {
                 setTheater(nextTheater);
               }
             }}
-            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games')}
+            onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games', 0, undefined, true)}
             onPerformCivicDuty={(dutyId, choiceId): WorldRiteOutcome => {
               const result = performCivicRoleDuty(campaign, dutyId, choiceId);
               showToast(result.message);
@@ -4405,6 +4427,7 @@ export default function App() {
             combat={combat}
             campaign={campaign}
             loadEpoch={combatLoadEpoch}
+            autoTheatre={arenaTheatreEntryRef.current === combat}
             onSelectUnit={(unitId) => {
               audioEngine.playClick();
               const unit = combat.units.find((u) => u.id === unitId);
@@ -4975,6 +4998,7 @@ export default function App() {
         <RaceTrack3D
           key={campaign.lastRace.id}
           race={campaign.lastRace}
+          heirGenders={Object.fromEntries(campaign.dynasty.heirs.map((heir) => [heir.id, heir.gender]))}
           championship={getCursusChampionship(campaign)}
           raceCareers={campaign.raceCareers}
           houseStreak={getRaceRecord(campaign).streak ?? 0}

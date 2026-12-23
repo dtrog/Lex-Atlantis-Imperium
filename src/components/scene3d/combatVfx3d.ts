@@ -1601,6 +1601,20 @@ export class CombatVfxManager {
     return this.activeEffects.length;
   }
 
+  /** Retire transient hit rings, runes and callouts at once for a clean cinematic
+   * cut. Persistent ground pools are decals and intentionally stay put. */
+  clearTransient(): void {
+    if (this.disposed) return;
+    while (this.activeEffects.length > 0) {
+      const entry = this.activeEffects.pop();
+      if (entry) this.disposeEntry(entry);
+    }
+    for (let i = 0; i < this.pendingImpactCount; i++) {
+      this.pendingImpacts[i].onImpact = undefined;
+    }
+    this.pendingImpactCount = 0;
+  }
+
   getStats(): VfxManagerStats {
     const activeByType: Record<VfxKind, number> = {
       slash: 0,

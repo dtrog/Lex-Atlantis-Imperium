@@ -1651,7 +1651,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     );
     assert.match(
       ui,
-      /if \(arenaShowActiveRef\.current && insetEligibleRef\.current\) \{/,
+      /if \(arenaShowActiveRef\.current && insetEligibleRef\.current(?: && !arenaTheatreCleanRef\.current)?\) \{/,
       'the inset renders only while an arenaShow exists and the shared eligibility gate is open'
     );
     assert.match(ui, /if \(w >= 600 && h >= 240\) \{/, 'the inset renders only at container width ≥600 and height ≥240');

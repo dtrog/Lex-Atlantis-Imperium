@@ -2536,6 +2536,15 @@ export interface CombatVisualEvent {
   strikeId?: string;
 }
 
+export type SpectacleVerdict = 'spare' | 'slay' | 'humiliate';
+export type HumiliationPropId = 'pacifier_scepter' | 'rubber_chicken' | 'pram_of_the_fallen' | 'cap_and_bells' | 'diaper_of_shame';
+export interface SpectacleHumiliation {
+  unitId: string;
+  name: string;
+  propId: HumiliationPropId;
+  propLabel: string;
+}
+
 export interface CombatState {
   width: number;
   height: number;
@@ -2566,6 +2575,8 @@ export interface CombatState {
   commissionedBonusDinarii?: number;
   lastActionSeq?: number;
   lastActionEvents?: CombatVisualEvent[];
+  /** Set when a gladiator card was opened from the living 3D city so its result can return there. */
+  arenaOrigin?: 'world3d';
   /** Spectator engagement: no sovereign on the field — allies and enemies resolve themselves. */
   spectator?: boolean;
   /** Spectator ridicule bout: an involuntary fighter (inmate, captive, Unterkind) is on the sand. */
@@ -2573,7 +2584,9 @@ export interface CombatState {
   /** Cinematic spectacle: the tactical grid, HUD and AP controls are hidden — watch, like a race. */
   spectacle?: boolean;
   /** The sovereign's thumbs, once per bout; survives a mid-bout save so it cannot be spent twice. */
-  spectacleVerdict?: 'spare' | 'slay';
+  spectacleVerdict?: SpectacleVerdict;
+  /** Random comedy rigs assigned by a humiliation verdict, one per fallen opponent. */
+  spectacleHumiliations?: SpectacleHumiliation[];
   /**
    * Mob purchases already made this bout. Durable (unlike the capped `logs`
    * marker), so evicting 14 log entries cannot re-open a spent `buy_mob` verb;

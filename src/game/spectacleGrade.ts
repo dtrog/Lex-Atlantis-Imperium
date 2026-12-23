@@ -184,7 +184,7 @@ export function gradeBout(input: BoutNarrativeInput): SpectacleGrade {
         Math.min(10, (input.interventions ?? []).length * 2) +
         gearSpectacle +
         boonSpectacle +
-        (combat.spectacleVerdict === 'slay' ? 6 : 0) -
+        (combat.spectacleVerdict === 'humiliate' ? 10 : combat.spectacleVerdict === 'slay' ? 6 : 0) -
         (turnsTaken > 12 ? 6 : 0)
     ),
     0,

@@ -18,6 +18,7 @@ import {
   computeHouseholdHoundPatrolPose,
   computeSoftwareGlCooldownMs,
   computeSovereignStep,
+  computeSpousePatrolPose,
   computeStructuralSceneKey,
   isStraightWalkable,
   isWalkableWorldPoint,
@@ -375,8 +376,8 @@ test('NpcCrowdController & patrol helpers keep Curia citizens, heirs, and househ
 
     const hd = crowd.houndPose;
     houndStates.add(hd.state);
-    const hdDist = Math.hypot(hd.x - (-8.2), hd.z - 7.6);
-    assert.ok(Math.abs(hdDist - 1.35) < 0.05, `hound drifted from fountain orbit: ${hdDist}`);
+    const hdDist = Math.hypot(hd.x - (-8.0), hd.z - 10.55);
+    assert.ok(Math.abs(hdDist - 1.2) < 0.05, `hound drifted from the south-terrace household orbit: ${hdDist}`);
 
     heirStates.add(crowd.heirPoses[0].state);
   }
@@ -520,4 +521,19 @@ test('computeSoftwareGlCooldownMs enforces minimum 80ms floor, 1.25x scaling, an
   assert.equal(computeSoftwareGlCooldownMs(100), 125);
   assert.equal(computeSoftwareGlCooldownMs(160), 200);
   assert.equal(computeSoftwareGlCooldownMs(1500), 220);
+});
+
+test('the Domus household terrace sits in the open, faces south visitors at ease, and stays clear of the villa footprints', () => {
+  for (let index = 0; index < 4; index += 1) {
+    const pose = computeHeirCourtyardPose(index, 0, false);
+    const homeX = -9.05 + index * 1.02;
+    assert.ok(Math.abs(pose.x - homeX) < 0.24, 'heir stays on their terrace plot');
+    if (index === 2) assert.ok(homeX + 0.22 < -6.6, 'the middle heir stays left of the terrace pillar in the Domus portrait');
+    assert.ok(pose.z > 10.25 && pose.z < 11.0, 'heir stands south of the villa wall, not inside it');
+    if (pose.state === 'idle') assert.equal(pose.yaw, 0, 'idle heirs face the south courtyard visitor');
+  }
+  const spouse = computeSpousePatrolPose(0);
+  assert.ok(spouse.x > -8.4 && spouse.x < -6.8 && spouse.z > 10.2 && spouse.z < 11.0, 'spouse patrols the open household terrace');
+  const hound = computeHouseholdHoundPatrolPose(0);
+  assert.ok(hound.z > 9.3, 'hound patrols the terrace rather than the villa interior');
 });

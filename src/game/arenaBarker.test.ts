@@ -207,17 +207,18 @@ test('the throne only closes the card, and the mob owns kill and mercy (A-2)', (
   const base = { ...makeCombat(campaign), phase: 'victory' as const, turn: 4 };
   const events = [ev(1, 'hit', { targetUnitId: 'enemy_bout_wolf', damage: 40, defeated: true })];
 
-  for (const verdict of [undefined, 'spare', 'slay'] as const) {
+  for (const verdict of [undefined, 'spare', 'slay', 'humiliate'] as const) {
     const combat: CombatState = verdict ? { ...base, spectacleVerdict: verdict } : base;
     const beats = deriveBoutBeats(input(combat, campaign, events));
     for (const beat of beats) {
       if (beat.kind === 'card_close') assert.equal(beat.speaker, 'imperator');
       else assert.notEqual(beat.speaker, 'imperator', `only card_close is imperial (${beat.kind})`);
       if (beat.kind === 'kill' || beat.kind === 'lull') assert.equal(beat.speaker, 'crowd');
-      if (beat.kind === 'mercy' || beat.kind === 'mercy_refused') assert.equal(beat.speaker, 'crowd');
+      if (beat.kind === 'mercy' || beat.kind === 'mercy_refused' || beat.kind === 'humiliation') assert.equal(beat.speaker, 'crowd');
     }
     if (verdict === 'spare') assert.ok(beats.some((b) => b.kind === 'mercy'));
     if (verdict === 'slay') assert.ok(beats.some((b) => b.kind === 'mercy_refused'));
+    if (verdict === 'humiliate') assert.ok(beats.some((b) => b.kind === 'humiliation'));
   }
 });
 

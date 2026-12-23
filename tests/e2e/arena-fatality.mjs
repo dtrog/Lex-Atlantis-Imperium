@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+/** Real Chrome proof: the world real-time show is skinned high-res, clean-sand theatre is readable again, and choosing Slay plays a wind-up → strike → restore fatality with no black bars or scrolling. */
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AppDriver, sleep } from './app-driver.mjs';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const shot = (name) => path.join(HERE, '..', '..', 'docs', 'screenshots', name);
+const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
+const rawSend = driver.cdp.send.bind(driver.cdp);
+driver.cdp.send = (method, params = {}, timeoutMs = 15000) => rawSend(method, params, timeoutMs === 15000 ? 45000 : timeoutMs);
+let phase = 'boot';
+const snap = () => driver.cdp.evaluate(() => {
+  const root = document.querySelector('[data-testid="combat-arena-3d"]');
+  const host = root?.querySelector('canvas')?.parentElement;
+  const a = (el, k) => el?.getAttribute(k) ?? null;
+  const boxOf = (el) => { const b = el?.getBoundingClientRect(); return b ? { x:Math.round(b.x), y:Math.round(b.y), width:Math.round(b.width), height:Math.round(b.height), right:Math.round(b.right), bottom:Math.round(b.bottom) } : null; };
+  const shown = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); const s = getComputedStyle(el); return b.width > 2 && b.height > 2 && s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity || 1) > 0.02; };
+  const q = (id) => root?.querySelector('[data-testid="' + id + '"]');
+  const word = q('arena-fatality-word');
+  return {
+    fatality: a(root,'data-arena-fatality'), attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'),
+    combatPhase: a(root,'data-combat-phase'), overlay: a(root,'data-arena-overlay'), theatre: a(root,'data-arena-theatre'), fullscreen: a(root,'data-battle-fullscreen'), intel: a(root,'data-battle-intel'),
+    eligible: a(host,'data-battle-highres-eligible'), applied: a(host,'data-battle-highres-applied'), models: a(host,'data-battle-highres-models'), meshes: a(host,'data-battle-skeletal-meshes'), animators: a(host,'data-battle-skeletal-animators'), bones: a(host,'data-battle-skeletal-bones'), moving: a(host,'data-battle-skeletal-moving'), motion: a(host,'data-battle-skeletal-motion'), states: a(host,'data-battle-skeletal-states'), ritual: a(root,'data-arena-ritual-level') || a(host,'data-arena-ritual-level'), inworldMarkers: a(host,'data-arena-inworld-markers'),
+    verdict: shown(q('spectacle-verdict')), slay: shown(q('spectacle-verdict-slay')), spare: shown(q('spectacle-verdict-spare')), verdictOpenButton: shown(q('arena-theatre-verdict-open')),
+    style: a(root,'data-arena-fatality-style'), move: a(root,'data-arena-fatality-move'),
+    windupText: q('arena-fatality-windup')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
+    moveText: q('arena-fatality-move')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
+    wordText: word?.textContent?.trim() ?? null, wordBox: boxOf(word), wordOpacity: word ? Number(getComputedStyle(word).opacity) : 0,
+    duelText: q('arena-fatality-duel')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
+    headerShown: shown(root?.querySelector('[data-arena-theatre-header="true"]')), railShown: shown(q('arena-fighter-rail')),
+    stage: boxOf(q('arena-stage')), rootScroll: root ? { top:Math.round(root.scrollTop), height:Math.round(root.scrollHeight), client:Math.round(root.clientHeight) } : null, viewport:[innerWidth,innerHeight],
+  };
+});
+try {
+  phase = 'world → real-time show';
+  await driver.resetAndBoot('?autostart=1');
+  await driver.navigateToWorld3D();
+  await driver.clickButton(/Gladiator Arena Fight/i);
+  await sleep(700);
+  await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
+  await driver.waitForCombatArenaReady();
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-theatre') === 'true', 5000, 100, 'auto theatre did not start');
+  await driver.waitFor(() => Number(document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') || 0) > 500, 12000, 100, 'show clock did not pass the intro');
+  if (await driver.cdp.evaluate(() => document.querySelector('[data-testid="spectacle-speed"]')?.getAttribute('data-speed')) === '1') await driver.clickSelector('[data-testid="spectacle-speed"]');
+  await sleep(450);
+  phase = 'skinned show is visible';
+  const live = await snap();
+  console.log('ARENA SKINNED SHOW', JSON.stringify({ eligible:live.eligible, applied:live.applied, models:live.models, meshes:live.meshes, animators:live.animators, bones:live.bones, moving:live.moving, motion:live.motion, states:live.states, ritual:live.ritual }));
+  assert.ok(Number(live.eligible) >= 9 && live.applied === live.eligible, 'every real-time show actor must get a high-res skinned attach: ' + JSON.stringify({eligible:live.eligible,applied:live.applied}));
+  assert.equal(live.models, 'citizen,executioner,hound,lion', 'both human and beast skinned models are on the sand');
+  assert.ok(Number(live.meshes) >= 140, 'hundreds of skinned meshes are in the show, not legacy placeholders');
+  assert.ok(Number(live.animators) >= 9 && Number(live.bones) >= 20 && Number(live.moving) >= 1, 'the show is running real skeletal animation');
+  assert.ok(Number(live.motion) > 0, 'skeletal bone motion is non-zero');
+  const states0 = JSON.parse(live.states || '{}');
+  assert.ok(Object.values(states0).reduce((a,b)=>a+b,0) === Number(live.animators), 'every animator reports one clip state');
+  assert.ok(Math.abs(Number(live.ritual) - 0.08) < 0.001, 'clean theatre dims the holo-ritual to 8%, got ' + live.ritual);
+  assert.equal(live.inworldMarkers, 'hidden', 'clean theatre hides floating nameplates and selection discs so the skinned cast reads');
+  assert.ok(live.stage.width >= 1300 && live.stage.height >= 700, 'the skinned show fills the viewport at entry: ' + JSON.stringify(live.stage));
+  assert.equal(live.rootScroll.height, live.rootScroll.client, 'no page scroll in the clean show');
+  assert.equal(live.verdict, false, 'no verdict card covers the skinned cast before the result');
+  await writeFile(shot('arena-show-clean-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'verdict → slay';
+  await driver.waitFor(() => Boolean(document.querySelector('[data-testid="spectacle-verdict"]')), 90000, 250, 'the show never produced a verdict');
+  await sleep(300);
+  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2500, 80, 'verdict overlay did not open');
+  await sleep(200);
+  const opened = await snap();
+  console.log('VERDICT OPEN', JSON.stringify({phase:opened.combatPhase, slay:opened.slay, victim:opened.victim, verdict:opened.verdict}));
+  assert.equal(opened.combatPhase, 'victory', 'this run must reach a victory verdict to expose the player choice');
+  assert.equal(opened.slay, true, 'Slay choice must be visible in the opened verdict');
+  const slayAt = Date.now();
+  await driver.clickSelector('[data-testid="spectacle-verdict-slay"]');
+  phase = 'fatality wind-up';
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'wind-up', 4000, 20, 'fatality wind-up never started');
+  const wind = await snap();
+  assert.equal(wind.style, 'imperial', 'the hero Valerius resolves to the Imperial finisher');
+  assert.equal(wind.move, 'Imperial Judgment', 'the signature move name is on the root');
+  assert.ok((wind.windupText || '').includes('The throne answers'), 'the wind-up shows the signature line');
+  assert.ok(!/sand claims/i.test(wind.windupText || ''), 'the old shared placeholder line is gone');
+  assert.equal(wind.overlay, 'none', 'the verdict sheet leaves the sand for the kill');
+  assert.equal(wind.verdict, false, 'no verdict card covers the kill');
+  assert.equal(wind.headerShown, false, 'header chrome hides for the kill');
+  assert.equal(wind.railShown, false, 'fighter rail hides for the kill');
+  assert.ok(wind.stage.width >= 1300 && wind.stage.height >= 700, 'the kill keeps the full-bleed arena canvas: ' + JSON.stringify(wind.stage));
+  assert.equal(wind.rootScroll.height, wind.rootScroll.client, 'no scroll while framing the kill');
+  assert.equal(wind.ritual, '0', 'the holo-seal and floating rings vanish for the kill');
+  await writeFile(shot('arena-fatality-windup-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'fatality strike';
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'strike', 3000, 20, 'fatality strike never started');
+  const strikeAt = Date.now() - slayAt;
+  assert.ok(strikeAt >= 600, 'the strike waits for the overhead clip contact (~722ms), got ' + strikeAt + 'ms');
+  await driver.waitFor(() => { const w = document.querySelector('[data-testid="arena-fatality-word"]'); return Boolean(w) && Number(getComputedStyle(w).opacity) >= 0.8; }, 2500, 25, 'FATALITY word never reached visible opacity');
+  const strike = await snap();
+  console.log('FATALITY STRIKE', JSON.stringify({attacker:strike.attacker, victim:strike.victim, word:strike.wordText, style:strike.style, move:strike.move, moveText:strike.moveText, strikeAt, duel:strike.duelText, wordBox:strike.wordBox, opacity:strike.wordOpacity, ritual:strike.ritual, stage:strike.stage, scroll:strike.rootScroll}));
+  assert.equal(strike.wordText, 'FATALITY');
+  assert.equal(strike.style, 'imperial', 'the attack keeps the same signature style at strike');
+  assert.equal(strike.moveText, 'Imperial Judgment', 'the move name remains above the FATALITY title');
+  assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the title must be a large screen-filling word');
+  assert.ok(strike.wordOpacity >= 0.8, 'the title is painted, not hidden under the capture');
+  assert.match(strike.duelText || '', / executes /i, 'the duel caption names the attacker and victim');
+  assert.ok(strike.attacker && strike.victim, 'attacker and victim are recorded as data attributes');
+  assert.equal(strike.ritual, '0', 'the cinematic stage keeps the ritual cleared');
+  assert.equal(strike.inworldMarkers, 'hidden', 'no in-world markers cover the kill');
+  assert.equal(strike.headerShown, false, 'no HUD returns under the title');
+  assert.equal(strike.stage.height >= 700, true, 'no black-band shrink during the kill');
+  await writeFile(shot('arena-fatality-strike-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'fatality restore';
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'none', 10000, 80, 'fatality never restored to the verdict');
+  await sleep(350);
+  const restored = await snap();
+  console.log('RESTORED', JSON.stringify({phase:restored.combatPhase, overlay:restored.overlay, verdict:restored.verdict, slay:restored.slay, stage:restored.stage, ritual:restored.ritual, scroll:restored.rootScroll}));
+  assert.equal(restored.combatPhase, 'victory');
+  assert.equal(restored.overlay, 'verdict', 'the verdict returns after the kill cinematic');
+  assert.equal(restored.verdict, true, 'the verdict sheet is reachable again');
+  assert.equal(restored.slay, true, 'Slay is visible again only after the cinematic completes');
+  assert.ok(restored.stage.width >= 1300 && restored.stage.height >= 700, 'the restored verdict keeps the large stage');
+  assert.equal(restored.rootScroll.height, restored.rootScroll.client, 'no root scroll after the kill');
+  assert.ok(Math.abs(Number(restored.ritual) - 0.08) < 0.001, 'the clean show ritual returns to 8% after the kill');
+  assert.equal(restored.headerShown, true, 'header chrome returns after the kill');
+  assert.equal(restored.railShown, true, 'fighter rail returns after the kill');
+  assert.equal(restored.inworldMarkers, 'hidden', 'the clean show stays free of overlapping in-world plates after the kill');
+  await writeFile(shot('arena-fatality-restored-live.png'), await driver.cdp.captureScreenshot());
+  await driver.clearErrorsAndAssertClean('arena fatality');
+  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-restored-live.png'], skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity} }));
+} catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

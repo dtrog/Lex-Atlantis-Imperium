@@ -690,7 +690,7 @@ test('Wave 9 — Imperial Box PiP: second camera, gated scissored pass after the
   assert.ok(mainAt > 0 && insetAt > mainAt, 'PiP renders after the main pass');
   assert.match(
     frame,
-    /if \(arenaShowActiveRef\.current && insetEligibleRef\.current\) \{/
+    /if \(arenaShowActiveRef\.current && insetEligibleRef\.current(?: && !arenaTheatreCleanRef\.current)?\) \{/
   );
   assert.match(frame, /const w = container\.clientWidth;/);
   assert.match(frame, /const h = container\.clientHeight;/);

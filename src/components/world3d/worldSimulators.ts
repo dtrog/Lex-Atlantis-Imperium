@@ -1054,13 +1054,14 @@ export function computeSpousePatrolPose(
 ): PatrolPose {
   const t = elapsed * 0.42;
   const moving = Math.sin(t * 0.65) > -0.25;
-  const x = -7.5 + Math.sin(t) * 0.65;
-  const z = 6.7 + Math.cos(t * 0.8) * 0.45;
+  const x = -7.6 + Math.sin(t) * 0.65;
+  const z = 10.55 + Math.cos(t * 0.8) * 0.3;
   const vx = Math.cos(t) * 0.65;
   const vz = -Math.sin(t * 0.8) * 0.45 * 0.8;
+  // At ease the household turns south toward visitors instead of showing their backs.
   const yaw = moving
     ? Math.atan2(vx, vz)
-    : Math.atan2(-8.2 - x, 7.6 - z);
+    : 0;
   if (out) {
     out.x = x;
     out.y = 0;
@@ -1084,8 +1085,9 @@ export function computeHeirCourtyardPose(
   isMartial: boolean,
   out?: PatrolPose,
 ): PatrolPose {
-  const homeX = -8.8 + index * 0.95;
-  const homeZ = 8.6;
+  // Household terrace: south of the villas, on open ground the Domus camera can see.
+  const homeX = -9.05 + index * 1.02;
+  const homeZ = 10.6;
   const phase = elapsed * 0.65 + index * 1.35;
   const swingWindowSeconds = (phase % 4.5) / 0.65;
 
@@ -1110,11 +1112,12 @@ export function computeHeirCourtyardPose(
   }
 
   const moving = Math.sin(phase * 0.7) > 0.15;
-  const x = homeX + Math.sin(phase) * 0.32;
+  const x = homeX + Math.sin(phase) * 0.22;
   const z = homeZ + Math.cos(phase * 0.9) * 0.26;
+  // At ease the heirs face the south terrace visitor; the braid, laurel and sash read at a glance.
   const yaw = moving
     ? Math.atan2(Math.cos(phase), -Math.sin(phase * 0.9))
-    : Math.atan2(-8.2 - x, 7.6 - z);
+    : 0;
 
   if (out) {
     out.x = x;
@@ -1138,9 +1141,9 @@ export function computeHouseholdHoundPatrolPose(
   elapsed: number,
   out?: PatrolPose,
 ): PatrolPose {
-  const cx = -8.2;
-  const cz = 7.6;
-  const radius = 1.35;
+  const cx = -8.0;
+  const cz = 10.55;
+  const radius = 1.2;
   const cycle = elapsed * 0.78;
   // Pause to sniff & wag tail periodically
   const sniffGate = Math.sin(cycle * 0.45);
@@ -1170,9 +1173,9 @@ export function computeHouseholdHoundPatrolPose(
 
 export class NpcCrowdController {
   readonly citizenPoses: PatrolPose[];
-  readonly spousePose: PatrolPose = { x: -7.5, y: 0, z: 6.7, yaw: 0, state: 'idle' };
+  readonly spousePose: PatrolPose = { x: -7.6, y: 0, z: 10.55, yaw: 0, state: 'idle' };
   readonly heirPoses: PatrolPose[];
-  readonly houndPose: PatrolPose = { x: -7.1, y: 0, z: 7.9, yaw: 0, state: 'idle' };
+  readonly houndPose: PatrolPose = { x: -8.0, y: 0, z: 11.75, yaw: 0, state: 'idle' };
 
   constructor(maxCitizens = 7, maxHeirs = 4) {
     this.citizenPoses = Array.from({ length: maxCitizens }, (_, idx) =>

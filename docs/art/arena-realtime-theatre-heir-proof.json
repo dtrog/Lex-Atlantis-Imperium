@@ -1,0 +1,684 @@
+{
+  "schema": "lex-atlantis.arena-realtime-theatre-heir-proof.v1",
+  "date": "2026-12-23",
+  "status": "pass",
+  "goal": "Make the world-triggered Real-Time Arena Show a full-bleed clean theatre, replace scroll HUD with side-sheet overlays, preserve full-size post-fight state, show the skinned high-resolution cast without ritual/marker clutter, animate the player-chosen Slay as an impact-synced signature fatality, and render the right new female or male heir (including all Mädchen) in the world and Domus portrait.",
+  "unitGate": {
+    "command": "npm run lint && npm test",
+    "tests": 2308,
+    "pass": 2308,
+    "fail": 0,
+    "durationMs": 35093.744666,
+    "gitDiffCheck": 0,
+    "signatureTests": 4
+  },
+  "flow": {
+    "worldEntry": "ImperiumWorld3DView onLaunchGladiatorGames → App.launchCombatMission(..., theatreOnOpen=true) → CombatArena3D autoTheatre → initial battleFullscreen + data-arena-theatre=true",
+    "root": "fixed inset-0 [100dvh], body scroll locked, capture-phase Escape exits theatre without the pause modal; native requestFullscreen is offered as an enhancement"
+  },
+  "theatre": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "stage": {
+      "x": 12,
+      "y": 134,
+      "width": 1416,
+      "height": 756,
+      "right": 1428,
+      "bottom": 890
+    },
+    "rootScroll": {
+      "top": 0,
+      "height": 900,
+      "client": 900
+    },
+    "visibleQuiet": 0,
+    "overlayButtons": [
+      "bets",
+      "humiliations",
+      "schemes"
+    ],
+    "oldHudToggle": false,
+    "postfight": {
+      "stageBefore": [
+        1416,
+        756
+      ],
+      "stageAfter": [
+        1416,
+        756
+      ],
+      "letterbox": "none",
+      "rootScroll": {
+        "top": 0,
+        "height": 900,
+        "client": 900
+      },
+      "verdictSheet": {
+        "x": 964,
+        "y": 140,
+        "width": 460,
+        "height": 311,
+        "right": 1424,
+        "bottom": 451
+      },
+      "defaultOutcomeVisible": false
+    }
+  },
+  "cleanShow": {
+    "highresEligible": 9,
+    "highresApplied": 9,
+    "models": "citizen,executioner,hound,lion",
+    "skinnedMeshes": 151,
+    "animators": 9,
+    "bones": 20,
+    "moving": 9,
+    "boneMotion": 0.02463,
+    "states": {
+      "idle": 6,
+      "move": 0,
+      "attack": 2,
+      "block": 1,
+      "hit": 0,
+      "defeat": 0
+    },
+    "ritualLevel": 0.08,
+    "inworldMarkers": "hidden"
+  },
+  "fatality": {
+    "trigger": "player clicks spectacle-verdict-slay in opened victory verdict",
+    "stages": [
+      "wind-up",
+      "strike",
+      "none"
+    ],
+    "attacker": "Valerius Corvus",
+    "victim": "Murmillo Arena Champion",
+    "duel": "Valerius Corvus executes Murmillo Arena Champion",
+    "title": "FATALITY",
+    "titleBox": {
+      "x": 226,
+      "y": 119,
+      "width": 989,
+      "height": 175,
+      "right": 1214,
+      "bottom": 293
+    },
+    "titleOpacity": 0.874276,
+    "strikeRitual": 0,
+    "strikeMarkers": "hidden",
+    "strikeStage": [
+      1416,
+      890
+    ],
+    "rootScroll": {
+      "top": 0,
+      "height": 900,
+      "client": 900
+    },
+    "restored": {
+      "overlay": "verdict",
+      "verdictVisible": true,
+      "slayVisible": true,
+      "stage": [
+        1416,
+        756
+      ],
+      "ritual": 0.08,
+      "header": true,
+      "rail": true,
+      "inworldMarkers": "hidden"
+    },
+    "blackBands": false,
+    "notes": "Signature stroke resolves from the attacker; slow-motion window 1700ms. Strike beat is finisherImpactDelay(style): 0.722s for imperial overhead, 0.626s for vanguard thrust, 0.71s for cleave styles, 0.65s for beast bite. Restore is strikeDelay + 1.95s. Camera, actor transforms/states/markers restored.",
+    "style": "imperial",
+    "move": "Imperial Judgment",
+    "windup": "The thumbs turn down / The throne answers",
+    "strikeAtMs": 762
+  },
+  "heirs": {
+    "models": {
+      "heir_female": {
+        "bones": 19,
+        "triangles": 19528,
+        "sourceParts": 300,
+        "riggedPrimitives": 20
+      },
+      "heir_male": {
+        "bones": 19,
+        "triangles": 12376,
+        "sourceParts": 149,
+        "riggedPrimitives": 13
+      }
+    },
+    "seededFixture": [
+      "Seraphina Corvus:female",
+      "Lyra Corvus:female Mädchen",
+      "Aurelian Corvus:male"
+    ],
+    "before": {
+      "eligible": 34,
+      "applied": 34,
+      "heirFemale": 3,
+      "heirMale": 1,
+      "animators": 50
+    },
+    "after": {
+      "eligible": 35,
+      "applied": 35,
+      "heirFemale": 4,
+      "heirMale": 1,
+      "animators": 51,
+      "bones": 20,
+      "moving": 51,
+      "boneMotion": 0.04525,
+      "loaded": [
+        "vanguard",
+        "citizen",
+        "scribe",
+        "hound",
+        "heir_female",
+        "lion",
+        "heir_male",
+        "executioner",
+        "psychiatrist"
+      ],
+      "labelsHidden": true
+    },
+    "domusCast": [
+      {
+        "name": "Seraphina Corvus",
+        "model": "heir_female",
+        "x": -8.87,
+        "z": 10.51,
+        "screenX": 680,
+        "screenY": 1042
+      },
+      {
+        "name": "Lyra Corvus",
+        "model": "heir_female",
+        "x": -8.11,
+        "z": 10.34,
+        "screenX": 810,
+        "screenY": 1014
+      },
+      {
+        "name": "Aurelian Corvus",
+        "model": "heir_male",
+        "x": -7.01,
+        "z": 10.42,
+        "screenX": 990,
+        "screenY": 1000
+      }
+    ],
+    "terrace": {
+      "heirHomeX": "-9.05 + index * 1.02",
+      "heirHomeZ": 10.6,
+      "spouseCenter": [
+        -7.6,
+        10.55
+      ],
+      "houndCenter": [
+        -8,
+        10.55
+      ],
+      "domusCamera": {
+        "pos": [
+          -9.2,
+          2.2,
+          15
+        ],
+        "target": [
+          -8,
+          1.05,
+          10.5
+        ]
+      },
+      "autoHideLabelsOnDomus": true
+    }
+  },
+  "e2e": [
+    {
+      "command": "node tests/e2e/arena-theatre.mjs",
+      "exit": 0
+    },
+    {
+      "command": "node tests/e2e/arena-postfight.mjs",
+      "exit": 0
+    },
+    {
+      "command": "node tests/e2e/arena-fatality.mjs",
+      "exit": 0,
+      "signatureEvidence": {
+        "style": "imperial",
+        "move": "Imperial Judgment",
+        "strikeAtMs": 762,
+        "titleBox": {
+          "x": 226,
+          "y": 119,
+          "width": 989,
+          "height": 175,
+          "right": 1214,
+          "bottom": 293
+        },
+        "titleOpacity": 0.874276
+      }
+    },
+    {
+      "command": "node tests/e2e/heir-identity.mjs",
+      "exit": 0
+    },
+    {
+      "command": "node tests/e2e/madchen-yard.mjs",
+      "exit": 0,
+      "note": "yard screenshot refreshed; tests/e2e/madchen-yard.mjs prints yard rows incl. Lyra Corvus and Aemilia Vex, vanguardLoaded true"
+    }
+  ],
+  "manifest": {
+    "sources": [
+      {
+        "path": "src/components/CombatArena3D.tsx",
+        "bytes": 315820,
+        "md5": "6f799fbc99606dd723aad970ad5b19da",
+        "sha256": "17d0983f854fa4a344807e4f9295c225e1dab46d65549c5539d794e8a9cb58f6"
+      },
+      {
+        "path": "src/components/scene3d/arenaEnvironment.ts",
+        "bytes": 98232,
+        "md5": "cabc42cdd56d54d81a911b994cfe599a",
+        "sha256": "75eb8774d39f43e61affc053ebe09c64d4adced1a98b3da44068217fadd8cd65"
+      },
+      {
+        "path": "src/components/scene3d/combatVfx3d.ts",
+        "bytes": 50815,
+        "md5": "bd0fa4e68e37c8abc8910811e96f0fa0",
+        "sha256": "da5c6e565e315a3d410f49787cf939bfe1046cf674358061acaf5d5de9282a68"
+      },
+      {
+        "path": "src/components/ImperiumWorld3DView.tsx",
+        "bytes": 412101,
+        "md5": "95f74ab926556a5b235778ff900d28a9",
+        "sha256": "50731f765d9bb0772230b93861384f73cf8bf86cb2c1aa8efd24995e7cb666b4"
+      },
+      {
+        "path": "src/components/world3d/worldSimulators.ts",
+        "bytes": 35137,
+        "md5": "c0d671d940d1d86964ed115a9a8449b1",
+        "sha256": "a1fc640ee3003fad399b5dadedbd84cb2db73a25a93650748842f66a6a8c4703"
+      },
+      {
+        "path": "src/components/world3d/livingCast.ts",
+        "bytes": 18402,
+        "md5": "465dc7df3a24979f1c2279b314a5162f",
+        "sha256": "b5b9f760e0af97e0293cf4410ae7a250a8b365df9b2bf6797fb5c564b1b7239f"
+      },
+      {
+        "path": "src/components/RaceTrack3D.tsx",
+        "bytes": 87920,
+        "md5": "a13509b26906b63bab483f6611846ada",
+        "sha256": "979d39ec6c7246b1369ff9b1a8e9058ba7bc75b047175982b944aa603f28e8a9"
+      },
+      {
+        "path": "src/App.tsx",
+        "bytes": 209397,
+        "md5": "81bb96b91413431f6a45cc8b5b6dc200",
+        "sha256": "fe8674449625500094343f411f7b656cb59b4f536e6159520bbfe56e304b5e66"
+      },
+      {
+        "path": "src/game/combatEngine.ts",
+        "bytes": 110567,
+        "md5": "90595cac5b8929259234512630a0ecc1",
+        "sha256": "5e8f3d9a90846e3828843965c8887eb2fab0c6263de89fcee54d5c5e095465ce"
+      },
+      {
+        "path": "src/game/arenaFinisher.ts",
+        "bytes": 3344,
+        "md5": "9a40f4c87cc53c50c10720a1c406cf49",
+        "sha256": "d2b9d66a709aa0aa85ff707897260926ecf65415754d471c5c4a1bbdcbc5c758"
+      }
+    ],
+    "models": [
+      {
+        "path": "public/models/heir_female.glb",
+        "bytes": 527632,
+        "md5": "909ae5eec5a479168d814fa7fc4f9a7e",
+        "sha256": "637b8d781c009f9907a4ad98c609cfa2c555cbeac50b0db31583d7d241f4ffa9"
+      },
+      {
+        "path": "public/models/heir_male.glb",
+        "bytes": 419816,
+        "md5": "740cac7f12be469fe36385013f114e64",
+        "sha256": "9dc7f1872e1de85333ba36d9a415171a3426eac3e07bafeeebbf10e19df51bed"
+      },
+      {
+        "path": "public/models/rigged/heir_female_rigged.glb",
+        "bytes": 670136,
+        "md5": "c92857c24265f744b626aa10b93385ed",
+        "sha256": "a62cbc9d47401ae271da3e17f5e2625d723008892beeb3e64c81b160fd755c48"
+      },
+      {
+        "path": "public/models/rigged/heir_male_rigged.glb",
+        "bytes": 604924,
+        "md5": "a70dd7dbca44642598b97bb22b4f6d4a",
+        "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
+      }
+    ],
+    "tools": [
+      {
+        "path": "scripts/blender/heir_models.py",
+        "bytes": 10937,
+        "md5": "c249974e7d226cd2e13ed0a778e60a89",
+        "sha256": "8a2984123804add5391b74bf1c5e3f8ec54da47624d0c148eaa15c0704fd7c11"
+      },
+      {
+        "path": "scripts/blender/rig_heir_cast.py",
+        "bytes": 13928,
+        "md5": "b72b91b2077060be7b48531442a839cb",
+        "sha256": "dcda40e44ec32b23363dc48321fcc1bf81f7f47e82f4565226c28163c2fcfe4d"
+      }
+    ],
+    "tests": [
+      {
+        "path": "src/game/arenaAtmosphere.test.ts",
+        "bytes": 13975,
+        "md5": "90920aa97794eedc16a24b9e886bbff6",
+        "sha256": "262575e6e1ba1693812cb6b0bac81af3dd99bd189bb57c5611cee8cbe1c22882"
+      },
+      {
+        "path": "src/game/arenaPlayability.test.ts",
+        "bytes": 59857,
+        "md5": "281a55ff3e938a0016931d55c02c2a47",
+        "sha256": "f4bed7adfc07c8251939abb63f2f230c371de97b8019466ac6678af0e16481e2"
+      },
+      {
+        "path": "src/game/heirModels.test.ts",
+        "bytes": 4726,
+        "md5": "9e062f36518545eda2bab8551c84b25e",
+        "sha256": "326e2bcd8df56194e5855b6f39359b0c1d8ab277aad2fc440b66a027b8233c91"
+      },
+      {
+        "path": "src/game/world3dSimulation.test.ts",
+        "bytes": 20473,
+        "md5": "8746fc4b4fc43fc3e5620ec7ee155404",
+        "sha256": "a4c559925be326e70fd94073d917d9ff0b0937744f6efe85420c805356d5a382"
+      },
+      {
+        "path": "tests/e2e/arena-theatre.mjs",
+        "bytes": 11099,
+        "md5": "fc77d0a950716295c17bd64a3e4038a3",
+        "sha256": "9d453670b5447bc7bb8b23eb7dbf47927ee3973f8835125892557dd2597d634d"
+      },
+      {
+        "path": "tests/e2e/arena-postfight.mjs",
+        "bytes": 9197,
+        "md5": "4f56a152dc0a3ea2756f07a3607a6301",
+        "sha256": "932c9b0bbffe97acaac23ff37d8174cf1a347d0ccad4cad5ba555d1aedb01944"
+      },
+      {
+        "path": "tests/e2e/arena-fatality.mjs",
+        "bytes": 13029,
+        "md5": "c502c38e827f7d457a7764c46897ac2e",
+        "sha256": "2ba503bd57b3a9ca87bcb3a87d4f911a1a30488ae8f3ad4bb47741770cd2f80d"
+      },
+      {
+        "path": "tests/e2e/heir-identity.mjs",
+        "bytes": 13102,
+        "md5": "6616d85fce1ff73a3f80094edbe0474b",
+        "sha256": "49a0ba9a1271d097d75b8324a4c963a78e288e5d2d8844cccf0b9203dcbe1217"
+      },
+      {
+        "path": "tests/e2e/madchen-yard.mjs",
+        "bytes": 11830,
+        "md5": "5824f02e8e94af61ce5278127433a2f4",
+        "sha256": "c1593611ea508ad8d3b5e12aa5dd628abc55d1183deda6f6a57c65327615e44b"
+      },
+      {
+        "path": "src/game/arenaFinisher.test.ts",
+        "bytes": 5416,
+        "md5": "d4014d594bd86781eb58636881e2a386",
+        "sha256": "397b174a1f100a7c5ed0e7c824434f6d75e80fbed9568ecb6c2bb4197bbdd32e"
+      }
+    ],
+    "guides": [
+      {
+        "path": "docs/arena-realtime-theatre-and-fatality.md",
+        "bytes": 11052,
+        "md5": "ccd1c22e4bf4a3dd1138c1a7964fb01c",
+        "sha256": "971318fbeec1788e7ced3c0be66648f312f9a3531e6cd3560d6ca2c5b4da1823"
+      },
+      {
+        "path": "docs/heir-identity-and-rigged-heirs.md",
+        "bytes": 7255,
+        "md5": "7203030497bee0a6f63a830a3f66caec",
+        "sha256": "b60c712daef5b5a61e3a9c65295168cea6f1d05df095df812eea9f52b430fcea"
+      },
+      {
+        "path": "docs/arena-clarity-and-fullscreen.md",
+        "bytes": 6731,
+        "md5": "1eca57acfe554953c8b624274c356d47",
+        "sha256": "beaa6b66c48d595d51072f22683346852a3cb476498ea85867a1de7ad0c4f6e9"
+      },
+      {
+        "path": "docs/skeletal-cast-animation.md",
+        "bytes": 8430,
+        "md5": "7e55812b467d66647b03acad9537638f",
+        "sha256": "eef7cf53cd7aca6c8b42efb9559b598190d5258a66026791f555b597264ebf60"
+      },
+      {
+        "path": "DOCUMENTATION.md",
+        "bytes": 200203,
+        "md5": "6a02fec2b59c1c548581f1e1ccfdc38b",
+        "sha256": "413a89b67703ae9a54f00bb8c93ae13b9f06e5a6a86116cafc63f3d8dbbecb87"
+      }
+    ],
+    "screenshots": [
+      {
+        "path": "docs/screenshots/arena-theatre-clean-live.png",
+        "bytes": 1170812,
+        "md5": "8e9fe4f5c1d65c40f94f02d22a53f5e4",
+        "sha256": "b9178abda50dfc1428a8ecdf90e8ed2ceafa21230e409bba2854e172bb5f473e"
+      },
+      {
+        "path": "docs/screenshots/arena-show-clean-live.png",
+        "bytes": 1165714,
+        "md5": "9f48325f6d768d424be70f9931a11617",
+        "sha256": "b5f7968104f552bbfcbf510be31331e0dc6ff14922d101e257e8778c1f56dc3a"
+      },
+      {
+        "path": "docs/screenshots/arena-overlay-bets-live.png",
+        "bytes": 1097549,
+        "md5": "3d84ec540a5b072507990590765fa1ca",
+        "sha256": "98ce7a297450bc10353fc6664f99e7dab15345ff955c4eec97511c7b7fd0d480"
+      },
+      {
+        "path": "docs/screenshots/arena-overlay-humiliations-live.png",
+        "bytes": 1113932,
+        "md5": "2227949059e23727106419fe6b754e13",
+        "sha256": "8bbb87aa5641faf4b34304f09e4fe0612ead1747e8899f183aafc18c69a9509e"
+      },
+      {
+        "path": "docs/screenshots/arena-overlay-schemes-live.png",
+        "bytes": 1103839,
+        "md5": "1ee425ad3c4ce627054ce2bfee65f28f",
+        "sha256": "bc8d5e3c7ab56061bfc12aabaaabd21e86bed146f37760ab6785317ff87bbff1"
+      },
+      {
+        "path": "docs/screenshots/arena-postfight-theatre-live.png",
+        "bytes": 1168893,
+        "md5": "99a68067e7afec78b110f63fc78b64cb",
+        "sha256": "fe5f78d6bf8de1bb7ec621e748bfaadfc531986dbbaf882f78384df4c5b32eb8"
+      },
+      {
+        "path": "docs/screenshots/arena-fatality-windup-live.png",
+        "bytes": 1114046,
+        "md5": "6c87693483947c2d01401e8edf13a84a",
+        "sha256": "9f73d9f139b111600fc15b6e5b67e8c8961ee39466e5338047f9abf8f9499550"
+      },
+      {
+        "path": "docs/screenshots/arena-fatality-strike-live.png",
+        "bytes": 1108886,
+        "md5": "f8a95ad218ac6e306ba57b0ea9ac7b74",
+        "sha256": "a75b5511f382beaf760de64468f945cd19425553799cd7bc4f25514a252be1cd"
+      },
+      {
+        "path": "docs/screenshots/arena-fatality-restored-live.png",
+        "bytes": 1148472,
+        "md5": "fcbebb4857fff0e2dad57da65dad17e2",
+        "sha256": "16c1da4294c12642d19c4cf038919c43cd556c3c7c9d172c6185a5d3988d564e"
+      },
+      {
+        "path": "docs/screenshots/heir-models-live.png",
+        "bytes": 637825,
+        "md5": "acf06d95164ef627cebbcd3ee5eb878c",
+        "sha256": "2723471aaba83493952da24012e4e619b50b56ac37ff24631a53b002a43a4d17"
+      },
+      {
+        "path": "docs/screenshots/heir-models-immersive-live.png",
+        "bytes": 761577,
+        "md5": "35e70f16f26e73f94fe70cf4e6daa5ca",
+        "sha256": "ede78d9c52a26c25f1b7b96fc708aa92e1f2c1a57d99e54c6904b776afa380e1"
+      },
+      {
+        "path": "docs/screenshots/madchen-yard-live.png",
+        "bytes": 1038977,
+        "md5": "cdf6a1551369730599cd0abcd4b34e19",
+        "sha256": "a5c09d6592997da1e7f8a8a06aeda53c19b312f96b66708f85788291327058b4"
+      },
+      {
+        "path": "docs/visuals/character_heir_female_preview.png",
+        "bytes": 1472119,
+        "md5": "4be031f68ac445e8c546ac310edd6d66",
+        "sha256": "6454f6b31504adfa2db1d3e4ee6b6bd52f22e420854c0c4d9ce82e3e2951160d"
+      },
+      {
+        "path": "docs/visuals/character_heir_male_preview.png",
+        "bytes": 1486588,
+        "md5": "7f5214e72a49c47c9d94f686628c69f2",
+        "sha256": "ac608847c0beb450e6cd3d39815da5148c8c265ca327261b7050035bfef031f5"
+      }
+    ]
+  },
+  "limits": [
+    "The browser proof is real headless Chrome at 1440x900 with software WebGL. Native browser fullscreen may be refused outside a gesture and document.fullscreenElement can be null; the fixed CSS full-viewport fallback is the verified mode.",
+    "The fatality is a procedural cinematic built from existing rig attack/hit/defeat clips, with six signature variants chosen from actor archetype and authored timing/camera/VFX/title — not bespoke motion-capture or a rendered video. Only the hero→imperial route is captured in the live browser proof; the other five styles have unit and source-contract coverage.",
+    "Heir sculptures are stylised Blender art with the shared six-clip rig; no lip-sync or bespoke facial animation is claimed.",
+    "Only tests/e2e/heir-identity.mjs seeds the fixture heirs; those names are not shipped in a player save. The proof hashes are from the final working tree and do not imply a Git commit."
+  ],
+  "signatureFinishers": {
+    "source": "src/game/arenaFinisher.ts",
+    "rule": "Beast first, then the visible skinned model (heir_female→maedchen, executioner→carnifex, vanguard→vanguard), then role/id (Mädchen, Carnifex, vanguard, sovereign/imperator/hero), else gladiator.",
+    "timing": "finisherImpactDelay(style) = FATALITY_ATTACK_START(0.05) + FATALITY_ATTACK_DURATION(1.2) * style.impact; restore = strikeDelay + 1.95s",
+    "styles": [
+      {
+        "id": "imperial",
+        "label": "Imperial Judgment",
+        "windup": "The throne answers",
+        "clip": "overhead",
+        "impact": 0.56,
+        "delaySeconds": 0.722,
+        "element": "imperial",
+        "accent": "#ffd57a"
+      },
+      {
+        "id": "vanguard",
+        "label": "Vanguard Ascendant",
+        "windup": "The lance has the floor",
+        "clip": "thrust",
+        "impact": 0.48,
+        "delaySeconds": 0.626,
+        "element": "aether",
+        "accent": "#8df5e7"
+      },
+      {
+        "id": "maedchen",
+        "label": "Mädchen's Edict",
+        "windup": "The halo answers",
+        "clip": "cleave",
+        "impact": 0.55,
+        "delaySeconds": 0.71,
+        "element": "aether",
+        "accent": "#7ee9d6"
+      },
+      {
+        "id": "carnifex",
+        "label": "Carnifex Cleave",
+        "windup": "The axe remembers its office",
+        "clip": "cleave",
+        "impact": 0.55,
+        "delaySeconds": 0.71,
+        "element": "pyro",
+        "accent": "#ff8a51"
+      },
+      {
+        "id": "gladiator",
+        "label": "Crowd Verdict",
+        "windup": "The crowd has seen enough",
+        "clip": "cleave",
+        "impact": 0.55,
+        "delaySeconds": 0.71,
+        "element": "physical",
+        "accent": "#ffc65c"
+      },
+      {
+        "id": "beast",
+        "label": "Savage Maul",
+        "windup": "The fangs take their due",
+        "clip": "bite",
+        "impact": 0.5,
+        "delaySeconds": 0.65,
+        "element": "physical",
+        "accent": "#ffb56b",
+        "slash": false
+      }
+    ],
+    "unitEvidence": "src/game/arenaFinisher.test.ts — 4/4 passing tests for six unique styles, visible-model precedence, exact impact delays and source-contract wiring.",
+    "browserEvidence": "Valerius (hero) resolved to imperial / Imperial Judgment; strike attribute first seen 762ms after the click; signature label visible over FATALITY."
+  },
+  "signatureRun": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "style": "imperial",
+    "move": "Imperial Judgment",
+    "windupText": "The thumbs turn downThe throne answers",
+    "strikeAtMs": 762,
+    "title": "FATALITY",
+    "titleBox": {
+      "x": 226,
+      "y": 119,
+      "width": 989,
+      "height": 175,
+      "right": 1214,
+      "bottom": 293
+    },
+    "titleOpacity": 0.874276,
+    "duelText": "Valerius Corvus executes Murmillo Arena Champion",
+    "stage": [
+      1416,
+      890
+    ],
+    "rootScroll": {
+      "top": 0,
+      "height": 900,
+      "client": 900
+    },
+    "restored": {
+      "overlay": "verdict",
+      "stage": [
+        1416,
+        756
+      ],
+      "ritual": 0.08,
+      "header": true,
+      "rail": true,
+      "scroll": {
+        "top": 0,
+        "height": 900,
+        "client": 900
+      }
+    }
+  }
+}

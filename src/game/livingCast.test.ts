@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createInitialCampaign } from './strategyEngine';
 import {
   HIGH_RES_CAST_MODELS,
+  heirModelIdForGender,
   liftArenaGearToHighRes,
   resolveLivingRetinue,
   retinueFormationPoint,
@@ -66,13 +67,13 @@ function campaignFixture(): CampaignState {
   return c;
 }
 
-test('all seven high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
+test('all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
   const ids = Object.keys(HIGH_RES_CAST_MODELS).sort();
-  assert.deepEqual(ids, ['citizen', 'executioner', 'hound', 'lion', 'psychiatrist', 'scribe', 'vanguard']);
+  assert.deepEqual(ids, ['citizen', 'executioner', 'heir_female', 'heir_male', 'hound', 'lion', 'psychiatrist', 'scribe', 'vanguard']);
   const seen = new Set<string>();
   for (const id of ids) {
     const model = HIGH_RES_CAST_MODELS[id as keyof typeof HIGH_RES_CAST_MODELS];
-    assert.match(model.url, /^\/models\/[a-z0-9_]+\.glb$/);
+    assert.match(model.url, /^\/models\/(?:rigged\/)?[a-z0-9_]+\.glb$/);
     assert.equal(seen.has(model.url), false, 'each role maps to a distinct Blender GLB: ' + id);
     seen.add(model.url);
     const path = join(ROOT, 'public', model.url);
@@ -95,7 +96,8 @@ test('the two new beast GLBs match the Blender manifest byte-for-byte', () => {
     assert.equal(data.length, asset.glb.bytes, asset.asset + ' byte count');
     assert.equal(sha256(data), asset.glb.sha256, asset.asset + ' sha256');
     assert.equal(triangleCount(glbJson(data)), asset.tris, asset.asset + ' triangle count');
-    assert.equal(HIGH_RES_CAST_MODELS[asset.asset.includes('lion') ? 'lion' : 'hound'].url, '/models/' + asset.glb.path.split('/').pop());
+    assert.equal(HIGH_RES_CAST_MODELS[asset.asset.includes('lion') ? 'lion' : 'hound'].sourceUrl, '/models/' + asset.glb.path.split('/').pop());
+    assert.match(HIGH_RES_CAST_MODELS[asset.asset.includes('lion') ? 'lion' : 'hound'].url, /\/models\/rigged\//);
   }
 });
 
@@ -146,7 +148,14 @@ test('a spouse ally and an heir ally receive their role tags and gendered high-r
   heirCampaign.activeAllySupport = { id: 'heir_unit_youth', name: 'Heir Unit Youth', roleTag: 'Heir Apparent', source: 'Child', attack: 18, maxHp: 50 };
   const heir = resolveLivingRetinue(heirCampaign);
   assert.equal(heir[0].roleTag, 'Heir · Battle-bound');
-  assert.equal(heir[0].modelId, 'vanguard', 'the heir gender chooses the high-resolution mesh');
+  assert.equal(heir[0].modelId, 'heir_female', 'a daughter uses the bespoke female heir model');
+  assert.equal(heirModelIdForGender('female'), 'heir_female');
+  assert.equal(heirModelIdForGender('male'), 'heir_male');
+  assert.equal(heirModelIdForGender(undefined), 'heir_male');
+  heirCampaign.dynasty.heirs.push({ id: 'heir_unit_son', name: 'Heir Unit Son', gender: 'male' } as unknown as (typeof heirCampaign.dynasty.heirs)[number]);
+  heirCampaign.activeAllySupport = { id: 'heir_unit_son', name: 'Heir Unit Son', roleTag: 'Heir Apparent', source: 'Child', attack: 18, maxHp: 50 };
+  const son = resolveLivingRetinue(heirCampaign);
+  assert.equal(son[0].modelId, 'heir_male', 'a son uses the bespoke male heir model, not a generic soldier or spouse');
 })
 
 test('formation points stay at a stable lateral offset behind the hero through rotation', () => {
@@ -191,6 +200,14 @@ test('world wiring exposes complete high-res coverage, retinue diagnostics and v
   assert.ok(view.includes('data-highres-cast-eligible'));
   assert.ok(view.includes('data-highres-cast-applied'));
   assert.ok(view.includes('data-arena-highres-eligible'));
+  assert.ok(view.includes('data-arena-skeletal-meshes'));
+  assert.ok(view.includes('data-arena-skeletal-state'));
+  assert.ok(view.includes('data-highres-skeletal-animators'));
+  assert.ok(view.includes('highResCast.updateAnimations(dt, reducedMotion)'));
+  assert.ok(view.includes('arenaDuelSim.step('));
+  assert.ok(view.includes('arenaCrowdGesture'));
+  const actorAnimator = readFileSync(join(ROOT, 'src/components/scene3d/actorAnimator.ts'), 'utf8');
+  assert.ok(actorAnimator.includes('root.userData.actorAnimController = this'));
   assert.ok(view.includes('data-living-retinue-max-distance'));
   assert.ok(view.includes('data-arena-humiliation-gear'));
   assert.ok(view.includes('liftArenaGearToHighRes('));

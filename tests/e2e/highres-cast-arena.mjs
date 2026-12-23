@@ -3,7 +3,7 @@
  * Wave 46 — the high-resolution living cast and the reworked Amphitheatrum.
  *
  * Proves in real Chrome/WebGL that:
- *   - all seven Blender GLBs load and every eligible placeholder rig is replaced;
+ *   - all nine Blender GLBs load and every eligible placeholder rig is replaced;
  *   - the 33 civic rigs and 11 amphitheatre figures report full high-res coverage;
  *   - the enlarged pulvinar, high-res mob and humiliation gear are present;
  *   - the seeded battle-bound ally, slave and pet bring their equipped props
@@ -20,7 +20,7 @@ import { AppDriver, sleep } from './app-driver.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
 const SAVE_KEY = 'lex_atlantis_imperium_slots_v2';
-const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion'];
+const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion', 'heir_female', 'heir_male'];
 
 // LANDMARK_CAMERAS.overview, used only to translate a known open-ground world
 // point to canvas pixels for a REAL mouse walk (same projection as world-click-pick).
@@ -70,6 +70,13 @@ const snap = () => driver.cdp.evaluate(() => {
     retinueNames: h.getAttribute('data-living-retinue-names') || '',
     retinueGearNames: h.getAttribute('data-living-retinue-gear') || '',
     followDistance: Number(h.getAttribute('data-living-retinue-max-distance') || 0),
+    skeletalAnimators: Number(h.getAttribute('data-highres-skeletal-animators') || 0),
+    skeletalBones: Number(h.getAttribute('data-highres-skeletal-bones') || 0),
+    skeletalMoving: Number(h.getAttribute('data-highres-skeletal-moving') || 0),
+    skeletalMotion: Number(h.getAttribute('data-highres-skeletal-motion') || 0),
+    skeletalStates: JSON.parse(h.getAttribute('data-highres-skeletal-states') || '{}'),
+    arenaSkeletalMeshes: Number(h.getAttribute('data-arena-skeletal-meshes') || 0),
+    arenaSkeletalState: JSON.parse(h.getAttribute('data-arena-skeletal-state') || '{}'),
   };
 });
 
@@ -79,7 +86,7 @@ async function waitForCast() {
   await driver.waitFor((ids) => {
     const loaded = (document.querySelector('[data-world-canvas]')?.getAttribute('data-highres-cast-loaded') || '').split(',');
     return ids.every((id) => loaded.includes(id));
-  }, 40000, 120, 'all seven high-resolution GLBs did not load', [ALL_HIGH_RES]);
+  }, 40000, 120, 'all nine high-resolution GLBs did not load', [ALL_HIGH_RES]);
   await driver.waitFor(() => {
     const h = document.querySelector('[data-world-canvas]');
     const applied = Number(h?.getAttribute('data-highres-cast-applied') || 0);
@@ -88,6 +95,17 @@ async function waitForCast() {
     const arenaEligible = Number(h?.getAttribute('data-arena-highres-eligible') || 0);
     return Boolean(applied > 20 && applied === eligible && arenaEligible > 0 && mob === arenaEligible);
   }, 12000, 120, 'high-resolution coverage never reached applied === eligible');
+  await driver.waitFor(() => {
+    const h = document.querySelector('[data-world-canvas]');
+    return Boolean(Number(h?.getAttribute('data-highres-skeletal-animators') || 0) >= 44
+      && Number(h?.getAttribute('data-highres-skeletal-bones') || 0) >= 19
+      && Number(h?.getAttribute('data-highres-skeletal-motion') || 0) > 0
+      && h?.getAttribute('data-arena-skeletal-state'));
+  }, 15000, 120, 'skeletal animators did not become live after the rigged GLBs loaded');
+}
+
+async function readArenaSkeletalState() {
+  return driver.cdp.evaluate(() => JSON.parse(document.querySelector('[data-world-canvas]')?.getAttribute('data-arena-skeletal-state') || '{}'));
 }
 
 async function settleCanvasTop(pad = 70) {
@@ -112,7 +130,7 @@ try {
   let s = await snap();
   assert.ok(s, 'world canvas should expose its high-res coverage counters');
   const loaded = s.loaded.split(',').filter(Boolean).sort();
-  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all seven high-resolution Blender GLBs must load');
+  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all nine high-resolution Blender GLBs must load');
   assert.equal(s.failed, '', 'no high-resolution GLB may fail');
   assert.equal(s.applied, s.eligible, 'every eligible civic placeholder rig must be replaced');
   assert.ok(s.applied >= 30, 'the complete civic living cast should be replaced (expected at least 30)');
@@ -126,6 +144,11 @@ try {
   }
   assert.equal(s.retinueCount, 1, 'default Brutus the battle hound is already battle-bound');
   assert.match(s.retinueNames, /Brutus/);
+  assert.ok(s.skeletalAnimators >= 44, 'skinned animators should cover the whole high-res cast and arena: ' + s.skeletalAnimators);
+  assert.ok(s.skeletalBones >= 20, 'the runtime has both 19-bone humanoid and 20-bone quadruped rigs');
+  assert.ok(s.skeletalMotion > 0 && s.skeletalMoving > 0, 'real skeleton tracks must rotate, not just exist');
+  assert.equal(Object.values(s.skeletalStates).reduce((a, b) => a + b, 0), s.skeletalAnimators, 'clip histogram enumerates every animator');
+  assert.ok(s.arenaSkeletalMeshes >= 44, 'arena group should contain real SkinnedMeshes: ' + s.arenaSkeletalMeshes);
 
   phase = 'overview';
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
@@ -144,6 +167,7 @@ try {
   await settleCanvasTop(70);
   await writeFile(OUT('arena-highres-mob-live.png'), await driver.cdp.captureScreenshot());
   assert.equal(await driver.cdp.evaluate(() => document.querySelector('[data-world-canvas]')?.getAttribute('data-world-arena-focus')), '1', 'the arena landmark should enable its focused camera');
+
 
   // Seed a real battle-bound trio using the archive fields the Polity enlist
   // buttons write: active ally, active slave and active pet. Loadouts use the
@@ -257,6 +281,7 @@ try {
     cast: { applied: s.applied, eligible: s.eligible },
     amphitheatre: { mob: s.arenaMob, eligible: s.arenaEligible, gear: s.arenaGear, vicious: s.arenaVicious },
     retinue: { count: s.retinueCount, names: s.retinueNames, gear: s.retinueGearNames, liftedGear: s.retinueGear, followDistanceBefore: followBefore, followDistanceMaxDuringWalk: followMaxDuringWalk, followDistanceAfter: followAfter, followSamples },
+    skeletal: { animators: s.skeletalAnimators, bones: s.skeletalBones, moving: s.skeletalMoving, motion: s.skeletalMotion, states: s.skeletalStates, arenaSkinnedMeshes: s.arenaSkeletalMeshes },
     screenshots: ['highres-cast-overview-live.png', 'highres-cast-palace-live.png', 'arena-highres-mob-live.png', 'highres-retinue-live.png', 'highres-retinue-gear-live.png'],
   }, null, 2));
 } catch (error) {

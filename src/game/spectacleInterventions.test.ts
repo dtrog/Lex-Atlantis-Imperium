@@ -951,3 +951,28 @@ test('arenaShow beast spawn uses Euclidean clearance from players and enemies, d
   assert.equal(none.ok, false);
   assert.match(none.message, /No open sand/i);
 });
+
+test('a humiliate verdict dresses every fallen opponent with a random prop and records no body (m06832)', () => {
+  const campaign = makeSpectacleCampaign();
+  const combat = victoryCombat(campaign);
+  const fallen = combat.units.filter((unit) => unit.faction === 'enemy' && unit.hp <= 0);
+  const remainsBefore = campaign.remains?.length ?? 0;
+  const res = spectacleVerdict(campaign, combat, 'humiliate');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.combat.phase, 'victory', 'the victory stays intact');
+  assert.equal(res.combat.spectacleVerdict, 'humiliate');
+  assert.equal(res.campaign.ethicalScore, campaign.ethicalScore - 2, '−2 ethics');
+  assert.equal(res.campaign.dominance, campaign.dominance + 2, '+2 dominance');
+  assert.equal(res.campaign.alignment.tyranny, campaign.alignment.tyranny + 1, '+1 tyranny');
+  assert.equal(res.campaign.remains?.length ?? 0, remainsBefore, 'no Libitinarius remains entry: the opponent is mocked, not executed');
+  const assignments = res.combat.spectacleHumiliations ?? [];
+  assert.deepEqual(assignments.map((entry) => entry.name), fallen.map((unit) => unit.name), 'one prop per fallen opponent');
+  if (fallen.length <= 5) assert.equal(new Set(assignments.map((entry) => entry.propId)).size, fallen.length, 'distinct props until the deck cycles');
+  for (const entry of assignments) assert.ok(entry.propLabel.length > 0);
+  assert.match(res.message, /laugh|mockery/i);
+  assert.equal(res.combat.units.filter((unit) => unit.faction === 'enemy').every((unit) => unit.hp <= 0), true, 'HP is untouched by the mockery');
+
+  const second = spectacleVerdict(res.campaign, res.combat, 'slay');
+  assert.equal(second.ok, false);
+  assert.match(second.message, /already been given/i);
+});

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   activateCompanionGuidance,
   analyzeTacticalBoard,
+  canonicalRoleGender,
+  canonicalSpectatorGender,
   BOUT_PURSES,
   BOUT_TITLES,
   buildCombatOutcome,
@@ -313,6 +315,9 @@ test('ridicule bouts field a single involuntary fighter against category opponen
     assert.equal(allies.length, 1, `${bout.category} fields exactly one involuntary fighter`);
     assert.equal(allies[0].controller, 'npc');
     assert.equal(allies[0].id, `ally_bout_${bout.fighter.id}`);
+    if (bout.fighter.kind === 'unterkind') {
+      assert.equal(allies[0].gender, 'male', 'an Unterkind is always a male child in the battle cast');
+    }
     assert.equal(state.units.some((u) => u.id === 'hero'), false);
     assert.equal(state.units.some((u) => u.id === 'companion'), false);
     assert.ok(
@@ -415,10 +420,12 @@ test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () =
   assert.equal(allies[0].id, 'ally_heir_madchen');
   assert.equal(allies[0].visualArchetype, 'heir');
   assert.equal(allies[0].controller, 'npc');
+  assert.equal(allies[0].gender, 'female', 'the player\'s Mädchen is female in the battle cast');
   const enemies = state.units.filter((u) => u.faction === 'enemy');
   assert.equal(enemies.length, 1, 'a single Unterkind victim awaits her');
   assert.equal(enemies[0].id, 'enemy_bout_unterkind');
   assert.equal(enemies[0].name, 'Branded Child');
+  assert.equal(enemies[0].gender, 'male', 'the Unterkind victim is male');
 
   // Victory: the Unterkind dies, the Mädchen earns XP and the 60 DA purse.
   const won = { ...state, phase: 'victory' as const };

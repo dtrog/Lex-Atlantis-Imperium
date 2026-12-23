@@ -54,6 +54,31 @@ function nextActionSeq(state: CombatState): number {
   return (state.lastActionSeq ?? 0) + 1;
 }
 
+/**
+ * Mädchen are daughters of the dynasty; Unterkind are branded sons. Keep that
+ * casting rule in the encounter data (not only in the training UI), so every
+ * renderer that reads CombatUnit.gender gets the right character model.
+ */
+export function canonicalSpectatorGender(
+  kind: SpectatorBout['fighter']['kind'] | undefined,
+  fallback?: CombatUnit['gender'],
+): CombatUnit['gender'] {
+  if (kind === 'madchen') return 'female';
+  if (kind === 'unterkind') return 'male';
+  return fallback;
+}
+
+/** Repair legacy saves where a named role carried the wrong gender field. */
+export function canonicalRoleGender(
+  roleTag: string | undefined,
+  fallback?: CombatUnit['gender'],
+): CombatUnit['gender'] {
+  const tag = (roleTag ?? '').toLowerCase();
+  if (tag.includes('mädchen')) return 'female';
+  if (tag.includes('unterkind')) return 'male';
+  return fallback;
+}
+
 function uniqueLogId(
   prefix: string,
   seq: number,
@@ -1586,7 +1611,7 @@ export function createCombatEncounter(
           controller: 'npc',
           roleTag: 'Atlantis Mädchen',
           visualArchetype: 'heir',
-          gender: heir.gender,
+          gender: canonicalSpectatorGender('madchen', heir.gender),
           x: 0,
           y: 2,
           hp: live?.maxHp ?? 52,
@@ -1735,7 +1760,7 @@ export function createCombatEncounter(
         monstrum_match: { hp: 50, attack: 13, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
         ludi_asyli: { hp: LUDI_ASYLI_FIGHTER_BASE.hp, attack: LUDI_ASYLI_FIGHTER_BASE.attack, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         captivi_arena: { hp: 44, attack: 12, visualArchetype: 'barbarian_warlord', abilityIds: ['ally_spear'] },
-        unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
+        unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'male', abilityIds: ['ally_spear'] },
         poultry_spectacle: { hp: 30, attack: 8, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         beast_venatio: { hp: 40, attack: 12, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         child_ludus: { hp: 52, attack: 14, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
@@ -1759,7 +1784,7 @@ export function createCombatEncounter(
         controller: 'npc',
         roleTag,
         visualArchetype: stats.visualArchetype,
-        gender: stats.gender,
+        gender: canonicalSpectatorGender(bout.fighter.kind, stats.gender),
         x: 0,
         y: 2,
         hp: stats.hp,

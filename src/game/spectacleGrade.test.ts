@@ -278,6 +278,20 @@ test('the grade is deterministic and survives structuredClone', () => {
   assert.deepEqual(gradeBout(base), gradeBout(structuredClone(base)));
 });
 
+test('Humiliation lifts the show above a slay while the crowd laughs instead of thirsting for blood', () => {
+  const campaign = makeCampaign();
+  const fight = makeCombat(campaign, { turn: 8, combosTriggered: 2, enemiesDefeated: 3 });
+  // No event stream here: both readings stay below the meter ceiling.
+  const plain = gradeBout(input(fight, campaign, []));
+  const slay = gradeBout(input({ ...fight, spectacleVerdict: 'slay' }, campaign, []));
+  const humiliate = gradeBout(input({ ...fight, spectacleVerdict: 'humiliate' }, campaign, []));
+  assert.ok(humiliate.spectacle > slay.spectacle, 'Humiliation earns +10 against Slay at +6 before clamping');
+  assert.ok(slay.spectacle > plain.spectacle, 'the verdict still counts');
+  assert.ok(humiliate.spectacle <= 100 && humiliate.spectacle >= 0);
+  assert.ok(humiliate.crowd.fervor > slay.crowd.fervor);
+  assert.ok(humiliate.crowd.bloodlust < slay.crowd.bloodlust, 'laughter does not raise bloodlust');
+});
+
 test('the verdict line comes from the same crowd the meter shows', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);

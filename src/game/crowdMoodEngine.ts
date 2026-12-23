@@ -284,7 +284,8 @@ export function deriveCrowd(input: BoutNarrativeInput): BoutCrowd {
     crowd = crowdAfterIntervention(crowd, kind as SpectacleInterventionKind);
   }
   const verdict = input.combat.spectacleVerdict;
-  if (verdict === 'slay') crowd = normalizeCrowdForVerdict(crowd, +14, -4, +6);
+  if (verdict === 'humiliate') crowd = normalizeCrowdForVerdict(crowd, +16, -6, -2);
+  else if (verdict === 'slay') crowd = normalizeCrowdForVerdict(crowd, +14, -4, +6);
   else if (verdict === 'spare') crowd = normalizeCrowdForVerdict(crowd, -10, +2, -8);
   return crowd;
 }

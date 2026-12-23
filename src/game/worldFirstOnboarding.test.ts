@@ -51,7 +51,8 @@ test('a clean new campaign opens the 3D city and the 2D trial is read-only', asy
 test('the won Regula Octava reveals the civic role and returns to the street', async () => {
   const app = await read('App.tsx');
   const conclude = app.slice(app.indexOf('const handleConcludeCombat'), app.indexOf('const handleSetArenaShowPlan'));
-  assert.ok(conclude.includes("combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'"), 'only brawl/games keep Polity return');
+  assert.ok(conclude.includes("combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'"), 'brawl/games keep their Polity fallback');
+  assert.ok(conclude.includes("combat.arenaOrigin === 'world3d'"), 'a world-launched gladiator show returns to the 3D arena');
   assert.ok(conclude.includes('roleReveal'), 'the battle summary carries a civic role reveal');
   assert.ok(conclude.includes("combat.missionType === 'vetting_duel' && next.vetting.completed"), 'reveal is gated to a won vetting duel');
   assert.ok(conclude.includes('civicRoleDuties(next)'), 'reveal lists the three role duties');

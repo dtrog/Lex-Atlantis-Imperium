@@ -19,11 +19,13 @@ import type {
   SpectatorBout,
   SpectacleInterventionEntry,
   SpectacleInterventionKind,
+  SpectacleVerdict,
 } from './types';
 import { hashString } from './beastLabEngine';
 import { getImperatorMood } from './imperatorTemperament';
 import { recordRemains } from './undertakerEngine';
 import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
+import { assignHumiliationProps, humiliationProp } from './arenaHumiliation';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -737,7 +739,7 @@ export function spectacleBuyMob(
 export function spectacleVerdict(
   campaign: CampaignState,
   combat: CombatState,
-  choice: 'spare' | 'slay'
+  choice: SpectacleVerdict
 ): SpectacleInterventionResult {
   if (!combat.spectatorBout && !combat.arenaShow) {
     return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
@@ -745,8 +747,39 @@ export function spectacleVerdict(
   if (combat.phase !== 'victory') {
     return { campaign, combat, ok: false, message: 'The thumbs are decided only at the victory.' };
   }
-  if (combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay') {
+  if (combat.spectacleVerdict) {
     return { campaign, combat, ok: false, message: 'The thumbs have already been given.' };
+  }
+
+  if (choice === 'humiliate') {
+    const fallen = combat.units
+      .filter((unit) => unit.faction === 'enemy' && unit.hp <= 0)
+      .map((unit) => ({ id: unit.id, name: unit.name }));
+    const assigned = assignHumiliationProps(fallen);
+    const assignments = assigned.length > 0
+      ? assigned
+      : [{ unitId: '', name: 'the fallen opponent', propId: 'rubber_chicken' as const, propLabel: 'Rubber Chicken' }];
+    const propList = assignments.map((a) => `${a.name} — ${a.propLabel}`).join(' · ');
+    const next: CampaignState = {
+      ...campaign,
+      ethicalScore: clamp(campaign.ethicalScore - 2, -100, 100),
+      dominance: clamp(campaign.dominance + 2, 0, 100),
+      alignment: {
+        ...campaign.alignment,
+        tyranny: clamp((campaign.alignment?.tyranny ?? 0) + 1, 0, 100),
+      },
+    };
+    // No recordRemains: a humiliation is a jest, not a death. The fallen opponent
+    // lives to be laughed at, and the crowd's merriment is the greater punishment.
+    const crowdLine = humiliationProp(assignments[0].propId).crowdLine;
+    const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}”`;
+    const nextCombat = pushSpectacleLog(
+      { ...combat, spectacleVerdict: 'humiliate', spectacleHumiliations: assignments },
+      outcomeText,
+      'victory',
+      'log_verdict'
+    );
+    return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
   }
 
   if (choice === 'slay') {

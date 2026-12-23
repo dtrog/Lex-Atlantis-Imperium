@@ -248,6 +248,9 @@ interface ImperiumWorld3DViewProps {
   onMaximizeTradeRoutes?: () => { ok: boolean; message: string };
   /** Guided CTA: open this civic duty card and scroll it into view. */
   civicFocusRequest?: { dutyId: string; nonce: number } | null;
+  /** After the world-launched arena show, frame the Amphitheatrum and its beasts once. */
+  arenaReturnFocusRequest?: { landmarkId: 'gladiators'; nonce: number } | null;
+  onArenaReturnFocusHandled?: () => void;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -433,7 +436,7 @@ const LANDMARK_CAMERAS: Record<
   overview: { label: 'Imperium Overview', pos: [2.5, 26, 36], target: [2.4, 1.0, -4.2] },
   palace: { label: 'Imperial Palace & Holograms', pos: [2.75, 3.55, 3.6], target: [0.15, 2.75, -3.95] },
   councils: { label: 'Councils & AI Senate', pos: [-4.2, 4.8, 1.6], target: [-10.2, 1.5, -3.5] },
-  domus: { label: 'Domus: Spouse & Children', pos: [-4.5, 4.2, 12.2], target: [-9.2, 1.2, 7.2] },
+  domus: { label: 'Domus: Spouse & Children', pos: [-9.2, 2.2, 15.0], target: [-8.0, 1.05, 10.5] },
   houses: { label: 'Houses & Citizens', pos: [-13.8, 5.2, 13.0], target: [-8.5, 1.0, 8.2] },
   gladiators: { label: 'Gladiator Arena Fight', pos: [10.2, 6.5, 18.0], target: [10.2, 2.25, 6.2] },
   rivals: { label: 'Rival Leaders Pavilion', pos: [4.5, 4.6, 0.8], target: [10.0, 1.4, -4.5] },
@@ -803,6 +806,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   onOpenTradeRoute,
   onMaximizeTradeRoutes,
   civicFocusRequest,
+  arenaReturnFocusRequest,
+  onArenaReturnFocusHandled,
 }) => {
   const initialLandmark: WorldLandmarkId = campaign.vetting.completed ? 'overview' : 'vetting';
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -811,6 +816,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const palaceStageRef = useRef<{ bottom: number; top: number; x: number; z: number } | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [immersive, setImmersive] = useState(false);
+  const [worldLabelsHidden, setWorldLabelsHidden] = useState(false);
+  const worldLabelsHiddenRef = useRef(worldLabelsHidden);
+  worldLabelsHiddenRef.current = worldLabelsHidden;
+  // Choosing the Domus portrait frames the household; hide the overlapping
+  // nameplates until the visitor leaves, then restore the previous preference.
+  const labelsBeforeDomusRef = useRef<boolean | null>(null);
   const [activeLandmark, setActiveLandmark] = useState<WorldLandmarkId>(initialLandmark);
   const [followSovereign, setFollowSovereign] = useState<boolean>(false);
   const [galleryFilter, setGalleryFilter] = useState<'all' | ArtworkCategoryId>('all');
@@ -1207,7 +1218,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         : 'Build 45+ Affinity with any citizen in the Polity to celebrate a Roman-Cyberpunk marriage and establish your dynastic line.',
       imagePath: getCharacterPortrait('spouse', { gender: spouseGender }),
       statsLine: campaign.dynasty.spouseName ? 'Bond: Sworn Partner · Free-Will Ally' : 'Status: Courtship Open',
-      position: [-7.6, 0, 6.4],
+      position: [-7.6, 0, 10.55],
       actionLabel: 'Manage Marriage & Family',
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
@@ -1226,7 +1237,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             madchen: heir.madchen?.enrolled,
           }),
           statsLine: `Tutoring Lv.${heir.tutoringLevel}/3 · Affinity ${heir.affinity}`,
-          position: [-8.4 + idx * 1.15, 0, 8.5],
+          position: [-9.05 + idx * 1.02, 0, 10.6],
           actionLabel: 'Tutor or Designate Heir',
           actionTarget: { kind: 'theater', theater: 'polity' },
         });
@@ -1244,7 +1255,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           doctrineFocus: 'Jurisprudence',
         }),
         statsLine: 'Dynasty Generation 1 · Welcome Heirs in Polity',
-        position: [-8.4, 0, 8.5],
+        position: [-8.9, 0, 10.6],
         actionLabel: 'Welcome Heirs in Polity',
         actionTarget: { kind: 'theater', theater: 'polity' },
       });
@@ -6109,6 +6120,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     madchenVanguardCtrl.update(0, 0, true);
     asylumActorControllers.push(madchenVanguardCtrl);
     staticRigs.push(madchenVanguardFallback);
+    // This is a Mädchen: never let the generic high-res fallback turn her into
+    // the male citizen model when the skinned Vanguard is chosen.
+    madchenVanguardFallback.root.userData.highResModel = 'heir_female';
 
     // The drillmaster — a stock dynamic-style rig, grounded on the plinth.
     const madchenTrainerGroup = new THREE.Group();
@@ -6147,6 +6161,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     madchenTrainerCtrl.update(0, 0, true);
     asylumActorControllers.push(madchenTrainerCtrl);
     staticRigs.push(madchenTrainerFallback);
+    madchenTrainerFallback.root.userData.highResModel = 'heir_female';
 
     addInkOutline(madchenYardGroup);
     attachPickableTo(staticPickables, madchenYardGroup, 'entity_madchen_yard');
@@ -6154,65 +6169,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     attachPickableTo(staticPickables, madchenTrainerGroup, 'entity_drillmaster_vibia');
     scene.add(madchenYardGroup);
 
-    // The Blender-built Mädchen Vanguard (public/models/madchen_vanguard.glb).
-    // Rises from the same slot as the fallback; `data-madchen-vanguard-loaded`
-    // is set only on success. A missing build never empties the yard.
-    let madchenVanguardDisposed = false;
-    const madchenVanguardLoader = new GLTFLoader();
-    madchenVanguardLoader.load(
-      '/models/madchen_vanguard.glb',
-      (gltf) => {
-        if (madchenVanguardDisposed) return;
-        const vanguardModel = gltf.scene;
-        vanguardModel.name = 'madchen_vanguard_glb';
-        vanguardModel.position.set(0, 0, 0);
-        vanguardModel.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            const mesh = child as THREE.Mesh;
-            mesh.castShadow = castShadow;
-            mesh.receiveShadow = receiveShadow;
-            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            for (const mat of mats) {
-              const standard = mat as THREE.MeshStandardMaterial;
-              if (standard && 'envMapIntensity' in standard) standard.envMapIntensity = 0.9;
-            }
-          }
-        });
-        addInkOutline(vanguardModel);
-        vanguardModel.traverse((child) => {
-          child.userData.entityId = 'entity_madchen_vanguard';
-        });
-        madchenVanguardFallback.root.visible = false;
-        const labelIndex = labelSprites.findIndex(
-          (entry) => entry.sprite === madchenVanguardLabel,
-        );
-        if (labelIndex >= 0) labelSprites.splice(labelIndex, 1);
-        madchenVanguardLabel.removeFromParent();
-        staticPickables.push(vanguardModel);
-        if (runtimeRef.current) {
-          runtimeRef.current.pickableObjects = [
-            ...runtimeRef.current.staticPickables,
-            ...(runtimeRef.current.dynamic?.pickables ?? []),
-          ];
-        }
-        madchenVanguardSlot.add(vanguardModel);
-        addStaticLabel(
-          madchenVanguardSlot,
-          'MÄDCHEN VANGUARD',
-          '#F2C45A',
-          2.34,
-          MADCHEN_VANGUARD_SUBTITLE,
-          0.52,
-        );
-        containerRef.current?.setAttribute('data-madchen-vanguard-loaded', '1');
-        renderOnceRef.current?.();
-      },
-      undefined,
-      () =>
-        console.warn(
-          'Mädchen Vanguard GLB could not be loaded; the procedural vanguard holds the yard.',
-        ),
-    );
+    // The Mädchen Vanguard now uses the bespoke skinned heir_female high-res
+    // cast through refreshLivingCast. Its loaded marker is set only after the
+    // clone binds (data-madchen-vanguard-loaded), so the yard keeps its
+    // procedural fallback until the Blender-authored daughter is ready.
+    // The former static /models/madchen_vanguard.glb hand-off is superseded;
+    // the file is retained as archival source, not loaded twice at run time.
 
     // ==================== 8. COMBAT VFX MANAGER & DYNAMIC ACTORS LAYER ====================
     const vfxManager = new CombatVfxManager(scene, { maxActive: 64 });
@@ -6529,6 +6491,35 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     };
     const qaWindow = window as unknown as { __lexWorldLabelQa?: () => unknown };
     qaWindow.__lexWorldLabelQa = collectWorldLabelQa;
+    // Read-only QA projection for the heir identity E2E. It exposes the current
+    // camera projection of each high-res heir clone without changing the world.
+    const qaHeirWindow = window as unknown as {
+      __lexWorldCastList?: () => Array<{
+        id: string; name: string; parent: string; entityId: string;
+        x: number; y: number; z: number; sx: number; sy: number;
+      }>;
+    };
+    qaHeirWindow.__lexWorldCastList = () => {
+      const out: Array<{
+        id: string; name: string; parent: string; entityId: string;
+        x: number; y: number; z: number; sx: number; sy: number;
+      }> = [];
+      const p = new THREE.Vector3();
+      const canvasRect = container.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      scene.traverse((obj) => {
+        const id = obj.userData?.highResApplied;
+        if (typeof id !== 'string' || !id.startsWith('heir_')) return;
+        obj.getWorldPosition(p);
+        const q = p.clone().project(camera);
+        let entityId = '';
+        for (let eo: THREE.Object3D | null = obj; eo && !entityId; eo = eo.parent) {
+          if (typeof eo.userData?.entityId === 'string') entityId = eo.userData.entityId;
+        }
+        out.push({ id, name: obj.name, parent: obj.parent?.name ?? '', entityId, x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), sx: Math.round(canvasRect.left + (q.x * 0.5 + 0.5) * canvasRect.width), sy: Math.round(canvasRect.top + (-q.y * 0.5 + 0.5) * canvasRect.height) });
+      });
+      return out;
+    };
 
     const applyNpcCrowdPoses = (dyn: DynamicSceneState) => {
       for (let i = 0; i < dyn.citizenSlots.length; i++) {
@@ -6778,7 +6769,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             castShadow,
             receiveShadow,
           });
-          rig.root.userData.highResModel = heir.gender === 'female' ? 'vanguard' : 'citizen';
+          const heirGender = heir.gender === 'female' || heir.madchen?.enrolled ? 'female' : 'male';
+          rig.root.userData.highResModel = heirGender === 'female' ? 'heir_female' : 'heir_male';
           addDynLabel(rig.root, heir.name, '#7CE0C9', 1.28, heirOverlayLabel(heir));
           const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
           rigs.push(rig);
@@ -6798,7 +6790,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             castShadow,
             receiveShadow,
           });
-          rig.root.userData.highResModel = idx === 0 ? 'citizen' : 'vanguard';
+          rig.root.userData.highResModel = idx === 0 ? 'heir_male' : 'heir_female';
           if (idx === 0) {
             addDynLabel(rig.root, 'Villa Youths', '#7CE0C9', 1.28, 'Academy Wards');
           }
@@ -7029,6 +7021,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const candidates: ArticulatedActorRig[] = [...staticRigs, ...(dyn?.rigs ?? [])];
       const seen = new Set<THREE.Object3D>();
       let applied = 0;
+      let heirFemaleApplied = 0;
+      let heirMaleApplied = 0;
       for (const rig of candidates) {
         if (!rig.root.visible || seen.has(rig.root)) continue;
         seen.add(rig.root);
@@ -7040,6 +7034,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           hologram: Boolean(rig.root.userData.highResHologram),
         })) {
           applied += 1;
+          if (modelId === 'heir_female') heirFemaleApplied += 1;
+          if (modelId === 'heir_male') heirMaleApplied += 1;
+          if (rig.root === madchenVanguardFallback.root) container.setAttribute('data-madchen-vanguard-loaded', '1');
           liftArenaGearToHighRes(rig.root, desiredHeight, rig.scale);
         }
       }
@@ -7060,6 +7057,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       }
       container.setAttribute('data-highres-cast-applied', String(applied));
       container.setAttribute('data-highres-cast-eligible', String(seen.size));
+      container.setAttribute('data-highres-heir-female', String(heirFemaleApplied));
+      container.setAttribute('data-highres-heir-male', String(heirMaleApplied));
       let liftedRetinueGear = 0;
       for (const appliedRoot of seen) appliedRoot.traverse((item) => { if (item.userData.highResGearLift) liftedRetinueGear += 1; });
       container.setAttribute('data-highres-retinue-gear', String(liftedRetinueGear));
@@ -8096,7 +8095,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       camera.updateMatrixWorld();
       const labelTanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
       const labelViewportHeight = renderer.domElement.clientHeight || height;
+      const labelViewportWidth = renderer.domElement.clientWidth || width;
       const labelViewMatrix = camera.matrixWorldInverse.elements;
+      const labelScreenRects: Array<{ label: (typeof labelSprites)[number]; left: number; right: number; top: number; bottom: number }> = [];
       for (const label of labelSprites) {
         const sprite = label.sprite;
         if (!sprite.parent) continue;
@@ -8136,6 +8137,38 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         ) {
           sprite.visible = false;
         }
+        if (worldLabelsHiddenRef.current) sprite.visible = false;
+        if (sprite.visible) {
+          // Keep the screenshot-clear identity cards from piling on top of one
+          // another. Priority stays with district and venue plates; a later
+          // character plate is withdrawn when its rectangle would collide.
+          const centerPxX = (labelScratch.x * 0.5 + 0.5) * labelViewportWidth;
+          const centerPxY = (1 - (labelScratch.y * 0.5 + 0.5)) * labelViewportHeight;
+          const pxPerWorldAtLabel = labelViewportHeight / (2 * labelTanHalfFov * Math.max(0.01, viewDepth));
+          const halfWidth = sprite.scale.x * pxPerWorldAtLabel * 0.5;
+          const halfHeight = sprite.scale.y * pxPerWorldAtLabel * 0.5;
+          labelScreenRects.push({
+            label,
+            left: centerPxX - halfWidth,
+            right: centerPxX + halfWidth,
+            top: centerPxY - halfHeight,
+            bottom: centerPxY + halfHeight,
+          });
+        }
+      }
+      const labelScreenKept: typeof labelScreenRects = [];
+      for (const rect of labelScreenRects) {
+        if (rect.label.kind === 'other') {
+          const collides = labelScreenKept.some((kept) => (
+            Math.min(rect.right, kept.right) - Math.max(rect.left, kept.left) > 4 &&
+            Math.min(rect.bottom, kept.bottom) - Math.max(rect.top, kept.top) > 2
+          ));
+          if (collides) {
+            rect.label.sprite.visible = false;
+            continue;
+          }
+        }
+        labelScreenKept.push(rect);
       }
       inkOutlineLod?.update(camera);
       renderFrame();
@@ -8170,6 +8203,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         'data-highres-cast-failed',
         'data-highres-cast-applied',
         'data-highres-cast-eligible',
+        'data-highres-heir-female',
+        'data-highres-heir-male',
         'data-highres-skeletal-animators',
         'data-highres-skeletal-bones',
         'data-highres-skeletal-moving',
@@ -8187,8 +8222,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         'data-arena-humiliation-gear',
         'data-arena-highres-mob',
       ]) container.removeAttribute(attr);
+      container.removeAttribute('data-world-labels-hidden');
       highResCastDisposed = true;
       if (qaWindow.__lexWorldLabelQa === collectWorldLabelQa) delete qaWindow.__lexWorldLabelQa;
+      delete qaHeirWindow.__lexWorldCastList;
       civicQuarterDisposed = true;
       basilicaTextureDisposed = true;
       wave6Disposed = true;
@@ -8197,7 +8234,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       chanceryMarkusDisposed = true;
       chanceryScribeDisposed = true;
       aetherFlamenDisposed = true;
-      madchenVanguardDisposed = true;
       officeCastDisposed = true;
       libitinariusGlbDisposed = true;
       runtimeRef.current = null;
@@ -8302,6 +8338,13 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   }, [structuralSceneKey]);
 
   const jumpToLandmark = (id: WorldLandmarkId) => {
+    if (id === 'domus' && labelsBeforeDomusRef.current === null) {
+      labelsBeforeDomusRef.current = worldLabelsHidden;
+      setWorldLabelsHidden(true);
+    } else if (id !== 'domus' && labelsBeforeDomusRef.current !== null) {
+      setWorldLabelsHidden(labelsBeforeDomusRef.current);
+      labelsBeforeDomusRef.current = null;
+    }
     audioEngine.playWorldCue('landmark');
     if (id === 'madchen') audioEngine.playWorldCue('madchen_yard');
     setActiveLandmark(id);
@@ -8357,6 +8400,17 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       setSelectedEntityId(targetEnt);
     }
   };
+
+  const handledArenaReturnFocusRef = useRef(0);
+  useEffect(() => {
+    if (!arenaReturnFocusRequest) return;
+    if (handledArenaReturnFocusRef.current === arenaReturnFocusRequest.nonce) return;
+    handledArenaReturnFocusRef.current = arenaReturnFocusRequest.nonce;
+    // This effect is declared after the scene setup effect and jumpToLandmark,
+    // so the freshly mounted camera is ready when the one-shot request lands.
+    jumpToLandmark(arenaReturnFocusRequest.landmarkId);
+    onArenaReturnFocusHandled?.();
+  }, [arenaReturnFocusRequest, onArenaReturnFocusHandled]);
 
   /** Walk up to Examinator-III and frame him without leaving the city. */
   const approachExaminator = () => {
@@ -8498,6 +8552,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             <div
               ref={containerRef}
               data-world-canvas
+              data-world-active-landmark={activeLandmark}
+              data-world-labels-hidden={worldLabelsHidden ? 'true' : 'false'}
               className="w-full h-[80vh] min-h-[600px] max-h-[980px] cursor-grab active:cursor-grabbing"
             />
           )}
@@ -8511,6 +8567,20 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 F or Esc to leave
               </span>
             )}
+            <button
+              type="button"
+              data-testid="world3d-labels-toggle"
+              aria-pressed={worldLabelsHidden}
+              aria-label={worldLabelsHidden ? 'Show world labels' : 'Hide world labels'}
+              onClick={() => {
+                labelsBeforeDomusRef.current = null;
+                setWorldLabelsHidden((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D4A44A]/50 bg-[#080C14]/90 px-2.5 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#C8B998] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur transition-colors hover:border-[#3EE8D2] hover:text-[#8CF5E7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3EE8D2]"
+            >
+              <span aria-hidden="true">{worldLabelsHidden ? '◉' : '◎'}</span>
+              <span>{worldLabelsHidden ? 'Show Labels' : 'Hide Labels'}</span>
+            </button>
             <button
               type="button"
               data-testid={immersive ? 'world3d-immersive-exit' : 'world3d-immersive-enter'}

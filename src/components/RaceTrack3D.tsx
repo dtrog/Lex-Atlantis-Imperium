@@ -58,9 +58,12 @@ import {
 import type { CursusPostRaceBeat } from '../game/cursusChampionship';
 import type { TavernForecast } from '../game/tavernEngine';
 import { arenaAudio, arenaCrowdForReaction } from '../game/arenaAudio';
+import { HighResCastLibrary, attachHighResClone, type HighResModelId } from './world3d/livingCast';
 
 export interface RaceTrack3DProps {
   race: RaceEvent;
+  /** Child racers carry only an heir id; this joins their gender to the bespoke heir skin. */
+  heirGenders?: Record<string, string | undefined>;
   championship?: CursusChampionship | null;
   raceCareers?: Record<string, RaceCareer>;
   houseStreak?: number;
@@ -128,8 +131,28 @@ function rigFor(entrant: RaceEvent['entrants'][number], castShadow: boolean): Ar
   });
 }
 
+export function skeletalModelForRaceEntrant(
+  entrant: RaceEvent['entrants'][number],
+  heirGenders?: Record<string, string | undefined>,
+): HighResModelId {
+  if (entrant.model === 'beast') {
+    const look = entrant.colors;
+    const monstrous = Boolean(look?.hasHorns) || (look?.scale ?? 1) > 1.2;
+    return monstrous || entrant.kind === 'hybrid' ? 'lion' : 'hound';
+  }
+  if (entrant.kind === 'child') return heirGenders?.[entrant.id] === 'female' ? 'heir_female' : 'heir_male';
+  if (entrant.kind === 'slave') return 'executioner';
+  if (entrant.kind === 'spouse' || entrant.kind === 'hybrid') return 'vanguard';
+  return 'citizen';
+}
+
+export function skeletalDesiredHeightForRace(modelId: HighResModelId, rigScale: number): number {
+  return modelId === 'lion' ? 2.03 * rigScale : modelId === 'hound' ? 1.70 * rigScale : 1.85 * rigScale;
+}
+
 export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
   race,
+  heirGenders,
   championship = null,
   raceCareers,
   houseStreak = 0,
@@ -147,6 +170,8 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
   const reducedMotion = prefersReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const raceRef = useRef(race);
+  const heirGendersRef = useRef(heirGenders);
+  heirGendersRef.current = heirGenders;
   const onResolveRef = useRef(onResolve);
   const onInterveneRef = useRef(onIntervene);
   raceRef.current = race;
@@ -309,6 +334,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
       reducedMotion,
     });
     const vfx = new CombatVfxManager(scene);
+    const raceCastAttachments: Array<{ root: THREE.Group; modelId: HighResModelId; desiredHeight: number }> = [];
 
     const imperator = buildArticulatedHumanoid({ archetype: 'imperator', scale: 1.15, castShadow: !lowFidelity });
     imperator.root.position.copy(stage.imperatorAnchor);
@@ -332,6 +358,12 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
       scene.add(rig.root);
       const controller = createActorAnimController(rig, { phaseOffset: index * 0.4 });
       if (!lowFidelity) enableRigShadows(rig.root);
+      const skeletalModelId = skeletalModelForRaceEntrant(entrant, heirGendersRef.current);
+      raceCastAttachments.push({
+        root: rig.root,
+        modelId: skeletalModelId,
+        desiredHeight: skeletalDesiredHeightForRace(skeletalModelId, rig.scale),
+      });
       racerRigs.push({ entrantKey: entrant.key, rig, controller, laneZ, finishRank: -1 });
     });
 
@@ -422,6 +454,59 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
     scene.add(hazardSpouse.root);
     const hazardSpouseCtrl = createActorAnimController(hazardSpouse, { phaseOffset: 0.2 });
     if (!lowFidelity) enableRigShadows(hazardSpouse.root);
+
+    raceCastAttachments.push(
+      { root: imperator.root, modelId: 'executioner', desiredHeight: skeletalDesiredHeightForRace('executioner', imperator.scale) },
+      { root: hound.root, modelId: 'hound', desiredHeight: skeletalDesiredHeightForRace('hound', hound.scale) },
+      { root: hazardHumanoid.root, modelId: 'executioner', desiredHeight: skeletalDesiredHeightForRace('executioner', hazardHumanoid.scale) },
+      { root: hazardLion.root, modelId: 'lion', desiredHeight: skeletalDesiredHeightForRace('lion', hazardLion.scale) },
+      { root: hazardBreeder.root, modelId: 'lion', desiredHeight: skeletalDesiredHeightForRace('lion', hazardBreeder.scale) },
+      { root: hazardSpouse.root, modelId: 'vanguard', desiredHeight: skeletalDesiredHeightForRace('vanguard', hazardSpouse.scale) },
+    );
+
+    // High-resolution, skinned cast: racers, the pulvinar's Imperator, and the
+    // released hazards all animate through the same GLB libraries as the city.
+    const highResCast = new HighResCastLibrary(() => refreshRaceCast());
+    function refreshRaceCast() {
+      const host = container;
+      if (!host) return;
+      let applied = 0;
+      for (const attachment of raceCastAttachments) {
+        if (
+          attachHighResClone(attachment.root, highResCast, attachment.modelId, {
+            desiredHeight: attachment.desiredHeight,
+          })
+        ) {
+          applied += 1;
+        }
+      }
+      highResCast.pruneAnimators(new Set(raceCastAttachments.map((attachment) => attachment.root)));
+      let skinnedMeshes = 0;
+      for (const attachment of raceCastAttachments) {
+        attachment.root.traverse((item) => {
+          if ((item as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshes += 1;
+        });
+      }
+      host.setAttribute('data-race-highres-eligible', String(raceCastAttachments.length));
+      host.setAttribute('data-race-highres-applied', String(applied));
+      host.setAttribute('data-race-highres-models', [...new Set(raceCastAttachments.map((a) => a.modelId))].join(','));
+      host.setAttribute('data-race-highres-loaded', highResCast.loadedIds().join(','));
+      host.setAttribute('data-race-skeletal-meshes', String(skinnedMeshes));
+      host.setAttribute('data-race-skeletal-animators', String(highResCast.animatorCount()));
+    }
+    highResCast.preload();
+    let lastRaceSkeletalAt = -1;
+    const updateRaceSkeletal = (stepDt: number) => {
+      const skeletal = highResCast.updateAnimations(stepDt, reducedMotion);
+      if (elapsed - lastRaceSkeletalAt >= 0.2) {
+        lastRaceSkeletalAt = elapsed;
+        container.setAttribute('data-race-skeletal-animators', String(skeletal.animatorCount));
+        container.setAttribute('data-race-skeletal-bones', String(skeletal.animatedBones));
+        container.setAttribute('data-race-skeletal-moving', String(skeletal.movingCount));
+        container.setAttribute('data-race-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
+        container.setAttribute('data-race-skeletal-states', JSON.stringify(skeletal.states));
+      }
+    };
 
     let raf = 0;
     const startedAt = performance.now();
@@ -558,6 +643,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
           if (e && e.alive === false) entry.controller.setState('defeat');
           entry.controller.update(dt, elapsed, false);
         }
+        updateRaceSkeletal(dt);
         hound.root.visible = false;
         hazardLion.root.visible = false;
         hazardBreeder.root.visible = false;
@@ -782,6 +868,7 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
       hazardBreederCtrl.update(dt, elapsed, false);
       hazardSpouseCtrl.update(dt, elapsed, false);
       hazardHumanoidCtrl.update(dt, elapsed, false);
+      updateRaceSkeletal(dt);
 
       const targetCamX = stage.startX + (stage.finishX - stage.startX) * progress * 0.35;
       camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetCamX * 0.25, dt * 1.2);
@@ -812,6 +899,8 @@ export const RaceTrack3D: React.FC<RaceTrack3DProps> = ({
       cancelAnimationFrame(raf);
       cancelAnimationFrame(firstResize);
       observer.disconnect();
+      for (const key of ['data-race-highres-eligible', 'data-race-highres-applied', 'data-race-highres-models', 'data-race-highres-loaded', 'data-race-skeletal-meshes', 'data-race-skeletal-animators', 'data-race-skeletal-bones', 'data-race-skeletal-moving', 'data-race-skeletal-motion', 'data-race-skeletal-states']) container.removeAttribute(key);
+      highResCast.dispose();
       ceremony.dispose();
       for (const entry of racerRigs) entry.rig.dispose();
       imperator.dispose();

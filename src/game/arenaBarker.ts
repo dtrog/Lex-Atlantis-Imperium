@@ -30,6 +30,7 @@ export type BarkerBeatKind =
   | 'finisher'
   | 'mercy'
   | 'mercy_refused'
+  | 'humiliation'
   | 'card_close';
 
 /** One line of commentary. `id` is a stable React key. */
@@ -60,6 +61,7 @@ const PRIORITY: Record<BarkerBeatKind, number> = {
   near_death: 5,
   mercy: 6,
   mercy_refused: 7,
+  humiliation: 8,
   first_blood: 8,
   kill: 9,
   finisher: 10,
@@ -80,6 +82,7 @@ const FIXED_SPEAKERS: Partial<Record<BarkerBeatKind, BarkerSpeaker>> = {
   kill: 'crowd',
   mercy: 'crowd',
   mercy_refused: 'crowd',
+  humiliation: 'crowd',
   card_close: 'imperator',
 };
 
@@ -222,6 +225,18 @@ const LINES: Record<BarkerBeatKind, SpeakerPools> = {
       'The thumbs are turned. The body is the Imperium\u2019s to keep.',
       'Denied! The praeco has seen mercy sold cheap before; not today.',
       'A finish without quarter — the marble records it.',
+    ],
+  },
+  humiliation: {
+    crowd: [
+      'The tiers roar with laughter — {target} has become the jest of the age!',
+      'A pacifier and a pram! The mob howls until its ribs ache!',
+      'No blood on the sand, only tears of laughter from ten thousand witnesses!',
+    ],
+    praeco: [
+      'The thumbs turn to mockery! Citizens, behold the nursery of champions!',
+      'No corpse for the Libitinarius — only a legend in a diaper.',
+      'The mob mocks and the sand forgives: a humiliation, by the sovereign\u2019s grace!',
     ],
   },
   card_close: {
@@ -408,6 +423,7 @@ export function deriveBoutBeats(input: BoutNarrativeInput): BarkerBeat[] {
 
   if (combat.spectacleVerdict === 'spare') push('mercy', combat.turn);
   else if (combat.spectacleVerdict === 'slay') push('mercy_refused', combat.turn);
+  else if (combat.spectacleVerdict === 'humiliate') push('humiliation', combat.turn);
 
   if (combat.phase === 'victory' || combat.phase === 'defeat') push('card_close', combat.turn);
 

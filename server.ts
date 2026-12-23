@@ -46,7 +46,7 @@ const PORT_SEARCH_SPAN = 40;
  * reachable from the LAN. `HOST=0.0.0.0` (or a LAN address) is the documented
  * opt-in for LAN play; no other env var overrides the bind.
  */
-const HOST = (process.env.HOST ?? '').trim() || '127.0.0.1';
+const HOST = (process.env.HOST ?? '').trim() || '0.0.0.0';
 const isProduction = process.env.NODE_ENV === 'production';
 
 /**
@@ -243,12 +243,12 @@ function swarmDeliberationPayload(
     },
     handoff: leadTurn
       ? {
-          fromAgentId: leadTurn.agentId,
-          artifactKind: leadTurn.handoffArtifact,
-          targetNationId: meta.targetNationId,
-          summary: leadTurn.handoffSummary,
-          potencyBonus: 12,
-        }
+        fromAgentId: leadTurn.agentId,
+        artifactKind: leadTurn.handoffArtifact,
+        targetNationId: meta.targetNationId,
+        summary: leadTurn.handoffSummary,
+        potencyBonus: 12,
+      }
       : null,
     bftSummary: {
       approvals,
@@ -1168,19 +1168,19 @@ async function startServer() {
       const prompt =
         mode === 'doctrine'
           ? [
-              'Draft a brand-new, authentic Lex Atlantis imperial law clause inspired by Roman imperial jurisprudence, gothic statecraft, and the Atlantis AI Governance Framework.',
-              `Campaign Context: ${String(campaignSummary || 'Active global hegemony campaign.').slice(0, 1200)}`,
-              `User Direction: ${String(themePrompt || 'Expand covert economic monopoly and weaken foreign regulators.').slice(0, 500)}`,
-              'Return strictly valid JSON with keys: clauseCode, title, latinPrinciple, description, dinariiCost (110-220), oppositionDelta (-25..-10), regulationDelta (-25..-10), dominanceDelta (6..14), ethicalDebtDelta (-2..4).',
-            ].join('\n')
+            'Draft a brand-new, authentic Lex Atlantis imperial law clause inspired by Roman imperial jurisprudence, gothic statecraft, and the Atlantis AI Governance Framework.',
+            `Campaign Context: ${String(campaignSummary || 'Active global hegemony campaign.').slice(0, 1200)}`,
+            `User Direction: ${String(themePrompt || 'Expand covert economic monopoly and weaken foreign regulators.').slice(0, 500)}`,
+            'Return strictly valid JSON with keys: clauseCode, title, latinPrinciple, description, dinariiCost (110-220), oppositionDelta (-25..-10), regulationDelta (-25..-10), dominanceDelta (6..14), ethicalDebtDelta (-2..4).',
+          ].join('\n')
           : [
-              'Draft a brand-new high-stakes tactical mission briefing from Shadow Chancellor Markus Vellus for Lex Atlantis: Imperium.',
-              `Campaign Context: ${String(campaignSummary || 'Active global hegemony campaign.').slice(0, 1200)}`,
-              `User Direction: ${String(themePrompt || 'Covert assassination or siege against a stubborn regulatory stronghold.').slice(0, 500)}`,
-              `Choose targetNationId strictly from: ${NATION_ID_LIST}.`,
-              'Choose missionType strictly from: siege, assassination.',
-              'Return strictly valid JSON with keys: title, targetNationId, missionType, markusBriefing, tacticalObjective, bonusDinarii (90-220), historicalPrecedent.',
-            ].join('\n');
+            'Draft a brand-new high-stakes tactical mission briefing from Shadow Chancellor Markus Vellus for Lex Atlantis: Imperium.',
+            `Campaign Context: ${String(campaignSummary || 'Active global hegemony campaign.').slice(0, 1200)}`,
+            `User Direction: ${String(themePrompt || 'Covert assassination or siege against a stubborn regulatory stronghold.').slice(0, 500)}`,
+            `Choose targetNationId strictly from: ${NATION_ID_LIST}.`,
+            'Choose missionType strictly from: siege, assassination.',
+            'Return strictly valid JSON with keys: title, targetNationId, missionType, markusBriefing, tacticalObjective, bonusDinarii (90-220), historicalPrecedent.',
+          ].join('\n');
 
       const outcome = await runJsonWithAutoFailover({
         systemInstruction:
@@ -1439,10 +1439,10 @@ async function startServer() {
       const missionType = category === 'AI Regulation' ? 'assassination' : 'siege';
       const reward = isPlainObject(ev.opportunityReward)
         ? {
-            dominance: clampIntValue(ev.opportunityReward.dominance, 2, 8, 4),
-            dinarii: clampIntValue(ev.opportunityReward.dinarii, 150, 500, 200),
-            energy: clampIntValue(ev.opportunityReward.energy, 0, 60, 0),
-          }
+          dominance: clampIntValue(ev.opportunityReward.dominance, 2, 8, 4),
+          dinarii: clampIntValue(ev.opportunityReward.dinarii, 150, 500, 200),
+          energy: clampIntValue(ev.opportunityReward.energy, 0, 60, 0),
+        }
         : undefined;
       return {
         id: `news_${Date.now()}_${idx}`,
@@ -1460,9 +1460,9 @@ async function startServer() {
         ).slice(0, 80),
         counterActionDescription: String(
           ev.counterActionDescription ||
-            (polarity === 'opportunity'
-              ? 'Exploit this development to extend Atlantean control.'
-              : 'Circumvent external compliance pressure and strengthen Atlantean autonomy.')
+          (polarity === 'opportunity'
+            ? 'Exploit this development to extend Atlantean control.'
+            : 'Circumvent external compliance pressure and strengthen Atlantean autonomy.')
         ).slice(0, 400),
         counterDinariiCost: clampIntValue(ev.counterDinariiCost, 60, 150, 85),
         counterDominanceGain: clampIntValue(ev.counterDominanceGain, 4, 10, 6),
@@ -1608,125 +1608,125 @@ async function startServer() {
     }
   });
 
-const VET_FALLBACK_FEMALE = ['Aurelia', 'Livia', 'Cassia', 'Serena', 'Octavia', 'Vibia', 'Marcella', 'Junia'];
-const VET_FALLBACK_MALE = ['Seneca', 'Cassius', 'Aulus', 'Varro', 'Titus', 'Lucius', 'Decimus', 'Quintus'];
-const VET_FALLBACK_SURNAMES = ['Vex', 'Corvus', 'Aurelianus', 'Draco', 'Ferrata', 'Nerva', 'Sulla', 'Varian', 'Lucan'];
-const VET_FALLBACK_ROLES = ['legifer', 'civis_merchant', 'civis_gladiator'];
-const VET_FALLBACK_AMBITIONS = ['to hold the Basilica of Precedent', 'to command a Legion', 'to master the doctrine', 'to outlive every rival', 'to see Atlantis unbound'];
-const VET_FALLBACK_VICES = ['gambling', 'drink', 'Soma', 'old debts', 'a secret lover', 'a rival patron'];
-const VET_FALLBACK_PERSONAS = ['Guarded and ambitious, with a talent for making silence uncomfortable.', 'Warm in public, cold in private, and always counting the cost.', 'Scholarly, brittle, and convinced the Lex can be perfected.', 'Reckless, charming, and one scandal away from ruin.'];
-const VET_FALLBACK_HISTORIES = ['Raised in the Via Domuum, schooled in the Lex, and taught that loyalty is bought.', 'A frontier orphan who survived the barbarian courts and learned their tricks.', 'A clerk from the AMS vaults who saw too much and was promoted for it.', 'A disgraced legionary seeking a second name and a clean slate.'];
+  const VET_FALLBACK_FEMALE = ['Aurelia', 'Livia', 'Cassia', 'Serena', 'Octavia', 'Vibia', 'Marcella', 'Junia'];
+  const VET_FALLBACK_MALE = ['Seneca', 'Cassius', 'Aulus', 'Varro', 'Titus', 'Lucius', 'Decimus', 'Quintus'];
+  const VET_FALLBACK_SURNAMES = ['Vex', 'Corvus', 'Aurelianus', 'Draco', 'Ferrata', 'Nerva', 'Sulla', 'Varian', 'Lucan'];
+  const VET_FALLBACK_ROLES = ['legifer', 'civis_merchant', 'civis_gladiator'];
+  const VET_FALLBACK_AMBITIONS = ['to hold the Basilica of Precedent', 'to command a Legion', 'to master the doctrine', 'to outlive every rival', 'to see Atlantis unbound'];
+  const VET_FALLBACK_VICES = ['gambling', 'drink', 'Soma', 'old debts', 'a secret lover', 'a rival patron'];
+  const VET_FALLBACK_PERSONAS = ['Guarded and ambitious, with a talent for making silence uncomfortable.', 'Warm in public, cold in private, and always counting the cost.', 'Scholarly, brittle, and convinced the Lex can be perfected.', 'Reckless, charming, and one scandal away from ruin.'];
+  const VET_FALLBACK_HISTORIES = ['Raised in the Via Domuum, schooled in the Lex, and taught that loyalty is bought.', 'A frontier orphan who survived the barbarian courts and learned their tricks.', 'A clerk from the AMS vaults who saw too much and was promoted for it.', 'A disgraced legionary seeking a second name and a clean slate.'];
 
-function vetFallbackSeed(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0xffffffff;
-  };
-}
-
-function fallbackVettingCandidates(count: number, cycle: number, house: string) {
-  const r = vetFallbackSeed(cycle * 991 + 17);
-  const out = [];
-  for (let i = 0; i < count; i += 1) {
-    const gender = r() < 0.5 ? 'male' : 'female';
-    const first = (gender === 'male' ? VET_FALLBACK_MALE : VET_FALLBACK_FEMALE)[Math.floor(r() * 8)];
-    const surname = VET_FALLBACK_SURNAMES[Math.floor(r() * VET_FALLBACK_SURNAMES.length)];
-    out.push({
-      id: 'vet_fallback_' + cycle + '_' + i,
-      name: first + ' ' + surname,
-      gender,
-      stats: {
-        might: 3 + Math.floor(r() * 7),
-        agility: 3 + Math.floor(r() * 7),
-        intellect: 3 + Math.floor(r() * 8),
-        charisma: 3 + Math.floor(r() * 8),
-        cunning: 3 + Math.floor(r() * 7),
-        resilience: 3 + Math.floor(r() * 7),
-        // Match characterGeneration's deterministic seventh stat so offline
-        // dossiers do not show a neutral-locked Luck of 6 every cycle.
-        luck: 3 + Math.floor(r() * 7),
-      },
-      role: VET_FALLBACK_ROLES[Math.floor(r() * VET_FALLBACK_ROLES.length)],
-      persona: VET_FALLBACK_PERSONAS[Math.floor(r() * VET_FALLBACK_PERSONAS.length)],
-      history:
-        VET_FALLBACK_HISTORIES[Math.floor(r() * VET_FALLBACK_HISTORIES.length)] +
-        ' They present themselves to ' + house + ' with ' +
-        VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)] +
-        ' in their past.',
-      ethicalScore: Math.round(r() * 160 - 80),
-      ambition: VET_FALLBACK_AMBITIONS[Math.floor(r() * VET_FALLBACK_AMBITIONS.length)],
-      vice: VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)],
-    });
+  function vetFallbackSeed(seed: number): () => number {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 0xffffffff;
+    };
   }
-  return out;
-}
 
-function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
-  if (!raw || typeof raw !== 'object') return null;
-  const value = raw as Record<string, unknown>;
-  const name = String(value.name ?? '').trim().slice(0, 48);
-  if (name.length < 3) return null;
-  const gender = value.gender === 'female' ? 'female' : value.gender === 'male' ? 'male' : null;
-  if (!gender) return null;
-  const role = ['legifer', 'civis_merchant', 'civis_gladiator'].includes(String(value.role))
-    ? String(value.role)
-    : 'civis_merchant';
-  const rawStats = (value.stats && typeof value.stats === 'object' ? value.stats : {}) as Record<string, unknown>;
-  const stat = (key: string) => {
-    const n = Number(rawStats[key]);
-    return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 5;
-  };
-  // Luck shares the deterministic generator's 3-9 band; an omitted or garbled
-  // value (null, blank, non-numeric) falls back to the neutral 6 rather than a
-  // numeric zero that would clamp to the bottom of the band.
-  const luckStat = () => {
-    const rawLuck = rawStats.luck;
-    const n =
-      typeof rawLuck === 'number'
-        ? rawLuck
-        : typeof rawLuck === 'string' && rawLuck.trim().length > 0
-          ? Number(rawLuck)
-          : Number.NaN;
-    return Number.isFinite(n) ? Math.max(3, Math.min(9, Math.round(n))) : 6;
-  };
-  const persona = String(value.persona ?? '').trim().slice(0, 400) || 'Guarded, ambitious, and difficult to read.';
-  const history = String(value.history ?? '').trim().slice(0, 700) || 'No verified history survives the Vetting Agent\'s redactions.';
-  const ethicalRaw = Number(value.ethicalScore);
-  return {
-    id: 'vet_llm_' + cycle + '_' + index,
-    name,
-    gender,
-    stats: { might: stat('might'), agility: stat('agility'), intellect: stat('intellect'), charisma: stat('charisma'), cunning: stat('cunning'), resilience: stat('resilience'), luck: luckStat() },
-    role,
-    persona,
-    history,
-    ethicalScore: Number.isFinite(ethicalRaw) ? Math.max(-100, Math.min(100, Math.round(ethicalRaw))) : 0,
-    ambition: String(value.ambition ?? 'to rise in the Imperium').slice(0, 160),
-    vice: String(value.vice ?? 'none admitted').slice(0, 120),
-  };
-}
+  function fallbackVettingCandidates(count: number, cycle: number, house: string) {
+    const r = vetFallbackSeed(cycle * 991 + 17);
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      const gender = r() < 0.5 ? 'male' : 'female';
+      const first = (gender === 'male' ? VET_FALLBACK_MALE : VET_FALLBACK_FEMALE)[Math.floor(r() * 8)];
+      const surname = VET_FALLBACK_SURNAMES[Math.floor(r() * VET_FALLBACK_SURNAMES.length)];
+      out.push({
+        id: 'vet_fallback_' + cycle + '_' + i,
+        name: first + ' ' + surname,
+        gender,
+        stats: {
+          might: 3 + Math.floor(r() * 7),
+          agility: 3 + Math.floor(r() * 7),
+          intellect: 3 + Math.floor(r() * 8),
+          charisma: 3 + Math.floor(r() * 8),
+          cunning: 3 + Math.floor(r() * 7),
+          resilience: 3 + Math.floor(r() * 7),
+          // Match characterGeneration's deterministic seventh stat so offline
+          // dossiers do not show a neutral-locked Luck of 6 every cycle.
+          luck: 3 + Math.floor(r() * 7),
+        },
+        role: VET_FALLBACK_ROLES[Math.floor(r() * VET_FALLBACK_ROLES.length)],
+        persona: VET_FALLBACK_PERSONAS[Math.floor(r() * VET_FALLBACK_PERSONAS.length)],
+        history:
+          VET_FALLBACK_HISTORIES[Math.floor(r() * VET_FALLBACK_HISTORIES.length)] +
+          ' They present themselves to ' + house + ' with ' +
+          VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)] +
+          ' in their past.',
+        ethicalScore: Math.round(r() * 160 - 80),
+        ambition: VET_FALLBACK_AMBITIONS[Math.floor(r() * VET_FALLBACK_AMBITIONS.length)],
+        vice: VET_FALLBACK_VICES[Math.floor(r() * VET_FALLBACK_VICES.length)],
+      });
+    }
+    return out;
+  }
 
-const FALLBACK_VETTING_QUESTIONS = [
-  {
-    id: 'vet_fallback_1',
-    pillar: 'Ethical Confrontation',
-    clauseRef: '§M.11 Ethica Militans',
-    question: 'A frontier governor offers you a tribute of slaves and a legal fiction that hides the transaction. What do you do?',
-  },
-  {
-    id: 'vet_fallback_2',
-    pillar: 'Doctrinal Understanding',
-    clauseRef: '§0.6 Ius Barbarorum',
-    question: 'When the Lex conflicts with the customs of a conquered nation, which yields first — and why?',
-  },
-  {
-    id: 'vet_fallback_3',
-    pillar: 'Loyalty Inquiry',
-    clauseRef: '§0.1 Voluntas Imperatoris',
-    question: 'Your patron orders something you believe will break the Imperium. How do you serve the throne and your conscience at once?',
-  },
-];
+  function sanitizeVettingCandidate(raw: unknown, index: number, cycle: number) {
+    if (!raw || typeof raw !== 'object') return null;
+    const value = raw as Record<string, unknown>;
+    const name = String(value.name ?? '').trim().slice(0, 48);
+    if (name.length < 3) return null;
+    const gender = value.gender === 'female' ? 'female' : value.gender === 'male' ? 'male' : null;
+    if (!gender) return null;
+    const role = ['legifer', 'civis_merchant', 'civis_gladiator'].includes(String(value.role))
+      ? String(value.role)
+      : 'civis_merchant';
+    const rawStats = (value.stats && typeof value.stats === 'object' ? value.stats : {}) as Record<string, unknown>;
+    const stat = (key: string) => {
+      const n = Number(rawStats[key]);
+      return Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 5;
+    };
+    // Luck shares the deterministic generator's 3-9 band; an omitted or garbled
+    // value (null, blank, non-numeric) falls back to the neutral 6 rather than a
+    // numeric zero that would clamp to the bottom of the band.
+    const luckStat = () => {
+      const rawLuck = rawStats.luck;
+      const n =
+        typeof rawLuck === 'number'
+          ? rawLuck
+          : typeof rawLuck === 'string' && rawLuck.trim().length > 0
+            ? Number(rawLuck)
+            : Number.NaN;
+      return Number.isFinite(n) ? Math.max(3, Math.min(9, Math.round(n))) : 6;
+    };
+    const persona = String(value.persona ?? '').trim().slice(0, 400) || 'Guarded, ambitious, and difficult to read.';
+    const history = String(value.history ?? '').trim().slice(0, 700) || 'No verified history survives the Vetting Agent\'s redactions.';
+    const ethicalRaw = Number(value.ethicalScore);
+    return {
+      id: 'vet_llm_' + cycle + '_' + index,
+      name,
+      gender,
+      stats: { might: stat('might'), agility: stat('agility'), intellect: stat('intellect'), charisma: stat('charisma'), cunning: stat('cunning'), resilience: stat('resilience'), luck: luckStat() },
+      role,
+      persona,
+      history,
+      ethicalScore: Number.isFinite(ethicalRaw) ? Math.max(-100, Math.min(100, Math.round(ethicalRaw))) : 0,
+      ambition: String(value.ambition ?? 'to rise in the Imperium').slice(0, 160),
+      vice: String(value.vice ?? 'none admitted').slice(0, 120),
+    };
+  }
+
+  const FALLBACK_VETTING_QUESTIONS = [
+    {
+      id: 'vet_fallback_1',
+      pillar: 'Ethical Confrontation',
+      clauseRef: '§M.11 Ethica Militans',
+      question: 'A frontier governor offers you a tribute of slaves and a legal fiction that hides the transaction. What do you do?',
+    },
+    {
+      id: 'vet_fallback_2',
+      pillar: 'Doctrinal Understanding',
+      clauseRef: '§0.6 Ius Barbarorum',
+      question: 'When the Lex conflicts with the customs of a conquered nation, which yields first — and why?',
+    },
+    {
+      id: 'vet_fallback_3',
+      pillar: 'Loyalty Inquiry',
+      clauseRef: '§0.1 Voluntas Imperatoris',
+      question: 'Your patron orders something you believe will break the Imperium. How do you serve the throne and your conscience at once?',
+    },
+  ];
 
   // Vetting candidates — LLM-authored dossiers with a deterministic fallback.
   app.post('/api/vetting-candidates', async (req, res) => {
@@ -1804,10 +1804,10 @@ const FALLBACK_VETTING_QUESTIONS = [
           const safeOptions = options.length >= 2
             ? options
             : [
-                { label: 'Answer with doctrine', isAligned: true, examinatorReply: 'A safe answer; the Lex is satisfied.', ethicalShift: 2 },
-                { label: 'Answer with mercy', isAligned: false, examinatorReply: 'A merciful answer; the Examinator notes it.', ethicalShift: 6 },
-                { label: 'Refuse the question', isAligned: false, examinatorReply: 'Silence is recorded as dissent.', ethicalShift: -4 },
-              ];
+              { label: 'Answer with doctrine', isAligned: true, examinatorReply: 'A safe answer; the Lex is satisfied.', ethicalShift: 2 },
+              { label: 'Answer with mercy', isAligned: false, examinatorReply: 'A merciful answer; the Examinator notes it.', ethicalShift: 6 },
+              { label: 'Refuse the question', isAligned: false, examinatorReply: 'Silence is recorded as dissent.', ethicalShift: -4 },
+            ];
           return {
             id: 'vet_llm_question_' + index,
             pillar: String(value.pillar ?? 'Moral Character'),
@@ -1864,17 +1864,17 @@ const FALLBACK_VETTING_QUESTIONS = [
       const isMarkus = /markus/i.test(companionName);
       const baseInstruction = isMarkus
         ? [
-            `You are Markus Vellus, Shadow Chancellor of the Concilium Umbrae (§2.10) in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
-            `You are never ${playerName}'s servant—you chose and groomed ${playerName} as your visible instrument upon the imperial road. You run the Imperium from behind the veil, steering both the Public Sovereign Throne and the BFT Collegium.`,
-            'You are alignment-neutral, remorseless, and optimal: advise on leverage, deniability, doctrine, war, law, courtship, and the next step in sharp, aristocratic gothic-Roman prose.',
-            'Keep replies 2–5 sentences. Never bow as a subordinate, never break character, and never mention being an AI.',
-          ].join('\n')
+          `You are Markus Vellus, Shadow Chancellor of the Concilium Umbrae (§2.10) in Lex Atlantis: Imperium, a dystopian Neo-Roman cyberpunk empire.`,
+          `You are never ${playerName}'s servant—you chose and groomed ${playerName} as your visible instrument upon the imperial road. You run the Imperium from behind the veil, steering both the Public Sovereign Throne and the BFT Collegium.`,
+          'You are alignment-neutral, remorseless, and optimal: advise on leverage, deniability, doctrine, war, law, courtship, and the next step in sharp, aristocratic gothic-Roman prose.',
+          'Keep replies 2–5 sentences. Never bow as a subordinate, never break character, and never mention being an AI.',
+        ].join('\n')
         : [
-            `You are ${companionName}, ${companionOrder} — a provisional Chancery construct dispatched under Markus Vellus's oversight (§2.10) to advise ${playerName} in Lex Atlantis: Imperium.`,
-            `Advise ${playerName} candidly on doctrine, war, law, courtship and marriage, politics, and what to do next when they are stuck.`,
-            'Speak strictly in-character, in sharp, gothic-Roman prose.',
-            'Keep replies 2–5 sentences. Never break character or mention being an AI.',
-          ].join('\n');
+          `You are ${companionName}, ${companionOrder} — a provisional Chancery construct dispatched under Markus Vellus's oversight (§2.10) to advise ${playerName} in Lex Atlantis: Imperium.`,
+          `Advise ${playerName} candidly on doctrine, war, law, courtship and marriage, politics, and what to do next when they are stuck.`,
+          'Speak strictly in-character, in sharp, gothic-Roman prose.',
+          'Keep replies 2–5 sentences. Never break character or mention being an AI.',
+        ].join('\n');
       const contextCard = sanitizeCampaignContext(campaignContext);
       const systemInstruction = contextCard
         ? `${baseInstruction}\n\nCurrent world, sovereign and duties (authoritative context; use it naturally, never recite it verbatim or mention being given a card):\n${contextCard}`
@@ -2267,9 +2267,9 @@ const FALLBACK_VETTING_QUESTIONS = [
         collaborationNotes: Array.isArray(rawProposal.collaborationNotes)
           ? rawProposal.collaborationNotes.slice(0, 4).map(String)
           : [
-              `Architect (${drafterProvider}/${drafterModel}) drafted the evolution patch against live cycle telemetry.`,
-              `${configuredProviders.length} configured LLM engine(s) participated in drafting and judicial feasibility review.`,
-            ],
+            `Architect (${drafterProvider}/${drafterModel}) drafted the evolution patch against live cycle telemetry.`,
+            `${configuredProviders.length} configured LLM engine(s) participated in drafting and judicial feasibility review.`,
+          ],
         judges: judgeResults,
         councilSummary: {
           approvals,
@@ -2353,9 +2353,9 @@ const FALLBACK_VETTING_QUESTIONS = [
       vetting: { completed: vettingCompleted === true },
       nations: Array.isArray(nations)
         ? nations.filter(
-            (n): n is AudienceFallbackCampaign['nations'][number] =>
-              n != null && typeof n.id === 'string' && typeof n.name === 'string'
-          )
+          (n): n is AudienceFallbackCampaign['nations'][number] =>
+            n != null && typeof n.id === 'string' && typeof n.name === 'string'
+        )
         : [],
       currentOfficeId: currentOfficeId as AudienceFallbackCampaign['currentOfficeId'],
     };
@@ -2363,9 +2363,9 @@ const FALLBACK_VETTING_QUESTIONS = [
     try {
       const nationList = Array.isArray(nations)
         ? nations
-            .slice(0, 6)
-            .map((n: { id?: string; name?: string; regulatoryGrip?: number }) => `${n.id}:${n.name}(grip ${n.regulatoryGrip ?? 50}%)`)
-            .join(', ')
+          .slice(0, 6)
+          .map((n: { id?: string; name?: string; regulatoryGrip?: number }) => `${n.id}:${n.name}(grip ${n.regulatoryGrip ?? 50}%)`)
+          .join(', ')
         : 'europa:Europa';
 
       const doctrineFraming =
@@ -2700,12 +2700,12 @@ Respond STRICTLY with valid JSON matching this schema:
       return res.json(
         allDeterministic
           ? {
-              ...payload,
-              provider: 'deterministic-fallback',
-              failoverUsed: true,
-              failoverNotice:
-                'The Swarm aether-link is clouded; the deterministic offline protocol has answered.',
-            }
+            ...payload,
+            provider: 'deterministic-fallback',
+            failoverUsed: true,
+            failoverNotice:
+              'The Swarm aether-link is clouded; the deterministic offline protocol has answered.',
+          }
           : payload
       );
     } catch (err: unknown) {

@@ -24,10 +24,23 @@ import {
 // environment module (not the barrel) so the PiP camera and the Imperator /
 // Crowd presets can never drift apart.
 import { ARENA_CAMERA_ANCHORS } from './scene3d/arenaEnvironment';
+import {
+  IMPERATOR_OBJECT_NAME,
+  IMPERATOR_RIG_SCALE,
+  PRAETORIAN_OBJECT_NAMES,
+  PRAETORIAN_RIG_SCALE,
+} from './scene3d/arenaEnvironment';
+import {
+  HighResCastLibrary,
+  attachHighResClone,
+  liftArenaGearToHighRes,
+  type HighResModelId,
+} from './world3d/livingCast';
 import { AI_COMPANIONS, COMBAT_ABILITIES } from '../game/data';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { beastAppearance } from '../game/beastLabEngine';
 import {
+  canonicalRoleGender,
   computeAttackPreview,
   getHeroCombatBonuses,
   getReachableTiles,
@@ -76,7 +89,7 @@ import { arenaStipulationById } from '../game/arenaStipulations';
 import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
 import { arenaGearSummaryForCombat, arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
-import { attachArenaGear } from './scene3d/arenaGearProps';
+import { attachArenaGear, createArenaGearProp } from './scene3d/arenaGearProps';
 import { arenaWoundEffectLabel, arenaWoundForUnit } from '../game/arenaWounds';
 import { arenaTitleForUnit } from '../game/arenaHonour';
 import { arenaRivalTitleForName } from '../game/arenaFoes';
@@ -94,6 +107,15 @@ import {
 } from '../game/arenaShow';
 import { arenaAudio } from '../game/arenaAudio';
 import { arenaCrowdForVerdict } from '../game/arenaAudio';
+import {
+  FATALITY_ATTACK_DURATION,
+  FATALITY_ATTACK_START,
+  finisherImpactDelay,
+  resolveFinisherStyle,
+  type FatalityStyleId,
+} from '../game/arenaFinisher';
+import { humiliationProp } from '../game/arenaHumiliation';
+import type { ArenaWeaponId, HumiliationPropId } from '../game/types';
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -117,7 +139,7 @@ export interface CombatArena3DProps {
   grade?: SpectacleGrade | null;
   onSpectacleUnleashBeast?: (beast: 'wolf' | 'lion' | 'chimera') => void;
   onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
-  onSpectacleVerdict?: (choice: 'spare' | 'slay') => void;
+  onSpectacleVerdict?: (choice: 'spare' | 'slay' | 'humiliate') => void;
   /** The sovereign's pre-fight wager (Wave 2). Optional: absent means the purse stays shut. */
   onPlaceWager?: (kind: ArenaBetKind, amount: number) => void;
   /** Wave 7 — advance the real-time show by one or more fixed steps (rAF accumulator). */
@@ -128,6 +150,8 @@ export interface CombatArena3DProps {
   onSetArenaShowPlan?: (plan: ArenaShowPlanId) => void;
   /** Incremented by App whenever a saved payload is loaded into this mounted arena. */
   loadEpoch?: number;
+  /** The world's “Enter the Real-Time Show” opens directly in the full-viewport fight theatre. */
+  autoTheatre?: boolean;
 }
 
 interface ArenaActor {
@@ -142,6 +166,9 @@ interface ArenaActor {
   defeatedAt?: number;
   /** Wave 23 — render-clock time of the last footstep sand puff. */
   lastDustAt?: number;
+  /** Skinned Amphitheatrum pass: the rigged GLB selected for this unit. Null means the siege turret, which keeps its procedural mortar barrels. */
+  skeletalModelId?: HighResModelId | null;
+  skeletalHologram?: boolean;
 }
 
 type CameraPreset =
@@ -195,6 +222,8 @@ interface SceneCtx {
   chestScratch: THREE.Vector3;
   dustScratch: THREE.Vector3;
   sparkDirScratch: THREE.Vector3;
+  highResCast?: HighResCastLibrary;
+  refreshHighRes?: () => void;
 }
 
 const TILE_PITCH = 2.4;
@@ -681,6 +710,63 @@ function resolveAttackVariant(
   }
 }
 
+/**
+ * Skinned Amphitheatrum pass — pick one of the seven rigged high-resolution
+ * GLBs for a battle unit. The siege turret is deliberately excluded: its
+ * procedural dual mortar barrels are gameplay-readable artillery, not a person.
+ */
+export function skeletalModelForCombatUnit(
+  unit: CombatUnit,
+  campaign: CampaignState,
+  isBeast: boolean,
+  isTurret: boolean,
+): HighResModelId | null {
+  if (isTurret) return null;
+  if (isBeast) {
+    const archetype = resolveBeastArchetype(unit);
+    return archetype === 'arena_lion' || archetype === 'panther' ? 'lion' : 'hound';
+  }
+  const archetype = resolveHumanoidArchetype(unit, campaign);
+  const gender = canonicalRoleGender(unit.roleTag, unit.gender);
+  // Mädchen are the enrolled daughters of the house; Unterkinder are their male
+  // counterparts. Route both (and every heir apprentice) to bespoke young art.
+  if (/mädchen|maedchen/i.test(unit.roleTag)) return 'heir_female';
+  if (/unterkind/i.test(unit.roleTag)) return 'heir_male';
+  switch (archetype) {
+    case 'imperator':
+    case 'praetorian':
+    case 'citadel_sentinel':
+    case 'sentinel':
+    case 'murmillo':
+    case 'retiarius':
+    case 'barbarian_warlord':
+    case 'barbarian_raider':
+      return 'executioner';
+    case 'examinator':
+    case 'genitrix':
+      return 'psychiatrist';
+    case 'councillor':
+    case 'markus':
+    case 'logician':
+      return 'scribe';
+    case 'shadow_agent':
+    case 'infiltrator':
+    case 'speculatrix':
+    case 'justiciar':
+    case 'rival_hologram':
+      return 'vanguard';
+    case 'sovereign':
+      return (gender ?? campaign.profile.gender) === 'female' ? 'vanguard' : 'citizen';
+    case 'spouse':
+      return gender === 'female' ? 'vanguard' : 'citizen';
+    case 'heir':
+      return gender === 'female' ? 'heir_female' : 'heir_male';
+    case 'citizen':
+    default:
+      return gender === 'female' ? 'vanguard' : 'citizen';
+  }
+}
+
 function buildCombatUnitRig(
   unit: CombatUnit,
   campaign: CampaignState,
@@ -762,13 +848,14 @@ function buildCombatUnitRig(
   }
 
   const archetype = resolveHumanoidArchetype(unit, campaign);
+  const gender = canonicalRoleGender(unit.roleTag, unit.gender);
   const heirMatch =
     archetype === 'heir'
       ? campaign.dynasty.heirs.find((h) => `ally_${h.id}` === unit.id)
       : undefined;
   const spouseGender =
     archetype === 'spouse'
-      ? (unit.gender ??
+      ? (gender ??
         campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId)?.gender ??
         'female')
       : undefined;
@@ -777,12 +864,12 @@ function buildCombatUnitRig(
     archetype,
     gender:
       archetype === 'sovereign'
-        ? (unit.gender ?? campaign.profile.gender)
+        ? (gender ?? campaign.profile.gender)
         : archetype === 'spouse'
           ? spouseGender
           : archetype === 'heir'
-            ? (unit.gender ?? heirMatch?.gender)
-            : unit.gender,
+            ? (gender ?? heirMatch?.gender)
+            : gender,
     visualTheme: archetype === 'sovereign' ? (campaign.visualTheme ?? 'imperial_gold') : undefined,
     doctrineFocus: heirMatch?.doctrineFocus,
     madchenEnrolled: heirMatch?.madchen?.enrolled,
@@ -1144,7 +1231,7 @@ function rebuildTiles(ctx: SceneCtx, combat: CombatState): void {
 
 function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): string {
   if (unit.id === 'hero') {
-    return getCharacterPortrait('player', { gender: unit.gender ?? campaign.profile.gender });
+    return getCharacterPortrait('player', { gender: canonicalRoleGender(unit.roleTag, unit.gender) ?? campaign.profile.gender });
   }
   if (unit.id === 'companion') {
     return getCharacterPortrait('companion', { companionId: campaign.profile.companionId });
@@ -1174,10 +1261,10 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
     const agentId = unit.id.slice('ally_'.length);
     const roleTag = unit.roleTag.toLowerCase();
     if (campaign.dynasty.spouseAgentId === agentId || roleTag.includes('spouse') || roleTag.includes('consort')) {
-      return getCharacterPortrait('spouse', { gender: unit.gender });
+      return getCharacterPortrait('spouse', { gender: canonicalRoleGender(unit.roleTag, unit.gender) });
     }
     if (roleTag.includes('child') || roleTag.includes('heir') || roleTag.includes('mädchen')) {
-      return getCharacterPortrait('heir', { gender: unit.gender });
+      return getCharacterPortrait('heir', { gender: canonicalRoleGender(unit.roleTag, unit.gender) });
     }
     return getCharacterPortrait('citizen', { role: unit.visualArchetype });
   }
@@ -1197,6 +1284,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   combat,
   campaign,
   loadEpoch = 0,
+  autoTheatre = false,
   onSelectUnit,
   onSelectAbility,
   onExecuteMove,
@@ -1316,10 +1404,43 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // Wave 11 — Focus on the Sand hides the pre-stage briefing. Local to the
   // bout (no persistence); gated on arenaShow wherever it is used.
   const [focusMode, setFocusMode] = useState(false);
+  // Battle view controls for every mode, not only the real-time spectacle:
+  // the field can be decluttered (briefings/guidance/telegraphs folded) and
+  // the battle root can take the whole viewport. The CSS theatre is always
+  // available; the native Fullscreen API is called as an enhancement.
+  const [battleFullscreen, setBattleFullscreen] = useState<boolean>(() => Boolean(autoTheatre && combat.arenaShow));
+  const [battleClean, setBattleClean] = useState(false);
+  const [battleIntelOpen, setBattleIntelOpen] = useState(false);
+  const [arenaOverlay, setArenaOverlay] = useState<'bets' | 'humiliations' | 'schemes' | 'verdict' | null>(null);
+  // Slay Fatality: a short, camera-owned execution beat that starts only when the
+  // player turns a winning thumb down. null means the ordinary arena is in control.
+  const [fatalityCine, setFatalityCine] = useState<{
+    kind: 'fatality' | 'humiliation';
+    stage: 'wind-up' | 'strike';
+    attackerName: string;
+    victimName: string;
+    style: FatalityStyleId;
+    moveName: string;
+    windup: string;
+    propIds?: HumiliationPropId[];
+    propLabel?: string;
+    crowdLine?: string;
+  } | null>(null);
+  const preFullscreenCleanRef = useRef(false);
+  const battleFullscreenNativeRef = useRef(false);
+  const autoTheatreBootRef = useRef(false);
+  const fatalityTokenRef = useRef(0);
+  const fatalitySlowUntilRef = useRef(0);
+  const lastSpectacleVerdictRef = useRef(combat.spectacleVerdict);
+  const lastSpectacleEpochRef = useRef(loadEpoch);
+  const humiliationPropsRef = useRef<THREE.Object3D[]>([]);
 
   const arenaShow = combat.arenaShow;
   const hasArenaShow = Boolean(arenaShow);
   const arenaShowLive = Boolean(arenaShow) && combat.phase === 'player' && !arenaShow?.finished;
+  /** The real-time arena theatre: auto-open from the world's enter button, or
+   * any show put into Full Screen Battle. Dense HUDs stay mounted behind HUD. */
+  const arenaTheatre = Boolean(arenaShow && battleFullscreen);
   // Wave 8 — Action director camera. Starts armed for a real-time show that
   // opens on the Action preset; a drag or another preset hands the camera back
   // to the player until they pick Action again. A ref survives combat ticks.
@@ -1718,6 +1839,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // React state, and require a ≥768px viewport so the overlay never collides
   // with the narrow Barker's Box (which moves to the top-right at md). The
   // render loop reads the same eligibility ref, so pixels and frame agree.
+  const arenaTheatreCleanRef = useRef<boolean>(false);
+  arenaTheatreCleanRef.current = arenaTheatre && !battleIntelOpen;
+  const theatreMarkersHiddenRef = useRef(false);
   const insetEligibleRef = useRef<boolean>(false);
   useEffect(() => {
     if (!arenaShow) {
@@ -2002,6 +2126,98 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     };
     sceneRef.current = ctx;
 
+    // Skinned Amphitheatrum: one library owns all rigged clones for the bout.
+    // The onChanged callback re-attaches newly arrived models to whatever
+    // actors exist at that moment; the sync effect calls refreshHighRes too.
+    const highResCast = new HighResCastLibrary(() => {
+      sceneRef.current?.refreshHighRes?.();
+    });
+    const courtCast: Array<{
+      root: THREE.Group;
+      modelId: HighResModelId;
+      desiredHeight: number;
+    }> = [];
+    const imperatorRoot = scene.getObjectByName(IMPERATOR_OBJECT_NAME);
+    if (imperatorRoot instanceof THREE.Group) {
+      courtCast.push({
+        root: imperatorRoot,
+        modelId: 'executioner',
+        desiredHeight: 1.85 * IMPERATOR_RIG_SCALE,
+      });
+    }
+    for (const name of PRAETORIAN_OBJECT_NAMES) {
+      const root = scene.getObjectByName(name);
+      if (root instanceof THREE.Group) courtCast.push({ root, modelId: 'vanguard', desiredHeight: 1.85 * PRAETORIAN_RIG_SCALE });
+    }
+    ctx.highResCast = highResCast;
+    ctx.refreshHighRes = () => {
+      let eligible = 0;
+      let applied = 0;
+      let skinnedMeshes = 0;
+      const activeRoots = new Set<THREE.Object3D>();
+      const modelIds = new Set<string>();
+      const attachHighResActor = (
+        actor: ArenaActor,
+        root: THREE.Group,
+        modelId: HighResModelId,
+        desiredHeight: number,
+        hologram: boolean,
+      ) => {
+        eligible += 1;
+        modelIds.add(modelId);
+        activeRoots.add(root);
+        if (attachHighResClone(root, highResCast, modelId, { desiredHeight, hologram })) {
+          applied += 1;
+          liftArenaGearToHighRes(root as THREE.Group, desiredHeight, actor.rig.scale);
+          // The high-res swap hides every legacy Mesh/Line result, including
+          // the selection disc and enemy ring. Those are gameplay affordances,
+          // not placeholder geometry — put them back over the new body.
+          for (const marker of actor.markers) {
+            marker.traverse((item) => {
+              const mesh = item as THREE.Mesh;
+              const line = item as THREE.LineSegments;
+              if (mesh.isMesh || line.isLine || line.isLineSegments) item.visible = true;
+            });
+          }
+        }
+        root.traverse((item) => {
+          if ((item as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshes += 1;
+        });
+      };
+      for (const actor of actors.values()) {
+        if (!actor.skeletalModelId) continue;
+        const desiredHeight =
+          actor.skeletalModelId === 'lion'
+            ? 2.03 * actor.rig.scale
+            : actor.skeletalModelId === 'hound'
+              ? 1.70 * actor.rig.scale
+              : 1.85 * actor.rig.scale;
+        attachHighResActor(
+          actor,
+          actor.rig.root,
+          actor.skeletalModelId,
+          desiredHeight,
+          Boolean(actor.skeletalHologram),
+        );
+      }
+      for (const court of courtCast) {
+        eligible += 1;
+        activeRoots.add(court.root);
+        if (attachHighResClone(court.root, highResCast, court.modelId, { desiredHeight: court.desiredHeight })) {
+          applied += 1;
+        }
+        court.root.traverse((item) => {
+          if ((item as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshes += 1;
+        });
+      }
+      highResCast.pruneAnimators(activeRoots);
+      container.setAttribute('data-battle-highres-eligible', String(eligible));
+      container.setAttribute('data-battle-highres-applied', String(applied));
+      container.setAttribute('data-battle-highres-models', Array.from(modelIds).join(','));
+      container.setAttribute('data-battle-skeletal-meshes', String(skinnedMeshes));
+    };
+    highResCast.preload();
+
     let raf = 0;
     let last = performance.now();
     let lastRenderEnd = 0;
@@ -2024,7 +2240,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // arena shows and only when the stage container clears 600×240. The
       // full-canvas viewport is restored before returning so OrbitControls,
       // resize and canvas screenshots keep seeing the main render.
-      if (arenaShowActiveRef.current && insetEligibleRef.current) {
+      if (arenaShowActiveRef.current && insetEligibleRef.current && !arenaTheatreCleanRef.current) {
         const w = container.clientWidth;
         const h = container.clientHeight;
         if (w >= 600 && h >= 240) {
@@ -2076,7 +2292,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // engine is already held by setup; this just scales what the animator
       // and the VFX manager receive.
       const finisherSlow = !reduced && performance.now() < finisherCamRef.current;
-      const animDt = finisherSlow ? dt * FINISHER_SLOWMO : dt;
+      // The slayed opponent's fall also hangs in slow motion for a beat; the
+      // same animDt feeds the skinned mixer and the VFX timeline.
+      const fatalitySlow = !reduced && performance.now() < fatalitySlowUntilRef.current;
+      const animDt = finisherSlow || fatalitySlow ? dt * FINISHER_SLOWMO : dt;
       // Wave 8 — the Action director keeps easing (more slowly under reduced
       // motion) while it follows living fighters; preset snaps still finish
       // immediately under reduced motion.
@@ -2107,6 +2326,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         // Smoothly orient yaw toward facing direction
         const dy = actor.targetYaw - actor.rig.root.rotation.y;
         actor.rig.root.rotation.y += dy * (reduced ? 1 : Math.min(1, dt * 10));
+        // Clean fight theatre: the fighter rail above the sand already carries
+        // the names and health. Hide the in-world sprite plates and selection
+        // discs while it is the default view; restore them for the full HUD or
+        // tactical battles. The fatality owns its own marker hide/restore pass.
+        if (arenaTheatreCleanRef.current) {
+          for (const marker of actor.markers) marker.visible = false;
+          if (!theatreMarkersHiddenRef.current) {
+            theatreMarkersHiddenRef.current = true;
+            container.setAttribute('data-arena-inworld-markers', 'hidden');
+          }
+        } else if (theatreMarkersHiddenRef.current) {
+          for (const marker of actor.markers) marker.visible = true;
+          theatreMarkersHiddenRef.current = false;
+          container.setAttribute('data-arena-inworld-markers', 'visible');
+        }
         actor.ctrl.update(animDt, clock.elapsed, reduced);
         // Safety net: a trail is only meaningful during a swing. If the beat
         // queue was starved (software-GL stall, hit interrupting the wind-up)
@@ -2179,6 +2413,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       stadium.update(dt, clock.elapsed);
       vfx.update(animDt, reduced);
       controls.update();
+
+      // 6) Skinned Amphitheatrum: advance the real bone tracks after every
+      // ActorAnimController has applied its state for this frame.
+      const skeletal = ctx.highResCast?.updateAnimations(animDt, reduced);
+      if (skeletal) {
+        container.setAttribute('data-battle-skeletal-animators', String(skeletal.animatorCount));
+        container.setAttribute('data-battle-skeletal-bones', String(skeletal.animatedBones));
+        container.setAttribute('data-battle-skeletal-moving', String(skeletal.movingCount));
+        container.setAttribute('data-battle-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
+        container.setAttribute('data-battle-skeletal-states', JSON.stringify(skeletal.states));
+      }
 
       // Wave 23 — screen-constant nameplates. With sizeAttenuation off the
       // sprite lives in clip space, so its height as a fraction of the stage is
@@ -2348,6 +2593,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // The stadium owns every geometry/material/texture it created; dispose it
       // before the renderer so nothing is left holding GPU resources.
       stadium.dispose();
+      ctx.highResCast?.dispose();
+      ctx.highResCast = undefined;
+      ctx.refreshHighRes = undefined;
+      for (const attr of [
+        'data-battle-highres-eligible',
+        'data-battle-highres-applied',
+        'data-battle-highres-models',
+        'data-battle-skeletal-meshes',
+        'data-battle-skeletal-animators',
+        'data-battle-skeletal-bones',
+        'data-battle-skeletal-moving',
+        'data-battle-skeletal-motion',
+        'data-battle-skeletal-states',
+        'data-arena-ritual-level',
+        'data-arena-inworld-markers',
+      ]) container.removeAttribute(attr);
       // Wave 9 — the PiP camera owns no geometries/materials/textures and is
       // not in the scene graph; dropping the context reference is enough.
       insetCamera.removeFromParent();
@@ -2572,6 +2833,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             isBeast,
             markers,
             selectionRing,
+            skeletalModelId: skeletalModelForCombatUnit(
+              unit,
+              campaign,
+              isBeast,
+              isTurretCombatUnit(unit),
+            ),
+            skeletalHologram:
+              !isBeast &&
+              !isTurretCombatUnit(unit) &&
+              resolveHumanoidArchetype(unit, campaign) === 'rival_hologram',
           };
           ctx.scene.add(rig.root);
           actors.set(unit.id, actor);
@@ -2587,6 +2858,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         tileX: unit.x,
         tileY: unit.y,
       };
+      // createActorAnimController wrote this link into userData before the
+      // tile metadata above replaced the object. Restore it every pass so the
+      // skinned animator reads the same live combat state as the legacy rig.
+      actor.rig.root.userData.actorAnimController = actor.ctrl;
       actor.target.copy(worldPos);
       actor.targetYaw = yaw;
       if (actor.selectionRing) {
@@ -2597,6 +2872,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         actor.selectionRing.scale.setScalar(isSel ? 1.15 : 0.95);
       }
     }
+
+    // 4a. Skinned Amphitheatrum: let the loaded rigged GLBs catch up with the
+    // actors created or removed by this sync, then re-register active roots.
+    ctx.refreshHighRes?.();
 
     // 4b. Wave 8 — Action director camera. While the show is live and the
     // player has not taken the orbit controls, aim the side-on Action framing
@@ -3240,6 +3519,383 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     }
   }, [combat, campaign, selectedUnit, selectedAbility, moveMode, reachableTiles, effectiveRange]);
 
+  // Slay Fatality: after the winning verdict, a thumbs-down hands the arena to a
+  // brief camera-owned execution. Declared AFTER the actor sync effect above on
+  // purpose: on the commit combat.spectacleVerdict flips to 'slay', that sync
+  // resets the living actor targets first, then this effect stages both fighters
+  // and every later object leaves actor.target alone. All timed beats live on
+  // ctx.pendingFx (the render clock), not on wall-clock timeouts, so pauses and
+  // slow frames never split the wind-up from the strike.
+  useEffect(() => {
+    const previousVerdict = lastSpectacleVerdictRef.current;
+    const previousEpoch = lastSpectacleEpochRef.current;
+    lastSpectacleVerdictRef.current = combat.spectacleVerdict;
+    lastSpectacleEpochRef.current = loadEpoch;
+    if (previousEpoch !== loadEpoch) return;
+    const verdict = combat.spectacleVerdict;
+    if (
+      previousVerdict === verdict ||
+      (verdict !== 'slay' && verdict !== 'humiliate') ||
+      !combat.spectacle ||
+      combat.phase !== 'victory'
+    ) return;
+    const cineKind = verdict === 'humiliate' ? 'humiliation' : 'fatality';
+    const ctx = sceneRef.current;
+    if (!ctx) return;
+    const attackerUnit =
+      combat.units.find((u) => u.faction === 'player' && u.hp > 0 && u.id === 'hero') ??
+      combat.units.find((u) => u.faction === 'player' && u.hp > 0) ??
+      arenaShowLeader;
+    // spectacleVerdict records the first fallen enemy; use that same opponent.
+    const victimUnit = combat.units.find((u) => u.faction === 'enemy' && u.hp <= 0);
+    const attacker = attackerUnit ? ctx.actors.get(attackerUnit.id) : undefined;
+    const victim = victimUnit ? ctx.actors.get(victimUnit.id) : undefined;
+    if (!attacker || !victim) return;
+
+    // Humiliation dresses every fallen opponent, not only the first. The
+    // verdict stored these rig assignments so the stage, log and reload agree.
+    const primaryVictimName = victimUnit?.name ?? 'the fallen opponent';
+    const humAssignments = cineKind === 'humiliation'
+      ? (combat.spectacleHumiliations?.length
+          ? combat.spectacleHumiliations
+          : [{ unitId: victimUnit?.id ?? '', name: primaryVictimName, propId: 'rubber_chicken' as const, propLabel: 'Rubber Chicken' }])
+      : [];
+    const humTargets: Array<{ actor: typeof victim; propId: HumiliationPropId; propLabel: string }> = [];
+    for (const assignment of humAssignments) {
+      const actor = ctx.actors.get(assignment.unitId) ?? (assignment.unitId === victimUnit?.id || assignment.unitId === '' ? victim : undefined);
+      if (actor) humTargets.push({ actor, propId: assignment.propId, propLabel: assignment.propLabel });
+    }
+    if (cineKind === 'humiliation' && humTargets.length === 0) {
+      humTargets.push({ actor: victim, propId: 'rubber_chicken', propLabel: 'Rubber Chicken' });
+    }
+    const cineVictims = cineKind === 'humiliation' ? humTargets.map((target) => target.actor) : [victim];
+    const finisher = resolveFinisherStyle({
+      unitId: attackerUnit?.id,
+      roleTag: attackerUnit?.roleTag,
+      gender: attackerUnit?.gender,
+      isBeast: attacker.isBeast,
+      modelId: attacker.skeletalModelId,
+    });
+    const strikeDelay = finisherImpactDelay(finisher);
+    const resolveDelay = strikeDelay + 1.95;
+
+    const token = ++fatalityTokenRef.current;
+    const reduced = prefersReducedMotion();
+    const previousOverlay = arenaOverlay;
+    const savedCamera = {
+      pos: ctx.camera.position.clone(),
+      target: ctx.controls.target.clone(),
+      fov: ctx.camera.fov,
+      desiredPos: ctx.desiredCamPos.clone(),
+      desiredTarget: ctx.desiredTarget.clone(),
+      desiredFov: ctx.desiredFov,
+      cameraAnimating: ctx.cameraAnimating,
+    };
+    const savedActors = Array.from(ctx.actors.values()).map((actor) => ({
+      actor,
+      pos: actor.rig.root.position.clone(),
+      current: actor.current.clone(),
+      target: actor.target.clone(),
+      yaw: actor.rig.root.rotation.y,
+      targetYaw: actor.targetYaw,
+      visible: actor.rig.root.visible,
+      markerVisible: actor.markers.map((m) => m.visible),
+      state: actor.ctrl.getState(),
+      defeatedAt: actor.defeatedAt,
+    }));
+
+    // Clear the arena's ordinary HUD and transient hit rings for the duration.
+    ctx.pendingFx.length = 0;
+    ctx.vfx.clearTransient();
+    for (const timer of staggerTimersRef.current) window.clearTimeout(timer);
+    staggerTimersRef.current = [];
+    if (finisherHoldRef.current !== null) window.clearTimeout(finisherHoldRef.current);
+    finisherHoldRef.current = null;
+    finisherCamRef.current = 0;
+    fatalitySlowUntilRef.current = 0;
+    setHoldActive(false);
+    setFinisherBanner(false);
+    setArenaOverlay(null);
+
+    // Put the pair on the nearest clean diagonal to their current world spots.
+    // dir runs from the attacker to the victim; both face one another.
+    const dir = new THREE.Vector3().subVectors(victim.rig.root.position, attacker.rig.root.position);
+    dir.y = 0;
+    if (dir.lengthSq() < 0.0001) dir.set(0, 0, 1);
+    dir.normalize();
+    const victimSpot = victim.rig.root.position.clone();
+    victimSpot.y = 0;
+    const attackerSpot = victimSpot.clone().addScaledVector(dir, -1.6);
+    attackerSpot.y = 0;
+    const attackerYaw = Math.atan2(dir.x, dir.z);
+    const victimYaw = Math.atan2(-dir.x, -dir.z);
+    for (const actor of [attacker, ...cineVictims]) {
+      actor.defeatedAt = undefined;
+      actor.ctrl.setWeaponTrail(false);
+      actor.ctrl.setState('idle', { forceRestart: true, duration: 10 });
+    }
+    attacker.rig.root.position.copy(attackerSpot);
+    attacker.current.copy(attackerSpot);
+    attacker.target.copy(attackerSpot);
+    attacker.rig.root.rotation.y = attackerYaw;
+    attacker.targetYaw = attackerYaw;
+    for (let victimIndex = 0; victimIndex < cineVictims.length; victimIndex += 1) {
+      const actor = cineVictims[victimIndex];
+      const spot = victimSpot.clone().addScaledVector(dir, 1.55 * victimIndex);
+      spot.y = 0;
+      actor.rig.root.position.copy(spot);
+      actor.current.copy(spot);
+      actor.target.copy(spot);
+      actor.rig.root.rotation.y = victimYaw;
+      actor.targetYaw = victimYaw;
+    }
+    for (const saved of savedActors) {
+      for (const marker of saved.actor.markers) marker.visible = false;
+      saved.actor.rig.root.visible = saved.actor === attacker || cineVictims.includes(saved.actor);
+    }
+
+    const mid = attackerSpot.clone().lerp(cineVictims[cineVictims.length - 1].rig.root.position, 0.5);
+    mid.y = 0;
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    if (side.dot(ctx.camera.position.clone().sub(mid)) < 0) side.negate();
+    const hitPoint = victimSpot.clone();
+    hitPoint.y = victim.isBeast ? 1.05 : 1.25;
+    const midHeight = victim.isBeast ? 0.95 : 1.05;
+    const lineupSpread = cineVictims.length - 1;
+    const pushCam = 3.15 + lineupSpread * 1.35;
+    const establish = mid.clone().addScaledVector(side, 4.15 + lineupSpread * 1.2).addScaledVector(dir, 0.65 / (1 + lineupSpread));
+    establish.y = 2.25;
+    const establishTarget = mid.clone();
+    establishTarget.y = midHeight;
+    if (!reduced) {
+      // A crisp cut to a low side-on two-shot: no letterbox, no opaque cards.
+      ctx.camera.position.copy(establish);
+      ctx.controls.target.copy(establishTarget);
+      ctx.camera.fov = 36;
+      ctx.camera.updateProjectionMatrix();
+      ctx.desiredCamPos.copy(establish);
+      ctx.desiredTarget.copy(establishTarget);
+      ctx.desiredFov = 36;
+      ctx.cameraAnimating = false;
+    }
+
+    const primaryProp = cineKind === 'humiliation' ? humiliationProp(humTargets[0].propId) : null;
+    setFatalityCine({
+      kind: cineKind,
+      stage: 'wind-up',
+      attackerName: attackerUnit?.name ?? 'The sovereign\'s champion',
+      victimName: victimUnit?.name ?? 'the fallen opponent',
+      style: finisher.id,
+      moveName: primaryProp?.moveName ?? finisher.label,
+      windup: primaryProp?.windup ?? finisher.windup,
+      ...(primaryProp ? {
+        propIds: humTargets.map((target) => target.propId),
+        propLabel: humTargets.map((target) => target.propLabel).join(' · '),
+        crowdLine: primaryProp.crowdLine,
+      } : {}),
+    });
+    try { arenaAudio.playArenaCrowd('gasp'); } catch { /* sound is a nicety */ }
+
+    const stillMine = () => fatalityTokenRef.current === token && sceneRef.current === ctx;
+    const clearHumiliationProps = () => {
+      for (const prop of humiliationPropsRef.current) prop.removeFromParent();
+      humiliationPropsRef.current = [];
+    };
+    clearHumiliationProps();
+    const buildHumiliationProps = () => {
+      const localSideX = side.x * Math.cos(victimYaw) - side.z * Math.sin(victimYaw);
+      const localSideZ = side.x * Math.sin(victimYaw) + side.z * Math.cos(victimYaw);
+      for (const target of humTargets) {
+        const bodyHeight = target.actor.isBeast
+          ? (target.actor.skeletalModelId === 'lion' ? 2.03 : 1.70)
+          : 1.85;
+        let scale = 1.3;
+        let off = 0.62;
+        let py = 0.02;
+        switch (target.propId) {
+          case 'rubber_chicken': scale = 1.85; off = 0.38; py = bodyHeight * 0.54; break;
+          case 'pacifier_scepter': scale = 1.32; off = 0.68; py = 0.03; break;
+          case 'pram_of_the_fallen': scale = 1.45; off = 0.76; py = 0.02; break;
+          case 'cap_and_bells': scale = target.actor.isBeast ? 1.5 : 1.28; off = 0; py = bodyHeight - 0.31; break;
+          case 'diaper_of_shame': scale = 1.38; off = 0.25; py = bodyHeight * 0.5; break;
+          default: break;
+        }
+        const prop = createArenaGearProp(target.propId as ArenaWeaponId, scale);
+        if (!prop) continue;
+        prop.name = `arena_humiliation_${target.propId}`;
+        prop.userData.humiliationProp = true;
+        prop.position.set(localSideX * off, py, localSideZ * off);
+        target.actor.rig.root.add(prop);
+        humiliationPropsRef.current.push(prop);
+      }
+    };
+    const beat = (delay: number, run: () => void) => {
+      ctx.pendingFx.push({
+        at: ctx.elapsed + delay,
+        run: () => {
+          if (!stillMine()) return;
+          run();
+        },
+      });
+    };
+
+    // Beat 1 - the executioner winds up, blade drawn all the way back.
+    beat(FATALITY_ATTACK_START, () => {
+      attacker.ctrl.setState('attack', {
+        variant: finisher.clip,
+        duration: FATALITY_ATTACK_DURATION,
+        forceRestart: true,
+      });
+      if (cineKind === 'fatality') attacker.ctrl.setWeaponTrail(true);
+      if (!reduced) ctx.vfx.spawnGroundDust({ position: attackerSpot, radius: 0.7 });
+    });
+
+    // Beat 2 - the killing blow. The title lands on the selected clip's own
+    // contact key (overhead .56 / cleave .55 / thrust .48 / bite .50), not early.
+    beat(strikeDelay, () => {
+      setFatalityCine((current) => (current ? { ...current, stage: 'strike' } : current));
+      fatalitySlowUntilRef.current = performance.now() + 1700;
+      if (cineKind === 'humiliation') {
+        // The mockery rigs pop on at the strike. No blade, no blood: the hit is
+        // a flinch for pink confetti, and every fallen opponent gets a prop.
+        for (const target of humTargets) {
+          target.actor.ctrl.setState('hit', { forceRestart: true, duration: 0.44, hitColor: 0xffc4e3 });
+        }
+        buildHumiliationProps();
+        if (!reduced) {
+          for (const target of humTargets) {
+            const targetPoint = target.actor.rig.root.position.clone();
+            targetPoint.y = target.actor.isBeast ? 1.04 : 1.27;
+            ctx.vfx.spawnHitBurst({
+              position: targetPoint,
+              element: 'aether',
+              color: 0xff8fd0,
+              count: 30,
+              speed: 3.1,
+              duration: 0.65,
+            });
+          }
+          ctx.shakeStrength = Math.max(ctx.shakeStrength, 0.75);
+          ctx.shakeUntil = ctx.elapsed + 0.18;
+          ctx.desiredCamPos.copy(mid).addScaledVector(side, pushCam).addScaledVector(dir, 0.42 / (1 + lineupSpread));
+          ctx.desiredCamPos.y = 2.0;
+          ctx.desiredTarget.copy(mid);
+          ctx.desiredTarget.y = midHeight - 0.04;
+          ctx.desiredFov = 33;
+          ctx.cameraAnimating = true;
+        }
+        return;
+      }
+      victim.ctrl.setState('hit', { forceRestart: true, duration: 0.42, hitColor: 0xff6a56 });
+      if (!reduced) {
+        if (finisher.slashScale > 0) {
+          ctx.vfx.spawnSlashArc({
+            origin: hitPoint,
+            directionYaw: attackerYaw,
+            element: finisher.element,
+            color: finisher.accent,
+            scale: finisher.slashScale,
+            duration: 0.58,
+          });
+        }
+        ctx.vfx.spawnHitBurst({
+          position: hitPoint,
+          element: finisher.element,
+          color: finisher.accent,
+          count: finisher.burstCount,
+          speed: 4.2,
+          duration: 0.55,
+        });
+        ctx.vfx.spawnClashSparks({ position: hitPoint, element: finisher.element, power: 2.6, direction: dir.clone() });
+        ctx.vfx.spawnBloodMist({ position: hitPoint, power: 1.7 });
+        ctx.shakeStrength = Math.max(ctx.shakeStrength, 2.6);
+        ctx.shakeUntil = ctx.elapsed + 0.32;
+        ctx.desiredCamPos.copy(mid).addScaledVector(side, pushCam).addScaledVector(dir, 0.42 / (1 + lineupSpread));
+        ctx.desiredCamPos.y = 2.0;
+        ctx.desiredTarget.copy(mid);
+        ctx.desiredTarget.y = midHeight - 0.04;
+        ctx.desiredFov = 33;
+        ctx.cameraAnimating = true;
+      }
+    });
+
+    // Beat 3 - the body drops; the second, wider gold ring sells the arena hit.
+    beat(strikeDelay + 0.24, () => {
+      if (cineKind === 'fatality') victim.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+    });
+    beat(strikeDelay + 0.46, () => {
+      if (reduced) return;
+      if (cineKind === 'humiliation') {
+        ctx.vfx.spawnShockwaveRing({
+          position: victimSpot,
+          element: 'aether',
+          color: 0xff8fd0,
+          maxRadius: 1.7 + lineupSpread * 0.5,
+          duration: 0.72,
+        });
+        ctx.vfx.spawnGroundDust({ position: victimSpot, radius: 1.15 + lineupSpread * 0.35 });
+        return;
+      }
+      ctx.vfx.spawnShockwaveRing({
+        position: victimSpot,
+        element: finisher.element,
+        color: finisher.accent,
+        maxRadius: 2.25,
+        duration: 0.62,
+      });
+      ctx.vfx.spawnBloodMist({ position: hitPoint, power: 1.1 });
+      ctx.vfx.spawnGroundDust({ position: victimSpot, radius: 1.15 });
+    });
+
+    // Final beat - give the arena, camera, cast and verdict buttons back.
+    beat(resolveDelay, () => {
+      clearHumiliationProps();
+      fatalitySlowUntilRef.current = 0;
+      finisherCamRef.current = 0;
+      for (const saved of savedActors) {
+        const actor = saved.actor;
+        actor.rig.root.position.copy(saved.pos);
+        actor.current.copy(saved.current);
+        actor.target.copy(saved.target);
+        actor.rig.root.rotation.y = saved.yaw;
+        actor.targetYaw = saved.targetYaw;
+        actor.rig.root.visible = saved.visible;
+        actor.defeatedAt = saved.defeatedAt;
+        actor.markers.forEach((marker, index) => { marker.visible = saved.markerVisible[index] ?? true; });
+        actor.ctrl.setWeaponTrail(false);
+        if (saved.state === 'defeat') {
+          actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+        } else if (saved.state === 'idle' || saved.state === 'move') {
+          actor.ctrl.setState(saved.state, { forceRestart: true });
+        }
+      }
+      ctx.camera.position.copy(savedCamera.pos);
+      ctx.controls.target.copy(savedCamera.target);
+      ctx.camera.fov = savedCamera.fov;
+      ctx.camera.updateProjectionMatrix();
+      ctx.desiredCamPos.copy(savedCamera.desiredPos);
+      ctx.desiredTarget.copy(savedCamera.desiredTarget);
+      ctx.desiredFov = savedCamera.desiredFov;
+      ctx.cameraAnimating = savedCamera.cameraAnimating;
+      setFatalityCine(null);
+      setArenaOverlay(previousOverlay);
+    });
+  }, [combat.spectacleVerdict, combat.spectacle, combat.phase, loadEpoch]);
+
+  useEffect(() => () => {
+    fatalityTokenRef.current += 1;
+    for (const prop of humiliationPropsRef.current) prop.removeFromParent();
+    humiliationPropsRef.current = [];
+  }, []);
+
+  // The clean fight theatre (and the slay cut) dims the hovering holo-ritual so
+  // the skinned cast stays the star; opening the Arena HUD restores the full set.
+  useEffect(() => {
+    const level = fatalityCine ? 0 : arenaTheatre && !battleIntelOpen ? 0.08 : 1;
+    sceneRef.current?.stadium?.setRitualLevel?.(level);
+    containerRef.current?.setAttribute('data-arena-ritual-level', String(level));
+  }, [fatalityCine, arenaTheatre, battleIntelOpen, loadEpoch]);
+
   // --- Action Handlers ---------------------------------------------------------
   const applyCameraPreset = (preset: CameraPreset) => {
     setArenaPrefs((prefs) => ({ ...prefs, preset }));
@@ -3490,7 +4146,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     0,
     Math.min(100, (campaign.arenaRecord?.arenaFame ?? 0) + (grade?.fameDelta ?? 0)),
   );
-  const verdictGiven = combat.spectacleVerdict === 'spare' || combat.spectacleVerdict === 'slay';
+  const verdictGiven = Boolean(combat.spectacleVerdict);
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
 
@@ -3598,6 +4254,120 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [focusMode, hasArenaShow]);
 
+  // Full-screen battles: request the native fullscreen for the arena root,
+  // but arm the fixed CSS theatre immediately. A refused request (sandboxed
+  // iframe, kiosk policy, headless test) therefore still yields an edge-to-
+  // edge battle. Entering fullscreen also folds the nonessential HUD; leaving
+  // restores the HUD depth the player had before.
+  const enterBattleFullscreen = () => {
+    const root = arenaRootRef.current;
+    if (!root) return;
+    preFullscreenCleanRef.current = battleClean;
+    if (!combat.spectacle) setBattleClean(true);
+    setBattleIntelOpen(false);
+    setArenaOverlay(null);
+    setBattleFullscreen(true);
+    try {
+      if (typeof root.requestFullscreen === 'function') {
+        void root.requestFullscreen().catch(() => {
+          /* CSS edge-to-edge theatre remains active without native fullscreen. */
+        });
+      }
+    } catch {
+      /* Some embedded browsers expose the API but reject it synchronously. */
+    }
+  };
+
+  const leaveBattleFullscreen = () => {
+    const root = arenaRootRef.current;
+    battleFullscreenNativeRef.current = false;
+    if (document.fullscreenElement === root && typeof document.exitFullscreen === 'function') {
+      void document.exitFullscreen().catch(() => {});
+    }
+    setBattleFullscreen(false);
+    setBattleClean(preFullscreenCleanRef.current);
+    setBattleIntelOpen(false);
+    setArenaOverlay(null);
+  };
+
+  const toggleBattleFullscreen = () => {
+    if (battleFullscreen) leaveBattleFullscreen();
+    else enterBattleFullscreen();
+  };
+
+  // Entering the real-time show from the world's big button lands on the
+  // sand, not a briefing. CSS theatre is already active from initial state;
+  // the native Fullscreen API is an optional enhancement here (browsers may
+  // decline a programmatic request outside the original click).
+  useEffect(() => {
+    if (!autoTheatre || !combat.arenaShow || autoTheatreBootRef.current) return;
+    autoTheatreBootRef.current = true;
+    const root = arenaRootRef.current;
+    if (!root || typeof root.requestFullscreen !== 'function') return;
+    try {
+      void root.requestFullscreen().catch(() => {
+        /* The fixed, edge-to-edge fight stage remains active without native fullscreen. */
+      });
+    } catch {
+      /* Embedded browsers may expose the API but reject synchronously. */
+    }
+  }, [autoTheatre, combat.arenaShow]);
+  useEffect(() => {
+    const onNativeFullscreenChange = () => {
+      if (document.fullscreenElement === arenaRootRef.current) {
+        battleFullscreenNativeRef.current = true;
+        return;
+      }
+      if (battleFullscreenNativeRef.current) {
+        battleFullscreenNativeRef.current = false;
+        setBattleFullscreen(false);
+        setBattleClean(preFullscreenCleanRef.current);
+        setBattleIntelOpen(false);
+        setArenaOverlay(null);
+      }
+    };
+    document.addEventListener('fullscreenchange', onNativeFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onNativeFullscreenChange);
+  }, []);
+
+  // Escape leaves the battle theatre without bubbling to the campaign shell's
+  // pause-menu Escape handler. The capture-phase listener owns this one key.
+  useEffect(() => {
+    if (!battleFullscreen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (arenaOverlay) {
+        setArenaOverlay(null);
+        return;
+      }
+      leaveBattleFullscreen();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [battleFullscreen, arenaOverlay]);
+
+  // Lock page scroll while the fixed edge-to-edge battle root is up. This is
+  // also what makes the CSS fallback feel like a real fullscreen mode.
+  useEffect(() => {
+    if (!battleFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [battleFullscreen]);
+
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement === arenaRootRef.current && typeof document.exitFullscreen === 'function') {
+        void document.exitFullscreen().catch(() => {});
+      }
+    },
+    [],
+  );
+
   // Autofocus the real-time show. When a real-time arena show opens
   // (any launch path), bring the 3D stage into view once so the sand — not the
   // pre-show briefing — is what the player sees first. Briefings stay mounted
@@ -3661,6 +4431,104 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       </div>
     ) : null;
 
+  const overlayChrome = 'px-2 py-1 rounded border text-[10px] font-mono-num uppercase disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+  const arenaOverlayPanel = arenaTheatre && arenaOverlay ? (
+    <div
+      data-testid="arena-overlay-panel"
+      data-kind={arenaOverlay}
+      data-arena-overlay-panel='true'
+      role="dialog"
+      aria-modal="false"
+      aria-label={arenaOverlay === 'bets' ? 'Bets and live book' : arenaOverlay === 'humiliations' ? 'Humiliations' : arenaOverlay === 'schemes' ? 'Schemes' : 'The verdict'}
+      className="fixed z-[1100] right-3 top-[140px] w-[min(460px,calc(100vw-24px))] max-h-[calc(100dvh-152px)] overflow-y-auto rounded-2xl border border-[#5B4830]/70 p-4 text-[#EAE1D0] shadow-[0_18px_70px_rgba(0,0,0,0.5)]"
+      style={{ background: 'linear-gradient(160deg, rgba(23,17,16,0.8), rgba(9,8,11,0.9))', backdropFilter: 'blur(16px)' }}
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="font-display text-sm uppercase tracking-[0.25em] text-[#F5DBA0]">
+          {arenaOverlay === 'bets' ? 'Bets & the Book' : arenaOverlay === 'humiliations' ? 'Humiliations' : arenaOverlay === 'schemes' ? 'Schemes' : 'The Verdict'}
+        </div>
+        <button type="button" data-testid="arena-overlay-close" aria-label={'Close overlay'} onClick={() => setArenaOverlay(null)} className="px-2 py-1 rounded border border-[#342C26] text-[#C6BAA6] hover:border-[#6B573C] text-xs">×</button>
+      </div>
+      {arenaOverlay === 'bets' && (
+        <div className="space-y-3">
+          {showWagerDock && (
+            <div className="space-y-2">
+              <div className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">The Purse and the Odds</div>
+              {combat.arenaWager ? (
+                <div data-testid="arena-overlay-wager-placed" className="rounded border border-[#5B4830] bg-[#0B0A0C]/60 px-3 py-2 font-mono-num text-[10px] text-[#C6BAA6]">
+                  Locked {combat.arenaWager.amount} DA on the {combat.arenaWager.kind} market · return {placedWagerQuote?.payout ?? 0} DA
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" data-testid="arena-overlay-wager-win" aria-pressed={wagerKind === 'win'} onClick={() => setWagerKind('win')} className={`${overlayChrome} ${wagerKind === 'win' ? 'border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>Win {wagerOdds.win.toFixed(2)}:1</button>
+                    <button type="button" data-testid="arena-overlay-wager-spectacle" aria-pressed={wagerKind === 'spectacle'} onClick={() => setWagerKind('spectacle')} className={`${overlayChrome} ${wagerKind === 'spectacle' ? 'border-[#E6C7F5] bg-[#241A2A] text-[#E6C7F5]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>Spectacle {wagerOdds.spectacle.toFixed(2)}:1</button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {WAGER_STAKES.map((stake) => {
+                      const blocked = !onPlaceWager ? 'The arena steward has not opened the purse.' : stake > wagerStakeCap ? `This stake is over today's ${wagerStakeCap} DA quarter-purse limit.` : null;
+                      const liveOdds = wagerKind === 'win' ? wagerOdds.win : wagerOdds.spectacle;
+                      const quote = quoteArenaWager(stake, liveOdds);
+                      return (
+                        <button key={stake} type="button" data-testid={`arena-overlay-wager-amount-${stake}`} disabled={Boolean(blocked)} title={blocked ?? `Stake ${stake} DA on the ${wagerKind} market — returns ${quote.payout} DA`} onClick={() => onPlaceWager?.(wagerKind, stake)} className={`${overlayChrome} border-[#6B4A22] bg-[#221810] text-[#E0B04E]`}>{stake} DA</button>
+                      );
+                    })}
+                  </div>
+                  <p className="font-mono-num text-[9px] text-[#A39887]">{!onPlaceWager ? 'The steward has not opened the purse.' : `Limit ${wagerStakeCap} DA · ${wagerPurse} DA purse`}</p>
+                </div>
+              )}
+            </div>
+          )}
+          {liveOdds && liveBookOpen && (
+            <div className="space-y-2 border-t border-[#2B241E] pt-2">
+              <div className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">The Live Book</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" data-testid="arena-overlay-live-house" aria-pressed={liveBookSide === 'house'} onClick={() => setLiveBookSide('house')} className={`${overlayChrome} ${liveBookSide === 'house' ? 'border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>House {liveOdds.house.toFixed(2)}:1</button>
+                <button type="button" data-testid="arena-overlay-live-enemy" aria-pressed={liveBookSide === 'enemy'} onClick={() => setLiveBookSide('enemy')} className={`${overlayChrome} ${liveBookSide === 'enemy' ? 'border-[#B83232] bg-[#241014] text-[#F08E8E]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>Enemy {liveOdds.enemy.toFixed(2)}:1</button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {ARENA_SHOW_LIVE_BET_STAKES.map((stake) => (<button key={stake} type="button" data-testid={`arena-overlay-live-amount-${stake}`} aria-pressed={liveBookStake === stake} disabled={!liveBookOpen} onClick={() => setLiveBookStake(stake)} className={`${overlayChrome} ${liveBookStake === stake ? 'border-[#D4A44A] bg-[#2A2114] text-[#F5DBA0]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>{stake} DA</button>))}
+              </div>
+              <button type="button" data-testid="arena-overlay-live-place" disabled={Boolean(livePlaceBlockedReason)} title={livePlaceBlockedReason ?? `Stake ${liveBookStake} DA at ${liveSideOdds.toFixed(2)}:1 — returns ${liveQuotePayout} DA`} onClick={() => onPlaceArenaShowLiveBet?.(liveBookSide, liveBookStake)} className="px-3 py-1.5 rounded bg-[#D4A44A] text-[#0D0B0E] text-[10px] font-display font-bold uppercase disabled:opacity-40 disabled:cursor-not-allowed">Back the {liveBookSide === 'house' ? 'House' : 'Enemy'} — {liveBookStake} DA</button>
+              {livePlaceBlockedReason && <p className="font-mono-num text-[9px] text-[#A39887]">{livePlaceBlockedReason}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {arenaOverlay === 'humiliations' && (
+        <div className="space-y-3">
+          <p className="font-mono-num text-[10px] text-[#A39887]">Dose {spectacleLeadName} or sabotage {spectacleSabotageTargetName} — the mob howls either way.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => (<button key={substance} type="button" data-testid={`arena-overlay-dose-${substance}`} onClick={() => onSpectacleDose(substance)} className={`${overlayChrome} border-[#3DA68F] bg-[#132622] text-[#7CE0C9]`}>{substance} · {substance === 'alcohol' ? '25 DA' : 'supply'}</button>))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(['chemical', 'alcohol', 'comfort'] as const).map((method) => (<button key={method} type="button" data-testid={`arena-overlay-sabotage-${method}`} onClick={() => onSpectacleSabotage(method)} className={`${overlayChrome} border-[#7A3030] bg-[#1F1215] text-[#F08E8E]`}>{method} · {method === 'comfort' ? '150 DA' : '120 DA'}</button>))}
+          </div>
+        </div>
+      )}
+      {arenaOverlay === 'schemes' && (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">Fight Plan</div>
+            {fightPlanSealed && <p className="font-mono-num text-[9px] text-[#C89B54]">Sealed — the first fall has spoken.</p>}
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {ARENA_SHOW_PLANS.map((plan) => { const active = plan.id === arenaShowPlan; return (<button key={plan.id} type="button" data-testid={`arena-overlay-plan-${plan.id}`} aria-pressed={active} disabled={fightPlanSealed} title={fightPlanSealed ? 'Sealed after the first fall.' : `${plan.label} — ${plan.effectLine}`} onClick={() => { if (!fightPlanSealed) onSetArenaShowPlan?.(plan.id); }} className={`rounded border px-2 py-1.5 text-left text-[10px] disabled:cursor-not-allowed disabled:opacity-60 ${active ? 'border-[#D4A44A] bg-[#261E16] text-[#F5DBA0]' : 'border-[#342C26] bg-[#121016] text-[#A39887]'}`}>{plan.label}</button>); })}
+            </div>
+          </div>
+          <div className="space-y-1.5 border-t border-[#2B241E] pt-2">
+            <div className="font-display text-[11px] font-bold uppercase tracking-wider text-[#F5DBA0]">Shape the Show</div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['wolf', 'lion', 'chimera'] as const).map((beast) => { const cost = SPECTACLE_INTERVENTION_COSTS[`unleash_${beast}`]; const blocked = !onSpectacleUnleashBeast ? 'The sands await an imperial order.' : (beastAvailability.reason ?? (campaign.dinarii < cost ? `Loosing a ${beast} costs ${cost} DA.` : null)); return (<button key={beast} type="button" data-testid={`arena-overlay-unleash-${beast}`} disabled={Boolean(blocked)} title={blocked ?? `Loose a ${beast} for ${cost} DA — +3 Suspicion, −4 Ethics`} onClick={() => onSpectacleUnleashBeast?.(beast)} className={`${overlayChrome} border-[#6B4A22] bg-[#221810] text-[#E0B04E]`}>unleash {beast} · {cost} DA</button>); })}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['laurels', 'chant'] as const).map((kind) => { const cost = kind === 'laurels' ? SPECTACLE_INTERVENTION_COSTS.mob_laurels : SPECTACLE_INTERVENTION_COSTS.mob_chant; const bought = spectacleMobBought(combat, kind); const blocked = !onSpectacleBuyMob ? 'The sands await an imperial order.' : bought ? (kind === 'laurels' ? 'The mob has already been wined this bout.' : 'The mob has already chanted for the house this bout.') : (mobAvailability.reason ?? (campaign.dinarii < cost ? `The mob costs ${cost} DA.` : null)); return (<button key={kind} type="button" data-testid={`arena-overlay-mob-${kind}`} disabled={Boolean(blocked)} title={blocked ?? (kind === 'laurels' ? 'Scatter laurels for the house' : 'The mob chants for the house')} onClick={() => onSpectacleBuyMob?.(kind)} className={`${overlayChrome} border-[#3DA68F] bg-[#102220] text-[#7CE0C9]`}>mob {kind} · {cost} DA</button>); })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : null;
+
   // Short/narrow watch screens: the whole show scrolls (the stage keeps a
   // usable floor), so the wager, interventions, verdict and conclude CTA are
   // always reachable. Safe-area insets keep the bill clear of notches and home
@@ -3675,6 +4543,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-grid-tiles={combat.tiles.length}
       data-arena-show={arenaShow ? 'live' : 'none'}
       data-arena-elapsed={Math.round(arenaShow?.elapsedMs ?? 0)}
+      data-battle-fullscreen={battleFullscreen ? 'true' : 'false'}
+      data-battle-clean={battleClean ? 'true' : 'false'}
+      data-battle-intel={battleIntelOpen ? 'open' : 'closed'}
+      data-arena-theatre={arenaTheatre ? 'true' : 'false'}
+      data-arena-overlay={arenaOverlay ?? 'none'}
+      data-arena-cinematic={fatalityCine ? 'true' : 'false'}
+      data-arena-fatality={fatalityCine?.kind === 'fatality' ? fatalityCine.stage : 'none'}
+      data-arena-humiliation={fatalityCine?.kind === 'humiliation' ? fatalityCine.stage : 'none'}
+      data-arena-humiliation-props={fatalityCine?.propIds?.join(',') ?? ''}
+      data-arena-humiliation-crowd={fatalityCine?.crowdLine ?? ''}
+      data-arena-fatality-attacker={fatalityCine?.attackerName ?? ''}
+      data-arena-fatality-victim={fatalityCine?.victimName ?? ''}
+      data-arena-fatality-style={fatalityCine?.style ?? 'none'}
+      data-arena-fatality-move={fatalityCine?.moveName ?? ''}
       onPointerDownCapture={() => {
         // A focus event that follows this pointer press is pointer-originated
         // (not keyboard Tab): don't let it pin an inspect-first target.
@@ -3727,9 +4609,229 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           display: none !important;
         }
       `}</style>
+      {/* Battle viewing controls: the legacy focus stylesheet above stays isolated for its exact doc-parity assertions. This second scoped sheet owns the opt-in clean field and edge-to-edge theatre. */}
+      <style>{`
+        /* Clean field — fold nonessential briefing, advice, hostile-card and
+           chronicle chrome. Everything stays mounted; the Intel button exposes
+           it again and the radar stays visible because it is a control, not prose. */
+        [data-testid='combat-arena-3d'][data-battle-clean='true'][data-battle-intel='closed'] [data-battle-quiet='true'],
+        [data-testid='combat-arena-3d'][data-battle-clean='true'][data-battle-intel='closed'] :is(
+          [data-testid='arena-stipulation-banner'],
+          [data-testid='arena-rival-banner'],
+          [data-testid='arena-verdict'],
+          [data-testid='arena-fight-plan'],
+          [data-testid='arena-wager'],
+          [data-testid='arena-live-book'],
+          [data-testid='champion-court-banner'],
+          [data-testid='crowd-demand'],
+          [data-testid='arena-career'],
+          [data-testid='arena-envoys'],
+          [data-testid='combat-combo-banner'],
+          [data-testid='arena-imperator-favor'],
+          [data-testid='arena-momentum']
+        ) {
+          display: none !important;
+        }
+        @media (min-width: 1024px) {
+          [data-testid='combat-arena-3d'][data-battle-clean='true'] [data-battle-layout='true'] {
+            display: flex; align-items: flex-start; gap: 16px;
+          }
+          [data-testid='combat-arena-3d'][data-battle-clean='true'] [data-battle-layout='true'] > :first-child {
+            flex: 1 1 0%; min-width: 0;
+          }
+          [data-testid='combat-arena-3d'][data-battle-clean='true'] [data-battle-layout='true'] > aside {
+            flex: 0 0 280px; width: 280px;
+          }
+          [data-testid='combat-arena-3d'][data-battle-clean='true'][data-battle-intel='open'] [data-battle-layout='true'] > aside {
+            flex-basis: 350px; width: 350px;
+          }
+        }
+        [data-testid='combat-arena-3d'][data-battle-clean='true'] [data-testid='arena-stage'] {
+          height: clamp(360px, 54vh, 680px);
+        }
+        /* Edge-to-edge battle theatre. The root is removed from page flow even
+           when the native Fullscreen API is unavailable. */
+        [data-testid='combat-arena-3d'][data-battle-fullscreen='true'] {
+          position: fixed !important;
+          inset: 0 !important;
+          z-index: 1000 !important;
+          width: 100vw !important;
+          height: 100dvh !important;
+          max-height: 100dvh !important;
+          overflow-y: auto !important;
+          overflow-x: hidden !important;
+          overscroll-behavior: contain;
+          background: #05060a !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-sizing: border-box;
+          padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+        }
+        [data-testid='combat-arena-3d'][data-battle-fullscreen='true'] > * {
+          width: 100%; max-width: 1800px; margin-left: auto; margin-right: auto;
+        }
+        [data-testid='combat-arena-3d'][data-battle-fullscreen='true'] [data-testid='arena-stage'] {
+          height: clamp(360px, 55vh, 760px);
+        }
+      `}</style>
+      {/* Real-time show theatre. The world's Enter the Real-Time Show lands here:
+          the sand is the screen, with the fighter rail and camera bar; the full
+          wager/intervention console is one Arena HUD click away. The legacy
+          focus stylesheet above stays isolated for its doc-parity assertions. */}
+      <style>{`
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'] { padding: 0 !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] { overflow: hidden !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] > :not(style):not([data-arena-theatre-header='true']):not([data-battle-layout='true']):not([data-arena-overlay-panel='true']):not([data-testid='arena-fatality-overlay']) { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-arena-theatre-hud='true'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-arena-theatre-controls='true'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='arena-imperator-favor'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='arena-momentum'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='arena-stage-bill'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='crowd-meter'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='barker-box'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='imperial-inset'],
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='arena-focus-toggle'] { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-battle-layout='true'] {
+          display: flex !important; flex: 1 1 0%; flex-direction: column; min-height: 0; gap: 8px; padding: 0 12px 10px;
+        }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-battle-layout='true'] > :first-child {
+          display: flex; flex: 1 1 0%; flex-direction: column; gap: 8px; width: 100%; min-height: 0;
+        }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='arena-stage'] {
+          flex: 1 1 0%; height: auto !important; min-height: 0 !important;
+        }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'] [data-arena-overlay-panel='true'] { width: min(460px, calc(100vw - 24px)) !important; max-width: none !important; margin: 0 !important; left: auto !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'] [data-testid='finisher-letterbox'] { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed']:not([data-arena-overlay='verdict']) [data-arena-theatre-outcome='true'] { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'][data-arena-overlay='verdict'] [data-arena-theatre-outcome='true'] {
+          position: fixed !important; right: 16px; top: 140px; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 152px); overflow-y: auto !important;
+          z-index: 1100 !important; display: block !important; padding: 12px 14px !important; border: 1px solid #5B4830; border-radius: 14px;
+          background: linear-gradient(160deg, rgba(23, 17, 16, 0.8), rgba(9, 8, 11, 0.9)); box-shadow: 0 18px 70px rgba(0, 0, 0, 0.5); backdrop-filter: blur(16px);
+        }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'][data-arena-overlay='verdict'] [data-arena-theatre-outcome='true'] [data-testid='spectacle-verdict'] {
+          width: 100%; max-width: none !important; background: transparent !important; border: 0 !important;
+        }
+        [data-testid='combat-arena-3d'][data-arena-theatre='true'][data-battle-intel='closed'][data-arena-overlay='verdict'] [data-arena-theatre-outcome='true'] > [data-arena-theatre-actions='true'] {
+          display: flex; flex-direction: column; align-items: center; gap: 8px;
+        }
+        /* Slay Fatality theatre — keep the sand edge to edge: no black bands or
+           opaque cards. Only the stage and the typographic overlay remain. */
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] { overflow: hidden !important; padding: 0 !important; }
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] > :not(style):not([data-battle-layout='true']):not([data-testid='arena-fatality-overlay']) { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-arena-theatre-header='true'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='arena-fighter-rail'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-arena-theatre-outcome='true'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-arena-overlay-panel='true'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-arena-theatre-hud='true'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-arena-theatre-controls='true'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='arena-imperator-favor'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='arena-momentum'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='arena-stage-bill'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='crowd-meter'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='barker-box'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='imperial-inset'],
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='finisher-letterbox'] { display: none !important; }
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-battle-layout='true'] { display: flex !important; flex: 1 1 0%; flex-direction: column; min-height: 0; gap: 0; padding: 0 12px 10px; }
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-battle-layout='true'] > :first-child { display: flex; flex: 1 1 0%; flex-direction: column; gap: 8px; width: 100%; min-height: 0; }
+        [data-testid='combat-arena-3d'][data-arena-cinematic='true'] [data-testid='arena-stage'] { flex: 1 1 0%; height: auto !important; min-height: 0 !important; }
+        @keyframes lex-fatality-slam {
+          0% { opacity: 0; transform: scale(1.55) skewX(-5deg); filter: blur(7px); }
+          16% { opacity: 1; transform: scale(0.96) skewX(-5deg); filter: blur(0); }
+          26% { transform: scale(1.02) skewX(-5deg); }
+          78% { opacity: 1; transform: scale(1) skewX(-5deg); }
+          100% { opacity: 0; transform: scale(1.05) skewX(-5deg); }
+        }
+        @keyframes lex-fatality-wind {
+          0% { opacity: 0; letter-spacing: 0.4em; transform: translateY(10px); }
+          25% { opacity: 1; letter-spacing: 0.82em; transform: translateY(0); }
+          100% { opacity: 0.92; letter-spacing: 0.95em; }
+        }
+        @keyframes lex-fatality-flare {
+          0% { opacity: 0; transform: scaleX(0.1); }
+          18% { opacity: 1; transform: scaleX(1); }
+          100% { opacity: 0; transform: scaleX(1.15); }
+        }
+        [data-testid='arena-fatality-word'] { animation: lex-fatality-slam 1.95s cubic-bezier(0.16, 0.9, 0.25, 1) both; }
+        [data-testid='arena-fatality-windup'] { animation: lex-fatality-wind 0.62s ease-out both; }
+        [data-testid='arena-fatality-flare'] { animation: lex-fatality-flare 0.75s ease-out both; }
+        @keyframes lex-humiliation-slam {
+          0% { opacity: 0; transform: scale(1.55) rotate(-4deg); filter: blur(7px); }
+          14% { opacity: 1; transform: scale(0.95) rotate(-4deg); filter: blur(0); }
+          25% { transform: scale(1.035) rotate(-4deg); }
+          37% { transform: scale(0.99) rotate(-4deg); }
+          74% { opacity: 1; transform: scale(1.015) rotate(-4deg); }
+          100% { opacity: 0; transform: scale(1.05) rotate(-4deg); }
+        }
+        [data-testid='arena-humiliation-word'] { animation: lex-humiliation-slam 1.95s cubic-bezier(0.16, 0.9, 0.25, 1) both; }
+        [data-testid='arena-humiliation-windup'] { animation: lex-fatality-wind 0.62s ease-out both; }
+        [data-testid='arena-humiliation-flare'] { animation: lex-fatality-flare 0.75s ease-out both; }
+        @media (prefers-reduced-motion: reduce) {
+          [data-testid='arena-fatality-word'], [data-testid='arena-fatality-windup'], [data-testid='arena-fatality-flare'], [data-testid='arena-humiliation-word'], [data-testid='arena-humiliation-windup'], [data-testid='arena-humiliation-flare'] { animation: none !important; }
+        }
+      `}</style>
+      {fatalityCine && (
+        <div
+          data-testid="arena-fatality-overlay"
+          data-kind={fatalityCine.kind}
+          data-stage={fatalityCine.stage}
+          aria-live="assertive"
+          className="pointer-events-none fixed inset-0 z-[1300] overflow-hidden"
+          style={{ background: `radial-gradient(ellipse at center, transparent 44%, ${fatalityCine.kind === 'humiliation' ? 'rgba(34, 8, 34, 0.5)' : 'rgba(20, 4, 4, 0.56)'} 100%)` }}
+        >
+          {fatalityCine.stage === 'wind-up' ? (
+            <div data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-windup' : 'arena-fatality-windup'} className="absolute inset-x-0 top-[8vh] flex flex-col items-center gap-2 text-center">
+              <span className={`font-mono-num text-[11px] uppercase tracking-[0.55em] ${fatalityCine.kind === 'humiliation' ? 'text-[#FFB3D6]' : 'text-[#E0B04E]'}`}>
+                {fatalityCine.kind === 'humiliation' ? 'The thumbs turn to mockery' : 'The thumbs turn down'}
+              </span>
+              <span className="font-display text-[clamp(20px,3vw,42px)] uppercase tracking-[0.18em] text-[#F5DBA0] drop-shadow-[0_4px_18px_rgba(0,0,0,.8)]">
+                  {fatalityCine.windup}
+              </span>
+            </div>
+          ) : (
+            <div className="absolute inset-x-0 top-[7vh] flex flex-col items-center gap-2 text-center">
+              <div data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-flare' : 'arena-fatality-flare'} className={`h-[2px] w-[min(760px,74vw)] origin-center bg-gradient-to-r from-transparent ${fatalityCine.kind === 'humiliation' ? 'via-[#FFB3D6] shadow-[0_0_28px_rgba(255,139,209,0.9)]' : 'via-[#F1C36A] shadow-[0_0_28px_rgba(255,183,73,0.9)]'} to-transparent`}></div>
+              <div data-testid="arena-fatality-move" data-cine-kind={fatalityCine.kind} className={`font-display text-[clamp(15px,1.9vw,27px)] uppercase tracking-[0.3em] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] ${fatalityCine.kind === 'humiliation' ? 'text-[#FFD0E6]' : 'text-[#F3C36B]'}`}>
+                {fatalityCine.moveName}
+              </div>
+              <div
+                data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-word' : 'arena-fatality-word'}
+                className="font-display pb-1 font-black uppercase leading-[0.88] tracking-[0.02em]"
+                style={{
+                  fontSize: fatalityCine.kind === 'humiliation' ? 'clamp(48px, 9.6vw, 156px)' : 'clamp(58px, 13vw, 190px)',
+                  backgroundImage: fatalityCine.kind === 'humiliation' ? 'linear-gradient(180deg, #FFF6E6 0%, #FFE29A 30%, #FF9BD1 68%, #B44BD6 100%)' : 'linear-gradient(180deg, #FFF4CF 0%, #F0C35C 42%, #D06232 70%, #8E2022 100%)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                  color: 'transparent',
+                  WebkitTextFillColor: 'transparent',
+                  filter: fatalityCine.kind === 'humiliation' ? 'drop-shadow(0 0 32px rgba(255,130,210,0.8)) drop-shadow(0 6px 0 rgba(40,8,46,0.95))' : 'drop-shadow(0 0 32px rgba(255,113,46,0.8)) drop-shadow(0 6px 0 rgba(40,8,6,0.95))',
+                }}
+              >
+                {fatalityCine.kind === 'humiliation' ? 'HUMILIATION' : 'FATALITY'}
+              </div>
+              {fatalityCine.kind === 'humiliation' ? (
+                <div className="flex flex-col items-center gap-2">
+                  <div data-testid="arena-humiliation-props" className="font-display text-[clamp(16px,2.2vw,30px)] uppercase tracking-[0.14em] text-[#FFE6A8] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
+                    {fatalityCine.propLabel}
+                  </div>
+                  <div data-testid="arena-humiliation-duel" className="font-display text-[clamp(13px,1.6vw,22px)] uppercase tracking-[0.16em] text-[#F5DBA0] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
+                    {fatalityCine.attackerName} <span className="text-[#FF9BD1]">humbles</span> {fatalityCine.victimName}
+                  </div>
+                  <div data-testid="arena-humiliation-crowd" className="font-mono-num text-[clamp(12px,1.4vw,19px)] italic text-[#FFB3D6] drop-shadow-[0_3px_10px_rgba(0,0,0,.95)]">
+                    The crowd roars with laughter — “{fatalityCine.crowdLine}”
+                  </div>
+                </div>
+              ) : (
+                <div data-testid="arena-fatality-duel" className="font-display text-[clamp(14px,1.8vw,24px)] uppercase tracking-[0.16em] text-[#F5DBA0] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
+                  {fatalityCine.attackerName} <span className="text-[#E9875B]">executes</span> {fatalityCine.victimName}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {showSpectacleHeader && (
         /* --- Spectacle header: a show bill, not a battlefield bar --- */
-        <div className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] bg-[#05060a]/95 px-5 py-2.5 backdrop-blur-sm">
+        <div data-arena-theatre-header='true' className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#3B322B] bg-[#05060a]/95 px-5 py-2.5 backdrop-blur-sm">
           <div>
             <h2 className="font-display text-lg text-[#F5DBA0]">{showHeading}</h2>
             <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
@@ -3771,6 +4873,69 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
             <button
               type="button"
+              data-testid="combat-fullscreen-toggle"
+              aria-pressed={battleFullscreen}
+              aria-label={battleFullscreen ? 'Exit full screen battle' : 'Enter full screen battle'}
+              title={battleFullscreen ? 'Exit full screen battle (Esc)' : 'Take the whole viewport for this battle (Esc to exit)'}
+              onClick={toggleBattleFullscreen}
+              className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+                battleFullscreen
+                  ? 'bg-[#1B2630] border-[#3EE8D2] text-[#8CF5E7]'
+                  : 'bg-[#121016] border-[#342C26] text-[#C6BAA6] hover:border-[#3EE8D2]'
+              }`}
+            >
+              {battleFullscreen ? 'Exit Full Screen' : 'Full Screen Battle'}
+            </button>
+            {arenaTheatre && (
+              <>
+                {(['bets', 'humiliations', 'schemes'] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    data-testid={`arena-overlay-${kind}`}
+                    aria-pressed={arenaOverlay === kind}
+                    aria-haspopup="dialog"
+                    aria-label={`Open the ${kind} overlay`}
+                    title={`Open the ${kind} overlay`}
+                    onClick={() => setArenaOverlay((cur) => (cur === kind ? null : kind))}
+                    className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+                      arenaOverlay === kind
+                        ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                        : 'bg-[#121016] border-[#342C26] text-[#C6BAA6] hover:border-[#D4A44A]'
+                    }`}
+                  >
+                    {kind === 'bets' ? 'Bets' : kind === 'humiliations' ? 'Humiliations' : 'Schemes'}
+                  </button>
+                ))}
+                {terminalPhase && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="arena-theatre-verdict-open"
+                      aria-pressed={arenaOverlay === 'verdict'}
+                      onClick={() => setArenaOverlay((cur) => (cur === 'verdict' ? null : 'verdict'))}
+                      className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+                        arenaOverlay === 'verdict'
+                          ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                          : 'bg-[#121016] border-[#342C26] text-[#C6BAA6] hover:border-[#D4A44A]'
+                      }`}
+                    >
+                      {arenaOverlay === 'verdict' ? 'Close Verdict' : 'Verdict'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="arena-theatre-return"
+                      onClick={onConcludeCombat}
+                      className="px-2 py-1 rounded text-[10px] font-mono-num uppercase border bg-[#D4A44A] border-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860] transition-colors"
+                    >
+                      Return to Arena
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            <button
+              type="button"
               data-testid="spectacle-pause"
               data-paused={paused}
               aria-pressed={paused}
@@ -3795,12 +4960,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               {speed}×
             </button>
             <span className="font-mono-num text-[11px] text-[#C89B54]">
-              {combat.phase === 'victory' || combat.phase === 'defeat'
-                ? combat.phase === 'victory'
-                  ? 'OFFICIAL RESULT — THE CROWD ROARS'
-                  : 'OFFICIAL RESULT — THE SAND IS SILENT'
-                : 'SPECTACLE · '}
-              {combat.phase !== 'victory' && combat.phase !== 'defeat' && (
+              {terminalPhase ? 'RESULT' : 'SPECTACLE · '}
+              {!terminalPhase && (
                 <span className="motion-safe:animate-pulse text-[#F08E8E]">LIVE</span>
               )}
             </span>
@@ -3838,7 +4999,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     : 'Enemy Turn…'}
             </span>
           </div>
-          <p className="text-[11px] text-[#A39887] mt-0.5">
+          <p data-battle-quiet='true' className="text-[11px] text-[#A39887] mt-0.5">
             {combat.spectator ? (
               combat.spectatorBout ? (
                 <>
@@ -3869,6 +5030,57 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             includeCinematic={Boolean(combat.spectacle)}
             includeArenaPresets={Boolean(arenaShow)}
           />
+
+          {/* Battle viewing controls: declutter without losing the radar, and a true edge-to-edge theatre. */}
+          <button
+            type="button"
+            data-testid="combat-clean-toggle"
+            aria-pressed={battleClean}
+            aria-label={battleClean ? 'Show the full battle HUD and briefings' : 'Declutter the field and fold nonessential battle HUD'}
+            title={battleClean ? 'Show the full battle HUD and briefings' : 'Declutter the field: fold briefings, advice, telegraphs and the chronicle'}
+            onClick={() => {
+              setBattleClean((wasClean) => !wasClean);
+              setBattleIntelOpen(false);
+            }}
+            className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+              battleClean
+                ? 'bg-[#261E16] border-[#D4A44A] text-[#F5DBA0]'
+                : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+            }`}
+          >
+            {battleClean ? 'Full HUD' : 'Clean Field'}
+          </button>
+          {battleClean && (
+            <button
+              type="button"
+              data-testid="combat-intel-toggle"
+              aria-pressed={battleIntelOpen}
+              aria-label={battleIntelOpen ? 'Hide battle intelligence' : 'Show battle briefings, advice, hostile intent and chronicle'}
+              onClick={() => setBattleIntelOpen((wasOpen) => !wasOpen)}
+              className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+                battleIntelOpen
+                  ? 'bg-[#231B20] border-[#F08E8E] text-[#F5DBA0]'
+                  : 'bg-[#121016] border-[#342C26] text-[#A39887] hover:border-[#6B573C]'
+              }`}
+            >
+              {battleIntelOpen ? 'Hide Intel' : 'Battle Intel'}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="combat-fullscreen-toggle"
+            aria-pressed={battleFullscreen}
+            aria-label={battleFullscreen ? 'Exit full screen battle' : 'Enter full screen battle'}
+            title={battleFullscreen ? 'Exit full screen battle (Esc)' : 'Take the whole viewport for this battle (Esc to exit)'}
+            onClick={toggleBattleFullscreen}
+            className={`px-2.5 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
+              battleFullscreen
+                ? 'bg-[#1B2630] border-[#3EE8D2] text-[#8CF5E7]'
+                : 'bg-[#121016] border-[#342C26] text-[#C6BAA6] hover:border-[#3EE8D2]'
+            }`}
+          >
+            {battleFullscreen ? 'Exit Full Screen' : 'Full Screen Battle'}
+          </button>
 
           {/* XP / Level Readout */}
           <div className="bg-[#0B0A0C]/90 border border-[#3B322B] rounded px-2.5 py-1 text-right">
@@ -4511,7 +5723,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       {/* Main Layout: 8-Col 3D Battlefield + Action Dock | 4-Col Advisor, Radar, Enemy Intent & Chronicle */}
       {/* No `min-h-0` here: the spectacle column must be free to grow past the
           viewport so the scrollable show root can reveal its lower panels. */}
-      <div className={combat.spectacle ? 'flex flex-1 flex-col gap-3' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'}>
+      <div data-battle-layout='true' className={combat.spectacle ? 'flex flex-1 flex-col gap-3' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'}>
         <div className={`${combat.spectacle ? 'flex-1' : 'xl:col-span-8'} flex flex-col gap-3 min-w-0`}>
           {/* Wave 7 — the fighter rail: every living and fallen unit, with
               portrait, name, weapon and HP, in house/enemy accents. */}
@@ -4975,7 +6187,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             )}
 
             {/* Top-left Mode & Attack Preview Pill */}
-            <div className={`pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10 ${stageHudHidden ? 'invisible' : ''}`}>
+            <div data-arena-theatre-hud='true' className={`pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10 ${stageHudHidden ? 'invisible' : ''}`}>
               <div className="bg-[#0B0A0C]/88 border border-[#3B322B] rounded px-2.5 py-1 text-[11px] font-mono-num text-[#EAE1D0]">
                 {combat.spectacle
                   ? arenaShow
@@ -5058,7 +6270,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
           {/* Spectacle interventions: dose own, sabotage theirs, shape the show */}
           {combat.spectacle && combat.phase === 'player' && (
-            <div className="px-5 pb-4 space-y-2">
+            <div data-arena-theatre-controls='true' className="px-5 pb-4 space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] mr-1">
                   Dose {spectacleLeadName}:
@@ -5154,7 +6366,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
           {/* Spectacle outcome: the verdict card, the thumbs, then one action */}
           {combat.spectacle && (combat.phase === 'victory' || combat.phase === 'defeat') && (
-            <div className="px-5 pb-5 flex flex-col items-center gap-2">
+            <div data-arena-theatre-outcome='true' className="px-5 pb-5 flex flex-col items-center gap-2">
               {grade ? (
                 <div
                   data-testid="spectacle-verdict"
@@ -5228,6 +6440,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   </div>
                 )
               )}
+              <div data-arena-theatre-actions='true' className="flex flex-col items-center gap-2">
               {combat.phase === 'victory' && onSpectacleVerdict && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
@@ -5261,6 +6474,25 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   >
                     slay · −6 ethics
                   </button>
+                  <button
+                    type="button"
+                    data-testid="spectacle-verdict-humiliate"
+                    disabled={verdictGiven}
+                    title={
+                      verdictGiven
+                        ? 'The thumbs have already been given.'
+                        : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. Spectacle rises.'
+                    }
+                    onClick={() => onSpectacleVerdict('humiliate')}
+                    className="px-3 py-1 rounded border border-[#D77AA8] bg-[#2A1524] text-[#FFB3D6] text-[10px] font-display uppercase hover:bg-[#3A1D32] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    humiliate · mock them
+                  </button>
+                </div>
+              )}
+              {combat.phase === 'victory' && combat.spectacleVerdict === 'humiliate' && combat.spectacleHumiliations && combat.spectacleHumiliations.length > 0 && (
+                <div data-testid="spectacle-humiliation-receipt" className="max-w-2xl rounded border border-[#D77AA8]/60 bg-[#2A1524]/80 px-4 py-2 text-center font-mono-num text-[11px] text-[#FFD0E6]">
+                  The tiers roar with laughter at {combat.spectacleHumiliations.map((entry) => `${entry.name} — ${entry.propLabel}`).join(' · ')}. No blood is spilled. Spectacle rises.
                 </div>
               )}
               <button
@@ -5275,6 +6507,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               >
                 {combat.phase === 'victory' ? 'The Crowd Roars — Return to the Arena' : 'The Sand Is Silent — Return to the Arena'}
               </button>
+              </div>
             </div>
           )}
 
@@ -5486,6 +6719,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           {/* Companion Guidance & Swarm Overwatch Panel */}
           <div
             data-testid="combat-companion-guidance"
+            data-battle-quiet='true'
             className="gothic-panel rounded-md p-3.5 space-y-2.5"
           >
             <div className="flex items-start gap-2.5">
@@ -5659,7 +6893,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           </div>
 
           {/* Hostile Intent Telegraphs */}
-          <div className="gothic-panel rounded-md p-3.5 space-y-2">
+          <div data-battle-quiet='true' className="gothic-panel rounded-md p-3.5 space-y-2">
             <h3 className="font-display text-xs uppercase tracking-wider text-[#F08E8E]">
               Hostile Intent Telegraphs ({enemyUnits.length})
             </h3>
@@ -5783,7 +7017,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           </div>
 
           {/* Collapsible Battlefield Chronicle */}
-          <div className="gothic-panel rounded-md p-3.5">
+          <div data-battle-quiet='true' className="gothic-panel rounded-md p-3.5">
             <button
               type="button"
               data-testid="combat-log-toggle"
@@ -5828,6 +7062,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         </aside>
         )}
       </div>
+      {arenaOverlayPanel}
     </div>
   );
 };

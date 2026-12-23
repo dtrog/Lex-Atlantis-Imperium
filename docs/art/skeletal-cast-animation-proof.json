@@ -1,0 +1,523 @@
+{
+  "schema": "lex-atlantis.skeletal-cast-animation-proof.v1",
+  "date": "2026-12-22",
+  "status": "pass",
+  "goal": "Use skeletal limb animations for the high-resolution cast in the living city, the Amphitheatrum, the turn-based battle arena and the Ludi Cursus.",
+  "unitGate": {
+    "command": "npm run lint && npm test",
+    "exitCode": 0,
+    "tests": 2297,
+    "pass": 2297,
+    "fail": 0,
+    "log": "/tmp/atlantis-tests.log",
+    "newUnitTestFile": "src/game/skinnedCastAnimation.test.ts",
+    "newUnitTestCount": 6
+  },
+  "rigs": [
+    {
+      "modelId": "civic_citizen",
+      "path": "public/models/rigged/civic_citizen_rigged.glb",
+      "bones": 19,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 834376,
+      "sha256": "461c8355ec86767f2dcffacddaa5ff13de3d089ead0dd385aceb7c836df8b1b8",
+      "md5": "b49f72deda815a7847f1d582084bf430"
+    },
+    {
+      "modelId": "vanguard",
+      "path": "public/models/rigged/madchen_vanguard_rigged.glb",
+      "bones": 19,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 773960,
+      "sha256": "06d1ed4be14929eda22dcf4ae065f75b5fdd23461106b55bfaf5465bbd204b2c",
+      "md5": "22c6efd129a5c35b32c4ab30e5b2d485"
+    },
+    {
+      "modelId": "executioner",
+      "path": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "bones": 19,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 1040272,
+      "sha256": "13341563d77d1a5f4b06e1341d8dc53adbae2111b8c8bea5795a808348d4dc96",
+      "md5": "dabaf368bf99e8fd6aed72b451f95334"
+    },
+    {
+      "modelId": "scribe",
+      "path": "public/models/rigged/chancery_scribe_rigged.glb",
+      "bones": 19,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 664668,
+      "sha256": "0d4f5b3612818b29f050354b4376bf50c71c868e9cba752dfaf6dd5769a90e12",
+      "md5": "f983b623c5dd079bcd51484cdd5301e8"
+    },
+    {
+      "modelId": "psychiatrist",
+      "path": "public/models/rigged/psychiatrist_medicus_mentis_rigged.glb",
+      "bones": 19,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 870492,
+      "sha256": "3fe18f70e5937b3f3313dcbef2fbf7366a5d4e24c80422954443f7dc2b57369b",
+      "md5": "18a70255ae649e7c36f772024b7a6e85"
+    },
+    {
+      "modelId": "hound",
+      "path": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "bones": 20,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 497644,
+      "sha256": "620a9dba901d1478ce4bbe8c3f28eae83e98fc5a8237a686df5c03d7017b548d",
+      "md5": "84607eaa20ce488c3b27b94ea511dd15"
+    },
+    {
+      "modelId": "lion",
+      "path": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "bones": 20,
+      "skin": 1,
+      "clips": [
+        "idle",
+        "move",
+        "attack",
+        "block",
+        "hit",
+        "defeat"
+      ],
+      "bytes": 455060,
+      "sha256": "ebe5ff658f4eb424434f77278e33172ee717d71a742f80f7a175d98b4db4eea7",
+      "md5": "82d55c3ae0dc4f64011b84fcff1522ed"
+    }
+  ],
+  "clips": {
+    "names": [
+      "idle",
+      "move",
+      "attack",
+      "block",
+      "hit",
+      "defeat"
+    ],
+    "durationsSeconds": {
+      "idle": 4,
+      "move": 0.9,
+      "attack": 0.64,
+      "block": 0.9,
+      "hit": 0.44,
+      "defeat": 1.25
+    },
+    "source": "buildSkinnedCastClips",
+    "buildingBlock": "THREE.AnimationClip quaternion tracks on actual bone names; one-shot attack/hit/defeat, looped idle/move/block"
+  },
+  "runtime": {
+    "world": {
+      "boot": {
+        "eligible": 33,
+        "applied": 33,
+        "skeletalAnimators": 50,
+        "reportedBones": 20,
+        "moving": 48,
+        "maxBoneStep": 0.02185
+      },
+      "seededRetinue": {
+        "applied": 34,
+        "eligible": 34,
+        "skeletalAnimators": 51,
+        "moving": 50,
+        "maxBoneStep": 0.03817,
+        "states": {
+          "idle": 37,
+          "move": 7,
+          "attack": 3,
+          "block": 3,
+          "hit": 1,
+          "defeat": 0
+        }
+      },
+      "arenaSkinnedMeshes": 250,
+      "diagnostics": [
+        "data-highres-skeletal-animators",
+        "data-highres-skeletal-bones",
+        "data-highres-skeletal-moving",
+        "data-highres-skeletal-motion",
+        "data-highres-skeletal-states",
+        "data-arena-skeletal-meshes",
+        "data-arena-skeletal-state"
+      ]
+    },
+    "arena": {
+      "phasesSeen": [
+        "idle_stance",
+        "approach_move",
+        "murmillo_slash",
+        "retiarius_thrust",
+        "lion_pounce",
+        "finisher_defeat",
+        "recover_respawn"
+      ],
+      "clipsSeen": [
+        "idle",
+        "move",
+        "attack",
+        "hit",
+        "block",
+        "defeat"
+      ],
+      "boutReached": 1,
+      "skinnedMeshes": 250,
+      "actors": {
+        "murmillo": [
+          "idle",
+          "attack",
+          "move",
+          "hit"
+        ],
+        "retiarius": [
+          "hit",
+          "defeat",
+          "move",
+          "idle",
+          "attack"
+        ],
+        "lion": [
+          "attack",
+          "idle",
+          "move"
+        ]
+      },
+      "screenshot": "docs/screenshots/arena-skeletal-duel-live.png"
+    },
+    "battle": {
+      "eligible": 9,
+      "applied": 9,
+      "models": [
+        "citizen",
+        "executioner",
+        "hound",
+        "vanguard"
+      ],
+      "animators": 9,
+      "bones": 20,
+      "skinnedMeshes": 168,
+      "baseStates": {
+        "idle": 9
+      },
+      "clipsSeen": [
+        "idle",
+        "move",
+        "attack",
+        "hit"
+      ],
+      "maxBoneStep": 0.03008,
+      "moveTile": [
+        1,
+        2
+      ],
+      "attackTargetTile": [
+        4,
+        2
+      ],
+      "targetAfterHitHp": 37,
+      "targetMaxHp": 66,
+      "screenshot": "docs/screenshots/battle-skeletal-attack-live.png"
+    },
+    "race": {
+      "eligible": 11,
+      "applied": 11,
+      "models": [
+        "hound",
+        "lion",
+        "executioner",
+        "vanguard"
+      ],
+      "animators": 11,
+      "bones": 20,
+      "skinnedMeshes": 154,
+      "initialStates": {
+        "idle": 6,
+        "move": 5
+      },
+      "clipsSeen": [
+        "idle",
+        "move"
+      ],
+      "maxMoving": 11,
+      "maxBoneStep": 0.16363,
+      "sawFinish": true,
+      "screenshot": "docs/screenshots/race-skeletal-live.png"
+    }
+  },
+  "checks": [
+    {
+      "name": "real GLB skin parse",
+      "result": "pass",
+      "evidence": "skinnedCastAnimation.test.ts parses all seven rigged GLBs with GLTFLoader; each has JOINTS_0/WEIGHTS_0 and a skin; humanoids 19 bones, beasts 20"
+    },
+    {
+      "name": "clip vocabulary",
+      "result": "pass",
+      "evidence": "buildSkinnedCastClips returns idle/move/attack/block/hit/defeat with quaternion tracks; animator traverses every state"
+    },
+    {
+      "name": "reduced motion",
+      "result": "pass",
+      "evidence": "hound animator test shows lower total bone step under reducedMotion"
+    },
+    {
+      "name": "library lifecycle",
+      "result": "pass",
+      "evidence": "HighResCastLibrary register, duplicate rejection, histogram update, prune, dispose covered"
+    },
+    {
+      "name": "living world skinning",
+      "result": "pass",
+      "evidence": "tests/e2e/highres-cast-arena.mjs asserts skeletal animators, bones, motion and histogram sum"
+    },
+    {
+      "name": "arena duel cycle",
+      "result": "pass",
+      "evidence": "tests/e2e/skeletal-arena.mjs: seven phases, six clips, actors map above, bout counter advanced"
+    },
+    {
+      "name": "turn-based skirmish live move and hit",
+      "result": "pass",
+      "evidence": "tests/e2e/skeletal-battle.mjs: idle->move->attack+hit and target HP 66->37"
+    },
+    {
+      "name": "Ludi Cursus live race",
+      "result": "pass",
+      "evidence": "tests/e2e/skeletal-race.mjs: 11 animators, 154 meshes, idle6/move5 start and finish reached"
+    }
+  ],
+  "screenshots": {
+    "docs/screenshots/arena-skeletal-duel-live.png": {
+      "bytes": 876493,
+      "md5": "c2548571968d149205d0cfb84820018a",
+      "sha256": "00a55198382277d5186eac9573e0e5932e1e8498c83d77545e6ae1719c5ef07f"
+    },
+    "docs/screenshots/battle-skeletal-attack-live.png": {
+      "bytes": 771297,
+      "md5": "3de88cf6df2456302a73c0cf776123e0",
+      "sha256": "fd854ec34392e5133bc39f64e3e36e34759c28c47b2f441546e183212f824f8e"
+    },
+    "docs/screenshots/race-skeletal-live.png": {
+      "bytes": 422416,
+      "md5": "1decc4bf22f7ada11f85fdf004d21c86",
+      "sha256": "422fe6c71289d77f2a24fe2915fa736e59fdf9f6769639d87930d95e6503d7bf"
+    },
+    "docs/screenshots/battle-fullscreen-clean-live.png": {
+      "bytes": 917622,
+      "md5": "4484937c6f2701f5c8506225357994dc",
+      "sha256": "e6100aa0925d7621477e6190aa2e182a11bc389505225ea56b79308e2599dc0c"
+    },
+    "docs/screenshots/battle-fullscreen-hud-live.png": {
+      "bytes": 935890,
+      "md5": "79f5664028fd5f2efd5d7ec807d7a154",
+      "sha256": "54ecf2f17c85ac1278721cc3588abc43855e2ccb204b3c875788cc9710c4f0ff"
+    },
+    "docs/screenshots/battle-fullscreen-intel-live.png": {
+      "bytes": 1001627,
+      "md5": "708aa2640e44fa57bce26c0074f7ed72",
+      "sha256": "b7ac391f1924b94a18f45f240c5c2f1fd15b1093d190a8ec36be742ccb44f75f"
+    }
+  },
+  "artifacts": {
+    "sources": {
+      "src/components/world3d/skinnedCastAnimation.ts": {
+        "bytes": 19674,
+        "md5": "770ba904f4fc925f72b3c09e0528c0f9",
+        "sha256": "6e0b1e38247d40d0a68b5d37bc0608e312394d6e8ca61eab890063c50619d200"
+      },
+      "src/components/world3d/livingCast.ts": {
+        "bytes": 17742,
+        "md5": "64cc6b5cb3409abdbc77d0bc81316044",
+        "sha256": "7aae34da76f3f4e3d1fccb9d99597d67b2a5834c6bde054a443844051bae2338"
+      },
+      "src/components/scene3d/actorAnimator.ts": {
+        "bytes": 78189,
+        "md5": "669f5e2a692b7dbdb5df9e0c5b550754",
+        "sha256": "363cdaf0945a7ee8ef3cc645dcf4bba28641536dd648a7ec565e4b98edd2ce55"
+      },
+      "src/components/ImperiumWorld3DView.tsx": {
+        "bytes": 407926,
+        "md5": "22b8e77c90ee17e78d05abdca4f29a5b",
+        "sha256": "1791d859d02aa3bd566e53b6fa56cdddc33f4b9e2e13179095212dad5ac0f9c1"
+      },
+      "src/components/CombatArena3D.tsx": {
+        "bytes": 275256,
+        "md5": "5d78ea5599aabe5a7ba29c07a2966c2e",
+        "sha256": "ae1bfbe90167b0bde4681bb75be3718e109ceaebcf602405fa32f3e10d716471"
+      },
+      "src/components/RaceTrack3D.tsx": {
+        "bytes": 87482,
+        "md5": "dd35a9e86180ff7797914ccde10421fa",
+        "sha256": "6a858e351af80da98e8d28c114b18145bbeb1fcec76e502a752e7711388135ce"
+      },
+      "src/game/combatEngine.ts": {
+        "bytes": 110567,
+        "md5": "90595cac5b8929259234512630a0ecc1",
+        "sha256": "5e8f3d9a90846e3828843965c8887eb2fab0c6263de89fcee54d5c5e095465ce"
+      },
+      "scripts/blender/rig_highres_cast.py": {
+        "bytes": 13367,
+        "md5": "2f5ee27c0d537094943c88a10540c075",
+        "sha256": "5cab57fdfaa74c2c0ec2268d18d5d4ffa15163aa3439a55418f85bb6e62c59ef"
+      }
+    },
+    "tests": {
+      "src/game/skinnedCastAnimation.test.ts": {
+        "bytes": 8322,
+        "md5": "7da6f5efe238a8cab0f5ef0f42e9b0f2",
+        "sha256": "2d45301fd76ab6c70feb7213b07996613aa5f7002457ba0525bf06edbda71777"
+      },
+      "src/game/livingCast.test.ts": {
+        "bytes": 11544,
+        "md5": "c90a085c7b47e1cd869004d4fb25c580",
+        "sha256": "e3e48eb08c0512d2ece0f47ac0db008ecaa1cdea4d8b09e086a7071dab582f3a"
+      },
+      "src/game/raceSkeletal.test.ts": {
+        "bytes": 2448,
+        "md5": "dd0d0eb9ef4aba01f0b4f4b5ccc3b1ff",
+        "sha256": "0530c52a854913ceeba90d82c8bc7a738ba1c8afa944779338c8c960fccf7e66"
+      },
+      "src/game/spectatorGender.test.ts": {
+        "bytes": 1358,
+        "md5": "e6a2e34dc1d1ac4fecc57e883a151e2b",
+        "sha256": "8c573e06595a0aa65ddbd2eaeec641d29788daaa8919692720c048dc132d228c"
+      },
+      "src/game/battleTheatre.test.ts": {
+        "bytes": 4121,
+        "md5": "6cd2166c122c69456badd9be3db04260",
+        "sha256": "7e8f783e5b7216af019d6099c542994a42a3242acf7ef8749fce96da2ec8b34e"
+      },
+      "tests/e2e/skeletal-arena.mjs": {
+        "bytes": 5966,
+        "md5": "8a4b1d4b8879e0f20265eb1e5acbe414",
+        "sha256": "946a0f23ac2b92a07003cd030cf2d4b00bb6d8b5fcf787cdd84ab5fdf16e4bba"
+      },
+      "tests/e2e/skeletal-battle.mjs": {
+        "bytes": 5970,
+        "md5": "b6751b580640df0794d240e3b6a482c8",
+        "sha256": "2ed70447005cd09fcb2a0982c400a7e8dd443a741ca75c183f5bb2cb5be7167e"
+      },
+      "tests/e2e/skeletal-race.mjs": {
+        "bytes": 5826,
+        "md5": "602c680cc0aedf3b977986832ed6b03e",
+        "sha256": "e8951338a3a61445486d9bde1959e6f360381213d422b2ff8663054952c1e9d4"
+      },
+      "tests/e2e/battle-fullscreen.mjs": {
+        "bytes": 11908,
+        "md5": "b8d863104441c3944e18198102f3fba2",
+        "sha256": "fcd69ebf93add05b1c2b99f2be8a650602b4ac83e3aad0776f375b6300d51de1"
+      },
+      "tests/e2e/highres-cast-arena.mjs": {
+        "bytes": 19336,
+        "md5": "a35bd3b55ee4abf52c5b47229cc80b48",
+        "sha256": "07753fd9df0b1438b97ae42dbdd5987f9fc1566298a840bb400fcf35b2365cb7"
+      }
+    },
+    "rigs": {
+      "public/models/rigged/arena_lion_highres_rigged.glb": {
+        "bytes": 455060,
+        "md5": "82d55c3ae0dc4f64011b84fcff1522ed",
+        "sha256": "ebe5ff658f4eb424434f77278e33172ee717d71a742f80f7a175d98b4db4eea7"
+      },
+      "public/models/rigged/chancery_scribe_rigged.glb": {
+        "bytes": 664668,
+        "md5": "f983b623c5dd079bcd51484cdd5301e8",
+        "sha256": "0d4f5b3612818b29f050354b4376bf50c71c868e9cba752dfaf6dd5769a90e12"
+      },
+      "public/models/rigged/civic_citizen_rigged.glb": {
+        "bytes": 834376,
+        "md5": "b49f72deda815a7847f1d582084bf430",
+        "sha256": "461c8355ec86767f2dcffacddaa5ff13de3d089ead0dd385aceb7c836df8b1b8"
+      },
+      "public/models/rigged/executioner_carnifex_imperii_rigged.glb": {
+        "bytes": 1040272,
+        "md5": "dabaf368bf99e8fd6aed72b451f95334",
+        "sha256": "13341563d77d1a5f4b06e1341d8dc53adbae2111b8c8bea5795a808348d4dc96"
+      },
+      "public/models/rigged/madchen_vanguard_rigged.glb": {
+        "bytes": 773960,
+        "md5": "22c6efd129a5c35b32c4ab30e5b2d485",
+        "sha256": "06d1ed4be14929eda22dcf4ae065f75b5fdd23461106b55bfaf5465bbd204b2c"
+      },
+      "public/models/rigged/psychiatrist_medicus_mentis_rigged.glb": {
+        "bytes": 870492,
+        "md5": "18a70255ae649e7c36f772024b7a6e85",
+        "sha256": "3fe18f70e5937b3f3313dcbef2fbf7366a5d4e24c80422954443f7dc2b57369b"
+      },
+      "public/models/rigged/sovereign_hound_highres_rigged.glb": {
+        "bytes": 497644,
+        "md5": "84607eaa20ce488c3b27b94ea511dd15",
+        "sha256": "620a9dba901d1478ce4bbe8c3f28eae83e98fc5a8237a686df5c03d7017b548d"
+      }
+    },
+    "guides": {
+      "docs/skeletal-cast-animation.md": {
+        "bytes": 8182,
+        "md5": "ce124c58db3875205117685a79a7fea8",
+        "sha256": "b93b59fabcc32797f2ec16adaa51edec8aa9c5ef5624a22693cfb089ef33ad41"
+      },
+      "docs/arena-clarity-and-fullscreen.md": {
+        "bytes": 6403,
+        "md5": "3439dfe1a06c1be659bf59655ffad69c",
+        "sha256": "79d08d6944e7c48fb50c20acf6f08f938c84099b95c82d71892e0622243d84f2"
+      }
+    }
+  },
+  "guides": [
+    "docs/skeletal-cast-animation.md"
+  ],
+  "limits": [
+    "Clips are procedural quaternion tracks built from joint names, not motion capture.",
+    "Rigid skinning to anatomical joints; no finger bones, morph targets, cloth physics or soft skin weights.",
+    "Race sampling is a short window; not every clip necessarily appears in every run.",
+    "No save schema, combat rule, movement rule or reward math changed for skeletal playback."
+  ]
+}

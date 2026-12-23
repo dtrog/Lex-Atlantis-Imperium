@@ -1,0 +1,277 @@
+{
+  "schema": "lex-atlantis.arena-clarity-fullscreen-proof.v1",
+  "date": "2026-12-22",
+  "status": "pass",
+  "goal": "Mädchen should be female, Unterkind should be male; declutter the 3D battle arena and allow full-screen battles.",
+  "unitGate": {
+    "command": "npm run lint && npm test",
+    "exitCode": 0,
+    "tests": 2297,
+    "pass": 2297,
+    "fail": 0,
+    "newTests": [
+      "src/game/spectatorGender.test.ts",
+      "src/game/battleTheatre.test.ts"
+    ],
+    "focusedGenderEngineTests": "22/22 passed during implementation (spectatorGender.test.ts + combatEngine.test.ts)"
+  },
+  "gender": {
+    "canonicalSpectatorGender": {
+      "source": "src/game/combatEngine.ts",
+      "madchen": "female",
+      "unterkind": "male"
+    },
+    "canonicalRoleGender": {
+      "source": "src/game/combatEngine.ts",
+      "madchen": "female",
+      "unterkind": "male"
+    },
+    "consumer": "createCombatEncounter roster paths; CombatArena3D skeletalModelForCombatUnit, buildCombatUnitRig and resolvePortraitForUnit",
+    "tests": [
+      "src/game/spectatorGender.test.ts",
+      "src/game/combatEngine.test.ts"
+    ]
+  },
+  "battleFullscreen": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "initial": {
+      "fullscreen": false,
+      "clean": false,
+      "intel": "closed",
+      "rect": {
+        "x": 260,
+        "y": 88,
+        "width": 1149,
+        "height": 1081
+      },
+      "position": "static",
+      "asideWidth": 372,
+      "quietVisible": 4,
+      "radarTilesVisible": 30,
+      "abilityButtonsVisible": 4,
+      "moveVisible": true,
+      "endTurnVisible": true
+    },
+    "afterEnter": {
+      "fullscreen": true,
+      "clean": true,
+      "intel": "closed",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900
+      },
+      "position": "fixed",
+      "zIndex": 1000,
+      "bodyOverflow": "hidden",
+      "asideWidth": 280,
+      "quietVisible": 0,
+      "radarTilesVisible": 30,
+      "abilityButtonsVisible": 4,
+      "moveVisible": true,
+      "endTurnVisible": true,
+      "docScrollWidth": 1440
+    },
+    "afterFullHud": {
+      "clean": false,
+      "quietVisible": 4,
+      "fullscreen": true
+    },
+    "afterBattleIntel": {
+      "clean": true,
+      "intel": "open",
+      "quietVisible": 4,
+      "asideWidth": 350,
+      "fullscreen": true
+    },
+    "afterEscape": {
+      "fullscreen": false,
+      "clean": false,
+      "position": "static",
+      "bodyOverflow": "",
+      "paused": false,
+      "quietVisible": 4,
+      "rect": {
+        "x": 260,
+        "y": 145,
+        "width": 1149,
+        "height": 1081
+      }
+    },
+    "afterSecondEntryAndButtonExit": {
+      "fullscreen": false,
+      "clean": false,
+      "paused": false
+    },
+    "nativeFullscreenElement": null,
+    "nativeFullscreenVerified": false,
+    "controls": [
+      "combat-fullscreen-toggle",
+      "combat-clean-toggle",
+      "combat-intel-toggle"
+    ],
+    "selectors": [
+      "data-battle-fullscreen",
+      "data-battle-clean",
+      "data-battle-intel",
+      "data-battle-layout",
+      "data-battle-quiet"
+    ]
+  },
+  "screenshots": {
+    "docs/screenshots/arena-skeletal-duel-live.png": {
+      "bytes": 876493,
+      "md5": "c2548571968d149205d0cfb84820018a",
+      "sha256": "00a55198382277d5186eac9573e0e5932e1e8498c83d77545e6ae1719c5ef07f"
+    },
+    "docs/screenshots/battle-skeletal-attack-live.png": {
+      "bytes": 771297,
+      "md5": "3de88cf6df2456302a73c0cf776123e0",
+      "sha256": "fd854ec34392e5133bc39f64e3e36e34759c28c47b2f441546e183212f824f8e"
+    },
+    "docs/screenshots/race-skeletal-live.png": {
+      "bytes": 422416,
+      "md5": "1decc4bf22f7ada11f85fdf004d21c86",
+      "sha256": "422fe6c71289d77f2a24fe2915fa736e59fdf9f6769639d87930d95e6503d7bf"
+    },
+    "docs/screenshots/battle-fullscreen-clean-live.png": {
+      "bytes": 917622,
+      "md5": "4484937c6f2701f5c8506225357994dc",
+      "sha256": "e6100aa0925d7621477e6190aa2e182a11bc389505225ea56b79308e2599dc0c"
+    },
+    "docs/screenshots/battle-fullscreen-hud-live.png": {
+      "bytes": 935890,
+      "md5": "79f5664028fd5f2efd5d7ec807d7a154",
+      "sha256": "54ecf2f17c85ac1278721cc3588abc43855e2ccb204b3c875788cc9710c4f0ff"
+    },
+    "docs/screenshots/battle-fullscreen-intel-live.png": {
+      "bytes": 1001627,
+      "md5": "708aa2640e44fa57bce26c0074f7ed72",
+      "sha256": "b7ac391f1924b94a18f45f240c5c2f1fd15b1093d190a8ec36be742ccb44f75f"
+    }
+  },
+  "artifacts": {
+    "sources": {
+      "src/components/world3d/skinnedCastAnimation.ts": {
+        "bytes": 19674,
+        "md5": "770ba904f4fc925f72b3c09e0528c0f9",
+        "sha256": "6e0b1e38247d40d0a68b5d37bc0608e312394d6e8ca61eab890063c50619d200"
+      },
+      "src/components/world3d/livingCast.ts": {
+        "bytes": 17742,
+        "md5": "64cc6b5cb3409abdbc77d0bc81316044",
+        "sha256": "7aae34da76f3f4e3d1fccb9d99597d67b2a5834c6bde054a443844051bae2338"
+      },
+      "src/components/scene3d/actorAnimator.ts": {
+        "bytes": 78189,
+        "md5": "669f5e2a692b7dbdb5df9e0c5b550754",
+        "sha256": "363cdaf0945a7ee8ef3cc645dcf4bba28641536dd648a7ec565e4b98edd2ce55"
+      },
+      "src/components/ImperiumWorld3DView.tsx": {
+        "bytes": 407926,
+        "md5": "22b8e77c90ee17e78d05abdca4f29a5b",
+        "sha256": "1791d859d02aa3bd566e53b6fa56cdddc33f4b9e2e13179095212dad5ac0f9c1"
+      },
+      "src/components/CombatArena3D.tsx": {
+        "bytes": 275256,
+        "md5": "5d78ea5599aabe5a7ba29c07a2966c2e",
+        "sha256": "ae1bfbe90167b0bde4681bb75be3718e109ceaebcf602405fa32f3e10d716471"
+      },
+      "src/components/RaceTrack3D.tsx": {
+        "bytes": 87482,
+        "md5": "dd35a9e86180ff7797914ccde10421fa",
+        "sha256": "6a858e351af80da98e8d28c114b18145bbeb1fcec76e502a752e7711388135ce"
+      },
+      "src/game/combatEngine.ts": {
+        "bytes": 110567,
+        "md5": "90595cac5b8929259234512630a0ecc1",
+        "sha256": "5e8f3d9a90846e3828843965c8887eb2fab0c6263de89fcee54d5c5e095465ce"
+      },
+      "scripts/blender/rig_highres_cast.py": {
+        "bytes": 13367,
+        "md5": "2f5ee27c0d537094943c88a10540c075",
+        "sha256": "5cab57fdfaa74c2c0ec2268d18d5d4ffa15163aa3439a55418f85bb6e62c59ef"
+      }
+    },
+    "tests": {
+      "src/game/skinnedCastAnimation.test.ts": {
+        "bytes": 8322,
+        "md5": "7da6f5efe238a8cab0f5ef0f42e9b0f2",
+        "sha256": "2d45301fd76ab6c70feb7213b07996613aa5f7002457ba0525bf06edbda71777"
+      },
+      "src/game/livingCast.test.ts": {
+        "bytes": 11544,
+        "md5": "c90a085c7b47e1cd869004d4fb25c580",
+        "sha256": "e3e48eb08c0512d2ece0f47ac0db008ecaa1cdea4d8b09e086a7071dab582f3a"
+      },
+      "src/game/raceSkeletal.test.ts": {
+        "bytes": 2448,
+        "md5": "dd0d0eb9ef4aba01f0b4f4b5ccc3b1ff",
+        "sha256": "0530c52a854913ceeba90d82c8bc7a738ba1c8afa944779338c8c960fccf7e66"
+      },
+      "src/game/spectatorGender.test.ts": {
+        "bytes": 1358,
+        "md5": "e6a2e34dc1d1ac4fecc57e883a151e2b",
+        "sha256": "8c573e06595a0aa65ddbd2eaeec641d29788daaa8919692720c048dc132d228c"
+      },
+      "src/game/battleTheatre.test.ts": {
+        "bytes": 4121,
+        "md5": "6cd2166c122c69456badd9be3db04260",
+        "sha256": "7e8f783e5b7216af019d6099c542994a42a3242acf7ef8749fce96da2ec8b34e"
+      },
+      "tests/e2e/skeletal-arena.mjs": {
+        "bytes": 5966,
+        "md5": "8a4b1d4b8879e0f20265eb1e5acbe414",
+        "sha256": "946a0f23ac2b92a07003cd030cf2d4b00bb6d8b5fcf787cdd84ab5fdf16e4bba"
+      },
+      "tests/e2e/skeletal-battle.mjs": {
+        "bytes": 5970,
+        "md5": "b6751b580640df0794d240e3b6a482c8",
+        "sha256": "2ed70447005cd09fcb2a0982c400a7e8dd443a741ca75c183f5bb2cb5be7167e"
+      },
+      "tests/e2e/skeletal-race.mjs": {
+        "bytes": 5826,
+        "md5": "602c680cc0aedf3b977986832ed6b03e",
+        "sha256": "e8951338a3a61445486d9bde1959e6f360381213d422b2ff8663054952c1e9d4"
+      },
+      "tests/e2e/battle-fullscreen.mjs": {
+        "bytes": 11908,
+        "md5": "b8d863104441c3944e18198102f3fba2",
+        "sha256": "fcd69ebf93add05b1c2b99f2be8a650602b4ac83e3aad0776f375b6300d51de1"
+      },
+      "tests/e2e/highres-cast-arena.mjs": {
+        "bytes": 19336,
+        "md5": "a35bd3b55ee4abf52c5b47229cc80b48",
+        "sha256": "07753fd9df0b1438b97ae42dbdd5987f9fc1566298a840bb400fcf35b2365cb7"
+      }
+    },
+    "guides": {
+      "docs/skeletal-cast-animation.md": {
+        "bytes": 8182,
+        "md5": "ce124c58db3875205117685a79a7fea8",
+        "sha256": "b93b59fabcc32797f2ec16adaa51edec8aa9c5ef5624a22693cfb089ef33ad41"
+      },
+      "docs/arena-clarity-and-fullscreen.md": {
+        "bytes": 6403,
+        "md5": "3439dfe1a06c1be659bf59655ffad69c",
+        "sha256": "79d08d6944e7c48fb50c20acf6f08f938c84099b95c82d71892e0622243d84f2"
+      }
+    }
+  },
+  "guides": [
+    "docs/arena-clarity-and-fullscreen.md"
+  ],
+  "testsRun": [
+    "CIVIC_E2E_BUILD=1 node tests/e2e/battle-fullscreen.mjs",
+    "node tests/e2e/skeletal-battle.mjs"
+  ],
+  "limits": [
+    "Headless Chrome did not grant native fullscreen: document.fullscreenElement stayed null. The verified full-screen behavior is the edge-to-edge fixed viewport shell; the requestFullscreen call is wired and caught.",
+    "Viewport tested is 1440x900; narrow mobile windows can still need scrolling for the roster.",
+    "Existing arena focus mode and all pinned legacy selectors were preserved; clarity rules live in a separate style block."
+  ]
+}
