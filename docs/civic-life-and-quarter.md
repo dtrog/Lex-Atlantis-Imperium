@@ -51,13 +51,15 @@ The table applies to the civic duties of Stage 2+; Stage 1's Trial of Spirit is 
 | :--- | :--- | :--- |
 | Role XP (performing role) | `+10` … `+26` | added to `civicRole.xpByRole[role]`, clamped `0–999999` |
 | Civic trust (performing role) | `−8` … `+8` | added to `civicRole.trustByRole[role]`, clamped `0–100` (default `40`) |
-| `dinarii` | `−4` … `+10` | a negative cost must be covered before the choice is allowed; the result is floored at `0` |
+| `dinarii` | `−4` … `+10` | a negative cost must be covered before the choice is allowed; the result is floored at `0`; **Neighbourly Dividend (Wave 86):** a choice with a positive authored trust delta also adds `+2` when the role's pre-duty trust is `≥ 60` |
 | `ethicalScore` | `−3` … `+2` | clamped `−100..100` |
 | `dominance` | `+2` only (the Warden's harder options) | clamped `0..100` |
 
 Every choice carries an `xp` and a `trust` effect; the other three are optional and move only where listed. **No other campaign field changes.** `xpGained` and `trustGained` on the result are the choice's declared deltas. A duty is all-or-nothing: a refusal returns the *same* campaign reference, zero gains, and a readable message; the lock is not consumed and the chronicle is untouched.
 
 **Civic trust** is a per-role standing meter the quarter remembers (default `40`, clamped `0–100`). It is displayed in the post dossier and the role panel and moves with your choices; in this pass it is **not** a gate on any duty. The only rank gate is Post III at rank II; ranks III–V are standing and display, not extra duty cards.
+
+**Neighbourly Dividend (Wave 86, `PK-03`).** At a role's **pre-duty** trust of at least **60**, a choice whose authored `trust` delta is **positive** also pays **+2 DA** on top of its authored dinarii (floored at `0`). `civicTrustDividend(campaign, roleId, trustDelta)` in `src/game/civicRoleEngine.ts` owns the rule (`CIVIC_TRUST_DIVIDEND_THRESHOLD = 60`, `CIVIC_TRUST_DIVIDEND_DINARII = 2`). Choices that spend or freeze trust never pay; the default `40` pays nothing; the duty that first crosses `60` pays on the *next* eligible duty, not on the crossing duty; the yearly/available check still compares against the authored dinarii cost. The role panel prints `+2 DA trust dividend · the quarter backs you (trust ≥ 60)` (`data-testid="civic-trust-dividend-<choiceId>"`) on exactly the choices that will pay, and the result message quotes the actual dinarii gained. No save shape change.
 
 ## I. Seven roles, one office
 

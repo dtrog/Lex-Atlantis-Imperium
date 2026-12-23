@@ -16,6 +16,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -146,6 +147,7 @@ try {
   assert.equal(before.remains, 0, 'The seeded campaign should start with an empty marble');
 
   // ── The Sentence ──
+  await openWorldTravel(driver);
   const clickedOffices = await driver.cdp.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
       /^Doctrinal Offices$/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),

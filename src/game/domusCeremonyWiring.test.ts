@@ -126,3 +126,11 @@ test('Domus wagers are armed before they fire: preview, prompt, then structured 
     'a brawl must not commit straight from the click'
   );
 });
+
+test('W2-PSY-14: the chamber stages the outcome — a witness for a caught affair, an upright target for a backfired rod', () => {
+  const stage = source('../components/DomusCeremony3D.tsx');
+  assert.match(stage, /if \(outcome === 'caught'\) \{[\s\S]*?witnessFigure = new THREE\.Group\(\)/, 'a caught affair builds a witness silhouette');
+  assert.match(stage, /container\.dataset\.witness = witnessFigure \? 'true' : 'false';/);
+  assert.match(stage, /outcome === 'backfired' \? -0\.2 : 0\.34/, 'a backfired discipline straightens the target instead of cowing them');
+  assert.match(stage, /container\.dataset\.outcomeStaging = outcome === 'caught' \? 'witness' : outcome === 'backfired' \? 'upright' : 'base';/);
+});

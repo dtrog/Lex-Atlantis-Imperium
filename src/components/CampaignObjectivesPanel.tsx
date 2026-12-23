@@ -5,8 +5,8 @@ import {
   canAccessObjective,
   deriveProgressionStage,
   getAllowedPolitySubTabsForStage,
+  getCampaignObjectives,
   getGuidedNextStep,
-  nextObjectives,
 } from '../game/progressionGuide';
 
 interface CampaignObjectivesPanelProps {
@@ -29,11 +29,19 @@ export const CampaignObjectivesPanel: React.FC<CampaignObjectivesPanelProps> = (
   const guided = useMemo(() => getGuidedNextStep(campaign), [campaign]);
 
   const { next, done, total } = useMemo(() => {
-    // Filter for the current stage first, then take the visible four: slicing
-    // before filtering can empty the panel at citizen while allowed steps exist.
-    const raw = nextObjectives(campaign, 32);
-    const stageSafe = raw.next.filter((obj) => canAccessObjective(campaign, obj)).slice(0, 4);
-    return { next: stageSafe, done: raw.done, total: raw.total };
+    // Count only objectives the current stage can actually open: the raw
+    // list includes later-stage milestones (arena, war table, dynasty …)
+    // that a Citizen can never clear, so the "Milestones n/m" label would
+    // read as an unclearable backlog. Filter the full list BEFORE counts and
+    // before slicing the visible four.
+    const stageSafe = getCampaignObjectives(campaign).filter((obj) =>
+      canAccessObjective(campaign, obj)
+    );
+    return {
+      next: stageSafe.filter((obj) => !obj.done).slice(0, 4),
+      done: stageSafe.filter((obj) => obj.done).length,
+      total: stageSafe.length,
+    };
   }, [campaign, stage]);
 
   const allowedTabs = getAllowedPolitySubTabsForStage(stage);

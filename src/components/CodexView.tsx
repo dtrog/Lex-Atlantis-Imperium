@@ -9,7 +9,7 @@ import {
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { cityMoodLine } from '../game/cityChronicle';
 import { NARRATIVE_CHAPTERS } from '../game/data';
-import { getMoralAlignmentInfo } from '../game/lifeSimEngine';
+import { characterTraitsFor, getMoralAlignmentInfo } from '../game/lifeSimEngine';
 import { getOfficeDef } from '../game/polityEngine';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
@@ -1086,6 +1086,19 @@ export const CodexView: React.FC<CodexViewProps> = ({
               <p data-testid="codex-city-mood" className="text-xs font-mono-num leading-relaxed text-[#A39887]">
                 {cityMoodLine(campaign)}
               </p>
+              {/* Wave 85 — the sheet still names the traits chosen at creation
+                  (Ascetic Jurist, Ruthless Machiavellian, …) with their calling
+                  (PK-06). Unknown legacy ids simply render nothing. */}
+              {characterTraitsFor(campaign).length > 0 && (
+                <div data-testid="codex-traits" className="space-y-1 border-t border-[#3B322B] pt-2">
+                  {characterTraitsFor(campaign).map((trait) => (
+                    <p key={trait.id} data-testid={`codex-trait-${trait.id}`} title={trait.summary} className="text-xs leading-relaxed">
+                      <span className="font-semibold text-[#D8B06A]">{trait.name}</span>
+                      <span className="text-[#A39887]"> · {trait.tagline}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="gothic-panel rounded-md p-5 space-y-3">

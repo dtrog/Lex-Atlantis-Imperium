@@ -16,6 +16,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
@@ -151,17 +152,20 @@ try {
   assert.ok(s.arenaSkeletalMeshes >= 44, 'arena group should contain real SkinnedMeshes: ' + s.arenaSkeletalMeshes);
 
   phase = 'overview';
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
   await sleep(1300);
   await sleep(4500); // let the autosave toast fade before the clean overview plate
   await settleCanvasTop(70);
   await writeFile(OUT('highres-cast-overview-live.png'), await driver.cdp.captureScreenshot());
   phase = 'palace';
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-palace"]')?.click());
   await sleep(1300);
   await settleCanvasTop(70);
   await writeFile(OUT('highres-cast-palace-live.png'), await driver.cdp.captureScreenshot());
   phase = 'amphitheatre';
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-gladiators"]')?.click());
   await sleep(1300);
   await settleCanvasTop(70);
@@ -236,7 +240,7 @@ try {
     assert.ok(chips[i], 'missing retinue chip ' + kind);
     assert.match(chips[i], /following/i);
   }
-  phase = 'retinue overview'; await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
+  phase = 'retinue overview'; await openWorldTravel(driver); await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
   await sleep(1300);
   await sleep(4500); // let the autosave toast fade
   phase = 'retinue overview capture'; await settleCanvasTop(40);

@@ -25,6 +25,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { CdpClient } from './cdp-client.mjs';
 import { analyzePng } from './png-diff.mjs';
 
@@ -203,6 +204,7 @@ try {
   const screenshots = {};
   const markerSnapshot = {};
   for (const shot of SHOTS) {
+    await openWorldTravel(driver);
     const clicked = await driver.cdp.evaluate((landmark) => {
       const button = document.querySelector(`[data-testid="world3d-landmark-${landmark}"]`);
       if (!button) return false;

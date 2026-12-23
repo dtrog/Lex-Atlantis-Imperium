@@ -18,6 +18,8 @@ The Imperium holds that a civilization endures only as long as the bloodline sus
 2. **Phrenology:** Deterministic cranial grading of a subject’s biological worth.
 3. **Genetic Experimentation:** Laboratory refinement of foreign stock inside the gene-vats.
 
+**Birth rule (Wave 88).** The Trait Standard reaches the birth, not only the scaffold: while `eugenicsPolicy.active` and `approvedTraits` is non-empty, `welcomeHeir` derives `inheritedTraitIds` through the standard. A rejected parent trait is never inherited, and if neither surviving parent trait is approved, the first approved trait in policy order replaces the second parent trait. With the policy inactive, or the approved list empty, the child inherits the parent-trait pair unchanged. The Domus heir card prints a FIT or UNFIT verdict from `isHeirFit` beside the inherited traits; designating an UNFIT heir as *Heres Designatus* — or passing the mantle to one — requires an explicit confirmation.
+
 > *"We are not cruel. We are gardeners. The Imperium is the garden; the unfit are the weeds; and no gardener is blamed for the pruning."* — **Magister Generis**
 
 | Field | Value (`polityEngine.ts`) |

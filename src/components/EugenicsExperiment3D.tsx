@@ -565,16 +565,22 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
     // Shroud: dropped over the slab when the victim is taken by the splice.
     const shroudGroup = new THREE.Group();
     shroudGroup.name = 'eugenics_shroud';
-    shroudGroup.position.set(0, 1.4, 0.7);
+    // The draped oxblood shroud GLB (scripts/blender/eugenics_shroud.py) has
+    // its origin at the slab-top centre: head at -x, feet at +x, +y up.
+    shroudGroup.position.set(0, 1.055, 0.7);
     shroudGroup.visible = false;
     shroudGroup.scale.x = 0.001;
     scene.add(shroudGroup);
-    addBox(3.05, 0.11, 0.98, clothMat, 0, 0, 0, shroudGroup);
-    addBox(0.34, 0.02, 0.2, oxbloodMat, 0.62, 0.07, 0.42, shroudGroup);
-    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), brassMat);
-    seal.rotation.x = Math.PI / 2;
-    seal.position.set(0.62, 0.08, 0.54);
-    shroudGroup.add(seal);
+    // Fallback only: the flat box shroud if the GLB cannot be fetched.
+    const addFallbackShroud = () => {
+      addBox(3.05, 0.11, 0.98, clothMat, 0, 0.06, 0, shroudGroup);
+      addBox(0.34, 0.02, 0.2, oxbloodMat, 0.62, 0.14, 0.42, shroudGroup);
+      const fallbackSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), brassMat);
+      fallbackSeal.rotation.x = Math.PI / 2;
+      fallbackSeal.position.set(0.62, 0.15, 0.54);
+      shroudGroup.add(fallbackSeal);
+      container.setAttribute('data-eugenics-shroud-loaded', 'fallback');
+    };
 
     // Soul wisp rising from the fallen body toward the portal.
     const wisp = new THREE.Group();
@@ -737,6 +743,51 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       () => {
         console.warn('Eugenicist GLB unavailable; using a hooded procedural Magister.');
         addFallbackOperator();
+      },
+    );
+
+    // AD-09 (Wave 40): the draped oxblood shroud built in Blender.  The
+    // height-field sheet carries the body silhouette, gold hem braid and a
+    // brass chest seal; it unrolls over the body on the fallen beat exactly
+    // like the old box did (scale.x 0.001 → 1, synchronised in render()).
+    gltfLoader.load(
+      '/models/eugenics_shroud.glb',
+      (gltf) => {
+        if (disposed) return;
+        const shroud = gltf.scene;
+        shroud.name = 'eugenics_shroud_glb';
+        shroud.traverse((child) => {
+          if (!(child as THREE.Mesh).isMesh) return;
+          const mesh = child as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            const standard = m as THREE.MeshStandardMaterial;
+            if (!standard) continue;
+            if ('envMapIntensity' in standard) standard.envMapIntensity = 0.8;
+            // A single height-field sheet + flat ribbons: render both faces.
+            standard.side = THREE.DoubleSide;
+            // Push the woven swatch from dusty rose to oxblood under the
+            // purple lamps: keep the red, cut the green/blue sheen channels.
+            if (standard.name === 'Shroud_OxbloodLinen') {
+              standard.color.setRGB(1.0, 0.5, 0.45);
+              standard.roughness = 0.95;
+            }
+            standard.needsUpdate = true;
+          }
+        });
+        shroudGroup.add(shroud);
+        container.setAttribute('data-eugenics-shroud-loaded', '1');
+        if (!isSoftwareGl) {
+          inkLines += addInkOutline(shroud, { isSoftwareGl });
+          container.dataset.inkStageLines = String(inkLines);
+        }
+      },
+      undefined,
+      () => {
+        console.warn('Eugenics shroud GLB unavailable; using the flat box shroud.');
+        addFallbackShroud();
       },
     );
 
@@ -974,6 +1025,7 @@ export const EugenicsExperiment3D: React.FC<EugenicsExperiment3DProps> = (props)
       renderer.forceContextLoss();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
       container.removeAttribute('data-eugenicist-loaded');
+      container.removeAttribute('data-eugenics-shroud-loaded');
       container.removeAttribute('data-ink-stage-lines');
     };
     // The scene is rebuilt only when the cast or the mode changes.

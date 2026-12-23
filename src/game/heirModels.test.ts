@@ -23,7 +23,8 @@ test('female and male heirs, Mädchen and Unterkinder select the new sex-matched
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, gender: 'female' }, campaign, false, false), 'heir_female');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, gender: 'male' }, campaign, false, false), 'heir_male');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Atlantis Mädchen Elite Cadet', gender: 'male' }, campaign, false, false), 'heir_female', 'the Mädchen title outranks a legacy wrong gender field');
-  assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Unterkind Branded Child', gender: 'female' }, campaign, false, false), 'heir_male', 'the Unterkind title outranks a legacy wrong gender field');
+  assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Unterkind Branded Child', gender: 'female' }, campaign, false, false), 'heir_female', 'a female branded Unterkind keeps her own skin');
+  assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Unterkind Branded Child', gender: 'male' }, campaign, false, false), 'heir_male', 'the male First Blood Unterkind gets the male heir art');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Citadel Citizen', visualArchetype: 'citizen', gender: 'female' }, campaign, false, false), 'vanguard', 'ordinary female fighters still use the established vanguard');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Consort', visualArchetype: 'spouse', gender: 'male' }, campaign, false, false), 'citizen', 'a male consort remains a citizen');
 });
@@ -48,6 +49,6 @@ test('world, battle, race and retinue wiring all point at the new heir skins', (
   assert.ok(app.includes('heirGenders={Object.fromEntries(campaign.dynasty.heirs.map((heir) => [heir.id, heir.gender]))}'));
   const battle = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
   assert.ok(battle.includes('if (/mädchen|maedchen/i.test(unit.roleTag)) return \'heir_female\';'));
-  assert.ok(battle.includes('if (/unterkind/i.test(unit.roleTag)) return \'heir_male\';'));
+  assert.ok(!battle.includes("if (/unterkind/i.test(unit.roleTag)) return 'heir_male';"), 'no blanket Unterkind-male route may override recorded sex');
   assert.ok(battle.includes("case 'heir':\n      return gender === 'female' ? 'heir_female' : 'heir_male';"));
 });

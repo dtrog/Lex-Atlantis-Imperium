@@ -26,6 +26,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, WORLD_CANVAS_SELECTOR, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -226,6 +227,7 @@ try {
   const panelShot = await driver.cdp.captureScreenshot();
   await writeFile(ROLE_PANEL_SHOT, panelShot);
 
+  await openWorldTravel(driver);
   const clickedForum = await driver.cdp.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
       /Civic Quarter & Forum/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),
@@ -247,6 +249,7 @@ try {
 
   // Asylum Isle iteration: the new east-bridge district must be reachable from
   // the landmark bar, select its dossier, and render a non-blank 3D canvas.
+  await openWorldTravel(driver);
   const clickedAsylum = await driver.cdp.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
       /Asylum Isle · Medicus Animi/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),

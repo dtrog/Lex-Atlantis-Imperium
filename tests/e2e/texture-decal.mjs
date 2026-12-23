@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -35,6 +36,7 @@ try {
   );
   await sleep(700);
 
+  await openWorldTravel(driver);
   const clicked = await driver.cdp.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
       /^Councils & AI Senate$/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),

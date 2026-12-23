@@ -27,6 +27,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { decodePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -215,6 +216,7 @@ try {
     'The Imperium Overview landmark chip did not mount',
   );
   await sleep(500);
+  await openWorldTravel(driver);
   await driver.clickButton(/Imperium Overview/i);
   await sleep(500);
   await driver.cdp.evaluate(() => {
@@ -357,6 +359,7 @@ try {
 
     // Close-up tier: jump to the Nocturne landmark (canvas distance ~6.9 m) and
     // confirm the close tier is still scale 1 and even more legible.
+    await openWorldTravel(driver);
     await driver.cdp.evaluate(() => {
       document.querySelector('[data-testid="world3d-landmark-nocturne"]')?.click();
     });

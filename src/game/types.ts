@@ -460,6 +460,11 @@ export interface DynastyHeir {
     /** Imperial scrutiny 0-100: failed operations raise it. */
     heat?: number;
     operations?: MadchenOperationRecord[];
+    /**
+     * Four cumulative blood rites: First Blood against the male Unterkind, then
+     * slay + humiliation verdicts behind rising bloodlust. Elite requires all four.
+     */
+    bloodRites?: { completed: number; fatalities: number; humiliations: number; lastBoutId?: string };
   };
   /** A generated character sketch (personality) for chat and the lineage UI. */
   persona?: string;
@@ -627,6 +632,8 @@ export interface UnterkindChild {
   ageCycles: number;
   /** Burned into the forehead: the mark of the Untermenschen. */
   brand: 'Unterkind';
+  /** Unterkinder are not a single sex; record the child's own sex when known. */
+  gender?: 'male' | 'female';
 }
 
 /** An arena weapon, comical or martial, fitted to a fighter before a bout. */
@@ -2504,6 +2511,8 @@ export interface CombatOutcome {
   spectatorBout?: SpectatorBout;
   /** Arena-circuit purse bonus reported for the settlement log; paid on top of `dinariiEarned` by strategyEngine (never folded in). */
   circuitBonus?: number;
+  /** The thumbs actually given in this bout; the blood rites count slay and humiliation only. */
+  spectacleVerdict?: SpectacleVerdict;
   /** Graded show quality 0-100 for arena cards; absent on legacy/non-arena outcomes. */
   spectacle?: number;
   /** The full grade computed ONCE in App; its numbers are what settlement pays. */
@@ -2684,11 +2693,15 @@ export interface SpectatorBout {
     /** Set when the fighter is one of the player's Mädchen heirs. */
     heirId?: string;
   };
+  /** Stable per-bout key; blood-rite settlement uses it to count a verdict only once. */
+  boutId?: string;
   /** The victim of the card (e.g. the Unterkind the Mädchen executes). */
   victim?: {
     kind: 'asylum' | 'prisoner' | 'unterkind';
     id: string;
     name: string;
+    /** First Blood's Ludi Unterkind is explicitly male; this is not a blanket Unterkind rule. */
+    gender?: 'male' | 'female';
   };
 }
 
@@ -3213,6 +3226,33 @@ export interface DamnatioRecord {
   erasedEntryIds: string[];
 }
 
+/**
+ * One *Nomen Indictum* — "The Unwritten Name" (§2.10 · §5.3): a Mädchen's first
+ * blood left out of the public record. The veil is the Chancery's deniable
+ * courtesy: no deed, no herald. The Witness Chain keeps the seal and surfaces
+ * it `exposesOnCycle` (never when shielded under State Control ≥ 70). A
+ * `declined` record is a refusal only: nothing was spent, nothing is pending.
+ */
+export interface ChanceryVeilRecord {
+  id: string;
+  /** Cycle the veil was sealed (or declined). */
+  cycle: number;
+  heirId: string;
+  heirName: string;
+  /** The first blood this veil covers. */
+  firstBloodCycle: number;
+  /** Deterministic witness seal — 'veil:<cycle>:<heirId>'. */
+  witnessHash: string;
+  /** Cycle the chain surfaces it; 0 = shielded (or declined). */
+  exposesOnCycle: number;
+  /** True when sealed under State Control >= 70: the chain never speaks it. */
+  shielded: boolean;
+  /** True once surfaced. */
+  exposed: boolean;
+  /** True when the sovereign declined the offer (no cost, no effect). */
+  declined?: boolean;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   progressionStage?: ProgressionStage;
@@ -3351,7 +3391,7 @@ export interface CampaignState {
   linguaFrancaAdopted: boolean;
   deeds: DeedEntry[];
   notoriety: number;
-  /** A humiliation's after-shock: every participant is shaken in the next bout. */
+  /** A humiliation's after-shock: the rivals' side is shaken in the next arena card, once. */
   arenaDestabilisation?: { cycle: number; attack: number; armor: number; source: string } | null;
   foodStockpile: number;
   prisoners: Prisoner[];
@@ -3404,7 +3444,18 @@ export interface CampaignState {
   spouseState?: SpouseState | null;
   /** Set when the spouse has slain the sovereign — a terminal defeat. */
   murderedBySpouse?: boolean;
-  /** Deed kinds whose brand has been officially cleared (e.g. by a psychiatrist). */
+  /**
+   * Deed ids absolved by a forged New Identity or a Psychiatrist's clearance.
+   * A snapshot of the ledger taken at the gate: only these exact deeds are
+   * struck from Notoriety and the brands. A deed committed afterwards carries
+   * its full weight and re-earns its brand.
+   */
+  clearedDeedIds?: string[];
+  /**
+   * @deprecated Legacy kind-wide absolution list. Read once by the save
+   * normalizer, which converts it to a `clearedDeedIds` snapshot of the
+   * matching deeds present at load. Never consulted by live ledger readers.
+   */
   clearedStigmaDeeds?: DeedKind[];
   /** Cycles remaining of infrastructure fortification against enemy attacks. */
   infrastructureFortifiedCycles?: number;
@@ -3484,6 +3535,8 @@ export interface CampaignState {
   census?: CensusRecord;
   /** Struck names: the Witness Chain's own copy of what the Chronicle erased. */
   damnatio?: DamnatioRecord[];
+  /** Unwritten names: first bloods the Chancery left out of the public record. */
+  chanceryVeils?: ChanceryVeilRecord[];
 }
 
 export type ArchitectFeatureEffect =

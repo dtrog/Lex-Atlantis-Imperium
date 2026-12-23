@@ -14,6 +14,7 @@ import {
 } from './arenaTraining';
 import { createInitialCampaign } from './strategyEngine';
 import { getFighterCombatStats, getFighterXpProgress } from './fighterProgression';
+import { normalizeCampaign } from './saveSystem';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -71,6 +72,16 @@ function setPetXp(campaign: CampaignState, xp: number): CampaignState {
       pet.id === PET ? { ...pet, combatXp: xp, combatLevel: 1 + Math.floor(xp / 100) } : pet
     ),
   };
+}
+
+function manySlaves(count: number): CampaignState['slaves'] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `slave_many_${i}`,
+    name: `Recruit ${i}`,
+    health: 60,
+    combatXp: 0,
+    combatLevel: 1,
+  })) as unknown as CampaignState['slaves'];
 }
 
 test('training cost grows with level, XP per session is fixed and keys share beast/hybrid', () => {
@@ -250,38 +261,106 @@ test('normalizeArenaTraining skips corrupt leading rows instead of evicting vali
   assert.equal(normalized['slave:valid64'], undefined);
 });
 
-test('trainArenaFighter at the 64-key cap evicts the oldest cycle so the fresh marker survives normalization', () => {
-  const training: Record<string, number> = {
-    // Tied on cycle; insertion order differs from key order so the tie-break is observable.
-    'slave:tie_z': 5,
-    'slave:tie_a': 5,
-  };
-  for (let i = 2; i < ARENA_TRAINING_LIMIT; i += 1) {
-    const key = `slave:s${String(i).padStart(2, '0')}`;
-    training[key] = 30 + i;
+test('RF-2: 65 living fighters each train once in one cycle without evicting a paid marker or double charging', () => {
+  const campaign: CampaignState = { ...baseCampaign(3), dinarii: 1_000_000, slaves: manySlaves(65) };
+  const keys = arenaTrainingOptions(campaign).map((o) => o.fighterKey);
+  assert.equal(keys.length, 66, 'fixture: 65 living slaves plus the active hound');
+  let state = campaign;
+  for (const key of keys) {
+    const result = trainArenaFighter(state, key);
+    assert.equal(result.ok, true, `first session for ${key} succeeds`);
+    state = result.state;
   }
-  assert.equal(Object.keys(training).length, ARENA_TRAINING_LIMIT);
-  const campaign: CampaignState = { ...baseCampaign(50), dinarii: 500, arenaTraining: training };
-  const result = trainArenaFighter(campaign, PET_KEY);
+  const markers = state.arenaTraining ?? {};
+  assert.equal(Object.keys(markers).length, 66, 'every paid marker survives; none is evicted');
+  for (const key of keys) assert.equal(markers[key], 3, `marker for ${key} kept at this cycle`);
+  assert.equal(state.dinarii, 1_000_000 - 66 * 30, 'exactly one fee per fighter');
+  for (const option of arenaTrainingOptions(state)) {
+    assert.equal(option.trainedThisCycle, true, `${option.fighterKey} reads trained this cycle`);
+  }
+  const first = arenaTrainingOptions(state)[0];
+  const retry = trainArenaFighter(state, first.fighterKey);
+  assert.equal(retry.ok, false, 'a second session in the same cycle is refused');
+  assert.equal(retry.state, state, 'the refusal leaves the paid campaign untouched');
+  assert.equal(retry.message, `${first.name} has already trained this cycle.`);
+  assert.equal(retry.state.dinarii, 1_000_000 - 66 * 30, 'no double charge');
+  assert.equal(Object.keys(retry.state.arenaTraining ?? {}).length, 66);
+  for (const key of keys) assert.equal(retry.state.arenaTraining?.[key], 3);
+});
+
+test('RF-2: the roster-aware normalizer keeps every living marker and drops orphans; a bare call keeps the 64 cap', () => {
+  const base = baseCampaign(3);
+  const campaign: CampaignState = {
+    ...base,
+    slaves: manySlaves(65),
+    pets: [...base.pets, { ...base.pets[0], id: 'beast_inactive', tamed: false }],
+  };
+  const livingKeys = arenaTrainingOptions(campaign).map((o) => o.fighterKey);
+  assert.equal(livingKeys.length, 66, 'fixture: the untamed inactive beast is not trainable');
+  const raw: Record<string, number> = {};
+  livingKeys.forEach((key, index) => {
+    raw[key] = index === 0 ? 3 : 2;
+  });
+  raw['slave:ghost'] = 2;
+  raw['ally:x'] = 1;
+  raw['foe:1'] = 1;
+  raw['beast:beast_inactive'] = 1;
+  raw[''] = 3;
+  const expected: Record<string, number> = {};
+  for (const key of livingKeys) expected[key] = raw[key];
+
+  assert.deepEqual(normalizeArenaTraining(raw, campaign), expected, 'all 66 living markers, no orphans');
+  const loaded = normalizeCampaign({ ...campaign, arenaTraining: raw });
+  assert.deepEqual(loaded.arenaTraining, expected, 'a reload through the exhaustive normalizer keeps all 66');
+
+  const bare = normalizeArenaTraining(raw);
+  assert.equal(Object.keys(bare).length, ARENA_TRAINING_LIMIT, 'a bare call keeps the legacy 64 cap');
+  assert.equal(bare[livingKeys[63]], 2);
+  assert.equal(bare[livingKeys[64]], undefined, 'the 65th living marker is beyond the legacy cap');
+});
+
+test('RF-2: legacy stale markers cannot evict the current-cycle marker or the fresh session', () => {
+  const campaign: CampaignState = {
+    ...baseCampaign(3),
+    dinarii: 500,
+    slaves: manySlaves(1),
+  };
+  const stale: Record<string, number> = {};
+  for (let i = 0; i < ARENA_TRAINING_LIMIT; i += 1) stale[`slave:ghost_${i}`] = 1;
+  const withStale: CampaignState = {
+    ...campaign,
+    arenaTraining: { ...stale, [PET_KEY]: 3 },
+  };
+  const result = trainArenaFighter(withStale, 'slave:slave_many_0');
   assert.equal(result.ok, true);
   const written = result.state.arenaTraining ?? {};
-  assert.equal(Object.keys(written).length, ARENA_TRAINING_LIMIT, 'the map stays at the cap');
-  assert.equal(written[PET_KEY], 50, 'the fresh marker is written');
-  assert.equal(written['slave:tie_z'], undefined, 'the oldest cycle is evicted (ties: insertion order)');
-  assert.equal(written['slave:tie_a'], 5, 'the other tied entry survives');
+  assert.deepEqual(Object.keys(written).sort(), [PET_KEY, 'slave:slave_many_0'].sort());
+  assert.equal(written[PET_KEY], 3, 'the current-cycle pet marker is not evicted');
+  assert.equal(written['slave:slave_many_0'], 3, 'the fresh session marker is written');
+  assert.equal(result.state.dinarii, 470);
+  const offer = arenaTrainingOptions(result.state).find((o) => o.fighterKey === PET_KEY);
+  assert.equal(offer?.trainedThisCycle, true, 'the pet still reads trained this cycle after the session');
+  const retry = trainArenaFighter(result.state, PET_KEY);
+  assert.equal(retry.ok, false, 'the already-trained pet cannot be charged again in the same cycle');
+  assert.equal(retry.state, result.state);
+});
 
-  const normalized = normalizeArenaTraining(written);
-  assert.equal(Object.keys(normalized).length, ARENA_TRAINING_LIMIT);
-  assert.equal(normalized[PET_KEY], 50, 'the fresh marker survives its own normalizer');
-  const reloaded: CampaignState = { ...result.state, arenaTraining: normalized };
-  assert.equal(
-    arenaTrainingOptions(reloaded).find((option) => option.fighterKey === PET_KEY)?.trainedThisCycle,
-    true,
-    'a reloaded save still knows the fighter trained this cycle'
+test('RF-2 repair: a corrupt roster reads as empty in the roster-aware normalizer; save loads drop orphan markers', () => {
+  const base = baseCampaign(3);
+  const corrupt = {
+    ...base,
+    pets: {} as never,
+    slaves: {} as never,
+    dynasty: { ...base.dynasty, heirs: {} as never },
+    autonomousAgents: {} as never,
+  } as CampaignState;
+  assert.deepEqual(
+    normalizeArenaTraining({ 'slave:x': 2, [PET_KEY]: 3 }, corrupt),
+    {},
+    'a corrupt roster never throws and matches no marker'
   );
-  const again = trainArenaFighter(reloaded, PET_KEY);
-  assert.equal(again.ok, false, 'the paid session cannot repeat after a reload');
-  assert.equal(again.state, reloaded);
+  const loaded = normalizeCampaign({ ...base, arenaTraining: { 'slave:ghost': 2, [PET_KEY]: 3 } });
+  assert.deepEqual(loaded.arenaTraining, { [PET_KEY]: 3 });
 });
 
 test('arenaTrainingOptions requires the active beast to be tamed (legacy corrupt saves only)', () => {

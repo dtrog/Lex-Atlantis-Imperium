@@ -24,6 +24,8 @@ import {
   INTERCESSIO_OVERRIDE_TYRANNY,
 } from '../game/actionGating';
 import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
+import { CHANCERY_VEIL_COST_DA, chanceryVeilOffers, chanceryVeilViews } from '../game/chanceryVeil';
+import { isMarkusInPower } from '../game/markusLedger';
 import {
   ALL_CUSTOM_CLAUSES,
   ALL_IMPERIAL_LAWS,
@@ -76,6 +78,10 @@ interface CouncilViewProps {
     targetKind: 'agent' | 'heir' | 'slave' | 'rival_faction',
     techniqueId: string
   ) => { ok: boolean; message: string };
+  /** Nomen Indictum (§2.10 · §5.3): seal the Unwritten Name for one newly blooded Mädchen. */
+  onSealChanceryVeil?: (heirId: string) => { ok: boolean; message: string };
+  /** Nomen Indictum: decline the offer — nothing spent, nothing recorded publicly. */
+  onDeclineChanceryVeil?: (heirId: string) => { ok: boolean; message: string };
 }
 
 type CouncilTab = 'audience' | 'politics' | 'laws';
@@ -178,6 +184,8 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
   onDictate,
   onRepealDictate,
   onApplyZersetzung,
+  onSealChanceryVeil,
+  onDeclineChanceryVeil,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilTab>('audience');
   const [lawsSubTab, setLawsSubTab] = useState<CouncilLawsTabId>('draft');
@@ -201,6 +209,8 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
     ZERSETZUNG_TECHNIQUES[0]?.id ?? ''
   );
   const [zersetzungNotice, setZersetzungNotice] = useState<string | null>(null);
+  // Nomen Indictum receipt — the last seal/decline message for the Council card.
+  const [veilNotice, setVeilNotice] = useState<string | null>(null);
 
   // Imperial Audience Chamber state
   const [selectedAuthorityId, setSelectedAuthorityId] = useState<AudienceAuthorityId>('imperator');
@@ -1123,6 +1133,90 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                     Selective decomposition: discredit a foreign patron until their influence rots. Each
                     technique costs Denarii and stains the shadow ledger.
                   </p>
+                </div>
+              );
+            })()}
+
+            {(() => {
+              if (!onSealChanceryVeil || !onDeclineChanceryVeil) return null;
+              if (!isMarkusInPower(campaign)) return null;
+              const offers = chanceryVeilOffers(campaign);
+              const pending = chanceryVeilViews(campaign).filter(
+                (v) => v.status === 'sealed' || v.status === 'shielded'
+              );
+              if (offers.length === 0 && pending.length === 0 && !veilNotice) return null;
+              return (
+                <div className="gothic-surface p-3 rounded space-y-2 mb-3" data-testid="chancery-veil-card">
+                  <div className="font-display text-xs uppercase tracking-wider text-[#E6C7F5]">
+                    The Unwritten Name — Nomen Indictum (§2.10 · §5.3)
+                  </div>
+                  {offers.map((offer) => {
+                    const sealDisabled = !offer.eligible;
+                    return (
+                      <div
+                        key={offer.heirId}
+                        data-testid="chancery-veil-offer"
+                        className="rounded border border-[#4A3E33] bg-[#0D0B10]/60 p-2 space-y-1.5"
+                      >
+                        <p className="text-xs text-[#EAE1D0]">
+                          <strong>{offer.heirName}</strong> has drawn first blood this cycle. For {CHANCERY_VEIL_COST_DA} DA the Chancery will leave her name out of the public record.
+                        </p>
+                        <p className="text-[10px] text-[#8B7B63] leading-snug">
+                          No deed is written and no herald names her. While the veil holds her cell works at +5 points of success chance and half the heat. The Witness Chain remembers what the Chronicle forgets — in four cycles, or never under State Control 70+.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="chancery-veil-seal"
+                            disabled={sealDisabled}
+                            title={sealDisabled ? offer.reasons.join(' ') : 'Seal the Unwritten Name — 50 DA'}
+                            onClick={() => {
+                              const res = onSealChanceryVeil(offer.heirId);
+                              setVeilNotice(res.message);
+                            }}
+                            className="px-3 py-1.5 rounded border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5] text-xs font-display uppercase tracking-wider hover:bg-[#291C2D] disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Seal the Unwritten Name ({CHANCERY_VEIL_COST_DA} DA)
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="chancery-veil-decline"
+                            onClick={() => {
+                              const res = onDeclineChanceryVeil(offer.heirId);
+                              setVeilNotice(res.message);
+                            }}
+                            className="px-3 py-1.5 rounded border border-[#4A3E33] bg-[#15121A] text-[#C6BAA6] text-xs font-display uppercase tracking-wider hover:bg-[#1C1822]"
+                          >
+                            Leave her name written
+                          </button>
+                        </div>
+                        {sealDisabled && (
+                          <p className="text-[10px] text-[#F08E8E]">{offer.reasons.join(' ')}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {pending.map((view) => (
+                    <p
+                      key={view.record.id}
+                      data-testid="chancery-veil-pending"
+                      className="text-[10px] text-[#C6BAA6] leading-snug"
+                    >
+                      {view.record.heirName}:{' '}
+                      {view.status === 'shielded'
+                        ? 'her name is unwritten and the lacuna is sealed — the Witness Chain will never speak it.'
+                        : 'her name is unwritten; the Witness Chain surfaces the veil in cycle ' +
+                          view.record.exposesOnCycle +
+                          ' (' +
+                          view.cyclesRemaining +
+                          ' to come).'}
+                    </p>
+                  ))}
+                  {veilNotice && (
+                    <p data-testid="chancery-veil-receipt" className="text-[10px] text-[#C6BAA6] leading-snug">
+                      {veilNotice}
+                    </p>
+                  )}
                 </div>
               );
             })()}

@@ -10,11 +10,12 @@
 
 | Rung | Cost | Base chance | Bloodlust cost | Effect on success | Gate |
 | :--- | ---: | ---: | ---: | :--- | :--- |
-| Sabotage | 45 DA | 62% | 15 | −10 stability, +5 infiltration, +4 heat | First blood, a live regulator target, enough DA |
-| Bombing | 90 DA | 52% | 25 | −20 stability, −8 garrison, +8 infiltration, +10 heat | A successful sabotage on that city |
-| Assassination | 150 DA | 42% | 40 | −25 stability, regulator killed, +25 heat and +25 notoriety | A successful bombing and sabotage on that city |
+| Sabotage | 45 DA | 62% | 15 | −10 stability, +5 infiltration, +4 heat | First blood, a live regulator target, enough DA, bloodlust ≥ 15 |
+| Bombing | 90 DA | 52% | 25 | −20 stability, −8 garrison, +8 infiltration, +10 heat | A successful sabotage on that city, bloodlust ≥ 25 |
+| Assassination | 150 DA | 42% | 40 | −25 stability, regulator killed, +25 heat and +10 notoriety | A successful bombing and sabotage on that city, bloodlust ≥ 40 |
 
-- Chance is `clamp(base + bloodlust × 0.003 − heat × 0.002, 0.15, 0.95)`. Heat 80 locks the cell. A failure still spends the DA, adds 14 heat and adds 5 bloodlust.
+- Every rung is priced in bloodlust before it is offered: `madchenOperationReadiness` refuses while `bloodlust < def.bloodCost` and the refusal names both numbers (`Bombing needs 25 bloodlust (has 22). …`). First Blood's 22 buys one sabotage (15) and leaves 7; bombing needs a second arena bout's worth and assassination a third's. The button label shows the price beside the DA cost (`Sabotage · 45 DA · 15 bloodlust`) and the title repeats it. Chance is still `clamp(base + bloodlust × 0.003 − heat × 0.002, 0.15, 0.95)`. A failure still spends the DA, adds 14 heat and refunds 5 bloodlust — the rung's price is charged on every attempt.
+- Heat 80 locks the cell, but the lock is a rest beat, not a sentence: every `advanceGlobalCycle` calls `decayMadchenHeat` once, removing 8 heat from each enrolled Mädchen, clamped to 0–100 (and returning the same campaign reference when nothing changes). A failed operation at heat 67 raises her to 81 and a refusal; the next cycle cools her to 73 and `madchenOperationReadiness` is `ok:true` again. Heat 4 cools to 0; heat 100 cools to 92.
 - Success records the operation (kind, target, cycle, success) and a Censor's Ledger deed for sabotage or bombing as `zersetzung`; assassination is recorded as its own deed. Repeated operations and failed attempts are kept in the record.
 - The Dossier is rendered by `src/components/MadchenOperationsPanel.tsx` in **Polity → Domus & Lineage**, after the heirs list. It has a target selector, readable disabled reasons, per-girl bloodlust and heat, the last operations and a live notice. The buttons are `madchen-op-sabotage-<heirId>`, `madchen-op-bombing-<heirId>` and `madchen-op-assassination-<heirId>`.
 - Arena victory is hooked in `src/game/strategyEngine.ts` via `recordMadchenArenaVictory`: the first win sets `firstBloodCycle` and +22 bloodlust, later wins add +8; bloodlust is clamped to 100. The spectator bout's meter reads that same ledger and shows the tier name, value and 'First blood · cycle N' when it exists.
@@ -40,8 +41,8 @@ The three textile originals were generated with the configured **google-sub / ge
 `tests/e2e/madchen-arena-gameplay.mjs` boots the production build, seeds a graduated female heir through the real Save dialog and Load Autosave, launches the Unterkind bout from **Polity → Arena & Beasts**, plays it at 2× and then uses the Dossier's actual buttons. It restores `Math.random` after the three deterministic rolls and verifies autosave rather than a mocked store.
 
 - Before the operation: theatre `true`, show `live`, phase `player`, bloodlust `0/100` (`cold`), banner textures loaded `3`, families `3`, ripple `true`, stage **1416×723** at 1440×900.
-- After the victory and conclusion: `firstBloodCycle = 1`, `bloodlust = 22`; the Dossier appears with sabotage enabled and bombing / assassination disabled with their reasons.
-- Three clicks (sabotage → bombing → assassination) produce heat 39, spend 285 DA, leave bloodlust 0, set Europan stability, infiltration and garrisonPower to **20 / 13 / 1**, kill High Commissioner Astrid Lindholm and leave three successful operation records. The E2E prints `MADCHEN_ARENA_GAMEPLAY_OK` and exits 0.
+- After the victory and conclusion: `firstBloodCycle = 1`, `bloodlust = 22`; the Dossier appears with sabotage enabled (label `Sabotage · 45 DA · 15 bloodlust`) and bombing disabled with the bloodlust refusal naming 25 and what she has (22); assassination is locked behind bombing.
+- The E2E then seeds the autosaved heir to bloodlust 80 through Save → Load Autosave so the whole ladder is legal, and restores the autosave before the three deterministic rolls. Three clicks (sabotage → bombing → assassination) run bloodlust 80 → 65 → 40 → 0, produce heat 39, spend 285 DA, leave bloodlust 0, set Europan stability, infiltration and garrisonPower to **20 / 13 / 1**, kill High Commissioner Astrid Lindholm and leave three successful operation records. The E2E prints `MADCHEN_ARENA_GAMEPLAY_OK` and exits 0.
 - The prior `tests/e2e/tier3-combinations.e2e.mjs` T3-19 was updated for the new defaults: from the 3D world it first opens Polity, and because every show is now the theatre it opens the verdict sheet before concluding. It passes (5,655 ms run).
 
 ![The settled verdict in the theatre: full-size stage and side sheet instead of black bands](screenshots/madchen-first-blood-verdict-live.png)
@@ -55,10 +56,11 @@ The three textile originals were generated with the configured **google-sub / ge
 - After the guide was added, a repeat of the full suite produced 2,329 passes and one cancelled H16 rate-limit test at its 90 s timeout under host load; running `src/game/httpRateLimit.server.test.ts` by itself then passed 2 / 2 (exit 0). The implementation run before the doc addition was the clean 2,330 / 0.
 - `npm run build` — production bundle succeeds. `node --check` passes for the new E2E.
 - `node tests/e2e/madchen-arena-gameplay.mjs` — exit 0, `MADCHEN_ARENA_GAMEPLAY_OK`; `node tests/e2e/tier3-combinations.e2e.mjs` — T3-19 passes after the new default-theatre flow.
+- Wave 87 (bloodlust gate + heat cooling): `./node_modules/.bin/tsx --test src/game/madchenOperations.test.ts src/game/madchenBloodRites.test.ts src/game/madchenEngine.test.ts` — 23 pass, 0 fail; `src/game/chanceryVeil.test.ts` — 10 pass (the +0.05 chance and halved-heat veil are untouched).
 
 ## Limits and unverified edges
 
-- The browser proof covers the happy path with deterministic successful rolls. Failure, lock and cap rules have unit coverage only, not separate browser screenshots.
+- The browser proof covers the happy path with deterministic successful rolls and seeds bloodlust 80 after checking the 22-bloodlust refusal; failure, the 80-heat lock, its 8-per-cycle cooling and the cap rules have unit coverage only, not separate browser screenshots.
 - Blood, wind ripple and the berserk state are verified by code tests plus the theatre screenshot's live diagnostics where exposed; no frame-by-frame motion capture or GPU timing benchmark was taken. Headless Chromium uses software WebGL at 1440×900.
 - The operation outcomes are applied to the current cycle's state; no diplomatic aftermath beyond the existing nation fields was authored, and no new Blender mesh was built in this pass. The new art is the three generated textile panels plus their shader, not a new character sculpt.
 

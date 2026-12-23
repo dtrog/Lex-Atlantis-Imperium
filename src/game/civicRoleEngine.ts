@@ -1119,6 +1119,27 @@ export function civicRoleTrust(campaign: CampaignState, roleId?: CivicRoleId): n
   return clamp(finiteOr(raw, CIVIC_ROLE_DEFAULT_TRUST), CIVIC_ROLE_MIN_TRUST, CIVIC_ROLE_MAX_TRUST);
 }
 
+/**
+ * Neighbourly Dividend (W2-PK-03): the quarter's trust finally buys something.
+ * At this much local trust, a duty choice that itself earns trust also pays
+ * CIVIC_TRUST_DIVIDEND_DINARII on top of its authored dinarii effect.
+ */
+export const CIVIC_TRUST_DIVIDEND_THRESHOLD = 60;
+export const CIVIC_TRUST_DIVIDEND_DINARII = 2;
+
+/**
+ * +2 DA when the role's PRE-duty trust is at least CIVIC_TRUST_DIVIDEND_THRESHOLD
+ * and the sealed choice's authored trust delta is positive. Choices that spend
+ * or freeze trust never pay; the default 40 trust never pays; crossing the
+ * threshold pays only on the NEXT eligible duty. Affordability is still judged
+ * on the authored (nominal) dinarii effect.
+ */
+export function civicTrustDividend(campaign: CampaignState, roleId: CivicRoleId, trustDelta: number): number {
+  return civicRoleTrust(campaign, roleId) >= CIVIC_TRUST_DIVIDEND_THRESHOLD && trustDelta > 0
+    ? CIVIC_TRUST_DIVIDEND_DINARII
+    : 0;
+}
+
 export function currentCivicRole(campaign: CampaignState): CivicRoleDef {
   return getCivicRole(currentRoleIdOf(campaign));
 }
@@ -1288,7 +1309,7 @@ export function performCivicRoleDuty(
 
     const xpDelta = finiteOr(effects.xp, 0);
     const trustDelta = finiteOr(effects.trust, 0);
-    const dinariiDelta = finiteOr(effects.dinarii, 0);
+    const dinariiDelta = finiteOr(effects.dinarii, 0) + civicTrustDividend(campaign, roleId, trustDelta);
     const ethicalDelta = finiteOr(effects.ethicalScore, 0);
     const dominanceDelta = finiteOr(effects.dominance, 0);
 

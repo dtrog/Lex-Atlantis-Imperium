@@ -295,7 +295,7 @@ test('ridicule bouts field a single involuntary fighter against category opponen
       },
     ],
     unterkind: [
-      { id: 'unterkind_x', name: 'Branded Child', ageCycles: 5, brand: 'Unterkind' as const },
+      { id: 'unterkind_x', name: 'Branded Child', ageCycles: 5, brand: 'Unterkind' as const, gender: 'female' as const },
     ],
   };
   const nation = campaign.nations[0];
@@ -316,7 +316,7 @@ test('ridicule bouts field a single involuntary fighter against category opponen
     assert.equal(allies[0].controller, 'npc');
     assert.equal(allies[0].id, `ally_bout_${bout.fighter.id}`);
     if (bout.fighter.kind === 'unterkind') {
-      assert.equal(allies[0].gender, 'male', 'an Unterkind is always a male child in the battle cast');
+      assert.equal(allies[0].gender, 'female', 'an Unterkind keeps her recorded sex: eugenics does not make every child male');
     }
     assert.equal(state.units.some((u) => u.id === 'hero'), false);
     assert.equal(state.units.some((u) => u.id === 'companion'), false);
@@ -407,7 +407,7 @@ test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () =
   const bout = {
     category: 'unterkind_practice' as const,
     fighter: { kind: 'madchen' as const, id: 'heir_madchen', name: 'Aurelia Vex', heirId: 'heir_madchen' },
-    victim: { kind: 'unterkind' as const, id: 'unterkind_k', name: 'Branded Child' },
+    victim: { kind: 'unterkind' as const, id: 'unterkind_k', name: 'Branded Child', gender: 'male' as const },
   };
 
   const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
@@ -993,7 +993,7 @@ test('a Mädchen can take her first blood against an arena-supplied Unterkind', 
     spectatorBout: {
       category: 'unterkind_practice',
       fighter: { kind: 'madchen', id: heir.id, name: heir.name, heirId: heir.id },
-      victim: { kind: 'unterkind', id: 'arena_unterkind_orphan', name: 'Unterkind Orphan' },
+      victim: { kind: 'unterkind', id: 'arena_unterkind_orphan', name: 'Unterkind Orphan', gender: 'male' },
     },
   });
   assert.equal(state.units.filter((u) => u.faction === 'player').length, 1, 'the Mädchen fights alone');

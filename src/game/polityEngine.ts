@@ -7,7 +7,7 @@ import { deriveAgentSpecialization, stepSwarmSimulation } from './swarmEngine';
 import { applyBondedCitizenDividends } from './civicRolesEngine';
 import { canPerformAction } from './actionGating';
 import { generatePersona, suggestCitizenCandidates, suggestHeirNames } from './characterGeneration';
-import { computeNotorietyFromDeeds } from './deedsEngine';
+import { computeNotorietyFromDeeds, snapshotClearedDeedIds } from './deedsEngine';
 import {
   AutonomousAgent,
   AutonomousAgentMission,
@@ -1961,6 +1961,30 @@ export function stepAutonomousPolity(campaign: CampaignState): CampaignState {
   return stepSwarmSimulation(applyBondedCitizenDividends(basePolityNext));
 }
 
+/**
+ * Manual "Step Citizens" entry point (W2-ECON-02).
+ *
+ * The cycle tick (the seed campaign's tick #1, then `advanceGlobalCycle`) is
+ * the only path to autonomous-polity income: DA shares, AMS tax and Dominance.
+ * Once the current cycle has a settled tick (`polityTick >= cycle`), a manual
+ * call is an inert no-op — no second +DA/+amsTreasury/+Dominance payout and
+ * no extra mission/chronicle churn.
+ *
+ * Legacy/imported saves can arrive with `polityTick < cycle` (saveSystem
+ * normalizes a missing polityTick to 1 while the cycle may be higher). Such a
+ * cycle has not been settled, so exactly one manual step pays; the tick is
+ * then pinned to the current cycle so every further call this cycle is inert.
+ * Advancing to the next cycle runs the normal tick again.
+ *
+ * `stepAutonomousPolity` itself is unchanged so existing engine tests that
+ * step it repeatedly stay green.
+ */
+export function stepAutonomousPolityManual(campaign: CampaignState): CampaignState {
+  if (campaign.polityTick >= campaign.cycle) return campaign;
+  const stepped = stepAutonomousPolity(campaign);
+  return { ...stepped, polityTick: Math.max(stepped.polityTick, campaign.cycle) };
+}
+
 export function issuePolityDirective(
   campaign: CampaignState,
   agentId: string,
@@ -2297,13 +2321,15 @@ export function requestNewIdentity(campaign: CampaignState): { state: CampaignSt
   const newName = suggestHeirNames(campaign, gender, 1)[0];
   const persona = generatePersona(campaign.cycle * 3319 + campaign.profile.name.length * 7, gender);
 
-  const cleared = new Set([
-    ...(campaign.clearedStigmaDeeds ?? []),
-    'torture' as const,
-    'execution' as const,
+  // Snapshot the ledger, not the kinds: only the torture / execution / harsh
+  // punishment deeds already recorded are absolved. A deed committed after
+  // this gate keeps its full weight and re-earns its brand.
+  const clearedDeedIds = snapshotClearedDeedIds(campaign, [
+    'torture',
+    'execution',
     // Harsh punishments also carry the Executioner epithet; a new identity
     // must clear that brand too or the promise "you are no one's past" leaks.
-    'harsh_punishment' as const,
+    'harsh_punishment',
   ]);
 
   return {
@@ -2312,10 +2338,10 @@ export function requestNewIdentity(campaign: CampaignState): { state: CampaignSt
       dinarii: campaign.dinarii - NEW_IDENTITY_COST,
       profile: { ...campaign.profile, name: newName },
       newIdentity: { name: newName, persona: persona.persona, history: persona.history, cycle: campaign.cycle },
-      clearedStigmaDeeds: Array.from(cleared),
+      clearedDeedIds,
       // The forged identity must also lighten what the city whispers: the
       // cleared brands' weight leaves Notoriety (and the Opposition it feeds).
-      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], Array.from(cleared)),
+      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], clearedDeedIds),
       markusBriefing: `Markus Vellus has forged you a new identity: ${newName}. The Torturer's brands are struck from the ledger — you are no one's past.`,
     },
     ok: true,

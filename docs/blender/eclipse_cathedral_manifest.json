@@ -1,0 +1,237 @@
+{
+  "asset": "eclipse_cathedral",
+  "task": "W2-ECLIPSE-CATHEDRAL-01",
+  "wave": "gamedev Wave 87 / Wave 88",
+  "generatedAt": "2026-12-23",
+  "generator": "scripts/blender/eclipse_cathedral.py",
+  "generatorSha256": "27b650d8f21e2e5147cfd7e71e06e6aa3fda23e64f517e294dfc8f575de17bfb",
+  "blender": {
+    "version": "5.3.1",
+    "executable": "/Applications/Blender.app/Contents/MacOS/Blender"
+  },
+  "gimp": {
+    "version": "3.2.8",
+    "script": "scripts/gimp/eclipse_cathedral_atlas.py",
+    "scriptSha256": "9a3d288a3378bb0f3cb77d77bbf19e4e06f6f83ba33d89e566b3b6de8354d1f5"
+  },
+  "prompt": {
+    "provider": "google (default image provider)",
+    "model": "gemini-3.1-flash-image",
+    "note": "Source plates were generated before this implementation task and staged in docs/art/eclipse-cathedral/; no generate_image call was made in this task (image credits exhausted).",
+    "front": "Orthographic front elevation of a neo-Roman cyberpunk Gothic cathedral facade, full-bleed and symmetrical; ink-black basalt ashlar with deep relief, antique brass tracery, one great rose window above twin pointed-arch portals, columns of narrow lancets glowing honey-amber; ink woodcut linework, teal-black shadows, crimson pennants. Flat elevation, no perspective, no sky, no ground, no people, no lettering, no watermark, no border. The facade fills the whole image and touches all four edges.",
+    "wall": "Seamless horizontally tileable Gothic cathedral wall bay: ink-black basalt ashlar, two tall lancets glowing honey-amber, brass tracery ribs, one shallow buttress at each edge. Flat orthographic, no perspective, no sky, no ground, no text, no border. The bay repeats edge to edge."
+  },
+  "sourcePlates": {
+    "front": {
+      "path": "docs/art/eclipse-cathedral/source_front.png",
+      "sha256": "3954585cd6f9e9cc6f1f0ca98787d7caa04a2fa12c791e39ccf7c457299524b7",
+      "width": 1024,
+      "height": 1024
+    },
+    "wall": {
+      "path": "docs/art/eclipse-cathedral/source_wall.png",
+      "sha256": "9a5131e90d53b63bbeb529ba4724ff33dd41ee8efe06c642006bc33d2bf359ae",
+      "width": 1024,
+      "height": 1024
+    }
+  },
+  "summary": {
+    "triangles": 4618,
+    "vertexCount": 10170,
+    "meshCount": 1,
+    "primitiveCount": 2,
+    "materialCount": 2,
+    "imageCount": 4,
+    "textureCount": 4,
+    "sceneCount": 1,
+    "nodeCount": 1,
+    "cameraCount": 0,
+    "animationCount": 0,
+    "skinCount": 0,
+    "materialNames": [
+      "EclipseFront",
+      "EclipseWall"
+    ],
+    "bboxGltf": {
+      "min": [
+        -4.2,
+        0,
+        -2.3
+      ],
+      "max": [
+        4.2,
+        9.2,
+        2.36
+      ]
+    },
+    "extensionsUsed": [
+      "KHR_materials_emissive_strength"
+    ],
+    "extensionsRequired": [],
+    "glbPath": "public/models/eclipse_cathedral.glb",
+    "glbBytes": 496852,
+    "glbSha256": "9efb064273c39ce83f215bf454764e63610ed47300c014db5050ed24d4448861",
+    "targetTriangles": [
+      4500,
+      7000
+    ],
+    "triangleCap": 9000,
+    "glbCapBytes": 500000,
+    "sizeMetres": {
+      "width": 8.4,
+      "height": 9.2,
+      "depth": 4.6
+    }
+  },
+  "textures": [
+    {
+      "key": "front",
+      "path": "public/textures/eclipse_cathedral_front.jpg",
+      "sha256": "8a952fe0a40e39f50562a6f3807fa156e26684f0bfa012f3a803223d319ad373",
+      "bytes": 130259,
+      "width": 768,
+      "height": 1024,
+      "capBytes": 450000,
+      "withinCap": true,
+      "dimensionsOk": true
+    },
+    {
+      "key": "front_emissive",
+      "path": "public/textures/eclipse_cathedral_front_emissive.jpg",
+      "sha256": "f3f1154f7ac49a146e822d9ff78ea0d06606c195f183a54347b50e785fd8ddfb",
+      "bytes": 31708,
+      "width": 768,
+      "height": 1024,
+      "capBytes": 250000,
+      "withinCap": true,
+      "dimensionsOk": true
+    },
+    {
+      "key": "wall",
+      "path": "public/textures/eclipse_cathedral_wall.jpg",
+      "sha256": "eb3b2a6fe5928f395e9da02d68f8521ef1ca46d53af2719ecb9a19b5697e8ed6",
+      "bytes": 75972,
+      "width": 512,
+      "height": 512,
+      "capBytes": 260000,
+      "withinCap": true,
+      "dimensionsOk": true
+    },
+    {
+      "key": "wall_emissive",
+      "path": "public/textures/eclipse_cathedral_wall_emissive.jpg",
+      "sha256": "9b61ee17710b7da6f37ff13ab491a876e3e02e63a0835a27066d4a522390f49d",
+      "bytes": 24931,
+      "width": 512,
+      "height": 512,
+      "capBytes": 120000,
+      "withinCap": true,
+      "dimensionsOk": true
+    }
+  ],
+  "materials": {
+    "EclipseFront": {
+      "maps": [
+        "eclipse_cathedral_front.jpg",
+        "eclipse_cathedral_front_emissive.jpg"
+      ],
+      "emissionStrength": 1.6,
+      "roughness": 0.72,
+      "metalness": 0.18,
+      "doubleSided": false,
+      "wrap": "CLAMP (EXTEND)"
+    },
+    "EclipseWall": {
+      "maps": [
+        "eclipse_cathedral_wall.jpg",
+        "eclipse_cathedral_wall_emissive.jpg"
+      ],
+      "emissionStrength": 1.6,
+      "roughness": 0.72,
+      "metalness": 0.18,
+      "doubleSided": false,
+      "wrap": "REPEAT",
+      "tileMetres": 2.0
+    }
+  },
+  "site": {
+    "x": 0.0,
+    "y": -0.45,
+    "z": -32.0
+  },
+  "placement": "root.position.set(0, -0.45, -32.0)",
+  "loaderHarness": {
+    "component": "src/components/ImperiumWorld3DView.tsx",
+    "loadedMarkerAttribute": "data-eclipse-cathedral-loaded",
+    "fallbackMarkerAttribute": "data-eclipse-cathedral-fallback",
+    "textureArray": "eclipseCathedralTextures",
+    "staticPickables": 44
+  },
+  "rebuildCommand": "cd <repo> && /Applications/GIMP.app/Contents/MacOS/gimp --no-interface --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/eclipse_cathedral_atlas.py').read())\" --quit && /Applications/Blender.app/Contents/MacOS/Blender --background --python scripts/blender/eclipse_cathedral.py",
+  "pixelGate": {
+    "status": "measured",
+    "roi": {
+      "canvas": [
+        494,
+        602,
+        69,
+        184
+      ],
+      "pixels": 12420,
+      "pageAfter": [
+        758,
+        273,
+        866,
+        388
+      ],
+      "pageBefore": [
+        758,
+        552,
+        866,
+        668
+      ],
+      "note": "Canvas-relative ROI from the report (108x115). page = canvas + (264, canvasTop); the committed before-shot had canvasTop 483 and the after E2E canvasTop 204 (the travel panel collapsed in another wave), so the report's full-page ROI now lands on palace foreground. Both fixtures were measured at the same canvas-relative ROI."
+    },
+    "thresholds": {
+      "meanLumaMin": 33,
+      "darkShareMaxPct": 55,
+      "brightPxMin": 600,
+      "changedPxMin": 2500,
+      "changedDeltaLumaMin": 30
+    },
+    "baseline": {
+      "source": "artifacts/blender-cathedral/before-world-war-footing-live.png",
+      "meanLuma": 27.53,
+      "darkSharePct": 66.4,
+      "brightPx": 233
+    },
+    "after": {
+      "source": "docs/screenshots/world-war-footing-live.png",
+      "meanLuma": 48.18,
+      "darkSharePct": 29.3,
+      "brightPx": 1016,
+      "changedPx": 3147,
+      "canvasTop": 204
+    },
+    "reportPageRoi": {
+      "roi": [
+        760,
+        552,
+        860,
+        668
+      ],
+      "pixels": 11600,
+      "note": "the report's literal full-page ROI only exists in the before-shot; after the layout shift the same page box is palace floor, so the gate is measured canvas-relative."
+    },
+    "note": "Measured independently with PIL on the fresh E2E screenshot. Thresholds are the report's, unchanged. First capture: mean 32.2, 174 bright, 1344 changed; after raising emissive strength to 2.0 and lifting the GIMP albedo 1.37x still 35.7 / 210 / 1652, so the loader makes both Eclipse materials fog-exempt (the eclipse shells already are). Final 48.18 / 1016 / 3147."
+  },
+  "honestLimits": [
+    "Skyline scale only: one 8.4 x 9.2 m prop in the centre gap; no interior, no LOD, no collision, no animation.",
+    "Textures are two generated 2D plates (source_front/source_wall) graded by GIMP; the frant plate is a full flat elevation and only reads correctly from the front (the projected front is registered 1:1, sides use a 2 m repeating wall tile).",
+    "The rose disc r=0.8 sits at z=3.567 so it registers exactly with the rose in the projected front plate; the brief's z~5.0 would not line up with the plate and was not used.",
+    "Emissive thresholds differ from the brief's 150->255 Levels: the staged plates' glass sits below that level, so per-plate thresholds (front 80..150, wall 120..176) and a 1.12 tint gain (wall) were used; recorded here rather than lowering the required emissive max >= 200.",
+    "Screen-space ink outline of the GLB is added by the shared addInkOutline harness; the preview PNG is a local EEVEE studio render, not the in-game screenshot.",
+    "No image generation was called in this task; the two staged source plates were reused. Their 8 px border was dropped before scaling (the report's scale-then-crop would have produced 752x1008, not the required 768x1024).",
+    "The 72 m FogExp2 pass (transmittance 0.42) buried the plate: after the emissive 2.0 + GIMP albedo lift the gate still read mean 35.7 / 210 bright / 1652 changed, so the loader sets material.fog = false on both Eclipse materials (as the eclipse shells already do). That, not a threshold change, is what brings the measured gate to 48.18 / 1016 / 3147."
+  ]
+}

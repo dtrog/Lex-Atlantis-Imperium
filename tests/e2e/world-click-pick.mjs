@@ -24,6 +24,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -130,6 +131,7 @@ try {
 
   // The world may mount on the close-up vetting camera; the overview landmark
   // chip is a deterministic camera reset (it never selects an entity itself).
+  await openWorldTravel(driver);
   await driver.clickButton(/Imperium Overview/i);
   await sleep(450);
   // Drop the autosave banner so it cannot cover anything (it is fixed at top centre).

@@ -197,6 +197,8 @@ export function sentenceUnfitToOrphanage(
     name: h.name,
     ageCycles: h.ageCycles,
     brand: 'Unterkind' as const,
+    // Eugenics corrupts a child; it does not change her or his sex.
+    gender: h.gender,
   }));
   let state: CampaignState = {
     ...campaign,

@@ -354,3 +354,43 @@ test('audit-path payouts and raid accruals stay in parity with the engine', () =
   assert.match(gameplay, /The 22-Office Dossier Matrix/, 'office matrix section present');
   assert.match(gameplay, /`imperator`\) \| 7 \| custos_umbrae \| 72 \| 4 \| 4 \| 260 \| 14/, 'imperator dossier parity');
 });
+
+/**
+ * Iteration 4 (Wave 87): the master index must carry the arena/save fixes as
+ * one bullet directly above the peer stream's Wave 86, and that bullet must
+ * point at the canonical guide and the mechanics it documents. (The peer's
+ * Wave 86 already held that number when Iteration 4 landed, so Wave 87 is the
+ * agreed numbering; see docs/reviews/improvement-sprint-4/impl-docs.md.)
+ */
+test('Wave 87 records the Iteration 4 arena/save fixes above Wave 86', () => {
+  const root = process.cwd();
+  const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
+  const start = master.indexOf('- **Wave 87 — Iteration 4:');
+  const wave86 = master.indexOf('- **Wave 86 — Wave 39:');
+  assert.ok(start >= 0, 'DOCUMENTATION.md carries the Wave 87 bullet');
+  assert.ok(wave86 >= 0, 'the peer Wave 86 bullet is still present');
+  assert.ok(start < wave86, 'Wave 87 sits above Wave 86');
+  const bullet = master.slice(start + 2, wave86);
+  assert.ok(!bullet.includes('\n- **Wave '), 'Wave 87 is a single bullet directly above Wave 86');
+  for (const token of [
+    'docs/arena-breeding-gambling.md',
+    'removeFallenHouseFighter',
+    'killed by a hazard at the Ludi Cursus',
+    'normalizeArenaTraining(value, campaign)',
+    'ARENA_TRAINING_LIMIT',
+    'http-admission-limits',
+  ]) {
+    assert.ok(bullet.includes(token), `the Wave 87 bullet names ${JSON.stringify(token)}`);
+  }
+  const guide = readFileSync(join(root, 'docs/arena-breeding-gambling.md'), 'utf8');
+  for (const token of [
+    '**Fallen means off the roster (Iteration 4).**',
+    '**Hazard deaths leave the roster (Iteration 4).**',
+    '**No one is evicted for room (Iteration 4).**',
+  ]) {
+    assert.ok(guide.includes(token), `the arena guide carries ${JSON.stringify(token)}`);
+  }
+  assert.ok(!master.includes('trainArenaFighter` oldest-cycle eviction at the cap'), 'the master no longer repeats the superseded eviction rule');
+  assert.ok(!guide.includes('evicts the entry with the oldest cycle'), 'the guide no longer states the superseded eviction rule');
+  assert.ok(!guide.includes('hazard maulings and overdose collapses remove a racer from that race only'), 'the guide no longer says hazard deaths stay off the roster');
+});

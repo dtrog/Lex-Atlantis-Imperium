@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -118,6 +119,7 @@ try {
   }
 
   // Overview view in the normal document layout, with the new sky/horizon.
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
   await sleep(1900);
   await driver.cdp.evaluate(() => {
@@ -187,6 +189,7 @@ try {
   );
 
   // Palace camera: show the Aquila hologram in its final location.
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-palace"]')?.click());
   await driver.waitFor(
     () => document.querySelector('[data-testid="world3d-view"]')?.getAttribute('data-palace-subject-visible') === '1',

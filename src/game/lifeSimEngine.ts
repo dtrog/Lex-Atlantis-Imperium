@@ -22,6 +22,7 @@ import {
   CourtshipState,
   DynastyHeir,
   DynastyState,
+  EugenicsPolicy,
   FamilyArgument,
   HeirDoctrineFocus,
   MarketListing,
@@ -87,6 +88,18 @@ export const CHARACTER_TRAITS: CharacterTraitDef[] = [
     skillBonuses: { bartering: 2, persuasion: 2, jurisprudence: 2 },
   },
 ];
+
+/**
+ * The traits the player chose at creation, resolved to their definitions.
+ * Unknown or legacy ids are skipped — a hand-edited save never breaks the sheet.
+ * Used by the Codex character sheet so an Ascetic Jurist (or any other trait)
+ * still says its name after creation (W2-PK-06).
+ */
+export function characterTraitsFor(campaign: CampaignState): CharacterTraitDef[] {
+  return (campaign.profile.traitIds ?? [])
+    .map((id) => CHARACTER_TRAITS.find((t) => t.id === id))
+    .filter((t): t is CharacterTraitDef => Boolean(t));
+}
 
 export const INITIAL_MARKET_LISTINGS: MarketListing[] = [
   {
@@ -1088,6 +1101,37 @@ export function heirStatVariance(seedKey: string, stat: string): number {
   return ((hash >>> 0) % 5) - 2;
 }
 
+/**
+ * Wave 88 — the Trait Standard reaches the birth, not only the scaffold.
+ * Returns the child's inherited trait ids from the parent-trait pair.
+ *
+ * With the policy inactive, or no approved traits listed, the historical
+ * parent-pair behaviour is unchanged. While the standard is in force a
+ * rejected parent trait is never inherited; and if no surviving parent trait
+ * is approved, the first approved trait in policy order replaces the second
+ * parent trait (then rejected traits are filtered out).
+ */
+export function inheritedHeirTraits(
+  playerTrait: TraitId,
+  partnerTrait: TraitId,
+  policy: EugenicsPolicy | null | undefined
+): TraitId[] {
+  const pair: TraitId[] = playerTrait === partnerTrait ? [playerTrait] : [playerTrait, partnerTrait];
+  if (!policy || policy.active !== true) return pair;
+  const approved = Array.isArray(policy.approvedTraits) ? policy.approvedTraits : [];
+  if (approved.length === 0) return pair;
+  const rejected = Array.isArray(policy.rejectedTraits) ? policy.rejectedTraits : [];
+  // `isHeirFit` lets a rejected trait win over an approved one; a trait named
+  // in both lists therefore cannot count as the standard's approved trait.
+  const usableApproved = approved.filter((trait) => !rejected.includes(trait));
+  let slots = pair;
+  if (!slots.some((trait) => usableApproved.includes(trait))) {
+    const replacement = usableApproved[0];
+    if (replacement) slots = [slots[0], replacement];
+  }
+  return slots.filter((trait) => !rejected.includes(trait));
+}
+
 export function welcomeHeir(
   campaign: CampaignState,
   heirName: string,
@@ -1115,8 +1159,11 @@ export function welcomeHeir(
   const spouse = campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId);
   const playerTrait = campaign.profile.traitIds?.[0] ?? 'ascetic_jurist';
   const partnerTrait = spouse ? spouseRoleTrait(spouse.role) : 'silver_tongued';
-  const inheritedTraitIds: TraitId[] =
-    playerTrait === partnerTrait ? [playerTrait] : [playerTrait, partnerTrait];
+  const inheritedTraitIds: TraitId[] = inheritedHeirTraits(
+    playerTrait,
+    partnerTrait,
+    campaign.eugenicsPolicy
+  );
 
   const focusStats: Record<HeirDoctrineFocus, CharacterStats> = {
     Martial: { might: 3, agility: 2, intellect: 1, charisma: 1, cunning: 1, resilience: 3 },

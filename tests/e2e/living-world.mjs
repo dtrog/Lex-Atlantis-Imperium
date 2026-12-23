@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng, decodePng, diffPng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,6 +53,7 @@ async function bootLivingWorld(driver, reducedMotion) {
     document.querySelector('[data-atmosphere-water-loaded="1"]') &&
     document.querySelector('[data-atmosphere-aquila-loaded="1"]')
   ), 40000, 100, 'living atmosphere textures did not load');
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-overview"]')?.click());
   await sleep(1900);
   await driver.cdp.evaluate(() => document.querySelector('[data-world-canvas]')?.scrollIntoView({ block: 'start', behavior: 'instant' }));

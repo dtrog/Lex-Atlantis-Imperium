@@ -8,9 +8,12 @@ import {
   normalizeOfficePractices,
   officePracticeView,
   performOfficePractice,
+  previewChemistOutcome,
   psychStateLabel,
 } from './officePractices';
 import { normalizeCampaign } from './saveSystem';
+import { CHEMIST_DOSE_DEPENDENCE } from './viceEngine';
+import { chemistOutcomeCopy } from '../components/OfficePracticesPanel';
 import type {
   AsylumInmate,
   CampaignState,
@@ -395,6 +398,10 @@ test('Chemist compounds set psych states, use lastDraught and bump stats for the
   // Doses one and two quicken the attributes; the third only shifts the condition.
   const first = performOfficePractice(base, 'chemist', 'fury', 's1');
   assert.equal(first.ok, true, first.message);
+  assert.ok(
+    first.message.includes(`Addiction +${CHEMIST_DOSE_DEPENDENCE} (0→${CHEMIST_DOSE_DEPENDENCE})`),
+    first.message
+  );
   assert.equal(first.state.slaves[0].stats.might, 7);
   assert.equal(first.state.slaves[0].health, 74);
   assert.equal(first.state.slaves[0].chemistDoses, 1);
@@ -972,4 +979,90 @@ test('psych states alter only the matching living player unit and never mutate t
   assert.equal(psychStateLabel('lucid'), 'Lucid — +10% attack, +4 shield');
   assert.equal(psychStateLabel('serene'), 'Serene — +8 shield');
   assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
+});
+
+test('Wave 88 — a Chemist draught charges the shared dependence ledger, even at the dose cap', () => {
+  assert.ok(
+    CHEMIST_DOSE_DEPENDENCE >= 10 && CHEMIST_DOSE_DEPENDENCE <= 14,
+    'the shared Chemist draught constant sits in the Cursus 10–14 band'
+  );
+  const base = readyCampaign({
+    currentOfficeId: 'chemist',
+    slaves: [slave('s1', { withdrawal: 30 })],
+  });
+  const cleanSubject = officePracticeView(base, 'chemist').subjects.find((s) => s.id === 's1')!;
+  assert.equal(cleanSubject.drugAddiction, 0, 'an undefined drugAddiction starts at 0');
+  assert.ok(cleanSubject.detail.endsWith('Dose 0/2'), 'a clean subject keeps the legacy detail');
+
+  const cleanPreview = previewChemistOutcome(cleanSubject, 'fury')!;
+  assert.equal(cleanPreview.addictionBefore, 0);
+  assert.equal(cleanPreview.addictionAfter, CHEMIST_DOSE_DEPENDENCE);
+  assert.equal(cleanPreview.addictionDelta, CHEMIST_DOSE_DEPENDENCE);
+  assert.ok(
+    chemistOutcomeCopy(cleanPreview).includes(
+      `Addiction +${CHEMIST_DOSE_DEPENDENCE} (0→${CHEMIST_DOSE_DEPENDENCE})`
+    ),
+    'the pre-commit copy shows the dependence delta an undefined field will take'
+  );
+
+  const first = performOfficePractice(base, 'chemist', 'fury', 's1');
+  assert.equal(first.ok, true, first.message);
+  const afterFirst = first.state.slaves.find((s) => s.id === 's1')!;
+  assert.equal(afterFirst.drugAddiction, CHEMIST_DOSE_DEPENDENCE);
+  assert.equal(afterFirst.withdrawal, 30, 'the draught leaves withdrawal unchanged');
+  const firstDetail = officePracticeView(first.state, 'chemist').subjects.find((s) => s.id === 's1')!.detail;
+  assert.ok(firstDetail.includes(`Addiction ${CHEMIST_DOSE_DEPENDENCE}`), firstDetail);
+  assert.match(firstDetail, / · Dose 1\/2$/, 'the dose suffix stays last in the detail');
+
+  const second = performOfficePractice({ ...first.state, cycle: base.cycle + 1 }, 'chemist', 'fury', 's1');
+  assert.equal(second.ok, true, second.message);
+  assert.equal(
+    second.state.slaves.find((s) => s.id === 's1')!.drugAddiction,
+    CHEMIST_DOSE_DEPENDENCE * 2,
+    'a second draught charges again'
+  );
+
+  const cappedPreview = previewChemistOutcome(
+    officePracticeView(second.state, 'chemist').subjects.find((s) => s.id === 's1')!,
+    'fury'
+  )!;
+  assert.equal(cappedPreview.capped, true);
+  assert.equal(cappedPreview.addictionBefore, CHEMIST_DOSE_DEPENDENCE * 2);
+  assert.equal(cappedPreview.addictionAfter, CHEMIST_DOSE_DEPENDENCE * 3);
+  const cappedCopy = chemistOutcomeCopy(cappedPreview);
+  assert.ok(cappedCopy.includes('stats fixed · only the condition shifts'), cappedCopy);
+  assert.ok(
+    cappedCopy.includes(
+      `Addiction +${CHEMIST_DOSE_DEPENDENCE} (${CHEMIST_DOSE_DEPENDENCE * 2}→${CHEMIST_DOSE_DEPENDENCE * 3})`
+    ),
+    cappedCopy
+  );
+
+  const third = performOfficePractice({ ...second.state, cycle: base.cycle + 2 }, 'chemist', 'fury', 's1');
+  assert.equal(third.ok, true, third.message);
+  const afterThird = third.state.slaves.find((s) => s.id === 's1')!;
+  assert.equal(afterThird.chemistDoses, 2, 'the dose count stays capped at two');
+  assert.equal(afterThird.drugAddiction, CHEMIST_DOSE_DEPENDENCE * 3, 'the capped draught still charges');
+
+  // The war-captive branch of the Chemist also writes the shared ledger field.
+  const captiveBase = readyCampaign({ currentOfficeId: 'chemist', prisoners: [prisoner('p1')] });
+  assert.equal(
+    officePracticeView(captiveBase, 'chemist').subjects.find((s) => s.id === 'p1')!.drugAddiction,
+    0,
+    'a captive with no field starts at 0'
+  );
+  const captiveRun = performOfficePractice(captiveBase, 'chemist', 'fury', 'p1');
+  assert.equal(captiveRun.ok, true, captiveRun.message);
+  assert.ok(
+    captiveRun.message.includes(`Addiction +${CHEMIST_DOSE_DEPENDENCE} (0→${CHEMIST_DOSE_DEPENDENCE})`),
+    captiveRun.message
+  );
+  const dosedCaptive = captiveRun.state.prisoners.find((p) => p.id === 'p1') as Prisoner & { drugAddiction?: number };
+  assert.equal(dosedCaptive.drugAddiction, CHEMIST_DOSE_DEPENDENCE);
+  assert.ok(
+    officePracticeView(captiveRun.state, 'chemist').subjects.find((s) => s.id === 'p1')!.detail.includes(
+      `Addiction ${CHEMIST_DOSE_DEPENDENCE}`
+    ),
+    'the captive detail shows the dependence'
+  );
 });

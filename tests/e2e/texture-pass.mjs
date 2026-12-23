@@ -17,6 +17,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -123,6 +124,7 @@ try {
   await mkdir(OUT_DIR, { recursive: true });
   const screenshots = {};
   for (const shot of SHOTS) {
+    await openWorldTravel(driver);
     const clicked = await driver.cdp.evaluate((landmark) => {
       const button = document.querySelector(`[data-testid="world3d-landmark-${landmark}"]`);
       if (!button) return false;

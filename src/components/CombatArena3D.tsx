@@ -26,6 +26,10 @@ import {
 import { ARENA_CAMERA_ANCHORS } from './scene3d/arenaEnvironment';
 import { madchenBloodlust, madchenBloodlustTier } from '../game/madchenOperations';
 import {
+  describeVerdictCameraStage,
+  planVerdictCamera,
+} from '../game/arenaVerdictCamera';
+import {
   IMPERATOR_OBJECT_NAME,
   IMPERATOR_RIG_SCALE,
   PRAETORIAN_OBJECT_NAMES,
@@ -113,6 +117,7 @@ import { arenaCrowdForVerdict } from '../game/arenaAudio';
 import {
   FATALITY_ATTACK_DURATION,
   FATALITY_ATTACK_START,
+  finisherContactCues,
   finisherImpactDelay,
   resolveFinisherStyle,
   type FatalityStyleId,
@@ -732,10 +737,10 @@ export function skeletalModelForCombatUnit(
   }
   const archetype = resolveHumanoidArchetype(unit, campaign);
   const gender = canonicalRoleGender(unit.roleTag, unit.gender);
-  // Mädchen are the enrolled daughters of the house; Unterkinder are their male
-  // counterparts. Route both (and every heir apprentice) to bespoke young art.
+  // Mädchen are the enrolled daughters of the house. Unterkinder are the
+  // corrupted offspring of Eugenics practice, not a single sex: let their
+  // recorded gender pick the bespoke heir art (the First Blood victim is male).
   if (/mädchen|maedchen/i.test(unit.roleTag)) return 'heir_female';
-  if (/unterkind/i.test(unit.roleTag)) return 'heir_male';
   switch (archetype) {
     case 'imperator':
     case 'praetorian':
@@ -1429,6 +1434,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     propIds?: HumiliationPropId[];
     propLabel?: string;
     crowdLine?: string;
+    /** Which answer the tiers give at the strike: a laugh for the mock, a cheer for the kill. */
+    reaction?: 'laugh' | 'cheer';
   } | null>(null);
   const preFullscreenCleanRef = useRef(false);
   const battleFullscreenNativeRef = useRef(false);
@@ -2630,6 +2637,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // not in the scene graph; dropping the context reference is enough.
       insetCamera.removeFromParent();
       renderer.dispose();
+      // A disposal alone leaves the WebGL context alive until GC. Reordering a
+      // verdict or starting the next blood rite mounts a fresh arena; on macOS
+      // headless Chrome the retained contexts grew until the browser was
+      // reclaimed mid-show. Drop this context explicitly like the other heavy
+      // 3D scenes (world atlas / eugenics / beast-breeding) already do.
+      renderer.forceContextLoss();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
       }
@@ -3687,21 +3700,41 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     hitPoint.y = victim.isBeast ? 1.05 : 1.25;
     const midHeight = victim.isBeast ? 0.95 : 1.05;
     const lineupSpread = cineVictims.length - 1;
-    const pushCam = 3.15 + lineupSpread * 1.35;
-    const establish = mid.clone().addScaledVector(side, 4.15 + lineupSpread * 1.2).addScaledVector(dir, 0.65 / (1 + lineupSpread));
-    establish.y = 2.25;
-    const establishTarget = mid.clone();
-    establishTarget.y = midHeight;
+    // Wave two — "the house answers the verdict". The verdict camera is planned
+    // from the pair's real midpoint (pure geometry in arenaVerdictCamera.ts):
+    // a wider, lower establish shot and a strike shot that both keep the top
+    // of the frame above the horizon so the cavea answers in shot, while the
+    // lens stays on the sand (horizontal radius <= 8.6 m from the arena centre).
+    const verdictCam = planVerdictCamera({
+      midX: mid.x,
+      midZ: mid.z,
+      dirX: dir.x,
+      dirZ: dir.z,
+      sideX: side.x,
+      sideZ: side.z,
+      midHeight,
+      lineupSpread,
+      aspect: ctx.camera.aspect,
+    });
+    const establish = new THREE.Vector3(verdictCam.establish.pos.x, verdictCam.establish.pos.y, verdictCam.establish.pos.z);
+    const establishTarget = new THREE.Vector3(verdictCam.establish.target.x, verdictCam.establish.target.y, verdictCam.establish.target.z);
+    const strikePos = new THREE.Vector3(verdictCam.strike.pos.x, verdictCam.strike.pos.y, verdictCam.strike.pos.z);
+    const strikeTarget = new THREE.Vector3(verdictCam.strike.target.x, verdictCam.strike.target.y, verdictCam.strike.target.z);
     if (!reduced) {
-      // A crisp cut to a low side-on two-shot: no letterbox, no opaque cards.
+      // A crisp cut to a wide, low side-on shot that includes the tiers: no letterbox, no opaque cards.
       ctx.camera.position.copy(establish);
       ctx.controls.target.copy(establishTarget);
-      ctx.camera.fov = 36;
+      ctx.camera.fov = verdictCam.establish.fovDeg;
       ctx.camera.updateProjectionMatrix();
       ctx.desiredCamPos.copy(establish);
       ctx.desiredTarget.copy(establishTarget);
-      ctx.desiredFov = 36;
+      ctx.desiredFov = verdictCam.establish.fovDeg;
       ctx.cameraAnimating = false;
+      // Diagnostics only: the real wind-up camera state, readable from the DOM.
+      containerRef.current?.setAttribute(
+        'data-arena-verdict-camera',
+        describeVerdictCameraStage('wind-up', verdictCam.establish.pos, verdictCam.establish.target, verdictCam.establish.fovDeg),
+      );
     }
 
     const primaryProp = cineKind === 'humiliation' ? humiliationProp(humTargets[0].propId) : null;
@@ -3852,7 +3885,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Beat 2 - the killing blow. The title lands on the selected clip's own
     // contact key (overhead .56 / cleave .55 / thrust .48 / bite .50), not early.
     beat(strikeDelay, () => {
-      setFatalityCine((current) => (current ? { ...current, stage: 'strike' } : current));
+      // Give the contact frame its blow: the style's cue stack lands with the VFX.
+      try {
+        for (const cue of finisherContactCues(finisher.id, cineKind)) arenaAudio.playArenaCue(cue);
+      } catch {
+        /* sound is a nicety */
+      }
+      setFatalityCine((current) =>
+        current
+          ? { ...current, stage: 'strike', reaction: cineKind === 'humiliation' ? 'laugh' : 'cheer' }
+          : current
+      );
       fatalitySlowUntilRef.current = performance.now() + 1700;
       if (cineKind === 'humiliation') {
         // The mockery rigs pop on at the strike. No blade, no blood: the hit is
@@ -3876,12 +3919,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           }
           ctx.shakeStrength = Math.max(ctx.shakeStrength, 0.75);
           ctx.shakeUntil = ctx.elapsed + 0.18;
-          ctx.desiredCamPos.copy(mid).addScaledVector(side, pushCam).addScaledVector(dir, 0.42 / (1 + lineupSpread));
-          ctx.desiredCamPos.y = 2.0;
-          ctx.desiredTarget.copy(mid);
-          ctx.desiredTarget.y = midHeight - 0.04;
-          ctx.desiredFov = 33;
+          ctx.desiredCamPos.copy(strikePos);
+          ctx.desiredTarget.copy(strikeTarget);
+          ctx.desiredFov = verdictCam.strike.fovDeg;
           ctx.cameraAnimating = true;
+        }
+        // The tiers answer the thumb at the contact beat: a wave and a laugh.
+        ctx.stadium.triggerCrowdWave?.();
+        try {
+          arenaAudio.playArenaCrowd('laugh');
+        } catch {
+          /* sound is a nicety */
         }
         return;
       }
@@ -3909,13 +3957,28 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         ctx.vfx.spawnBloodMist({ position: hitPoint, power: 1.7 });
         ctx.shakeStrength = Math.max(ctx.shakeStrength, 2.6);
         ctx.shakeUntil = ctx.elapsed + 0.32;
-        ctx.desiredCamPos.copy(mid).addScaledVector(side, pushCam).addScaledVector(dir, 0.42 / (1 + lineupSpread));
-        ctx.desiredCamPos.y = 2.0;
-        ctx.desiredTarget.copy(mid);
-        ctx.desiredTarget.y = midHeight - 0.04;
-        ctx.desiredFov = 33;
+        ctx.desiredCamPos.copy(strikePos);
+        ctx.desiredTarget.copy(strikeTarget);
+        ctx.desiredFov = verdictCam.strike.fovDeg;
         ctx.cameraAnimating = true;
       }
+      // The tiers answer the thumb at the contact beat: a wave and a cheer.
+      ctx.stadium.triggerCrowdWave?.();
+      try {
+        arenaAudio.playArenaCrowd('cheer');
+      } catch {
+        /* sound is a nicety */
+      }
+    });
+
+    // Diagnostics only — once the push-in has settled (~0.85 s at the render
+    // loop's lerp rate), record the real strike camera state for live checks.
+    beat(strikeDelay + 0.85, () => {
+      if (reduced) return;
+      containerRef.current?.setAttribute(
+        'data-arena-verdict-camera',
+        describeVerdictCameraStage('strike', ctx.camera.position, ctx.controls.target, ctx.camera.fov),
+      );
     });
 
     // Beat 3 - the body drops; the second, wider gold ring sells the arena hit.
@@ -3950,6 +4013,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     beat(resolveDelay, () => {
       clearHumiliationProps();
       containerRef.current?.removeAttribute('data-arena-cinematic-gear');
+      containerRef.current?.removeAttribute('data-arena-verdict-camera');
       fatalitySlowUntilRef.current = 0;
       finisherCamRef.current = 0;
       for (const saved of savedActors) {
@@ -4668,6 +4732,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-arena-humiliation={fatalityCine?.kind === 'humiliation' ? fatalityCine.stage : 'none'}
       data-arena-humiliation-props={fatalityCine?.propIds?.join(',') ?? ''}
       data-arena-humiliation-crowd={fatalityCine?.crowdLine ?? ''}
+      data-arena-verdict-reaction={fatalityCine?.reaction ?? 'none'}
       data-arena-fatality-attacker={fatalityCine?.attackerName ?? ''}
       data-arena-fatality-victim={fatalityCine?.victimName ?? ''}
       data-arena-fatality-style={fatalityCine?.style ?? 'none'}
@@ -6630,12 +6695,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     title={
                       verdictGiven
                         ? 'The thumbs have already been given.'
-                        : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. Spectacle rises.'
+                        : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. On the next arena card the rivals\' side enters shaken: −2 attack, −1 armour. Spectacle rises.'
                     }
                     onClick={() => onSpectacleVerdict('humiliate')}
                     className="px-3 py-1 rounded border border-[#D77AA8] bg-[#2A1524] text-[#FFB3D6] text-[10px] font-display uppercase hover:bg-[#3A1D32] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    humiliate · mock them
+                    humiliate · rivals −2 atk / −1 arm
                   </button>
                 </div>
               )}

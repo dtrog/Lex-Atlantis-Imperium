@@ -119,6 +119,70 @@ async function ensureBeastDrawer() {
   );
 }
 
+/**
+ * W2-DOMUS-GPU-02: the multi-theatre freeze is cumulative — on a loaded host
+ * each further Three.js theatre makes the next CDP evaluate time out.  Relaunch
+ * the browser between theatres so no single page ever plays more than one; the
+ * autosave carries the campaign (and the new pets) across the restart.
+ */
+async function relaunchAndOpenMenagerie(label) {
+  await sleep(900);
+  const archiveRaw = await evaluateRetry((key) => localStorage.getItem(key), SAVE_STORAGE_KEY);
+  assert.ok(archiveRaw, `The autosave archive must exist before the ${label} browser restart`);
+  await driver.relaunchBrowser();
+  await driver.resetAndBoot('', { clearStorage: false });
+  await evaluateRetry(
+    (key, raw) => {
+      localStorage.setItem(key, raw);
+      return true;
+    },
+    SAVE_STORAGE_KEY,
+    archiveRaw,
+  );
+  await driver.reload();
+  await sleep(500);
+  await waitForCondition(
+    () =>
+      Array.from(document.querySelectorAll('button')).some((button) =>
+        /^Quick Resume$/i.test((button.textContent || '').trim()),
+      ),
+    8000,
+    60,
+    `No Quick Resume button after the ${label} relaunch`,
+  );
+  await clickButtonByText('Quick Resume');
+  await sleep(1800);
+  const polityShown = await evaluateRetry(() =>
+    Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+  );
+  if (!polityShown) await driver.clickNavTab(/^Polity$/i);
+  await waitForCondition(
+    () => Boolean(document.querySelector('[data-testid="polity-subtab-arena"]')),
+    8000,
+    40,
+    `Polity did not show the Arena subtab after the ${label} relaunch`,
+  );
+  await driver.clickSelector('[data-testid="polity-subtab-arena"]');
+  await waitForCondition(
+    () => Boolean(document.querySelector('[data-testid="arena-view-house"]')),
+    8000,
+    40,
+    `The Arena view tabs did not render after the ${label} relaunch`,
+  );
+  // A plain boot (no ?autostart=1) lands the Arena on its compact Command Deck
+  // (`arenaView === 'hub'`), which does not mount the Menagerie panel. The
+  // initial seed boots with ?autostart=1 and lands on `all`, so only the
+  // relaunched path has to pick the Menagerie tab explicitly.
+  await driver.clickSelector('[data-testid="arena-view-house"]');
+  await waitForCondition(
+    () => Boolean(document.querySelector('[data-testid="arena-menagerie"]')),
+    7000,
+    40,
+    `The Imperial Menagerie did not render after the ${label} relaunch`,
+  );
+  await ensureBeastDrawer();
+}
+
 /** Snapshot the cinematic DOM at the current phase. */
 async function readCinematic() {
   return await evaluateRetry(() => {
@@ -147,6 +211,7 @@ async function readCinematic() {
       closeDisabled: close ? close.disabled : null,
       closeLabel: close ? (close.textContent || '').trim() : '',
       eugenicistLoaded: wrap ? wrap.getAttribute('data-eugenicist-loaded') : null,
+      shroudLoaded: wrap ? wrap.getAttribute('data-eugenics-shroud-loaded') : null,
       inkLines: Number(wrap?.getAttribute('data-ink-stage-lines') || 0),
       canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       bodyHasFallen: /THE FALLEN/i.test(
@@ -314,13 +379,17 @@ try {
   await waitForCondition(
     () => {
       const wrap = document.querySelector('[data-testid="eugenics-canvas-wrap"]');
-      return wrap?.getAttribute('data-eugenicist-loaded') === '1';
+      return (
+        wrap?.getAttribute('data-eugenicist-loaded') === '1' &&
+        wrap?.getAttribute('data-eugenics-shroud-loaded') === '1'
+      );
     },
     6000,
     80,
-    'The Eugenecist / Magister GLB did not load into the operating theatre',
+    'The Eugenecist / Magister or draped shroud GLB did not load into the operating theatre',
   );
   const loaded = await readCinematic();
+  assert.equal(loaded.shroudLoaded, '1', 'The draped oxblood shroud GLB must load for the fallen beat');
   if (!driver.swiftshader) {
     assert.ok(loaded.inkLines > 0, 'The Ink Stage Kit must draw contours on the operating theatre');
   }
@@ -386,7 +455,7 @@ try {
 
   // ---------------------------------------------------------------- 2. Hybrid w/ Heir
   console.error('[e2e] click Hybrid w/ Heir');
-  await ensureBeastDrawer();
+  await relaunchAndOpenMenagerie('Hybrid w/ Heir');
   await clickButtonByText('Hybrid w/ Heir');
   await waitOverlayOpen('Hybrid w/ Heir');
   await waitPhase('fallen', 9000, 'Hybrid w/ Heir');
@@ -416,7 +485,7 @@ try {
 
   // ---------------------------------------------------------------- 3. Cross-Breed (beast × beast)
   console.error('[e2e] click Cross-Breed');
-  await ensureBeastDrawer();
+  await relaunchAndOpenMenagerie('Cross-Breed');
   await clickButtonByText('Cross-Breed');
   await waitOverlayOpen('Cross-Breed');
   const crossPrep = await readCinematic();

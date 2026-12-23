@@ -4,6 +4,7 @@ import {
   civicDutyChoicesAvailable,
   civicRoleDuties,
   civicRoleProgress,
+  civicTrustDividend,
   currentCivicRole,
 } from '../game/civicRoleEngine';
 
@@ -461,6 +462,16 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
                           <span className="mt-0.5 block text-[10px] leading-snug text-[#A39887]">
                             {choice.detail}
                           </span>
+                          {/* W2-PK-03 Neighbourly Dividend: disclose the trust
+                              payout on exactly the choices the engine will pay. */}
+                          {civicTrustDividend(campaign, duty.roleId, choice.effects?.trust ?? 0) > 0 && (
+                            <span
+                              data-testid={`civic-trust-dividend-${choice.id}`}
+                              className="mt-0.5 block font-mono-num text-[10px] leading-snug text-[#7CE0C9]"
+                            >
+                              +2 DA trust dividend · the quarter backs you (trust ≥ 60)
+                            </span>
+                          )}
                           {!affordable && (
                             <span
                               data-testid={`civic-duty-choice-reason-${choice.id}`}

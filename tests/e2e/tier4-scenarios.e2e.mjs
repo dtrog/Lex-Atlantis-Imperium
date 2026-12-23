@@ -12,6 +12,7 @@ import {
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng, diffPng } from './png-diff.mjs';
 
 async function finishVettingDuel(driver) {
@@ -279,6 +280,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Barbarian Frontier/i);
       const frontierSeq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 280);
       assert.ok(frontierSeq.maxChangedPixels >= 30, 'Frontier Raiders must animate in 3D World');
@@ -356,6 +358,7 @@ export function registerTests(register) {
       assert.match((await driver.getComboBanner()) || '', /OVERLOAD DETONATION/i);
 
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       assert.equal(analyzePng(await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR)).isBlank, false);
 

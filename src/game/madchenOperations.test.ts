@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createInitialCampaign } from './strategyEngine';
-import { createCombatEncounter } from './combatEngine';
+import { advanceGlobalCycle, createInitialCampaign } from './strategyEngine';
+import { createCombatEncounter, spendArenaDestabilisation } from './combatEngine';
 import { spectacleUnleashBeast, SPECTACLE_BEASTS } from './spectacleInterventions';
 import { advanceArenaShow, startArenaShow } from './arenaShow';
 import {
   MADCHEN_BLOODLUST_MAX,
+  MADCHEN_HEAT_DECAY_PER_CYCLE,
+  decayMadchenHeat,
   madchenBloodlust,
   madchenBloodlustTier,
+  madchenHeat,
   madchenOperationReadiness,
   performMadchenOperation,
   recordMadchenArenaVictory,
@@ -66,6 +69,30 @@ function blooded(state: CampaignState): CampaignState {
   };
 }
 
+function withBloodlust(state: CampaignState, bloodlust: number): CampaignState {
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      heirs: state.dynasty.heirs.map((heir) =>
+        heir.id === GIRL.id ? { ...heir, madchen: { ...heir.madchen!, bloodlust } } : heir
+      ),
+    },
+  };
+}
+
+function withHeat(state: CampaignState, heat: number): CampaignState {
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      heirs: state.dynasty.heirs.map((heir) =>
+        heir.id === GIRL.id ? { ...heir, madchen: { ...heir.madchen!, heat } } : heir
+      ),
+    },
+  };
+}
+
 test('a Mädchen victory draws first blood once at +22, later wins at +8, and stays bounded', () => {
   const start = campaign();
   const first = recordMadchenArenaVictory(start, GIRL.id);
@@ -99,6 +126,84 @@ test('the quiet ladder requires graduation, first blood, a prior sabotage and a 
   assert.match(noKnife.reason, /Bomb this city first/i);
   const noCoin = blooded(campaign({ dinarii: 0 }));
   assert.equal(madchenOperationReadiness(noCoin, GIRL.id, 'sabotage', target.id).ok, false);
+});
+
+test('every rung is priced in bloodlust: 15 sabotage, 25 bombing, 40 assassination', () => {
+  const base = blooded(campaign());
+  const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+
+  const at10 = madchenOperationReadiness(withBloodlust(base, 10), GIRL.id, 'sabotage', target.id);
+  assert.equal(at10.ok, false);
+  assert.match(at10.reason, /bloodlust/i);
+  assert.match(at10.reason, /15/);
+  assert.match(at10.reason, /10/);
+  assert.equal(at10.chance, 0, 'a refused rung quotes no odds');
+  assert.equal(madchenOperationReadiness(withBloodlust(base, 15), GIRL.id, 'sabotage', target.id).ok, true, '15 exactly buys sabotage');
+
+  const at22 = withBloodlust(base, 22);
+  assert.equal(madchenOperationReadiness(at22, GIRL.id, 'sabotage', target.id).ok, true, 'first blood (22) buys sabotage');
+  const bombingAt22 = madchenOperationReadiness(at22, GIRL.id, 'bombing', target.id);
+  assert.equal(bombingAt22.ok, false, 'first blood does not buy bombing');
+  assert.match(bombingAt22.reason, /bloodlust/i);
+  assert.match(bombingAt22.reason, /25/);
+  assert.match(bombingAt22.reason, /22/, 'the refusal names what she has');
+
+  const afterSabotage = performMadchenOperation(at22, GIRL.id, 'sabotage', target.id, { roll: 0 }).state;
+  assert.equal(madchenBloodlust(afterSabotage.dynasty.heirs[0]), 7, '22 − 15 = 7');
+  assert.equal(madchenOperationReadiness(afterSabotage, GIRL.id, 'bombing', target.id).ok, false, '7 bloodlust cannot buy the 25 bombing');
+
+  const at25 = withBloodlust(afterSabotage, 25);
+  assert.equal(madchenOperationReadiness(at25, GIRL.id, 'bombing', target.id).ok, true, '25 buys bombing once sabotage succeeded');
+
+  const afterBombing = performMadchenOperation(at25, GIRL.id, 'bombing', target.id, { roll: 0 }).state;
+  assert.equal(madchenBloodlust(afterBombing.dynasty.heirs[0]), 0, '25 − 25 = 0');
+  const knifeAt39 = madchenOperationReadiness(withBloodlust(afterBombing, 39), GIRL.id, 'assassination', target.id);
+  assert.equal(knifeAt39.ok, false, '39 cannot buy the knife');
+  assert.match(knifeAt39.reason, /bloodlust/i);
+  assert.match(knifeAt39.reason, /40/);
+  assert.match(knifeAt39.reason, /39/);
+  assert.equal(
+    madchenOperationReadiness(withBloodlust(afterBombing, 40), GIRL.id, 'assassination', target.id).ok,
+    true,
+    '40 buys the knife once bombing and sabotage succeeded'
+  );
+
+  const cold = withBloodlust(base, 0);
+  const refused = performMadchenOperation(cold, GIRL.id, 'sabotage', target.id, { roll: 1 });
+  assert.equal(refused.ok, false, 'a cold ledger cannot attempt, so no failure refund is minted');
+  assert.equal(refused.state, cold, 'a refused attempt leaves the campaign untouched');
+  assert.equal(madchenBloodlust(refused.state.dynasty.heirs[0]), 0);
+  assert.equal(madchenOperationReadiness(refused.state, GIRL.id, 'sabotage', target.id).ok, false);
+});
+
+test('heat cools 8 per cycle: the 80 lock is a rest beat, not a sentence', () => {
+  const base = blooded(campaign());
+  const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+
+  const at67 = withHeat(base, 67);
+  const failed = performMadchenOperation(at67, GIRL.id, 'sabotage', target.id, { roll: 1 });
+  assert.equal(failed.success, false);
+  assert.equal(madchenHeat(failed.state.dynasty.heirs[0]), 81, 'a failed operation at 67 adds 14 heat');
+  const locked = madchenOperationReadiness(failed.state, GIRL.id, 'sabotage', target.id);
+  assert.equal(locked.ok, false, 'heat 81 locks the cell');
+  assert.match(locked.reason, /heat/i);
+
+  const after = advanceGlobalCycle(failed.state);
+  assert.equal(madchenHeat(after.dynasty.heirs[0]), 81 - MADCHEN_HEAT_DECAY_PER_CYCLE);
+  assert.equal(madchenHeat(after.dynasty.heirs[0]), 73);
+  assert.equal(madchenOperationReadiness(after, GIRL.id, 'sabotage', target.id).ok, true, 'one rest cycle reopens the rung');
+
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 4)).dynasty.heirs[0]), 0, 'heat never goes below zero');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 0)).dynasty.heirs[0]), 0, 'zero stays zero');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 100)).dynasty.heirs[0]), 92, 'the cap cools, never exceeds 100');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 130)).dynasty.heirs[0]), 92, 'over-cap input is clamped before the cool');
+
+  const cold = withHeat(base, 0);
+  assert.equal(decayMadchenHeat(cold), cold, 'no heat means the same campaign reference');
+  const noHeirs: CampaignState = { ...base, dynasty: { ...base.dynasty, heirs: [] } };
+  assert.equal(decayMadchenHeat(noHeirs), noHeirs, 'an heir-less campaign is unchanged');
+  assert.deepEqual(decayMadchenHeat(noHeirs), noHeirs);
+  assert.equal(madchenHeat(withHeat(base, 81).dynasty.heirs[0]), 81, 'the input is not mutated');
 });
 
 test('sabotage, bombing and assassination chain with real consequences and spend bloodlust', () => {
@@ -146,21 +251,72 @@ test('a failed operation burns the coin and raises heat without moving the city'
   assert.equal(failed.state.dynasty.heirs[0].madchen?.operations?.[0].success, false);
 });
 
-test('humiliation destabilisation weakens all fighters in the next amphitheatre bout only', () => {
+test('humiliation shock shakes only the rivals and is spent by the one arena card that felt it', () => {
+  const signatures = (units: CombatState['units']) =>
+    units.map((u) => ({ id: u.id, faction: u.faction, attack: u.attack, armor: u.armor }));
   const base = campaign();
   const nation = base.nations[0];
   const plain = createCombatEncounter(nation, 'gladiator_games', base, { spectator: true });
-  const shockedCampaign: CampaignState = { ...base, arenaDestabilisation: { cycle: base.cycle, attack: 2, armor: 1, source: 'humiliation' } };
+  const shock = { cycle: base.cycle, attack: 2, armor: 1, source: 'humiliation' };
+  const shockedCampaign: CampaignState = { ...base, arenaDestabilisation: shock };
   const shocked = createCombatEncounter(nation, 'gladiator_games', shockedCampaign, { spectator: true });
-  const plainUnit = plain.units.find((u) => u.faction === 'player')!;
-  const shockedUnit = shocked.units.find((u) => u.id === plainUnit.id)!;
-  assert.ok(plainUnit && shockedUnit, 'both encounters field the same player unit');
-  assert.equal(shockedUnit.attack, Math.max(1, plainUnit.attack - 2));
-  assert.equal(shockedUnit.armor, Math.max(0, plainUnit.armor - 1));
-  assert.ok(shocked.logs.some((l) => l.id === 'log_humiliation_shock'));
-  const stale = createCombatEncounter(nation, 'gladiator_games', { ...shockedCampaign, arenaDestabilisation: { ...shockedCampaign.arenaDestabilisation!, cycle: base.cycle - 3 } }, { spectator: true });
-  assert.equal(stale.units.find((u) => u.id === plainUnit.id)!.attack, plainUnit.attack, 'the laughter fades after the next bout');
+
+  const plainPlayers = signatures(plain.units.filter((u) => u.faction === 'player'));
+  const shockedPlayers = signatures(shocked.units.filter((u) => u.faction === 'player'));
+  assert.deepEqual(shockedPlayers, plainPlayers, 'the player roster stands unshaken: the mockery costs rivals only');
+  const plainEnemies = plain.units.filter((u) => u.faction === 'enemy');
+  const shockedEnemies = shocked.units.filter((u) => u.faction === 'enemy');
+  assert.equal(shockedEnemies.length, plainEnemies.length);
+  for (const enemy of plainEnemies) {
+    const shaken = shockedEnemies.find((u) => u.id === enemy.id)!;
+    assert.ok(shaken, 'both encounters field the same rival unit');
+    assert.equal(shaken.attack, Math.max(1, enemy.attack - 2), 'rival attack −2, floored at 1');
+    assert.equal(shaken.armor, Math.max(0, enemy.armor - 1), 'rival armour −1, floored at 0');
+  }
+  const shockLog = shocked.logs.find((l) => l.id === 'log_humiliation_shock');
+  assert.ok(shockLog, 'the crowd tells the player exactly what changed');
+  assert.match(shockLog.text, /rivals' side/);
+  assert.equal(/every fighter/i.test(shockLog.text), false, 'the copy no longer blames the player own fighters');
+
+  const stale = createCombatEncounter(nation, 'gladiator_games', { ...shockedCampaign, arenaDestabilisation: { ...shock, cycle: base.cycle - 3 } }, { spectator: true });
+  assert.deepEqual(signatures(stale.units), signatures(plain.units), 'laughter older than the verdict cycle no longer lands');
   assert.equal(stale.logs.some((l) => l.id === 'log_humiliation_shock'), false);
+
+  const brawl = createCombatEncounter(nation, 'brawl', shockedCampaign);
+  const brawlPlain = createCombatEncounter(nation, 'brawl', base);
+  assert.deepEqual(signatures(brawl.units), signatures(brawlPlain.units), 'a non-arena mission ignores the waiting shock');
+  assert.equal(brawl.logs.some((l) => l.id === 'log_humiliation_shock'), false);
+  assert.equal(shockedCampaign.arenaDestabilisation?.attack, 2, 'reading the shock never consumes it');
+
+  const crushing: CampaignState = { ...base, arenaDestabilisation: { ...shock, attack: 99, armor: 99 } };
+  const crushed = createCombatEncounter(nation, 'gladiator_games', crushing, { spectator: true });
+  for (const enemy of crushed.units.filter((u) => u.faction === 'enemy')) {
+    assert.equal(enemy.attack, 1, 'shock never drops a rival below 1 attack');
+    assert.equal(enemy.armor, 0, 'shock never drops a rival below 0 armour');
+  }
+  assert.equal(crushed.logs.some((l) => l.id === 'log_humiliation_shock'), true);
+});
+
+test('one arena card spends the humiliation shock: the following card starts clean', () => {
+  const signatures = (units: CombatState['units']) =>
+    units.map((u) => ({ id: u.id, faction: u.faction, attack: u.attack, armor: u.armor }));
+  const base = campaign();
+  const nation = base.nations[0];
+  const shocked: CampaignState = { ...base, arenaDestabilisation: { cycle: base.cycle, attack: 2, armor: 1, source: 'humiliation' } };
+
+  assert.equal(spendArenaDestabilisation(shocked, 'brawl'), shocked, 'a non-arena mission leaves the shock waiting');
+  assert.equal(spendArenaDestabilisation(shocked, 'assassination'), shocked);
+  const spent = spendArenaDestabilisation(shocked, 'gladiator_games');
+  assert.equal(spent.arenaDestabilisation, null, 'the arena card consumes the shock');
+  assert.equal(shocked.arenaDestabilisation?.attack, 2, 'the input campaign is not mutated');
+
+  const first = createCombatEncounter(nation, 'gladiator_games', shocked, { spectator: true });
+  assert.equal(first.logs.some((l) => l.id === 'log_humiliation_shock'), true, 'the card right after the verdict feels it');
+  const nextCampaign = spendArenaDestabilisation({ ...shocked, cycle: shocked.cycle + 1 }, 'gladiator_games');
+  const second = createCombatEncounter(nation, 'gladiator_games', nextCampaign, { spectator: true });
+  const plainSecond = createCombatEncounter(nation, 'gladiator_games', { ...base, cycle: base.cycle + 1 }, { spectator: true });
+  assert.equal(second.logs.some((l) => l.id === 'log_humiliation_shock'), false, 'the laughter is spent once');
+  assert.deepEqual(signatures(second.units), signatures(plainSecond.units), 'the second card is a clean fight');
 });
 
 test('the revived beast roster includes the cave bear and the pack hyena', () => {

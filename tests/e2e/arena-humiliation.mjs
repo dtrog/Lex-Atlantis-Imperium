@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const shot = (name) => path.join(HERE, '..', '..', 'docs', 'screenshots', name);
 const ALLOWED_PROPS = new Set(['pacifier_scepter', 'rubber_chicken', 'pram_of_the_fallen', 'cap_and_bells', 'diaper_of_shame']);
@@ -23,7 +24,8 @@ const snap = () => driver.cdp.evaluate(() => {
   const verdictEl = q('spectacle-verdict');
   return {
     humiliation: a(root,'data-arena-humiliation'), fatality: a(root,'data-arena-fatality'), cinematic: a(root,'data-arena-cinematic'),
-    propsAttr: a(root,'data-arena-humiliation-props'), crowdAttr: a(root,'data-arena-humiliation-crowd'),
+    propsAttr: a(root,'data-arena-humiliation-props'), crowdAttr: a(root,'data-arena-humiliation-crowd'), reaction: a(root,'data-arena-verdict-reaction'),
+    camera: root?.querySelector('[data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') ?? null,
     attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'),
     combatPhase: a(root,'data-combat-phase'), overlay: a(root,'data-arena-overlay'), theatre: a(root,'data-arena-theatre'),
     eligible: a(host,'data-battle-highres-eligible'), applied: a(host,'data-battle-highres-applied'), meshes: a(host,'data-battle-skeletal-meshes'), animators: a(host,'data-battle-skeletal-animators'), bones: a(host,'data-battle-skeletal-bones'),
@@ -44,6 +46,7 @@ try {
   phase = 'world → real-time show';
   await driver.resetAndBoot('?autostart=1');
   await driver.navigateToWorld3D();
+  await openWorldTravel(driver);
   await driver.clickButton(/Gladiator Arena Fight/i);
   await sleep(700);
   await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
@@ -69,6 +72,7 @@ try {
   const wind = await snap();
   console.log('HUMILIATION WIND-UP', JSON.stringify({stage:wind.stage, windup:wind.windupText, props:wind.propsAttr, ritual:wind.ritual, scroll:wind.rootScroll}));
   assert.equal(wind.fatality, 'none', 'choosing Humiliation must not start the FATALITY cinematic');
+  assert.equal(wind.reaction, 'none', 'the tiers answer at the contact beat, not at the wind-up');
   assert.equal(wind.overlay, 'none', 'the verdict sheet leaves the sand for the mockery');
   assert.ok((wind.windupText || '').includes('The thumbs turn to mockery'), 'the wind-up uses the Humiliation line, not the slay line');
   assert.equal(wind.headerShown, false, 'header chrome hides for Humiliation');
@@ -76,6 +80,11 @@ try {
   assert.ok(wind.stage.width >= 1300 && wind.stage.height >= 700, 'the mockery keeps the full-bleed arena canvas: ' + JSON.stringify(wind.stage));
   assert.equal(wind.rootScroll.height, wind.rootScroll.client, 'no scroll while framing the mockery');
   assert.equal(wind.ritual, '0', 'the holo-seal and floating rings vanish for Humiliation');
+  const windCam = JSON.parse(wind.camera || 'null');
+  console.log('VERDICT CAMERA WIND-UP', JSON.stringify(windCam));
+  assert.ok(windCam && windCam.stage === 'wind-up', 'the verdict establishes on the planned wind-up camera');
+  assert.ok(windCam.radius <= 8.6, 'the wind-up lens stays on the sand (radius ≤ 8.6 m), got ' + windCam.radius);
+  assert.ok(windCam.clearanceDeg >= 14, 'the wind-up frame clears the horizon by ≥ 14°, got ' + windCam.clearanceDeg);
   await writeFile(shot('arena-humiliation-windup-live.png'), await driver.cdp.captureScreenshot());
   phase = 'humiliation strike';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-humiliation') === 'strike', 3000, 20, 'Humiliation strike never started');
@@ -85,6 +94,7 @@ try {
   console.log('HUMILIATION STRIKE', JSON.stringify({word:strike.wordText, move:strike.moveText, duel:strike.duelText, props:strike.propsAttr, propsText:strike.propsText, crowd:strike.crowdText, grade:strike.grade, wordBox:strike.wordBox, opacity:strike.wordOpacity, stage:strike.stage, scroll:strike.rootScroll}));
   assert.equal(strike.fatality, 'none', 'the strike is Humiliation, not a fatal blow');
   assert.equal(strike.humiliation, 'strike');
+  assert.equal(strike.reaction, 'laugh', 'the tiers answer a humiliation with a laugh at the strike');
   assert.equal(strike.wordText, 'HUMILIATION', 'the big title reads HUMILIATION, not FATALITY');
   assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the mockery title must be a large screen-filling word');
   assert.ok(strike.wordOpacity >= 0.8, 'the title is painted, not hidden under the capture');
@@ -101,6 +111,15 @@ try {
   assert.equal(strike.stage.height >= 700, true, 'no black-band shrink during Humiliation');
   assert.equal(strike.rootScroll.height, strike.rootScroll.client, 'no scroll in the middle of Humiliation');
   await writeFile(shot('arena-humiliation-strike-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'humiliation strike camera settle';
+  await driver.waitFor(() => { const raw = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') || ''; try { return JSON.parse(raw).stage === 'strike'; } catch { return false; } }, 9000, 25, 'verdict camera never settled on the strike shot');
+  const settledCam = JSON.parse((await snap()).camera || 'null');
+  console.log('VERDICT CAMERA STRIKE', JSON.stringify(settledCam));
+  assert.ok(settledCam && settledCam.stage === 'strike', 'the push-in reports the settled strike camera');
+  assert.ok(settledCam.radius <= 8.6, 'the strike lens stays on the sand (radius ≤ 8.6 m), got ' + settledCam.radius);
+  assert.ok(settledCam.clearanceDeg >= 4, 'the strike frame still clears the horizon by ≥ 4°, got ' + settledCam.clearanceDeg);
+  assert.ok(settledCam.fov <= windCam.fov, 'the strike tightens or holds the lens, never widens it');
+  await writeFile(shot('arena-humiliation-strike-settled-live.png'), await driver.cdp.captureScreenshot());
   phase = 'humiliation restore';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-humiliation') === 'none', 10000, 80, 'Humiliation never restored to the verdict');
   await sleep(350);
@@ -108,6 +127,8 @@ try {
   console.log('RESTORED', JSON.stringify({overlay:restored.overlay, verdict:restored.verdict, receipt:restored.receipt, gradeBefore, gradeAfter:restored.grade, stage:restored.stage, ritual:restored.ritual}));
   assert.equal(restored.combatPhase, 'victory');
   assert.equal(restored.overlay, 'verdict', 'the verdict returns after the short spectacle');
+  assert.equal(restored.reaction, 'none', 'the reaction is cleared with the cutscene');
+  assert.equal(restored.camera, null, 'the camera diagnostic is cleared with the cutscene');
   assert.equal(restored.verdict, true, 'the receipt is visible again');
   assert.ok((restored.receipt || '').includes('No blood is spilled'), 'the receipt says the fallen were not executed');
   assert.ok((restored.receipt || '').toLowerCase().includes('spectacle rises'), 'the receipt announces the spectacle lift');
@@ -119,5 +140,5 @@ try {
   assert.equal(restored.railShown, true, 'fighter rail returns after Humiliation');
   await writeFile(shot('arena-humiliation-restored-live.png'), await driver.cdp.captureScreenshot());
   await driver.clearErrorsAndAssertClean('arena humiliation');
-  console.log(JSON.stringify({ ok:true, screenshots:['arena-humiliation-windup-live.png','arena-humiliation-strike-live.png','arena-humiliation-restored-live.png'], props:propIds, grade:{before:gradeBefore,after:Number(restored.grade)}, title:strike.wordText, stage:strike.stage }));
+  console.log(JSON.stringify({ ok:true, screenshots:['arena-humiliation-windup-live.png','arena-humiliation-strike-live.png','arena-humiliation-strike-settled-live.png','arena-humiliation-restored-live.png'], camera:{windup:windCam,strike:settledCam}, props:propIds, grade:{before:gradeBefore,after:Number(restored.grade)}, title:strike.wordText, stage:strike.stage }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

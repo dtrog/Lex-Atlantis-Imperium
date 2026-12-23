@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
@@ -141,4 +143,23 @@ test('the exact fitness rule: rejected disqualifies, approved requires a match, 
   // A corrupt heir record with no trait array is treated as carrying no traits.
   const corrupt = { ...makeHeir('heir_corrupt', []), inheritedTraitIds: undefined as unknown as DynastyHeir['inheritedTraitIds'] };
   assert.equal(isHeirFit(corrupt, policy([], [])), true);
+});
+
+test('the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT designation', () => {
+  const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
+  assert.match(
+    polity,
+    /const heirFit = isHeirFit\(heir, campaign\.eugenicsPolicy\);/,
+    'the heir card derives its verdict from the engine, not a copy'
+  );
+  assert.ok(polity.includes('data-testid="heir-trait-standard"'), 'the heir card carries a trait-standard verdict line');
+  assert.match(polity, /\{heirFit \? 'FIT' : 'UNFIT'\}/, 'the heir card prints FIT or UNFIT');
+  assert.ok(polity.includes("confirmLabel: 'Confirm UNFIT designation'"), 'UNFIT designation requires an explicit confirmation');
+  assert.ok(polity.includes("confirmLabel: 'Confirm UNFIT ascension'"), 'UNFIT ascension requires an explicit confirmation');
+});
+
+test('the Eugenics doctrine §I states the Wave 88 birth rule', () => {
+  const doc = readFileSync(join(process.cwd(), 'docs/eugenics-doctrine.md'), 'utf8');
+  assert.match(doc, /Birth rule \(Wave 88\)/);
+  assert.match(doc, /first approved trait in policy order replaces the second parent trait/);
 });

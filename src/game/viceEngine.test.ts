@@ -4,7 +4,8 @@ import { createInitialCampaign } from './strategyEngine';
 import { initialSpouseState } from './spouseDynamics';
 import { normalizeCampaign } from './saveSystem';
 import {
-  assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
+  addDrugDependence, assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
+  CHEMIST_DOSE_DEPENDENCE, doseDependence,
   initialViceState, playerWithdrawalEnergyCost, sellSubstance, stepVice, treatDrugAddiction,
 } from './viceEngine';
 import type { AutonomousAgent, CampaignState, SubstanceId } from './types';
@@ -524,4 +525,20 @@ test('withdrawal energy cost scales with habit and a corrupt player habit is rep
   const normalized = normalizeCampaign(corrupt);
   assert.equal(normalized.viceState!.playerAddiction, 0);
   assert.equal(normalized.viceState!.playerWithdrawal, 0);
+});
+
+test('Wave 88 — the shared dependence helper starts undefined at 0, caps at 100 and preserves siblings', () => {
+  assert.equal(CHEMIST_DOSE_DEPENDENCE, 12);
+  assert.equal(doseDependence(undefined, CHEMIST_DOSE_DEPENDENCE), CHEMIST_DOSE_DEPENDENCE);
+  assert.equal(doseDependence(Number.NaN, 10), 10, 'a corrupt dependence starts at 0');
+  assert.equal(doseDependence(95, CHEMIST_DOSE_DEPENDENCE), 100, 'dependence caps at 100');
+  assert.equal(doseDependence(100, CHEMIST_DOSE_DEPENDENCE), 100, 'a maximum habit is not reduced');
+
+  const before = { id: 's1', withdrawal: 44, drugAddiction: undefined as number | undefined };
+  const after = addDrugDependence(before);
+  assert.equal(after.drugAddiction, CHEMIST_DOSE_DEPENDENCE);
+  assert.equal(after.withdrawal, 44, 'withdrawal is left alone');
+  assert.equal(after.id, 's1');
+  assert.equal(before.drugAddiction, undefined, 'the helper returns a new object and never mutates its subject');
+  assert.equal(addDrugDependence(after, 14).drugAddiction, 26, 'doses accumulate in the shared ledger');
 });

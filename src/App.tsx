@@ -80,6 +80,7 @@ import {
   executeEnemyTurn,
   executeMove,
   executeNpcAlliesTurn,
+  spendArenaDestabilisation,
   triggerSwarmOverwatch,
 } from './game/combatEngine';
 import {
@@ -159,7 +160,7 @@ import {
   GeminiCollabPayload,
   getOfficeDef,
   issuePolityDirective,
-  stepAutonomousPolity,
+  stepAutonomousPolityManual,
   vetNewAutonomousCitizen,
   vetCitizenCandidate,
   requestNewIdentity,
@@ -261,6 +262,7 @@ import {
 } from './game/financeEngine';
 import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
+import { sealChanceryVeil, declineChanceryVeil } from './game/chanceryVeil';
 import { conductSurveillanceSweep } from './game/stateSecurityEngine';
 import { enslaveInmate, tortureInmate, experimentOnInmate, developWonderWeapon, deployWonderWeapon } from './game/psychwarEngine';
 import { chooseEugenicsTraits, terminateUnfitHeir, enslaveUnfitHeir, terminateUnfitLineage, sentenceUnfitToOrphanage } from './game/eugenicsEngine';
@@ -282,6 +284,7 @@ import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
 import { performMadchenOperation, type MadchenOperationKind } from './game/madchenOperations';
+import { madchenFirstBloodOpponent } from './game/madchenBloodRites';
 import { spawnOperative, dismissOperative, directOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
@@ -465,6 +468,7 @@ function spotlightWorld3D() {
 const GUIDE_ANCHORS = new Set([
   'household-hub-panel',
   'domus-heir-card',
+  'madchen-blood-rites',
   'civic-instruments',
   'civic-role-panel',
 ]);
@@ -1273,7 +1277,8 @@ export default function App() {
     (
       category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match' | 'pram_spectacle' | 'cruelty_match' | 'hybrid_spectacle',
       calling?: ArenaCallingId,
-      subjectId?: string
+      subjectId?: string,
+      madchenId?: string
     ) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
@@ -1283,12 +1288,23 @@ export default function App() {
         }
       }
       // Ludi Unterkind prefers the player's own Mädchen for her first kill;
-      // the Unterkind is the victim, not the fighter.
+      // the Unterkind is the victim, not the fighter. A blood-rite mission names
+      // the exact daughter so its CTA never starts the wrong girl's rite.
+      const requestedMadchenId =
+        category === 'unterkind_practice' && typeof madchenId === 'string' && madchenId.length > 0
+          ? madchenId
+          : undefined;
       const madchen =
         category === 'unterkind_practice'
-          ? campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
-            campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
+          ? requestedMadchenId
+            ? campaign.dynasty.heirs.find((h) => h.id === requestedMadchenId && h.madchen?.enrolled)
+            : campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
+              campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
           : undefined;
+      if (requestedMadchenId && !madchen) {
+        showToast('That Mädchen is no longer enrolled at the camps.');
+        return false;
+      }
       const unterkind = category === 'unterkind_practice' ? (campaign.unterkind ?? [])[0] : undefined;
       // A calling can name exactly which subject enters its show. When it
       // does, never silently substitute someone else; a stale id rejects the
@@ -1379,12 +1395,16 @@ export default function App() {
         showToast('No one from that roster is available for the sand.');
         return false;
       }
+      // First Blood's opponent is explicitly the Ludi's male Unterkind. Other
+      // Unterkinder keep their own recorded sex; no blanket recast here.
+      const firstBloodVictim = madchen ? madchenFirstBloodOpponent(campaign) : undefined;
       const victim =
-        fighter.kind === 'madchen'
+        fighter.kind === 'madchen' && firstBloodVictim
           ? {
               kind: 'unterkind' as const,
-              id: unterkind?.id ?? 'arena_unterkind_orphan',
-              name: unterkind?.name ?? 'Unterkind Orphan',
+              id: firstBloodVictim.id,
+              name: firstBloodVictim.name,
+              gender: firstBloodVictim.gender,
             }
           : undefined;
       const nation = campaign.nations[0];
@@ -1900,6 +1920,8 @@ export default function App() {
 
     const levelBefore = campaign.level;
     let next = applyCombatOutcome(campaign, graded);
+    // A humiliation's after-shock is spent by the one arena card that felt it.
+    next = spendArenaDestabilisation(next, combat.missionType);
     if (combat.livingWorldChallengeId) {
       next = settleArenaChallenge(next, combat.livingWorldChallengeId, {
         won: outcome.victory,
@@ -2873,7 +2895,7 @@ export default function App() {
             }}
             onStepPolity={() => {
               audioEngine.playClick();
-              setCampaign((prev) => stepAutonomousPolity(prev));
+              setCampaign((prev) => stepAutonomousPolityManual(prev));
             }}
             onIssueDirective={(
               agentId: string,
@@ -3631,6 +3653,9 @@ export default function App() {
                 return res.state;
               });
             }}
+            onEnterMadchenBloodRite={(heirId: string) =>
+              launchSpectatorBout('unterkind_practice', undefined, undefined, heirId)
+            }
             onExecuteMadchenOperation={(heirId: string, kind: MadchenOperationKind, targetId: string) => {
               const res = performMadchenOperation(campaign, heirId, kind, targetId);
               if (res.ok) {
@@ -4657,6 +4682,20 @@ export default function App() {
             onApplyZersetzung={(targetId, targetKind, techniqueId) => {
               audioEngine.playClick();
               const res = applyZersetzung(campaign, targetId, targetKind, techniqueId);
+              setCampaign(res.state);
+              if (!res.ok) showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onSealChanceryVeil={(heirId) => {
+              audioEngine.playSealStamp();
+              const res = sealChanceryVeil(campaign, heirId);
+              setCampaign(res.state);
+              if (!res.ok) showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDeclineChanceryVeil={(heirId) => {
+              audioEngine.playClick();
+              const res = declineChanceryVeil(campaign, heirId);
               setCampaign(res.state);
               if (!res.ok) showToast(res.message);
               return { ok: res.ok, message: res.message };

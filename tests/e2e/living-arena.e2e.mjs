@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { COMBAT_CANVAS_SELECTOR, WORLD_CANVAS_SELECTOR } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -7485,6 +7486,7 @@ export function registerTests(register) {
         'the Doctrinal Offices strip did not mount in the 3D World'
       );
 
+      await openWorldTravel(driver);
       const initial = await readOfficeWorldPanel(driver);
       assert.equal(initial.strip, true, 'world3d-offices strip did not render');
       assert.equal(initial.landmarkButtons.length, 1, 'expected exactly one Doctrinal Offices landmark button');

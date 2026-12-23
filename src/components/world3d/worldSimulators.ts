@@ -134,10 +134,12 @@ export function computeStructuralSceneKey(
     .map((h) => `${h.id}|${h.name}|${h.doctrineFocus}`)
     .join(';');
 
+  // Rival influence is a volatile cycle stat (+3 per cycle): the «Rival · Inf N%»
+  // sprite repaints its texture in place, so it must not invalidate the cast.
   const rivalsKey = campaign.rivalFactions
     .map(
       (r) =>
-        `${r.id}|${r.disenfranchised ? 1 : 0}|${r.leaderName}|${r.stigmatizedSuffix}|${r.influence}`,
+        `${r.id}|${r.disenfranchised ? 1 : 0}|${r.leaderName}|${r.stigmatizedSuffix}`,
     )
     .join(';');
 

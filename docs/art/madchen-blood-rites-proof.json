@@ -1,0 +1,344 @@
+{
+  "schema": "lex-atlantis.madchen-blood-rites.v1",
+  "objective": "m09672 — male Unterkind First Blood; further bloods join bloodlust, fatalities and humiliations; Elite evolution wired into missions",
+  "status": "pass",
+  "date": "2026-12-23",
+  "rules": {
+    "thresholds": [
+      {
+        "blood": 1,
+        "bloodlust": 0,
+        "fatalities": 0,
+        "humiliations": 0
+      },
+      {
+        "blood": 2,
+        "bloodlust": 30,
+        "fatalities": 1,
+        "humiliations": 1
+      },
+      {
+        "blood": 3,
+        "bloodlust": 45,
+        "fatalities": 2,
+        "humiliations": 2
+      },
+      {
+        "blood": 4,
+        "bloodlust": 60,
+        "fatalities": 3,
+        "humiliations": 3
+      }
+    ],
+    "firstBloodOpponent": "first male Unterkind in orphanage, otherwise explicit male Unterkind Orphan fallback; female corrupted children keep their sex and are skipped",
+    "spareCounts": false,
+    "duplicateBoutIdNoOp": true,
+    "graduationRequires": [
+      "trainingCycles >= 4",
+      "all four bloods sealed"
+    ],
+    "legacyGraduateStaysElite": true
+  },
+  "live": {
+    "script": "tests/e2e/madchen-blood-rites.mjs",
+    "command": "node tests/e2e/madchen-blood-rites.mjs",
+    "exitCode": 0,
+    "marker": "MADCHEN_BLOOD_RITES_OK",
+    "heir": "Lyra Corvus (heir_e2e_lyra)",
+    "startBill": "Lyra Corvus vs Corrupted Brother",
+    "femaleSiblingFirstInRoster": true,
+    "bouts": [
+      {
+        "bout": 1,
+        "phase": "victory",
+        "verdict": "slay",
+        "settled": {
+          "bloodlust": 22,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 1,
+            "fatalities": 1,
+            "humiliations": 0,
+            "lastBoutId": "55fff4f4-da93-4a23-8738-f0315bc4f44c"
+          },
+          "graduated": false,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14289,
+        "opponent": "Corrupted Brother"
+      },
+      {
+        "bout": 2,
+        "phase": "victory",
+        "verdict": "humiliate",
+        "settled": {
+          "bloodlust": 30,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 2,
+            "fatalities": 1,
+            "humiliations": 1,
+            "lastBoutId": "e952e1a3-d752-408d-bafd-5d2c5449b3fc"
+          },
+          "graduated": false,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14287,
+        "opponent": "Second Branded Son"
+      },
+      {
+        "bout": 3,
+        "phase": "victory",
+        "verdict": "slay",
+        "settled": {
+          "bloodlust": 38,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 2,
+            "fatalities": 2,
+            "humiliations": 1,
+            "lastBoutId": "a2f75299-bf21-4757-aa5d-7a5781df01e9"
+          },
+          "graduated": false,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14345,
+        "opponent": "Third Branded Son"
+      },
+      {
+        "bout": 4,
+        "phase": "victory",
+        "verdict": "humiliate",
+        "settled": {
+          "bloodlust": 46,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 3,
+            "fatalities": 2,
+            "humiliations": 2,
+            "lastBoutId": "c8487695-85d4-4a09-83ec-fe52ca9b487d"
+          },
+          "graduated": false,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14306,
+        "opponent": "Fourth Branded Son"
+      },
+      {
+        "bout": 5,
+        "phase": "victory",
+        "verdict": "slay",
+        "settled": {
+          "bloodlust": 54,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 3,
+            "fatalities": 3,
+            "humiliations": 2,
+            "lastBoutId": "fd47aa9e-7c3c-4873-9d1b-6721ed1643e9"
+          },
+          "graduated": false,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14370,
+        "opponent": "Fifth Branded Son"
+      },
+      {
+        "bout": 6,
+        "phase": "victory",
+        "verdict": "humiliate",
+        "settled": {
+          "bloodlust": 62,
+          "firstBloodCycle": 1,
+          "rites": {
+            "completed": 4,
+            "fatalities": 3,
+            "humiliations": 3,
+            "lastBoutId": "28f2a842-9b7d-4f14-958c-bcc99e925555"
+          },
+          "graduated": true,
+          "trainingCycles": 4,
+          "destabilised": false
+        },
+        "elapsedMs": 14516,
+        "opponent": "Sixth Branded Son"
+      }
+    ],
+    "final": {
+      "bloodlust": 62,
+      "bloodRitesCompleted": 4,
+      "fatalities": 3,
+      "humiliations": 3,
+      "firstBloodCycle": 1,
+      "graduated": true,
+      "trainingCycles": 4,
+      "allStates": "sealed",
+      "enterButton": null,
+      "eliteLabel": "MÄDCHEN · ELITE"
+    },
+    "screenshots": [
+      {
+        "path": "docs/screenshots/madchen-rites-first-blood-live.png",
+        "bytes": 1079615,
+        "md5": "37e7a0703d0a6ff42a76f8953eb95b3e",
+        "sha256": "430a243db8fa578bf480140a4514b85f561d7802aa6fe1b7f062aabf1dc374cb"
+      },
+      {
+        "path": "docs/screenshots/madchen-rites-first-verdict-live.png",
+        "bytes": 1166368,
+        "md5": "7b92411205a2a61ee46434bb4d6e4e40",
+        "sha256": "c5cdc9c8404533694ade28b3b8da801e1e4f18712334934a43958950d9db3caf"
+      },
+      {
+        "path": "docs/screenshots/madchen-rites-second-blood-verdict-live.png",
+        "bytes": 1192583,
+        "md5": "e56a70d2f6f5d1840697f2a769af8ccd",
+        "sha256": "98bbd45f6fe9387658ba43d7f17b3cce9fec130a87f05c0df66fadcc3a86e504"
+      },
+      {
+        "path": "docs/screenshots/madchen-rites-second-blood-sealed-live.png",
+        "bytes": 263755,
+        "md5": "51b534aa71e998c3f3702662925fb2d2",
+        "sha256": "b612f1f3d66188ac457f31e9b6897d7ab8a5be91b52cf17a31a082bdc4fb8541"
+      },
+      {
+        "path": "docs/screenshots/madchen-rites-elite-live.png",
+        "bytes": 265641,
+        "md5": "d4d3d49ded8a6a46675efeaaabcfb1c6",
+        "sha256": "cfc84904c8b20a8afcd7118f128210a533001f77f6ef42a8efc82e7a72f36475"
+      }
+    ],
+    "method": "Each of six real CTA bouts runs in a fresh headless Chrome; the real campaign autosave is carried through Save -> Load Autosave. No campaign mutation hook is called during the run."
+  },
+  "gates": {
+    "lint": "npm run lint exit 0",
+    "unit": {
+      "command": "npm test",
+      "tests": 2431,
+      "pass": 2431,
+      "fail": 0,
+      "cancelled": 0
+    },
+    "diffCheck": "git diff --check exit 0"
+  },
+  "files": [
+    {
+      "path": "docs/madchen-blood-rites.md",
+      "bytes": 6818,
+      "md5": "f8fb74671f73281eeae56b028c7ffa67",
+      "sha256": "8ff0c5b3e430c334ceab35eb88b03866d120f076606ace988d5aa1398bee5161"
+    },
+    {
+      "path": "DOCUMENTATION.md",
+      "bytes": 228393,
+      "md5": "29d1c76d1bf474f91a5cfbc5e0d647a9",
+      "sha256": "6f10ee7158ea50f6d954ffe9e00f7f75fb3121cba9a2cb97f4bee95dad636e0d"
+    },
+    {
+      "path": "tests/e2e/madchen-blood-rites.mjs",
+      "bytes": 13352,
+      "md5": "17a8977f70d9149e4975a2e965b65122",
+      "sha256": "88b37b1f0d56668c0c0f8b3c34ca82a85d81752339c5895fd58a732c9f043b6e"
+    },
+    {
+      "path": "src/game/madchenBloodRites.ts",
+      "bytes": 7163,
+      "md5": "60f58acfd24c1afd1b8b4b8254f437c0",
+      "sha256": "50cc60123d50ea39352bad38fbb5b015ca1ec8ca34cfaa794c4518aea59a6c5f"
+    },
+    {
+      "path": "src/game/madchenBloodRites.test.ts",
+      "bytes": 9734,
+      "md5": "b64fed7d5d71aedcac67db963241d43a",
+      "sha256": "33f42bda9228f3c4148cce90593e49886311214fe5d7de0a0ecf2b3f01ee5326"
+    },
+    {
+      "path": "src/game/madchenEngine.ts",
+      "bytes": 7097,
+      "md5": "6937b8655dc59457b728f1ecf3411e92",
+      "sha256": "d53769081ed1b5ed0d21733714dbe4dd4e293b7c2057088fe82d632ea5ba4411"
+    },
+    {
+      "path": "src/game/strategyEngine.ts",
+      "bytes": 196177,
+      "md5": "dc3171d8387306a64ec7f02ebafd2f19",
+      "sha256": "82ee5d27f32e26f146181da6c5e230d0242adc1f57e0819e0cc8b4443e0ea3a5"
+    },
+    {
+      "path": "src/game/combatEngine.ts",
+      "bytes": 114148,
+      "md5": "d8e50fe3bc23015eaa5ad792f53a756b",
+      "sha256": "60445ca83ffb2604088090228f4acc737cfd690e4b9ab09a4eebbc000e12797a"
+    },
+    {
+      "path": "src/components/MadchenOperationsPanel.tsx",
+      "bytes": 10915,
+      "md5": "de0c488e7b62b6a46f9aa97dbe6593c9",
+      "sha256": "d7be1e93df5da3d7829a2e07619911e48a172e10a8ac793d7b90e45465106db9"
+    },
+    {
+      "path": "src/components/PolityView.tsx",
+      "bytes": 423545,
+      "md5": "ccf5bcb487213299a3c74ba2d99feb1c",
+      "sha256": "7b045a233b264220a92e756ec1c6885924585e1bec9aa32c9cc7f66b6500b550"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 214671,
+      "md5": "5507cacccbce3667371455a1cff1d614",
+      "sha256": "1af66b05f917ce77643f2b2c0b51e3a39ca4ffd56297e8f67c618440a98fabaf"
+    },
+    {
+      "path": "src/game/types.ts",
+      "bytes": 112777,
+      "md5": "e81941e413433f9c88b9c97cc7d2de2d",
+      "sha256": "8a454ec5cc77fa07cc7f7ebb2aef31580f0a6b6fcce2d35e36e2aa90d588bb25"
+    },
+    {
+      "path": "src/game/saveSystem.ts",
+      "bytes": 84323,
+      "md5": "be66a652325123cbe3e9e3b1c2c70c25",
+      "sha256": "503c95bddda97494d9ca855d43c7544ae8c6f32e49b04544cfe24995f8582da1"
+    },
+    {
+      "path": "docs/screenshots/madchen-rites-first-blood-live.png",
+      "bytes": 1079615,
+      "md5": "37e7a0703d0a6ff42a76f8953eb95b3e",
+      "sha256": "430a243db8fa578bf480140a4514b85f561d7802aa6fe1b7f062aabf1dc374cb"
+    },
+    {
+      "path": "docs/screenshots/madchen-rites-first-verdict-live.png",
+      "bytes": 1166368,
+      "md5": "7b92411205a2a61ee46434bb4d6e4e40",
+      "sha256": "c5cdc9c8404533694ade28b3b8da801e1e4f18712334934a43958950d9db3caf"
+    },
+    {
+      "path": "docs/screenshots/madchen-rites-second-blood-verdict-live.png",
+      "bytes": 1192583,
+      "md5": "e56a70d2f6f5d1840697f2a769af8ccd",
+      "sha256": "98bbd45f6fe9387658ba43d7f17b3cce9fec130a87f05c0df66fadcc3a86e504"
+    },
+    {
+      "path": "docs/screenshots/madchen-rites-second-blood-sealed-live.png",
+      "bytes": 263755,
+      "md5": "51b534aa71e998c3f3702662925fb2d2",
+      "sha256": "b612f1f3d66188ac457f31e9b6897d7ab8a5be91b52cf17a31a082bdc4fb8541"
+    },
+    {
+      "path": "docs/screenshots/madchen-rites-elite-live.png",
+      "bytes": 265641,
+      "md5": "d4d3d49ded8a6a46675efeaaabcfb1c6",
+      "sha256": "cfc84904c8b20a8afcd7118f128210a533001f77f6ef42a8efc82e7a72f36475"
+    }
+  ],
+  "limits": [
+    "A second WebGL arena in one headless Chrome lost its GPU channel (GPU state invalid after WaitForGetOffsetInRange) on this Mac; the official proof therefore hands the real autosave to a fresh headless browser per bout. Six shows in one interactive browser remain unverified.",
+    "Computer Use Chrome access was denied/timed out earlier; user-facing Chrome was not driven.",
+    "No new 3D model or texture was part of this blood-rite slice."
+  ]
+}

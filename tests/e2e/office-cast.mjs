@@ -14,6 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, analyzePng, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -142,6 +143,7 @@ try {
     'The five Doctrinal Offices chips did not mount',
   );
   const dossiers = [];
+  await openWorldTravel(driver);
   for (const office of OFFICES) {
     await driver.cdp.evaluate((id) => {
       document.querySelector(`[data-testid="world3d-office-chip-${id}"]`)?.click();

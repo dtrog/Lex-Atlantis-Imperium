@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', '..', 'docs', 'screenshots', 'arena-postfight-theatre-live.png');
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
@@ -38,6 +39,7 @@ const snap = () => driver.cdp.evaluate(() => {
 try {
   await driver.resetAndBoot('?autostart=1');
   await driver.navigateToWorld3D();
+  await openWorldTravel(driver);
   await driver.clickButton(/Gladiator Arena Fight/i);
   await sleep(700);
   await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');

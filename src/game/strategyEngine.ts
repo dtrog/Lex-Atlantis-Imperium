@@ -78,11 +78,13 @@ import { stepMarkusTutor } from './markusTutorEngine';
 import { stepMarkusLedger } from './markusLedger';
 import { stepCensus } from './censusEngine';
 import { stepDamnatio } from './damnatioEngine';
+import { stepChanceryVeils } from './chanceryVeil';
 import { createInitialCivicRoleState } from './civicRoleEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
-import { stepMadchenTraining } from './madchenEngine';
-import { recordMadchenArenaVictory } from './madchenOperations';
+import { graduateMadchenIfReady, stepMadchenTraining } from './madchenEngine';
+import { decayMadchenHeat, madchenBloodlust, recordMadchenArenaVictory } from './madchenOperations';
+import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, recordMadchenBloodRiteBout } from './madchenBloodRites';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
@@ -3714,7 +3716,16 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
   // envoys who attended. Ungraded legacy fixtures keep their old, inert path.
   // Wave 30: the sand remembers its victors — surviving roster fighters may
   // take a persistent wound home from the card.
-  const withWounds = applyArenaWounds(settled, outcome);
+  // Iteration 4 (RF-1): every house fighter reported fallen leaves the roster on
+  // any arena card. Spectator cards already removed theirs in
+  // applyCombatOutcomeBase; the presence check makes those calls no-ops.
+  let withFallenRemoved: CampaignState = settled;
+  for (const report of outcome.arenaFighters ?? []) {
+    if (report && report.survived === false && typeof report.fighterKey === 'string') {
+      withFallenRemoved = removeFallenHouseFighter(withFallenRemoved, report.fighterKey);
+    }
+  }
+  const withWounds = applyArenaWounds(withFallenRemoved, outcome);
   // Wave 33: every arena card also writes the fighters' career ledger.
   const withCareers = recordArenaCareers(withWounds, outcome);
   // Wave 36: the enemy champions on the card are remembered in the Rivals' Dossier.
@@ -3731,6 +3742,48 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
       ? recordDeed(withDiplomacy, 'arena_humiliation', 'Humiliated a fighter on the sand')
       : withDiplomacy;
   return recordArenaSeasonBout(withHumiliationDeed, outcome);
+}
+
+/**
+ * Iteration 4 (RF-1): a house fighter reported fallen on an arena card leaves
+ * the roster and queues one body for the Libitinarius. Idempotent: when the
+ * fighter is no longer on the roster (already removed by the spectator branch
+ * or by an earlier call) the exact same campaign reference is returned and no
+ * second remains is recorded. Unknown, ally:* and foe:* keys are no-ops.
+ */
+export function removeFallenHouseFighter(
+  campaign: CampaignState,
+  fighterKey: string,
+  cause = 'slain on the sand'
+): CampaignState {
+  if (typeof fighterKey !== 'string') return campaign;
+  const sep = fighterKey.indexOf(':');
+  if (sep <= 0 || sep === fighterKey.length - 1) return campaign;
+  const kind = fighterKey.slice(0, sep);
+  const id = fighterKey.slice(sep + 1);
+  if (kind === 'beast' || kind === 'hybrid') {
+    const pet = campaign.pets?.find((p) => p.id === id);
+    if (!pet) return campaign;
+    const without = {
+      ...campaign,
+      pets: campaign.pets.filter((p) => p.id !== id),
+      ...(campaign.activePetId === id ? { activePetId: null } : {}),
+    };
+    return recordRemains(without, { name: pet.name || id, kind: 'other', cause });
+  }
+  if (kind === 'slave') {
+    if (!campaign.slaves?.some((s) => s.id === id)) return campaign;
+    return consumeSentient(campaign, id, 'slave', cause);
+  }
+  if (kind === 'child') {
+    if (!campaign.dynasty?.heirs?.some((h) => h.id === id)) return campaign;
+    return consumeSentient(campaign, id, 'heir', cause);
+  }
+  if (kind === 'spouse') {
+    if (campaign.dynasty?.spouseAgentId !== id) return campaign;
+    return { ...consumeSentient(campaign, id, 'spouse', cause), spouseState: null };
+  }
+  return campaign;
 }
 
 /** A finite number from an outcome field, or `fallback`: settlement never stores NaN. */
@@ -3789,27 +3842,60 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         let next: CampaignState = victim
           ? { ...campaign, unterkind: (campaign.unterkind ?? []).filter((u) => u.id !== victim.id) }
           : campaign;
+        const heirKey = fighter.heirId ?? fighter.id;
+        const beforeRites = madchenBloodRiteRecord(next.dynasty.heirs.find((h) => h.id === heirKey));
+        const hadFirstBlood = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.firstBloodCycle !== undefined;
+        const wasElite = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.graduated ?? false;
+        const killWord = hadFirstBlood ? 'another kill' : 'her first kill';
         next = recordRemains(next, {
           name: victim?.name ?? 'an Unterkind',
           kind: 'other',
-          cause: 'the Mädchen\'s first kill on the sand',
+          cause: hadFirstBlood ? 'the Mädchen\'s kill on the sand' : 'the Mädchen\'s first kill on the sand',
         });
-        next = grantFighterXp(next, 'child', fighter.heirId ?? fighter.id, ARENA_XP_WIN);
+        next = grantFighterXp(next, 'child', heirKey, ARENA_XP_WIN);
         next = recordDeed(
           next,
           'execution',
-          `${fighter.name} took her first kill — ${victim?.name ?? 'an Unterkind'} died on the sand.`
+          `${fighter.name} took ${killWord} — ${victim?.name ?? 'an Unterkind'} died on the sand.`
         );
         // The arena feeds the Mädchen ledger: first blood is set once and
         // lifts bloodlust sharply; later victories add a smaller surge.
-        next = recordMadchenArenaVictory(next, fighter.heirId ?? fighter.id);
+        const firstBloodEligible =
+          outcome.spectatorBout.category === 'unterkind_practice' &&
+          outcome.spectatorBout.victim?.kind === 'unterkind' &&
+          outcome.spectatorBout.victim?.gender === 'male';
+        next = recordMadchenArenaVictory(next, heirKey, { firstBloodEligible });
+        // Only a verdict actually given at the thumbs counts. A spare is still
+        // a kill, but the bloods demand both the slay and the humiliation.
+        next = recordMadchenBloodRiteBout(next, heirKey, outcome.spectacleVerdict, outcome.spectatorBout.boutId);
+        // Four drills alone cannot make an Elite: final promotion is checked
+        // again right here, and pays its purse exactly once via the graduated latch.
+        next = graduateMadchenIfReady(next, heirKey);
+        const afterRites = madchenBloodRiteRecord(next.dynasty.heirs.find((h) => h.id === heirKey));
+        const afterHeir = next.dynasty.heirs.find((h) => h.id === heirKey);
+        const newRite = afterRites.completed > beforeRites.completed ? MADCHEN_BLOOD_RITES[afterRites.completed - 1] : undefined;
+        const eliteNow = !wasElite && (afterHeir?.madchen?.graduated ?? false);
+        const nextRite = MADCHEN_BLOOD_RITES[afterRites.completed];
+        const bloodProgress = afterRites.completed >= MADCHEN_BLOOD_RITES.length
+          ? 'Four bloods are sealed.'
+          : `${afterRites.completed}/4 bloods sealed. Next: ${nextRite?.title ?? '—'} — bloodlust ${nextRite?.bloodlust ?? 0}, ${nextRite?.fatalities ?? 0} slay, ${nextRite?.humiliations ?? 0} humiliation (you have ${madchenBloodlust(afterHeir)}, ${afterRites.fatalities}, ${afterRites.humiliations}).`;
+        const firstSealedNow = !hadFirstBlood && afterHeir?.madchen?.firstBloodCycle !== undefined;
+        const briefing = firstSealedNow
+          ? `“${fighter.name} took her first kill — ${victim?.name ?? 'the Unterkind'} lies on the sand. First Blood is sealed against the male Unterkind. ${bloodProgress}”`
+          : !hadFirstBlood
+            ? `“${fighter.name} wins — but First Blood still awaits the Ludi's male Unterkind. ${bloodProgress}”`
+          : eliteNow
+            ? `“${fighter.name} seals ${newRite?.title ?? 'the Fourth Blood'} and ascends to Mädchen · Elite — four drills, four bloods, one blade.”`
+            : newRite
+              ? `“${fighter.name} seals the ${newRite.title} after ${killWord}. ${eliteNow ? '' : bloodProgress}”`
+              : `“${fighter.name} takes ${killWord}; bloodlust rises to ${madchenBloodlust(afterHeir)}. ${bloodProgress}”`;
         return {
           ...next,
           dinarii: campaign.dinarii + outcome.dinariiEarned,
           ethicalScore: clamp(campaign.ethicalScore - 6, -100, 100),
           alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 3 },
           dominance: clamp(campaign.dominance + 2, 0, 100),
-          markusBriefing: `“${fighter.name} took her first kill — ${victim?.name ?? 'the Unterkind'} lies on the sand. The crowd chants her name.”`,
+          markusBriefing: briefing,
         };
       }
 
@@ -4521,7 +4607,9 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // been evaluated, outside the composed inner expression, so a levy, an
   // exposure or an audit can never alter a resolved ending and a throw in one
   // helper cannot lose the whole cycle.
-  const settledCycle = syncApotheosisStage(stepCensus(stepDamnatio(stepMarkusLedger(cycled))));
+  // The Mädchen's heat rests beside the Chancery tail: one 8-point cool per cycle
+  // turns the 80-heat lock into a rest beat instead of a permanent sentence.
+  const settledCycle = syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled))))));
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice

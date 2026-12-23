@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
@@ -39,6 +40,7 @@ let phase = 'boot';
 try {
   await driver.resetAndBoot('?autostart=1');
   await driver.navigateToWorld3D();
+  await openWorldTravel(driver);
   await driver.clickButton(/Gladiator Arena Fight/i);
   await sleep(700);
   phase = 'click the world Enter the Real-Time Show button';

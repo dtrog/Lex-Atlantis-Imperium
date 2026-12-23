@@ -210,7 +210,7 @@ test('commitSpouseToAsylum institutionalizes a broken spouse and drops their dem
 
 test('a Psychiatrist clears the household stigma and releases the spouse', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
-  const state: CampaignState = {
+  let state: CampaignState = {
     ...base,
     currentOfficeId: 'psychiatrist',
     spouseState: { ...initialSpouseState(), grievance: 90, mood: 'broken', committedToAsylum: true },
@@ -230,11 +230,15 @@ test('a Psychiatrist clears the household stigma and releases the spouse', () =>
       },
     ],
   };
+  state = recordDeed(state, 'weakling', 'Tolerated household abuse.');
+  state = recordDeed(state, 'spouse_beater', 'Struck the consort.');
+  const clearedIds = state.deeds!.map((d) => d.id);
   const res = clearSpouseStigma(state);
   assert.equal(res.ok, true);
   assert.equal(res.state.spouseState!.committedToAsylum, false);
-  assert.ok(res.state.clearedStigmaDeeds!.includes('weakling'));
-  assert.ok(res.state.clearedStigmaDeeds!.includes('spouse_beater'));
+  for (const id of clearedIds) assert.ok(res.state.clearedDeedIds!.includes(id), 'the snapshot names the deed');
+  assert.ok(!computeBrands(res.state).includes('Doormat'));
+  assert.ok(!computeBrands(res.state).includes('Spouse-Beater'));
   assert.equal(res.state.asylumInmates.length, 0);
 });
 
@@ -242,8 +246,11 @@ test('cleared stigmas are excluded from computed brands', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const branded = recordDeed(base, 'weakling', 'Tolerated abuse.');
   assert.ok(computeBrands(branded).includes('Doormat'));
-  const cleared: CampaignState = { ...branded, clearedStigmaDeeds: ['weakling'] };
+  const cleared: CampaignState = { ...branded, clearedDeedIds: branded.deeds!.map((d) => d.id) };
   assert.ok(!computeBrands(cleared).includes('Doormat'));
+  // A legacy kind-only list is not a live filter: it is migrated at load only.
+  const legacy: CampaignState = { ...branded, clearedStigmaDeeds: ['weakling'] };
+  assert.ok(computeBrands(legacy).includes('Doormat'));
 });
 
 test('pet actions remove the pet and shift the household', () => {

@@ -12,6 +12,7 @@ import {
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng, diffPng } from './png-diff.mjs';
 
 export function registerTests(register) {
@@ -770,6 +771,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 3, 280);
       assert.equal(seq.anyBlank, false);
@@ -787,6 +789,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Domus: Spouse & Children/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 280);
       assert.equal(seq.anyBlank, false);
@@ -1100,6 +1103,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Imperium Overview/i);
       const f0 = await driver.captureCanvasPng(WORLD_CANVAS_SELECTOR);
       await driver.doubleClickCanvas(WORLD_CANVAS_SELECTOR, 0.54, 0.54);
@@ -1119,6 +1123,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Barbarian Frontier/i);
       await driver.clickButton(/Valerius Corvus/i, 'aside');
       assert.equal(await driver.hasButton(/Open Polity & Profile/i, 'aside'), true);
@@ -1163,6 +1168,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Imperial Palace & Holograms/i);
       await driver.clickButton(/Petition Imperator in Audience Hall/i, 'aside');
       await driver.waitFor(() => !document.querySelector('[data-testid="world3d-sovereign-state"]'));
@@ -1222,6 +1228,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Houses & Citizens/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 2, 280);
       assert.ok(seq.maxChangedPixels >= 25);
@@ -1242,6 +1249,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 4, 340);
       assert.equal(seq.anyBlank, false);
@@ -1259,6 +1267,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Barbarian Frontier/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 3, 280);
       assert.equal(seq.anyBlank, false);
@@ -1276,6 +1285,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Rival Leaders Pavilion/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 3, 280);
       assert.equal(seq.anyBlank, false);
@@ -1311,6 +1321,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
       await driver.waitForCombatArenaReady();

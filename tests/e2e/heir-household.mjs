@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -90,6 +91,7 @@ try {
   assert.equal(after.applied, after.eligible, 'every high-resolution cast member must attach');
   assert.ok(after.animators >= 35 && after.bones >= 19 && after.motion > 0, 'both new sons and all daughters must animate');
   console.log('HEIR HOUSEHOLD COUNTS', JSON.stringify({ before: { eligible: before.eligible, applied: before.applied, female: before.female, male: before.male }, after: { eligible: after.eligible, applied: after.applied, female: after.female, male: after.male, animators: after.animators, bones: after.bones, moving: after.moving, motion: after.motion } }));
+  await openWorldTravel(driver);
   await driver.clickSelector('[data-testid="world3d-landmark-domus"]');
   await driver.waitFor(() => document.querySelector('[data-world-canvas]')?.getAttribute('data-world-labels-hidden') === 'true', 6000, 100, 'Domus did not enter its label-free family portrait');
   await sleep(4700);

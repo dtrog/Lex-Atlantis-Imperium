@@ -54,6 +54,7 @@ test('requestNewIdentity clears the Torturer brand and forges a new name', () =>
   const base = createInitialCampaign(PROFILE);
   let state: CampaignState = { ...base, currentOfficeId: 'torturer', dinarii: 1000 };
   state = recordDeed(state, 'torture', 'A graded act.');
+  const tortureDeedId = state.deeds![state.deeds!.length - 1].id;
   assert.ok(computeBrands(state).includes('Torturer'));
 
   const res = requestNewIdentity(state);
@@ -62,5 +63,5 @@ test('requestNewIdentity clears the Torturer brand and forges a new name', () =>
   assert.ok(res.state.newIdentity);
   assert.notEqual(res.state.profile.name, 'Valerius Corvus', 'the name changes');
   assert.ok(!computeBrands(res.state).includes('Torturer'), 'the Torturer brand is cleared');
-  assert.ok(res.state.clearedStigmaDeeds!.includes('torture'));
+  assert.ok(res.state.clearedDeedIds!.includes(tortureDeedId), 'the ledger snapshot names that torture deed');
 });

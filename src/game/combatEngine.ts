@@ -8,6 +8,7 @@ import {
 import { getActiveOfficeBonuses } from './polityEngine';
 import { deriveAgentSpecialization } from './swarmEngine';
 import { getFighterCombatStats, FighterKind } from './fighterProgression';
+import { splicedArenaPhenotype } from './strainPhenotype';
 import { beastAppearance } from './beastLabEngine';
 import {
   arenaFighterKeyForUnit,
@@ -55,27 +56,26 @@ function nextActionSeq(state: CombatState): number {
 }
 
 /**
- * Mädchen are daughters of the dynasty; Unterkind are branded sons. Keep that
- * casting rule in the encounter data (not only in the training UI), so every
- * renderer that reads CombatUnit.gender gets the right character model.
+ * Mädchen are always the dynasty's daughters. Unterkinder are the corrupted
+ * offspring of Eugenics practice and are not one sex: only the arena's First
+ * Blood victim is explicitly male. Otherwise trust the recorded gender so a
+ * female Unterkind renders as a woman rather than being recast as a boy.
  */
 export function canonicalSpectatorGender(
   kind: SpectatorBout['fighter']['kind'] | undefined,
   fallback?: CombatUnit['gender'],
 ): CombatUnit['gender'] {
   if (kind === 'madchen') return 'female';
-  if (kind === 'unterkind') return 'male';
   return fallback;
 }
 
-/** Repair legacy saves where a named role carried the wrong gender field. */
+/** Repair the Mädchen casting rule without imposing a blanket sex on Unterkinder. */
 export function canonicalRoleGender(
   roleTag: string | undefined,
   fallback?: CombatUnit['gender'],
 ): CombatUnit['gender'] {
   const tag = (roleTag ?? '').toLowerCase();
   if (tag.includes('mädchen')) return 'female';
-  if (tag.includes('unterkind')) return 'male';
   return fallback;
 }
 
@@ -1020,7 +1020,7 @@ export function createCombatEncounter(
         roleTag: 'Unterkind Branded Child',
         archetype: 'enforcer',
         visualArchetype: 'heir',
-        gender: 'male',
+        gender: bout.victim.gender ?? 'male',
         x: 4,
         y: 2,
         hp: firstBloodHp,
@@ -1742,6 +1742,14 @@ export function createCombatEncounter(
           facing: 'right',
         });
       } else {
+        // Wave 40 — Strain Phenotype on the Sand: the stored strain gives its one
+        // physical trait here (Legion +1 armour, Venator +1 move range; Oracle
+        // adds none because Lucid already bends its attack and shield through
+        // applySubjectPsychologyToEncounter). Unreadable legacy text keeps the
+        // plain slave block (armour 2, move 3).
+        const phenotype = splicedArenaPhenotype(
+          campaign.slaves?.find((s) => s && s.id === fighter.id)?.experimentalStrain
+        );
         alliedUnits.push({
           id: `slave_${fighter.id}`,
           name: fighter.name,
@@ -1757,8 +1765,8 @@ export function createCombatEncounter(
           ap: 2,
           maxAp: 2,
           attack: ownAttack(11),
-          armor: 2,
-          moveRange: 3,
+          armor: phenotype.armor,
+          moveRange: phenotype.moveRange,
           hasMoved: false,
           prime: null,
           stunned: false,
@@ -1771,7 +1779,7 @@ export function createCombatEncounter(
         monstrum_match: { hp: 50, attack: 13, visualArchetype: 'citizen', abilityIds: ['ally_spear'] },
         ludi_asyli: { hp: LUDI_ASYLI_FIGHTER_BASE.hp, attack: LUDI_ASYLI_FIGHTER_BASE.attack, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         captivi_arena: { hp: 44, attack: 12, visualArchetype: 'barbarian_warlord', abilityIds: ['ally_spear'] },
-        unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', gender: 'male', abilityIds: ['ally_spear'] },
+        unterkind_practice: { hp: 24, attack: 7, visualArchetype: 'heir', abilityIds: ['ally_spear'] },
         poultry_spectacle: { hp: 30, attack: 8, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         beast_venatio: { hp: 40, attack: 12, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
         child_ludus: { hp: 52, attack: 14, visualArchetype: 'heir', gender: 'female', abilityIds: ['ally_spear'] },
@@ -1782,6 +1790,12 @@ export function createCombatEncounter(
         hybrid_spectacle: { hp: 40, attack: 12, visualArchetype: 'barbarian_raider', abilityIds: ['ally_spear'] },
       };
       const stats = boutStats[bout.category];
+      // A player-side Unterkind shows the sex recorded on her/his own
+      // Eugenics record; only the First Blood Ludi opponent above is male by rule.
+      const unterkindRecord =
+        bout.fighter.kind === 'unterkind'
+          ? campaign.unterkind?.find((u) => u.id === bout.fighter.id)
+          : undefined;
       const roleTag =
         bout.fighter.kind === 'asylum'
           ? 'Asylum Inmate'
@@ -1795,7 +1809,7 @@ export function createCombatEncounter(
         controller: 'npc',
         roleTag,
         visualArchetype: stats.visualArchetype,
-        gender: canonicalSpectatorGender(bout.fighter.kind, stats.gender),
+        gender: canonicalSpectatorGender(bout.fighter.kind, unterkindRecord?.gender ?? stats.gender),
         x: 0,
         y: 2,
         hp: stats.hp,
@@ -2193,21 +2207,26 @@ export function createCombatEncounter(
   // all feed the deterministic seed; non-arena missions never get one.
   if (missionType === 'gladiator_games') {
     state.crowdDemand = createCrowdDemand(campaign, state);
-    // A humiliation shakes everyone who stood on the sand. The next arena
-    // bout inherits the laughingstock's residue for the cycle of the verdict.
+    // A humiliation shakes the rivals' side for exactly one arena card. The
+    // player's own roster never pays for the mockery, and the shock is spent
+    // when that card concludes (spendArenaDestabilisation).
     const shock = campaign.arenaDestabilisation;
     if (shock && campaign.cycle <= shock.cycle + 1) {
-      state.units = state.units.map((unit) => ({
-        ...unit,
-        attack: Math.max(1, unit.attack - shock.attack),
-        armor: Math.max(0, unit.armor - shock.armor),
-      }));
+      state.units = state.units.map((unit) =>
+        unit.faction === 'enemy'
+          ? {
+              ...unit,
+              attack: Math.max(1, unit.attack - shock.attack),
+              armor: Math.max(0, unit.armor - shock.armor),
+            }
+          : unit
+      );
       state.logs = [
         ...state.logs,
         {
           id: 'log_humiliation_shock',
           turn: 1,
-          text: `The crowd is still laughing: every fighter enters shaken (−${shock.attack} attack, −${shock.armor} armour).`,
+          text: `The crowd is still laughing: the rivals' side enters this card shaken (−${shock.attack} attack, −${shock.armor} armour).`,
           tone: 'warning',
         },
       ];
@@ -2216,6 +2235,17 @@ export function createCombatEncounter(
 
   state.advice = analyzeTacticalBoard(state, campaign.profile.companionId);
   return state;
+}
+
+/**
+ * A humiliation's after-shock lasts for exactly one arena card. Called when a
+ * bout is concluded: a gladiator_games card spends the shock it inherited, so
+ * the card after it starts clean. Any other mission type leaves it untouched
+ * (the inequality guard in createCombatEncounter stays as a staleness backstop).
+ */
+export function spendArenaDestabilisation(campaign: CampaignState, missionType: MissionType): CampaignState {
+  if (missionType !== 'gladiator_games' || !campaign.arenaDestabilisation) return campaign;
+  return { ...campaign, arenaDestabilisation: null };
 }
 
 /**
@@ -3351,7 +3381,10 @@ export function buildCombatOutcome(state: CombatState, campaign: CampaignState):
     lootDrop: state.spectator ? null : lootDrop,
     materialsEarned: state.spectator ? {} : materialsEarned,
     spectator: state.spectator ?? false,
-    spectatorBout: state.spectatorBout,
+    spectatorBout: state.spectatorBout
+      ? { ...state.spectatorBout, boutId: state.spectatorBout.boutId ?? globalThis.crypto.randomUUID() }
+      : undefined,
+    ...(state.spectacleVerdict ? { spectacleVerdict: state.spectacleVerdict } : {}),
     ...(crowdDemandMet !== undefined ? { crowdDemandMet, crowdDemandBonus } : {}),
     // The full demand rides along so settlement pays exactly the rewards the
     // verdict card displayed — it is never folded into `dinariiEarned`.

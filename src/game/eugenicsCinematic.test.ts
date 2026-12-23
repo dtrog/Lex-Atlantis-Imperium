@@ -99,3 +99,37 @@ test('the eugenics E2E covers slave, heir and beast × beast, captures the falle
   assert.ok(e2e.includes('slave_e2e_aelia'));
   assert.ok(e2e.includes('heir_e2e_caius'));
 });
+
+test('the fallen beat drapes the Blender-built oxblood shroud GLB over the slab, with a flat fallback', async () => {
+  const comp = await read('components/EugenicsExperiment3D.tsx');
+  assert.ok(comp.includes("'/models/eugenics_shroud.glb'"), 'loads the generated shroud GLB');
+  assert.ok(comp.includes("data-eugenics-shroud-loaded"), 'exposes the shroud load flag for the E2E');
+  assert.ok(comp.includes('shroudGroup.position.set(0, 1.055, 0.7)'), 'the shroud sits on the slab top, not at the old box height');
+  assert.ok(comp.includes('addInkOutline(shroud'), 'the shroud joins the Ink Stage Kit once loaded');
+  assert.ok(comp.includes('const addFallbackShroud = () => {'), 'keeps the flat-box shroud as a download fallback');
+  assert.ok(
+    comp.includes("container.setAttribute('data-eugenics-shroud-loaded', 'fallback')"),
+    'the fallback also reports through the load flag',
+  );
+
+  const glb = await readFile(path.join(here, '..', '..', 'public', 'models', 'eugenics_shroud.glb'));
+  assert.equal(glb.subarray(0, 4).toString('ascii'), 'glTF', 'the shroud GLB begins with the glTF magic');
+  assert.ok(glb.byteLength > 150_000, `the shroud GLB carries the embedded texture (${glb.byteLength} bytes)`);
+
+  const script = await readFile(path.join(here, '..', '..', 'scripts', 'blender', 'eugenics_shroud.py'), 'utf8');
+  assert.ok(script.includes('EugenicsShroud') || script.includes('eugenics_shroud.glb'), 'the Blender generator names its output');
+  assert.ok(script.includes('char_eugenics_shroud_oxblood_512.jpg'), 'the generator embeds the GIMP-graded texture');
+  assert.equal(
+    script.includes('bpy.ops.wm.read_factory_settings'),
+    false,
+    'the GUI generator never resets the factory startup (it would unload the bridge addon)',
+  );
+
+  const texture = await readFile(
+    path.join(here, '..', '..', 'public', 'textures', 'eugenics_oxblood_shroud.jpg'),
+  );
+  assert.ok(texture.byteLength > 100_000, 'the public oxblood shroud texture is present');
+
+  const e2e = await read('../tests/e2e/eugenics-cinematic.mjs');
+  assert.ok(e2e.includes('data-eugenics-shroud-loaded'), 'the E2E waits for the draped shroud load flag');
+});

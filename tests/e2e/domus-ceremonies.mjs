@@ -442,6 +442,55 @@ try {
     await writeFile(SHOTS.dose, await driver.cdp.captureScreenshot());
   });
 
+  // W2-DOMUS-GPU-02: the multi-chamber freeze is cumulative — on a loaded host
+  // even the THIRD chamber can wedge mid-rite (observed 5× at adultery beat III
+  // with unchanged source). Relaunch after every two chambers so no single page
+  // ever plays more than two; the autosave still holds cycle 2, so the caught
+  // adultery branch below needs no re-seed.
+  await sleep(900);
+  const preAdulteryRaw = await evaluateRetry((key) => localStorage.getItem(key), SAVE_STORAGE_KEY);
+  assert.ok(preAdulteryRaw, 'The autosave archive must exist before the pre-adultery browser restart');
+  await driver.relaunchBrowser();
+  await driver.resetAndBoot('', { clearStorage: false });
+  assert.ok(
+    await evaluateRetry(
+      (key, raw) => {
+        localStorage.setItem(key, raw);
+        return true;
+      },
+      SAVE_STORAGE_KEY,
+      preAdulteryRaw,
+    ),
+    'the autosave must be re-injected after the pre-adultery restart',
+  );
+  await driver.reload();
+  await sleep(500);
+  await waitForCondition(
+    () =>
+      Array.from(document.querySelectorAll('button')).some((button) =>
+        /^Quick Resume$/i.test((button.textContent || '').trim()),
+      ),
+    8000,
+    60,
+    'No Quick Resume button after the pre-adultery relaunch',
+  );
+  await clickButtonByText('Quick Resume');
+  await sleep(1800);
+  await waitForCondition(
+    () => Boolean(document.querySelector('[data-testid="polity-subtab-lineage"]')),
+    8000,
+    50,
+    'The Polity tabs did not return after the pre-adultery relaunch',
+  );
+  await driver.clickSelector('[data-testid="polity-subtab-lineage"]');
+  await sleep(400);
+  await waitForCondition(
+    () => Boolean(document.querySelector('[data-testid="household-hub-panel"]')),
+    8000,
+    50,
+    'The lineage hub did not return after the pre-adultery relaunch',
+  );
+
   // 3. Adultery — the spouse panel's Adultery button betrays the vow with the first living slave.
   await waitForCondition(
     () =>
@@ -474,14 +523,19 @@ try {
     assert.doesNotMatch(third.phaseLine, /No one saw/i, 'the caught affair never claims no one saw');
     assert.match(third.ledgerText, /CAUGHT/, 'the ledger names the discovery');
     assert.match(third.ledgerText, /LUCK CHECK\s*42 \/ 100/i, 'the luck roll is written into the ledger');
+    assert.equal(third.outcomeStaging, 'witness', 'a caught affair stages a witness at the door');
+    assert.equal(third.witness, 'true', 'the witness rig is present for a caught affair');
     await writeFile(SHOTS.adultery, await driver.cdp.captureScreenshot());
   });
 
   // Re-seed the autosave for the backfire branch (cycle 3, grievance 0 is the
   // roll where the rod is shrugged off: 0.1446 < 0.2 → backfired). The fourth
   // WebGL chamber in a single headless macOS page wedges the GPU process (see
-  // W2-DOMUS-GPU-01 in docs/gamedev-team/LEARNINGS.md), so relaunch Chrome,
+  // W2-DOMUS-GPU-01/02 in docs/gamedev-team/LEARNINGS.md), so relaunch Chrome,
   // re-inject the autosave and resume through the real Quick Resume button.
+  // Wave 86 retest: an in-page Save-dialog re-seed (no reload) still wedged —
+  // Chrome died at Page.captureScreenshot on run 1 and at adultery beat III on
+  // run 2 — so the browser relaunch remains load-bearing, geometry-only or not.
   await sleep(900);
   const afterAdulteryRaw = await evaluateRetry((key) => localStorage.getItem(key), SAVE_STORAGE_KEY);
   assert.ok(afterAdulteryRaw, 'The autosave archive must exist before the mid-run browser restart');
@@ -589,6 +643,7 @@ try {
     assert.match(third.phaseLine, /backfires/i, 'the backfired discipline says so');
     assert.match(third.ledgerText, /BACKFIRED/, 'the ledger names the backfire');
     assert.match(third.ledgerText, /LUCK CHECK\s*15 \/ 100/i, 'the luck roll is written into the ledger');
+    assert.equal(third.outcomeStaging, 'upright', 'a backfired discipline leaves the target standing upright');
     await writeFile(SHOTS.discipline, await driver.cdp.captureScreenshot());
   });
 

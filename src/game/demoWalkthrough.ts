@@ -76,12 +76,15 @@ import { healPsyche, rehabilitateInmate } from './benevolenceEngine';
 import { SPECULATOR_STATE_CONTROL_GAIN, stepStateSecurity } from './stateSecurityEngine';
 import {
   enrollInMadchen,
+  graduateMadchenIfReady,
   hasMadchenPotential,
   isGraduatedMadchen,
   MADCHEN_MAX_COMBAT_LEVEL,
   MADCHEN_TRAINING_CYCLES,
   stepMadchenTraining,
 } from './madchenEngine';
+import { recordMadchenArenaVictory } from './madchenOperations';
+import { recordMadchenBloodRiteBout } from './madchenBloodRites';
 import { takeUpWarProfession } from './warProfessionEngine';
 import { canTendTheDead, disposeRemains, pendingRemains, recordRemains } from './undertakerEngine';
 
@@ -1810,6 +1813,22 @@ export function executeDemoStep(
       for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i++) {
         state = stepMadchenTraining(state);
       }
+      const drilledOnly = seededHeir
+        ? state.dynasty.heirs.find((h) => h.id === seededHeir.id)
+        : undefined;
+      const graduatedAfterDrillsAlone = isGraduatedMadchen(drilledOnly);
+
+      // Four drills give her the blade; four bloods make her Elite. Play out
+      // the minimum six arena wins: First Blood, then alternating slay and
+      // humiliation verdicts at rising bloodlust (30, 45, 60).
+      if (seededHeir) {
+        const verdicts = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'] as const;
+        for (const verdict of verdicts) {
+          state = recordMadchenArenaVictory(state, seededHeir.id);
+          state = recordMadchenBloodRiteBout(state, seededHeir.id, verdict);
+        }
+        state = graduateMadchenIfReady(state, seededHeir.id);
+      }
       const graduated = seededHeir
         ? state.dynasty.heirs.find((h) => h.id === seededHeir.id)
         : undefined;
@@ -1826,20 +1845,36 @@ export function executeDemoStep(
           detail: enrolment.message,
         },
         {
+          label: 'Four Drills Alone Do Not Make an Elite',
+          passed:
+            Boolean(drilledOnly?.madchen?.enrolled) &&
+            (drilledOnly?.madchen?.trainingCycles ?? 0) === MADCHEN_TRAINING_CYCLES &&
+            graduatedAfterDrillsAlone === false,
+          detail: `${drilledOnly?.name ?? 'Heir'} finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills with ${drilledOnly?.madchen?.bloodRites?.completed ?? 0}/4 bloods — not yet Elite`,
+        },
+        {
+          label: 'Four Bloods Seal the Mädchen Elite Rank',
+          passed:
+            isGraduatedMadchen(graduated) &&
+            (graduated?.madchen?.bloodRites?.completed ?? 0) === 4 &&
+            (graduated?.madchen?.trainingCycles ?? 0) >= MADCHEN_TRAINING_CYCLES,
+          detail: `${graduated?.name ?? 'Heir'} sealed four bloods after four drills; Elite=${isGraduatedMadchen(graduated)}`,
+        },
+        {
           label: 'Graduated as an Elite Veteran Before Puberty',
           passed:
             isGraduatedMadchen(graduated) &&
             (graduated?.combatLevel ?? 0) ===
               Math.min(MADCHEN_MAX_COMBAT_LEVEL, startLevel + MADCHEN_TRAINING_CYCLES) &&
             (graduated?.madchen?.trainingCycles ?? 0) >= MADCHEN_TRAINING_CYCLES,
-          detail: `${graduated?.name ?? 'Heir'} graduated · Combat Level ${graduated?.combatLevel ?? 0} after ${MADCHEN_TRAINING_CYCLES} cycles`,
+          detail: `${graduated?.name ?? 'Heir'} graduated · Combat Level ${graduated?.combatLevel ?? 0} after ${MADCHEN_TRAINING_CYCLES} drills and four bloods`,
         },
       ];
       return {
         campaign: state,
         combat: null,
         assertions,
-        summaryNote: 'Atlantis Mädchen potential, enrolment and elite graduation verified.',
+        summaryNote: 'Atlantis Mädchen potential, four drills, four bloods and elite graduation verified.',
       };
     }
 

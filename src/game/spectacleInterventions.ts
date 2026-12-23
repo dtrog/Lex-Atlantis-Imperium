@@ -26,6 +26,7 @@ import { getImperatorMood } from './imperatorTemperament';
 import { recordRemains } from './undertakerEngine';
 import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
 import { assignHumiliationProps, humiliationProp } from './arenaHumiliation';
+import { doseDependence, initialViceState } from './viceEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -63,7 +64,7 @@ interface DoseEffect {
   addiction: number;
 }
 
-function doseCombatEffect(substance: SpectacleSubstance): DoseEffect {
+export function doseCombatEffect(substance: SpectacleSubstance): DoseEffect {
   if (substance === 'alcohol') return { attack: 1, maxHp: -2, ethics: -1, addiction: 0 };
   if (substance === 'soma') return { attack: 3, maxHp: 4, ethics: -3, addiction: 10 };
   if (substance === 'nectar') return { attack: 2, maxHp: 2, ethics: -2, addiction: 8 };
@@ -81,6 +82,12 @@ function fighterAddiction(campaign: CampaignState, kind: string, id: string): nu
   }
   if (kind === 'spouse') return campaign.spouseState?.drugAddiction ?? 0;
   if (kind === 'slave') return campaign.slaves.find((s) => s.id === id)?.drugAddiction ?? 0;
+  // Wave 88 — the synthetic house fighter is the sovereign: the habit the
+  // house-show dose writes is the habit that decides the next overdose roll.
+  if (kind === 'player') {
+    const habit = campaign.viceState?.playerAddiction;
+    return typeof habit === 'number' && Number.isFinite(habit) ? habit : 0;
+  }
   return 0; // beasts do not develop substance dependence
 }
 
@@ -224,6 +231,18 @@ export function spectacleDose(
             }
           : s
       ),
+    };
+  } else if (fighter.kind === 'player') {
+    // Wave 88 — a house-show dose is charged to the sovereign's own ledger,
+    // not left free because the synthetic fighter has no household entity.
+    const vice = next.viceState ?? initialViceState(next);
+    next = {
+      ...next,
+      viceState: {
+        ...vice,
+        playerAddiction: doseDependence(vice.playerAddiction, baseEffect.addiction),
+        playerWithdrawal: substance === 'alcohol' ? (vice.playerWithdrawal ?? 0) : 0,
+      },
     };
   }
 
@@ -798,14 +817,15 @@ export function spectacleVerdict(
         ...campaign.alignment,
         tyranny: clamp((campaign.alignment?.tyranny ?? 0) + 1, 0, 100),
       },
-      // Humiliation does not end at the jest: the laughter spares nobody and
-      // every fighter in the next arena bout enters shaken (−2 attack, −1 armour).
+      // Humiliation does not end at the jest: the rivals' side enters the next
+      // arena card shaken (−2 attack, −1 armour). The player's own roster is
+      // untouched, and that one card spends the shock when it concludes.
       arenaDestabilisation: { cycle: campaign.cycle, attack: 2, armor: 1, source: 'humiliation' },
     };
     // No recordRemains: a humiliation is a jest, not a death. The fallen opponent
     // lives to be laughed at, and the crowd's merriment is the greater punishment.
     const crowdLine = humiliationProp(assignments[0].propId).crowdLine;
-    const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}” The laughter spares no one: every fighter in the next bout enters shaken (−2 attack, −1 armour).`;
+    const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}” The rivals' side enters the next arena card shaken: −2 attack, −1 armour.`;
     const nextCombat = pushSpectacleLog(
       { ...combat, spectacleVerdict: 'humiliate', spectacleHumiliations: assignments },
       outcomeText,

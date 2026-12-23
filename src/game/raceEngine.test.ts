@@ -1622,3 +1622,185 @@ test('legacy unleash_beast puts a real hellhound hazard on the track, once', () 
   assert.equal(second.ok, true, second.message);
   assert.equal((second.state.lastRace!.hazards ?? []).filter((h) => h.kind === 'hellhound').length, 1, 'never duplicated');
 });
+
+// ---------------------------------------------------------------------------
+// Iteration 4 (RF-3) — Ludi Cursus hazard deaths remove the dead from the roster
+// ---------------------------------------------------------------------------
+
+const SLOW_SLAVE_ID = 'slave_slow';
+const SLOW_KEY = `slave:${SLOW_SLAVE_ID}`;
+const PET_ID = 'beast_molossian_hound';
+const HAZARD_CAUSE = 'killed by a hazard at the Ludi Cursus';
+
+/**
+ * A plain household with one deliberately slow slave as the active retinue
+ * fighter. `startRace(..., true)` looses the starving hellhound (3 bites on the
+ * slowest), which then kills the slow slave, the active hound and a rival in
+ * that deterministic order (cycle 3).
+ */
+function raceCampaign(): CampaignState {
+  const base = createInitialCampaign(PROFILE);
+  const slow = {
+    id: SLOW_SLAVE_ID,
+    name: 'Tardus',
+    gender: 'male',
+    origin: 'Market',
+    capturedCycle: 1,
+    stats: { might: 1, agility: 1, intellect: 1, charisma: 1, cunning: 1, resilience: 1 },
+    working: false,
+    health: 60,
+    workRate: 20,
+    rations: 'full',
+  } as unknown as CampaignState['slaves'][number];
+  return {
+    ...base,
+    cycle: 3,
+    dinarii: 5000,
+    slaves: [...(base.slaves ?? []).filter((s) => s.id !== SLOW_SLAVE_ID), slow],
+    activeSlaveId: SLOW_SLAVE_ID,
+  };
+}
+
+test('RF-3: a hellhound-killed house slave leaves the roster, clears activeSlaveId and queues one body', () => {
+  const campaign = raceCampaign();
+  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
+  assert.equal(entrant?.alive, false, 'fixture: the slow slave is killed by the hellhound');
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead slave leaves the roster');
+  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead slave is no longer entered');
+  const bodies = (next.remains ?? []).filter((r) => r.name === slaveName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead slave');
+  assert.equal(bodies[0].kind, 'slave');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  assert.ok(
+    (next.lastRace!.eulogies ?? []).some((line) => line.startsWith(slaveName + ',')),
+    'the eulogy is still written'
+  );
+  assert.equal(next.raceCareers?.[SLOW_KEY]?.races, 1, 'the fatal race stays on the career');
+  assert.equal(next.raceCareers?.[SLOW_KEY]?.wins, 0);
+  const again = startRace(next, SLOW_KEY, 10, true);
+  assert.equal(again.ok, false, 'the dead slave cannot be entered again');
+  assert.equal(again.state, next);
+});
+
+test('RF-3: a hellhound-killed active pet leaves the roster and clears activePetId with one body', () => {
+  const campaign = raceCampaign();
+  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const petEntrant = next.lastRace!.entrants.find((e) => e.key === BRUTUS);
+  assert.equal(petEntrant?.alive, false, 'fixture: the active pet is killed by the hellhound');
+  assert.equal(next.pets.some((p) => p.id === PET_ID), false, 'the dead pet leaves pets');
+  assert.equal(next.activePetId, null, 'the active pet slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === BRUTUS), false, 'the dead pet is no longer entered');
+  const bodies = (next.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead pet');
+  assert.equal(bodies[0].kind, 'other');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  assert.equal(bodies[0].location, 'the circus track');
+});
+
+test('RF-3 controls: a hazard-killed rival adds no body and every hazard-dead house racer is gone', () => {
+  const campaign = raceCampaign();
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const deadRivals = next.lastRace!.entrants.filter((e) => e.key.startsWith('rival:') && e.alive === false);
+  assert.ok(deadRivals.length >= 1, 'fixture: at least one rival is killed by the hellhound');
+  const rivalNames = new Set(deadRivals.map((e) => e.name));
+  assert.equal(
+    (next.remains ?? []).some((r) => rivalNames.has(r.name)),
+    false,
+    'rival entries leave no Libitinarius record in our ledgers'
+  );
+  const deadHouse = next.lastRace!.entrants.filter((e) => !e.key.startsWith('rival:') && e.alive === false);
+  assert.ok(deadHouse.length > 0, 'fixture: house racers died too');
+  for (const dead of deadHouse) {
+    assert.equal(
+      listRaceEntrants(next).some((e) => e.key === dead.key),
+      false,
+      `${dead.key} was removed from the roster`
+    );
+  }
+  assert.equal(next.dynasty.spouseAgentId, campaign.dynasty.spouseAgentId, 'the consort slot is untouched');
+  assert.equal(next.dynasty.spouseName, campaign.dynasty.spouseName);
+  assert.deepEqual(next.dynasty.heirs, campaign.dynasty.heirs, 'no heir is removed by a track hazard');
+});
+
+test('RF-3 decapitation regression: decapitation keeps its cause and an already-eulogised death adds no second body', () => {
+  const campaign = raceCampaign();
+  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
+  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, false);
+  assert.equal(started.ok, true, started.message);
+  // Decapitate the hound, then loose a hellhound and let it finish the slow slave.
+  const decapitated = interveneInRace(started.state, 'decapitate', BRUTUS);
+  assert.equal(decapitated.ok, true, decapitated.message);
+  assert.equal(decapitated.state.pets.some((p) => p.id === PET_ID), false, 'decapitation removes the pet once');
+  assert.equal(decapitated.state.activePetId, null);
+  const bodiesAfterDecap = (decapitated.state.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(bodiesAfterDecap.length, 1);
+  assert.equal(bodiesAfterDecap[0].cause, 'decapitated at the Ludi Cursus');
+  const loosed = interveneInRace(decapitated.state, 'unleash_beast', SLOW_KEY);
+  assert.equal(loosed.ok, true, loosed.message);
+  const resolved = resolveRace(loosed.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  assert.equal(next.lastRace!.entrants.find((e) => e.key === BRUTUS)?.alive, false);
+  assert.equal(next.lastRace!.entrants.find((e) => e.key === SLOW_KEY)?.alive, false, 'fixture: the hellhound kills the slow slave');
+  const petBodies = (next.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(petBodies.length, 1, 'no second body for the decapitated pet');
+  assert.equal(petBodies[0].cause, 'decapitated at the Ludi Cursus', 'the decapitation cause is unchanged');
+  const slaveBodies = (next.remains ?? []).filter((r) => r.name === slaveName);
+  assert.equal(slaveBodies.length, 1, 'the hazard-killed slave gets one body');
+  assert.equal(slaveBodies[0].cause, HAZARD_CAUSE);
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false);
+  assert.equal(next.activeSlaveId, null);
+});
+
+test('RF-3 Cursus: a hazard-killed champion leaves the roster and must be succeeded before the next round', () => {
+  const base = raceCampaign();
+  const slowName = base.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const proclaimed = proclaimCursusChampionship(base, SLOW_KEY);
+  assert.equal(proclaimed.ok, true, proclaimed.message);
+  // Round 1 fields only the champion against four Cursus rivals; loose a hellhound.
+  const started = startRace(proclaimed.state, SLOW_KEY, 50, true);
+  assert.equal(started.ok, true, started.message);
+  assert.equal(started.state.lastRace!.entrants.length, 5);
+  assert.equal(started.state.lastRace!.entrants[0].key, SLOW_KEY);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
+  assert.equal(entrant?.alive, false, 'fixture: the hellhound kills the slow champion');
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead champion leaves the roster');
+  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead champion is no longer a racer');
+  const bodies = (next.remains ?? []).filter((r) => r.name === slowName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead champion');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  const champ = getCursusChampionship(next);
+  assert.equal(champ.phase, 'active');
+  assert.equal(champ.round, 2);
+  assert.equal(champ.championKey, SLOW_KEY, 'the dead champion keeps the colours until a successor is named');
+  const refused = startRace(next, SLOW_KEY, 50);
+  assert.equal(refused.ok, false, 'the dead champion cannot start Round 2');
+  assert.equal(refused.state, next);
+  assert.ok(refused.message.includes('can no longer run. Nominate a successor before Round 2.'));
+  const successor = listRaceEntrants(next).find((e) => e.key !== SLOW_KEY)!;
+  const nom = nominateCursusChampion(next, successor.key);
+  assert.equal(nom.ok, true, nom.message);
+  assert.equal(getCursusChampionship(nom.state).championKey, successor.key);
+  assert.equal(champ.championKey, SLOW_KEY, 'the settled championship object is not mutated in place');
+});

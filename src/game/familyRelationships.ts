@@ -12,7 +12,7 @@
 import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
 import { welcomeHeir } from './lifeSimEngine';
-import { computeNotorietyFromDeeds, recordDeed } from './deedsEngine';
+import { computeNotorietyFromDeeds, recordDeed, snapshotClearedDeedIds } from './deedsEngine';
 import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
 import { applyTitheReputation } from './titheEngine';
@@ -248,7 +248,9 @@ export function clearSpouseStigma(campaign: CampaignState): { state: CampaignSta
   }
   if (campaign.dinarii < ASYLUM_TREATMENT_COST) return { state: campaign, ok: false, message: `Treatment requires ${ASYLUM_TREATMENT_COST} DA.` };
 
-  const cleared = new Set([...(campaign.clearedStigmaDeeds ?? []), 'weakling' as const, 'spouse_beater' as const]);
+  // Snapshot the household deeds on the ledger right now — a later slip is not
+  // shielded by this absolution.
+  const clearedDeedIds = snapshotClearedDeedIds(campaign, ['weakling', 'spouse_beater']);
   const released = clamp(state.grievance - 50, 0, 100);
   const next: SpouseState = {
     ...state,
@@ -264,8 +266,8 @@ export function clearSpouseStigma(campaign: CampaignState): { state: CampaignSta
       ...campaign,
       dinarii: campaign.dinarii - ASYLUM_TREATMENT_COST,
       spouseState: next,
-      clearedStigmaDeeds: Array.from(cleared),
-      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], Array.from(cleared)),
+      clearedDeedIds,
+      notoriety: computeNotorietyFromDeeds(campaign.deeds ?? [], clearedDeedIds),
       asylumInmates: campaign.asylumInmates.filter((i) => i.id !== `asylum_spouse_${agent.id}`),
       markusBriefing: `The Psychiatrist has cleared your name. ${name} returns to the household, and the brands of the doormat and the abuser are lifted.`,
     },

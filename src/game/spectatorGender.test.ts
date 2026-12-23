@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canonicalRoleGender, canonicalSpectatorGender } from './combatEngine';
 
-test('Mädchen and Unterkind gender canonicalization survives legacy mismatches', () => {
+test('Mädchen stay female while Unterkind keep their recorded sex', () => {
   assert.equal(canonicalSpectatorGender('madchen', 'male'), 'female');
-  assert.equal(canonicalSpectatorGender('unterkind', 'female'), 'male');
+  assert.equal(canonicalSpectatorGender('unterkind', 'female'), 'female');
+  assert.equal(canonicalSpectatorGender('unterkind', 'male'), 'male');
   assert.equal(canonicalSpectatorGender('slave', 'female'), 'female');
   assert.equal(canonicalSpectatorGender(undefined, undefined), undefined);
   assert.equal(canonicalRoleGender('Atlantis Mädchen Elite Cadet', 'male'), 'female');
-  assert.equal(canonicalRoleGender('Unterkind Branded Child', 'female'), 'male');
+  assert.equal(canonicalRoleGender('Unterkind Branded Child', 'female'), 'female');
+  assert.equal(canonicalRoleGender('Unterkind Branded Child', 'male'), 'male');
   assert.equal(canonicalRoleGender('Atlantis Heir', 'female'), 'female');
   assert.equal(canonicalRoleGender('War Captive'), undefined);
 });

@@ -35,6 +35,7 @@ import {
   createInitialCampaign,
   resolveNewsCounterAction,
 } from './strategyEngine';
+import { computeBrands, recordDeed } from './deedsEngine';
 
 const FEMALE_PROFILE = {
   name: 'Valeria Corvus',
@@ -531,13 +532,17 @@ test('an emptied vetting docket cannot seal citizenship with a duel alone', () =
 
 test('a new identity clears every Executioner-branding deed kind', () => {
   const base = createInitialCampaign(FEMALE_PROFILE);
-  const state = { ...base, dinarii: 1000 };
+  let state = { ...base, dinarii: 1000 } as CampaignState;
+  state = recordDeed(state, 'torture', 'A graded act.');
+  state = recordDeed(state, 'execution', 'A public execution.');
+  state = recordDeed(state, 'harsh_punishment', 'Punished beyond the sentence.');
+  const deedIds = state.deeds!.map((d) => d.id);
   const res = requestNewIdentity(state);
   assert.equal(res.ok, true);
-  const cleared = res.state.clearedStigmaDeeds ?? [];
-  assert.ok(cleared.includes('torture'), 'torture cleared');
-  assert.ok(cleared.includes('execution'), 'execution cleared');
-  assert.ok(cleared.includes('harsh_punishment'), 'harsh punishment (Executioner epithet) cleared');
+  const cleared = res.state.clearedDeedIds ?? [];
+  for (const id of deedIds) assert.ok(cleared.includes(id), `deed ${id} cleared by the snapshot`);
+  assert.ok(!computeBrands(res.state).includes('Torturer'), 'torture cleared');
+  assert.ok(!computeBrands(res.state).includes('Executioner'), 'execution and harsh punishment cleared');
 });
 
 test('T9 census office gate: rank 4+ needs a class, rank 3 never, grandfather clause', () => {

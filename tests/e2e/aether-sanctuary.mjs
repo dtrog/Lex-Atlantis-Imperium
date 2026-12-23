@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, analyzePng, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -39,6 +40,7 @@ try {
     45,
     'The Sanctuarium Aetheris landmark button did not mount',
   );
+  await openWorldTravel(driver);
 
   // The landmark button is located by its visible text (label: 'Sanctuarium Aetheris · Flamen').
   const landmarkButton = await driver.cdp.evaluate(() => {

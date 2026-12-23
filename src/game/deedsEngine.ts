@@ -53,27 +53,51 @@ export function recordDeed(
   return {
     ...campaign,
     deeds,
-    notoriety: computeNotorietyFromDeeds(deeds, campaign.clearedStigmaDeeds),
+    notoriety: computeNotorietyFromDeeds(deeds, campaign.clearedDeedIds),
     markusBriefing: `Markus Vellus notes your deed: ${def.label} — the court will remember the brand "${def.epithet}".`,
   };
 }
 
 /**
+ * Ids of the deeds currently on the ledger whose kind is listed. Used to take
+ * an absolution snapshot at the gate and once at save load to migrate a legacy
+ * kind-wide cleared list — never as a live filter over future deeds.
+ */
+export function deedIdsOfKinds(deeds: readonly DeedEntry[] | undefined, kinds: readonly DeedKind[]): string[] {
+  const wanted = new Set(kinds);
+  const ids = new Set<string>();
+  for (const d of deeds ?? []) {
+    if (d && wanted.has(d.kind) && typeof d.id === 'string' && d.id.length > 0) ids.add(d.id);
+  }
+  return Array.from(ids);
+}
+
+/**
+ * The absolution snapshot: already-cleared deed ids plus the ids of the named
+ * kinds on the ledger at this moment. Deeds committed later get a new id and
+ * are not covered by this snapshot.
+ */
+export function snapshotClearedDeedIds(campaign: CampaignState, kinds: readonly DeedKind[]): string[] {
+  return Array.from(new Set([...(campaign.clearedDeedIds ?? []), ...deedIdsOfKinds(campaign.deeds, kinds)]));
+}
+
+/**
  * Notoriety 0-100, derived from the weight of unethical deeds.
  *
- * A cleared stigma (a forged New Identity, a Psychiatrist's absolution) must be
- * gone at EVERY reader of the ledger, not only from the brand chips. Pass the
- * campaign's `clearedStigmaDeeds` so the weight of a cleared kind no longer
- * feeds Notoriety — nor the Opposition index derived from it.
+ * A cleared stigma (a forged New Identity, a Psychiatrist's absolution) must
+ * be gone at EVERY reader of the ledger, not only from the brand chips. Pass
+ * the campaign's `clearedDeedIds` — the ids snapshotted at the gate — so only
+ * those deeds stop feeding Notoriety (and the Opposition index derived from
+ * it). A deed recorded afterwards has a new id and counts in full again.
  */
-export function computeNotorietyFromDeeds(deeds: DeedEntry[], clearedStigmaDeeds?: readonly DeedKind[]): number {
-  const cleared = new Set(clearedStigmaDeeds ?? []);
+export function computeNotorietyFromDeeds(deeds: DeedEntry[], clearedDeedIds?: readonly string[]): number {
+  const cleared = new Set(clearedDeedIds ?? []);
   // Imported saves are only structurally validated, so a deed can carry a
   // non-numeric weight. Ignore it rather than poisoning Notoriety (and the
   // derived Opposition index) with NaN.
   const raw = (deeds ?? []).reduce(
     (sum, d) =>
-      sum + (!cleared.has(d?.kind) && Number.isFinite(d?.ethical) ? Math.max(0, -(d.ethical as number)) : 0),
+      sum + (d && !cleared.has(d.id) && Number.isFinite(d.ethical) ? Math.max(0, -(d.ethical as number)) : 0),
     0
   );
   const value = Number.isFinite(raw) ? Math.round(raw / 2) : 0;
@@ -82,11 +106,11 @@ export function computeNotorietyFromDeeds(deeds: DeedEntry[], clearedStigmaDeeds
 
 /** The set of brands (epithets) earned from unethical deeds, minus any officially cleared stigmas. */
 export function computeBrands(campaign: CampaignState): string[] {
-  const cleared = new Set(campaign.clearedStigmaDeeds ?? []);
+  const cleared = new Set(campaign.clearedDeedIds ?? []);
   return Array.from(
     new Set(
       (campaign.deeds ?? [])
-        .filter((d) => d.ethical < 0 && !cleared.has(d.kind))
+        .filter((d) => d.ethical < 0 && !cleared.has(d.id))
         .map((d) => d.epithet)
     )
   );

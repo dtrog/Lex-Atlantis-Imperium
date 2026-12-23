@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createCombatEncounter } from './combatEngine';
 import { createInitialCampaign } from './strategyEngine';
 import {
+  doseCombatEffect,
   SPECTACLE_INTERVENTION_COSTS,
   interventionEntry,
   interventionUsed,
@@ -454,6 +455,60 @@ test('spectacleVerdict refuses before the victory and after the thumbs (A-12)', 
   const second = spectacleVerdict(first.campaign, first.combat, 'spare');
   assert.equal(second.ok, false);
   assert.match(second.message, /already been given/i);
+});
+
+test('Wave 88 — a house-show dose charges the sovereign playerAddiction and feeds the overdose roll', () => {
+  const campaign = makeSpectacleCampaign();
+  const soma = doseCombatEffect('soma').addiction;
+  assert.equal(soma, 10, 'the soma dose charges the Cursus 10-point addiction');
+  const beforeHabit = campaign.viceState!.playerAddiction ?? 0;
+  const combat = makeHouseShow(campaign);
+  const res = spectacleDose(campaign, combat, 'soma');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(
+    res.campaign.viceState!.playerAddiction,
+    beforeHabit + soma,
+    'the synthetic house fighter charges the sovereign ledger, not a household one'
+  );
+  assert.deepEqual(res.campaign.dynasty, campaign.dynasty, 'no heir is charged by a house-show dose');
+  assert.deepEqual(res.campaign.slaves, campaign.slaves, 'no slave is charged by a house-show dose');
+  assert.deepEqual(res.campaign.spouseState, campaign.spouseState, 'no spouse is charged by a house-show dose');
+
+  // The same cycle/turn seed must resolve differently for a clean sovereign
+  // and a saturated one: risk = 18 + habit*0.1, so a roll in [18, 28) is the
+  // deterministic proof that fighterAddiction now reads playerAddiction.
+  const clean = makeSpectacleCampaign();
+  const hooked: CampaignState = {
+    ...clean,
+    viceState: { ...clean.viceState!, playerAddiction: 100 },
+  };
+  const seeded = makeHouseShow(clean);
+  let flipped = false;
+  for (let turn = 0; turn < 500 && !flipped; turn += 1) {
+    const combatAtTurn: CombatState = { ...seeded, turn };
+    const cleanRes = spectacleDose(clean, combatAtTurn, 'soma');
+    const hookedRes = spectacleDose(hooked, combatAtTurn, 'soma');
+    assert.equal(cleanRes.ok, true, cleanRes.message);
+    assert.equal(hookedRes.ok, true, hookedRes.message);
+    if (!cleanRes.message.includes('hot dose') && hookedRes.message.includes('hot dose')) {
+      flipped = true;
+      assert.ok(
+        cleanRes.combat.units.find((u) => u.id === 'hero')!.hp >
+          hookedRes.combat.units.find((u) => u.id === 'hero')!.hp,
+        'the same seed is a normal dose for habit 0 and an overdose for habit 100'
+      );
+    }
+  }
+  assert.ok(flipped, 'some turn seed puts the roll in the 18–28 band the sovereign habit shifts');
+
+  // Spectator-bout household doses are untouched by the sovereign ledger.
+  const spectator = makeSpectacleCampaign();
+  spectator.viceState = { ...spectator.viceState!, playerAddiction: 7 };
+  const bout = makeSpectacleCombat(spectator);
+  const boutRes = spectacleDose(spectator, bout, 'soma');
+  assert.equal(boutRes.ok, true, boutRes.message);
+  assert.equal(boutRes.campaign.viceState!.playerAddiction, 7, 'a spectator-bout dose leaves playerAddiction alone');
+  assert.ok((boutRes.campaign.dynasty.heirs[0].drugAddiction ?? 0) > 0, 'the heir still accrues the dependence');
 });
 
 test('a slay verdict stains the throne and queues the body without changing combat.phase (A-12)', () => {
@@ -971,6 +1026,10 @@ test('a humiliate verdict dresses every fallen opponent with a random prop and r
   for (const entry of assignments) assert.ok(entry.propLabel.length > 0);
   assert.match(res.message, /laugh|mockery/i);
   assert.equal(res.combat.units.filter((unit) => unit.faction === 'enemy').every((unit) => unit.hp <= 0), true, 'HP is untouched by the mockery');
+  assert.equal(res.campaign.arenaDestabilisation?.attack, 2, 'the shock is queued against the rivals, not the player roster');
+  assert.equal(res.campaign.arenaDestabilisation?.armor, 1);
+  assert.match(res.message, /rivals' side/i);
+  assert.equal(/every fighter/i.test(res.message), false, 'the verdict copy no longer threatens the player own fighters');
 
   const second = spectacleVerdict(res.campaign, res.combat, 'slay');
   assert.equal(second.ok, false);

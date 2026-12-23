@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const shot = (name) => path.join(HERE, '..', '..', 'docs', 'screenshots', name);
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
@@ -25,6 +26,7 @@ const snap = () => driver.cdp.evaluate(() => {
     eligible: a(host,'data-battle-highres-eligible'), applied: a(host,'data-battle-highres-applied'), models: a(host,'data-battle-highres-models'), meshes: a(host,'data-battle-skeletal-meshes'), animators: a(host,'data-battle-skeletal-animators'), bones: a(host,'data-battle-skeletal-bones'), moving: a(host,'data-battle-skeletal-moving'), motion: a(host,'data-battle-skeletal-motion'), states: a(host,'data-battle-skeletal-states'), ritual: a(root,'data-arena-ritual-level') || a(host,'data-arena-ritual-level'), inworldMarkers: a(host,'data-arena-inworld-markers'),
     verdict: shown(q('spectacle-verdict')), slay: shown(q('spectacle-verdict-slay')), spare: shown(q('spectacle-verdict-spare')), verdictOpenButton: shown(q('arena-theatre-verdict-open')),
     style: a(root,'data-arena-fatality-style'), move: a(root,'data-arena-fatality-move'),
+    camera: root?.querySelector('[data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') ?? null,
     windupText: q('arena-fatality-windup')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     moveText: q('arena-fatality-move')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     wordText: word?.textContent?.trim() ?? null, wordBox: boxOf(word), wordOpacity: word ? Number(getComputedStyle(word).opacity) : 0,
@@ -37,6 +39,7 @@ try {
   phase = 'world → real-time show';
   await driver.resetAndBoot('?autostart=1');
   await driver.navigateToWorld3D();
+  await openWorldTravel(driver);
   await driver.clickButton(/Gladiator Arena Fight/i);
   await sleep(700);
   await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
@@ -87,6 +90,11 @@ try {
   assert.ok(wind.stage.width >= 1300 && wind.stage.height >= 700, 'the kill keeps the full-bleed arena canvas: ' + JSON.stringify(wind.stage));
   assert.equal(wind.rootScroll.height, wind.rootScroll.client, 'no scroll while framing the kill');
   assert.equal(wind.ritual, '0', 'the holo-seal and floating rings vanish for the kill');
+  const windCam = JSON.parse(wind.camera || 'null');
+  console.log('VERDICT CAMERA WIND-UP', JSON.stringify(windCam));
+  assert.ok(windCam && windCam.stage === 'wind-up', 'the fatality establishes on the planned wind-up camera');
+  assert.ok(windCam.radius <= 8.6, 'the fatality wind-up lens stays on the sand (radius ≤ 8.6 m), got ' + windCam.radius);
+  assert.ok(windCam.clearanceDeg >= 14, 'the fatality wind-up frame clears the horizon by ≥ 14°, got ' + windCam.clearanceDeg);
   await writeFile(shot('arena-fatality-windup-live.png'), await driver.cdp.captureScreenshot());
   phase = 'fatality strike';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'strike', 3000, 20, 'fatality strike never started');
@@ -107,6 +115,16 @@ try {
   assert.equal(strike.headerShown, false, 'no HUD returns under the title');
   assert.equal(strike.stage.height >= 700, true, 'no black-band shrink during the kill');
   await writeFile(shot('arena-fatality-strike-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'fatality strike camera settle';
+  await driver.waitFor(() => { const raw = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') || ''; try { return JSON.parse(raw).stage === 'strike'; } catch { return false; } }, 9000, 25, 'fatality verdict camera never settled on the strike shot');
+  const settled = await snap();
+  const strikeCam = JSON.parse(settled.camera || 'null');
+  console.log('VERDICT CAMERA STRIKE', JSON.stringify(strikeCam));
+  assert.ok(strikeCam && strikeCam.stage === 'strike', 'the fatality push-in reports the settled strike camera');
+  assert.ok(strikeCam.radius <= 8.6, 'the fatality strike lens stays on the sand (radius ≤ 8.6 m), got ' + strikeCam.radius);
+  assert.ok(strikeCam.clearanceDeg >= 4, 'the fatality strike frame still clears the horizon by ≥ 4°, got ' + strikeCam.clearanceDeg);
+  assert.ok(strikeCam.fov <= windCam.fov, 'the fatality strike tightens or holds the lens, never widens it');
+  await writeFile(shot('arena-fatality-strike-settled-live.png'), await driver.cdp.captureScreenshot());
   phase = 'fatality restore';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'none', 10000, 80, 'fatality never restored to the verdict');
   await sleep(350);
@@ -122,7 +140,8 @@ try {
   assert.equal(restored.headerShown, true, 'header chrome returns after the kill');
   assert.equal(restored.railShown, true, 'fighter rail returns after the kill');
   assert.equal(restored.inworldMarkers, 'hidden', 'the clean show stays free of overlapping in-world plates after the kill');
+  assert.equal(restored.camera, null, 'the verdict-camera diagnostic is cleared with the cinematic');
   await writeFile(shot('arena-fatality-restored-live.png'), await driver.cdp.captureScreenshot());
   await driver.clearErrorsAndAssertClean('arena fatality');
-  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-restored-live.png'], skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity} }));
+  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], camera: {windup: windCam, strike: strikeCam}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity} }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

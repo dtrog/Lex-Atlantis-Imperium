@@ -53,6 +53,30 @@ export function playerWithdrawalEnergyCost(playerAddiction: number, playerWithdr
   return withdrawal > 0 && habit > 0 ? Math.max(1, Math.round(habit / 20)) : 0;
 }
 
+/**
+ * One shared dependence ledger (Wave 88): the Chemist's draught and the
+ * sovereign's own house-show dose charge what a Cursus dose charges (10–14).
+ * A missing or corrupt field starts at zero; the result is a 0–100 habit.
+ * The helper never touches withdrawal or any other field on the subject.
+ */
+export const CHEMIST_DOSE_DEPENDENCE = 12;
+
+export function doseDependence(current: number | undefined, amount: number): number {
+  const before = Number.isFinite(current) ? (current as number) : 0;
+  const step = Number.isFinite(amount) ? amount : 0;
+  return clamp(before + step, 0, 100);
+}
+
+export function addDrugDependence<T extends object>(
+  subject: T,
+  amount: number = CHEMIST_DOSE_DEPENDENCE
+): T & { drugAddiction: number } {
+  const current = (subject as { drugAddiction?: number }).drugAddiction;
+  return { ...subject, drugAddiction: doseDependence(current, amount) } as T & {
+    drugAddiction: number;
+  };
+}
+
 export function initialViceState(campaign: CampaignState): ViceState {
   const wicked = (campaign.imperatorWickedness ?? 0) >= 40;
   const benevolent = (campaign.imperatorWickedness ?? 0) <= -40;

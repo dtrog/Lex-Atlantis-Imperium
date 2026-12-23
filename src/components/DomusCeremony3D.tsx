@@ -294,8 +294,7 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     let cupLight: THREE.PointLight | null = null;
     let roseMat: THREE.MeshBasicMaterial | null = null;
     let poisonLight: THREE.PointLight | null = null;
-    let discoveryLight: THREE.PointLight | null = null;
-    let witnessRig: ReturnType<typeof buildArticulatedHumanoid> | null = null;
+    let witnessFigure: THREE.Group | null = null;
 
     if (kind === 'office') {
       addBox(4.6, 0.28, 2.6, marbleMat, 0, 0.14, 0.4);
@@ -395,12 +394,17 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       if (outcome === 'caught') {
         // W2-PSY-14 — a discovered affair has a witness at the door and a cold
         // lamp that comes up at the last beat; an unseen affair keeps the dark.
-        witnessRig = addRig('citizen', 2.55, 2.45, -2.2, 'male', 0x8a8fa0);
-        if (!isSoftwareGl) {
-          discoveryLight = new THREE.PointLight(0xdfe8ff, 0, 8, 1.8);
-          discoveryLight.position.set(2.2, 2.4, 1.8);
-          scene.add(discoveryLight);
-        }
+        // The witness is a cheap hooded silhouette, not a full rig: a fourth
+        // articulated cast member wedges the headless GPU chamber (W2-DOMUS-GPU-02).
+        witnessFigure = new THREE.Group();
+        const witnessMat = new THREE.MeshStandardMaterial({ color: 0x8a8fa0, roughness: 0.9, metalness: 0.05 });
+        addCyl(0.16, 0.3, 1.15, 10, witnessMat, 0, 0.58, 0, witnessFigure);
+        const witnessHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), witnessMat);
+        witnessHead.position.set(0, 1.28, 0);
+        witnessFigure.add(witnessHead);
+        witnessFigure.position.set(2.55, 0, 2.45);
+        witnessFigure.rotation.y = -2.2;
+        scene.add(witnessFigure);
       }
     } else {
       // Discipline: low stool, a rod and a fasces on the wall.
@@ -429,7 +433,7 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
     // W2-PSY-14 — the stage now diverges by outcome; E2E can read which
     // staging branch was built (witness at the door / upright target / base).
     container.dataset.outcomeStaging = outcome === 'caught' ? 'witness' : outcome === 'backfired' ? 'upright' : 'base';
-    container.dataset.witness = witnessRig ? 'true' : 'false';
+    container.dataset.witness = witnessFigure ? 'true' : 'false';
 
     let raf = 0;
     let flash = 0;
@@ -459,8 +463,7 @@ export const DomusCeremony3D: React.FC<DomusCeremony3DProps> = (props) => {
       if (cupLight) cupLight.intensity = 2.0 + Math.sin(elapsed * 5.2) * 0.5 + (stage === 'two' ? 1.2 : 0);
       if (roseMat) roseMat.opacity = 0.7 + Math.sin(elapsed * 1.8) * 0.12;
       if (poisonLight) poisonLight.intensity = 1.5 + Math.sin(elapsed * 3.1) * 0.5 + (stage === 'three' ? 0.9 : 0);
-      if (discoveryLight) discoveryLight.intensity = stage === 'three' ? 2.6 + Math.sin(elapsed * 3.4) * 0.4 : 0;
-      if (witnessRig) witnessRig.root.rotation.x = stage === 'three' ? 0.12 : 0;
+      if (witnessFigure) witnessFigure.rotation.x = stage === 'three' ? 0.08 : 0;
 
       // Dosing: the cup-bearer tips the vial; the dosed guest sags at the last beat.
       if (kind === 'dose' && targetRig) {

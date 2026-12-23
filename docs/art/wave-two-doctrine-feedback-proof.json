@@ -1,0 +1,397 @@
+{
+  "schema": "lex-atlantis.wave-two-doctrine-feedback.v1",
+  "date": "2026-12-23",
+  "status": "four slices shipped and live-verified; w2-fallen blocked again by provider 402; remaining dependent tasks not started",
+  "shipped": [
+    {
+      "id": "w2-ward",
+      "title": "The Asylum ward reads back psychiatric treatment",
+      "files": [
+        "src/game/officePractices.ts",
+        "src/game/wardReadback.test.ts",
+        "src/components/ImperiumWorld3DView.tsx"
+      ],
+      "evidence": "psychWardTally reads twin-aware live stateOf counts and both dossier lines use it; 7 focused tests; included in final full suite."
+    },
+    {
+      "id": "w2-strain",
+      "title": "Strain Phenotype on the Sand",
+      "files": [
+        "src/game/strainPhenotype.ts",
+        "src/game/wave40StrainPhenotype.test.ts",
+        "src/game/combatEngine.ts",
+        "src/game/officePractices.ts",
+        "src/components/OfficePracticesPanel.tsx"
+      ],
+      "evidence": "Slave arena phenotype: Legion armor 2->3; Venator move range 3->4; Oracle unchanged because Lucid already applies; preview parity and warnings tests green; 3D palette deferred."
+    },
+    {
+      "id": "w2-veil",
+      "title": "The Unwritten Name (Nomen Indictum)",
+      "files": [
+        "src/game/chanceryVeil.ts",
+        "src/game/chanceryVeil.test.ts",
+        "tests/e2e/chancery-veil.mjs",
+        "docs/screenshots/chancery-veil-live.png"
+      ],
+      "evidence": {
+        "teammateLiveRun": "ok:true",
+        "offerCycle": 5,
+        "exposesOnCycle": 9,
+        "dinarii": [
+          1000,
+          950
+        ],
+        "shadow": [
+          0,
+          3
+        ],
+        "ethicalScore": [
+          0,
+          -2
+        ],
+        "markusDispleasure": [
+          20,
+          14
+        ],
+        "deeds": [
+          0,
+          0
+        ],
+        "chronicleEntries": [
+          3,
+          3
+        ],
+        "record": {
+          "id": "veil_5_heir_e2e_veil",
+          "witnessHash": "veil:5:heir_e2e_veil",
+          "exposed": false
+        },
+        "mechanic": "50 DA seal; +5% covert operation chance; heat factor 0.5 rounded up; deterministic exposure cycle+4 unless stateControl>=70 shield; blowback +12 suspicion, -4 dominance, +8 displeasure, +10 heat and public deed.",
+        "deferred": [
+          "arena HUD marker",
+          "extra Lacuna plaque"
+        ]
+      }
+    },
+    {
+      "id": "w2-camera",
+      "title": "Put the watching city in the verdict frame",
+      "files": [
+        "src/game/arenaVerdictCamera.ts",
+        "src/game/arenaVerdictCamera.test.ts",
+        "src/components/CombatArena3D.tsx",
+        "tests/e2e/arena-humiliation.mjs",
+        "tests/e2e/arena-fatality.mjs"
+      ],
+      "evidence": {
+        "geometry": {
+          "focusedTests": 9,
+          "sweepPlans": 9072,
+          "worstRadiusM": 8.6,
+          "worstEstablishClearanceDeg": 16.9,
+          "worstStrikeClearanceDeg": 13.6,
+          "worstPathClearanceDeg": 13.6,
+          "worstFrameFraction": 0.92
+        },
+        "live": {
+          "humiliation": {
+            "windup": {
+              "fov": 44,
+              "radius": 7.21,
+              "clearanceDeg": 17.91
+            },
+            "strike": {
+              "fov": 36.1,
+              "radius": 5.69,
+              "clearanceDeg": 14.73
+            },
+            "gradeBefore": 53,
+            "gradeAfter": 65,
+            "stage": {
+              "width": 1416,
+              "height": 890
+            },
+            "rootScroll": {
+              "height": 900,
+              "client": 900
+            },
+            "screenshots": [
+              "docs/screenshots/arena-humiliation-windup-live.png",
+              "docs/screenshots/arena-humiliation-strike-settled-live.png"
+            ]
+          },
+          "fatality": {
+            "windup": {
+              "fov": 44,
+              "radius": 5.5,
+              "clearanceDeg": 16.9
+            },
+            "strike": {
+              "fov": 36.1,
+              "radius": 4.07,
+              "clearanceDeg": 13.62
+            },
+            "stage": {
+              "width": 1416,
+              "height": 890
+            },
+            "restoredStage": {
+              "width": 1416,
+              "height": 756
+            },
+            "rootScroll": {
+              "height": 900,
+              "client": 900
+            },
+            "screenshots": [
+              "docs/screenshots/arena-fatality-windup-live.png",
+              "docs/screenshots/arena-fatality-strike-settled-live.png",
+              "docs/screenshots/arena-fatality-restored-live.png"
+            ]
+          },
+          "chromeRuns": "first fatality attempt timed out waiting for Runtime.evaluate after capture grew near strike; second WebSocket closed during click before verdict; third completed EXIT:0"
+        }
+      }
+    }
+  ],
+  "blocked": [
+    {
+      "treeTask": "w2-fallen",
+      "teamTask": "t14",
+      "assignee": "motion",
+      "reason": "Provider 402: API key USD spend limit exceeded",
+      "state": "Dispatched by the scheduler after the camera was accepted; worker failed before reporting any change. No w2-fallen code claimed."
+    },
+    {
+      "treeTask": "w2-trial",
+      "state": "not started; depends on w2-fallen and scheduling"
+    },
+    {
+      "treeTask": "w2-crowd",
+      "state": "not started; depends on w2-camera (now passed) and w2-fallen"
+    },
+    {
+      "treeTask": "w2-playtest",
+      "state": "not started; combined playtest not run"
+    }
+  ],
+  "gates": {
+    "lint": "npm run lint exit 0 after camera proof and docs",
+    "unit": {
+      "command": "npm test",
+      "tests": 2464,
+      "pass": 2464,
+      "fail": 0,
+      "cancelled": 0,
+      "durationMs": 25824.54
+    },
+    "diffCheck": "git diff --check exit 0",
+    "build": "npm run build exit 0 after camera integration (2.31s); docs/tests-only edits after this build",
+    "cameraGeometry": "9/9 focused tests, 9,072-plan sweep",
+    "liveE2E": {
+      "humiliation": "tests/e2e/arena-humiliation.mjs EXIT:0",
+      "fatality": "tests/e2e/arena-fatality.mjs EXIT:0 on third attempt"
+    }
+  },
+  "files": [
+    {
+      "path": "docs/doctrine-feedback-wave-two.md",
+      "bytes": 8802,
+      "md5": "4b7f885dd5ed20705c9430bb9ab5c958",
+      "sha256": "3926b6e36d6207fb320977b0b76b103c0a2ee990228bb4a90315b1f6d2ecb945"
+    },
+    {
+      "path": "DOCUMENTATION.md",
+      "bytes": 228524,
+      "md5": "cd44fd54d888bd71f45efeff29133571",
+      "sha256": "43da6f42072fb3111d380675e3435fa2ac9bd5a36216e9f2c3ca2eb223d4549e"
+    },
+    {
+      "path": "src/game/officePractices.ts",
+      "bytes": 55776,
+      "md5": "909133dca47902629818e4f2359691e3",
+      "sha256": "e34011939c242c64530b85a5e3c5bcb81a774b76de1467d3526b6396790b2613"
+    },
+    {
+      "path": "src/game/wardReadback.test.ts",
+      "bytes": 7775,
+      "md5": "7181e286b5e83e49c06af4291150f38a",
+      "sha256": "025a3c6f9fd05a6ea2717585721894975dd0e958bae0a7b4154737e9467b5dd9"
+    },
+    {
+      "path": "src/components/ImperiumWorld3DView.tsx",
+      "bytes": 424539,
+      "md5": "381e647fa112438d9ffb30884a55a9f4",
+      "sha256": "c6ab423b4cb90b75f1028d115438a6a338de2685f316a55cba70a750d90af971"
+    },
+    {
+      "path": "src/game/strainPhenotype.ts",
+      "bytes": 3361,
+      "md5": "a04da7d157cfbf4223bff44761498537",
+      "sha256": "9375925320c01ea03a504a107f17da465c31d8f8c65a4ef0cf960449f037f2d5"
+    },
+    {
+      "path": "src/game/wave40StrainPhenotype.test.ts",
+      "bytes": 14204,
+      "md5": "5a493737f937ee78755d985f795bb756",
+      "sha256": "23f3544014da089f9ba7102510fb17907a2c002a8dabf8d59eee25d02480a464"
+    },
+    {
+      "path": "src/components/OfficePracticesPanel.tsx",
+      "bytes": 30905,
+      "md5": "8967f0e9b55d8ec83f4aadf378930493",
+      "sha256": "87403d03e38dc94605dc0737a64dbdb1a022d2334c5b6c07d8c79b1bec735773"
+    },
+    {
+      "path": "src/game/chanceryVeil.ts",
+      "bytes": 16879,
+      "md5": "16bc5c7eb192d6c9061117af2a246011",
+      "sha256": "eb9d2d5706fbe75f7426ff30c55dd56cc7a168f4050fcb3b9e3675bee7351e23"
+    },
+    {
+      "path": "src/game/chanceryVeil.test.ts",
+      "bytes": 18810,
+      "md5": "631e684e448a270615dfe8cee8b8d255",
+      "sha256": "43989152a32ecc222e5304c69804b41c2f0ca81ea55b317e8062dc8edfda538b"
+    },
+    {
+      "path": "src/components/CouncilView.tsx",
+      "bytes": 94419,
+      "md5": "c94ff7553fdbe6465cea71a754808c07",
+      "sha256": "7a11f778f06fd5cf23e479aab5d96e378701bcd2c5b92acf061734cf1e208d8a"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 214683,
+      "md5": "a5fe23029e099b306f92821afc13680d",
+      "sha256": "3bcf668767f5061cda2d3174ddd8e91e5ba9d77f6a1fe7b3e34878a93b3cffbb"
+    },
+    {
+      "path": "src/game/types.ts",
+      "bytes": 113246,
+      "md5": "2d6ea1467115952b37ddc9e0805080c3",
+      "sha256": "a1a8a6fb43db4aec2564e2e55a17aa645193b91011bb97246d828b41a2501b3c"
+    },
+    {
+      "path": "src/game/saveSystem.ts",
+      "bytes": 85242,
+      "md5": "2e6344c22c64384bd5f945cd3c63930a",
+      "sha256": "9508c14e7e62ed3a3c93492db9ac512ee565af4b4d38affc4b6b8e411c0b0dbe"
+    },
+    {
+      "path": "src/game/madchenOperations.ts",
+      "bytes": 12566,
+      "md5": "a72d7524470f60c2a03d00bd2a26e279",
+      "sha256": "f39e23713e83d91a54d2b1eaa793154b0d5bd8b5fc1265d204d61eadb433fc42"
+    },
+    {
+      "path": "src/game/strategyEngine.ts",
+      "bytes": 196375,
+      "md5": "7062a26fbd8cf5881ec05b715f79ba0a",
+      "sha256": "2a4608ee9d0bcb550095d77c0b651cd07d9416a4cfe94559928be4e07b242e97"
+    },
+    {
+      "path": "tests/e2e/chancery-veil.mjs",
+      "bytes": 11447,
+      "md5": "778bafd3764795127c90388e29657563",
+      "sha256": "f8b3f3578688754b1fc483c5926e18a0b9acf138d8d2f79c41c68b417a3547ad"
+    },
+    {
+      "path": "docs/screenshots/chancery-veil-live.png",
+      "bytes": 654399,
+      "md5": "0dc9565907774682d3a6a3fe5b4555f8",
+      "sha256": "809aec83361ad2aa2f527d711fc5cb67a89bb195afe8b1ef6f84e0a4391cf205"
+    },
+    {
+      "path": "src/game/arenaVerdictCamera.ts",
+      "bytes": 15462,
+      "md5": "64fa48c180a5bdfd5789b71460079843",
+      "sha256": "640091f7c7e9baf904346ee1e9d91b12827137af751ca934eabfa5b8c5415aeb"
+    },
+    {
+      "path": "src/game/arenaVerdictCamera.test.ts",
+      "bytes": 14419,
+      "md5": "cb0b0f43584f9b6f6a78a79bf5a6ea2d",
+      "sha256": "91835f606215feec49e6a84f19291de77818dc71cf8365115b94432316e1215b"
+    },
+    {
+      "path": "src/components/CombatArena3D.tsx",
+      "bytes": 337547,
+      "md5": "ff11fca4fe40bd818f3fa7a2b8a5d75c",
+      "sha256": "3756e179fd11f9b9372301ec52ba01c8cd52bd5cf9074cd23faec7239955ccae"
+    },
+    {
+      "path": "tests/e2e/arena-humiliation.mjs",
+      "bytes": 14501,
+      "md5": "a6d785413e254f571c4d2577bde495cd",
+      "sha256": "b1e1764a54d6434dc4c124e7bbe76a25ec28fb09e954fa54f595f2169454bc74"
+    },
+    {
+      "path": "tests/e2e/arena-fatality.mjs",
+      "bytes": 15029,
+      "md5": "fd8e3d94963e6c7c0216982ab1588782",
+      "sha256": "18db9c7b4cf66284fbe7397c94a1aaf07e08dba9c139deab13035f01aee48515"
+    },
+    {
+      "path": "docs/screenshots/arena-humiliation-windup-live.png",
+      "bytes": 1245647,
+      "md5": "dbf76bdb6d1c79033a612a662bf66e87",
+      "sha256": "d0433bedd63bbbdab580a1d3ae5f4d55a84ca799aa8be72e3ac3b1ed1dbb9a3c"
+    },
+    {
+      "path": "docs/screenshots/arena-humiliation-strike-live.png",
+      "bytes": 1226337,
+      "md5": "74a5f097c1101d2e7680d3a2785a2349",
+      "sha256": "abb067e26f9c9c713e1633329aa56e64ad39e47e3673d31c4085e2eb1632e116"
+    },
+    {
+      "path": "docs/screenshots/arena-humiliation-strike-settled-live.png",
+      "bytes": 1223927,
+      "md5": "b9e3fe1985c25c6aca0dac8606f4dca1",
+      "sha256": "6853661a8842e560926ee795fe28bad0c002f1ba31f445beeee10e071a896d35"
+    },
+    {
+      "path": "docs/screenshots/arena-humiliation-restored-live.png",
+      "bytes": 1121490,
+      "md5": "c184138cd79a3ce24f7ac033737eaab5",
+      "sha256": "83d4224222c71609c1b9294d656ce2d14481dcf76c96ea606181ca3d99f36ae7"
+    },
+    {
+      "path": "docs/screenshots/arena-fatality-windup-live.png",
+      "bytes": 1178400,
+      "md5": "386ec8c9a5652d1861977f109af6ca8d",
+      "sha256": "fdefcb6e6f5ee16d9e6fd9f23bd05ed28f7445fe3c57fbf1843c80b57f19274c"
+    },
+    {
+      "path": "docs/screenshots/arena-fatality-strike-live.png",
+      "bytes": 1137016,
+      "md5": "912bd7b0019439ba8564fdb2094b67b8",
+      "sha256": "acb3d2a34be6772fe0a5d3bbd5dd72740586ec41a23de568a0a0dd87451c7f32"
+    },
+    {
+      "path": "docs/screenshots/arena-fatality-strike-settled-live.png",
+      "bytes": 1054288,
+      "md5": "a61130bf47893af8a3b2b50b06d24c8d",
+      "sha256": "379950817e3ad86c779dfc72ecc31f54d0665d591e1bd33ccaa69b9ccc619955"
+    },
+    {
+      "path": "docs/screenshots/arena-fatality-restored-live.png",
+      "bytes": 1143188,
+      "md5": "d73f21ef05ad2abc75ab3f048fa5a388",
+      "sha256": "b73b3f153f581793f60bcc3c7842fc6284c4fa77e7f03cad810603a874597ff3"
+    },
+    {
+      "path": "docs/screenshots/arena-show-clean-live.png",
+      "bytes": 1175338,
+      "md5": "6a2178f940f22fc6014f8c2b76969255",
+      "sha256": "f9f2a4acf3d5992bbb636c0c056b80a23dc1c99df4fb5570e09cdd4e9ee5147a"
+    }
+  ],
+  "limits": [
+    "Four shipped slices are covered by unit tests; the combined wave-two E2E playtest was not run because w2-fallen stopped on provider 402.",
+    "The ward and strain slices have unit tests, not new live screenshots. The veil slice has its teammate live screenshot/receipt; camera has fresh live Chrome proof on both Humiliation and fatality.",
+    "Repeated headless Chrome fatality runs hit two transient renderer/CDP timeouts (one during settlement telemetry, one during the next run click); the third complete run exited 0.",
+    "Earlier unrelated working-tree changes and uncommitted waves remain; no commit was made."
+  ]
+}

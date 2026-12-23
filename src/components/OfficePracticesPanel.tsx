@@ -133,27 +133,49 @@ function statChangeCopy(changes: PracticeStatChange[]): string {
   return changes.map((change) => `${change.stat} ${change.from}→${change.to}`).join(' · ');
 }
 
-function chemistOutcomeCopy(outcome: ChemistOutcomePreview): string {
+export function chemistOutcomeCopy(outcome: ChemistOutcomePreview): string {
   const head = `${CHEMIST_PROTOCOL_SHORT[outcome.protocolId] ?? outcome.protocolId} → ${PSYCH_STATE_SHORT[outcome.nextState]}`;
+  const dependence = `Addiction +${outcome.addictionDelta} (${outcome.addictionBefore}→${outcome.addictionAfter})`;
   if (outcome.capped) {
     const cap = `${head} · stats fixed · only the condition shifts`;
     // A corrupt over-cap health is still clamped 1–100 by the real practice.
     return outcome.healthAfter !== outcome.healthBefore
-      ? `${cap} · health ${outcome.healthBefore}→${outcome.healthAfter}`
-      : cap;
+      ? `${cap} · health ${outcome.healthBefore}→${outcome.healthAfter} · ${dependence}`
+      : `${cap} · ${dependence}`;
   }
   const parts = [head, statChangeCopy(outcome.statChanges)];
   if (outcome.healthDelta !== 0 || outcome.healthAfter !== outcome.healthBefore) {
     parts.push(`health ${outcome.healthBefore}→${outcome.healthAfter}`);
   }
+  parts.push(dependence);
   return parts.join(' · ');
 }
 
-function eugenicistOutcomeCopy(outcome: EugenicistOutcomePreview): string {
-  return (
+/**
+ * Wave 40 — the splice's full consequence in one line: the old attribute /
+ * health / tier / condition readback, plus the arena unit the player will
+ * actually receive (before → after phenotype), the strain carried now and
+ * the warnings that make a capped, no-gain or Lucid-clearing splice legible.
+ */
+export function eugenicistOutcomeCopy(outcome: EugenicistOutcomePreview): string {
+  const before = outcome.arenaBefore;
+  const after = outcome.arenaAfter;
+  const head =
     `${EUGENICIST_PROTOCOL_SHORT[outcome.protocolId] ?? outcome.protocolId} → ${statChangeCopy(outcome.statChanges)} · ` +
     `health ${outcome.healthBefore}→${outcome.healthAfter} · ` +
-    `tier ${outcome.tierBefore}/3→${outcome.tierAfter}/3 · ${PSYCH_STATE_SHORT[outcome.nextState]}`
+    `tier ${outcome.tierBefore}/3→${outcome.tierAfter}/3 · ${PSYCH_STATE_SHORT[outcome.nextState]}`;
+  const sandRead = (stat: typeof before) =>
+    `${stat.attack} ATK · ${stat.hp} HP · ${stat.shield} shield · ${stat.armor} armour · move ${stat.moveRange}`;
+  const sand =
+    ` · on the sand: ${sandRead(before)} → ${sandRead(after)}` +
+    (outcome.phenotypeGrant ? ` (${outcome.phenotypeGrant})` : ' (no strain trait: Lucid is its axis)');
+  const warnings: string[] = [];
+  if (outcome.capped) warnings.push('tier capped at 3/3');
+  if (outcome.noStatGain) warnings.push('no stat gain');
+  if (outcome.clearsLucid) warnings.push('clears Lucid');
+  return (
+    `${head}${sand} · current strain: ${outcome.currentStrain}` +
+    (warnings.length > 0 ? ` · ⚠ ${warnings.join(' · ')}` : '')
   );
 }
 

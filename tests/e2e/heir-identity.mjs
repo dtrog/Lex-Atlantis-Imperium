@@ -13,6 +13,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, analyzePng, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -204,6 +205,7 @@ try {
 
   // Clicking the Domus family landmark must switch to the clear close camera
   // and auto-hide the overlapping nameplates, while Show Labels remains one click away.
+  await openWorldTravel(driver);
   await driver.clickSelector('[data-testid="world3d-landmark-domus"]');
   await sleep(1200);
   await driver.waitFor(

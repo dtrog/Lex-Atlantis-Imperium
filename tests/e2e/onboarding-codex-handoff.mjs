@@ -19,6 +19,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -213,6 +214,7 @@ try {
   assert.equal(domusGuide.cta, 'Open Her Heir Card');
   // Bring the world camera back to the overview so the guide shot is not
   // looking at yesterday's trial close-up.
+  await openWorldTravel(driver);
   await clickButtonByText('^Imperium Overview$');
   await sleep(700);
   await writeFile(SHOTS.guide, await driver.cdp.captureScreenshot());

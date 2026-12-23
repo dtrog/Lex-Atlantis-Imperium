@@ -14,6 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, WORLD_CANVAS_SELECTOR, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -39,6 +40,7 @@ try {
   await sleep(700);
 
   // Frame the Doctrinal Offices row, then open the Eugenecist pavilion.
+  await openWorldTravel(driver);
   const clickedOffices = await driver.cdp.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
       /^Doctrinal Offices$/i.test((candidate.textContent || '').replace(/\s+/g, ' ').trim()),

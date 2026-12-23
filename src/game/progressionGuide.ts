@@ -21,11 +21,13 @@ import { canPerformAction } from './actionGating';
 import { CIVIC_DUTIES, civicRoleDuties, currentCivicRole } from './civicRoleEngine';
 import { civicInstrumentForRole } from './civicInstruments';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
+import { nextMadchenBloodRite } from './madchenBloodRites';
 
 /** In-page targets a guided CTA can scroll to once its theater has mounted. */
 export type GuideAnchor =
   | 'household-hub-panel'
   | 'domus-heir-card'
+  | 'madchen-blood-rites'
   | 'civic-instruments'
   | 'civic-role-panel';
 
@@ -419,6 +421,39 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
 
   if (stage === 'magistrate') {
     const role = currentCivicRole(campaign);
+    // All three duties sealed this cycle: re-arm the guide instead of sending
+    // the player back to a docket whose posts all read "Sealed". First name
+    // the Amphitheatrum show, then the courtship → Domus on-ramp.
+    if (nextReadyCivicDutyId(campaign) === undefined) {
+      const firstArenaDone =
+        getCampaignObjectives(campaign).find((objective) => objective.id === 'first_arena')?.done ?? false;
+      if (!firstArenaDone) {
+        return {
+          stage,
+          stageNumber: 3,
+          totalStages: 5,
+          stageLabel: 'Stage 3 of 5 · Magistrate',
+          title: 'Take your house to the Amphitheatrum',
+          detail:
+            'Your three duties are sealed for this cycle. Send your house into a Gladiator Games real-time show: watch the sand, intervene and wager live — the purse, the crowd and the Imperator’s attention all begin there.',
+          cta: 'Open the Arena',
+          theater: 'polity',
+          politySubTab: 'arena',
+        };
+      }
+      return {
+        stage,
+        stageNumber: 3,
+        totalStages: 5,
+        stageLabel: 'Stage 3 of 5 · Magistrate',
+        title: 'Court a citizen to found a Domus',
+        detail:
+          'Open Polity → Citizens, pick a citizen and expand Courtship & Matrimonium. Requires courtship (60/100) + 45 Affinity and a matching moral compass; a ranked office also opens Domus & Dynasty.',
+        cta: 'Open Citizens',
+        theater: 'polity',
+        politySubTab: 'citizens',
+      };
+    }
     return {
       stage,
       stageNumber: 3,
@@ -472,6 +507,31 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         MADCHEN_TRAINING_CYCLES,
         Math.max(0, drilling.madchen?.trainingCycles ?? 0),
       );
+      if (cycles >= MADCHEN_TRAINING_CYCLES) {
+        const nextRite = nextMadchenBloodRite(drilling);
+        const requirements = nextRite
+          ? nextRite.requirements.map((r) => `${r.label} ${r.current}/${r.required}`).join(' · ')
+          : 'All four bloods are sealed.';
+        return {
+          stage,
+          stageNumber: 4,
+          totalStages: 5,
+          stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+          title: nextRite
+            ? `${drilling.name}: seal the ${nextRite.title} to become Elite`
+            : `${drilling.name}: seal her Elite rank`,
+          detail:
+            `She has finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills, but drills alone do not make a Mädchen Elite. ` +
+            (nextRite
+              ? `${nextRite.charge} Current mission: ${requirements}. `
+              : 'All four bloods are sealed; close her training cycle to claim the Elite mark. ') +
+            'Win the Ludi Unterkind bout, then give a slay or humiliation verdict at the thumbs — both count only when chosen.',
+          cta: 'Open the Blood Rite Missions',
+          theater: 'polity',
+          politySubTab: 'lineage',
+          anchor: 'madchen-blood-rites',
+        };
+      }
       return {
         stage,
         stageNumber: 4,

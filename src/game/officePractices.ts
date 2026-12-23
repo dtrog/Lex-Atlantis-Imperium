@@ -16,6 +16,7 @@ import type {
   CombatState,
   OfficePracticeId,
   OfficePracticesState,
+  Prisoner,
   PsychState,
   Slave,
 } from './types';
@@ -23,6 +24,12 @@ import { aetherCapacity } from './diplomacyEngine';
 import { recordDeed } from './deedsEngine';
 import { isMarkusInPower } from './markusLedger';
 import { recordRemains } from './undertakerEngine';
+import { characterCombatStats, fighterPowerBonus } from './fighterProgression';
+import { arenaWoundModifiersForFighter } from './arenaWounds';
+import { arenaEpithetBoonForFighter } from './arenaHonour';
+import { arenaWeaponForFighter } from './arenaGear';
+import { spliceStrainLabel, splicedArenaPhenotype } from './strainPhenotype';
+import { addDrugDependence, CHEMIST_DOSE_DEPENDENCE, doseDependence } from './viceEngine';
 
 export const OFFICE_PRACTICE_IDS: readonly OfficePracticeId[] = [
   'eugenicist',
@@ -74,6 +81,25 @@ export interface OfficePracticeSubjectOption {
   chemistDoses?: number;
   /** Wave 34 — the normalized current psychological state for Chemist subjects. */
   psychState?: PsychState;
+  /** Wave 88 — clamped drug dependence (0–100) the Chemist's next draught will raise. */
+  drugAddiction?: number;
+  /** Wave 40 — raw stored strain text (legacy values are normalised by strainPhenotype). */
+  experimentalStrain?: string;
+  /** Wave 40 — the spliced slave's carried arena condition (kept apart from the Chemist-only `psychState` metadata). */
+  carriedPsychState?: PsychState;
+  /**
+   * Wave 40 — the arena numbers a splice does NOT change (combat level, active
+   * wounds, epithet boon, fitted weapon), captured so the outcome preview can
+   * show the exact unit the sand will receive.
+   */
+  arenaModifiers?: ArenaModifiers;
+}
+
+/** Wave 40 — campaign-side arena modifiers outside the slave's six attributes. */
+export interface ArenaModifiers {
+  attack: number;
+  maxHp: number;
+  gearAttack: number;
 }
 
 export interface OfficePracticeProtocolOption {
@@ -428,6 +454,87 @@ export function stateOf(campaign: CampaignState, id: string): PsychState {
   return prisoner ? psychStateOf(prisoner.psychState) : 'steady';
 }
 
+/**
+ * Wave 82 — psychiatric readback for the 3D world's Asylum Isle dossiers.
+ *
+ * The ward dossiers used to report only how many inmates were held; nothing
+ * in the world said what the Medicus had left in their minds. This tally
+ * reads the live ward through `stateOf` (so an enslaved inmate's twin is
+ * followed exactly as the arena follows it) and names only the states that
+ * are actually present — altered minds first, `steady` last. Pure: it never
+ * mutates the campaign and is recomputed whenever the campaign is.
+ */
+export interface PsychWardTally {
+  /** The ward roll's count: every asylumInmates entry, as the old line counted. */
+  held: number;
+  /** One count per state; all five keys are always present. */
+  counts: Record<PsychState, number>;
+  /** Non-zero states only, e.g. `feral 1 · serene 1 · steady 1`; '' when the ward is empty. */
+  summary: string;
+  /** Asylum Isle dossier line. */
+  asylumStatsLine: string;
+  /** Medicus Animi dossier line. */
+  medicusStatsLine: string;
+}
+
+export function psychWardTally(campaign: CampaignState): PsychWardTally {
+  const inmates = Array.isArray(campaign?.asylumInmates) ? campaign.asylumInmates : [];
+  const counts: Record<PsychState, number> = { steady: 0, feral: 0, serene: 0, devout: 0, lucid: 0 };
+  for (const inmate of inmates) {
+    // A corrupt entry still counts as held (the old line used the list length)
+    // but cannot name a state, so it reads as steady.
+    const state = inmate && typeof inmate.id === 'string' ? stateOf(campaign, inmate.id) : 'steady';
+    counts[state] += 1;
+  }
+  const order: PsychState[] = [...PSYCH_STATES.filter((state) => state !== 'steady'), 'steady'];
+  const summary = order
+    .filter((state) => counts[state] > 0)
+    // The display word comes from the shared label table, so the tally can
+    // never drift from the Polity card's wording.
+    .map((state) => `${PSYCH_STATE_LABELS[state].split(' — ')[0].toLowerCase()} ${counts[state]}`)
+    .join(' · ');
+  const held = inmates.length;
+  return {
+    held,
+    counts,
+    summary,
+    asylumStatsLine:
+      held > 0
+        ? `Inmates held: ${held} · ${summary} · Panopticon ward · Medicus Animi on duty`
+        : 'Inmates held: 0 · Panopticon ward · Medicus Animi on duty',
+    medicusStatsLine:
+      held > 0
+        ? `Medicus Animi · ${held} held · the sand reads: ${summary}`
+        : 'Medicus Animi · Catharsis / Aversion / Conditioning · Asylum Isle',
+  };
+}
+
+/** Wave 40 — mirrors getFighterCombatStats + arenaWeaponForFighter for a slave. */
+function slaveArenaModifiers(campaign: CampaignState, slave: Slave): ArenaModifiers {
+  const level = fighterPowerBonus(slave.combatLevel ?? 1);
+  const wound = arenaWoundModifiersForFighter(campaign, 'slave', slave.id);
+  const boon = arenaEpithetBoonForFighter(campaign, 'slave', slave.id);
+  return {
+    attack: level + wound.attack + boon.attack,
+    maxHp: level + wound.maxHp + boon.maxHp,
+    gearAttack: arenaWeaponForFighter(campaign, 'slave', slave.id)?.attackBonus ?? 0,
+  };
+}
+
+/**
+ * Wave 88 — append a subject's dependence once a Chemist draught has charged
+ * it. A clean subject (no field, or 0) keeps the legacy detail untouched.
+ */
+function withDependenceDetail(option: OfficePracticeSubjectOption): OfficePracticeSubjectOption {
+  const addiction = clamp(finite(option.drugAddiction), 0, 100);
+  if (addiction <= 0) return option;
+  // Keep the Chemist's `Dose n/2` suffix at the end of the detail line.
+  const detail = option.detail.includes(' · Dose ')
+    ? option.detail.replace(' · Dose ', ` · Addiction ${addiction} · Dose `)
+    : `${option.detail} · Addiction ${addiction}`;
+  return { ...option, detail };
+}
+
 function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePracticeSubjectOption[] {
   if (id === 'eugenicist') {
     return (campaign.slaves ?? [])
@@ -448,6 +555,9 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
           health,
           rawHealth: finite(s.health),
           geneticTier: tier,
+          experimentalStrain: s.experimentalStrain,
+          carriedPsychState: s.psychState,
+          arenaModifiers: slaveArenaModifiers(campaign, s),
         };
       });
   }
@@ -463,13 +573,19 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
         rawHealth: finite(s.health),
         chemistDoses: clamp(Math.floor(finite(s.chemistDoses)), 0, 2),
         psychState: psychStateOf(s.psychState),
+        drugAddiction: clamp(finite(s.drugAddiction), 0, 100),
       }));
     const prisoners = (campaign.prisoners ?? []).map((p) => ({
       id: p.id,
       name: p.name || 'Unnamed prisoner',
       detail: `War captive · ${psychStateLabel(p.psychState)}`,
+      drugAddiction: clamp(
+        finite((p as typeof p & { drugAddiction?: number }).drugAddiction),
+        0,
+        100
+      ),
     }));
-    return [...slaves, ...prisoners];
+    return [...slaves, ...prisoners].map(withDependenceDetail);
   }
   if (id === 'psychiatrist') {
     return (campaign.asylumInmates ?? [])
@@ -648,6 +764,25 @@ export interface ChemistOutcomePreview {
   healthDelta: number;
   /** Stats this dose quickens, in protocol order; empty when capped. */
   statChanges: PracticeStatChange[];
+  /** Wave 88 — drug dependence before this draught (an undefined field starts at 0). */
+  addictionBefore: number;
+  /** Wave 88 — drug dependence after the shared 12-point draught charge, capped at 100. */
+  addictionAfter: number;
+  /** Wave 88 — the dependence actually charged (0 once the subject is at 100). */
+  addictionDelta: number;
+}
+
+/**
+ * Wave 40 — the enslaved-fighter statline a splice leaves on the sand (full
+ * health, after the conditioned psych state, before arena calling boons).
+ */
+export interface SplicedArenaStatPreview {
+  maxHp: number;
+  hp: number;
+  attack: number;
+  shield: number;
+  armor: number;
+  moveRange: number;
 }
 
 /** Wave 38 — the exact result a Eugenicist splice would have on one slave. */
@@ -663,11 +798,24 @@ export interface EugenicistOutcomePreview {
   healthAfter: number;
   /** Stats this splice quickens, in protocol order. */
   statChanges: PracticeStatChange[];
+  /** Wave 40 — player-facing name of the strain the subject carries right now ('Unrefined' when none/unknown). */
+  currentStrain: string;
+  /** Wave 40 — the subject is already at splice tier 3/3 (direct helper calls only; the practice filters such slaves out). */
+  capped: boolean;
+  /** Wave 40 — every stat this protocol would raise is already at its ceiling: statsAfter equals statsBefore. */
+  noStatGain: boolean;
+  /** Wave 40 — this splice resets a Lucid subject to Steady, losing Lucid's attack and shield. */
+  clearsLucid: boolean;
+  /** Wave 40 — the physical trait this strain adds on the sand ('' when none). */
+  phenotypeGrant: string;
+  /** Wave 40 — the unit the sand would receive before the splice, and after it (before calling boons). */
+  arenaBefore: SplicedArenaStatPreview;
+  arenaAfter: SplicedArenaStatPreview;
 }
 
 type OutcomeSubjectInput = Pick<
   OfficePracticeSubjectOption,
-  'stats' | 'health' | 'rawHealth' | 'geneticTier' | 'chemistDoses'
+  'stats' | 'health' | 'rawHealth' | 'geneticTier' | 'chemistDoses' | 'psychState' | 'drugAddiction' | 'carriedPsychState' | 'experimentalStrain' | 'arenaModifiers'
 >;
 
 function outcomeHealth(subject: OutcomeSubjectInput | undefined): number | undefined {
@@ -709,6 +857,8 @@ export function previewChemistOutcome(
   const healthAfter = capped
     ? clamp(finite(health), 1, 100)
     : clamp(finite(health) + effect.healthDelta, 1, 100);
+  const addictionBefore = clamp(finite(subject.drugAddiction), 0, 100);
+  const addictionAfter = doseDependence(subject.drugAddiction, CHEMIST_DOSE_DEPENDENCE);
   return {
     protocolId,
     strain: STRAINS[protocolId],
@@ -722,6 +872,38 @@ export function previewChemistOutcome(
     healthAfter,
     healthDelta: capped ? 0 : effect.healthDelta,
     statChanges: capped ? [] : statChangesOf(statsBefore, statsAfter, effect.bumps),
+    addictionBefore,
+    addictionAfter,
+    addictionDelta: addictionAfter - addictionBefore,
+  };
+}
+
+/**
+ * Wave 40 — the same arithmetic the slave unit goes through in
+ * createCombatEncounter: characterCombatStats, plus combat level / wounds /
+ * epithet boon, plus fitted weapon attack, then the conditioned psych state
+ * (applySubjectPsychologyToEncounter), then the strain's physical phenotype.
+ * `hp` is full health (the unit is created at maxHp).
+ */
+function arenaStatPreview(
+  stats: CharacterStats,
+  psychState: PsychState,
+  strain: unknown,
+  modifiers: ArenaModifiers | undefined
+): SplicedArenaStatPreview {
+  const sheet = characterCombatStats(stats);
+  const liveAttack = Math.max(1, sheet.attack + finite(modifiers?.attack));
+  const liveMaxHp = Math.max(1, sheet.maxHp + finite(modifiers?.maxHp));
+  const attack = Math.max(1, liveAttack + finite(modifiers?.gearAttack));
+  const form = previewPsychArenaStats(psychState, { hp: liveMaxHp, attack, shield: 4 });
+  const phenotype = splicedArenaPhenotype(strain);
+  return {
+    maxHp: form.maxHp,
+    hp: form.hp,
+    attack: form.attack,
+    shield: form.shield,
+    armor: phenotype.armor,
+    moveRange: phenotype.moveRange,
   };
 }
 
@@ -730,6 +912,10 @@ export function previewChemistOutcome(
  * protocol. Returns null for an unknown protocol or a subject with no usable
  * health metadata. Stats clamp to 1–12, health to 1–100 and the splice tier
  * rises by one to a maximum of 3; the condition is set by the protocol.
+ *
+ * Wave 40 — also predicts the arena statline the splice leaves on the sand
+ * (before calling boons), the strain already carried, and the capped /
+ * no-stat-gain / clears-Lucid warnings the panel prints.
  */
 export function previewEugenicistOutcome(
   subject: OutcomeSubjectInput | undefined,
@@ -741,6 +927,8 @@ export function previewEugenicistOutcome(
   const statsBefore = safeStats(subject.stats);
   const statsAfter = bumpStats(subject.stats, effect.bumps);
   const tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3);
+  const statChanges = statChangesOf(statsBefore, statsAfter, effect.bumps);
+  const currentState = psychStateOf(subject.carriedPsychState ?? subject.psychState);
   return {
     protocolId,
     nextState: effect.state,
@@ -752,6 +940,13 @@ export function previewEugenicistOutcome(
     healthBefore: health,
     healthAfter: clamp(finite(health) - effect.healthLoss, 1, 100),
     statChanges: statChangesOf(statsBefore, statsAfter, effect.bumps),
+    currentStrain: spliceStrainLabel(subject.experimentalStrain),
+    capped: tierBefore >= 3,
+    noStatGain: statChanges.every((change) => change.from === change.to),
+    clearsLucid: currentState === 'lucid' && effect.state !== 'lucid',
+    phenotypeGrant: splicedArenaPhenotype(protocolId).grant,
+    arenaBefore: arenaStatPreview(statsBefore, currentState, subject.experimentalStrain, subject.arenaModifiers),
+    arenaAfter: arenaStatPreview(statsAfter, effect.state, protocolId, subject.arenaModifiers),
   };
 }
 
@@ -791,19 +986,22 @@ function spliceOrDose(
   } else if (protocolId === 'fury' || protocolId === 'serenity' || protocolId === 'clarity') {
     const outcome = previewChemistOutcome(slave, protocolId);
     if (!outcome) return null;
-    next = {
-      ...slave,
-      stats: outcome.statsAfter,
-      health: outcome.healthAfter,
-      psychState: outcome.nextState,
-      lastDraught: outcome.strain,
-      chemistDoses: outcome.dosesAfter,
-    };
+    next = addDrugDependence(
+      {
+        ...slave,
+        stats: outcome.statsAfter,
+        health: outcome.healthAfter,
+        psychState: outcome.nextState,
+        lastDraught: outcome.strain,
+        chemistDoses: outcome.dosesAfter,
+      },
+      CHEMIST_DOSE_DEPENDENCE
+    );
     message = `The Chemist doses ${slave.name} with the ${outcome.strain}: ${psychStateLabel(outcome.nextState)}. ${
       outcome.capped
         ? 'The attributes are set; the draught only shifts the arena condition now.'
         : `Dose ${outcome.dosesBefore + 1} of 2: the attributes quicken.`
-    }`;
+    } Addiction +${outcome.addictionDelta} (${outcome.addictionBefore}→${outcome.addictionAfter}).`;
   } else {
     return null;
   }
@@ -912,13 +1110,21 @@ export function performOfficePractice(
     const prisoner = next.prisoners!.find((p) => p.id === subjectId)!;
     const psychState: PsychState =
       protocolId === 'fury' ? 'feral' : protocolId === 'serenity' ? 'serene' : 'lucid';
+    const addictionBefore = clamp(
+      finite((prisoner as Prisoner & { drugAddiction?: number }).drugAddiction),
+      0,
+      100
+    );
+    const addictionAfter = doseDependence(addictionBefore, CHEMIST_DOSE_DEPENDENCE);
     next = {
       ...next,
       prisoners: (next.prisoners ?? []).map((p) =>
-        p.id === subjectId ? { ...p, psychState } : p
+        p.id === subjectId
+          ? addDrugDependence({ ...p, psychState }, CHEMIST_DOSE_DEPENDENCE)
+          : p
       ),
     };
-    message = `The Chemist doses ${prisoner.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. The captive will carry it onto the sand.`;
+    message = `The Chemist doses ${prisoner.name} with the ${STRAINS[protocolId]}: ${psychStateLabel(psychState)}. The captive will carry it onto the sand. Addiction +${addictionAfter - addictionBefore} (${addictionBefore}→${addictionAfter}).`;
   } else if (officeId === 'eugenicist' || officeId === 'chemist') {
     const result = spliceOrDose(next, subjectId, protocolId);
     if (!result) {

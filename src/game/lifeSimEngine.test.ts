@@ -20,6 +20,7 @@ import type {
   DynastyHeir,
   MarketListing,
 } from './types';
+import { isHeirFit } from './eugenicsEngine';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -412,6 +413,112 @@ test('welcomeHeir enrolls a trimmed, generation-bumped first heir as designated'
   assert.equal(heir.isDesignatedHeir, true);
   assert.equal(heir.tutoringLevel, 0);
   assert.equal(heir.doctrineFocus, 'Martial');
+});
+
+function lastHeir(state: CampaignState): DynastyHeir {
+  return state.dynasty.heirs[state.dynasty.heirs.length - 1];
+}
+
+test('the Trait Standard reaches the birth: a rejected parent trait is never inherited', () => {
+  // consiliarius_ethicorum → benevolent_steward; the sovereign carries silver_tongued.
+  const campaign = marriedCampaign({
+    autonomousAgents: [agentFixture({ role: 'consiliarius_ethicorum' })],
+    eugenicsPolicy: {
+      active: true,
+      approvedTraits: ['silver_tongued'],
+      rejectedTraits: ['benevolent_steward'],
+    },
+  });
+  const result = welcomeHeir(campaign, 'Claudia Minor', 'Martial');
+  assert.equal(result.ok, true, result.message);
+  const heir = lastHeir(result.state);
+  assert.ok(heir.inheritedTraitIds.includes('silver_tongued'), 'the approved parent trait is inherited');
+  assert.ok(
+    !heir.inheritedTraitIds.includes('benevolent_steward'),
+    'a rejected parent trait is never inherited'
+  );
+  assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
+});
+
+test('the Trait Standard substitutes the first approved trait when neither parent trait is approved', () => {
+  const base = marriedCampaign({
+    autonomousAgents: [agentFixture({ role: 'consiliarius_ethicorum' })],
+    eugenicsPolicy: {
+      active: true,
+      approvedTraits: ['silver_tongued'],
+      rejectedTraits: ['ascetic_jurist', 'benevolent_steward'],
+    },
+  });
+  const campaign: CampaignState = {
+    ...base,
+    profile: { ...base.profile, traitIds: ['ascetic_jurist'] },
+  };
+  const result = welcomeHeir(campaign, 'Marcus Minor', 'Jurisprudence');
+  assert.equal(result.ok, true, result.message);
+  const heir = lastHeir(result.state);
+  assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued'], 'both rejected traits are replaced by the approved one');
+  assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
+});
+
+test('the Trait Standard picks the first approved trait in policy order', () => {
+  const base = marriedCampaign({
+    eugenicsPolicy: {
+      active: true,
+      approvedTraits: ['iron_blooded', 'shadow_fingered'],
+      rejectedTraits: [],
+    },
+  });
+  // Default parent pair: silver_tongued (sovereign) + ascetic_jurist (Consiliarius Legalis).
+  const campaign: CampaignState = {
+    ...base,
+    profile: { ...base.profile, traitIds: ['ruthless_machiavellian'] },
+  };
+  const heir = lastHeir(welcomeHeir(campaign, 'Drusus Minor', 'Martial').state);
+  assert.deepEqual(
+    heir.inheritedTraitIds,
+    ['ruthless_machiavellian', 'iron_blooded'],
+    'the first approved trait replaces the second parent trait'
+  );
+  assert.equal(isHeirFit(heir, campaign.eugenicsPolicy), true);
+});
+
+test('an approved parent trait is kept beside a neutral parent trait', () => {
+  const campaign = marriedCampaign({
+    eugenicsPolicy: { active: true, approvedTraits: ['silver_tongued'], rejectedTraits: [] },
+  });
+  const result = welcomeHeir(campaign, 'Livia Minor', 'Commerce');
+  assert.equal(result.ok, true, result.message);
+  const heir = lastHeir(result.state);
+  assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued', 'ascetic_jurist']);
+  assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
+});
+
+test('an inactive Trait Standard leaves the parent-trait pair unchanged', () => {
+  const campaign = marriedCampaign({
+    eugenicsPolicy: {
+      active: false,
+      approvedTraits: ['iron_blooded'],
+      rejectedTraits: ['ascetic_jurist', 'silver_tongued'],
+    },
+  });
+  const heir = lastHeir(welcomeHeir(campaign, 'Aemilius Minor', 'Martial').state);
+  assert.deepEqual(
+    heir.inheritedTraitIds,
+    ['silver_tongued', 'ascetic_jurist'],
+    'the old parent-trait pair is untouched while the standard is inactive'
+  );
+});
+
+test('an active Trait Standard with no approved traits leaves the parent-trait pair unchanged', () => {
+  const campaign = marriedCampaign({
+    eugenicsPolicy: {
+      active: true,
+      approvedTraits: [],
+      rejectedTraits: ['ascetic_jurist', 'silver_tongued'],
+    },
+  });
+  const heir = lastHeir(welcomeHeir(campaign, 'Valeria Minor', 'Commerce').state);
+  assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued', 'ascetic_jurist']);
 });
 
 test('tutorHeir advances the focus stat, tutoring tier, and ethical standing', () => {

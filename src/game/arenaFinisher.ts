@@ -2,6 +2,8 @@
  * Signature finishers for the arena "FATALITY" cut. Kept pure so the browser
  * effect and the source-contract tests agree on one small dispatch table.
  */
+import type { ArenaSfxCue } from './arenaAudio';
+
 export type FatalityStyleId = 'imperial' | 'vanguard' | 'maedchen' | 'carnifex' | 'gladiator' | 'beast';
 export type FinisherClip = 'overhead' | 'thrust' | 'cleave' | 'bite';
 export type FinisherElement = 'imperial' | 'aether' | 'pyro' | 'physical';
@@ -81,4 +83,28 @@ export function resolveFinisherStyle(identity: FinisherIdentity): FinisherStyle 
 /** Seconds from the player's click to the contact frame. */
 export function finisherImpactDelay(style: FinisherStyle): number {
   return FATALITY_ATTACK_START + FATALITY_ATTACK_DURATION * style.impact;
+}
+
+export type FinisherKind = 'fatality' | 'humiliation';
+
+/**
+ * The contact stack per signature style, heaviest blow first so the arena's
+ * loudest frame is a body, not just a cheer. Ids come from ARENA_SFX_CUES.
+ */
+const FINISHER_CONTACT_CUES: Record<FatalityStyleId, readonly ArenaSfxCue[]> = {
+  imperial: ['knockout_drum', 'blade_clash', 'cast_chime'],
+  vanguard: ['trident_thrust', 'impact_flesh'],
+  maedchen: ['poleaxe_cleave', 'impact_flesh', 'cast_chime'],
+  carnifex: ['poleaxe_cleave', 'impact_flesh', 'brazier_swell'],
+  gladiator: ['swing_heavy', 'impact_flesh', 'blade_clash'],
+  beast: ['beast_bite', 'impact_flesh'],
+};
+
+/**
+ * Pure cue stack for the finisher's strike frame. A humiliation is a joke, not
+ * a kill: the soft mockery stack never carries flesh impact. No Web Audio here.
+ */
+export function finisherContactCues(style: FatalityStyleId, kind: FinisherKind): ArenaSfxCue[] {
+  if (kind === 'humiliation') return ['cast_chime', 'crowd_laugh'];
+  return [...(FINISHER_CONTACT_CUES[style] ?? FINISHER_CONTACT_CUES.gladiator)];
 }

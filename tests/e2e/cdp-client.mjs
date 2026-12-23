@@ -206,6 +206,9 @@ export class CdpClient {
             '--use-angle=swiftshader',
             '--enable-webgl',
             '--ignore-gpu-blocklist',
+            // Chrome 137+ refuses an automatic software WebGL fallback unless
+            // explicitly opted in. SwiftShader E2E runs need this flag.
+            '--enable-unsafe-swiftshader',
           ]
         : []),
       'about:blank',

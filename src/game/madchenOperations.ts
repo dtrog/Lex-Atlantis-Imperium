@@ -9,12 +9,14 @@
  */
 import type { CampaignState, DynastyHeir, MadchenOperationRecord, NationState } from './types';
 import { recordDeed } from './deedsEngine';
+import { chanceryVeilChanceBonus, chanceryVeilHeatDelta } from './chanceryVeil';
 
 export const MADCHEN_BLOODLUST_MAX = 100;
 export const MADCHEN_FIRST_BLOOD_GAIN = 22;
 export const MADCHEN_VICTORY_GAIN = 8;
 export const MADCHEN_MAX_HEAT = 100;
 export const MADCHEN_OPERATION_HEAT_LOCK = 80;
+export const MADCHEN_HEAT_DECAY_PER_CYCLE = 8;
 
 export type MadchenOperationKind = MadchenOperationRecord['kind'];
 
@@ -51,7 +53,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 150,
     baseChance: 0.42,
     bloodCost: 40,
-    description: 'After sabotage and bombing: the Regulator does not wake. +25 heat, +25 notoriety.',
+    description: 'After sabotage and bombing: the Regulator does not wake. +25 heat, +10 notoriety.',
   },
 ];
 
@@ -97,10 +99,16 @@ export function madchenFirstBloodCycle(heir: Pick<DynastyHeir, 'madchen'> | unde
  * sets firstBloodCycle once and grants the larger surge. Subsequent victories
  * add a smaller amount. Idempotent per call and bounded at 100.
  */
-export function recordMadchenArenaVictory(campaign: CampaignState, heirId: string): CampaignState {
+export function recordMadchenArenaVictory(
+  campaign: CampaignState,
+  heirId: string,
+  options?: { firstBloodEligible?: boolean },
+): CampaignState {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir?.madchen?.enrolled) return campaign;
-  const firstBlood = heir.madchen.firstBloodCycle === undefined;
+  // An ordinary win feeds bloodlust but cannot open the ledger: First Blood is
+  // only the Ludi Unterkind bout against an explicitly male Unterkind.
+  const firstBlood = heir.madchen.firstBloodCycle === undefined && options?.firstBloodEligible !== false;
   const gain = firstBlood ? MADCHEN_FIRST_BLOOD_GAIN : MADCHEN_VICTORY_GAIN;
   const bloodlust = clamp(madchenBloodlust(heir) + gain, 0, MADCHEN_BLOODLUST_MAX);
   const next: CampaignState = {
@@ -122,13 +130,37 @@ export function recordMadchenArenaVictory(campaign: CampaignState, heirId: strin
     },
     markusBriefing: firstBlood
       ? `${heir.name} tastes her first blood on the sand. The Mädchen's ledger opens at ${bloodlust} bloodlust.`
-      : `${heir.name} wins again; bloodlust rises to ${bloodlust}.`,
+      : heir.madchen.firstBloodCycle === undefined
+        ? `${heir.name} wins; bloodlust rises to ${bloodlust}. First Blood still requires the Ludi's male Unterkind.`
+        : `${heir.name} wins again; bloodlust rises to ${bloodlust}.`,
   };
   return next;
 }
 
 export function madchenOperationDef(kind: MadchenOperationKind): MadchenOperationDef {
   return MADCHEN_OPERATIONS.find((o) => o.kind === kind) ?? MADCHEN_OPERATIONS[0];
+}
+
+/**
+ * The resting beat: every cycle the Vigiles' attention cools by 8 on each
+ * enrolled Mädchen. Pure; returns the same campaign reference when nothing
+ * changed and clamps heat to 0..MADCHEN_MAX_HEAT.
+ */
+export function decayMadchenHeat(campaign: CampaignState): CampaignState {
+  let changed = false;
+  const heirs = campaign.dynasty.heirs.map((heir) => {
+    const madchen = heir.madchen;
+    if (!madchen?.enrolled) return heir;
+    const heat = madchenHeat(heir);
+    if (heat <= 0) return heir;
+    changed = true;
+    return {
+      ...heir,
+      madchen: { ...madchen, heat: clamp(heat - MADCHEN_HEAT_DECAY_PER_CYCLE, 0, MADCHEN_MAX_HEAT) },
+    };
+  });
+  if (!changed) return campaign;
+  return { ...campaign, dynasty: { ...campaign.dynasty, heirs } };
 }
 
 function hasSuccessfulOperation(heir: DynastyHeir, kind: MadchenOperationKind, targetId: string): boolean {
@@ -155,8 +187,11 @@ export function madchenOperationReadiness(
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   const nation = campaign.nations.find((n) => n.id === targetId);
   const fail = (reason: string): MadchenOperationReadiness => ({ ok: false, reason, chance: 0, cost: def.cost });
-  if (!heir?.madchen?.enrolled || !heir.madchen.graduated) return fail('She must graduate from the Mädchen before she works in the dark.');
+  if (!heir?.madchen?.enrolled || !heir.madchen.graduated) return fail('She must ascend to Mädchen · Elite — four drills and all four bloods — before she works in the dark.');
   if (heir.madchen.firstBloodCycle === undefined) return fail('First she must bleed in the arena: win a bout as a Mädchen.');
+  if (madchenBloodlust(heir) < def.bloodCost) {
+    return fail(`${def.label} needs ${def.bloodCost} bloodlust (has ${madchenBloodlust(heir)}). Win more arena bouts to feed the ledger.`);
+  }
   if (!nation) return fail('No such target.');
   if (nation.id === 'imperium') return fail('The Imperium is not a target of its own Mädchen.');
   if (!nation.regulatorAlive) return fail(`${nation.regulatorName} is already dead.`);
@@ -164,8 +199,13 @@ export function madchenOperationReadiness(
   if (kind === 'bombing' && !hasSuccessfulOperation(heir, 'sabotage', targetId)) return fail('Sabotage this city first — the cell needs a hole to walk through.');
   if (kind === 'assassination' && !hasSuccessfulOperation(heir, 'bombing', targetId)) return fail('Bomb this city first — the guards must be blind before the knife.');
   if (kind === 'assassination' && !hasSuccessfulOperation(heir, 'sabotage', targetId)) return fail('Sabotage this city first — the cell needs a route to the Regulator.');
-  if (madchenHeat(heir) >= MADCHEN_OPERATION_HEAT_LOCK) return fail('Heat is too high. Let her lie low in the arena until the Vigiles forget.');
-  const chance = clamp(def.baseChance + madchenBloodlust(heir) * 0.003 - madchenHeat(heir) * 0.002, 0.15, 0.95);
+  if (madchenHeat(heir) >= MADCHEN_OPERATION_HEAT_LOCK) return fail(`Heat is too high (${madchenHeat(heir)}/100). Rest the cell — each cycle cools 8 heat.`);
+  // Nomen Indictum: while her name is unwritten the cell works at +0.05 chance.
+  const chance = clamp(
+    def.baseChance + madchenBloodlust(heir) * 0.003 - madchenHeat(heir) * 0.002 + chanceryVeilChanceBonus(campaign, heirId),
+    0.15,
+    0.95
+  );
   return { ok: true, reason: `${Math.round(chance * 100)}% chance`, chance, cost: def.cost };
 }
 
@@ -203,7 +243,9 @@ export function performMadchenOperation(
     success,
   };
   const bloodlust = clamp(madchenBloodlust(heir) - def.bloodCost + (success ? 0 : 5), 0, MADCHEN_BLOODLUST_MAX);
-  const heat = clamp(madchenHeat(heir) + (success ? (kind === 'assassination' ? 25 : kind === 'bombing' ? 10 : 4) : 14), 0, MADCHEN_MAX_HEAT);
+  const baseHeatDelta = success ? (kind === 'assassination' ? 25 : kind === 'bombing' ? 10 : 4) : 14;
+  // Nomen Indictum: while her name is unwritten she draws half the heat (rounded up).
+  const heat = clamp(madchenHeat(heir) + chanceryVeilHeatDelta(campaign, heirId, baseHeatDelta), 0, MADCHEN_MAX_HEAT);
   let next: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii - def.cost,

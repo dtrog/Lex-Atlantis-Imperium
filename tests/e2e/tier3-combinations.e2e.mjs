@@ -11,6 +11,7 @@ import {
   sleep,
   WORLD_CANVAS_SELECTOR,
 } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng, compareFrameSequence, diffPng } from './png-diff.mjs';
 
 export function registerTests(register) {
@@ -246,6 +247,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       const seq = await driver.captureCanvasFrames(WORLD_CANVAS_SELECTOR, 3, 300);
       assert.equal(seq.anyBlank, false);
@@ -306,6 +308,7 @@ export function registerTests(register) {
     async run(driver) {
       await driver.resetAndBoot('?autostart=1');
       await driver.navigateToWorld3D();
+      await openWorldTravel(driver);
       await driver.clickButton(/Barbarian Frontier/i);
       await driver.clickSelector('[data-testid="world3d-launch-ap-combat"]');
       await driver.waitForCombatArenaReady();
@@ -374,6 +377,7 @@ export function registerTests(register) {
       await driver.cdp.keyDown('KeyW');
       await sleep(250);
       await driver.cdp.keyUp('KeyW');
+      await openWorldTravel(driver);
       await driver.clickButton(/Gladiator Arena Fight/i);
       await driver.navigateToCitadel(/^History Analysis$/i);
       await driver.clickButton(/^Aether Spire$/i);

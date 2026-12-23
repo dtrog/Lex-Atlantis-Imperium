@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
+import { civicRoleDuties } from './civicRoleEngine';
 import {
   deriveProgressionStage,
   getCampaignObjectives,
@@ -230,4 +231,64 @@ test('a Magistrate CTA lands on the role panel and its first ready duty', () => 
   assert.equal(guided.cta, 'Open Civic Duties');
   assert.equal(guided.anchor, 'civic-role-panel');
   assert.equal(guided.focusDutyId, 'vetting-agent-residency-claim');
+});
+
+/** Magistrate (Vetting Agent) whose three current-cycle duties are all sealed. */
+const sealedMagistrate = (gladiatorWins = 0): CampaignState => {
+  const base = createInitialCampaign(PROFILE);
+  const seed: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'vetting_agent',
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'],
+    dominance: 22,
+    cycle: 2,
+    civicRole: {
+      ...base.civicRole,
+      // Rank 3 (120 XP) so every one of the three posts is unlocked.
+      xpByRole: { vetting_agent: 120 },
+    },
+  };
+  const duties = civicRoleDuties(seed);
+  assert.equal(duties.length, 3);
+  assert.ok(duties.every((entry) => !entry.locked), 'the fixture has all three posts unlocked');
+  const dutyCycles: Record<string, number> = {};
+  for (const entry of duties) dutyCycles[entry.duty.id] = seed.cycle;
+  return {
+    ...seed,
+    gladiatorWins,
+    civicRole: {
+      ...seed.civicRole,
+      dutyCycles,
+      lastResult: {
+        dutyId: duties[0].duty.id,
+        choiceId: duties[0].duty.choices[0].id,
+        label: duties[0].duty.choices[0].label,
+        text: 'All three posts are sealed this cycle.',
+        cycle: seed.cycle,
+      },
+    },
+  };
+};
+
+test('a Magistrate with all three duties sealed is sent to the first Arena show', () => {
+  const campaign = sealedMagistrate();
+  assert.equal(deriveProgressionStage(campaign), 'magistrate');
+  assert.ok(civicRoleDuties(campaign).every((entry) => entry.completedThisCycle));
+  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, false);
+  const guided = getGuidedNextStep(campaign);
+  assert.equal(guided.cta, 'Open the Arena');
+  assert.equal(guided.theater, 'polity');
+  assert.equal(guided.politySubTab, 'arena');
+  assert.doesNotMatch(guided.title, /^Serve as /);
+});
+
+test('after the first Arena show, a sealed Magistrate is sent to court a citizen for a Domus', () => {
+  const campaign = sealedMagistrate(1);
+  assert.equal(deriveProgressionStage(campaign), 'magistrate');
+  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, true);
+  const guided = getGuidedNextStep(campaign);
+  assert.match(guided.title, /Domus|court/i);
+  assert.equal(guided.theater, 'polity');
+  assert.equal(guided.politySubTab, 'citizens');
 });

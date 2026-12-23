@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createInitialCampaign, advanceGlobalCycle } from './strategyEngine';
+import { stepAutonomousPolity, stepAutonomousPolityManual } from './polityEngine';
+import type { CampaignState } from './types';
+
+// Arbitrator is the seed profile whose starting purse is 460 DA (the numbers
+// quoted in E87-01).
+const PROFILE = {
+  name: 'Valerius Corvus',
+  gender: 'male' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+const seed = (): CampaignState => createInitialCampaign(PROFILE);
+
+test('W2-ECON-02: 20 guarded manual calls at cycle 1 never mint income from the seed', () => {
+  let state = seed();
+  assert.equal(state.cycle, 1);
+  assert.equal(state.polityTick, 1);
+  assert.equal(state.dinarii, 460);
+  assert.equal(state.amsTreasury, 120);
+  assert.equal(state.dominance, 18);
+
+  for (let i = 0; i < 20; i++) state = stepAutonomousPolityManual(state);
+
+  assert.equal(state.dinarii, 460);
+  assert.equal(state.amsTreasury, 120);
+  assert.equal(state.dominance, 18);
+  assert.equal(state.polityTick, 1, 'a settled cycle must not tick again');
+});
+
+test('W2-ECON-02: advanceGlobalCycle from the seed still pays its one polity tick', () => {
+  const advanced = advanceGlobalCycle(seed());
+  assert.equal(advanced.cycle, 2);
+  assert.equal(advanced.polityTick, 2);
+  assert.equal(advanced.dinarii, 828);
+  assert.equal(advanced.amsTreasury, 141);
+  assert.equal(advanced.dominance, 18);
+});
+
+test('W2-ECON-02: the manual helper is a no-op after advanceGlobalCycle; the next advance pays again', () => {
+  const advanced = advanceGlobalCycle(seed());
+  let state = advanced;
+  for (let i = 0; i < 20; i++) state = stepAutonomousPolityManual(state);
+
+  assert.equal(state.dinarii, advanced.dinarii);
+  assert.equal(state.amsTreasury, advanced.amsTreasury);
+  assert.equal(state.dominance, advanced.dominance);
+  assert.equal(state.polityTick, advanced.polityTick);
+  assert.equal(state.polityChronicle.length, advanced.polityChronicle.length);
+  assert.equal(state.autonomousAgents.length, advanced.autonomousAgents.length);
+
+  const next = advanceGlobalCycle(state);
+  assert.equal(next.cycle, 3);
+  assert.equal(next.polityTick, 3);
+  assert.ok(next.dinarii > state.dinarii, 'the next cycle still pays its autonomous share');
+  assert.ok(next.amsTreasury > state.amsTreasury, 'the next cycle still pays its AMS tax');
+});
+
+test('W2-ECON-02: an unsettled legacy cycle (polityTick < cycle) settles exactly once, then locks', () => {
+  const legacy: CampaignState = { ...seed(), cycle: 3, polityTick: 1 };
+  const settled = stepAutonomousPolityManual(legacy);
+
+  assert.equal(settled.polityTick, 3, 'the manual settle pins the tick to the current cycle');
+  assert.ok(settled.dinarii > legacy.dinarii, 'the one allowed settle pays its DA share');
+  assert.ok(settled.amsTreasury >= legacy.amsTreasury, 'the one allowed settle pays its AMS tax');
+
+  const again = stepAutonomousPolityManual(settled);
+  assert.equal(again.dinarii, settled.dinarii);
+  assert.equal(again.amsTreasury, settled.amsTreasury);
+  assert.equal(again.dominance, settled.dominance);
+  assert.equal(again.polityTick, 3);
+
+  // The next cycle is settled for good by the normal advance tick.
+  const advanced = advanceGlobalCycle(settled);
+  assert.equal(advanced.cycle, 4);
+  assert.equal(advanced.polityTick, 4);
+  const manualAfterAdvance = stepAutonomousPolityManual(advanced);
+  assert.equal(manualAfterAdvance.dinarii, advanced.dinarii);
+  assert.equal(manualAfterAdvance.amsTreasury, advanced.amsTreasury);
+  assert.equal(manualAfterAdvance.dominance, advanced.dominance);
+});
+
+test('W2-ECON-02: the raw stepAutonomousPolity stays unguarded for engine tests', () => {
+  const first = stepAutonomousPolity(seed());
+  assert.equal(first.polityTick, 2);
+  assert.ok(first.dinarii > 460, 'the existing engine step still pays when called directly');
+});

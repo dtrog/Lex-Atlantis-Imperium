@@ -28,7 +28,7 @@ import {
   routeWalkTarget,
   shouldThrottleSoftwareFrame,
 } from '../components/world3d';
-import { createInitialCampaign } from './strategyEngine';
+import { advanceGlobalCycle, createInitialCampaign } from './strategyEngine';
 
 const TEST_PROFILE = {
   name: 'Aurelia Vance',
@@ -89,6 +89,51 @@ test('computeStructuralSceneKey ignores volatile campaign fields and reacts to s
       },
       'Civis Aspirans',
     ),
+    keyBase,
+  );
+});
+
+test('computeStructuralSceneKey ignores an influence-only rival mutation (label repaints in place)', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
+  const mutated = {
+    ...base,
+    rivalFactions: base.rivalFactions.map((r, i) =>
+      i === 0 ? { ...r, influence: Math.min(100, r.influence + 3) } : r,
+    ),
+  };
+  assert.notEqual(
+    mutated.rivalFactions[0].influence,
+    base.rivalFactions[0].influence,
+    'the fixture must actually move rival influence',
+  );
+  assert.equal(
+    computeStructuralSceneKey(mutated, 'Civis Aspirans'),
+    keyBase,
+  );
+});
+
+test('computeStructuralSceneKey is stable across one advanceGlobalCycle; a disenfranchised flip still changes it', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
+  const advanced = advanceGlobalCycle(base);
+  assert.notEqual(
+    advanced.rivalFactions[0].influence,
+    base.rivalFactions[0].influence,
+    'one cycle must move rival influence (the volatile field this key excludes)',
+  );
+  assert.equal(
+    computeStructuralSceneKey(advanced, 'Civis Aspirans'),
+    keyBase,
+  );
+  const flipped = {
+    ...advanced,
+    rivalFactions: advanced.rivalFactions.map((r, i) =>
+      i === 0 ? { ...r, disenfranchised: !r.disenfranchised } : r,
+    ),
+  };
+  assert.notEqual(
+    computeStructuralSceneKey(flipped, 'Civis Aspirans'),
     keyBase,
   );
 });

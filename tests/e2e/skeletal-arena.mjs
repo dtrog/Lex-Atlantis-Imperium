@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
@@ -18,6 +19,7 @@ try {
   await driver.waitFor(() => Boolean(document.querySelector('[data-world-canvas]')?.getAttribute('data-highres-cast-loaded')?.includes('lion')), 60000, 120, 'rigged cast did not load');
   await driver.waitFor(() => { const h = document.querySelector('[data-world-canvas]'); return Boolean(Number(h?.getAttribute('data-highres-skeletal-animators') || 0) >= 44 && Number(h?.getAttribute('data-arena-skeletal-meshes') || 0) >= 44 && h?.getAttribute('data-arena-skeletal-state')); }, 20000, 120, 'arena skinned meshes did not become live');
   phase = 'open amphitheatre';
+  await openWorldTravel(driver);
   await driver.cdp.evaluate(() => document.querySelector('[data-testid="world3d-landmark-gladiators"]')?.click());
   await sleep(800);
   await driver.cdp.evaluate(() => { const c = document.querySelector('[data-world-canvas]'); if (c) { c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } });

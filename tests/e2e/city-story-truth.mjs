@@ -36,12 +36,15 @@ const readWorld = () =>
   driver.cdp.evaluate(() => {
     const root = document.querySelector('[data-testid="world3d-view"]');
     const bodyText = document.body.innerText || '';
+    const headerHint = root?.querySelector('[data-testid="world3d-help-hint"]');
     const headerParagraph = Array.from(root?.querySelectorAll('p') || []).find((node) =>
       /Walk your city with/.test(node.textContent || '')
     );
     const pickMatch = bodyText.match(/(\d+) Interactive 3D Characters & Landmarks Active/);
     return {
-      header: (headerParagraph?.textContent || '').replace(/\s+/g, ' ').trim(),
+      header: (headerHint?.getAttribute('title') || headerParagraph?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim(),
       nav: Array.from(document.querySelectorAll('[data-testid^="nav-tab-"]'))
         .map((node) => (node.textContent || '').replace(/\s+/g, ' ').trim())
         .filter(Boolean),
@@ -50,6 +53,82 @@ const readWorld = () =>
       worldText: (root?.innerText || '').replace(/\s+/g, ' ').trim(),
     };
   });
+
+// W2-FIRST-FRAME-01 — the city, not the travel menu, owns the first frame.
+const measureFirstFrame = () =>
+  driver.cdp.evaluate(() => {
+    const root = document.querySelector('[data-testid="world3d-view"]');
+    const canvas = document.querySelector('[data-world-canvas]');
+    const toggle = document.querySelector('[data-testid="world3d-travel-toggle"]');
+    const rect = canvas?.getBoundingClientRect();
+    const controlsBefore = root && canvas
+      ? Array.from(root.querySelectorAll('button, summary, a, [role="button"]')).filter((node) => {
+          if (!(node.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+          const style = getComputedStyle(node);
+          const box = node.getBoundingClientRect();
+          // Chrome lays out closed-<details> content (content-visibility), so a
+          // non-zero box alone is not "visible": ask checkVisibility().
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            box.width > 0 &&
+            box.height > 0 &&
+            (typeof node.checkVisibility !== 'function' || node.checkVisibility())
+          );
+        })
+      : [];
+    return {
+      viewport: [window.innerWidth, window.innerHeight],
+      canvasTop: rect ? Math.round(rect.top * 10) / 10 : null,
+      visibleStage: rect
+        ? Math.round((Math.min(window.innerHeight, rect.bottom) - rect.top) * 10) / 10
+        : 0,
+      controlsBeforeCanvas: controlsBefore.length,
+      controlLabels: controlsBefore.map((node) =>
+        (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50)
+      ),
+      travelOpen: Boolean(toggle?.open),
+      cameraInImmersiveControls: Boolean(
+        document.querySelector('[data-testid="world3d-immersive-controls"] [data-testid="world3d-camera-toggle"]')
+      ),
+    };
+  });
+
+const readTravel = () =>
+  driver.cdp.evaluate(() => {
+    const toggle = document.querySelector('[data-testid="world3d-travel-toggle"]');
+    const landmarks = Array.from(document.querySelectorAll('[data-testid^="world3d-landmark-"]'));
+    const chips = Array.from(document.querySelectorAll('[data-testid^="world3d-office-chip-"]'));
+    const isVisible = (node) => {
+      const box = node.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.height > 0 &&
+        getComputedStyle(node).visibility !== 'hidden' &&
+        (typeof node.checkVisibility !== 'function' || node.checkVisibility())
+      );
+    };
+    return {
+      open: Boolean(toggle?.open),
+      landmarkIds: landmarks.map((node) => node.getAttribute('data-testid')),
+      landmarkVisible: landmarks.filter(isVisible).length,
+      chipIds: chips.map((node) => node.getAttribute('data-testid')),
+      chipVisible: chips.filter(isVisible).length,
+      activeLandmark: document.querySelector('[data-world-canvas]')?.getAttribute('data-world-active-landmark') || null,
+    };
+  });
+
+/** Open the Travel disclosure when it is closed (W2-FIRST-FRAME-01). */
+const openTravel = async () => {
+  const before = await readTravel();
+  if (!before.open) {
+    await driver.cdp.evaluate(() => {
+      document.querySelector('[data-testid="world3d-travel-toggle"] summary')?.click();
+    });
+    await sleep(120);
+  }
+  return await readTravel();
+};
 
 const readDossier = () =>
   driver.cdp.evaluate(() => {
@@ -96,6 +175,12 @@ try {
     40,
     'The 3D world did not mount for the story-truth proof'
   );
+  await driver.waitFor(
+    () => document.querySelector('[data-world-canvas]')?.getAttribute('data-eclipse-cathedral-loaded') === '1',
+    15000,
+    80,
+    'The Eclipse Cathedral GLB did not report data-eclipse-cathedral-loaded="1"'
+  );
 
   const magistrate = await readWorld();
   assert.match(magistrate.header, /Walk your city with/, 'the world header is readable');
@@ -114,6 +199,30 @@ try {
   assert.ok(
     !/no war abroad|no world map/i.test(magistrate.worldText),
     'no stale war-denial copy remains in the world view'
+  );
+
+  // W2-FIRST-FRAME-01 — the city, not the travel menu, owns the first 1440×900 frame.
+  await driver.cdp.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await sleep(120);
+  const firstFrame = await measureFirstFrame();
+  assert.deepEqual(firstFrame.viewport, [1440, 900], 'the first-frame proof runs at 1440×900');
+  assert.ok(
+    firstFrame.canvasTop !== null && firstFrame.canvasTop <= 260,
+    `the 3D canvas starts within 260 px of the page top (got ${firstFrame.canvasTop})`
+  );
+  assert.ok(
+    firstFrame.visibleStage >= 540,
+    `at least 540 px of the stage is visible in the first viewport (got ${firstFrame.visibleStage})`
+  );
+  assert.ok(
+    firstFrame.controlsBeforeCanvas <= 3,
+    `at most 3 visible controls sit above the canvas (got ${firstFrame.controlsBeforeCanvas}: ${firstFrame.controlLabels.join(' | ')})`
+  );
+  assert.equal(firstFrame.travelOpen, false, 'the Travel disclosure is closed by default');
+  assert.equal(
+    firstFrame.cameraInImmersiveControls,
+    true,
+    'the camera toggle sits inside world3d-immersive-controls'
   );
 
   // The palace hologram is the one place in the city where the war footing is legible.
@@ -152,6 +261,19 @@ try {
     15000
   );
   await writeFile(STORY_SHOT, Buffer.from(shot.data, 'base64'));
+  const firstFrameInClip = await measureFirstFrame();
+  assert.ok(
+    firstFrameInClip.canvasTop !== null && firstFrameInClip.canvasTop <= 260,
+    `the canvas still starts within 260 px at the 1440×1260 capture (got ${firstFrameInClip.canvasTop})`
+  );
+  assert.ok(
+    firstFrameInClip.visibleStage >= 540,
+    `at least 540 px of the stage is still visible at the capture (got ${firstFrameInClip.visibleStage})`
+  );
+  assert.ok(
+    firstFrameInClip.controlsBeforeCanvas <= 3,
+    `at most 3 controls still sit above the canvas (got ${firstFrameInClip.controlsBeforeCanvas})`
+  );
 
   // A rival whose base nation is in Hostile War names that war.
   const hostileRival = await selectEntity('entity_rival_geneva_coalition');
@@ -178,6 +300,30 @@ try {
   assert.ok(!/Domus Domus/.test(villa.text), 'the doubled house prefix is gone from the villa dossier');
   assert.equal(magistrate.pickableCount, EXPECTED_PICKABLES);
 
+  // W2-FIRST-FRAME-01 — one Travel disclosure hides all 16 landmarks and 5 office
+  // chips, keeps every testid, and collapses again after a landmark click.
+  const travelClosed = await readTravel();
+  assert.equal(travelClosed.open, false, 'the Travel disclosure is closed before opening');
+  assert.equal(travelClosed.landmarkVisible, 0, 'no landmark button is visible while Travel is closed');
+  const travelOpen = await openTravel();
+  assert.equal(travelOpen.open, true, 'the Travel disclosure opens on click');
+  assert.equal(travelOpen.landmarkIds.length, 16, 'all 16 landmark buttons survive inside Travel');
+  assert.equal(travelOpen.landmarkVisible, 16, 'all 16 landmark buttons are visible once Travel is open');
+  assert.equal(travelOpen.chipIds.length, 5, 'all 5 office chips survive inside Travel');
+  assert.equal(travelOpen.chipVisible, 5, 'all 5 office chips are visible once Travel is open');
+  await driver.cdp.evaluate(() => {
+    document.querySelector('[data-testid="world3d-landmark-domus"]')?.click();
+  });
+  await driver.waitFor(
+    () => document.querySelector('[data-world-canvas]')?.getAttribute('data-world-active-landmark') === 'domus',
+    5000,
+    80,
+    'the Domus landmark sets data-world-active-landmark="domus"'
+  );
+  const travelAfterDomus = await readTravel();
+  assert.equal(travelAfterDomus.open, false, 'the Travel disclosure closes after a landmark click');
+  assert.equal(travelAfterDomus.activeLandmark, 'domus', 'the Domus landmark stays active after the click');
+
   // A Citizen gets the same true header but not the war room.
   await driver.resetAndBoot('?autostart=1', { unlockStage: 'citizen' });
   await sleep(400);
@@ -203,6 +349,7 @@ try {
     JSON.stringify(
       {
         ok: true,
+        firstFrame,
         magistrate: {
           header: magistrate.header,
           nav: magistrate.nav,

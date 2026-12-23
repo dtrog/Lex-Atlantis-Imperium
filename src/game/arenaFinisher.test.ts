@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 import {
   FATALITY_ATTACK_DURATION,
   FATALITY_ATTACK_START,
+  finisherContactCues,
   finisherImpactDelay,
   resolveFinisherStyle,
   type FinisherIdentity,
   type FatalityStyleId,
 } from './arenaFinisher';
+import { ARENA_SFX_CUES } from './arenaAudio';
 
 test('all six signature finishers are distinct, complete, and tied to real attack clips', () => {
   const cases: Array<[FinisherIdentity, FatalityStyleId, string]> = [
@@ -82,4 +84,41 @@ test('the slay cut uses the selected style for its label, clip, VFX, and dynamic
   assert.ok(!source.includes('beat(0.05, () => {'), 'attack start must use the exported constant');
   assert.ok(source.includes('if (finisher.slashScale > 0)'), 'beast finishers skip the sword arc');
   assert.match(source, /spawnSlashArc\(\{[\s\S]{0,280}?element: finisher\.element,[\s\S]{0,80}?color: finisher\.accent,[\s\S]{0,80}?scale: finisher\.slashScale/s);
+});
+test('the tiers answer the thumb at the strike: laugh for a humiliation, cheer for a slay', async () => {
+  const source = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+  for (const anchor of [
+    "reaction: cineKind === 'humiliation' ? 'laugh' : 'cheer'",
+    'The tiers answer the thumb at the contact beat: a wave and a laugh.',
+    'The tiers answer the thumb at the contact beat: a wave and a cheer.',
+    "data-arena-verdict-reaction={fatalityCine?.reaction ?? 'none'}",
+    "humiliate · rivals −2 atk / −1 arm",
+    "On the next arena card the rivals\\' side enters shaken: −2 attack, −1 armour. Spectacle rises.",
+  ]) assert.ok(source.includes(anchor), `missing verdict reaction wiring: ${anchor}`);
+  assert.ok(!source.includes('humiliate · mock them'), 'the button must name the rivals-side penalty, not a vague mock');
+});
+
+test('the contact frame fires a real cue stack per style, and mockery never sounds like a kill', () => {
+  const ids = new Set(ARENA_SFX_CUES.map((c) => c.id));
+  const styles: FatalityStyleId[] = ['imperial', 'vanguard', 'maedchen', 'carnifex', 'gladiator', 'beast'];
+  for (const style of styles) {
+    const kill = finisherContactCues(style, 'fatality');
+    assert.ok(kill.length >= 2, `${style} needs a contact stack`);
+    for (const id of kill) assert.ok(ids.has(id), `${style} unknown cue ${id}`);
+    assert.ok(kill.includes('impact_flesh') || kill.includes('blade_clash'), `${style} needs a true contact cue`);
+    const joke = finisherContactCues(style, 'humiliation');
+    assert.ok(joke.length >= 2);
+    assert.ok(joke.includes('crowd_laugh'));
+    assert.ok(!joke.includes('impact_flesh'), `${style} mockery must not sound like a kill`);
+    assert.notDeepEqual(kill, joke);
+  }
+  assert.equal(new Set(styles.map((s) => finisherContactCues(s, 'fatality').join(','))).size, 6, 'each style has its own stack');
+});
+
+test('the contact beat plays the helper stack through arenaAudio while the crowd cheer stays', async () => {
+  const source = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+  assert.match(source, /beat\(strikeDelay,[\s\S]{0,2500}?playArenaCue\(/);
+  assert.match(source, /beat\(strikeDelay,[\s\S]{0,900}?finisherContactCues\(finisher\.id, cineKind\)[\s\S]{0,160}?playArenaCue\(/);
+  assert.ok(source.includes("playArenaCrowd('cheer')"), 'the slay cheer must remain');
+  assert.ok(source.includes("playArenaCrowd('laugh')"), 'the humiliation laugh must remain');
 });

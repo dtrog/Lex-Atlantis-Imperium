@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   enrollInMadchen,
+  graduateMadchenIfReady,
   hasMadchenPotential,
   isGraduatedMadchen,
   MADCHEN_TRAINING_CYCLES,
@@ -64,13 +65,17 @@ test('enrolling a girl of promise puts her in the camps', () => {
   assert.equal(enrollInMadchen(res.state, 'heir_m').ok, false, 'not twice');
 });
 
-test('the camps drill their girls to graduation and elite combat level', () => {
+test('four drills raise an elite candidate, but drills alone never graduate her', () => {
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
-  const h = state.dynasty.heirs[0];
-  assert.equal(h.madchen?.graduated, true);
-  assert.ok((h.combatLevel ?? 0) > 0, 'the camps raised her blade');
-  assert.equal(isGraduatedMadchen(h), true);
+  const drilled = state.dynasty.heirs[0];
+  assert.equal(drilled.madchen?.graduated, false);
+  assert.equal(drilled.madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES);
+  assert.equal(drilled.madchen?.bloodRites?.completed ?? 0, 0);
+  assert.ok((drilled.combatLevel ?? 0) > 0, 'the camps raised her blade');
+  assert.equal(isGraduatedMadchen(drilled), false, 'without four bloods she is not Elite');
+  state = stepMadchenTraining(state);
+  assert.equal(state.dynasty.heirs[0].madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES, 'drills stop at four until the bloods are sealed');
 });
 
 test('boys and the ungifted are refused the Mädchen', () => {
@@ -79,7 +84,7 @@ test('boys and the ungifted are refused the Mädchen', () => {
   assert.equal(enrollInMadchen(withHeir(weak), 'heir_m').ok, false);
 });
 
-test('graduation pays +30 DA and +5 arena glory (crowd favour)', () => {
+test('graduation pays +30 DA and +5 arena glory only after all four bloods, exactly once', () => {
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
   state = {
     ...state,
@@ -87,11 +92,21 @@ test('graduation pays +30 DA and +5 arena glory (crowd favour)', () => {
   };
   const dinariiBefore = state.dinarii;
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
+  assert.equal(state.dinarii, dinariiBefore, 'four drills alone pay no graduation purse');
+  assert.equal(state.arenaRecord?.crowdFervor, 30);
+  state = {
+    ...state,
+    dynasty: { ...state.dynasty, heirs: state.dynasty.heirs.map((h) => ({ ...h, madchen: { ...h.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 4, fatalities: 3, humiliations: 3 } } })) },
+  };
+  state = graduateMadchenIfReady(state, 'heir_m');
   const h = state.dynasty.heirs[0];
   assert.equal(h.madchen?.graduated, true);
-  assert.equal(state.dinarii, dinariiBefore + 30, '+30 DA on the graduating cycle');
+  assert.equal(state.dinarii, dinariiBefore + 30, '+30 DA once all four bloods and drills are complete');
   assert.equal(state.arenaRecord?.crowdFervor, 35, '+5 arena favour');
   assert.equal(state.arenaRecord?.tournamentsHeld, 2, 'existing record counters preserved');
+  const afterPurse = state.dinarii;
+  state = graduateMadchenIfReady(state, 'heir_m');
+  assert.equal(state.dinarii, afterPurse, 'the graduated latch prevents a second payout');
 });
 
 test('every graduate earns the full purse and glory when several finish together', () => {
@@ -106,6 +121,13 @@ test('every graduate earns the full purse and glory when several finish together
   state = enrollInMadchen(state, 'heir_m').state;
   state = enrollInMadchen(state, 'heir_m2').state;
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
+  assert.equal(state.dynasty.heirs.filter((h) => h.madchen?.graduated).length, 0, 'drills only: both await their four bloods');
+  state = {
+    ...state,
+    dynasty: { ...state.dynasty, heirs: state.dynasty.heirs.map((h) => ({ ...h, madchen: { ...h.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 4, fatalities: 3, humiliations: 3 } } })) },
+  };
+  // Loaded exactly at the last gate: the next camp step pays both at once.
+  state = stepMadchenTraining(state);
 
   assert.equal(state.dynasty.heirs.filter((h) => h.madchen?.graduated).length, 2);
   assert.equal(state.dinarii, 1060, '+30 DA per graduate, not once per cycle');

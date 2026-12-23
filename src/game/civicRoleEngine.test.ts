@@ -18,6 +18,7 @@ import {
   civicRoleRankLabel,
   civicRoleTrust,
   civicRoleXp,
+  civicTrustDividend,
   createInitialCivicRoleState,
   currentCivicRole,
   getCivicDuty,
@@ -1212,7 +1213,7 @@ test('clamping: ethicalScore [-100,100], dominance [0,100], trust [0,100], XP [0
   assert.equal(fair.ok, true);
   assert.equal(fair.xpGained, 26);
   assert.equal(fair.trustGained, 8);
-  assert.equal(fair.state.dinarii, 7); // 10 - 3
+  assert.equal(fair.state.dinarii, 9); // 10 - 3 + 2 Neighbourly Dividend (trust 96 >= 60, trust-earning choice)
   assert.equal(fair.state.ethicalScore, 100); // 99 + 2 clamped
   assert.equal(fair.state.dominance, 99); // untouched
   assert.equal(civicRoleTrust(fair.state), 100); // 96 + 8 clamped
@@ -1621,4 +1622,77 @@ test('engine source stays pure: no React/Three/DOM imports, no randomness, no wa
   assert.equal(/\bMath\.random\s*\(/.test(source), false, 'no randomness');
   assert.equal(/\bDate\.now\s*\(|\bnew\s+Date\s*\(/.test(source), false, 'no wall-clock reads');
   assert.equal(/\brequire\s*\(/.test(source), false, 'no CommonJS require');
+});
+
+// ---------------------------------------------------------------------------
+// W2-PK-03 Neighbourly Dividend — trust >= 60 pays +2 DA on trust-earning choices
+// ---------------------------------------------------------------------------
+test('civicTrustDividend helper: threshold and positive-trust gate', () => {
+  const at60 = roleCampaign('civis', { trust: 60 });
+  assert.equal(civicTrustDividend(at60, 'citizen', 1), 2);
+  assert.equal(civicTrustDividend(at60, 'citizen', 0), 0);
+  assert.equal(civicTrustDividend(at60, 'citizen', -3), 0);
+  const at5999 = roleCampaign('civis', { trust: 59.99 });
+  assert.equal(civicTrustDividend(at5999, 'citizen', 6), 0);
+  const atDefault = roleCampaign('civis');
+  assert.equal(civicTrustDividend(atDefault, 'citizen', 6), 0);
+});
+
+test('performCivicRoleDuty pays the dividend at trust 60 and not below, message included', () => {
+  const camp = roleCampaign('civis', { trust: 60 });
+  const res = performCivicRoleDuty(camp, 'citizen-water-rota', 'carry-the-third-bucket');
+  assert.equal(res.ok, true);
+  assert.equal(res.state.dinarii, 102);
+  assert.match(res.message, /\+2 DA/);
+  assert.deepEqual(res.state.civicRole?.trustByRole, { citizen: 66 });
+  const below = roleCampaign('civis', { trust: 59 });
+  const resBelow = performCivicRoleDuty(below, 'citizen-water-rota', 'carry-the-third-bucket');
+  assert.equal(resBelow.ok, true);
+  assert.equal(resBelow.state.dinarii, 100);
+});
+
+test('Neighbourly Dividend across all seven roles: trust-earning choices pay authored+2 at trust 60, negative/zero choices never do', () => {
+  const offices: DoctrinalOfficeId[] = [
+    'civis',
+    'vetting_agent',
+    'legifer',
+    'archivist',
+    'diplomat',
+    'executioner',
+    'debt_collector',
+  ];
+  let paid = 0;
+  for (const officeId of offices) {
+    const role = getCivicRole(civicRoleForOffice(officeId));
+    for (const duty of role.duties) {
+      for (const choice of duty.choices) {
+        const trustDelta = choice.effects?.trust ?? 0;
+        const authored = choice.effects?.dinarii ?? 0;
+        const camp = roleCampaign(officeId, { trust: 60, xp: 180 });
+        const res = performCivicRoleDuty(camp, duty.id, choice.id);
+        if (!res.ok) continue; // nominal affordability and availability still rule
+        const expected = Math.max(0, 100 + authored + (trustDelta > 0 ? 2 : 0));
+        assert.equal(res.state.dinarii, expected, `${duty.id}/${choice.id}`);
+        if (trustDelta > 0) {
+          paid += 1;
+          const poor = roleCampaign(officeId, { trust: 59, xp: 180 });
+          const resPoor = performCivicRoleDuty(poor, duty.id, choice.id);
+          if (resPoor.ok) {
+            assert.equal(
+              resPoor.state.dinarii,
+              Math.max(0, 100 + authored),
+              `${duty.id}/${choice.id} below threshold`
+            );
+          }
+        }
+      }
+    }
+  }
+  assert.ok(paid >= 7, 'every role has at least one trust-earning choice');
+});
+
+test('W2-PK-03: CivicRolePanel discloses the dividend on exactly the eligible choices', () => {
+  const panel = readFileSync(new URL('../components/CivicRolePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /civicTrustDividend,/);
+  assert.match(panel, /data-testid=\{`civic-trust-dividend-\$\{choice\.id\}`\}/);
 });

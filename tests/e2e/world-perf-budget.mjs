@@ -31,6 +31,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, WORLD_CANVAS_SELECTOR, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
@@ -101,6 +102,7 @@ try {
   const rows = [];
   for (const landmark of LANDMARKS) {
     const before = await readTelemetry();
+    await openWorldTravel(driver);
     const clicked = await driver.cdp.evaluate((id) => {
       const button = document.querySelector(`[data-testid="world3d-landmark-${id}"]`);
       if (!button) return false;

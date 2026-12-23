@@ -17,9 +17,10 @@ import { cursusIdleChampionship, normalizeCursusChampionship } from './cursusCha
 import { normalizeCorridors } from './corridorLedger';
 import { INITIAL_NATIONS, RESOURCE_META } from './data';
 import { DAMNATIO_MAX_RECORDS } from './damnatioEngine';
+import { CHANCERY_VEIL_MAX_RECORDS } from './chanceryVeil';
 import { DOCTRINAL_OFFICES, getOfficeDef, VETTING_INQUIRIES } from './polityEngine';
 import { deriveProgressionStage, getAllowedTheatersForStage } from './progressionGuide';
-import { computeNotorietyFromDeeds } from './deedsEngine';
+import { computeNotorietyFromDeeds, deedIdsOfKinds } from './deedsEngine';
 import {
   createInitialHandoffs,
   createInitialSwarmComms,
@@ -39,6 +40,7 @@ import {
   CharacterStats,
   CombatState,
   DamnatioRecord,
+  ChanceryVeilRecord,
   DoctrinalOfficeId,
   ImperialLaw,
   MaintenanceObligation,
@@ -864,7 +866,13 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   energyStockpile: (value) => finiteNumber(value, 0),
   swarmLanguages: (value) => objectArray(value),
   linguaFrancaAdopted: (value) => booleanOr(value, false),
-  deeds: (value) => objectArray(value),
+  deeds: (value) =>
+    // Snapshot absolution addresses a deed by id; backfill one for ancient or
+    // hand-edited entries that predate the id field.
+    objectArray<Record<string, unknown>>(value).map((deed, index) =>
+      typeof deed.id === 'string' && deed.id.length > 0 ? deed : { ...deed, id: `deed_legacy_${index}` }
+    ),
+  clearedDeedIds: (value) => stringArray(value),
   clearedStigmaDeeds: (value) => stringArray(value),
   notoriety: (value) => finiteNumber(value, 0),
   arenaDestabilisation: (value) => {
@@ -1140,7 +1148,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   arenaWounds: (value) => normalizeArenaWounds(value),
   arenaCareers: (value) => normalizeArenaCareers(value),
   arenaRivals: (value) => normalizeArenaRivals(value),
-  arenaTraining: (value) => normalizeArenaTraining(value),
+  arenaTraining: (value, raw) => normalizeArenaTraining(value, raw),
   arenaFallen: (value) => normalizeArenaFallen(value),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
   // Wave 6: the season engine owns the total, idempotent repair of its state.
@@ -1292,6 +1300,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     Array.isArray(value) ? objectArray<ImperialLaw>(value) : undefined,
   census: (value) => normalizeCensus(value),
   damnatio: (value) => normalizeDamnatio(value),
+  chanceryVeils: (value) => normalizeChanceryVeils(value),
   // Role-based civic duty standing: absent/garbage reads as an empty, fully
   // usable state (0 XP, 40 trust, no locks), so legacy saves stay eligible.
   civicRole: (value) => normalizeCivicRoleState(value),
@@ -1336,6 +1345,33 @@ function normalizeDamnatio(value: unknown): DamnatioRecord[] {
       exposed: booleanOr(r.exposed, false),
       erasedEntryIds: stringArray(r.erasedEntryIds).slice(0, 3),
     }));
+}
+
+/**
+ * The Unwritten Names. Absent/garbage reads as `[]` (defined, so the
+ * exhaustive save test holds); records without an heirId are dropped; the list
+ * is capped newest-first and every number is repaired. A declined record is
+ * only ever a refusal marker, so it can never be pending or exposed.
+ */
+function normalizeChanceryVeils(value: unknown): ChanceryVeilRecord[] {
+  return objectArray<ChanceryVeilRecord>(value)
+    .filter((r) => typeof r.heirId === 'string' && r.heirId.length > 0)
+    .slice(0, CHANCERY_VEIL_MAX_RECORDS)
+    .map((r) => {
+      const declined = booleanOr(r.declined, false);
+      return {
+        id: typeof r.id === 'string' ? r.id : `veil_${finiteNumber(r.cycle, 0)}_${r.heirId}`,
+        cycle: finiteNumber(r.cycle, 0),
+        heirId: r.heirId,
+        heirName: typeof r.heirName === 'string' ? r.heirName : '',
+        firstBloodCycle: finiteNumber(r.firstBloodCycle, 0),
+        witnessHash: typeof r.witnessHash === 'string' ? r.witnessHash : '',
+        exposesOnCycle: declined ? 0 : Math.max(0, finiteNumber(r.exposesOnCycle, 0)),
+        shielded: declined ? false : booleanOr(r.shielded, false),
+        exposed: declined ? false : booleanOr(r.exposed, false),
+        ...(declined ? { declined: true } : {}),
+      };
+    });
 }
 
 /**
@@ -1388,11 +1424,21 @@ export function normalizeCampaign(
   if (campaign.vetting.completed && !vettingLegitimate) {
     campaign.vetting = { ...campaign.vetting, completed: false };
   }
-  // A laundered stigma must stay laundered after a reload. Older saves wrote
-  // `clearedStigmaDeeds` without reducing `notoriety`; recompute the derived
-  // number when any stigma is cleared so the ledger and the city agree.
+  // A laundered stigma must stay laundered after a reload. Older saves stored
+  // the cleared *kinds* (`clearedStigmaDeeds`): migrate that once into a
+  // snapshot of the matching deeds already on the ledger, so veterans keep
+  // their laundered past but gain no shield over a future deed. Live readers
+  // only ever see `clearedDeedIds`.
   if (Array.isArray(campaign.clearedStigmaDeeds) && campaign.clearedStigmaDeeds.length > 0) {
-    campaign.notoriety = computeNotorietyFromDeeds(campaign.deeds ?? [], campaign.clearedStigmaDeeds);
+    campaign.clearedDeedIds = Array.from(
+      new Set([...(campaign.clearedDeedIds ?? []), ...deedIdsOfKinds(campaign.deeds, campaign.clearedStigmaDeeds)])
+    );
+    campaign.clearedStigmaDeeds = [];
+  }
+  // Recompute the derived number when any deed is cleared, so the ledger and
+  // the city agree (old saves could carry a stale pre-absolution Notoriety).
+  if (Array.isArray(campaign.clearedDeedIds) && campaign.clearedDeedIds.length > 0) {
+    campaign.notoriety = computeNotorietyFromDeeds(campaign.deeds ?? [], campaign.clearedDeedIds);
   }
   // Always recompute progressionStage from the normalized campaign state — never
   // trust a raw/tampered JSON `progressionStage` field.

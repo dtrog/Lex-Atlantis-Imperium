@@ -47,7 +47,7 @@ import {
   provocatio,
 } from '../game/strategyEngine';
 import { SPECULATOR_STATE_CONTROL_GAIN } from '../game/stateSecurityEngine';
-import { LiveSwarmDeliberationPayload } from '../game/swarmEngine';
+import { LiveSwarmDeliberationPayload, stepSwarmSimulation } from '../game/swarmEngine';
 import { LINEAGE_LAWS } from '../game/lineageLaws';
 import { AccusationEmblem, CourtingEmblem, InterrogationEmblem, LineageEmblem, SlaverEmblem } from './FeatureEmblems';
 import {
@@ -74,7 +74,7 @@ import { OfficePracticesPanel } from './OfficePracticesPanel';
 import { psychStateLabel, stateOf } from '../game/officePractices';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
-import { ALL_TRAITS, TRAIT_LABELS, listUnfitHeirs } from '../game/eugenicsEngine';
+import { ALL_TRAITS, TRAIT_LABELS, isHeirFit, listUnfitHeirs } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import {
   faithTier,
@@ -86,6 +86,7 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import { madchenBloodRiteRecord, madchenFirstBloodOpponent } from '../game/madchenBloodRites';
 import MadchenOperationsPanel from './MadchenOperationsPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
@@ -328,6 +329,8 @@ interface PolityViewProps {
   onTreatArenaWounds: (fighterKey: string) => void;
   onTrainArenaFighter: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
+  /** Send this exact daughter from her blood-rite mission card to the Ludi. */
+  onEnterMadchenBloodRite?: (heirId: string) => void;
   onExecuteMadchenOperation: (
     heirId: string,
     kind: import('../game/madchenOperations').MadchenOperationKind,
@@ -524,6 +527,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTreatArenaWounds,
   onTrainArenaFighter,
   onEnrollMadchen,
+  onEnterMadchenBloodRite,
   onExecuteMadchenOperation,
   onSpawnOperative,
   onDismissOperative,
@@ -642,7 +646,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaign.vetting.completed]);
-  const [autoSimulate, setAutoSimulate] = useState<boolean>(false);
   const [showSimControls, setShowSimControls] = useState<boolean>(false);
   const [selectedAgentId, setSelectedAgentId] = useState<string>(campaign.autonomousAgents[0]?.id ?? '');
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
@@ -810,14 +813,6 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [loreAiAnswer, setLoreAiAnswer] = useState<string | null>(null);
   const [loreError, setLoreError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!autoSimulate) return;
-    const timer = window.setInterval(() => {
-      onStepPolity();
-    }, 7000);
-    return () => window.clearInterval(timer);
-  }, [autoSimulate, onStepPolity]);
-
   // Keep the racer picker on the house champion while a Championship is active.
   useEffect(() => {
     if (!cursusActive) return;
@@ -825,6 +820,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   }, [cursusActive, cursusState.championKey]);
 
   const currentOffice = getOfficeDef(campaign.currentOfficeId);
+  // W2-ECON-02: the cycle tick (seed tick #1, then Advance Cycle) settles the
+  // autonomous-polity payout. The manual control only opens for an unsettled
+  // legacy/imported cycle (polityTick < cycle) and locks again once used.
+  const polityManualSettled = campaign.polityTick >= campaign.cycle;
   const moral = getMoralAlignmentInfo(campaign.ethicalScore);
 
   // ── Legislature & petition ──────────────────────────────────────────────
@@ -1509,25 +1508,23 @@ export const PolityView: React.FC<PolityViewProps> = ({
           <button
             type="button"
             onClick={onStepPolity}
-            className="px-2.5 py-1 rounded border border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-[11px] font-display uppercase tracking-wider text-[#F5DBA0]"
+            disabled={polityManualSettled}
+            title={
+              polityManualSettled
+                ? 'This cycle’s autonomous-polity tick is already settled by Advance Cycle — no second payout.'
+                : 'Settle this unsettled legacy/imported cycle once. Further clicks this cycle are inert.'
+            }
+            className={`px-2.5 py-1 rounded border text-[11px] font-display uppercase tracking-wider ${
+              polityManualSettled
+                ? 'cursor-not-allowed border-[#3B322B] bg-[#17141C] text-[#7A7062]'
+                : 'border-[#D4A44A] bg-[#2B2216] hover:bg-[#3A2E1D] text-[#F5DBA0]'
+            }`}
           >
-            Step Citizens (Tick {campaign.polityTick})
+            Step Citizens (Tick {campaign.polityTick}
+            {polityManualSettled ? ' · settled' : ''})
           </button>
-          {stage === 'hegemon' && (
-            <button
-              type="button"
-              onClick={() => setAutoSimulate((v) => !v)}
-              className={`px-2.5 py-1 rounded border text-[11px] font-mono-num uppercase tracking-wider ${
-                autoSimulate
-                  ? 'bg-[#132925] border-[#3DA68F] text-[#7CE0C9]'
-                  : 'bg-[#17141C] border-[#3B322B] text-[#A39887]'
-              }`}
-            >
-              {autoSimulate ? 'Auto-Tick: ON' : 'Auto-Tick: OFF'}
-            </button>
-          )}
           <span className="text-[10px] text-[#7A7062]">
-            Advance Cycle runs the household, stipends and world events.
+            Advance Cycle pays the one autonomous-polity tick per cycle (plus the household, stipends and world events).
           </span>
         </div>
       )}
@@ -2079,7 +2076,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
           onRunBftConsensus={onRunBftConsensus}
           onDispatchSwarmDirective={onDispatchSwarmDirective}
           onApplyLiveSwarmDeliberation={onApplyLiveSwarmDeliberation}
-          onStepSwarms={onStepPolity}
+          onStepSwarms={() => onReplaceCampaign(stepSwarmSimulation(campaign))}
           onDeploySwarmToBattle={onDeploySwarmToBattle}
           onStartLanguageForge={onStartLanguageForge}
           onForgeLanguageStep={onForgeLanguageStep}
@@ -4566,6 +4563,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       doctrineFocus: heir.doctrineFocus,
                       madchen: heir.madchen?.enrolled,
                     });
+                    const heirFit = isHeirFit(heir, campaign.eugenicsPolicy);
                     return (
                     <div
                       key={heir.id}
@@ -4623,6 +4621,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         </span>
                       </div>
 
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num" data-testid="heir-trait-standard">
+                        <span className="text-[#A39887]">Trait Standard:</span>
+                        <span className={heirFit ? 'font-bold text-[#7CE0C9]' : 'font-bold text-[#F08E8E]'}>
+                          {heirFit ? 'FIT' : 'UNFIT'}
+                        </span>
+                        {!campaign.eugenicsPolicy.active && (
+                          <span className="text-[#A39887]">(no standard in force)</span>
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#C6BAA6]">
                         <span>
                           Inherited Traits: {heir.inheritedTraitIds.map((t) => t.replace(/_/g, ' ')).join(' · ')}
@@ -4653,6 +4661,22 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              if (!heirFit) {
+                                setStakesPrompt({
+                                  title: `Designate an UNFIT Heir · ${heir.name}`,
+                                  clause: '§1.2 Trait Standard · Explicit Exception',
+                                  lines: [
+                                    `${heir.name} fails the Atlantean Trait Standard (${heir.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(' · ') || 'no approved trait'}).`,
+                                    'Designating this UNFIT heir as Heres Designatus names them heir to the Imperium by explicit exception to the standard.',
+                                  ],
+                                  confirmLabel: 'Confirm UNFIT designation',
+                                  execute: () => {
+                                    onDesignateHeir(heir.id);
+                                    setInteractionNotice(`${heir.name} designated as Heres Designatus despite the Trait Standard.`);
+                                  },
+                                });
+                                return;
+                              }
                               onDesignateHeir(heir.id);
                               setInteractionNotice(`${heir.name} designated as Heres Designatus.`);
                             }}
@@ -4684,7 +4708,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <span className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]">
                             {heir.madchen.graduated
                               ? 'Atlantis Mädchen · elite'
-                              : `Mädchen camp ${heir.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES}`}
+                              : `Mädchen camp ${heir.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES} · bloods ${madchenBloodRiteRecord(heir).completed}/4`}
                           </span>
                         )}
                         <button
@@ -4700,6 +4724,22 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            if (!heirFit) {
+                              setStakesPrompt({
+                                title: `Pass the Mantle to an UNFIT Heir · ${heir.name}`,
+                                clause: '§1.2 Trait Standard · Explicit Exception',
+                                lines: [
+                                  `${heir.name} fails the Atlantean Trait Standard (${heir.inheritedTraitIds.map((t) => TRAIT_LABELS[t] ?? t).join(' · ') || 'no approved trait'}).`,
+                                  'Passing the mantle to this UNFIT heir overrides the standard and crowns them Imperator.',
+                                ],
+                                confirmLabel: 'Confirm UNFIT ascension',
+                                execute: () => {
+                                  const res = onAscendAsHeir(heir.id);
+                                  setInteractionNotice(res.message);
+                                },
+                              });
+                              return;
+                            }
                             const res = onAscendAsHeir(heir.id);
                             setInteractionNotice(res.message);
                           }}
@@ -4740,7 +4780,11 @@ export const PolityView: React.FC<PolityViewProps> = ({
               )}
             </section>
 
-            <MadchenOperationsPanel campaign={campaign} onExecute={onExecuteMadchenOperation} />
+            <MadchenOperationsPanel
+              campaign={campaign}
+              onExecute={onExecuteMadchenOperation}
+              onEnterBloodRite={onEnterMadchenBloodRite}
+            />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}
 
@@ -6179,6 +6223,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   const inmate = campaign.asylumInmates[0];
                   const captive = campaign.prisoners[0];
                   const unterkind = (campaign.unterkind ?? [])[0];
+                  const firstBloodOpponent = madchenFirstBloodOpponent(campaign);
                   const madchen =
                     campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
                     campaign.dynasty.heirs.find((h) => h.madchen?.enrolled);
@@ -6250,12 +6295,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         onClick={() => onLaunchSpectatorBout('unterkind_practice')}
                         title={
                           madchen
-                            ? unterkind
-                              ? `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against ${unterkind.name}. Lethal for the child.`
-                              : `Ludi Unterkind: your Mädchen ${madchen.name} takes her first kill against an arena-branded Unterkind orphan. Lethal for the child.`
-                            : unterkind
-                              ? `Ludi Unterkind: ${unterkind.name} faces a Mädchen cadet's first kills. Lethal.`
-                              : 'Enrol a daughter in the Atlantis Mädchen, or brand an unfit heir as Unterkind.'
+                            ? `Ludi Unterkind: your Mädchen ${madchen.name} faces ${firstBloodOpponent.name}, the Ludi's male Unterkind${firstBloodOpponent.fromRoster ? '' : ' (arena-supplied)'}. Lethal for him. A win can seal her First Blood.`
+                            : 'Enrol a daughter in the Atlantis Mädchen (or sentence an unfit heir) to open a First Blood card.'
                         }
                         className="w-full text-left rounded border border-[#8C4B7A] bg-[#1E1420] p-2.5 space-y-1 hover:bg-[#291C2D] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                       >
@@ -6266,16 +6307,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           <span className="font-mono-num text-[9px] text-[#A39887] shrink-0">PURSE 60 DA · LETHAL</span>
                         </div>
                         <p className="text-[10px] leading-snug text-[#C6BAA6]">
-                          Orphans disqualified by the Eugenics standard, branded UNTERKIND, are loosed onto the
-                          sand. The Atlantis Mädchen practise their first kills upon them. If no branded
-                          Unterkind is in your orphanage, the arena supplies one for her first blood.
+                          Branded UNTERKIND are the corrupted offspring of Eugenics practice — not all boys. This
+                          Ludi selects a <strong>male</strong> Unterkind for the Mädchen's First Blood; if none is on the
+                          orphanage roll, the arena supplies one. Then Second, Third and Fourth Blood require both
+                          slay and humiliation verdicts behind rising bloodlust — only all four make her Elite.
                         </p>
                         <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                           {madchen
-                            ? `Your Mädchen ${madchen.name} vs ${unterkind?.name ?? 'an arena Unterkind orphan'}`
-                            : unterkind
-                              ? `Fighter: ${unterkind.name} (cadet takes the blade)`
-                              : 'Fighter: none — enrol a Mädchen or brand an Unterkind'}
+                            ? `Your Mädchen ${madchen.name} vs ${firstBloodOpponent.name} · male Unterkind${firstBloodOpponent.fromRoster ? '' : ' (arena-supplied)'}`
+                            : 'Fighter: none — enrol a Mädchen or sentence an unfit heir'}
                         </div>
                       </button>
                       <button

@@ -7,6 +7,7 @@
  * has potential.
  */
 import type { CampaignState, DynastyHeir } from './types';
+import { madchenBloodRitesComplete } from './madchenBloodRites';
 
 /** Grit threshold (might + agility + resilience) for Mädchen potential. */
 export const MADCHEN_POTENTIAL = 14;
@@ -84,53 +85,69 @@ export function enrollInMadchen(
   };
 }
 
-/** Each cycle the camps drill their girls — combat level rises toward graduation. */
+/**
+ * The one graduation gate. Four drills AND all four bloods are required; a
+ * guarded legacy-shaped fixture may still seed graduated: true directly.
+ */
+function awardMadchenGraduation(campaign: CampaignState, heirIds: string[]): CampaignState {
+  const ids = new Set(heirIds);
+  const graduates = campaign.dynasty.heirs.filter((h) => ids.has(h.id)).map((h) => h.name);
+  if (graduates.length === 0) return campaign;
+  const graduatedHeirs = campaign.dynasty.heirs.map((h) =>
+    ids.has(h.id) ? { ...h, madchen: { ...h.madchen!, graduated: true } } : h
+  );
+  const rewardDa = MADCHEN_GRADUATE_REWARD_DA * graduates.length;
+  const crowdFervor = Math.min(
+    100,
+    (campaign.arenaRecord?.crowdFervor ?? 0) + MADCHEN_GRADUATE_GLORY * graduates.length
+  );
+  return {
+    ...campaign,
+    dynasty: { ...campaign.dynasty, heirs: graduatedHeirs },
+    dinarii: campaign.dinarii + rewardDa,
+    arenaRecord: {
+      ...campaign.arenaRecord,
+      tournamentsHeld: campaign.arenaRecord?.tournamentsHeld ?? 0,
+      tournamentsWon: campaign.arenaRecord?.tournamentsWon ?? 0,
+      spectacleHigh: campaign.arenaRecord?.spectacleHigh ?? 0,
+      crowdFervor,
+    },
+    markusBriefing: `${graduates.join(' and ')} graduate${graduates.length === 1 ? 's' : ''} the Atlantis Mädchen — ${
+      graduates.length === 1 ? 'a veteran' : 'veterans'
+    } before her time. The Imperium rewards the house with +${rewardDa} DA and the crowd's favour.`,
+  };
+}
+
+/** Each cycle the camps drill their girls; drills alone never make an Elite. */
 export function stepMadchenTraining(campaign: CampaignState): CampaignState {
   const heirs = campaign.dynasty.heirs;
-  if (!heirs.some((h) => h.madchen?.enrolled && !h.madchen.graduated)) return campaign;
-  const graduates: string[] = [];
+  // Defensive backstop for a state loaded exactly at the final gate.
+  const alreadyReady = heirs
+    .filter((h) => h.madchen?.enrolled && !h.madchen.graduated && h.madchen.trainingCycles >= MADCHEN_TRAINING_CYCLES && madchenBloodRitesComplete(h))
+    .map((h) => h.id);
+  if (alreadyReady.length > 0) return awardMadchenGraduation(campaign, alreadyReady);
+  if (!heirs.some((h) => h.madchen?.enrolled && !h.madchen.graduated && h.madchen.trainingCycles < MADCHEN_TRAINING_CYCLES)) return campaign;
+  const ready: string[] = [];
   const trained = heirs.map((h) => {
-    if (!h.madchen?.enrolled || h.madchen.graduated) return h;
+    if (!h.madchen?.enrolled || h.madchen.graduated || h.madchen.trainingCycles >= MADCHEN_TRAINING_CYCLES) return h;
     const trainingCycles = h.madchen.trainingCycles + 1;
-    const graduated = trainingCycles >= MADCHEN_TRAINING_CYCLES;
-    if (graduated) graduates.push(h.name);
     const combatLevel = Math.min(MADCHEN_MAX_COMBAT_LEVEL, (h.combatLevel ?? 0) + 1);
-    return { ...h, combatLevel, madchen: { ...h.madchen, trainingCycles, graduated } };
+    if (trainingCycles >= MADCHEN_TRAINING_CYCLES && madchenBloodRitesComplete(h)) ready.push(h.id);
+    return { ...h, combatLevel, madchen: { ...h.madchen, trainingCycles } };
   });
 
-  let next: CampaignState = {
-    ...campaign,
-    dynasty: { ...campaign.dynasty, heirs: trained },
-    markusBriefing:
-      graduates.length > 0
-        ? `${graduates.join(' and ')} graduate${graduates.length === 1 ? 's' : ''} the Atlantis Mädchen — ${
-            graduates.length === 1 ? 'a veteran' : 'veterans'
-          } before her time. The Imperium rewards the house with +${
-            MADCHEN_GRADUATE_REWARD_DA * graduates.length
-          } DA and the crowd's favour.`
-        : campaign.markusBriefing,
-  };
+  const drilled: CampaignState = { ...campaign, dynasty: { ...campaign.dynasty, heirs: trained } };
+  return ready.length > 0 ? awardMadchenGraduation(drilled, ready) : drilled;
+}
 
-  if (graduates.length > 0) {
-    // Each graduate earns the full purse and glory, even when several finish the
-    // same cycle. Glory is tracked as arena crowd favour — the closest existing
-    // equivalent.
-    const rewardDa = MADCHEN_GRADUATE_REWARD_DA * graduates.length;
-    const crowdFervor = Math.min(
-      100,
-      (campaign.arenaRecord?.crowdFervor ?? 0) + MADCHEN_GRADUATE_GLORY * graduates.length
-    );
-    next = {
-      ...next,
-      dinarii: next.dinarii + rewardDa,
-      arenaRecord: {
-        ...campaign.arenaRecord,
-        tournamentsHeld: campaign.arenaRecord?.tournamentsHeld ?? 0,
-        tournamentsWon: campaign.arenaRecord?.tournamentsWon ?? 0,
-        spectacleHigh: campaign.arenaRecord?.spectacleHigh ?? 0,
-        crowdFervor,
-      },
-    };
-  }
-  return next;
+/**
+ * Called after a victorious arena bout settles its final blood rite. If her
+ * four drills are already done she immediately earns the Elite mark and the
+ * graduation purse — never before, and never twice (graduated is the latch).
+ */
+export function graduateMadchenIfReady(campaign: CampaignState, heirId: string): CampaignState {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir?.madchen?.enrolled || heir.madchen.graduated) return campaign;
+  if (heir.madchen.trainingCycles < MADCHEN_TRAINING_CYCLES || !madchenBloodRitesComplete(heir)) return campaign;
+  return awardMadchenGraduation(campaign, [heirId]);
 }

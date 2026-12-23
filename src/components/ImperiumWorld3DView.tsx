@@ -104,6 +104,7 @@ import {
 } from '../game/bloodlineRegistry';
 import { heirOverlayLabel } from '../game/madchenEngine';
 import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';
+import { psychWardTally } from '../game/officePractices';
 import { OFFICE_CRESTS } from '../game/officeCrests';
 import {
   civicRoleDuties,
@@ -336,6 +337,8 @@ function createLabelSprite(
   texture: THREE.CanvasTexture;
   material: THREE.SpriteMaterial;
   titleMetrics: LabelTitleMetrics;
+  /** Repaint only the sub-label, in place, on the existing canvas texture. */
+  setSubLabel: (nextSubLabel: string) => void;
 } {
   // 2× atlas: labels are drawn ~1.5–1.7× wider than the old 320×84 texture and
   // used to turn blurry in the close-up shots. All drawing stays in 320×84 units.
@@ -343,11 +346,12 @@ function createLabelSprite(
   canvas.width = 640;
   canvas.height = 168;
   const ctx = canvas.getContext('2d');
+  let currentSubLabel = subLabel;
   const titleMetrics: LabelTitleMetrics = {
     titleText: title,
     titleSize: 21,
-    subText: subLabel ?? '',
-    subSize: subLabel ? 15 : 0,
+    subText: currentSubLabel ?? '',
+    subSize: currentSubLabel ? 15 : 0,
   };
   const drawLabel = () => {
     if (!ctx) return;
@@ -392,8 +396,8 @@ function createLabelSprite(
     titleMetrics.titleText = titleFit.text;
     titleMetrics.titleSize = titleFit.size;
 
-    if (subLabel) {
-      const subFit = fit(subLabel, 296, 15, 11, 'JetBrains Mono, monospace');
+    if (currentSubLabel) {
+      const subFit = fit(currentSubLabel, 296, 15, 11, 'JetBrains Mono, monospace');
       ctx.fillStyle = badgeColorHex;
       ctx.font = `${subFit.size}px JetBrains Mono, monospace`;
       ctx.fillText(subFit.text, 160, 62);
@@ -428,7 +432,13 @@ function createLabelSprite(
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(2.35, 0.62, 1);
   sprite.renderOrder = 10;
-  return { sprite, texture, material, titleMetrics };
+  const setSubLabel = (nextSubLabel: string) => {
+    if (nextSubLabel === currentSubLabel) return;
+    currentSubLabel = nextSubLabel;
+    drawLabel();
+    texture.needsUpdate = true;
+  };
+  return { sprite, texture, material, titleMetrics, setSubLabel };
 }
 
 const LANDMARK_CAMERAS: Record<
@@ -687,6 +697,12 @@ interface DynamicSceneState {
   houndSlot: DynamicActorSlot;
   slaveSlots: DynamicActorSlot[];
   retinueSlots: LivingRetinueSlot[];
+  /** Rival-hologram labels that repaint influence without a structural rebuild. */
+  rivalLabels: Array<{
+    id: string;
+    influence: number;
+    setSubLabel: (nextSubLabel: string) => void;
+  }>;
 }
 
 interface SceneRuntimeState {
@@ -933,7 +949,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       description:
         'Across the east bridge stands the Panopticon: a ring of gothic columns and cyan watching eyes around the brass Speculum Mentis. The Medicus Animi reads the mind-mirror while orderlies keep the ward, and the inmates under observation are never alone.',
       imagePath: ASSET_PATHS.loreStateControl,
-      statsLine: `Inmates held: ${(campaign.asylumInmates ?? []).length} · Panopticon ward · Medicus Animi on duty`,
+      // Wave 82 — the dossier reads the live ward: count plus each non-zero
+      // psychiatric state the Medicus left behind (see psychWardTally).
+      statsLine: psychWardTally(campaign).asylumStatsLine,
       position: [ASYLUM_ISLE_POS[0], 0, ASYLUM_ISLE_POS[1]],
       actionLabel: 'Open Polity · Asylum',
       actionTarget: { kind: 'theater', theater: 'polity' },
@@ -946,7 +964,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       description:
         'The doctor with the brow-mirror and the brass Speculum Mentis. Catharsis, aversion or conditioning: he can unwind a mind with care or bend it toward the sand. The state he leaves in an inmate is read again by the arena.',
       imagePath: ASSET_PATHS.officePsychiatristArt,
-      statsLine: 'Medicus Animi · Catharsis / Aversion / Conditioning · Asylum Isle',
+      statsLine: psychWardTally(campaign).medicusStatsLine,
       position: [ASYLUM_ISLE_POS[0] - 1.4, 0, ASYLUM_ISLE_POS[1] + 1.2],
       actionLabel: 'Open Polity · Doctrinal Offices',
       actionTarget: { kind: 'theater', theater: 'polity' },
@@ -1519,11 +1537,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
   const runtimeRef = useRef<SceneRuntimeState | null>(null);
   const rebuildDynamicRef = useRef<((camp: CampaignState, officeTitle: string) => void) | null>(null);
+  const refreshRivalInfluenceRef = useRef<((camp: CampaignState) => void) | null>(null);
 
   // Mount WebGLRenderer, Scene, static city, civic quarter GLB, arena actors & animation loop ONCE
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    // Monotonic dynamic-cast rebuild counter (E2E: an Advance Cycle must not bump it).
+    let dynamicRebuildCount = 0;
+    container.setAttribute('data-world-dynamic-rebuilds', '0');
 
     const isSoftwareGl = detectSoftwareWebGL();
     const castShadow = !isSoftwareGl;
@@ -2247,6 +2270,49 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       addInkOutline(group);
       scene.add(group);
     });
+
+    // Wave 88 — Eclipse Cathedral in the empty skyline gap (W2-ECLIPSE-CATHEDRAL-01).
+    // One 8.4 x 9.2 m GLB, two materials (front plate + 2 m tiling wall plate),
+    // authored front +Z by Blender's export_yup. Both maps are tracked so the
+    // remount cleanup disposes them with the rest of the scene.
+    let eclipseCathedralDisposed = false;
+    const eclipseCathedralTextures: THREE.Texture[] = [];
+    new GLTFLoader().load(
+      '/models/eclipse_cathedral.glb',
+      (gltf) => {
+        if (eclipseCathedralDisposed) return;
+        const root = gltf.scene;
+        root.name = 'eclipse_cathedral_glb';
+        root.position.set(0, -0.45, -32.0);
+        root.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            const standard = mat as THREE.MeshStandardMaterial;
+            if (!standard) continue;
+            if ('envMapIntensity' in standard) standard.envMapIntensity = 0.85;
+            // The 72 m FogExp2 wash (transmittance 0.42) buried the lit glass; keep the landmark's
+            // emission readable like the eclipse shells (which are fog-exempt too).
+            standard.fog = false;
+            if (standard.name && standard.name.includes('Eclipse')) {
+              standard.emissiveIntensity = 2.0;
+            }
+            if (standard.map) eclipseCathedralTextures.push(standard.map);
+            if (standard.emissiveMap) eclipseCathedralTextures.push(standard.emissiveMap);
+          }
+        });
+        addInkOutline(root);
+        scene.add(root);
+        containerRef.current?.setAttribute('data-eclipse-cathedral-loaded', '1');
+        renderOnceRef.current?.();
+      },
+      undefined,
+      () => {
+        containerRef.current?.setAttribute('data-eclipse-cathedral-fallback', '1');
+        console.warn('Eclipse Cathedral GLB missing; the existing skyline holds.');
+      },
+    );
 
     // The blood-red annular eclipse from the plate archive, hanging low over
     // the bay. Geometry is unlit and ignores the fog so the wound stays vivid.
@@ -6606,6 +6672,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const extraGeos: THREE.BufferGeometry[] = [];
       const extraMats: THREE.Material[] = [];
       const pickables: THREE.Object3D[] = [];
+      const rivalLabels: DynamicSceneState['rivalLabels'] = [];
 
       const addDynLabel = (
         parent: THREE.Object3D,
@@ -6613,12 +6680,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         colorHex: string,
         yOffset: number,
         sub?: string,
-      ) => {
+      ): ((nextSubLabel: string) => void) | undefined => {
         // The Trial of Spirit is framed as a close-up conversation; suppress
         // the big name sprites at this stage so Examinator-III and his speech
         // balloon stay legible. Full labels return when citizenship is sealed.
-        if (!camp.vetting.completed) return;
-        const { sprite, texture, material, titleMetrics } = createLabelSprite(title, colorHex, sub);
+        if (!camp.vetting.completed) return undefined;
+        const { sprite, texture, material, titleMetrics, setSubLabel } = createLabelSprite(title, colorHex, sub);
         sprite.position.set(0, yOffset, 0);
         parent.add(sprite);
         labelSprites.push({
@@ -6630,6 +6697,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         });
         textures.push(texture);
         spriteMats.push(material);
+        return setSubLabel;
       };
 
       const theme = camp.visualTheme ?? 'imperial_gold';
@@ -6927,13 +6995,20 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           isHologram: true,
         });
         rivalRig.root.position.set(rx, 0.35, rz);
-        addDynLabel(
+        const setRivalSubLabel = addDynLabel(
           rivalRig.root,
           `${rival.leaderName}${rival.stigmatizedSuffix}`,
           '#C792E8',
           1.78,
           `Rival · Inf ${rival.influence}%`,
         );
+        if (setRivalSubLabel) {
+          rivalLabels.push({
+            id: rival.id,
+            influence: rival.influence,
+            setSubLabel: setRivalSubLabel,
+          });
+        }
         rivalRig.root.userData.highResModel = idx % 2 === 0 ? 'citizen' : 'vanguard';
         rivalRig.root.userData.highResHologram = true;
         const rivalCtrl = createActorAnimController(rivalRig, {
@@ -7019,6 +7094,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         houndSlot,
         slaveSlots,
         retinueSlots,
+        rivalLabels,
       };
       // Seed initial patrol positions, facing yaws, and anim states before frame 0 render
       npcCrowd.update(
@@ -7030,6 +7106,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       runtime.pickableObjects = [...runtime.staticPickables, ...pickables];
       runtime.builtKey = computeStructuralSceneKey(camp, officeTitle);
       refreshLivingCast();
+      dynamicRebuildCount += 1;
+      container.setAttribute('data-world-dynamic-rebuilds', String(dynamicRebuildCount));
     };
 
     refreshLivingCast = () => {
@@ -7108,6 +7186,24 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       container.setAttribute('data-highres-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
       container.setAttribute('data-highres-skeletal-states', JSON.stringify(skeletal.states));
     };
+
+    // Rival influence is excluded from the structural key (a cycle must not
+    // rebuild the cast), but its label shows the live number: repaint only
+    // that sprite's canvas texture in place.
+    const refreshRivalInfluenceLabels = (camp: CampaignState) => {
+      const dyn = runtime.dynamic;
+      if (!dyn) return;
+      let repainted = false;
+      for (const handle of dyn.rivalLabels) {
+        const rival = camp.rivalFactions.find((r) => r.id === handle.id);
+        if (!rival || rival.influence === handle.influence) continue;
+        handle.influence = rival.influence;
+        handle.setSubLabel(`Rival · Inf ${rival.influence}%`);
+        repainted = true;
+      }
+      if (repainted) renderOnceRef.current?.();
+    };
+    refreshRivalInfluenceRef.current = refreshRivalInfluenceLabels;
 
     rebuildDynamicRef.current = rebuildDynamicActors;
     rebuildDynamicActors(campaignRef.current, officeTitleRef.current);
@@ -8259,6 +8355,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       delete qaHeirWindow.__lexWorldCastList;
       civicQuarterDisposed = true;
       basilicaTextureDisposed = true;
+      eclipseCathedralDisposed = true;
       wave6Disposed = true;
       magisterDisposed = true;
       nocturneTapsterDisposed = true;
@@ -8269,6 +8366,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       libitinariusGlbDisposed = true;
       runtimeRef.current = null;
       rebuildDynamicRef.current = null;
+      refreshRivalInfluenceRef.current = null;
       if (cooldownTimerId) window.clearTimeout(cooldownTimerId);
       if (rafId) window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
@@ -8330,6 +8428,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       for (const texture of basilicaLoadedTextures) {
         texture.dispose();
       }
+      for (const texture of eclipseCathedralTextures) {
+        texture.dispose();
+      }
+      eclipseCathedralTextures.length = 0;
       for (const texture of wave6Textures) {
         texture.dispose();
       }
@@ -8349,6 +8451,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         'data-rose-texture-fallback',
         'data-marble-texture-loaded',
         'data-marble-texture-fallback',
+        'data-eclipse-cathedral-loaded',
+        'data-eclipse-cathedral-fallback',
       ]) {
         container.removeAttribute(attr);
       }
@@ -8368,6 +8472,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     renderOnceRef.current?.();
   }, [structuralSceneKey]);
 
+  // Rival influence is volatile (excluded from the structural key) yet the
+  // «Rival · Inf N%» sub-label is player-facing: repaint that one texture in
+  // place when the number moves — no dynamic-cast rebuild.
+  const rivalInfluenceSignature = campaign.rivalFactions
+    .map((r) => `${r.id}:${r.influence}`)
+    .join('|');
+  useEffect(() => {
+    refreshRivalInfluenceRef.current?.(campaignRef.current);
+  }, [rivalInfluenceSignature]);
+
+  // W2-FIRST-FRAME-01: the travel disclosure is native <details>; a landmark pick
+  // collapses it so the city owns the frame again without a re-render.
+  const travelDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const jumpToLandmark = (id: WorldLandmarkId) => {
     if (id === 'domus' && labelsBeforeDomusRef.current === null) {
       labelsBeforeDomusRef.current = worldLabelsHidden;
@@ -8379,6 +8496,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     audioEngine.playWorldCue('landmark');
     if (id === 'madchen') audioEngine.playWorldCue('madchen_yard');
     setActiveLandmark(id);
+    travelDetailsRef.current?.removeAttribute('open');
     if (containerRef.current) {
       if (id === 'gladiators') containerRef.current.setAttribute('data-world-arena-focus', '1');
       else containerRef.current.removeAttribute('data-world-arena-focus');
@@ -8481,93 +8599,90 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       data-immersive={immersive ? 'true' : undefined}
       className="world-view-root space-y-5"
     >
-      {/* Top Landmark Fast-Travel Bar */}
-      <div className="gothic-panel rounded-lg p-3.5 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-[#F5DBA0]">
-              {campaign.vetting.completed
-                ? '3D Atlantis · Civic Quarter & Living City'
-                : 'The Trial of Spirit · Examinator-III in the Living City'}
-            </h2>
-            <p className="text-xs text-[#A39887]">
-              Walk your city with{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-[#181520] border border-[#3B322B] font-mono-num text-[10px] text-[#F5DBA0]">
-                WASD
-              </kbd>{' '}
-              / Arrow keys or click the ground. Cross the north bridge to the Civic Quarter, take a
-              role duty at a civic post, meet a neighbour, or watch the Amphitheatrum show. The city
-              keeps the peace the War Table spends — its campaigns are argued from the magistrate's
-              chair.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFollowSovereign((f) => !f)}
-            className={`px-3 py-1.5 rounded border text-xs font-mono-num uppercase tracking-wider ${
-              followSovereign
-                ? 'bg-[#102427] border-[#3EE8D2] text-[#8CF5E7]'
-                : 'bg-[#17141C] border-[#3B322B] text-[#C6BAA6]'
-            }`}
-          >
-            {followSovereign ? 'Camera: Following Sovereign' : 'Camera: Free Orbit'}
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(LANDMARK_CAMERAS) as WorldLandmarkId[]).map((lmId) => (
-            <button
-              key={lmId}
-              type="button"
-              data-testid={`world3d-landmark-${lmId}`}
-              onClick={() => jumpToLandmark(lmId)}
-              className={`px-3 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors ${
-                activeLandmark === lmId
-                  ? 'bg-[#261E16] border-[#E0B04E] text-[#F5DBA0]'
-                  : 'bg-[#13141E] border-[#2E3244] text-[#A4AEBF] hover:border-[#3EE8D2] hover:text-[#EAE1D0]'
-              }`}
-            >
-              {LANDMARK_CAMERAS[lmId].label}
-            </button>
-          ))}
-        </div>
-
-        {/* The offices are physical places too — jump straight to a pavilion or its dossier. */}
-        <div
-          data-testid="world3d-offices"
-          className="flex flex-wrap items-center gap-1.5 border-t border-[#2E3244] pt-2"
-        >
-          <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
-            Doctrinal Offices in the Forum
-          </span>
-          {OFFICE_PRACTICE_IDS.map((officeId) => {
-            const meta = OFFICE_WORLD_META[officeId];
-            const held =
-              campaign.currentOfficeId === officeId || campaign.currentOfficeId === 'imperator';
-            const selected = selectedEntityId === `entity_office_${officeId}`;
-            return (
-              <button
-                key={officeId}
-                type="button"
-                data-testid={`world3d-office-chip-${officeId}`}
-                aria-pressed={selected}
-                title={`${meta.name} — ${meta.latin}`}
-                onClick={() => {
-                  jumpToLandmark('offices');
-                  setSelectedEntityId(`entity_office_${officeId}`);
-                }}
-                className={`px-2 py-1 rounded border text-[10px] font-mono-num uppercase tracking-wider transition-colors ${
-                  selected
-                    ? 'border-[#E0B04E] bg-[#261E16]'
-                    : 'border-[#2E3244] bg-[#13141E] hover:border-[#3EE8D2]'
-                }`}
+      {/* Top Landmark Fast-Travel Bar — one title line keeps the first frame on the
+          city; the 16 landmarks and 5 office chips live behind the Travel disclosure. */}
+      <div className="gothic-panel rounded-lg px-3.5 py-2">
+        <details ref={travelDetailsRef} data-testid="world3d-travel-toggle">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <span className="flex min-w-0 items-center gap-2">
+              <h2 className="font-display text-sm font-bold text-[#F5DBA0]">
+                {campaign.vetting.completed
+                  ? '3D Atlantis · Civic Quarter & Living City'
+                  : 'The Trial of Spirit · Examinator-III in the Living City'}
+              </h2>
+              <span
+                data-testid="world3d-help-hint"
+                title="Walk your city with WASD / Arrow keys or click the ground. Cross the north bridge to the Civic Quarter, take a role duty at a civic post, meet a neighbour, or watch the Amphitheatrum show. The city keeps the peace the War Table spends — its campaigns are argued from the magistrate's chair."
+                aria-label="World controls help"
+                tabIndex={0}
+                onClick={(e) => e.preventDefault()}
+                className="cursor-help rounded-full border border-[#3B322B] px-1.5 font-mono-num text-[10px] leading-4 text-[#A39887] hover:border-[#3EE8D2] hover:text-[#8CF5E7]"
               >
-                <span style={{ color: meta.color }}>{meta.name}</span>
-                {held ? <span className="ml-1 text-[#7CE0C9]">· Your office</span> : null}
-              </button>
-            );
-          })}
-        </div>
+                ?
+              </span>
+            </span>
+            <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C8B998]">
+              Travel <span aria-hidden="true">▾</span>
+            </span>
+          </summary>
+
+          <div className="mt-2.5 space-y-2.5 border-t border-[#2E3244] pt-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(LANDMARK_CAMERAS) as WorldLandmarkId[]).map((lmId) => (
+                <button
+                  key={lmId}
+                  type="button"
+                  data-testid={`world3d-landmark-${lmId}`}
+                  onClick={() => jumpToLandmark(lmId)}
+                  className={`px-3 py-1.5 rounded text-[11px] font-display uppercase tracking-wider border transition-colors ${
+                    activeLandmark === lmId
+                      ? 'bg-[#261E16] border-[#E0B04E] text-[#F5DBA0]'
+                      : 'bg-[#13141E] border-[#2E3244] text-[#A4AEBF] hover:border-[#3EE8D2] hover:text-[#EAE1D0]'
+                  }`}
+                >
+                  {LANDMARK_CAMERAS[lmId].label}
+                </button>
+              ))}
+            </div>
+
+            {/* The offices are physical places too — jump straight to a pavilion or its dossier. */}
+            <div
+              data-testid="world3d-offices"
+              className="flex flex-wrap items-center gap-1.5 border-t border-[#2E3244] pt-2"
+            >
+              <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#C89B54]">
+                Doctrinal Offices in the Forum
+              </span>
+              {OFFICE_PRACTICE_IDS.map((officeId) => {
+                const meta = OFFICE_WORLD_META[officeId];
+                const held =
+                  campaign.currentOfficeId === officeId || campaign.currentOfficeId === 'imperator';
+                const selected = selectedEntityId === `entity_office_${officeId}`;
+                return (
+                  <button
+                    key={officeId}
+                    type="button"
+                    data-testid={`world3d-office-chip-${officeId}`}
+                    aria-pressed={selected}
+                    title={`${meta.name} — ${meta.latin}`}
+                    onClick={() => {
+                      jumpToLandmark('offices');
+                      setSelectedEntityId(`entity_office_${officeId}`);
+                    }}
+                    className={`px-2 py-1 rounded border text-[10px] font-mono-num uppercase tracking-wider transition-colors ${
+                      selected
+                        ? 'border-[#E0B04E] bg-[#261E16]'
+                        : 'border-[#2E3244] bg-[#13141E] hover:border-[#3EE8D2]'
+                    }`}
+                  >
+                    <span style={{ color: meta.color }}>{meta.name}</span>
+                    {held ? <span className="ml-1 text-[#7CE0C9]">· Your office</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </details>
       </div>
 
       {/* Full-width 3D viewport; the dossier and roster move below it so the city is the hero */}
@@ -8606,6 +8721,21 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 F or Esc to leave
               </span>
             )}
+            <button
+              type="button"
+              data-testid="world3d-camera-toggle"
+              aria-pressed={followSovereign}
+              onClick={() => setFollowSovereign((f) => !f)}
+              title={
+                followSovereign
+                  ? 'Camera follows the sovereign — click for free orbit'
+                  : 'Camera orbits freely — click to follow the sovereign'
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D4A44A]/50 bg-[#080C14]/90 px-2.5 py-1.5 font-mono-num text-[10px] uppercase tracking-wider text-[#C8B998] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur transition-colors hover:border-[#3EE8D2] hover:text-[#8CF5E7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3EE8D2]"
+            >
+              <span aria-hidden="true">⌖</span>
+              <span>{followSovereign ? 'Camera: Following Sovereign' : 'Camera: Free Orbit'}</span>
+            </button>
             <button
               type="button"
               data-testid="world3d-labels-toggle"

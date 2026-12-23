@@ -18,6 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
+import { openWorldTravel } from './world-travel.mjs';
 import { analyzePng } from './png-diff.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -127,6 +128,7 @@ try {
 
   // Doctrinal Offices landmark -> held Eugenicist dossier; then the chip so the
   // selected chip and the office camera are unambiguous.
+  await openWorldTravel(driver);
   const clickedLandmark = await driver.cdp.evaluate(() => {
     const btn = Array.from(document.querySelectorAll('button')).find(
       (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === 'Doctrinal Offices'
@@ -150,6 +152,7 @@ try {
   });
   if (!clickedChip) throw new Error('the Eugenicist office chip was not found');
   await sleep(700);
+  await openWorldTravel(driver);
 
   const packed = await driver.cdp.evaluate(() => {
     const strip = document.querySelector('[data-testid="world3d-offices"]');

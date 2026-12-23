@@ -952,7 +952,7 @@ function targetEntrant(race: RaceEvent, targetKey: string): RaceEntrant | null {
   return race.entrants.find((e) => e.key === targetKey) ?? null;
 }
 
-function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): CampaignState {
+function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant, cause?: string): CampaignState {
   // Foreign entries (rival:*) are not part of the imperial household: they leave
   // the track without a Libitinarius record in our ledgers.
   if (entrant.key.startsWith('rival:')) return campaign;
@@ -966,13 +966,13 @@ function removeRacerEntity(campaign: CampaignState, entrant: RaceEntrant): Campa
     return recordRemains(withoutBeast, {
       name: entrant.name,
       kind: 'other',
-      cause: 'decapitated at the Ludi Cursus',
+      cause: cause ?? 'decapitated at the Ludi Cursus',
       location: 'the circus track',
     });
   }
-  if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir', 'killed at the Ludi Cursus');
-  if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse', 'killed at the Ludi Cursus');
-  return consumeSentient(campaign, entrant.id, 'slave', 'killed at the Ludi Cursus');
+  if (entrant.kind === 'child') return consumeSentient(campaign, entrant.id, 'heir', cause ?? 'killed at the Ludi Cursus');
+  if (entrant.kind === 'spouse') return consumeSentient(campaign, entrant.id, 'spouse', cause ?? 'killed at the Ludi Cursus');
+  return consumeSentient(campaign, entrant.id, 'slave', cause ?? 'killed at the Ludi Cursus');
 }
 
 export function interveneInRace(
@@ -1962,6 +1962,12 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
   const hazardDeaths = entrants.filter(
     (e) => e.alive === false && !existingEulogies.some((line) => line.startsWith(e.name + ','))
   );
+  // Iteration 4 (RF-3): a hazard death removes the house racer from the roster
+  // just as a decapitation does. Foreign rivals are skipped by removeRacerEntity.
+  let settledRoster: CampaignState = campaign;
+  for (const hazardDead of hazardDeaths) {
+    settledRoster = removeRacerEntity(settledRoster, hazardDead, 'killed by a hazard at the Ludi Cursus');
+  }
   const eulogies = [...existingEulogies, ...hazardDeaths.map((e) => eulogyFor(e.name, e.kind, campaign.cycle))];
   const resolved: RaceEvent = {
     ...race,
@@ -1993,7 +1999,7 @@ export function resolveRace(campaign: CampaignState): { state: CampaignState; ok
 
   return {
     state: {
-      ...campaign,
+      ...settledRoster,
       dinarii: campaign.dinarii + prize + betPayout + wagerRefund + placementPurse + dividend + seriesAwardTotal,
       lastRace: resolved,
       raceCareers: finalRaceCareers,

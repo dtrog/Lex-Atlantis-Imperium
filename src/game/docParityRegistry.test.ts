@@ -36,7 +36,16 @@ import {
   IMPERIAL_TRIBUTE_PER_SUBJUGATION,
   IMPERIAL_UPKEEP_PER_OCCUPATION,
 } from './financeEngine';
-import { GENERAL_LIMIT, LLM_LIMIT, LLM_ROUTES } from './httpRateLimit';
+import {
+  GENERAL_LIMIT,
+  LLM_LIMIT,
+  LLM_ROUTES,
+  MAX_TRACKED_KEYS,
+  RATE_LIMIT_IDLE_MS,
+  canonicalRoutePath,
+  createTokenBucket,
+  isLlmRoute,
+} from './httpRateLimit';
 import { DOCTRINAL_OFFICES } from './polityEngine';
 import { WUNDERWAFFEN_CATALOG, enslaveInmate } from './psychwarEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
@@ -623,6 +632,126 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       'a provider-spending route sits in the stricter tier'
     );
     assert.equal(LLM_ROUTES.size, 18, 'the documented paid-route count');
+
+    // Iteration 4 closes the deferred Iteration 3 hand-off: canonical route
+    // matching and the 512 hard cap are pinned against the engine constants.
+    assert.equal(MAX_TRACKED_KEYS, 512, 'the tracked-key map is hard-capped at 512');
+    assert.equal(RATE_LIMIT_IDLE_MS, 10 * 60 * 1000, 'entries idle beyond ten minutes are swept');
+    assert.match(doc, /canonicalises the path before the exact lookup/);
+    assert.match(doc, /an absolute-form request target \(`http:\/\/host\/api\/chat`\) has its scheme and authority stripped too/);
+    assert.match(doc, /hard-capped at \*\*512\*\* tracked addresses/);
+    assert.match(doc, /it does not route the request/, 'V-1: paid-looking spellings are charged, not routed');
+
+    // Canonicalisation: Express-matching spellings, defensive spellings and the
+    // absolute-form request target all resolve to the same canonical path.
+    assert.equal(canonicalRoutePath('/api/chat'), '/api/chat');
+    assert.equal(canonicalRoutePath('/API/CHAT'), '/api/chat');
+    assert.equal(canonicalRoutePath('/api/chat/'), '/api/chat');
+    assert.equal(canonicalRoutePath('/API/CHAT?x=1'), '/api/chat');
+    assert.equal(canonicalRoutePath('/api//chat'), '/api/chat');
+    assert.equal(canonicalRoutePath('/api/chat///'), '/api/chat');
+    assert.equal(canonicalRoutePath('/api/chat#frag'), '/api/chat');
+    assert.equal(canonicalRoutePath('http://host/api/chat'), '/api/chat');
+    assert.equal(canonicalRoutePath('https://host:8443/API/CHAT/?x=1#f'), '/api/chat');
+    for (const paid of [
+      '/api/chat',
+      '/API/CHAT',
+      '/api/chat/',
+      '/API/CHAT?x=1',
+      '/api//chat',
+      '/api/chat///',
+      '/api/chat#x',
+      'http://host/api/chat',
+      'https://host:8443/API/CHAT/?x=1#f',
+    ]) {
+      assert.equal(isLlmRoute(paid), true, `${paid} is charged the LLM tier`);
+    }
+    for (const general of ['/api/docs', '/api/llm-config', '/api/chatty', '/api', '/']) {
+      assert.equal(isLlmRoute(general), false, `${general} stays on the general tier`);
+    }
+    // The 512 cap: 512 distinct keys fill the map; a 513th is admitted and the
+    // map size never exceeds 512. At one instant all timestamps tie, so the
+    // ascending lexicographic key is evicted. The victim identity — a key
+    // touched later is not the victim, and the lexicographically first stale
+    // key is — is asserted below on the slow-refilling LLM tier, where a
+    // surviving bucket cannot be mistaken for a recreated one.
+    let now = 0;
+    const bucket = createTokenBucket(GENERAL_LIMIT, () => now);
+    for (let i = 0; i < MAX_TRACKED_KEYS; i += 1) {
+      assert.equal(bucket.take('k' + String(i).padStart(3, '0')).allowed, true);
+    }
+    assert.equal(bucket.size(), MAX_TRACKED_KEYS, 'the map holds exactly the hard cap');
+    now = 1;
+    assert.equal(bucket.take('k000').allowed, true, 'k000 is touched later than the rest');
+    now = 3;
+    assert.equal(bucket.take('zzz').allowed, true, 'a new address is admitted into a fresh bucket at the cap');
+    assert.equal(bucket.size(), MAX_TRACKED_KEYS, 'the tracked count never exceeds 512');
+
+    // Victim identity. The LLM tier refills slowly (0.2 tokens/s) from a full
+    // bucket of 12, so a surviving bucket reports a fractional carry-over while
+    // a freshly recreated one reports 11 after its first take. t=0: 512 keys,
+    // one take each (11 left). t=1: v000 is taken again (11 + 0.2 − 1 = 10.2).
+    // t=3: zzz is a new key at the cap, so the least-recently-seen entry goes:
+    // v001 — the smallest key still stamped t=0 — and never the touched v000.
+    let victimNow = 0;
+    const llmBucket = createTokenBucket(LLM_LIMIT, () => victimNow);
+    for (let i = 0; i < MAX_TRACKED_KEYS; i += 1) {
+      assert.equal(llmBucket.take('v' + String(i).padStart(3, '0')).allowed, true);
+    }
+    assert.equal(llmBucket.size(), MAX_TRACKED_KEYS, 'the LLM-tier map is full at the cap');
+    victimNow = 1;
+    assert.equal(llmBucket.take('v000').remaining, 10, 'v000 was touched at t=1 (10.2 tokens left, floor 10)');
+    victimNow = 3;
+    assert.equal(llmBucket.take('zzz').allowed, true, 'a new address is admitted at the cap on the LLM tier');
+    assert.equal(llmBucket.size(), MAX_TRACKED_KEYS, 'the LLM-tier map never exceeds 512');
+    assert.equal(
+      llmBucket.take('v000').remaining,
+      9,
+      'v000 survived the eviction (10.2 + 0.4 refill − 1 = 9.6, floor 9; a fresh bucket would report 11)'
+    );
+    assert.equal(
+      llmBucket.take('v001').remaining,
+      11,
+      'v001 was the eviction victim and is now a fresh bucket (11 left; a survivor would report 10)'
+    );
+    assert.equal(llmBucket.size(), MAX_TRACKED_KEYS, 'recreating the evicted key keeps the map at the cap');
+
+    // Later, one request after the idle window sweeps every other entry: the
+    // caller is touched first, so only it remains.
+    now = RATE_LIMIT_IDLE_MS + 10;
+    bucket.take('k511');
+    assert.equal(bucket.size(), 1, 'all idle entries are swept and the caller remains');
+  },
+  'arena-iteration-4-fallen-and-training': (doc) => {
+    const strategy = source('src/game/strategyEngine.ts');
+    const race = source('src/game/raceEngine.ts');
+    const training = source('src/game/arenaTraining.ts');
+    const save = source('src/game/saveSystem.ts');
+    assert.match(
+      strategy,
+      /for \(const report of outcome\.arenaFighters \?\? \[\]\) \{[\s\S]{0,160}report\.survived === false[\s\S]{0,140}removeFallenHouseFighter\(withFallenRemoved, report\.fighterKey\)/,
+      'RF-1: every survived === false report leaves the roster before wounds are applied'
+    );
+    assert.match(
+      strategy,
+      /export function removeFallenHouseFighter\([\s\S]{0,120}cause = 'slain on the sand'/,
+      'RF-1: the exported helper defaults to the pinned cause'
+    );
+    assert.match(strategy, /return recordRemains\(without, \{ name: pet\.name \|\| id, kind: 'other', cause \}\);/);
+    assert.match(
+      race,
+      /removeRacerEntity\(settledRoster, hazardDead, 'killed by a hazard at the Ludi Cursus'\)/,
+      'RF-3: each hazard death is removed with the pinned cause'
+    );
+    assert.match(race, /e\.alive === false && !existingEulogies\.some/, 'the sweep predicate is the documented one');
+    assert.match(training, /export function normalizeArenaTraining\(value: unknown, campaign\?: CampaignState\)/);
+    assert.match(training, /export const ARENA_TRAINING_LIMIT = 64;/);
+    assert.match(save, /arenaTraining: \(value, raw\) => normalizeArenaTraining\(value, raw\)/);
+    assert.match(doc, /\*\*Fallen means off the roster \(Iteration 4\)\.\*\*/);
+    assert.ok(
+      !/hazard maulings and overdose collapses remove a racer from that race only/i.test(doc),
+      'the stale "that race only" hazard-death claim is gone'
+    );
   },
   'living-world-container-limits': () => {
     assert.equal(WORLD_LIMITS.maxPending, 3, 'three unanswered dispatches stop the planners');
@@ -6926,7 +7055,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(shifts.every((shift) => shift.delta === 6));
     assert.match(
       source('src/game/strategyEngine.ts'),
-      /const withWounds = applyArenaWounds\(settled, outcome\);[\s\S]{0,280}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,220}const withRivals = recordArenaRivals\(withCareers, outcome\);[\s\S]{0,200}const withFallen = recordArenaFallen\(withRivals, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withFallen, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withFallen/,
+      /let withFallenRemoved: CampaignState = settled;[\s\S]{0,420}withFallenRemoved = removeFallenHouseFighter\(withFallenRemoved, report\.fighterKey\);[\s\S]{0,140}const withWounds = applyArenaWounds\(withFallenRemoved, outcome\);[\s\S]{0,280}const withCareers = recordArenaCareers\(withWounds, outcome\);[\s\S]{0,220}const withRivals = recordArenaRivals\(withCareers, outcome\);[\s\S]{0,200}const withFallen = recordArenaFallen\(withRivals, outcome\);[\s\S]{0,140}outcome\.spectacleGrade\s*\?\s*applyArenaDiplomacy\(withFallen, \{ victory: bout\.victory, spectacle: bout\.spectacle \}\)\s*:\s*withFallen/,
       'only graded arena outcomes move the relation ledger'
     );
     assert.match(doc, /The World in the Stands — arena diplomacy/, 'the arena guide owns the diplomacy table');
@@ -7094,7 +7223,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     );
 
     assert.match(source('src/game/fighterProgression.ts'), /arenaWoundModifiersForFighter\(campaign, kind, id\)/);
-    assert.match(source('src/game/strategyEngine.ts'), /applyArenaWounds\(settled, outcome\)/);
+    assert.match(source('src/game/strategyEngine.ts'), /applyArenaWounds\(withFallenRemoved, outcome\)/);
     assert.match(source('src/game/strategyEngine.ts'), /tickArenaWounds\(afterCycle\)/);
     assert.match(source('src/game/saveSystem.ts'), /arenaWounds: \(value\) => normalizeArenaWounds\(value\)/);
     assert.match(source('src/components/CombatArena3D.tsx'), /attachArenaWound\(rig, arenaWound\.wound\.woundId\)/);
@@ -7923,7 +8052,50 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(refused.state, poor);
     assert.deepEqual(normalizeArenaTraining({ [petKey]: 3, bad: -1, nope: 'x' }), { [petKey]: 3 });
 
-    assert.match(source('src/game/saveSystem.ts'), /arenaTraining: \(value\) => normalizeArenaTraining\(value\)/);
+    // Iteration 4 (RF-2): the bare call keeps the legacy 64 cap, but the
+    // roster-aware normalizer drops orphans and never evicts a living
+    // fighter's paid marker — so a roster above 64 cannot double-charge.
+    const bulkSlave = (i: number) => ({
+      id: `slave_bulk_${i}`,
+      name: `Bulk ${i}`,
+      gender: 'male',
+      origin: 'Market',
+      capturedCycle: 1,
+      stats: { might: 1, agility: 1, intellect: 1, charisma: 1, cunning: 1, resilience: 1 },
+      working: false,
+      health: 80,
+      workRate: 20,
+      rations: 'full',
+    } as unknown as NonNullable<typeof base.slaves>[number]);
+    const largeMap: Record<string, number> = {};
+    for (let i = 0; i < 70; i += 1) largeMap[`slave:slave_bulk_${i}`] = 4; // last cycle: none trained in cycle 5 yet
+    largeMap['slave:gone'] = 4;
+    largeMap['beast:not_owned'] = 5;
+    const largeRoster = {
+      ...base,
+      cycle: 5,
+      dinarii: 50000,
+      slaves: Array.from({ length: 70 }, (_, i) => bulkSlave(i)),
+      arenaTraining: largeMap,
+    };
+    const normalizedLarge = normalizeArenaTraining(largeMap, largeRoster);
+    assert.equal(Object.keys(normalizedLarge).length, 70, 'every offered fighter marker survives a roster above 64');
+    assert.equal(normalizedLarge['slave:slave_bulk_0'], 4);
+    assert.equal(normalizedLarge['slave:slave_bulk_69'], 4);
+    assert.equal('slave:gone' in normalizedLarge, false, 'orphan markers drop with a campaign');
+    assert.equal('beast:not_owned' in normalizedLarge, false);
+    assert.equal(Object.keys(normalizeArenaTraining(largeMap)).length, 64, 'a bare call keeps the legacy 64-entry cap');
+    const lastSlaveKey = 'slave:slave_bulk_69';
+    const trainedLarge = trainArenaFighter(largeRoster, lastSlaveKey);
+    assert.equal(trainedLarge.ok, true);
+    assert.equal(Object.keys(trainedLarge.state.arenaTraining ?? {}).length, 70, 'training writes without evicting any marker');
+    assert.equal(trainedLarge.state.arenaTraining?.['slave:slave_bulk_0'], 4, 'the first living marker survives');
+    assert.equal(trainedLarge.state.arenaTraining?.[lastSlaveKey], 5, 'the new marker is written for this cycle');
+    const repeatLarge = trainArenaFighter(trainedLarge.state, lastSlaveKey);
+    assert.equal(repeatLarge.ok, false, 'the 70th fighter cannot be trained twice in one cycle');
+    assert.equal(repeatLarge.state, trainedLarge.state, 'the repeat refusal returns the state untouched');
+    assert.equal(trainedLarge.state.dinarii, 50000 - trainedLarge.cost);
+    assert.match(source('src/game/saveSystem.ts'), /arenaTraining: \(value, raw\) => normalizeArenaTraining\(value, raw\)/);
     assert.match(source('src/components/PolityView.tsx'), /data-testid="arena-training"/);
     assert.match(source('src/components/PolityView.tsx'), /arena-train-\$\{option\.fighterKey\}/);
     assert.match(source('src/components/PolityView.tsx'), /onTrainArenaFighter\(option\.fighterKey\)/);

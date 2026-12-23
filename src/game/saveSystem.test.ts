@@ -20,6 +20,7 @@ import {
   StorageLike,
 } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
+import { computeBrands, recordDeed } from './deedsEngine';
 import { deriveProgressionStage } from './progressionGuide';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import type { CampaignState } from './types';
@@ -1576,4 +1577,24 @@ test('garbage companion saves clamp tamed/dosed/stats so the Domus can render', 
   assert.deepEqual(repaired.pets[1].dosed, [{ substance: 'soma', cycle: 2 }]);
   assert.equal(repaired.pets[1].stats.attack, 14);
   assert.ok(Number.isFinite(repaired.pets[1].stats.maxHp));
+});
+
+test('legacy kind-only absolution migrates to a deed-id snapshot on load', () => {
+  let state = createInitialCampaign(TEST_PROFILE);
+  state = recordDeed(state, 'torture', 'A graded act.');
+  state = recordDeed(state, 'torture', 'Another graded act.');
+  const oldSave = {
+    ...JSON.parse(JSON.stringify(state)),
+    clearedStigmaDeeds: ['torture'],
+    notoriety: 0,
+  };
+  const loaded = normalizeCampaign(oldSave);
+  assert.deepEqual(loaded.clearedStigmaDeeds, [], 'the kind list is consumed at load');
+  assert.equal(loaded.clearedDeedIds?.length, 2, 'both torture deeds present at load are snapshotted');
+  assert.equal(loaded.notoriety, 0, 'the laundered past stays laundered');
+  assert.deepEqual(computeBrands(loaded), []);
+
+  const after = recordDeed(loaded, 'torture', 'A third graded act.');
+  assert.ok(computeBrands(after).includes('Torturer'), 'the old kind list grants no future immunity');
+  assert.equal(after.notoriety, 11, 'the new −22 deed counts in full (22 / 2)');
 });
