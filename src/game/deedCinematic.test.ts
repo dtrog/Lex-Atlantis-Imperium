@@ -7,6 +7,7 @@ import {
   deedCinematicScene,
   statusCinematicScene,
   subscribeDeedCinematic,
+  takeFreshDeeds,
   type DeedCinematicScene,
 } from './deedCinematic';
 import type { DeedEntry } from './types';
@@ -110,4 +111,16 @@ test('announceDeedCinematic broadcasts to subscribers and clearDetaches them', (
     if (hadWindow) g.window = previousWindow;
     else delete g.window;
   }
+});
+
+
+test('takeFreshDeeds announces each ledger id once and survives reorder, duplicates and reloads', () => {
+  const a = deed({ id: 'deed_a' });
+  const b = deed({ id: 'deed_b' });
+  const c = deed({ id: 'deed_c' });
+  const seen = new Set<string>(['deed_a']);
+  assert.deepEqual(takeFreshDeeds([a, b], seen).map((d) => d.id), ['deed_b']);
+  assert.deepEqual(takeFreshDeeds([b, a, b], seen), [], 'already shown ids never re-fire');
+  assert.deepEqual(takeFreshDeeds([c, b, a], seen).map((d) => d.id), ['deed_c']);
+  assert.deepEqual(takeFreshDeeds([c, b, a], new Set([a.id, b.id, c.id])), [], 'a loaded ledger is already seen');
 });

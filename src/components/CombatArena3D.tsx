@@ -115,6 +115,7 @@ import {
   type FatalityStyleId,
 } from '../game/arenaFinisher';
 import { humiliationProp } from '../game/arenaHumiliation';
+import { skeletalAttackLeadSeconds } from './world3d/skinnedCastAnimation';
 import type { ArenaWeaponId, HumiliationPropId } from '../game/types';
 
 export interface CombatArena3DProps {
@@ -3702,6 +3703,54 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       humiliationPropsRef.current = [];
     };
     clearHumiliationProps();
+    // The skinned actor's hand is the equipment mount for the finishing move.
+    // Legacy weapons were hidden with the placeholder meshes, so clone the real
+    // blade into the skinned hand instead of displaying a title card over idle.
+    // Humiliation picks a hand-held mock prop when one was dealt; otherwise the
+    // rubber chicken becomes the sovereign's instrument of mockery.
+    const attachCinematicWeapon = (): string => {
+      if (attacker.isBeast) return 'natural';
+      const cloneRoot = attacker.rig.root.getObjectByName('hires_cast_override');
+      const hand = cloneRoot?.getObjectByName('handR');
+      if (!cloneRoot || !hand) return 'none';
+      attacker.rig.root.updateWorldMatrix(true, true);
+      let weapon: THREE.Object3D | null = null;
+      let label = '';
+      if (cineKind === 'humiliation') {
+        const held = humTargets.find((target) => target.propId === 'pacifier_scepter' || target.propId === 'rubber_chicken')?.propId ?? 'rubber_chicken';
+        weapon = createArenaGearProp(held as ArenaWeaponId, held === 'rubber_chicken' ? 1.15 : 1.0);
+        label = held;
+      } else {
+        const legacy = attacker.rig.root.getObjectByName('weapon_arm');
+        if (legacy) {
+          weapon = legacy.clone(true);
+          weapon.traverse((part) => { part.visible = true; });
+          label = 'rig_weapon';
+        }
+      }
+      if (!weapon) return 'none';
+      const handWorld = new THREE.Vector3();
+      const weaponQuat = new THREE.Quaternion();
+      const rootWorldQuat = new THREE.Quaternion();
+      hand.getWorldPosition(handWorld);
+      attacker.rig.root.getWorldQuaternion(rootWorldQuat);
+      if (cineKind === 'humiliation') {
+        weapon.position.copy(handWorld);
+        weapon.quaternion.copy(rootWorldQuat);
+      } else {
+        weapon.getWorldQuaternion(weaponQuat);
+        weapon.position.copy(handWorld);
+        weapon.quaternion.copy(weaponQuat);
+      }
+      weapon.updateMatrixWorld(true);
+      hand.attach(weapon);
+      weapon.name = 'arena_cinematic_gear_' + label;
+      weapon.userData.cinematicHandGear = true;
+      humiliationPropsRef.current.push(weapon);
+      containerRef.current?.setAttribute('data-arena-cinematic-gear', label);
+      return label;
+    };
+    attachCinematicWeapon();
     const buildHumiliationProps = () => {
       const localSideX = side.x * Math.cos(victimYaw) - side.z * Math.sin(victimYaw);
       const localSideZ = side.x * Math.sin(victimYaw) + side.z * Math.cos(victimYaw);
@@ -3739,8 +3788,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       });
     };
 
-    // Beat 1 - the executioner winds up, blade drawn all the way back.
-    beat(FATALITY_ATTACK_START, () => {
+    // Beat 1 - start the real skinned swing early enough that its contact
+    // peak lands on strikeDelay. The mixer ignores the controller's longer
+    // duration, so the procedural attack clip (.64s) must own the lead.
+    const skinnedAttacker = Boolean(attacker.rig.root.getObjectByName('hires_cast_override'));
+    const attackStart = skinnedAttacker
+      ? Math.max(FATALITY_ATTACK_START, strikeDelay - skeletalAttackLeadSeconds(attacker.isBeast ? 'quadruped' : 'humanoid'))
+      : FATALITY_ATTACK_START;
+    beat(attackStart, () => {
       attacker.ctrl.setState('attack', {
         variant: finisher.clip,
         duration: FATALITY_ATTACK_DURATION,
@@ -3850,6 +3905,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Final beat - give the arena, camera, cast and verdict buttons back.
     beat(resolveDelay, () => {
       clearHumiliationProps();
+      containerRef.current?.removeAttribute('data-arena-cinematic-gear');
       fatalitySlowUntilRef.current = 0;
       finisherCamRef.current = 0;
       for (const saved of savedActors) {

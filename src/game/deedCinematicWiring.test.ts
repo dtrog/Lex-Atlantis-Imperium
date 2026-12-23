@@ -9,7 +9,10 @@ test('App watches the deed ledger and the household for new brands', () => {
   const app = source('../App.tsx');
   assert.match(app, /subscribeDeedCinematic\(\(scene\) => \{/);
   assert.match(app, /deedQueueRef\.current\.push\(scene\)/);
-  assert.match(app, /announceDeedCinematic\(deedCinematicScene\(deeds\[deeds\.length - 1\], campaign\.notoriety\)\)/);
+  assert.match(app, /const fresh = takeFreshDeeds\(deeds, seenDeedIdsRef\.current\);/);
+  assert.match(app, /for \(const deed of fresh\) announceDeedCinematic\(deedCinematicScene\(deed, campaign\.notoriety\)\);/);
+  assert.match(app, /deedCinematicOpenRef\.current = true;/);
+  assert.ok(!app.includes('deedInitializedRef'), 'the old last-id cursor must not remain');
   assert.match(app, /announceDeedCinematic\(statusCinematicScene\('alcoholic', campaign\.cycle, campaign\.notoriety\)\)/);
   assert.match(app, /nocturneLedger\(campaign\)\.alcoholDependents/);
   assert.match(app, /const \[deedCinematic, setDeedCinematic\] = useState<DeedCinematicScene \| null>\(null\);/);
@@ -21,8 +24,8 @@ test('loading a saved ledger rebaselines the watcher without replaying a brand',
   const app = source('../App.tsx');
   assert.match(
     app,
-    /deedInitializedRef\.current = false;\s*householdAlcoholicRef\.current = true;\s*setCampaign\(payload\.campaign\);/,
-    'applyLoadedPayload must re-baseline the deed and drink watchers before loading a campaign',
+    /seenDeedIdsRef\.current = new Set\(\(payload\.campaign\.deeds \?\? \[\]\)\.map\(\(deed\) => deed\.id\)\);\s*deedQueueRef\.current = \[\];\s*deedCinematicOpenRef\.current = false;\s*setDeedCinematic\(null\);\s*householdAlcoholicRef\.current = true;\s*setCampaign\(payload\.campaign\);/,
+    'applyLoadedPayload must seed every saved deed as seen and clear stale cinematic queues',
   );
 });
 

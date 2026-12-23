@@ -135,6 +135,7 @@ import {
   HEIR_ATTACK_DURATION,
   NpcCrowdController,
   SOVEREIGN_BOUNDS,
+  computeHeirCourtyardPose,
   computeSoftwareGlCooldownMs,
   computeSovereignStep,
   computeStructuralSceneKey,
@@ -644,6 +645,9 @@ const OFFICINA_LEDGER_OFFSET: [number, number] = [0.64, 0.52];
 
 // The Illustrated Atlas is driven by the canonical plate catalogue in
 // src/game/artworkCatalog.ts — all 97 plates of the documented archive.
+
+/** Built family members the 3D household can seat at once (five-child houses use a staggered fan). */
+const RENDERED_HEIRS_LIMIT = 8;
 
 interface DynamicActorSlot {
   rig: ArticulatedActorRig;
@@ -1224,7 +1228,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     });
 
     if (campaign.dynasty.heirs.length > 0) {
-      campaign.dynasty.heirs.slice(0, 4).forEach((heir, idx) => {
+      const householdCount = Math.min(RENDERED_HEIRS_LIMIT, campaign.dynasty.heirs.length);
+      campaign.dynasty.heirs.slice(0, RENDERED_HEIRS_LIMIT).forEach((heir, idx) => {
         list.push({
           id: `entity_heir_${heir.id}`,
           name: heir.name,
@@ -1237,7 +1242,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             madchen: heir.madchen?.enrolled,
           }),
           statsLine: `Tutoring Lv.${heir.tutoringLevel}/3 · Affinity ${heir.affinity}`,
-          position: [-9.05 + idx * 1.02, 0, 10.6],
+          position: (() => {
+            const rest = computeHeirCourtyardPose(idx, 0, false, undefined, householdCount);
+            return [rest.x, 0, rest.z] as [number, number, number];
+          })(),
           actionLabel: 'Tutor or Designate Heir',
           actionTarget: { kind: 'theater', theater: 'polity' },
         });
@@ -6183,7 +6191,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     scene.add(dynamicRoot);
 
     const arenaDuelSim = new ArenaDuelSimulator();
-    const npcCrowd = new NpcCrowdController(7, 4);
+    const npcCrowd = new NpcCrowdController(7, RENDERED_HEIRS_LIMIT);
 
     const runtime: SceneRuntimeState = {
       scene,
@@ -6758,7 +6766,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // Heirs / Academy Wards
       const heirSlots: DynamicActorSlot[] = [];
       if (camp.dynasty.heirs.length > 0) {
-        camp.dynasty.heirs.slice(0, 4).forEach((heir, idx) => {
+        camp.dynasty.heirs.slice(0, RENDERED_HEIRS_LIMIT).forEach((heir, idx) => {
           const isMartial = heir.doctrineFocus === 'Martial';
           const rig = buildArticulatedHumanoid({
             archetype: 'heir',
@@ -6856,7 +6864,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         if (member.kind === 'ally') {
           if (camp.dynasty.spouseAgentId === member.id) slot = spouseSlot;
           else {
-            const hi = camp.dynasty.heirs.slice(0, 4).findIndex((heir) => heir.id === member.id);
+            const hi = camp.dynasty.heirs.slice(0, RENDERED_HEIRS_LIMIT).findIndex((heir) => heir.id === member.id);
             if (hi >= 0) slot = heirSlots[hi];
             else {
               const ci = camp.autonomousAgents.slice(0, 7).findIndex((agent) => agent.id === member.id);
@@ -8353,7 +8361,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       else containerRef.current.removeAttribute('data-world-arena-focus');
     }
     setFollowSovereign(false);
-    const preset = LANDMARK_CAMERAS[id];
+    // Five or more children get the wider Domus group portrait. The old close
+    // framing hides the outer rows behind the terrace colonnade.
+    const preset = id === 'domus' && campaign.dynasty.heirs.length >= 5
+      ? {
+          label: 'Domus: the whole household',
+          pos: [-13.5, 4.2, 14.0] as [number, number, number],
+          target: [-7.6, 1.0, 10.3] as [number, number, number],
+        }
+      : LANDMARK_CAMERAS[id];
     if (cameraRef.current && controlsRef.current) {
       cameraRef.current.position.set(...preset.pos);
       controlsRef.current.target.set(...preset.target);

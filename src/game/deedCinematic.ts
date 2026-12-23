@@ -141,6 +141,18 @@ export function deedCinematicCopy(scene: DeedCinematicScene): DeedCinematicCopy 
   };
 }
 
+// Only brand a deed the first time its ledger id appears. The caller keeps
+// the seen set across renders and save loads so old ledger entries stay quiet.
+export function takeFreshDeeds(deeds: DeedEntry[], seen: Set<string>): DeedEntry[] {
+  const fresh: DeedEntry[] = [];
+  for (const deed of deeds) {
+    if (seen.has(deed.id)) continue;
+    seen.add(deed.id);
+    fresh.push(deed);
+  }
+  return fresh;
+}
+
 type Listener = (scene: DeedCinematicScene) => void;
 const listeners = new Set<Listener>();
 

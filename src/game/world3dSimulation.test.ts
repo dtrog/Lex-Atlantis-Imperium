@@ -537,3 +537,25 @@ test('the Domus household terrace sits in the open, faces south visitors at ease
   const hound = computeHouseholdHoundPatrolPose(0);
   assert.ok(hound.z > 9.3, 'hound patrols the terrace rather than the villa interior');
 });
+
+
+test('five-child households stand in a wide single row under the family camera instead of dropping the fifth heir at the old four-slot cap', () => {
+  const crowd = new NpcCrowdController(7, 8);
+  const flags = [true, false, true, false, false];
+  crowd.update(2.4, 7, flags);
+  const poses = crowd.heirPoses.slice(0, flags.length);
+  assert.equal(poses.length, 5, 'three daughters and two sons all get a live pose');
+  assert.equal(new Set(poses.map((pose) => pose.x.toFixed(2))).size, 5, 'no child is stacked on another child');
+  assert.ok(poses[4].z - poses[0].z > 2.4, 'the wider portrait fans the children across the camera, not into depth');
+  for (let index = 1; index < poses.length; index += 1) {
+    assert.ok(poses[index].x > poses[index - 1].x, 'children stand left to right in the same order as their roster rows');
+  }
+  for (const pose of poses) {
+    assert.ok(pose.x < -5.0, 'every child stays inside the wider family frame');
+    assert.ok(pose.z > 8.5 && pose.z < 12.2, 'every child stands on the open terrace, not inside the villa');
+    assert.equal(pose.yaw, 0, 'the large-family portrait keeps everyone facing the visitor');
+  }
+  assert.ok(crowd.heirPoses[0].x < crowd.heirPoses[1].x && crowd.heirPoses[1].x < crowd.heirPoses[2].x);
+  assert.ok(crowd.heirPoses[4].x < -5.5, 'the fifth child also stays in the wider camera frame');
+  assert.ok(crowd.spousePose.x < -10.2, 'the matriarch stands clear to the left of the five-child fan');
+});

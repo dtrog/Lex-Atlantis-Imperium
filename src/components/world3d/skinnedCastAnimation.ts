@@ -17,6 +17,17 @@ export const SKELETAL_CLIP_DURATIONS: Record<SkeletalClipName, number> = {
   defeat: 1.25,
 };
 
+/** Peak-contact fraction of the procedural attack clips: used to start the
+ * swing so the visible skeletal peak lands on the arena's impact beat. */
+export const SKELETAL_ATTACK_PEAK_FRACTION: Record<SkeletalKind, number> = {
+  humanoid: 0.36,
+  quadruped: 0.38,
+};
+
+export function skeletalAttackLeadSeconds(kind: SkeletalKind): number {
+  return SKELETAL_CLIP_DURATIONS.attack * SKELETAL_ATTACK_PEAK_FRACTION[kind];
+}
+
 const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
   idle: 17,
   move: 17,

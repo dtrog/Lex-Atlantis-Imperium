@@ -320,6 +320,7 @@ import {
   deedCinematicScene,
   statusCinematicScene,
   subscribeDeedCinematic,
+  takeFreshDeeds,
   type DeedCinematicScene,
 } from './game/deedCinematic';
 import { nocturneLedger } from './game/nocturneStory';
@@ -544,24 +545,32 @@ export default function App() {
   useEffect(() => subscribeDomusCeremony((scene) => setDomusCeremony(scene)), []);
   const [deedCinematic, setDeedCinematic] = useState<DeedCinematicScene | null>(null);
   const deedQueueRef = useRef<DeedCinematicScene[]>([]);
+  const deedCinematicOpenRef = useRef(false);
   const heavyOverlayRef = useRef(false);
   useEffect(() => {
     heavyOverlayRef.current = !!(eugenicsCinematic || domusCeremony);
   }, [eugenicsCinematic, domusCeremony]);
   useEffect(() => subscribeDeedCinematic((scene) => {
-    if (heavyOverlayRef.current) {
+    if (heavyOverlayRef.current || deedCinematicOpenRef.current) {
       deedQueueRef.current.push(scene);
     } else {
+      deedCinematicOpenRef.current = true;
       setDeedCinematic(scene);
     }
   }), []);
   const flushDeedQueue = () => {
     const next = deedQueueRef.current.shift();
-    if (next) setDeedCinematic(next);
+    if (next) {
+      deedCinematicOpenRef.current = true;
+      setDeedCinematic(next);
+    } else {
+      deedCinematicOpenRef.current = false;
+      setDeedCinematic(null);
+    }
   };
-  // The Censor's Ledger: announce a brand for each newly earned deed.
-  const lastDeedIdRef = useRef<string>('');
-  const deedInitializedRef = useRef(false);
+  // The Censor's Ledger: announce a brand only when its id first enters the
+  // ledger. Existing ids never re-fire after a rerender, reorder or save load.
+  const seenDeedIdsRef = useRef<Set<string> | null>(null);
   // Household status: someone fell to the bottle.
   const householdAlcoholicRef = useRef(false);
   const [screen, setScreen] = useState<GameScreen>(autostart ? 'playing' : 'title');
@@ -582,21 +591,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', onCommandPaletteKey);
   }, []);
   const [campaign, setCampaign] = useState<CampaignState>(() => createInitialCampaign(DEFAULT_PROFILE));
-  // The Censor's Ledger: announce a brand for each newly earned deed.
+  // The Censor's Ledger: announce a brand for each newly earned deed once.
   useEffect(() => {
     const deeds = campaign.deeds ?? [];
-    const last = deeds.length ? deeds[deeds.length - 1].id : '';
-    if (!deedInitializedRef.current) {
-      lastDeedIdRef.current = last;
-      deedInitializedRef.current = true;
+    if (!seenDeedIdsRef.current) {
+      seenDeedIdsRef.current = new Set(deeds.map((deed) => deed.id));
       return;
     }
-    if (last !== lastDeedIdRef.current) {
-      lastDeedIdRef.current = last;
-      if (last) {
-        announceDeedCinematic(deedCinematicScene(deeds[deeds.length - 1], campaign.notoriety));
-      }
-    }
+    const fresh = takeFreshDeeds(deeds, seenDeedIdsRef.current);
+    for (const deed of fresh) announceDeedCinematic(deedCinematicScene(deed, campaign.notoriety));
   }, [campaign.deeds, campaign.notoriety]);
   // Household status: someone fell to the bottle.
   useEffect(() => {
@@ -866,10 +869,12 @@ export default function App() {
   const applyLoadedPayload = useCallback(
     (payload: SaveGamePayload, notice: string) => {
       audioEngine.playSealStamp();
-      // Loading a ledger is not earning a brand: re-baseline the Censor's
-      // watcher so the last recorded deed (or an old drinking habit) does not
-      // replay its cinematic from the title screen / a quick resume.
-      deedInitializedRef.current = false;
+      // Loading a ledger is not earning a brand: mark every loaded deed as
+      // already seen, and drop any old cinematic/queue from the prior campaign.
+      seenDeedIdsRef.current = new Set((payload.campaign.deeds ?? []).map((deed) => deed.id));
+      deedQueueRef.current = [];
+      deedCinematicOpenRef.current = false;
+      setDeedCinematic(null);
       householdAlcoholicRef.current = true;
       setCampaign(payload.campaign);
       setCombat(payload.combat);
@@ -1010,6 +1015,10 @@ export default function App() {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+    seenDeedIdsRef.current = null;
+    deedQueueRef.current = [];
+    deedCinematicOpenRef.current = false;
+    setDeedCinematic(null);
     setCampaign(createInitialCampaign(profile));
     setCombat(null);
     // F5: transient bout telemetry is per-campaign, never inherited by the next
@@ -4886,7 +4895,7 @@ export default function App() {
         <DomusCeremony3D {...domusCeremony} onClose={() => { setDomusCeremony(null); flushDeedQueue(); }} />
       )}
       {deedCinematic && (
-        <DeedCinematic3D {...deedCinematic} onClose={() => { setDeedCinematic(null); flushDeedQueue(); }} />
+        <DeedCinematic3D {...deedCinematic} onClose={flushDeedQueue} />
       )}
 
       {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}

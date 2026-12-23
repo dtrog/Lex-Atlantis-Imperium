@@ -1,0 +1,176 @@
+{
+  "schema": "lex-atlantis.heir-household-five-proof.v1",
+  "date": "2026-12-23",
+  "status": "pass",
+  "question": "Where are the other two Mädchen and the two male heirs in the 3D world?",
+  "finding": {
+    "summary": "Two shared Blender rigs, not five separate sculpts: one heir_female and one heir_male. A silent four-heir cap dropped the fifth child prior to instantiation; a wide camera and diagonal five-child formation now make all five readable.",
+    "rootCauses": [
+      "ImperiumWorld3DView used campaign.dynasty.heirs.slice(0, 4) for world entities, dynamic rigs and retinue lookup",
+      "new NpcCrowdController(7, 4) only kept four heir pose slots",
+      "The close Domus framing placed the outer children behind the terrace colonnade"
+    ],
+    "fixes": [
+      "RENDERED_HEIRS_LIMIT = 8, NpcCrowdController(7, RENDERED_HEIRS_LIMIT)",
+      "five-child formationCount branch uses a 0.9-spacing diagonal fan perpendicular to the wide camera direction (0.531, 0.847), centre (-8.25, 10.35)",
+      "five-plus households put the spouse in a clear lane at (-10.6, 10.4) with radius .22/.12",
+      "five-plus households open Domus with camera [-13.5, 4.2, 14.0] looking at [-7.6, 1.0, 10.3]; smaller families keep the close portrait",
+      "roster positions use the same computeHeirCourtyardPose helper"
+    ]
+  },
+  "browserRun": {
+    "command": "node tests/e2e/heir-household.mjs",
+    "exitCode": 0,
+    "before": {
+      "eligible": 34,
+      "applied": 34,
+      "heirFemale": 3,
+      "heirMale": 1
+    },
+    "after": {
+      "eligible": 37,
+      "applied": 37,
+      "heirFemale": 5,
+      "heirMale": 2,
+      "animators": 53,
+      "bones": 20,
+      "moving": 50,
+      "motion": 0.1722
+    },
+    "daughterCount": 3,
+    "sonCount": 2,
+    "dynamicCast": [
+      {
+        "entityId": "entity_heir_heir_e2e_seraphina",
+        "model": "heir_female",
+        "x": -9.21,
+        "z": 8.65,
+        "sx": 572,
+        "sy": 559
+      },
+      {
+        "entityId": "entity_heir_heir_e2e_lyra",
+        "model": "heir_female",
+        "x": -8.77,
+        "z": 9.68,
+        "sx": 698,
+        "sy": 571
+      },
+      {
+        "entityId": "entity_heir_heir_e2e_cornelia",
+        "model": "heir_female",
+        "x": -8.15,
+        "z": 10.5,
+        "sx": 820,
+        "sy": 565
+      },
+      {
+        "entityId": "entity_heir_heir_e2e_aurelian",
+        "model": "heir_male",
+        "x": -7.69,
+        "z": 11.13,
+        "sx": 911,
+        "sy": 561
+      },
+      {
+        "entityId": "entity_heir_heir_e2e_gaius",
+        "model": "heir_male",
+        "x": -7.36,
+        "z": 11.73,
+        "sx": 992,
+        "sy": 564
+      }
+    ],
+    "roster": [
+      "Seraphina Corvus Spouse & Children",
+      "Lyra Corvus Spouse & Children",
+      "Cornelia Corvus Spouse & Children",
+      "Aurelian Corvus Spouse & Children",
+      "Gaius Corvus Spouse & Children"
+    ],
+    "facts": [
+      "The 5 in data-highres-heir-female at this snapshot is 3 daughters plus the 2 static Mädchen-yard rigs; the dynamic cast list is authoritative.",
+      "Screen anchor spacing was 126, 122, 91 and 81 px; every child stayed inside the 1147 px canvas.",
+      "Readings are a live snapshot; motion and moving counts vary with animation phase."
+    ]
+  },
+  "unitGate": {
+    "command": "npm test",
+    "tests": 2319,
+    "pass": 2319,
+    "fail": 0,
+    "durationMs": 11404.924334,
+    "also": [
+      "npm run lint (tsc --noEmit) exit 0",
+      "npm run build exit 0"
+    ]
+  },
+  "manifest": {
+    "docs/heir-household-five.md": {
+      "bytes": 4939,
+      "md5": "cfbfa8ecb23e959861059b8ee0a672f7",
+      "sha256": "98d43edc88c502ce9aa57722971a3a6e36a629eda90093a77643e12841f88e4c"
+    },
+    "docs/screenshots/heir-household-five-live.png": {
+      "bytes": 713563,
+      "md5": "7b660bad84854d0827d1312533b44a3e",
+      "sha256": "d3a09327d5ce1759d22cdf2fb9e6059a9f2a674044ce618b56fff9340ae46ac4"
+    },
+    "docs/screenshots/heir-household-five-immersive-live.png": {
+      "bytes": 881611,
+      "md5": "cd761b01648914a8aa54462e99a280b9",
+      "sha256": "517b1f51803bbe776588a32f5e4e46a10ca6569307515cd530e9efcd17b0dd56"
+    },
+    "src/components/ImperiumWorld3DView.tsx": {
+      "bytes": 413895,
+      "md5": "e71c1296f0598ff458decb99d85e35b5",
+      "sha256": "6e97cb970d2f3eeeb29260c0877494cadb1d237d50f3f1dbb39caa6f0cab1808"
+    },
+    "src/components/world3d/worldSimulators.ts": {
+      "bytes": 36193,
+      "md5": "3b27c4d8110b5fd821390b747fcc1bb7",
+      "sha256": "5099fe0ba70520e358e5c298e3255f07173bbd8c1a3ac8876d1b54c693beeeed"
+    },
+    "src/game/world3dSimulation.test.ts": {
+      "bytes": 21940,
+      "md5": "23684ad881a050f072ed14956cbbc4cb",
+      "sha256": "ce4b6c7bf6ed44d16652c780acce52ae69e31dbb9253fb4d464e8a771d27ef4f"
+    },
+    "tests/e2e/heir-household.mjs": {
+      "bytes": 10077,
+      "md5": "831260ef233ad637a577d37056588a4a",
+      "sha256": "8c61fa4245317da8e90286816b290848464b0b37d7bb6fb39071464b12aacd35"
+    },
+    "public/models/rigged/heir_female_rigged.glb": {
+      "bytes": 670136,
+      "md5": "c92857c24265f744b626aa10b93385ed",
+      "sha256": "a62cbc9d47401ae271da3e17f5e2625d723008892beeb3e64c81b160fd755c48"
+    },
+    "public/models/rigged/heir_male_rigged.glb": {
+      "bytes": 604924,
+      "md5": "a70dd7dbca44642598b97bb22b4f6d4a",
+      "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
+    },
+    "public/models/heir_female.glb": {
+      "bytes": 527632,
+      "md5": "909ae5eec5a479168d814fa7fc4f9a7e",
+      "sha256": "637b8d781c009f9907a4ad98c609cfa2c555cbeac50b0db31583d7d241f4ffa9"
+    },
+    "public/models/heir_male.glb": {
+      "bytes": 419816,
+      "md5": "740cac7f12be469fe36385013f114e64",
+      "sha256": "9dc7f1872e1de85333ba36d9a415171a3426eac3e07bafeeebbf10e19df51bed"
+    },
+    "DOCUMENTATION.md": {
+      "bytes": 200716,
+      "md5": "f30301a481624e783d2dce4e76052e3e",
+      "sha256": "782186f9b681bbca817314133af747a217ef7b66111d11b5c60e257b4def377d"
+    }
+  },
+  "limits": [
+    "No per-character distinct sculpts exist: every Mädchen/daughter instances heir_female, every son instances heir_male.",
+    "The five-child composition is browser-verified; 6–8 slots are allowed by the cap but not separately screenshot-tested.",
+    "The static Mädchen-yard Vanguard and Drillmaster are a separate diorama from the dynamic dynasty daughters.",
+    "Evidence screenshots are 1440×900 in headless Chrome with software WebGL."
+  ]
+}

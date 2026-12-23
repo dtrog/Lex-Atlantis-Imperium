@@ -1051,13 +1051,21 @@ export function computeCitizenPatrolPose(
 export function computeSpousePatrolPose(
   elapsed: number,
   out?: PatrolPose,
+  formationCount = 4,
 ): PatrolPose {
   const t = elapsed * 0.42;
   const moving = Math.sin(t * 0.65) > -0.25;
-  const x = -7.6 + Math.sin(t) * 0.65;
-  const z = 10.55 + Math.cos(t * 0.8) * 0.3;
-  const vx = Math.cos(t) * 0.65;
-  const vz = -Math.sin(t * 0.8) * 0.45 * 0.8;
+  // In a five-child portrait the matriarch keeps her own place to the left of
+  // the fan instead of walking through the centre of the family line-up.
+  const largeHousehold = formationCount >= 5;
+  const centerX = largeHousehold ? -10.6 : -7.6;
+  const centerZ = largeHousehold ? 10.4 : 10.55;
+  const radiusX = largeHousehold ? 0.22 : 0.65;
+  const radiusZ = largeHousehold ? 0.12 : 0.3;
+  const x = centerX + Math.sin(t) * radiusX;
+  const z = centerZ + Math.cos(t * 0.8) * radiusZ;
+  const vx = Math.cos(t) * radiusX;
+  const vz = -Math.sin(t * 0.8) * radiusZ * 0.8;
   // At ease the household turns south toward visitors instead of showing their backs.
   const yaw = moving
     ? Math.atan2(vx, vz)
@@ -1084,10 +1092,16 @@ export function computeHeirCourtyardPose(
   elapsed: number,
   isMartial: boolean,
   out?: PatrolPose,
+  formationCount = 4,
 ): PatrolPose {
   // Household terrace: south of the villas, on open ground the Domus camera can see.
-  const homeX = -9.05 + index * 1.02;
-  const homeZ = 10.6;
+  // Up to four children use the close family portrait; five or more get the
+  // wider Domus camera and a diagonal fan perpendicular to its view direction.
+  // This spreads the family across the screen instead of lining them up behind
+  // one another, and the fifth child is no longer dropped by the old four-slot cap.
+  const largeHousehold = formationCount >= 5;
+  const homeX = largeHousehold ? -8.25 + (index - 2) * 0.9 * 0.531 : -9.05 + index * 1.02;
+  const homeZ = largeHousehold ? 10.35 + (index - 2) * 0.9 * 0.847 : 10.6;
   const phase = elapsed * 0.65 + index * 1.35;
   const swingWindowSeconds = (phase % 4.5) / 0.65;
 
@@ -1112,10 +1126,11 @@ export function computeHeirCourtyardPose(
   }
 
   const moving = Math.sin(phase * 0.7) > 0.15;
-  const x = homeX + Math.sin(phase) * 0.22;
-  const z = homeZ + Math.cos(phase * 0.9) * 0.26;
+  const x = homeX + Math.sin(phase) * 0.12;
+  const z = homeZ + Math.cos(phase * 0.9) * 0.16;
   // At ease the heirs face the south terrace visitor; the braid, laurel and sash read at a glance.
-  const yaw = moving
+  // A large-household portrait also keeps its front-facing stance while shuffling.
+  const yaw = largeHousehold ? 0 : moving
     ? Math.atan2(Math.cos(phase), -Math.sin(phase * 0.9))
     : 0;
 
@@ -1200,15 +1215,15 @@ export class NpcCrowdController {
       );
     }
 
-    computeSpousePatrolPose(safeElapsed, this.spousePose);
-
     const hCount = Math.min(this.heirPoses.length, heirMartialFlags.length);
+    computeSpousePatrolPose(safeElapsed, this.spousePose, hCount);
     for (let i = 0; i < hCount; i++) {
       computeHeirCourtyardPose(
         i,
         safeElapsed,
         Boolean(heirMartialFlags[i]),
         this.heirPoses[i],
+        hCount,
       );
     }
 
