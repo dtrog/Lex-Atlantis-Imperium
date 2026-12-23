@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 /**
- * Focused E2E proof for Wave 22 / W2-PROP-01 — the city answers power.
+ * Focused E2E proof for Wave 22 / W2-PROP-01 + Wave 89 / W2-PROP-02 — the city answers power.
  *
  * A Hegemon campaign opens the War Table's Covert tab and proves:
- *   - every propaganda button shows its DA price on the label;
+ *   - every propaganda button shows its DA price on the label, and all eight
+ *     `PROPAGANDA_TECHNIQUES` are offered for the domestic citizenry;
  *   - the engine's real receipt is toasted and written into the newest-first
  *     "Broadcast receipts" log (not only into state);
- *   - a domestic broadcast changes State Control and the 3D world HUD's
- *     always-on `cityMoodLine`;
+ *   - a domestic White broadcast buys its table's Dominance / State Control and
+ *     White belief (trust up, resentment down); a domestic Black broadcast
+ *     leaves its own summary/receipt and its own belief vector (fear up,
+ *     trust down against White);
+ *   - every expected total below is read from `DOMESTIC_PROPAGANDA_EFFECTS`
+ *     (via tsx), not kept as a literal copy;
  *   - a 20 DA treasury (seeded through the real autosave, then resumed with
- *     Quick Resume) disables the 60 DA and 170 DA buttons with an honest
+ *     Quick Resume) disables every unaffordable craft with an honest
  *     "Requires N DA" title instead of letting the click fail silently.
  *
  * Usage:
@@ -17,6 +22,7 @@
  *   PROPAGANDA_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/propaganda-mood.mjs
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +34,49 @@ const MOOD_SHOT = path.join(OUT_DIR, 'propaganda-mood-live.png');
 const BROKE_SHOT = path.join(OUT_DIR, 'propaganda-broke-live.png');
 const HUD_SHOT = path.join(OUT_DIR, 'propaganda-mood-hud-live.png');
 const SAVE_STORAGE_KEY = 'lex_atlantis_imperium_slots_v2';
+
+/**
+ * Wave 89 — the domestic effects table is the single source for every expected
+ * total and every expected receipt sentence. Reading it through tsx keeps the
+ * E2E free of copied `+N State Control` numbers.
+ */
+function readDomesticEffects() {
+  const probe = [
+    "import { DOMESTIC_PROPAGANDA_EFFECTS, PROPAGANDA_TECHNIQUES, domesticPropagandaSummary } from './src/game/propagandaEngine';",
+    'const effects = DOMESTIC_PROPAGANDA_EFFECTS;',
+    'const techniques = PROPAGANDA_TECHNIQUES.map((t) => ({ id: t.id, name: t.name, kind: t.kind, costDinarii: t.costDinarii }));',
+    'const summaries = Object.fromEntries(PROPAGANDA_TECHNIQUES.map((t) => [t.id, domesticPropagandaSummary(t.name, effects[t.kind])]));',
+    'console.log(JSON.stringify({ effects, techniques, summaries }));',
+  ].join('\n');
+  const proc = spawnSync(path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx'), ['-e', probe], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  if (proc.status !== 0) {
+    throw new Error(`cannot read DOMESTIC_PROPAGANDA_EFFECTS from the engine: ${proc.stderr || proc.stdout}`);
+  }
+  return JSON.parse(proc.stdout.trim());
+}
+
+const TABLE = readDomesticEffects();
+const WHITE_TECH = TABLE.techniques.find((tech) => tech.id === 'white_propaganda');
+const BLACK_TECH = TABLE.techniques.find((tech) => tech.id === 'black_propaganda');
+assert.ok(WHITE_TECH && BLACK_TECH, 'the engine must expose White and Black techniques');
+const WHITE_EFFECT = TABLE.effects[WHITE_TECH.kind];
+const BLACK_EFFECT = TABLE.effects[BLACK_TECH.kind];
+const WHITE_SUMMARY = TABLE.summaries.white_propaganda;
+const BLACK_SUMMARY = TABLE.summaries.black_propaganda;
+const WHITE_BELIEF = WHITE_EFFECT.belief;
+const BLACK_BELIEF = BLACK_EFFECT.belief;
+const BELIEF_AFTER_WHITE = { ...WHITE_BELIEF };
+const BELIEF_AFTER_BLACK = {
+  trust: WHITE_BELIEF.trust + BLACK_BELIEF.trust,
+  fear: WHITE_BELIEF.fear + BLACK_BELIEF.fear,
+  resentment: WHITE_BELIEF.resentment + BLACK_BELIEF.resentment,
+};
+/** The legacy white selector is kept; the other seven follow the tech id. */
+const domesticTestId = (tech) =>
+  tech.id === 'white_propaganda' ? 'propaganda-domestic-white' : `propaganda-domestic-${tech.id}`;
 
 const driver = await AppDriver.start({
   build: process.env.PROPAGANDA_E2E_BUILD === '1',
@@ -41,7 +90,7 @@ const readVisiblePropaganda = () =>
     const text = (sel) => (document.querySelector(sel)?.textContent || '').trim();
     const techButtons = Array.from(
       document.querySelectorAll(
-        '[data-testid^="propaganda-nation-"], [data-testid^="propaganda-rival-"], [data-testid="propaganda-domestic-white"]'
+        '[data-testid^="propaganda-nation-"], [data-testid^="propaganda-rival-"], [data-testid^="propaganda-domestic-"]'
       )
     ).filter(visible);
     const receipts = Array.from(document.querySelectorAll('[data-testid="propaganda-receipt"]'))
@@ -49,6 +98,7 @@ const readVisiblePropaganda = () =>
       .map((li) => (li.textContent || '').replace(/\s+/g, ' ').trim());
     const buttons = techButtons.map((b) => ({
       id: b.getAttribute('data-testid'),
+      technique: b.getAttribute('data-technique'),
       label: (b.textContent || '').replace(/\s+/g, ' ').trim(),
       disabled: b.disabled,
       title: b.getAttribute('title') || '',
@@ -69,6 +119,31 @@ const readMoodHud = () =>
     return {
       present: Boolean(el && el.offsetParent !== null),
       text: (el?.textContent || '').replace(/\s+/g, ' ').trim(),
+    };
+  });
+
+const readAutosaveCampaign = () =>
+  driver.cdp.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign,
+    SAVE_STORAGE_KEY
+  );
+
+/**
+ * Wave 89 — the domestic block now carries eight crafts plus the receipts, so
+ * centring the taller section would push the State Control meter out of frame.
+ * Frame it from its heading instead: heading, meter, all eight crafted buttons.
+ */
+const framePropagandaSection = () =>
+  driver.cdp.evaluate(() => {
+    const section = document.querySelector('[data-testid="propaganda-section"]');
+    if (!section) return null;
+    window.scrollTo(0, Math.max(0, section.getBoundingClientRect().top + window.scrollY - 48));
+    return {
+      scrollY: window.scrollY,
+      sectionHeight: Math.round(section.getBoundingClientRect().height),
+      stateControlTop: Math.round(
+        document.querySelector('[data-testid="propaganda-state-control"]')?.getBoundingClientRect().top ?? -1
+      ),
     };
   });
 
@@ -127,24 +202,6 @@ try {
     'the Covert tab did not reveal Propaganda & State Control'
   );
 
-  const before = await readVisiblePropaganda();
-  assert.equal(before.sectionVisible, true, 'Propaganda & State Control is not visible');
-  assert.ok(before.buttons.length >= 9, `expected nation + rival + domestic buttons, got ${before.buttons.length}`);
-  for (const button of before.buttons) {
-    assert.match(button.label, /· \d+ DA$/, `propaganda button ${button.id} does not show its DA cost: "${button.label}"`);
-  }
-  const white = before.buttons.find((b) => b.id === 'propaganda-nation-white_propaganda');
-  const memetic = before.buttons.find((b) => b.id === 'propaganda-nation-memetic_warfare');
-  const domestic = before.buttons.find((b) => b.id === 'propaganda-domestic-white');
-  assert.ok(white && /^White Propaganda · 60 DA$/.test(white.label), 'the White Propaganda button must read "White Propaganda · 60 DA"');
-  assert.ok(memetic && /^Memetic Warfare · 170 DA$/.test(memetic.label), 'the Memetic Warfare button must read "Memetic Warfare · 170 DA"');
-  assert.ok(domestic && /^Domestic Broadcast · 60 DA$/.test(domestic.label), 'the domestic button must show its 60 DA cost');
-  assert.equal(white.disabled, false, 'White Propaganda should be affordable at 600 DA');
-  assert.equal(memetic.disabled, false, 'Memetic Warfare should be affordable at 600 DA');
-  const beforeControl = Number.parseInt(before.stateControl, 10);
-  assert.ok(Number.isFinite(beforeControl), `unexpected starting State Control: ${before.stateControl}`);
-  const expectedControl = `${Math.min(100, beforeControl + 4)}/100`;
-  assert.equal(before.receipts.length, 0, 'a fresh War Table should have no receipts yet');
   await driver.waitFor(
     (key) => {
       try {
@@ -163,26 +220,140 @@ try {
     SAVE_STORAGE_KEY
   );
 
-  // 1) Domestic broadcast: real spend, real toast, real receipt, real HUD mood.
+  const before = await readVisiblePropaganda();
+  assert.equal(before.sectionVisible, true, 'Propaganda & State Control is not visible');
+  assert.ok(
+    before.buttons.length >= TABLE.techniques.length * 3,
+    `expected nation + rival + domestic buttons, got ${before.buttons.length}`
+  );
+  for (const button of before.buttons) {
+    assert.match(button.label, /· \d+ DA$/, `propaganda button ${button.id} does not show its DA cost: "${button.label}"`);
+  }
+
+  // Wave 89 — the domestic target offers all eight crafts, each priced and
+  // disabled by the same affordability rule as the foreign menus.
+  const domesticButtons = before.buttons.filter((b) => b.id.startsWith('propaganda-domestic-'));
+  assert.equal(domesticButtons.length, TABLE.techniques.length, 'all eight domestic crafts must render');
+  assert.equal(
+    new Set(domesticButtons.map((b) => b.id)).size,
+    TABLE.techniques.length,
+    'each domestic craft must have its own button'
+  );
+  for (const tech of TABLE.techniques) {
+    const button = domesticButtons.find((b) => b.id === domesticTestId(tech));
+    assert.ok(button, `missing domestic control for ${tech.id} (expected ${domesticTestId(tech)})`);
+    assert.equal(button.technique, tech.id, `${tech.id} domestic button must name its technique`);
+    assert.equal(button.label, `${tech.name} · ${tech.costDinarii} DA`, `${tech.id} must show its table price`);
+    assert.equal(
+      button.disabled,
+      beforeDinarii < tech.costDinarii,
+      `${tech.id} must disable exactly when the treasury is short`
+    );
+    if (!button.disabled) {
+      assert.ok(button.title.length > 0, `${tech.id} must explain itself when enabled`);
+    }
+  }
+  const white = before.buttons.find((b) => b.id === 'propaganda-nation-white_propaganda');
+  const memetic = before.buttons.find((b) => b.id === 'propaganda-nation-memetic_warfare');
+  const domestic = domesticButtons.find((b) => b.id === 'propaganda-domestic-white');
+  assert.ok(white && white.label === `White Propaganda · ${WHITE_TECH.costDinarii} DA`, 'the White Propaganda button must show its table price');
+  assert.ok(memetic && memetic.label === `Memetic Warfare · ${TABLE.techniques.find((t) => t.id === 'memetic_warfare').costDinarii} DA`, 'the Memetic Warfare button must show its table price');
+  assert.ok(domestic && domestic.label === `White Propaganda · ${WHITE_TECH.costDinarii} DA`, 'the domestic White button must show its table price');
+  assert.equal(white.disabled, false, 'White Propaganda should be affordable at the starting treasury');
+  assert.equal(memetic.disabled, false, 'Memetic Warfare should be affordable at the starting treasury');
+  assert.equal(domestic.disabled, false, 'domestic White should be affordable at the starting treasury');
+  const beforeControl = Number.parseInt(before.stateControl, 10);
+  assert.ok(Number.isFinite(beforeControl), `unexpected starting State Control: ${before.stateControl}`);
+  const expectedAfterWhiteControl = `${Math.min(100, beforeControl + WHITE_EFFECT.stateControl)}/100`;
+  const expectedAfterBlackControl = `${Math.min(100, beforeControl + WHITE_EFFECT.stateControl + BLACK_EFFECT.stateControl)}/100`;
+  assert.equal(before.receipts.length, 0, 'a fresh War Table should have no receipts yet');
+
+  // 1) Domestic White: real spend, real toast, real receipt, real belief.
   await driver.clickSelector('[data-testid="propaganda-domestic-white"]');
   await driver.waitFor(
-    () => {
+    (summary) => {
       const toast = document.querySelector('[role="status"][aria-live="polite"]');
-      return /White Propaganda broadcast across the Imperium \(\+3% Dominance, \+4 State Control\)/.test((toast?.textContent || '').replace(/\s+/g, ' '));
+      return (toast?.textContent || '').replace(/\s+/g, ' ').includes(summary);
     },
     6000,
     40,
-    'successful domestic propaganda did not toast the engine summary'
+    `successful domestic White did not toast the engine summary (${WHITE_SUMMARY})`,
+    [WHITE_SUMMARY]
   );
   await driver.waitFor(() => document.querySelectorAll('[data-testid="propaganda-receipt"]').length >= 1, 4000, 40, 'first receipt row missing');
   const afterDomestic = await readVisiblePropaganda();
-  assert.equal(afterDomestic.stateControl, expectedControl, 'domestic propaganda should raise State Control by 4 (clamped at 100)');
+  assert.equal(
+    afterDomestic.stateControl,
+    expectedAfterWhiteControl,
+    'domestic White should raise State Control by DOMESTIC_PROPAGANDA_EFFECTS.white.stateControl (clamped at 100)'
+  );
   assert.ok(afterDomestic.receipts[0].includes('White Propaganda → Atlantis'), `newest receipt should name White Propaganda → Atlantis: ${afterDomestic.receipts[0]}`);
-  assert.ok(afterDomestic.receipts[0].includes('+3% Dominance, +4 State Control'), 'receipt should carry the engine summary');
-  assert.ok(afterDomestic.toast.includes('White Propaganda broadcast across the Imperium'), 'the success toast should be visible');
+  assert.ok(afterDomestic.receipts[0].includes(WHITE_SUMMARY), 'receipt should carry the engine summary, belief clause included');
+  assert.ok(afterDomestic.toast.includes(WHITE_SUMMARY), 'the success toast should be visible');
+  await driver.waitFor(
+    (key) => {
+      try {
+        return JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign?.propagandaCampaigns?.length >= 1;
+      } catch {
+        return false;
+      }
+    },
+    6000,
+    100,
+    'the autosave never recorded the domestic White broadcast',
+    [SAVE_STORAGE_KEY]
+  );
+  const afterWhiteSave = await readAutosaveCampaign();
+  assert.deepEqual(afterWhiteSave.propagandaBelief, BELIEF_AFTER_WHITE, 'domestic White writes its belief vector');
   await closeDeedCinematic();
 
-  // 2) A foreign broadcast: the other target kind also toasts and leaves a receipt.
+  // 2) The dark craft: one Black click yields its own summary/receipt and its
+  //    own belief vector — fear bought, trust spent.
+  const blackButtonId = domesticTestId(BLACK_TECH);
+  await driver.clickSelector(`[data-testid="${blackButtonId}"]`);
+  await driver.waitFor(
+    (summary) => {
+      const toast = document.querySelector('[role="status"][aria-live="polite"]');
+      return (toast?.textContent || '').replace(/\s+/g, ' ').includes(summary);
+    },
+    6000,
+    40,
+    `successful domestic Black did not toast its own engine summary (${BLACK_SUMMARY})`,
+    [BLACK_SUMMARY]
+  );
+  await driver.waitFor(() => document.querySelectorAll('[data-testid="propaganda-receipt"]').length >= 2, 4000, 40, 'second receipt row missing');
+  const afterBlack = await readVisiblePropaganda();
+  assert.notEqual(BLACK_SUMMARY, WHITE_SUMMARY, 'a dark craft has its own receipt sentence');
+  assert.equal(
+    afterBlack.stateControl,
+    expectedAfterBlackControl,
+    'domestic Black should add its own State Control tier from the table'
+  );
+  assert.ok(afterBlack.receipts[0].includes('Black Propaganda → Atlantis'), `newest receipt should name Black Propaganda → Atlantis: ${afterBlack.receipts[0]}`);
+  assert.ok(afterBlack.receipts[0].includes(BLACK_SUMMARY), 'Black receipt should carry the Black engine summary');
+  assert.ok(!afterBlack.receipts[0].includes(WHITE_SUMMARY), 'Black receipt must not repeat the White summary');
+  assert.ok(afterBlack.toast.includes(BLACK_SUMMARY), 'the Black success toast should be visible');
+  assert.ok(afterBlack.receipts[1].includes(WHITE_SUMMARY), 'the earlier White receipt must remain');
+  await driver.waitFor(
+    (key) => {
+      try {
+        return JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign?.propagandaCampaigns?.length >= 2;
+      } catch {
+        return false;
+      }
+    },
+    6000,
+    100,
+    'the autosave never recorded the domestic Black broadcast',
+    [SAVE_STORAGE_KEY]
+  );
+  const afterBlackSave = await readAutosaveCampaign();
+  assert.deepEqual(afterBlackSave.propagandaBelief, BELIEF_AFTER_BLACK, 'domestic Black accumulates its belief on White\'s');
+  assert.ok(BELIEF_AFTER_BLACK.fear > BELIEF_AFTER_WHITE.fear, 'Black buys fear over White');
+  assert.ok(BELIEF_AFTER_BLACK.trust < BELIEF_AFTER_WHITE.trust, 'Black spends trust against White');
+  await closeDeedCinematic();
+
+  // 3) A foreign broadcast: the other target kind also toasts and leaves a receipt.
   await driver.clickSelector('[data-testid="propaganda-nation-white_propaganda"]');
   await driver.waitFor(
     () => /Spreading white propaganda through .+ \(\+12 doctrine, -6 stability\)/.test(document.querySelector('[role="status"][aria-live="polite"]')?.textContent || ''),
@@ -190,35 +361,34 @@ try {
     40,
     'successful foreign propaganda did not toast the engine summary'
   );
-  await driver.waitFor(() => document.querySelectorAll('[data-testid="propaganda-receipt"]').length >= 2, 4000, 40, 'second receipt row missing');
+  await driver.waitFor(() => document.querySelectorAll('[data-testid="propaganda-receipt"]').length >= 3, 4000, 40, 'third receipt row missing');
   const afterNation = await readVisiblePropaganda();
   assert.ok(afterNation.receipts[0].includes('White Propaganda →'), `newest receipt should be the foreign broadcast: ${afterNation.receipts[0]}`);
   assert.ok(!afterNation.receipts[0].includes('→ Atlantis'), 'the nation receipt must not pretend to be domestic');
   await closeDeedCinematic();
-  await driver.cdp.evaluate(() =>
-    document.querySelector('[data-testid="propaganda-section"]')?.scrollIntoView({ block: 'center' })
-  );
+  const moodFrame = await framePropagandaSection();
+  assert.ok(moodFrame && moodFrame.stateControlTop > 0, 'the State Control meter must be in frame for the mood capture');
   await sleep(350);
   await writeFile(MOOD_SHOT, await driver.cdp.captureScreenshot());
 
-  // 3) Seed a nearly-empty treasury from the real autosave and resume it.
+  // 4) Seed a nearly-empty treasury from the real autosave and resume it.
   //    Each broadcast brands its actor and opens a full Censor's Ledger
-  //    chamber; four more in the same page makes the headless GPU wedge (the
-  //    same W2-DOMUS-GPU-01 family as the Domus chambers). Seeding 20 DA via
-  //    the autosave proves the same disabled/price branch without a fifth
-  //    WebGL theatre in one page.
+  //    chamber; too many in one page make the headless GPU wedge (the same
+  //    W2-DOMUS-GPU-01 family as the Domus chambers). Seeding 20 DA via the
+  //    autosave proves the same disabled/price branch without another WebGL
+  //    theatre in one page.
   await driver.waitFor(
     (key) => {
       try {
         const camp = JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign;
-        return Array.isArray(camp?.propagandaCampaigns) && camp.propagandaCampaigns.length >= 2;
+        return Array.isArray(camp?.propagandaCampaigns) && camp.propagandaCampaigns.length >= 3;
       } catch {
         return false;
       }
     },
     8000,
     100,
-    'the autosave never caught up with both broadcasts',
+    'the autosave never caught up with all three broadcasts',
     [SAVE_STORAGE_KEY]
   );
   const archiveRaw = await driver.cdp.evaluate((key) => localStorage.getItem(key), SAVE_STORAGE_KEY);
@@ -226,10 +396,12 @@ try {
   const archive = JSON.parse(archiveRaw);
   const archiveCampaign = archive?.autosave?.payload?.campaign;
   assert.ok(archiveCampaign, 'the autosave should carry a campaign payload');
+  const spentOnBroadcasts =
+    WHITE_TECH.costDinarii + BLACK_TECH.costDinarii + WHITE_TECH.costDinarii;
   assert.equal(
     archiveCampaign.dinarii,
-    beforeDinarii - 120,
-    'the archive should have spent exactly two 60 DA broadcasts'
+    beforeDinarii - spentOnBroadcasts,
+    'the archive should have spent exactly the three table-priced domestic/foreign broadcasts'
   );
   archiveCampaign.dinarii = 20;
   const reseededRaw = JSON.stringify(archive);
@@ -270,13 +442,19 @@ try {
   assert.equal(broke.buttons.length, afterNation.buttons.length, 'the resumed War Table should show the same propaganda buttons');
   const brokeWhite = broke.buttons.find((b) => b.id === 'propaganda-nation-white_propaganda');
   const brokeMemetic = broke.buttons.find((b) => b.id === 'propaganda-nation-memetic_warfare');
-  const brokeDomestic = broke.buttons.find((b) => b.id === 'propaganda-domestic-white');
-  assert.equal(brokeWhite?.disabled, true, 'White Propaganda (60 DA) must be disabled at 20 DA');
-  assert.equal(brokeMemetic?.disabled, true, 'Memetic Warfare (170 DA) must be disabled at 20 DA');
-  assert.equal(brokeDomestic?.disabled, true, 'Domestic Broadcast (60 DA) must be disabled at 20 DA');
-  assert.equal(brokeWhite?.title, 'Requires 60 DA');
-  assert.equal(brokeMemetic?.title, 'Requires 170 DA');
-  assert.equal(broke.receipts.length, 2, `receipt log should still show both broadcasts, got ${broke.receipts.length}`);
+  const brokeDomestic = broke.buttons.filter((b) => b.id.startsWith('propaganda-domestic-'));
+  assert.equal(brokeWhite?.disabled, true, 'White Propaganda must be disabled at 20 DA');
+  assert.equal(brokeMemetic?.disabled, true, 'Memetic Warfare must be disabled at 20 DA');
+  assert.equal(brokeWhite?.title, `Requires ${WHITE_TECH.costDinarii} DA`);
+  assert.equal(brokeMemetic?.title, `Requires ${TABLE.techniques.find((t) => t.id === 'memetic_warfare').costDinarii} DA`);
+  assert.equal(brokeDomestic.length, TABLE.techniques.length, 'the resumed War Table must still offer all eight domestic crafts');
+  for (const tech of TABLE.techniques) {
+    const button = brokeDomestic.find((b) => b.id === domesticTestId(tech));
+    assert.equal(button?.disabled, true, `${tech.name} (${tech.costDinarii} DA) must be disabled at 20 DA`);
+    assert.equal(button?.title, `Requires ${tech.costDinarii} DA`, `${tech.name} must give its honest short-treasury title`);
+    assert.equal(button?.label, `${tech.name} · ${tech.costDinarii} DA`, `${tech.name} must keep its table price`);
+  }
+  assert.equal(broke.receipts.length, 3, `receipt log should still show both broadcasts, got ${broke.receipts.length}`);
   await driver
     .waitFor(
       () => {
@@ -288,12 +466,12 @@ try {
       'the Quick Resume toast did not clear before the low-treasury screenshot'
     )
     .catch(() => {});
-  const beforeBrokeShot = await driver.cdp.evaluate(() => (document.querySelector('[data-testid="propaganda-section"]')?.scrollIntoView({ block: 'center' }), true));
-  assert.equal(beforeBrokeShot, true);
+  const brokeFrame = await framePropagandaSection();
+  assert.ok(brokeFrame && brokeFrame.stateControlTop > 0, 'the State Control meter must be in frame for the broke capture');
   await sleep(500);
   await writeFile(BROKE_SHOT, await driver.cdp.captureScreenshot());
 
-  // 4) Back in the 3D city: the same HUD now speaks the changed mood.
+  // 5) Back in the 3D city: the same HUD now speaks the changed mood.
   await driver.clickNavTab(/3D Imperium/i);
   await driver.waitFor(
     () => {
@@ -305,7 +483,7 @@ try {
     'the 3D city HUD did not return after the war-table broadcast'
   );
   const afterMood = await readMoodHud();
-  assert.notEqual(afterMood.text, initialMood.text, 'the 3D city mood line should reflect the domestic broadcast');
+  assert.notEqual(afterMood.text, initialMood.text, 'the 3D city mood line should reflect the domestic broadcasts');
   assert.ok(
     afterMood.text !== '' && /trust \d+ · fear \d+ · resentment \d+/.test(afterMood.text),
     `the 3D HUD should keep speaking the numeric mood tally: ${afterMood.text}`
@@ -321,15 +499,24 @@ try {
         ok: true,
         initialMood: initialMood.text,
         afterMood: afterMood.text,
+        startingDinarii: beforeDinarii,
         startingStateControl: before.stateControl,
-        stateControlAfterDomestic: afterDomestic.stateControl,
+        stateControlAfterWhite: afterDomestic.stateControl,
+        stateControlAfterBlack: afterBlack.stateControl,
+        whiteSummary: WHITE_SUMMARY,
+        blackSummary: BLACK_SUMMARY,
+        whiteBelief: BELIEF_AFTER_WHITE,
+        blackBelief: BELIEF_AFTER_BLACK,
         priceLabels: before.buttons.map((b) => b.label),
         firstReceipt: afterDomestic.receipts[0],
+        blackReceipt: afterBlack.receipts[0],
         latestReceipt: afterNation.receipts[0],
+        domesticLabels: domesticButtons.map((b) => b.label),
+        frame: { mood: moodFrame, broke: brokeFrame },
         broke: {
           whiteDisabled: brokeWhite?.disabled,
           memeticDisabled: brokeMemetic?.disabled,
-          domesticDisabled: brokeDomestic?.disabled,
+          domesticDisabled: brokeDomestic.every((b) => b.disabled),
           whiteTitle: brokeWhite?.title,
           memeticTitle: brokeMemetic?.title,
           receiptsShown: broke.receipts.length,

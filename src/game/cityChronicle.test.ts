@@ -165,8 +165,12 @@ test('cityMoodLine speaks for the default, one-broadcast and saturated city', ()
   assert.equal(sat.stateControl, 100);
   assert.equal(sat.notoriety, 100);
   const satLine = cityMoodLine(sat);
-  assert.match(satLine, /trust \d+ · fear \d+ · resentment \d+/);
-  assert.match(satLine, /obeys through fear/);
+  // Wave 89: the memetic craft's belief vector drives fear to 100, past the
+  // speaking threshold, so the mood now says its authored fear line instead
+  // of the flat tally it used to reach at 59.
+  assert.equal(saturated.fear, 100);
+  assert.match(satLine, /The streets are quiet in the way that costs money/);
+  assert.doesNotMatch(satLine, /trust \d+ · fear \d+ · resentment \d+/);
   assert.notEqual(satLine, oneLine);
 });
 

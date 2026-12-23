@@ -88,12 +88,16 @@ Two raids in one cycle used to build each captive's instance id and display name
 Working slaves bank income automatically via `stepSlaveEconomy` (`idle` slaves earn **`0 DA`** while still eating):
 
 ```text
-Income = 2 + floor(workRate / 20) DA
+Income = 2 + floor(workRate / 20) DA                       (full rations)
+Income = floor((2 + floor(workRate / 20)) / 2) DA          (reduced rations)
 ```
 
 | `workRate` | `40` (fresh) | `60` (no-overwork threshold) | `80` | `100` (max) |
 | :--- | :---: | :---: | :---: | :---: |
-| **DA / cycle** | `4 DA` | `5 DA` | `6 DA` | `7 DA` |
+| **DA / cycle — full rations** | `4 DA` | `5 DA` | `6 DA` | `7 DA` |
+| **DA / cycle — reduced rations** | `2 DA` | `2 DA` | `3 DA` | `3 DA` |
+
+**Wave 90 — reduced rations cost income.** A half-starved worker on `reduced` rations (whether by `Eat Less` or a pen-wide ration policy) banks only `floor(base / 2)` DA per cycle (`SLAVE_REDUCED_RATION_INCOME_DIVISOR = 2`): a `workRate-40` slave brings in `2 DA` instead of `4 DA`. Each cycle the reduced ration saves 1 grain, worth `1.6 DA` (`40 DA` per `25`-grain batch), so the cheap ration is no longer free: over ten cycles on one working slave (`workRate 40`, `health 80`, `1000` grain) `all_full` ends at `40 DA` + `990` grain (`+24 DA` net of grain value) while `all_reduced` ends at `20 DA` + `1000` grain (`+20 DA` net) — full rations come out ahead by `4 DA`. Reduced rations remain the emergency brake when the granary is empty: the working slave's `1` tended pays their `1` meal, where a full-ration worker would starve.
 
 Slaves draw from `foodStockpile` (starts at `100`, capped at `10,000`), but **working slaves also tend the granary plots**: each living worker yields **`1` grain per cycle**, while idle slaves yield `0`. The yield is summed and added to the clamped stockpile (cap `10,000`) **before** the cycle's meals are counted, so the table below is the gross ration and the field yield offsets it:
 
@@ -199,7 +203,7 @@ Every **wired** act of total war advances the destruction of the **Barbarian Con
 | Metric | Exact Formula |
 | :--- | :--- |
 | **Join Raid Check** | `(Might × 4) + (Brawling × 6)` vs. `DC 30 + garrisonPower × 14` |
-| **Income (Working)** | `2 + floor(workRate / 20)` DA/cycle |
+| **Income (Working)** | `2 + floor(workRate / 20)` DA/cycle; **reduced rations halve it** (`floor(base / 2)`, `SLAVE_REDUCED_RATION_INCOME_DIVISOR = 2`) |
 | **Food Cost** | `full`: working `2` · idle `1` · `reduced`: working `1` · idle `0` |
 | **Field Yield** | `1` grain/cycle per living working slave (`slaveFoodYield`), `0` idle; added to the granary (cap `10,000`) **before** meals |
 | **Net Food** | `full`: working `−1` (`10 → 9`) · idle `−1` · `reduced`: working `0` · idle `0` |
@@ -214,8 +218,8 @@ Every **wired** act of total war advances the destruction of the **Barbarian Con
 | **Notoriety / Opposition** | `round(Σ max(0, −deed.ethical) / 2)` (cap `100`) · Opposition `+round(notoriety / 4)` |
 
 - **Hold `workRate` at `60` for Perpetual Output:** `60` yields `5 DA/cycle` with zero per-cycle overwork drain.
-- **Deploy `Eat Less` Under Granary Pressure Only:** Halving working food (`2 → 1`) makes a working slave **food-neutral** (tends `1`, eats `1`), while a full-ration worker still drains `1` net (`10 → 9` at ten grain). Never allow a shortfall — starvation strikes the entire pen at once.
-- **Use the Ration Policy for Batch Orders:** `setSlaveRationPolicy` flips the whole living pen in one order with no health or DA side-effect; `idle_reduced` is the pen-wide grain saver (working full, idle reduced). It is administration, not discipline — it never heals and never hurts.
+- **Deploy `Eat Less` Under Granary Pressure Only:** Halving working food (`2 → 1`) makes a working slave **food-neutral** (tends `1`, eats `1`), while a full-ration worker still drains `1` net (`10 → 9` at ten grain). Reduced rations also halve the worker's income each cycle (`4 → 2 DA` at `workRate 40`), so keep the pen on full rations while the granary can pay for them. Never allow a shortfall — starvation strikes the entire pen at once.
+- **Use the Ration Policy for Batch Orders:** `setSlaveRationPolicy` flips the whole living pen in one order with no health or DA side-effect; `idle_reduced` is the pen-wide grain saver (working full, idle reduced). The order is administration, not discipline — it never heals and never hurts — but the rations it sets carry their per-cycle effect on the next `stepSlaveEconomy` (reduced rations halve a worker's income).
 - **Repeated `Eat More` Buys No Free Heal:** at full rations the command is a no-op (same slave, no `+6`). Likewise `Eat Less` on a reduced slave costs no `−4`, `Work Harder` at `100` no health, and `Work Less` at `0` no healing — the per-slave buttons are disabled at those limits.
 - **Fields Do Not Feed the Idle:** only working slaves tend grain; an idle full-ration slave still eats `1` with no yield, and an idle reduced-ration slave eats nothing.
 - **Buy Grain at the Shortfall, Not at the Cap:** `buySlaveGrain` sells `25` grain for `40 DA` with no stage gate, so an early pen can be fed below `hegemon`; a batch near the cap still costs the full `40 DA` and is clipped at `10,000`, so buy only when the granary is genuinely short.

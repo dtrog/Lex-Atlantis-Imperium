@@ -779,7 +779,7 @@ export function createCombatEncounter(
               facing: 'left',
             },
           ]
-        : missionType === 'gladiator_games'
+        : missionType === 'gladiator_games' || missionType === 'arena_trial'
           ? [
               {
                 id: 'enemy_murmillo',
@@ -2157,7 +2157,9 @@ export function createCombatEncounter(
     nationName:
       missionType === 'gladiator_games'
         ? 'Amphitheatrum Atlantidis (Roman Games)'
-        : nation.name,
+        : missionType === 'arena_trial'
+          ? 'Amphitheatrum Atlantidis (Trial of the Thumb)'
+          : nation.name,
     missionType,
     tiles,
     units: allUnits,
@@ -2173,6 +2175,8 @@ export function createCombatEncounter(
         text:
           missionType === 'gladiator_games'
             ? `AMPHITHEATRUM GAMES: Ten thousand citizens roar as Roman Gladiators and a Wild Caspian Lion charge the sands!${activeBeast ? ` ${activeBeast.name} prowls beside you.` : ''}${campaign.activeAllySupport ? ` ${campaign.activeAllySupport.name} fights at your flank!` : ''}${options?.spectatorBout ? (options.spectatorBout.fighter.kind === 'madchen' ? ` The crowd falls silent: ${options.spectatorBout.fighter.name} takes the sand for her first kill (${BOUT_TITLES[options.spectatorBout.category]}).` : (options.spectatorBout.fighter.kind === 'beast' || options.spectatorBout.fighter.kind === 'child' || options.spectatorBout.fighter.kind === 'spouse' || options.spectatorBout.fighter.kind === 'slave') ? ` The crowd rises: ${options.spectatorBout.fighter.name} enters the sand (${BOUT_TITLES[options.spectatorBout.category]}).` : ` The crowd bays for blood: ${options.spectatorBout.fighter.name} is thrown to the sand (${BOUT_TITLES[options.spectatorBout.category]}).`) : isSpectator ? ' The Imperator watches from the stands — the retinue fights alone.' : ''}`
+            : missionType === 'arena_trial'
+              ? `TRIAL OF THE THUMB: Before the Examinator calls your name, the Amphitheatrum offers one nonlethal house card. Watch your retinue take the sand, decide whether the fallen are spared or humiliated — and climb the gallery benches to the Rotunda when you are ready.`
             : missionType === 'vetting_duel'
               ? `VETTING DUEL (§9999.9999): Examinator-III awaits under Regula Octava. Defeat both trial combatants to win full Atlantis citizenship.`
               : missionType === 'brawl'

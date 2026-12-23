@@ -46,10 +46,6 @@ const DICTATE_TITLES: ReadonlyMap<string, string> = new Map(
   IMPERIAL_DICTATES.map((dictate) => [dictate.id, dictate.title])
 );
 
-/** The domestic broadcast is always the cheapest (white) technique. */
-const DOMESTIC_BROADCAST_COST =
-  PROPAGANDA_TECHNIQUES.find((tech) => tech.id === 'white_propaganda')?.costDinarii ?? 60;
-
 interface WarTableViewProps {
   campaign: CampaignState;
   onDeclareAlliance: (nationId: string) => void;
@@ -1307,20 +1303,29 @@ export const WarTableView: React.FC<WarTableViewProps> = ({
                       {tech.name} · {tech.costDinarii} DA
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    data-testid="propaganda-domestic-white"
-                    disabled={campaign.dinarii < DOMESTIC_BROADCAST_COST}
-                    title={
-                      campaign.dinarii < DOMESTIC_BROADCAST_COST
-                        ? `Requires ${DOMESTIC_BROADCAST_COST} DA`
-                        : 'Broadcast propaganda to the domestic citizenry'
-                    }
-                    onClick={() => onSpreadPropaganda('atlantis', 'atlantis', 'white_propaganda')}
-                    className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Domestic Broadcast · {DOMESTIC_BROADCAST_COST} DA
-                  </button>
+                  <span className="text-[10px] font-mono-num uppercase text-[#A39887] py-1">
+                    Propaganda → the domestic citizenry:
+                  </span>
+                  {PROPAGANDA_TECHNIQUES.map((tech) => (
+                    <button
+                      key={`domestic-${tech.id}`}
+                      type="button"
+                      data-testid={
+                        tech.id === 'white_propaganda'
+                          ? 'propaganda-domestic-white'
+                          : `propaganda-domestic-${tech.id}`
+                      }
+                      data-technique={tech.id}
+                      disabled={campaign.dinarii < tech.costDinarii}
+                      title={
+                        campaign.dinarii < tech.costDinarii ? `Requires ${tech.costDinarii} DA` : tech.description
+                      }
+                      onClick={() => onSpreadPropaganda('atlantis', 'atlantis', tech.id)}
+                      className="px-2 py-1 rounded text-[10px] font-display uppercase border border-[#D4A44A] bg-[#2D2415] text-[#F5DBA0] hover:border-[#F0C96B] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {tech.name} · {tech.costDinarii} DA
+                    </button>
+                  ))}
                 </div>
                 {campaign.rivalFactions.length > 0 && (
                   <div className="space-y-1.5 border-t border-[#3B322B] pt-2">

@@ -283,7 +283,7 @@ test('Wiring: loader, texture disposal and both cleanup markers exist in Imperiu
 
   const e2e = readFileSync(join(ROOT, 'tests/e2e/city-story-truth.mjs'), 'utf8');
   assert.ok(e2e.includes('data-eclipse-cathedral-loaded'), 'E2E asserts the eclipse cathedral loaded marker');
-  assert.ok(e2e.includes('EXPECTED_PICKABLES = 44'), 'pickable budget stays 44');
+  assert.ok(e2e.includes('EXPECTED_PICKABLES = 45'), 'pickable budget is 45 after the Acta Diurna board (W2-LORE-01)');
 
   const doc = readFileSync(join(ROOT, 'docs/civic-art-direction.md'), 'utf8');
   assert.ok(doc.includes('Eclipse Cathedral'), 'art direction paragraph exists');

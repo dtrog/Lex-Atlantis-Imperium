@@ -23,7 +23,7 @@ import { createInitialCampaign } from './strategyEngine';
 import { computeBrands, recordDeed } from './deedsEngine';
 import { deriveProgressionStage } from './progressionGuide';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
-import type { CampaignState } from './types';
+import type { CampaignState, DynastyHeir } from './types';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -351,6 +351,9 @@ test('An old-shape save missing fields, with wrong types and null numbers, loads
     'viceState',
     'pets',
     'activeAuthorityGrant',
+    // Wave 89 (W2-PK-01) — old saves predate the ascetic loop.
+    'asceticVow',
+    'auctoritas',
   ]) {
     delete legacy[key];
   }
@@ -1597,4 +1600,148 @@ test('legacy kind-only absolution migrates to a deed-id snapshot on load', () =>
   const after = recordDeed(loaded, 'torture', 'A third graded act.');
   assert.ok(computeBrands(after).includes('Torturer'), 'the old kind list grants no future immunity');
   assert.equal(after.notoriety, 11, 'the new −22 deed counts in full (22 / 2)');
+});
+
+test('W2-PSYCH-87-01 — normalizeCampaign keeps an inmate heirSnapshot intact through a save round-trip', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const heirSnapshot: DynastyHeir = {
+    id: 'heir_snapshot_save',
+    name: 'Aurelius Corvus',
+    gender: 'male',
+    stats: {
+      might: 19,
+      agility: 11,
+      intellect: 13,
+      charisma: 9,
+      cunning: 7,
+      resilience: 12,
+      luck: 8,
+    },
+    generation: 2,
+    bornCycle: 4,
+    ageCycles: 14,
+    parentSpouseName: 'Livia Corvus',
+    inheritedTraitIds: ['iron_blooded', 'silver_tongued'],
+    potentialStats: { might: 22, charisma: 15 },
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: true,
+    tutoringLevel: 2,
+    affinity: 62,
+    politicalStance: 'Civic Reform',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    persona: 'A disciplined young hawk who quotes the Lex from memory.',
+    combatXp: 80,
+    alcoholism: 12,
+    drugAddiction: 4,
+    madchen: { enrolled: true, trainingCycles: 5, graduated: true },
+  };
+  const saved: CampaignState = {
+    ...base,
+    cycle: 7,
+    asylumInmates: [
+      {
+        id: 'inmate_snapshot_save',
+        name: heirSnapshot.name,
+        originKind: 'heir',
+        originId: heirSnapshot.id,
+        psyche: 0,
+        disorder: 'Mental breakdown',
+        criminalRecord: 20,
+        institutionalized: true,
+        enslaved: false,
+        tortured: false,
+        committedCycle: 5,
+        heirSnapshot,
+      },
+    ],
+  };
+
+  const loaded = normalizeCampaign(JSON.parse(JSON.stringify(saved)) as CampaignState);
+  assert.equal(loaded.asylumInmates.length, 1);
+  assert.ok(loaded.asylumInmates[0].heirSnapshot, 'the optional snapshot is not stripped by normalization');
+  assert.deepEqual(loaded.asylumInmates[0].heirSnapshot, heirSnapshot);
+  assert.equal(loaded.asylumInmates[0].heirSnapshot?.combatXp, 80);
+  assert.equal(loaded.asylumInmates[0].heirSnapshot?.madchen?.graduated, true);
+  assert.equal(loaded.asylumInmates[0].heirSnapshot?.isDesignatedHeir, true);
+});
+
+test('ascetic vow and auctoritas survive the save → load round-trip (Wave 89, W2-PK-01)', () => {
+  const storage = createMemoryStorage();
+  const campaign: CampaignState = {
+    ...createInitialCampaign(TEST_PROFILE),
+    cycle: 4,
+    asceticVow: { streak: 2, total: 5, lastCycle: 3 },
+    auctoritas: 37,
+  };
+  saveGameToSlot('slot_1', campaign, null, 'polity', [], 'ascetic round trip', storage);
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.ok(loaded);
+  assert.deepEqual(loaded!.campaign.asceticVow, { streak: 2, total: 5, lastCycle: 3 });
+  assert.equal(loaded!.campaign.auctoritas, 37);
+
+  // Old saves without the two optional fields normalize to the documented defaults.
+  const legacy = createInitialCampaign(TEST_PROFILE) as unknown as Record<string, unknown>;
+  delete legacy.asceticVow;
+  delete legacy.auctoritas;
+  const repaired = normalizeCampaign(legacy as unknown as CampaignState);
+  assert.deepEqual(repaired.asceticVow, { streak: 0, total: 0, lastCycle: -1 });
+  assert.equal(repaired.auctoritas, 0);
+
+  // Corrupt values are clamped: streak ≤ total, total ≥ 0, lastCycle integer ≥ -1, Auctoritas 0–100.
+  const clamped = normalizeCampaign({
+    ...createInitialCampaign(TEST_PROFILE),
+    asceticVow: { streak: 99, total: 2, lastCycle: -7.5 },
+    auctoritas: 999,
+  });
+  assert.deepEqual(clamped.asceticVow, { streak: 2, total: 2, lastCycle: -1 });
+  assert.equal(clamped.auctoritas, 100);
+
+  const garbage = normalizeCampaign({
+    ...createInitialCampaign(TEST_PROFILE),
+    asceticVow: { streak: Number.NaN, total: -5, lastCycle: 'x' },
+    auctoritas: Number.POSITIVE_INFINITY,
+  } as unknown as CampaignState);
+  assert.deepEqual(garbage.asceticVow, { streak: 0, total: 0, lastCycle: -1 });
+  assert.equal(garbage.auctoritas, 0);
+});
+
+test('war-captive drugAddiction is typed, survives normalizeCampaign and clamps to 0–100 (Wave 91)', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+  const captive = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: `Captive ${id}`,
+    originNationId: 'n1',
+    originNationName: 'Hostile Nation',
+    source: 'siege' as const,
+    capturedCycle: 2,
+    infoValue: 40,
+    broken: false,
+    psychState: 'feral' as const,
+    ...extra,
+  });
+  const campaign: CampaignState = {
+    ...base,
+    cycle: 2,
+    prisoners: [
+      captive('p1', { drugAddiction: 37 }),
+      captive('p2', { drugAddiction: 144 }),
+      captive('p3', { drugAddiction: -12 }),
+      captive('p4', { drugAddiction: Number.NaN }),
+      captive('p5'),
+    ],
+  };
+
+  const normalized = normalizeCampaign(JSON.parse(JSON.stringify(campaign)) as CampaignState);
+  assert.equal(normalized.prisoners[0].drugAddiction, 37, 'a valid dependence round-trips');
+  assert.equal(normalized.prisoners[1].drugAddiction, 100, 'over-cap dependence clamps to 100');
+  assert.equal(normalized.prisoners[2].drugAddiction, 0, 'negative dependence clamps to 0');
+  assert.equal(normalized.prisoners[3].drugAddiction, 0, 'a corrupt dependence falls back to 0');
+  assert.equal('drugAddiction' in normalized.prisoners[4], false, 'legacy rows without the field keep none');
+
+  const storage = createMemoryStorage();
+  saveGameToSlot('slot_1', campaign, null, 'polity', [], 'prisoner ledger', storage);
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.equal(loaded!.campaign.prisoners[0].drugAddiction, 37);
+  assert.equal(loaded!.campaign.prisoners[1].drugAddiction, 100);
 });

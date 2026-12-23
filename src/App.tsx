@@ -96,6 +96,7 @@ import {
 import { gradeBout } from './game/spectacleGrade';
 import { placeArenaWager, settleArenaWager } from './game/arenaWager';
 import { advanceArenaShow, placeArenaShowLiveBet, startArenaShow } from './game/arenaShow';
+import { isArenaShowMission, recordArenaTrialVerdict } from './game/arenaTrial';
 // Wave 8 — Fight Plan setter lives alongside the Wave 7 show API.
 import { setArenaShowPlan } from './game/arenaShow';
 import { arenaAudio } from './game/arenaAudio';
@@ -926,10 +927,17 @@ export default function App() {
     }));
   }, [campaign.pendingEpilogue]);
 
+  // Declared before the long-lived objective click handler; assigned below once
+  // launchCombatMission's current campaign closure is available.
+  const arenaTrialLauncherRef = useRef<() => void>(() => {});
   const handleSelectObjective = useCallback(
     (objective: CampaignObjective) => {
       audioEngine.playClick();
       setFieldManualOpen(false);
+      if (objective.arenaTrial) {
+        arenaTrialLauncherRef.current();
+        return;
+      }
       if (objective.opensTechTree && !hasResearchInstrument(campaign)) {
         setGuidePolityTab(null);
         showToast(
@@ -1221,7 +1229,7 @@ export default function App() {
       });
       setBoutEvents([]);
       setSpectacleLedger([]);
-      if (missionType === 'gladiator_games') {
+      if (isArenaShowMission(missionType)) {
         try {
           arenaAudio.unlock();
         } catch {
@@ -1230,13 +1238,16 @@ export default function App() {
       }
       // Wave 7: every Amphitheatrum card is a real-time auto-resolved show.
       // Non-arena missions keep the turn-based opening ally exchange.
-      const started =
-        missionType === 'gladiator_games'
-          ? startArenaShow(encounter, campaign)
-          : executeNpcAlliesTurn(encounter, campaign);
+      const started = isArenaShowMission(missionType)
+        ? startArenaShow(encounter, campaign)
+        : executeNpcAlliesTurn(encounter, campaign);
       // The origin travels on the combat state so a tick cannot lose it.
-      const shown = theatreOnOpen && missionType === 'gladiator_games'
-        ? { ...started, arenaOrigin: 'world3d' as const }
+      // Only the Amphitheatrum's hallowed real card returns to its terrace;
+      // the vetting trial goes back to the world at the inquiry prompt.
+      const shown = theatreOnOpen && isArenaShowMission(missionType)
+        ? (missionType === 'gladiator_games'
+            ? { ...started, arenaOrigin: 'world3d' as const }
+            : { ...started })
         : started;
       arenaTheatreEntryRef.current = shown === started ? null : shown;
       setBoutEvents((shown.lastActionEvents ?? []).slice(-BOUT_EVENT_CAP));
@@ -1245,6 +1256,9 @@ export default function App() {
     },
     [campaign, demoActive, showToast]
   );
+  arenaTrialLauncherRef.current = () => {
+    launchCombatMission(campaign.nations[0].id, 'arena_trial', 0, undefined, true);
+  };
 
   const launchSpectatorArena = useCallback(() => {
     if (!demoActive) {
@@ -1984,6 +1998,21 @@ export default function App() {
     setTheater(returnTheater);
     if (wagerMessage) showToast(wagerMessage);
   }, [combat, campaign, spectacleGrade, showToast]);
+
+  /** Leave the optional vetting trial without penalty or a career change. */
+  const handleSkipArenaTrial = useCallback(() => {
+    const current = combatRef.current;
+    if (!current || current.missionType !== 'arena_trial') return;
+    const next = recordArenaTrialVerdict(campaignRef.current, 'skipped');
+    campaignRef.current = next;
+    setCampaign(next);
+    setBoutEvents([]);
+    setSpectacleLedger([]);
+    combatRef.current = null;
+    setCombat(null);
+    setTheater('world3d');
+    showToast('You leave the sand. The trial is behind you; your inquiry docket is untouched.');
+  }, [showToast]);
 
   /**
    * Wave 8 — the house's Fight Plan. A pure engine call gated to the
@@ -4188,6 +4217,7 @@ export default function App() {
               }
             }}
             onLaunchGladiatorGames={() => launchCombatMission(campaign.nations[0].id, 'gladiator_games', 0, undefined, true)}
+            onLaunchArenaTrial={() => launchCombatMission(campaign.nations[0].id, 'arena_trial', 0, undefined, true)}
             onPerformCivicDuty={(dutyId, choiceId): WorldRiteOutcome => {
               const result = performCivicRoleDuty(campaign, dutyId, choiceId);
               showToast(result.message);
@@ -4562,6 +4592,7 @@ export default function App() {
             onSpectacleUnleashBeast={handleUnleashBeast}
             onSpectacleBuyMob={handleBuyMob}
             onSpectacleVerdict={handleSpectacleVerdict}
+            onSkipArenaTrial={handleSkipArenaTrial}
           />
         )}
 

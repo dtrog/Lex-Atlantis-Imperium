@@ -217,6 +217,49 @@ test('a sealed Citizen post points at the next sealed entry in the same role', (
   assert.equal(dutyObjective!.focusDutyId, 'citizen-tenement-repairs');
 });
 
+test('a rank-locked Citizen guide names Advance Cycle and the XP still needed (GP-09)', () => {
+  const base = createInitialCampaign(PROFILE);
+  const rankLocked: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+    cycle: 2,
+    civicRole: {
+      ...base.civicRole,
+      // Posts I and II each paid 10 XP; Post III needs rank 2 = 30 XP.
+      xpByRole: { citizen: 20 },
+      dutyCycles: {
+        'citizen-water-rota': 2,
+        'citizen-tenement-repairs': 2,
+      },
+      lastResult: {
+        dutyId: 'citizen-tenement-repairs',
+        choiceId: 'lend-tools-for-credit',
+        label: 'Tools lent for a name',
+        text: 'The landing is patched.',
+        cycle: 2,
+      },
+    },
+  };
+  assert.equal(
+    civicRoleDuties(rankLocked).find((entry) => entry.duty.id === 'citizen-night-market-lamps')!.locked,
+    true,
+    'the fixture leaves Post III rank-locked',
+  );
+
+  const guided = getGuidedNextStep(rankLocked);
+  assert.equal(guided.title, 'Advance Cycle — 10 XP to Post III');
+  assert.equal(guided.cta, 'Advance Cycle');
+  assert.equal(guided.theater, 'world3d');
+  assert.equal(guided.anchor, 'civic-role-panel');
+  assert.equal(guided.focusDutyId, 'citizen-night-market-lamps');
+  assert.match(guided.detail, /10 more XP/);
+  assert.match(guided.detail, /you hold 20 XP/);
+  assert.match(guided.detail, /Advance Cycle/);
+  assert.doesNotMatch(guided.title, /Spend|Claim Your First Office/);
+});
+
 test('a Magistrate CTA lands on the role panel and its first ready duty', () => {
   const base = createInitialCampaign(PROFILE);
   const magistrate: CampaignState = {

@@ -579,11 +579,7 @@ function subjectOptions(campaign: CampaignState, id: OfficePracticeId): OfficePr
       id: p.id,
       name: p.name || 'Unnamed prisoner',
       detail: `War captive · ${psychStateLabel(p.psychState)}`,
-      drugAddiction: clamp(
-        finite((p as typeof p & { drugAddiction?: number }).drugAddiction),
-        0,
-        100
-      ),
+      drugAddiction: clamp(finite(p.drugAddiction), 0, 100),
     }));
     return [...slaves, ...prisoners].map(withDependenceDetail);
   }
@@ -1110,11 +1106,7 @@ export function performOfficePractice(
     const prisoner = next.prisoners!.find((p) => p.id === subjectId)!;
     const psychState: PsychState =
       protocolId === 'fury' ? 'feral' : protocolId === 'serenity' ? 'serene' : 'lucid';
-    const addictionBefore = clamp(
-      finite((prisoner as Prisoner & { drugAddiction?: number }).drugAddiction),
-      0,
-      100
-    );
+    const addictionBefore = clamp(finite(prisoner.drugAddiction), 0, 100);
     const addictionAfter = doseDependence(addictionBefore, CHEMIST_DOSE_DEPENDENCE);
     next = {
       ...next,

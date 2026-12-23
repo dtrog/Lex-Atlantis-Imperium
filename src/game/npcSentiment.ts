@@ -36,22 +36,44 @@ export function computePublicMood(campaign: CampaignState): PublicMood {
   const tyranny = clamp(num(campaign.alignment?.tyranny), 0, 100);
   const symbiosis = clamp(num(campaign.alignment?.symbiosis), 0, 100);
   const ethicalDebt = clamp(num(campaign.alignment?.ethicalDebt), 0, 100);
+  // Wave 89 — the belief the domestic propaganda craft has bought: signed
+  // register points accumulated on propagandaBelief. A legacy save has no
+  // field: num(undefined) is 0, so the mood below is byte-for-byte the old
+  // reading.
+  const belief = campaign.propagandaBelief;
+  const beliefTrust = clamp(num(belief?.trust), -100, 100);
+  const beliefFear = clamp(num(belief?.fear), -100, 100);
+  const beliefResentment = clamp(num(belief?.resentment), -100, 100);
 
   const trust = clamp(
     Math.round(
-      50 + ethical * 0.3 + symbiosis * 0.2 - opposition * 0.3 - control * 0.1 - hunger * 0.2
+      50 +
+        ethical * 0.3 +
+        symbiosis * 0.2 -
+        opposition * 0.3 -
+        control * 0.1 -
+        hunger * 0.2 +
+        beliefTrust
     ),
     0,
     100
   );
   const fear = clamp(
-    Math.round(20 + control * 0.35 + suspicion * 0.2 + tyranny * 0.25 + wicked * 0.1),
+    Math.round(
+      20 + control * 0.35 + suspicion * 0.2 + tyranny * 0.25 + wicked * 0.1 + beliefFear
+    ),
     0,
     100
   );
   const resentment = clamp(
     Math.round(
-      20 + opposition * 0.4 + ethicalDebt * 0.25 + control * 0.1 - trust * 0.2 + hunger * 0.15
+      20 +
+        opposition * 0.4 +
+        ethicalDebt * 0.25 +
+        control * 0.1 -
+        trust * 0.2 +
+        hunger * 0.15 +
+        beliefResentment
     ),
     0,
     100

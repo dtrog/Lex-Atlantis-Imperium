@@ -18,10 +18,18 @@ import type {
   ProgressionStage,
 } from './types';
 import { canPerformAction } from './actionGating';
-import { CIVIC_DUTIES, civicRoleDuties, currentCivicRole } from './civicRoleEngine';
+import {
+  CIVIC_DUTIES,
+  CIVIC_ROLE_RANK_XP,
+  civicRoleDuties,
+  civicRoleProgress,
+  civicRoleRankLabel,
+  currentCivicRole,
+} from './civicRoleEngine';
 import { civicInstrumentForRole } from './civicInstruments';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
 import { nextMadchenBloodRite } from './madchenBloodRites';
+import { arenaTrialPending } from './arenaTrial';
 
 /** In-page targets a guided CTA can scroll to once its theater has mounted. */
 export type GuideAnchor =
@@ -90,6 +98,8 @@ export interface CampaignObjective {
   focusDutyId?: string;
   /** Opens the research window directly from the civic world. */
   opensTechTree?: boolean;
+  /** Launches the one real-time Trial of the Thumb from the guided card. */
+  arenaTrial?: boolean;
   done: boolean;
   /** Lower sorts first. */
   priority: number;
@@ -108,6 +118,8 @@ export interface GuidedNextStep {
   anchor?: GuideAnchor;
   /** Civic duty to open once the role panel lands (same ready entry the CTA names). */
   focusDutyId?: string;
+  /** Launches the one real-time Trial of the Thumb from the guided card. */
+  arenaTrial?: boolean;
 }
 
 /** Local rank lookup (mirrors DOCTRINAL_OFFICES[].rank without creating import cycles). */
@@ -325,6 +337,20 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   const stage = deriveProgressionStage(campaign);
 
   if (stage === 'vetting') {
+    if (arenaTrialPending(campaign)) {
+      return {
+        stage,
+        stageNumber: 1,
+        totalStages: 5,
+        stageLabel: 'Stage 1 of 5 · Civis Aspirans',
+        title: 'Trial of the Thumb',
+        detail:
+          'Before the Examinator-III inquiries, the Amphitheatrum offers one nonlethal real-time trial. Watch the house take the sand, back it once, and give the fallen a sparing or humiliating thumb. Skip it and no coin is lost; the trial is offered once this campaign.',
+        cta: 'Enter the Trial of the Thumb',
+        theater: 'combat',
+        arenaTrial: true,
+      };
+    }
     const inquiries = campaign.vetting?.inquiries ?? [];
     const passed = campaign.vetting?.passedInquiryIds?.length ?? 0;
     const totalInq = Math.max(1, inquiries.length || 4);
@@ -374,7 +400,8 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
     // After sealing a duty the next ready post is the real next step in the
     // street — do not jump the player to the 2D Skills tree while Post II is
     // still ready. Only when no duty is available do the older steps return.
-    const nextReadyDuty = civicRoleDuties(campaign).find(
+    const dutyEntries = civicRoleDuties(campaign);
+    const nextReadyDuty = dutyEntries.find(
       (entry) => !entry.completedThisCycle && !entry.locked && !entry.reason,
     );
     if (nextReadyDuty) {
@@ -390,6 +417,32 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         theater: 'world3d',
         anchor: 'civic-role-panel',
         focusDutyId: nextReadyDuty.duty.id,
+      };
+    }
+    // GP-09: when every remaining post is rank-locked the old fall-through sent
+    // a 20-XP Citizen to the Skill Tree or "Claim Your First Office" — a dead
+    // end, because the only way to earn the missing XP is to Advance Cycle
+    // and walk the reopened posts again. Name the lock, the shortfall, and the
+    // move that opens it; the Civic Role panel carries the button.
+    const rankLockedDuty = dutyEntries.find(
+      (entry) => !entry.completedThisCycle && entry.locked,
+    );
+    if (rankLockedDuty) {
+      const post = ['I', 'II', 'III'][rankLockedDuty.index] ?? 'I';
+      const threshold = CIVIC_ROLE_RANK_XP[rankLockedDuty.duty.minRank - 1] ?? 0;
+      const xp = civicRoleProgress(campaign).xp;
+      const xpNeeded = Math.max(0, threshold - xp);
+      return {
+        stage,
+        stageNumber: 2,
+        totalStages: 5,
+        stageLabel: 'Stage 2 of 5 · Civis Atlantis',
+        title: `Advance Cycle — ${xpNeeded} XP to Post ${post}`,
+        detail: `Post ${post} — ${rankLockedDuty.duty.title} — opens at ${role.name} rank ${civicRoleRankLabel(rankLockedDuty.duty.minRank)} (${threshold} XP); you hold ${xp} XP — ${xpNeeded} more XP needed. Advance Cycle reopens the duties you have sealed, so walking them again earns the XP that unlocks this post. Your sealed docket stays on the record.`,
+        cta: 'Advance Cycle',
+        theater: 'world3d',
+        anchor: 'civic-role-panel',
+        focusDutyId: rankLockedDuty.duty.id,
       };
     }
     if ((campaign.skillPoints ?? 0) > 0) {

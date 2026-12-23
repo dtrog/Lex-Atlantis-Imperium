@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { computePublicMood, publicMoodLine } from './npcSentiment';
+import { spreadPropaganda } from './propagandaEngine';
+import { normalizeCampaign } from './saveSystem';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -80,4 +82,44 @@ test('publicMoodLine is silent on quiet cycles and speaks when the mood is inten
   });
   assert.equal(typeof trustful, 'string');
   assert.ok(trustful!.includes('affection'), 'a trusted realm speaks of affection');
+});
+
+test('Wave 89 — domestic White keeps trust and eases resentment; domestic Black buys fear', () => {
+  const starter = createInitialCampaign(PROFILE);
+  const before = computePublicMood(starter);
+
+  const whiteRes = spreadPropaganda({ ...starter, dinarii: 5000 }, 'atlantis', 'atlantis', 'white_propaganda');
+  assert.equal(whiteRes.ok, true);
+  const afterWhite = computePublicMood(whiteRes.state);
+  assert.ok(afterWhite.trust >= before.trust, 'White must not cost the city its trust');
+  assert.ok(afterWhite.resentment <= before.resentment, 'White must not leave more resentment than it found');
+
+  const blackRes = spreadPropaganda({ ...starter, dinarii: 5000 }, 'atlantis', 'atlantis', 'black_propaganda');
+  assert.equal(blackRes.ok, true);
+  const afterBlack = computePublicMood(blackRes.state);
+  assert.ok(afterBlack.fear > afterWhite.fear, 'Black buys more fear than White');
+  assert.ok(afterBlack.trust < afterWhite.trust, 'Black spends trust that White did not');
+});
+
+test('Wave 89 — a legacy save without propagandaBelief returns today\'s mood exactly', () => {
+  const legacy = createInitialCampaign(PROFILE);
+  assert.equal(legacy.propagandaBelief, undefined, 'the starter campaign carries no belief field');
+  const legacyMood = computePublicMood(legacy);
+  assert.deepEqual(legacyMood, { trust: 41, fear: 28, resentment: 41, dominant: 'trust' });
+  assert.deepEqual(
+    computePublicMood({ ...legacy, propagandaBelief: { trust: 0, fear: 0, resentment: 0 } }),
+    legacyMood,
+    'a zeroed belief vector is a no-op'
+  );
+
+  const normalized = normalizeCampaign(legacy);
+  assert.deepEqual(normalized.propagandaBelief, { trust: 0, fear: 0, resentment: 0 });
+  assert.deepEqual(computePublicMood(normalized), legacyMood, 'loading a legacy save keeps the old mood');
+
+  const after = spreadPropaganda({ ...legacy, dinarii: 5000 }, 'atlantis', 'atlantis', 'black_propaganda').state;
+  assert.deepEqual(
+    normalizeCampaign(after).propagandaBelief,
+    after.propagandaBelief,
+    'a belief-bearing save round-trips through normalization'
+  );
 });

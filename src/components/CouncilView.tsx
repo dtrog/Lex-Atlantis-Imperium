@@ -1069,16 +1069,17 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             </div>
 
             {(() => {
+              const activeRivals = campaign.rivalFactions.filter((f) => !f.disenfranchised);
               if (
                 !onApplyZersetzung ||
-                campaign.rivalFactions.length === 0 ||
+                activeRivals.length === 0 ||
                 !canPerformStageGatedAction(campaign, 'zersetzung', 'zersetzung').allowed
               ) {
                 return null;
               }
-              const factionId = campaign.rivalFactions.some((f) => f.id === zersetzungFactionId)
+              const factionId = activeRivals.some((f) => f.id === zersetzungFactionId)
                 ? zersetzungFactionId
-                : campaign.rivalFactions[0].id;
+                : activeRivals[0].id;
               const techniqueId = ZERSETZUNG_TECHNIQUES.some((t) => t.id === zersetzungTechniqueId)
                 ? zersetzungTechniqueId
                 : ZERSETZUNG_TECHNIQUES[0].id;
@@ -1097,7 +1098,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
                       aria-label="Rival faction to decompose"
                       className="rounded border border-[#4A3E33] bg-[#0D0B10] px-2 py-1.5 text-xs text-[#EAE1D0]"
                     >
-                      {campaign.rivalFactions.map((f) => (
+                      {activeRivals.map((f) => (
                         <option key={f.id} value={f.id}>
                           {f.name} (Influence {f.influence}%)
                         </option>

@@ -27,6 +27,7 @@ import { recordRemains } from './undertakerEngine';
 import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
 import { assignHumiliationProps, humiliationProp } from './arenaHumiliation';
 import { doseDependence, initialViceState } from './viceEngine';
+import { recordArenaTrialVerdict } from './arenaTrial';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -242,6 +243,9 @@ export function spectacleDose(
         ...vice,
         playerAddiction: doseDependence(vice.playerAddiction, baseEffect.addiction),
         playerWithdrawal: substance === 'alcohol' ? (vice.playerWithdrawal ?? 0) : 0,
+        // Wave 89 (W2-PK-01) — a drug dose taken on the sand this cycle is
+        // still a dose: the Ascetic's Empty Cup vow sees it.
+        ...(substance !== 'alcohol' ? { lastPlayerDoseCycle: next.cycle } : {}),
       },
     };
   }
@@ -799,6 +803,14 @@ export function spectacleVerdict(
   if (combat.spectacleVerdict) {
     return { campaign, combat, ok: false, message: 'The thumbs have already been given.' };
   }
+  if (combat.missionType === 'arena_trial' && choice === 'slay') {
+    return {
+      campaign,
+      combat,
+      ok: false,
+      message: 'Trial of the Thumb is a nonlethal rite: spare the fallen or humiliate them. A death sentence belongs to a later, sanctioned arena card.',
+    };
+  }
 
   if (choice === 'humiliate') {
     const fallen = combat.units
@@ -832,7 +844,14 @@ export function spectacleVerdict(
       'victory',
       'log_verdict'
     );
-    return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+    return {
+      campaign: combat.missionType === 'arena_trial'
+        ? recordArenaTrialVerdict(next, 'humiliated')
+        : next,
+      combat: nextCombat,
+      ok: true,
+      message: outcomeText,
+    };
   }
 
   if (choice === 'slay') {
@@ -878,5 +897,12 @@ export function spectacleVerdict(
     'victory',
     'log_verdict'
   );
-  return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+  return {
+    campaign: combat.missionType === 'arena_trial'
+      ? recordArenaTrialVerdict(next, 'spared')
+      : next,
+    combat: nextCombat,
+    ok: true,
+    message: outcomeText,
+  };
 }

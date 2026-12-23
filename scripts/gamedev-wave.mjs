@@ -43,14 +43,20 @@ const EXPANDED_SEATS = [
   '16-economist.md',
 ];
 
-// At the user's direction (2026-12-23) Wave 74 added three more seats: the
+// At the user's direction (2026-12-23) Wave 74 added two more seats: the
 // dark-gamers panel (seat 17) and the dedicated Psychiatrist (seat 18).
-// Expanded review waves from Wave 74 require all nineteen reports.
+// Expanded review waves from Wave 74 require all eighteen reports.
 const EXPANDED_74_SEATS = [
   ...EXPANDED_SEATS,
   '17-wicked-sadistic-machiavellian-gamers.md',
   '18-psychiatrist.md',
 ];
+
+// Wave 87 added the nineteenth seat: the Asset Forge seat, which owns the
+// offline provenance gate for manifests, hashes and rebuild recipes.
+// Full review waves from Wave 87 on require all nineteen reports; Waves 74–86
+// keep their historical eighteen-seat roster.
+const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, '19-asset-forge.md'];
 
 const REQUIRED_HEADINGS = [
   { key: 'verdict', pattern: /^##\s+Verdict\b/im },
@@ -99,9 +105,11 @@ if (!issues.length && !existsSync(waveDir)) {
     wave === 1 || wave === 13
       ? CORE_SEATS
       : expandedWave
-        ? wave >= 74
-          ? EXPANDED_74_SEATS
-          : EXPANDED_SEATS
+        ? wave >= 87
+          ? EXPANDED_87_SEATS
+          : wave >= 74
+            ? EXPANDED_74_SEATS
+            : EXPANDED_SEATS
         : present.filter((f) => f !== '00-synthesis.md').sort();
   if (wave !== 1 && wave !== 13 && expected.length === 0) {
     issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);

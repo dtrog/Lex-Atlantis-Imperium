@@ -33,6 +33,7 @@ import {
 import { INITIAL_NATIONS } from './src/game/data';
 import { gradeTortureActFallback } from './src/game/tortureEngine';
 import { sanitizeCampaignContext, withCampaignContext } from './src/game/aiContext';
+import { resolveListenHost } from './src/game/serverHost';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,7 +47,7 @@ const PORT_SEARCH_SPAN = 40;
  * reachable from the LAN. `HOST=0.0.0.0` (or a LAN address) is the documented
  * opt-in for LAN play; no other env var overrides the bind.
  */
-const HOST = (process.env.HOST ?? '').trim() || '0.0.0.0';
+const HOST = resolveListenHost();
 const isProduction = process.env.NODE_ENV === 'production';
 
 /**

@@ -1,4 +1,5 @@
 import { appendCulturaeEvent, createInitialCulturaeEntries } from './culturaeEngine';
+import { reconcileAsceticVow } from './asceticEngine';
 import {
   getImperatorMood,
   imperatorWickedness,
@@ -79,6 +80,7 @@ import { stepMarkusLedger } from './markusLedger';
 import { stepCensus } from './censusEngine';
 import { stepDamnatio } from './damnatioEngine';
 import { stepChanceryVeils } from './chanceryVeil';
+import { arenaTrialLedger, recordArenaTrialVerdict } from './arenaTrial';
 import { createInitialCivicRoleState } from './civicRoleEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
@@ -3792,6 +3794,16 @@ function finiteOutcomeNumber(value: number | undefined, fallback: number): numbe
 }
 
 function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
+  // The pre-inquiry Trial of the Thumb is a gesture of citizenship, not a war.
+  // It consumes no recon handoff, grants no XP or loot, records no wound or
+  // gladiator career result and never subjugates a nation. Only its ledger is
+  // settled: a chosen thumb was already recorded by spectacleVerdict; a defeat
+  // or abandon lands here without one and records the skipped rite once.
+  if (outcome.missionType === 'arena_trial') {
+    return arenaTrialLedger(campaign)?.completed
+      ? campaign
+      : recordArenaTrialVerdict(campaign, 'skipped');
+  }
   const consumedHandoffs = (campaign.activeHandoffs ?? []).map((h) =>
     h.status === 'accepted' && h.artifactKind === 'recon_vector' && h.targetId === outcome.nationId
       ? { ...h, status: 'executed' as const }
@@ -4618,7 +4630,9 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // helper cannot lose the whole cycle.
   // The Mädchen's heat rests beside the Chancery tail: one 8-point cool per cycle
   // turns the 80-heat lock into a rest beat instead of a permanent sentence.
-  const settledCycle = syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled))))));
+  // Wave 89 (W2-PK-01) — a cycle that passed without a kept observance breaks
+  // the Ascetic streak (lifetime total stays; the stored streak drops to 0).
+  const settledCycle = reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled)))))));
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice

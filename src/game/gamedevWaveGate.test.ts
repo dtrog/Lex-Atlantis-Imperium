@@ -34,6 +34,10 @@ const EXPANDED_74_SEATS = [
   '17-wicked-sadistic-machiavellian-gamers.md',
   '18-psychiatrist.md',
 ];
+// Wave 87 adds the nineteenth seat, the Asset Forge seat; full review waves
+// from Wave 87 on require all nineteen reports.
+const ASSET_FORGE_SEAT = '19-asset-forge.md';
+const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, ASSET_FORGE_SEAT];
 
 const report = (title = 'W2-FIXTURE-01 — A fixture task') => `# Wave 99 — Fixture Review
 
@@ -102,6 +106,44 @@ test('wave 74 review waves require all eighteen seats and fail closed', () => {
   const full = Object.fromEntries(EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   withRoot(full, 74, (root) => {
     const { status, parsed } = runGate(root, 74);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 18);
+    assert.deepEqual(parsed.missing, []);
+  });
+});
+
+test('wave 87 review waves require the 19th asset-forge seat and fail closed without it', () => {
+  const eighteen = Object.fromEntries(
+    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+  );
+  withRoot(eighteen, 87, (root) => {
+    const { status, parsed } = runGate(root, 87);
+    assert.equal(status, 1);
+    assert.equal(parsed.reports.length, 18);
+    assert.deepEqual(parsed.missing, [ASSET_FORGE_SEAT]);
+    assert.ok(parsed.issues.some((issue: string) => issue.includes('19-asset-forge.md: missing seat report')));
+  });
+
+  const nineteen = Object.fromEntries(
+    EXPANDED_87_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+  );
+  withRoot(nineteen, 87, (root) => {
+    const { status, parsed } = runGate(root, 87);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 19);
+    assert.deepEqual(parsed.missing, []);
+    assert.ok(parsed.reports.some((item: { file: string }) => item.file === ASSET_FORGE_SEAT));
+  });
+});
+
+test('wave 86 keeps its eighteen-seat roster; the 19th seat is only required from wave 87', () => {
+  const eighteen = Object.fromEntries(
+    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+  );
+  withRoot(eighteen, 86, (root) => {
+    const { status, parsed } = runGate(root, 86);
     assert.equal(status, 0);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.reports.length, 18);

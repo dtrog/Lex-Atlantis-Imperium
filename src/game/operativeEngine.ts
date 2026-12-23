@@ -11,7 +11,8 @@ import { sabotageFacility, spreadDoctrine } from './diplomacyEngine';
 import { spreadPropaganda, applyZersetzung, ZERSETZUNG_TECHNIQUES } from './propagandaEngine';
 import { interrogatePrisoner, makeExample } from './tortureEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
-import { rehabilitateInmate, healPsyche } from './benevolenceEngine';
+import { rehabilitateInmate, dischargeInmate, healPsyche } from './benevolenceEngine';
+import { stateOf } from './officePractices';
 import { tortureInmate } from './psychwarEngine';
 import { consumeSentient } from './beastLabEngine';
 
@@ -328,6 +329,9 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
           enslaved: false,
           tortured: false,
           committedCycle: campaign.cycle,
+          // W2-PSYCH-87-01 — keep the whole record so discharge can restore
+          // the heir who went in, not a default-shaped stranger.
+          heirSnapshot: { ...troubledHeir },
         };
         return {
           state: {
@@ -339,13 +343,42 @@ function runOperative(campaign: CampaignState, op: Operative): { state: Campaign
           note: `${troubledHeir.name} is broken by the psychiatrist and committed to the asylum.`,
         };
       }
-      const inmate = firstAsylumInmate(campaign);
-      if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
       const good = doctrineStance(campaign) === 'reform';
       if (good) {
-        const res = rehabilitateInmate(campaign, inmate.id);
-        return { state: res.ok ? res.state : campaign, note: res.message };
+        // W2-PSYCH-87-02 — the court psychiatrist closes the loop on care. A
+        // patient already whole (psyche 100) and steady is discharged, never
+        // "re-treated" for another free +2 ethics tick (PSYCH-87-03); the
+        // next cycle's care goes to the first inmate still not yet whole
+        // (complete rows are skipped), and a patient whom that care leaves at
+        // 100/steady is discharged in the same cycle.
+        let state = campaign;
+        const notes: string[] = [];
+        const wholeAndSteady = (i: AsylumInmate) =>
+          (i.psyche ?? 0) >= 100 && stateOf(state, i.id) === 'steady';
+        for (const patient of [...(state.asylumInmates ?? [])]) {
+          if (!wholeAndSteady(patient)) continue;
+          const out = dischargeInmate(state, patient.id);
+          notes.push(out.message);
+          if (out.ok) state = out.state;
+        }
+        const patient = (state.asylumInmates ?? []).find((i) => !wholeAndSteady(i));
+        if (patient) {
+          const res = rehabilitateInmate(state, patient.id);
+          notes.push(res.message);
+          if (res.ok) {
+            state = res.state;
+            const after = (state.asylumInmates ?? []).find((i) => i.id === patient.id);
+            if (after && wholeAndSteady(after)) {
+              const out = dischargeInmate(state, after.id);
+              notes.push(out.message);
+              if (out.ok) state = out.state;
+            }
+          }
+        }
+        return { state, note: notes.length > 0 ? notes.join(' ') : 'No asylum inmate to treat.' };
       }
+      const inmate = firstAsylumInmate(campaign);
+      if (!inmate) return { state: campaign, note: 'No asylum inmate to treat.' };
       // Torture is a Psychiatrist privilege; the autonomous operative assumes the office.
       const res = tortureInmate({ ...campaign, currentOfficeId: 'psychiatrist' as const }, inmate.id);
       const state = res.ok ? { ...res.state, currentOfficeId: campaign.currentOfficeId } : campaign;

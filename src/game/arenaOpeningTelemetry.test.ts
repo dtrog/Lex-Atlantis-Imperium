@@ -69,18 +69,19 @@ test('every arena card shape starts a real-time show runtime (house, retinue, na
   }
 });
 
-test('source: all six arena launch paths call startArenaShow, never the ally turn', async () => {
+test('source: all arena-show missions, including the vetting trial, start through the six show calls and never the ally turn', async () => {
   const source = await readFile(path.join(here, '..', 'App.tsx'), 'utf8');
   assert.match(source, /from '\.\/game\/arenaShow'/);
   assert.equal(
     (source.match(/startArenaShow\(/g) ?? []).length,
     6,
-    'launchCombatMission, spectator arena, spectator bout, own-fighter bout, world challenge and season card each start a show'
+    'six startArenaShow call sites cover launchCombatMission (gladiator and trial paths), spectator arena, spectator bout, own-fighter bout, world challenge and season card'
   );
-  // launchCombatMission branches: arena -> startArenaShow, anything else -> old ally turn.
+  // launchCombatMission branches: every arena-show mission (including the
+  // once-per-campaign vetting trial) starts a show; anything else -> old ally turn.
   assert.match(
     source,
-    /missionType === 'gladiator_games'\s*\?\s*startArenaShow\(encounter, campaign\)\s*:\s*executeNpcAlliesTurn\(encounter, campaign\)/
+    /const started = isArenaShowMission\(missionType\)\s*\?\s*startArenaShow\(encounter, campaign\)\s*:\s*executeNpcAlliesTurn\(encounter, campaign\)/
   );
   // The only remaining executeNpcAlliesTurn calls are the non-arena branch and
   // the non-arena turn handler — no arena launch path executes an ally turn.

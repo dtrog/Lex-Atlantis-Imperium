@@ -191,7 +191,9 @@ test('source wiring: both verdict branches use the planned camera and the t9 cro
   assert.match(src, /addScaledVector\(dir, -1\.6\)/, 'attacker lead 1.6 m intact');
   assert.match(src, /addScaledVector\(dir, 1\.55 \* victimIndex\)/, 'victim spacing 1.55 m intact');
   // t9's reaction wiring must not be undone.
-  assert.ok((src.match(/ctx\.stadium\.triggerCrowdWave\?\.\(\);/g) ?? []).length >= 2, 'crowd wave still fires at the strike');
+  assert.ok((src.match(/ctx\.stadium\.triggerCrowdWave\?\.\('(laugh|cheer)'\);/g) ?? []).length >= 2, 'crowd wave still fires at the strike with a named reaction');
+  assert.ok(src.includes("triggerCrowdWave?.('laugh')"), 'humiliation uses the back-and-forth laugh wave');
+  assert.ok(src.includes("triggerCrowdWave?.('cheer')"), 'fatality keeps the full-lap cheer wave');
   assert.match(src, /arenaAudio\.playArenaCrowd\('laugh'\)/);
   assert.match(src, /arenaAudio\.playArenaCrowd\('cheer'\)/);
   assert.match(src, /data-arena-verdict-reaction=\{fatalityCine\?\.reaction \?\? 'none'\}/);

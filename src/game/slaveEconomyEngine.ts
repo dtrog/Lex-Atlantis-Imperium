@@ -55,10 +55,25 @@ export function slaveValue(slave: Slave): number {
   return appraisal;
 }
 
-/** Income a working slave generates per cycle. */
+/**
+ * Wave 90 — reduced rations are half rations. A working slave kept on `reduced`
+ * rations banks half the income (floored), so the 1 grain/cycle the cheap ration
+ * saves (worth 1.6 DA at SLAVE_GRAIN_PRICE / SLAVE_GRAIN_BATCH) is paid back in
+ * lost wages: a workRate-40 worker earns 4 DA on full rations and 2 DA on
+ * reduced rations. The cheap ration is a real trade (useful under granary
+ * pressure) rather than a free saving, and `all_full` out-earns `all_reduced`
+ * net of grain value.
+ */
+export const SLAVE_REDUCED_RATION_INCOME_DIVISOR = 2;
+
+/** Income a working slave generates per cycle (halved on reduced rations). */
 export function slaveIncome(slave: Slave): number {
   const workRate = clamp(num(slave.workRate), 0, 100);
-  return slave.working ? 2 + Math.floor(workRate / 20) : 0;
+  if (!slave.working) return 0;
+  const pay = 2 + Math.floor(workRate / 20);
+  return slave.rations === 'reduced'
+    ? Math.floor(pay / SLAVE_REDUCED_RATION_INCOME_DIVISOR)
+    : pay;
 }
 
 /** Food a slave consumes per cycle. */

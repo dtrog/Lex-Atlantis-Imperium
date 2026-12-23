@@ -705,14 +705,18 @@ function findRival(
   const raw = campaign.rivalFactions;
   const rivals = Array.isArray(raw) ? raw.filter((f): f is RivalFaction => isRecord(f) && typeof f.id === 'string') : [];
   if (rivalId === undefined || rivalId === null || rivalId === '') {
-    return rivals.length > 0 ? { rival: rivals[0], missing: null } : { rival: null, missing: 'no_rival' };
+    // Omitting rivalId picks the first *active* rival: a disenfranchised
+    // legation is a spent target and must not shadow a living one.
+    const active = rivals.find((faction) => !faction.disenfranchised);
+    return active ? { rival: active, missing: null } : { rival: null, missing: 'no_rival' };
   }
   const found = rivals.find((faction) => faction.id === rivalId);
   return found ? { rival: found, missing: null } : { rival: null, missing: 'unknown_rival' };
 }
 
 /**
- * Find the Whisper for `rivalId` (or the first rival when omitted).
+ * Find the Whisper for `rivalId` (or the first active rival when omitted).
+ * A disenfranchised rival is never a ready offer.
  *
  * The gate is the Council's exact gate: `canPerformStageGatedAction(campaign,
  * 'zersetzung', 'zersetzung')` (Trial of Spirit + stage feature + Custos
@@ -723,7 +727,7 @@ function findRival(
  * Status:
  *   'stage'         — Trial of Spirit / stage feature gate
  *   'office'        — office gate (Custos Umbrae, Speculator, Imperium/ mandate)
- *   'no_rival'      — no rival legation is on the board
+ *   'no_rival'      — no active rival legation is on the board (or the named one is disenfranchised)
  *   'unknown_rival' — rivalId does not match a rival
  *   'purse'         — fewer than 60 DA
  *   'unavailable'   — unreadable record / missing technique table row
@@ -756,6 +760,15 @@ export function whisperOffer(campaign: CampaignState, rivalId?: string): Whisper
       }
       return unavailable<WhisperOffer, WhisperStatus>(
         'No rival legation stands to whisper against.',
+        'no_rival'
+      );
+    }
+
+    // A disenfranchised rival is not a ready offer: no last-strike preview,
+    // and no Whisper may target it.
+    if (rival.disenfranchised) {
+      return unavailable<WhisperOffer, WhisperStatus>(
+        'That rival legation is already disenfranchised — there is nothing left to whisper against.',
         'no_rival'
       );
     }

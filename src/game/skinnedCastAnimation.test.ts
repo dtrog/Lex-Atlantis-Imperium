@@ -143,6 +143,33 @@ test('the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced m
   fast.dispose(); slow.dispose();
 });
 
+test('a real skinned humanoid holds the clamped defeat clip until its controller deliberately leaves defeat', async () => {
+  const gltf = await loadGlb(HIGH_RES_CAST_MODELS.citizen.url);
+  const built = buildSkinnedCastClips(gltf.scene, 'humanoid');
+  assert.ok(built, 'clips build from the exported citizen bones');
+  const controller = { value: 'defeat' };
+  const animator = new SkinnedCastAnimator(gltf.scene, built, { getState: () => controller.value }, 0);
+  for (let i = 0; i < 30; i += 1) animator.update(0.05, false);
+  assert.equal(animator.state, 'defeat');
+  const head = gltf.scene.getObjectByName('head')!;
+  const pelvis = gltf.scene.getObjectByName('pelvis')!;
+  const settledHead = head.quaternion.clone();
+  const settledPelvis = pelvis.quaternion.clone();
+  for (let i = 0; i < 60; i += 1) {
+    // A clamped mixer can leave sub-millidegree slerp noise; an upright loop would move radians.
+    assert.ok(animator.update(0.05, false) < 0.002, 'the held defeat pose must not drift or loop upright');
+  }
+  assert.ok(head.quaternion.angleTo(settledHead) < 0.05, 'head remains on the settled fall frame');
+  assert.ok(pelvis.quaternion.angleTo(settledPelvis) < 0.05, 'pelvis remains on the settled fall frame');
+  assert.equal(animator.state, 'defeat');
+  controller.value = 'idle';
+  let releaseStep = 0;
+  for (let i = 0; i < 8; i += 1) releaseStep += animator.update(0.05, false);
+  assert.equal(animator.state, 'idle', 'only the controller can release the fall');
+  assert.ok(releaseStep > 0.0001, 'the explicit return to idle is animated, not a pose snap during the hold');
+  animator.dispose();
+});
+
 test('HighResCastLibrary registers one mixer per live owner and reports, prunes and disposes skeletal diagnostics', async () => {
   const gltf = await loadGlb(HIGH_RES_CAST_MODELS.citizen.url);
   const built = buildSkinnedCastClips(gltf.scene, 'humanoid');

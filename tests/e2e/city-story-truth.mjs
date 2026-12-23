@@ -25,7 +25,8 @@ const OUT_DIR = path.join(REPO_ROOT, 'docs', 'screenshots');
 const STORY_SHOT = path.join(OUT_DIR, 'world-war-footing-live.png');
 // 41 entities after Wave 8 + the three Mädchen Yard entities added in Waves 14–15.
 // W2-STORY-01 is copy-only: it adds no mesh, label, pickable, entity or roster row.
-const EXPECTED_PICKABLES = 44;
+// Wave 90 (W2-LORE-01): +1 — the Acta Diurna bronze notice board (entity_acta_diurna).
+const EXPECTED_PICKABLES = 45;
 
 const driver = await AppDriver.start({
   build: process.env.CITY_STORY_E2E_BUILD === '1',
@@ -181,6 +182,9 @@ try {
     80,
     'The Eclipse Cathedral GLB did not report data-eclipse-cathedral-loaded="1"'
   );
+  await driver.waitFor(() => document.querySelector('[data-world-canvas]')?.getAttribute('data-skyline-facade-texture-loaded') === '1', 15000, 80, 'The gothic skyline facade sheet did not report data-skyline-facade-texture-loaded="1"');
+  assert.equal(await driver.cdp.evaluate(() => document.querySelector('[data-world-canvas]')?.getAttribute('data-skyline-facade-texture-loaded')), '1', 'the gothic skyline facade sheet is loaded on the shared skyline material');
+  assert.equal(await driver.cdp.evaluate(() => document.querySelector('[data-world-canvas]')?.getAttribute('data-skyline-facade-texture-fallback')), null, 'the skyline facade must not fall back to the flat 0x10121d shell');
 
   const magistrate = await readWorld();
   assert.match(magistrate.header, /Walk your city with/, 'the world header is readable');

@@ -236,7 +236,27 @@ export function dischargeInmate(
 
   if (inmate.originKind === 'heir') {
     const existing = state.dynasty.heirs.find((h) => h.id === origin);
-    if (existing) {
+    if (inmate.heirSnapshot) {
+      // W2-PSYCH-87-01 — the ward kept the whole mind it admitted. Restore
+      // that record (only the condition is cured), preferring it over both a
+      // stale roster copy and the legacy rebuild below.
+      const restoredHeir: DynastyHeir = {
+        ...inmate.heirSnapshot,
+        psyche: 100,
+        disorder: null,
+        psychState: steady,
+      };
+      const rosterHasHeir = state.dynasty.heirs.some((h) => h.id === restoredHeir.id);
+      state = {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          heirs: rosterHasHeir
+            ? state.dynasty.heirs.map((h) => (h.id === restoredHeir.id ? restoredHeir : h))
+            : [...state.dynasty.heirs, restoredHeir],
+        },
+      };
+    } else if (existing) {
       state = {
         ...state,
         dynasty: {

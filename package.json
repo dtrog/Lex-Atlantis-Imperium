@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "tidy": "node scripts/clean-workspace.mjs",
     "wave:check": "node scripts/gamedev-wave.mjs",
+    "asset:check": "node scripts/asset-provenance.mjs",
     "lint": "./node_modules/.bin/tsc --noEmit",
     "test": "./node_modules/.bin/tsx --test src/game/*.test.ts"
   },

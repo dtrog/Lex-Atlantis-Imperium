@@ -149,6 +149,8 @@ export interface CombatArena3DProps {
   onSpectacleUnleashBeast?: (beast: SpectacleBeast) => void;
   onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
   onSpectacleVerdict?: (choice: 'spare' | 'slay' | 'humiliate') => void;
+  /** Leave the optional vetting trial without a verdict. */
+  onSkipArenaTrial?: () => void;
   /** The sovereign's pre-fight wager (Wave 2). Optional: absent means the purse stays shut. */
   onPlaceWager?: (kind: ArenaBetKind, amount: number) => void;
   /** Wave 7 — advance the real-time show by one or more fixed steps (rAF accumulator). */
@@ -438,6 +440,7 @@ const gridToWorld = (x: number, y: number, terrain?: TerrainType): THREE.Vector3
 
 const MISSION_TITLES: Record<string, string> = {
   gladiator_games: 'Amphitheatrum Atlantidis',
+  arena_trial: 'Trial of the Thumb',
   vetting_duel: 'Gladiatorum Sodalitas · Regula Octava',
   brawl: 'Under-Forum Alley Brawl',
   siege: 'Imperial Tactical Siege',
@@ -1311,6 +1314,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   onSpectacleUnleashBeast,
   onSpectacleBuyMob,
   onSpectacleVerdict,
+  onSkipArenaTrial,
   onPlaceWager,
   onArenaShowTick,
   onPlaceArenaShowLiveBet,
@@ -1445,6 +1449,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const lastSpectacleVerdictRef = useRef(combat.spectacleVerdict);
   const lastSpectacleEpochRef = useRef(loadEpoch);
   const humiliationPropsRef = useRef<THREE.Object3D[]>([]);
+  const trialVerdictAutoOpenedRef = useRef<string | null>(null);
 
   const arenaShow = combat.arenaShow;
   const hasArenaShow = Boolean(arenaShow);
@@ -1452,6 +1457,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   /** The real-time arena theatre: auto-open from the world's enter button, or
    * any show put into Full Screen Battle. Dense HUDs stay mounted behind HUD. */
   const arenaTheatre = Boolean(arenaShow && battleFullscreen);
+  /** The vetting rite reuses the show, but never pays a purse or sanctions a kill. */
+  const isArenaTrial = combat.missionType === 'arena_trial';
   // Wave 8 — Action director camera. Starts armed for a real-time show that
   // opens on the Action preset; a drag or another preset hands the camera back
   // to the player until they pick Action again. A ref survives combat ticks.
@@ -2431,6 +2438,18 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       }
 
       stadium.update(dt, clock.elapsed);
+      const crowdWave = stadium.getCrowdWaveState?.();
+      if (crowdWave) {
+        // Diagnostics only: read the instanced seats after their matrices have
+        // been written. A moving crowd body must show actual lifted seats and
+        // raised arms, not merely the selected verdict texture.
+        const waveText = crowdWave.active
+          ? `${crowdWave.kind}:${Math.round(crowdWave.progress * 100)}:${crowdWave.liftedSeats}:${crowdWave.raisedArms}:${crowdWave.peakLift.toFixed(3)}`
+          : 'idle';
+        if (container.getAttribute('data-arena-crowd-wave') !== waveText) {
+          container.setAttribute('data-arena-crowd-wave', waveText);
+        }
+      }
       const bannerTexturesLoaded = String(stadium.root.userData.bannerTexturesLoaded ?? 0);
       if (container.getAttribute('data-arena-banner-textures-loaded') !== bannerTexturesLoaded) {
         container.setAttribute('data-arena-banner-textures-loaded', bannerTexturesLoaded);
@@ -3667,11 +3686,26 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     attackerSpot.y = 0;
     const attackerYaw = Math.atan2(dir.x, dir.z);
     const victimYaw = Math.atan2(-dir.x, -dir.z);
-    for (const actor of [attacker, ...cineVictims]) {
-      actor.defeatedAt = undefined;
+    // Wave two — the verdict does not raise the dead. Only the attacker resets
+    // to a standing challenge; every fallen victim keeps the completed defeat
+    // pose from the blowing blow. Resetting defeatedAt here used to classify
+    // them as live actors and setState('idle') popped them upright for the wind-up.
+    attacker.defeatedAt = undefined;
+    attacker.ctrl.setWeaponTrail(false);
+    attacker.ctrl.setState('idle', { forceRestart: true, duration: 10 });
+    for (const actor of cineVictims) {
       actor.ctrl.setWeaponTrail(false);
-      actor.ctrl.setState('idle', { forceRestart: true, duration: 10 });
+      if (actor.ctrl.getState() !== 'defeat') {
+        actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+      }
     }
+    const reportFallenPose = () => {
+      containerRef.current?.setAttribute(
+        'data-arena-verdict-fallen',
+        cineVictims.map((actor) => actor.ctrl.getState()).join(','),
+      );
+    };
+    reportFallenPose();
     attacker.rig.root.position.copy(attackerSpot);
     attacker.current.copy(attackerSpot);
     attacker.target.copy(attackerSpot);
@@ -3828,26 +3862,50 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       const localSideX = side.x * Math.cos(victimYaw) - side.z * Math.sin(victimYaw);
       const localSideZ = side.x * Math.sin(victimYaw) + side.z * Math.cos(victimYaw);
       for (const target of humTargets) {
-        const bodyHeight = target.actor.isBeast
-          ? (target.actor.skeletalModelId === 'lion' ? 2.03 : 1.70)
-          : 1.85;
+        // Worn mock props follow the rig part they belong on (the same anchors
+        // as attachArenaGear). The defeated body is horizontal now: upright
+        // root-space heights would leave a hat, chicken or diaper floating
+        // above it. Ground props (pram, unattached fallback) stay on the sand.
+        const rig = target.actor.rig;
+        const s = rig.scale;
+        const isBeast = target.actor.isBeast;
         let scale = 1.3;
-        let off = 0.62;
-        let py = 0.02;
+        let parent: THREE.Object3D = rig.root;
+        const position = new THREE.Vector3(localSideX * 0.62, 0.02, localSideZ * 0.62);
         switch (target.propId) {
-          case 'rubber_chicken': scale = 1.85; off = 0.38; py = bodyHeight * 0.54; break;
-          case 'pacifier_scepter': scale = 1.32; off = 0.68; py = 0.03; break;
-          case 'pram_of_the_fallen': scale = 1.45; off = 0.76; py = 0.02; break;
-          case 'cap_and_bells': scale = target.actor.isBeast ? 1.5 : 1.28; off = 0; py = bodyHeight - 0.31; break;
-          case 'diaper_of_shame': scale = 1.38; off = 0.25; py = bodyHeight * 0.5; break;
+          case 'rubber_chicken':
+          case 'pacifier_scepter':
+            scale = target.propId === 'rubber_chicken' ? 1.85 : 1.32;
+            if (isBeast) {
+              parent = rig.parts.head;
+              position.set(0, 0.12 * s, 0.1 * s);
+            } else {
+              parent = rig.parts.rightArm;
+              position.set(0, -0.36 * s, 0.06 * s);
+            }
+            break;
+          case 'pram_of_the_fallen':
+            scale = 1.45;
+            position.set(localSideX * 0.76, 0.02, localSideZ * 0.76);
+            break;
+          case 'cap_and_bells':
+            scale = isBeast ? 1.5 : 1.28;
+            parent = rig.parts.head;
+            position.set(0, 0, 0);
+            break;
+          case 'diaper_of_shame':
+            scale = 1.38;
+            parent = rig.parts.torso;
+            position.set(0, 0, 0);
+            break;
           default: break;
         }
         const prop = createArenaGearProp(target.propId as ArenaWeaponId, scale);
         if (!prop) continue;
         prop.name = `arena_humiliation_${target.propId}`;
         prop.userData.humiliationProp = true;
-        prop.position.set(localSideX * off, py, localSideZ * off);
-        target.actor.rig.root.add(prop);
+        prop.position.copy(position);
+        parent.add(prop);
         humiliationPropsRef.current.push(prop);
       }
     };
@@ -3898,11 +3956,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       );
       fatalitySlowUntilRef.current = performance.now() + 1700;
       if (cineKind === 'humiliation') {
-        // The mockery rigs pop on at the strike. No blade, no blood: the hit is
-        // a flinch for pink confetti, and every fallen opponent gets a prop.
+        // The mockery rigs pop on at the strike. No blade, no blood: pink
+        // confetti lands over the already fallen. Do not play the upright hit
+        // clip here — even a flinch would stand a defeated actor back up.
         for (const target of humTargets) {
-          target.actor.ctrl.setState('hit', { forceRestart: true, duration: 0.44, hitColor: 0xffc4e3 });
+          if (target.actor.ctrl.getState() !== 'defeat') {
+            target.actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+          }
         }
+        reportFallenPose();
         buildHumiliationProps();
         if (!reduced) {
           for (const target of humTargets) {
@@ -3925,7 +3987,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           ctx.cameraAnimating = true;
         }
         // The tiers answer the thumb at the contact beat: a wave and a laugh.
-        ctx.stadium.triggerCrowdWave?.();
+        // Mockery answers with the double-back laugh, not the stately victory ola.
+        ctx.stadium.triggerCrowdWave?.('laugh');
         try {
           arenaAudio.playArenaCrowd('laugh');
         } catch {
@@ -3933,7 +3996,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         }
         return;
       }
-      victim.ctrl.setState('hit', { forceRestart: true, duration: 0.42, hitColor: 0xff6a56 });
+      // If the bout already left the victim in defeat, keep that pose. A hit
+      // clip would revive the body just to knock it down again; only a rare
+      // non-defeated victim needs the ordinary kill reaction.
+      if (victim.ctrl.getState() !== 'defeat') {
+        victim.ctrl.setState('hit', { forceRestart: true, duration: 0.42, hitColor: 0xff6a56 });
+      }
       if (!reduced) {
         if (finisher.slashScale > 0) {
           ctx.vfx.spawnSlashArc({
@@ -3963,7 +4031,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         ctx.cameraAnimating = true;
       }
       // The tiers answer the thumb at the contact beat: a wave and a cheer.
-      ctx.stadium.triggerCrowdWave?.();
+      // The fatality keeps the original full-lap victory ola.
+      ctx.stadium.triggerCrowdWave?.('cheer');
       try {
         arenaAudio.playArenaCrowd('cheer');
       } catch {
@@ -3974,6 +4043,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Diagnostics only — once the push-in has settled (~0.85 s at the render
     // loop's lerp rate), record the real strike camera state for live checks.
     beat(strikeDelay + 0.85, () => {
+      reportFallenPose();
       if (reduced) return;
       containerRef.current?.setAttribute(
         'data-arena-verdict-camera',
@@ -3983,7 +4053,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
     // Beat 3 - the body drops; the second, wider gold ring sells the arena hit.
     beat(strikeDelay + 0.24, () => {
-      if (cineKind === 'fatality') victim.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+      // The fatality victim is already lying in that same defeat pose from the
+      // bout and held it through wind-up. Restarting the clip here would first
+      // stand the body up; only arm the fall if a save/load left it upright.
+      if (cineKind === 'fatality' && victim.ctrl.getState() !== 'defeat') {
+        victim.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+      }
     });
     beat(strikeDelay + 0.46, () => {
       if (reduced) return;
@@ -4014,6 +4089,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       clearHumiliationProps();
       containerRef.current?.removeAttribute('data-arena-cinematic-gear');
       containerRef.current?.removeAttribute('data-arena-verdict-camera');
+      containerRef.current?.removeAttribute('data-arena-verdict-fallen');
       fatalitySlowUntilRef.current = 0;
       finisherCamRef.current = 0;
       for (const saved of savedActors) {
@@ -4028,7 +4104,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         actor.markers.forEach((marker, index) => { marker.visible = saved.markerVisible[index] ?? true; });
         actor.ctrl.setWeaponTrail(false);
         if (saved.state === 'defeat') {
-          actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+          // The fallen victim never left the hold; restarting defeat here would
+          // make it pop upright before falling a second time.
+          if (actor.ctrl.getState() !== 'defeat') {
+            actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
+          }
         } else if (saved.state === 'idle' || saved.state === 'move') {
           actor.ctrl.setState(saved.state, { forceRestart: true });
         }
@@ -4267,7 +4347,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       ? `${combat.spectatorBout.fighter.name} vs ${combat.spectatorBout.victim.name}`
       : combat.spectatorBout.fighter.name
     : '';
-  const showHeading = spectacleCard?.title ?? houseShowTitle;
+  const showHeading = isArenaTrial
+    ? 'Trial of the Thumb — Nonlethal House Card'
+    : spectacleCard?.title ?? houseShowTitle;
   const showFighterLine =
     spectacleFighterLine ||
     (arenaShow ? 'The house against the card — the sand decides' : '');
@@ -4332,6 +4414,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const fighterStates = arenaShow?.fighters ?? {};
   const liveOdds = arenaShow ? liveBookOdds(combat) : null;
   const liveBookOpen = Boolean(arenaShow) && !arenaShow?.finished && combat.phase === 'player';
+  const trialCoachOpen = isArenaTrial && arenaShowLive && arenaShow?.liveMarket?.round === 0 && (arenaShow?.liveBets.length ?? 0) === 0;
   const unsettledLiveBets = arenaShow
     ? arenaShow.liveBets.filter((bet) => !bet.settled).length
     : 0;
@@ -4707,6 +4790,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     </div>
   ) : null;
 
+  // A trial ends with the thumbs in front of the sovereign, not hidden behind
+  // a notification button. Open once at terminal; closing it by hand stays closed.
+  useEffect(() => {
+    if (!isArenaTrial || !hasArenaShow || !arenaShow?.finished) return;
+    if (combat.phase !== 'victory' && combat.phase !== 'defeat') return;
+    const key = `${loadEpoch}:${combat.missionType}:${combat.phase}`;
+    if (trialVerdictAutoOpenedRef.current === key) return;
+    trialVerdictAutoOpenedRef.current = key;
+    setArenaOverlay('verdict');
+  }, [isArenaTrial, hasArenaShow, arenaShow?.finished, combat.missionType, combat.phase, loadEpoch]);
+
   // Short/narrow watch screens: the whole show scrolls (the stage keeps a
   // usable floor), so the wager, interventions, verdict and conclude CTA are
   // always reachable. Safe-area insets keep the bill clear of notches and home
@@ -4725,6 +4819,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       data-battle-clean={battleClean ? 'true' : 'false'}
       data-battle-intel={battleIntelOpen ? 'open' : 'closed'}
       data-arena-theatre={arenaTheatre ? 'true' : 'false'}
+      data-arena-trial={isArenaTrial ? 'true' : 'false'}
+      data-arena-trial-coach={trialCoachOpen ? 'available' : isArenaTrial && arenaShowLive && (arenaShow?.liveBets.length ?? 0) > 0 ? 'placed' : 'none'}
       data-arena-berserk={berserkHeirUnit ? 'true' : 'false'}
       data-arena-overlay={arenaOverlay ?? 'none'}
       data-arena-cinematic={fatalityCine ? 'true' : 'false'}
@@ -5015,10 +5111,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           <div>
             <h2 className="font-display text-lg text-[#F5DBA0]">{showHeading}</h2>
             <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#3EE8D2]">
-              {spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE{' '}
-              {showPurse} DA · LETHAL CARD
+              {isArenaTrial
+                ? `${spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · NONLETHAL TRIAL · NO PURSE · NO XP`
+                : `${spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE ${showPurse} DA · LETHAL CARD`}
             </p>
           </div>
+          {isArenaTrial && (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="arena-trial-controls">
+              {trialCoachOpen && onPlaceArenaShowLiveBet && (
+                <button
+                  type="button"
+                  data-testid="arena-trial-coach"
+                  title="Before the first fall: stake 25 DA on the house. This is the only house-backing prompt; the trial still remains optional."
+                  onClick={() => onPlaceArenaShowLiveBet('house', 25)}
+                  className="rounded border border-[#D4A44A] bg-[#2A2114] px-2.5 py-1 font-display text-[10px] font-bold uppercase tracking-wider text-[#F5DBA0] hover:bg-[#3B2D1B]"
+                >
+                  Back the House — 25 DA
+                </button>
+              )}
+              {arenaShowLive && onSkipArenaTrial && (
+                <button
+                  type="button"
+                  data-testid="arena-trial-skip"
+                  title="Skip this optional trial. The inquiry docket is unchanged; no trial completion or career loss is recorded."
+                  onClick={() => onSkipArenaTrial()}
+                  className="rounded border border-[#342C26] bg-[#121016] px-2.5 py-1 font-mono-num text-[10px] uppercase text-[#C6BAA6] hover:border-[#6B573C]"
+                >
+                  Skip trial
+                </button>
+              )}
+            </div>
+          )}
           {berserkHeirUnit && (
             <div
               data-testid="arena-berserk-badge"
@@ -5139,10 +5262,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     <button
                       type="button"
                       data-testid="arena-theatre-return"
+                      disabled={isArenaTrial && combat.phase === 'victory' && !verdictGiven}
+                      title={isArenaTrial && combat.phase === 'victory' && !verdictGiven ? 'Give the trial thumb — spare or humiliate — before leaving the sand.' : undefined}
                       onClick={onConcludeCombat}
-                      className="px-2 py-1 rounded text-[10px] font-mono-num uppercase border bg-[#D4A44A] border-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860] transition-colors"
+                      className="px-2 py-1 rounded text-[10px] font-mono-num uppercase border bg-[#D4A44A] border-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      Return to Arena
+                      {isArenaTrial ? 'Finish the Rite' : 'Return to Arena'}
                     </button>
                   </>
                 )}
@@ -6581,7 +6706,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           {/* Spectacle outcome: the verdict card, the thumbs, then one action */}
           {combat.spectacle && (combat.phase === 'victory' || combat.phase === 'defeat') && (
             <div data-arena-theatre-outcome='true' className="px-5 pb-5 flex flex-col items-center gap-2">
-              {grade ? (
+              {isArenaTrial ? (
+                <div
+                  data-testid="spectacle-verdict"
+                  data-trial="true"
+                  data-verdict={combat.spectacleVerdict ?? 'pending'}
+                  className="w-full max-w-2xl rounded-md border border-[#D4A44A]/60 bg-[#0B0A0C]/92 px-4 py-3 space-y-2"
+                >
+                  <div className="font-display text-lg tracking-[0.3em] text-[#F5DBA0] uppercase">
+                    Trial of the Thumb
+                  </div>
+                  <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                    A nonlethal vetting rite · no purse · no XP · no career marked
+                  </div>
+                  <p className="font-serif text-[13px] leading-relaxed text-[#EAE1D0]">
+                    {combat.phase === 'victory'
+                      ? verdictGiven
+                        ? 'The rite is complete. Your thumb has been read; take this verdict back to the inquiry docket.'
+                        : 'The house has carried the day. The fallen await your thumb — spare their blood or let the tiers laugh.'
+                      : 'The house is beaten, but this trial takes no heads and marks no career. Return to the inquiry docket when you are ready.'}
+                  </p>
+                  <p className="font-mono-num text-[10px] text-[#C6BAA6]">
+                    {combat.phase === 'victory' && !verdictGiven
+                      ? 'The slay thumb is refused here. Choose spare or humiliate to finish the rite.'
+                      : 'The Examinator-III inquiries and the campaign beyond them remain exactly where you left them.'}
+                  </p>
+                </div>
+              ) : grade ? (
                 <div
                   data-testid="spectacle-verdict"
                   data-grade={grade.grade}
@@ -6677,16 +6828,18 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   <button
                     type="button"
                     data-testid="spectacle-verdict-slay"
-                    disabled={verdictGiven}
+                    disabled={verdictGiven || isArenaTrial}
                     title={
                       verdictGiven
                         ? 'The thumbs have already been given.'
-                        : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius.'
+                        : isArenaTrial
+                          ? 'Trial of the Thumb is nonlethal: the slay thumb is refused. Spare the fallen or humiliate them.'
+                          : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius.'
                     }
                     onClick={() => onSpectacleVerdict('slay')}
                     className="px-3 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    slay · −6 ethics
+                    {isArenaTrial ? 'slay · forbidden in trial' : 'slay · −6 ethics'}
                   </button>
                   <button
                     type="button"
@@ -6712,8 +6865,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <button
                 type="button"
                 data-testid="combat-conclude"
+                disabled={isArenaTrial && combat.phase === 'victory' && !verdictGiven}
+                title={isArenaTrial && combat.phase === 'victory' && !verdictGiven ? 'Give the trial thumb — spare or humiliate — before leaving the sand.' : undefined}
                 onClick={onConcludeCombat}
-                className={`px-6 py-2.5 rounded font-display font-bold text-xs uppercase tracking-wider transition-colors ${
+                className={`px-6 py-2.5 rounded font-display font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                   combat.phase === 'victory'
                     ? 'bg-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860]'
                     : 'bg-[#732B2B] text-[#F5DBA0] hover:bg-[#8C3B3B]'

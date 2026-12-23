@@ -14,6 +14,7 @@ import type {
   IntercessioRecord,
   MissionType,
 } from './types';
+import { arenaTrialPending } from './arenaTrial';
 import {
   canAccessStageFeature,
   canAccessStageTheater,
@@ -162,6 +163,7 @@ export function canLaunchCombatMission(
     'vetting_duel',
     'brawl',
     'gladiator_games',
+    'arena_trial',
     'siege',
     'assassination',
   ];
@@ -171,6 +173,15 @@ export function canLaunchCombatMission(
   const stage = deriveProgressionStage(campaign);
   if (missionType === 'vetting_duel') {
     return { allowed: true, reason: '' };
+  }
+  if (missionType === 'arena_trial') {
+    if (arenaTrialPending(campaign)) return { allowed: true, reason: '' };
+    return {
+      allowed: false,
+      reason: campaign.vetting?.completed
+        ? 'The Trial of the Thumb is a vetting rite, already behind you.'
+        : 'You have already faced the Trial of the Thumb this campaign.',
+    };
   }
   if (stage === 'vetting') {
     return {

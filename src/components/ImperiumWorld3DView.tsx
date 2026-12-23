@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { audioEngine } from '../game/audio';
+import { arenaTrialPending } from '../game/arenaTrial';
 import { voiceEngine } from '../game/voiceEngine';
 import { examinatorSting, nextZoneCue, worldZoneFor, type WorldZoneId } from '../game/worldAudio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
@@ -72,6 +73,16 @@ import {
   flamenAetherisLine,
   flamenAetherisStatsLine,
 } from '../game/aetherSanctuaryStory';
+import {
+  ACTA_DIURNA_CATEGORY,
+  ACTA_DIURNA_ENTITY_ID,
+  ACTA_DIURNA_NAME,
+  ACTA_DIURNA_SITE,
+  ACTA_DIURNA_SUBTITLE,
+  actaDiurnaBlurb,
+  actaDiurnaBoard,
+  actaDiurnaVeteranBlurb,
+} from '../game/actaDiurna';
 import {
   MADCHEN_DRILLMASTER_NAME,
   MADCHEN_DRILLMASTER_OFFSET,
@@ -150,6 +161,7 @@ import {
 } from './world3d';
 import { WORLD_TEXTURES, WORLD_TEXTURE_KEYS, type WorldTextureKey } from './world3d/worldTextures';
 import { WAVE18_TEXTURES, WAVE18_TEXTURE_KEYS, type Wave18TextureKey } from './world3d/worldTexturesWave18';
+import { WAVE87_TEXTURES, WAVE87_TEXTURE_KEYS, type Wave87TextureKey } from './world3d/worldTexturesWave87';
 import { createLivingAtmosphere } from './world3d/livingAtmosphere';
 import {
   HighResCastLibrary,
@@ -209,7 +221,8 @@ export interface WorldEntityMetadata {
     | 'Shadow Chancery'
     | 'Doctrinal Office'
     | 'Aetheric Faith'
-    | 'Mädchen Vanguard';
+    | 'Mädchen Vanguard'
+    | 'Forum Gazette';
   description: string;
   imagePath: string;
   statsLine: string;
@@ -227,6 +240,8 @@ interface ImperiumWorld3DViewProps {
   campaign: CampaignState;
   onNavigateTheater: (theater: ActiveTheater) => void;
   onLaunchGladiatorGames: () => void;
+  /** One nonlethal vetting show directly from the Amphitheatrum prompt. */
+  onLaunchArenaTrial?: () => void;
   onPerformCivicDuty: (dutyId: string, choiceId: string) => WorldRiteOutcome;
   onAnswerVetting: (inquiryId: string, optionIndex: number) => { accepted: boolean; feedback: string };
   onLaunchVettingDuel: () => void;
@@ -518,7 +533,7 @@ function isDistrictLabel(title: string): boolean {
 
 /** Office/venue labels stay readable at the offices landmark but not in overview. */
 function isVenueLabel(title: string): boolean {
-  return /^(Eugenicist|Chemist|Psychiatrist|Executioner|Libitinarius|Officina Generis|THE BROKER'S SCALE)$/i.test(title);
+  return /^(Eugenicist|Chemist|Psychiatrist|Executioner|Libitinarius|Officina Generis|THE BROKER'S SCALE|ACTA DIURNA)$/i.test(title);
 }
 
 /**
@@ -814,6 +829,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   campaign,
   onNavigateTheater,
   onLaunchGladiatorGames,
+  onLaunchArenaTrial,
   onPerformCivicDuty,
   onAnswerVetting,
   onLaunchVettingDuel,
@@ -934,9 +950,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       name: 'Veteran Citizen',
       subtitle: 'Civic Quarter · Neighbour',
       category: 'Houses & Citizens',
-      description: 'A weathered veteran of the old campaigns, watching the Quarter from the edge of the forum. The 3D figure is modelled from the citizen-hero plate; his coat has seen more winters than most offices.',
+      description: actaDiurnaVeteranBlurb(campaign),
       imagePath: ASSET_PATHS.heroPortrait,
-      statsLine: 'Civic Quarter neighbour · 3D portrait from the 2D plate',
+      statsLine: `Civic Quarter neighbour · crier of the Acta Diurna · Hostile War: ${actaDiurnaBoard(campaign).warCount}`,
       position: [4.05, 0, 5.72],
     });
 
@@ -1365,6 +1381,23 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actionTarget: { kind: 'office_practice' },
     });
 
+    // 5d) Acta Diurna — the Forum's bronze notice board (W2-LORE-01). The board
+    // reads only state that already exists, through actaDiurna.ts: the city's
+    // temper, the war footing, the newest chronicle act and the newest pending
+    // dispatch's title and actor — never its body or outcome. The same four
+    // lines are printed in the dossier block below and read aloud on the
+    // Veteran Citizen. Read-only: no save field, no engine state.
+    list.push({
+      id: ACTA_DIURNA_ENTITY_ID,
+      name: ACTA_DIURNA_NAME,
+      subtitle: ACTA_DIURNA_SUBTITLE,
+      category: ACTA_DIURNA_CATEGORY,
+      description: actaDiurnaBlurb(),
+      imagePath: ASSET_PATHS.loreForum,
+      statsLine: actaDiurnaBoard(campaign).statsLine,
+      position: [ACTA_DIURNA_SITE.x, 0, ACTA_DIURNA_SITE.z],
+    });
+
     // 6) Rival Leaders Legation
     campaign.rivalFactions.forEach((rival, idx) => {
       const rx = 8.4 + (idx % 2) * 2.6;
@@ -1702,13 +1735,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const wave6DamaskBanners: THREE.Mesh[] = [];
 
     const loadWorldTexture = (
-      key: WorldTextureKey | Wave18TextureKey,
+      key: WorldTextureKey | Wave18TextureKey | Wave87TextureKey,
       onReady: (texture: THREE.Texture) => void,
     ): void => {
       const spec =
         key in WORLD_TEXTURES
           ? WORLD_TEXTURES[key as WorldTextureKey]
-          : WAVE18_TEXTURES[key as Wave18TextureKey];
+          : key in WAVE18_TEXTURES
+            ? WAVE18_TEXTURES[key as Wave18TextureKey]
+            : WAVE87_TEXTURES[key as Wave87TextureKey];
       new THREE.TextureLoader().load(
         spec.url,
         (texture) => {
@@ -2213,7 +2248,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
 
     // Distant gothic skyline — ink-black cathedral silhouettes with candle-lit
     // lancets. They sit beyond the walkable bounds and give the bay its depth.
-    const skylineMat = createSurfaceMat(0x10121d, 0.95, 0.08);
+    // Typed as the standard surface material so the Wave-87 facade loader can
+    // set map/emissiveMap directly; on the software path createSurfaceMat
+    // returns a MeshLambertMaterial which exposes the same properties.
+    const skylineMat = createSurfaceMat(0x10121d, 0.95, 0.08) as THREE.MeshStandardMaterial;
     const skylineBannerMat = createSurfaceMat(0x641c24, 0.88, 0.05);
     [
       { x: -24, z: -11, w: 4.3, d: 4.1, h: 10.5, spire: 5.8, accent: windowGlowMat },
@@ -2269,6 +2307,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       group.add(banner);
       addInkOutline(group);
       scene.add(group);
+    });
+
+    // W2-SKYLINE-01 — one generated gothic facade sheet on the shared skyline
+    // material covers every face of all 8 towers (32 faces). The same sheet is
+    // its own emissive map: the stone is near-black so the lit glass reads at
+    // distance without a light, geometry or pickable change.
+    loadWorldTexture('skylineGothicFacade', (texture) => {
+      skylineMat.map = texture;
+      skylineMat.color.setHex(0xffffff);
+      skylineMat.emissiveMap = texture;
+      skylineMat.emissive.setHex(0xffffff);
+      skylineMat.emissiveIntensity = 0.5;
+      skylineMat.needsUpdate = true;
     });
 
     // Wave 88 — Eclipse Cathedral in the empty skyline gap (W2-ECLIPSE-CATHEDRAL-01).
@@ -4047,6 +4098,86 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     addInkOutline(brokerGroup);
     attachPickableTo(staticPickables, brokerGroup, 'entity_brokers_scale');
     scene.add(brokerGroup);
+
+    // ==================== 7a3b. ACTA DIURNA — THE FORUM'S BRONZE NOTICE BOARD (W2-LORE-01) ====================
+    // A 2.2 × 0.5 m bronze slab at (2.9, 8.95), reading face toward +z (south),
+    // in the open band between the civic-post arc and the Marble court. The
+    // site and footprint are pinned by actaDiurna.test.ts against the walk mask,
+    // the three posts, the Chancery, the Aetherium, the Marble court and the
+    // arena bowl. Low-segment primitives on the shared brass material; no new
+    // textures, no GLB, no audio, no state. Its four posted lines are live in
+    // the dossier block (actaDiurnaBoard) — the mesh itself is static.
+    const actaDiurnaGroup = new THREE.Group();
+    actaDiurnaGroup.position.set(ACTA_DIURNA_SITE.x, 0, ACTA_DIURNA_SITE.z);
+    const actaBronzeMat = createSurfaceMat(0x8a6a34, 0.4, 0.82);
+    const actaVerdigrisMat = createSurfaceMat(0x2f4a44, 0.78, 0.25);
+    const actaInkMat = createSurfaceMat(0x211a14, 0.86, 0.12);
+
+    // Two stepped bronze feet and uprights inside the slab's own footprint.
+    for (const sx of [-0.86, 0.86]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.48), actaBronzeMat);
+      foot.position.set(sx, 0.05, 0);
+      actaDiurnaGroup.add(foot);
+      const upright = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.14), actaBronzeMat);
+      upright.position.set(sx, 0.4, -0.06);
+      actaDiurnaGroup.add(upright);
+    }
+    const actaPlinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.4), actaBronzeMat);
+    actaPlinth.position.set(0, 0.56, 0);
+    actaDiurnaGroup.add(actaPlinth);
+
+    // The bronze slab: 2.2 wide, 1.4 tall, 0.16 thick, its bottom lip 0.62 up.
+    const actaSlab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.16), actaBronzeMat);
+    actaSlab.position.set(0, 1.32, 0);
+    actaDiurnaGroup.add(actaSlab);
+
+    // Verdigris cornice and side rails framing the slab, with brass finials.
+    const actaCornice = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.3), actaVerdigrisMat);
+    actaCornice.position.set(0, 2.06, 0.02);
+    actaDiurnaGroup.add(actaCornice);
+    for (const sx of [-1.06, 1.06]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.42, 0.26), actaVerdigrisMat);
+      rail.position.set(sx, 1.32, 0.02);
+      actaDiurnaGroup.add(rail);
+    }
+    for (const sx of [-1.0, 1.0]) {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.08, 6), brassMat);
+      collar.position.set(sx, 2.16, 0.02);
+      actaDiurnaGroup.add(collar);
+      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), brassMat);
+      finial.position.set(sx, 2.26, 0.02);
+      actaDiurnaGroup.add(finial);
+    }
+
+    // Inscription face (proud of the slab, facing +z) and the posted lines cast
+    // as thin brass rules — deterministic widths, no text texture.
+    const actaFace = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.08, 0.04), actaInkMat);
+    actaFace.position.set(0, 1.32, 0.095);
+    actaDiurnaGroup.add(actaFace);
+    const actaRuleWidths = [1.56, 1.34, 1.5, 1.22, 0.98, 1.4];
+    actaRuleWidths.forEach((width, index) => {
+      const rule = new THREE.Mesh(new THREE.BoxGeometry(width, 0.035, 0.02), brassMat);
+      rule.position.set(-0.62 + width / 2, 1.66 - index * 0.135, 0.12);
+      actaDiurnaGroup.add(rule);
+    });
+    // A brass header plate and a small bronze eagle over the cornice.
+    const actaHeaderPlate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.05), brassMat);
+    actaHeaderPlate.position.set(0, 1.9, 0.1);
+    actaDiurnaGroup.add(actaHeaderPlate);
+    for (const dir of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.16), brassMat);
+      wing.position.set(dir * 0.3, 2.2, 0.02);
+      wing.rotation.z = dir * 0.32;
+      actaDiurnaGroup.add(wing);
+    }
+    const actaEagleBody = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.12), brassMat);
+    actaEagleBody.position.set(0, 2.21, 0.02);
+    actaDiurnaGroup.add(actaEagleBody);
+
+    addStaticLabel(actaDiurnaGroup, 'ACTA DIURNA', '#E0B04E', 2.95, 'Forum · Posted Acts of the City');
+    addInkOutline(actaDiurnaGroup);
+    attachPickableTo(staticPickables, actaDiurnaGroup, 'entity_acta_diurna');
+    scene.add(actaDiurnaGroup);
 
     // ==================== 7a4. THE NOCTURNE — TAVERN & VICE DOMUS (W3) ====================
     // A compact gothic vaulted hall on the south-west lane. Its site
@@ -8463,6 +8594,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         container.removeAttribute(WAVE18_TEXTURES[key].attr);
         container.removeAttribute(WAVE18_TEXTURES[key].fallbackAttr);
       }
+      for (const key of WAVE87_TEXTURE_KEYS) {
+        container.removeAttribute(WAVE87_TEXTURES[key].attr);
+        container.removeAttribute(WAVE87_TEXTURES[key].fallbackAttr);
+      }
       for (const attr of [
         'data-rose-texture-loaded',
         'data-rose-texture-fallback',
@@ -8886,14 +9021,27 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                   Step onto the sand?
                 </p>
               </div>
-              <button
-                type="button"
-                data-testid="world3d-launch-ap-combat"
-                onClick={() => onLaunchGladiatorGames()}
-                className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider shrink-0"
-              >
-                Enter the Real-Time Show
-              </button>
+              <div className="flex flex-col items-stretch gap-1.5 shrink-0">
+                {arenaTrialPending(campaign) && onLaunchArenaTrial && (
+                  <button
+                    type="button"
+                    data-testid="world3d-launch-arena-trial"
+                    onClick={() => onLaunchArenaTrial()}
+                    title="A once-per-campaign nonlethal real-time show before the Examinator-III inquiries."
+                    className="px-3 py-1.5 rounded bg-[#D4A44A] hover:bg-[#E4B860] text-[#0D0B0E] font-display font-bold text-[11px] uppercase tracking-wider"
+                  >
+                    Enter the Trial of the Thumb
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="world3d-launch-ap-combat"
+                  onClick={() => onLaunchGladiatorGames()}
+                  className="px-3 py-1.5 rounded border border-[#D4A44A]/70 bg-[#251E18] hover:bg-[#342A20] text-[#F5DBA0] font-display font-bold text-[11px] uppercase tracking-wider"
+                >
+                  Enter the Real-Time Show
+                </button>
+              </div>
             </div>
           )}
 
@@ -9081,6 +9229,51 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                     Read the Bloodline Ledger
                   </button>
                 )}
+
+                {/* Acta Diurna — the Forum's bronze notice board (W2-LORE-01). Four
+                    posted lines read only existing state through actaDiurnaBoard():
+                    the city's temper, the war footing, the newest chronicle act and
+                    the newest pending dispatch (title + actor only; never its body
+                    or outcome). Read-only: this block writes nothing. */}
+                {selectedEntity.id === 'entity_acta_diurna' && (() => {
+                  const acta = actaDiurnaBoard(campaign);
+                  return (
+                    <div
+                      data-testid="world3d-acta-diurna"
+                      className="rounded border border-[#5A4B3A] bg-[#111018] px-2.5 py-2 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-mono-num text-[9px] uppercase tracking-[0.16em] text-[#E0B04E]">
+                        <span>Acta Diurna · Posted this cycle</span>
+                        <span>{acta.warCount > 0 ? `${acta.warCount} at war` : 'No war declared'}</span>
+                      </div>
+                      <ul className="space-y-1">
+                        {acta.lines.map((line, index) => (
+                          <li
+                            key={index}
+                            data-testid={`acta-diurna-line-${index}`}
+                            className={`text-[11px] font-mono-num leading-snug ${
+                              index === 0
+                                ? 'text-[#C6BAA6]'
+                                : index === 1
+                                  ? acta.warCount > 0
+                                    ? 'text-[#F0A8A8]'
+                                    : 'text-[#9EA8BA]'
+                                  : index === 2
+                                    ? 'text-[#F5DBA0]'
+                                    : 'text-[#9EE0D2]'
+                            }`}
+                          >
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[10px] leading-snug text-[#A39887]">
+                        The crier posts only what the city already records — its temper, its war, its newest act and
+                        the dispatch that still waits. The board writes nothing.
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {/* Bloodline Ledger — at most five live lines from bloodlineLedgerLines():
                     "Trait Standard — ACTIVE/ABOLISHED" + approved/rejected or neutral copy,

@@ -8,6 +8,7 @@ import {
   PROPAGANDA_TECHNIQUES,
   ZERSETZUNG_DEFAULT_PSYCHE_HIT,
   ZERSETZUNG_TECHNIQUES,
+  domesticPropagandaSummary,
   spreadPropaganda,
   applyZersetzung,
   adjustStateControl,
@@ -72,10 +73,34 @@ test('domestic propaganda effect is tiered by technique kind (W2-DARK-03)', () =
       record.summary.includes(`+${expected.dominance}% Dominance, +${expected.stateControl} State Control`),
       `${technique.id} ledger quotes its own tier`,
     );
+    // Wave 89 — the craft also buys its own belief vector, quoted in the receipt.
+    assert.deepEqual(
+      res.state.propagandaBelief,
+      expected.belief,
+      `${technique.id} writes its belief vector at home`
+    );
+    assert.equal(
+      record.summary,
+      domesticPropagandaSummary(technique.name, expected),
+      `${technique.id} ledger quotes its own belief deltas`
+    );
   }
   // The white/black asymmetry is the point of the fix.
   assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.white.dominance > DOMESTIC_PROPAGANDA_EFFECTS.black.dominance);
   assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.black.stateControl > DOMESTIC_PROPAGANDA_EFFECTS.white.stateControl);
+});
+
+test('Wave 89 — belief accumulates with each domestic broadcast and clamps at 100', () => {
+  let state = { ...rich(), dinarii: 100_000 };
+  for (let i = 0; i < 30; i++) state = spreadPropaganda(state, 'atlantis', 'atlantis', 'memetic_warfare').state;
+  assert.deepEqual(state.propagandaBelief, { trust: -100, fear: 100, resentment: 60 });
+  const before = state.propagandaBelief;
+  state = spreadPropaganda(state, 'atlantis', 'atlantis', 'white_propaganda').state;
+  assert.deepEqual(state.propagandaBelief, {
+    trust: Math.max(-100, before.trust + DOMESTIC_PROPAGANDA_EFFECTS.white.belief.trust),
+    fear: 100,
+    resentment: Math.max(0, before.resentment + DOMESTIC_PROPAGANDA_EFFECTS.white.belief.resentment),
+  });
 });
 
 test('propaganda against a rival faction drains its influence', () => {

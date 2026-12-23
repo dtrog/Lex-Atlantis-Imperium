@@ -10,6 +10,7 @@
 import type { CampaignState, DrugLab, Slave, SubstanceId, ViceState } from './types';
 import { canUseStageGatedFeature } from './actionGating';
 import { pragmaticTithe } from './titheEngine';
+import { aetherCapacity } from './diplomacyEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -52,6 +53,19 @@ export function playerWithdrawalEnergyCost(playerAddiction: number, playerWithdr
   const withdrawal = clamp(Number.isFinite(playerWithdrawal) ? playerWithdrawal : 0, 0, 100);
   return withdrawal > 0 && habit > 0 ? Math.max(1, Math.round(habit / 20)) : 0;
 }
+
+/**
+ * Wave 90 (W2-PK-02) — the dose's high. The first dose of a cycle gives the
+ * sovereign a bounded surge of Aether scaled to the compound; any further
+ * dose in the same cycle only deepens the habit. The come-down is the
+ * existing withdrawal: the next unsupplied cycle drains the grid by
+ * `playerWithdrawalEnergyCost`, so the high is a trade, not a gift.
+ */
+export const PLAYER_DOSE_HIGH_ENERGY: Record<SubstanceId, number> = {
+  soma: 4,
+  nectar: 8,
+  dust: 14,
+};
 
 /**
  * One shared dependence ledger (Wave 88): the Chemist's draught and the
@@ -426,12 +440,28 @@ export function consumeSubstance(
     return { state: next, ok: false, message: 'No spouse to dose.' };
   }
   if (target === 'heir') {
-    heir = next.dynasty.heirs.find((h) => h.id === targetId) ?? next.dynasty.heirs[0];
-    if (!heir) return { state: next, ok: false, message: 'No heir to dose.' };
+    // A dose must name the heir it targets. An unknown or missing id is
+    // refused rather than falling through to (and dosing) heirs[0].
+    heir = targetId ? next.dynasty.heirs.find((h) => h.id === targetId) : undefined;
+    if (!heir) {
+      return {
+        state: next,
+        ok: false,
+        message: targetId ? 'Heir not found.' : 'No heir to dose.',
+      };
+    }
   }
   if (target === 'slave') {
-    slave = next.slaves.find((s) => s.id === targetId) ?? next.slaves[0];
-    if (!slave) return { state: next, ok: false, message: 'No slave to dose.' };
+    // Same rule for slaves: a picked row id must resolve, otherwise refuse —
+    // no id and no fallback to slaves[0].
+    slave = targetId ? next.slaves.find((s) => s.id === targetId) : undefined;
+    if (!slave) {
+      return {
+        state: next,
+        ok: false,
+        message: targetId ? 'Slave not found.' : 'No slave to dose.',
+      };
+    }
   }
   if (target !== 'player' && target !== 'spouse' && target !== 'heir' && target !== 'slave') {
     return { state: next, ok: false, message: 'Unknown dosing target.' };
@@ -446,16 +476,36 @@ export function consumeSubstance(
   };
 
   if (target === 'player') {
+    // Wave 90 (W2-PK-02) — the high. Only the first dose of a cycle pays, and
+    // only into the room the Aether Grid has left (never past its capacity),
+    // so repeat doses in one cycle cannot farm the grid. Next cycle without
+    // supply is the existing withdrawal crash the high is traded against.
+    const alreadyHighThisCycle = state.viceState!.lastPlayerDoseCycle === state.cycle;
+    const aetherBefore = Number.isFinite(state.energyStockpile) ? Math.max(0, state.energyStockpile) : 0;
+    const aetherRoom = Math.max(0, aetherCapacity(state) - aetherBefore);
+    const doseHigh = alreadyHighThisCycle ? 0 : Math.min(PLAYER_DOSE_HIGH_ENERGY[id] ?? 0, aetherRoom);
+    const habitBefore = Number.isFinite(state.viceState!.playerAddiction) ? state.viceState!.playerAddiction! : 0;
     state = {
       ...state,
+      energyStockpile: aetherBefore + doseHigh,
       ethicalScore: clamp(state.ethicalScore - 2, -100, 100),
       viceState: {
         ...state.viceState!,
-        playerAddiction: clamp((state.viceState!.playerAddiction ?? 0) + 8, 0, 100),
+        playerAddiction: clamp(habitBefore + 8, 0, 100),
         playerWithdrawal: 0,
+        // Wave 89 (W2-PK-01) — lets the Ascetic's Empty Cup vow see that a
+        // dose was taken this cycle (no number on the vice economy changes).
+        lastPlayerDoseCycle: state.cycle,
       },
     };
-    return { state, ok: true, message: 'You take the ' + label + '. The edges of the world soften.' };
+    return {
+      state,
+      ok: true,
+      message:
+        doseHigh > 0
+          ? 'You take the ' + label + '. The edges of the world soften — your thoughts quicken (+' + doseHigh + ' Aether).'
+          : 'You take the ' + label + '. The edges of the world soften.',
+    };
   }
 
   if (target === 'spouse') {

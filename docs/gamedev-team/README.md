@@ -6,7 +6,7 @@ The mission: make the walkable 3D world of Atlantis the primary play surface —
 
 ## Roster
 
-The original fifteen perspectives (fourteen game-dev roles plus a DeepSeek Harness/AI engineer) were consolidated into ten core seats. At the user's direction, **Wave 19 expanded the panel to sixteen seats** so it also hears the different player kinds, crime economics, the chemist, the Zersetzunger, the propagandist and the economist. Those six are distinct voices, not aliases of the core seats.
+The original fifteen perspectives (fourteen game-dev roles plus a DeepSeek Harness/AI engineer) were consolidated into ten core seats. At the user's direction, **Wave 19 expanded the panel to sixteen seats** so it also hears the different player kinds, crime economics, the chemist, the Zersetzunger, the propagandist and the economist. Those six are distinct voices, not aliases of the core seats. **Wave 74 added seats 17–18** (dark-gamers panel, Psychiatrist) and **Wave 87 added the nineteenth seat, Asset Forge**, which owns the offline art-pipeline brief and the provenance gate.
 
 | Seat | Report | Covers |
 | :--- | :--- | :--- |
@@ -26,6 +26,9 @@ The original fifteen perspectives (fourteen game-dev roles plus a DeepSeek Harne
 | **Zersetzunger** | `14-zersetzung-officer.md` | Covert subversion as a playstyle: operative/propaganda/infiltration/schemes, feedback, legibility, gate credit |
 | **Propagandist** | `15-propagandist.md` | Information warfare: does propaganda change what the city believes, and can the player see the narrative impact? |
 | **Economist** | `16-economist.md` | Treasury flow, taxes/rations, trade, licences, research costs, office fees and the domus economy — closed, balanced, readable? |
+| **Wicked / Sadistic / Machiavellian Gamers** | `17-wicked-sadistic-machiavellian-gamers.md` | Dark-triad play styles: does the game really support playing an evil, sadistic or Machiavellian ruler — verbs, feedback, identity? |
+| **Psychiatrist** | `18-psychiatrist.md` | Clinical psychiatry: asylum, court psychiatrist and the Psychiatrist office — are psyche states real as gameplay? |
+| **Asset Forge (Blender · GIMP · Image-Gen)** | `19-asset-forge.md` | Offline art pipeline: manifest/hash provenance, generator rebuild recipes, GLB/texture evidence and one concrete art-build brief (added in Wave 87). |
 
 Each report ends with **one concrete Wave-2 task** that the lead can implement in a few files.
 
@@ -51,14 +54,15 @@ Each report ends with **one concrete Wave-2 task** that the lead can implement i
 | **74** | Focused review — team expansion + dark/psych read | At the user's direction the panel grows to **eighteen seats**: seat 17 *Wicked / Sadistic / Machiavellian Gamers* and seat 18 *Psychiatrist*. Wave 74 is a focused review: the two new seats read the whole current dark-content and mind systems, with seats 03 (psychologist) and 11 (player kinds) re-reading their adjacent ground so no voice contradicts another; the gate runs with `--implementation` present-file validation and the synthesis records the reduced roster. | `wave-74/{03,11,17,18}-….md` + `00-synthesis.md`; `npm run wave:check -- --wave 74 --implementation --require-synthesis`; `gamedevWaveGate.test.ts` wave-74 roster test (18/18, +1) |
 | **8** | Build + cast + optimise | **Sanctuarium Aetheris** + **Flamen Aetheris** GLB; a bespoke keeper GLB for each Doctrinal Office (Chemist, Psychiatrist, Executioner, Libitinarius, rebuilt Eugenicist); wire the ink-outline budget; review + docs. | `wave-8/{01-brief,02-flamen-glb,03-sanctuary,04-outline-lod,05-chemist-glb,06-psychiatrist-glb,07-executioner-glb,08-libitinarius-glb,09-eugenicist-glb,00-synthesis}.md`; `aether-sanctuary.mjs` + `office-cast.mjs`; overview **7,508→5,792 calls**; **2,148 tests**, **14 focused E2Es** |
 
-| **87** | Full 18-seat review + asset-forge brief | First full eighteen-seat review after the Wave 74 expansion (seats 1–18), plus a 19th asset-forge brief for the Blender/GIMP/image-gen pipeline. North star: neo-Roman cyberpunk immersive 3D simulator & strategy game — fun, immersive, graphically stunning, addictive. Reports in `wave-87/`; accepted queue in `00-synthesis.md`. | In progress → `wave-87/00-synthesis.md` |
+| **87** | Full 19-seat review | First full nineteen-seat review: seats 1–18 review the build after the Wave 74 expansion, plus the 19th Asset Forge seat for the Blender/GIMP/image-gen pipeline. North star: neo-Roman cyberpunk immersive 3D simulator & strategy game — fun, immersive, graphically stunning, addictive. Reports in `wave-87/`; accepted queue in `00-synthesis.md`. | `wave-87/00-synthesis.md`; 19/19 gate PASS |
 
 ## Toolkit
 
 - **Skill:** [`lex-gamedev-team`](../../.agents/skills/lex-gamedev-team/SKILL.md) — seat roster, lifecycle, report contract, seat brief, DSH notes and gates. It appears in the DSH skill catalog as `lex-gamedev-team`.
 - **Report + synthesis template:** [`REPORT_TEMPLATE.md`](REPORT_TEMPLATE.md)
 - **Learnings ledger:** [`LEARNINGS.md`](LEARNINGS.md) — accepted, rejected, what failed, next wave.
-- **Gate:** `npm run wave:check -- --wave 19 --require-synthesis` (or `--json`; `--root <dir>` for fixtures) — expanded review waves fail closed on a missing seat (16/16) and require the five report headings; Wave 1 and 13 keep their historical ten-report rosters. Implementation-only waves (four seats, e.g. Wave 20) declare `--implementation` and validate their present reports: `npm run wave:check -- --wave 20 --implementation --require-synthesis`. It also checks non-empty Wave-2 tasks, placeholders, local links and duplicate titles.
+- **Gate:** `npm run wave:check -- --wave 19 --require-synthesis` (or `--json`; `--root <dir>` for fixtures) — expanded review waves fail closed on a missing seat and require the five report headings. The required roster is fixed by wave number: Wave 1 and 13 need their historical ten reports; Wave 19–73 fail closed at **16/16**; Wave 74–86 at **18/18** (seats 17–18 added); **Wave 87 onward at 19/19**, including `19-asset-forge.md` (the seat added in Wave 87). Implementation-only waves (four seats, e.g. Wave 20) declare `--implementation` and validate their present reports: `npm run wave:check -- --wave 20 --implementation --require-synthesis`. It also checks non-empty Wave-2 tasks, placeholders, local links and duplicate titles.
+- **Asset provenance:** `npm run asset:check` (`scripts/asset-provenance.mjs`) scans every `*manifest*.json` under `docs/` — the Blender `*_manifest.json` files plus `docs/art/living-atmosphere-manifest.json` — and verifies each advertised `sha256`/`md5`/`bytes` against the file on disk, and `generatorSha256` (plus sibling builder/script pins) against the generator file. It prints `N manifests · M artifacts · X mismatches` and exits non-zero on a mismatch or missing referenced file. Manifests/claims that advertise no digest (`generator-sha256`, `rebuild-recipe`, `artifact-digest`, `no-artifacts`) are listed as **missing provenance warnings**, not silently passed; a superseded adoption record or screenshot hash drift is a labelled advisory, not a mismatch. Use `--json` for machine output, `--root <dir>` for fixtures, `--strict` to make warnings fatal. This is the offline gate for the forge pipeline (Blender · GIMP · image-gen); it never edits a manifest or rebuilds an asset.
 
 ## After-the-wave checklist
 

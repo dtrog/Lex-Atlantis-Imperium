@@ -49,7 +49,7 @@ export type ItemRarity = 'Common' | 'Rare' | 'Epic' | 'Imperial Relic';
 
 export type NationStance = 'hostile' | 'neutral' | 'allied' | 'subjugated';
 
-export type MissionType = 'siege' | 'assassination' | 'vetting_duel' | 'brawl' | 'gladiator_games';
+export type MissionType = 'siege' | 'assassination' | 'vetting_duel' | 'brawl' | 'gladiator_games' | 'arena_trial';
 
 export type SleeperCellStatus = 'dormant' | 'active' | 'cooldown';
 export type SleeperOrder = 'sabotage' | 'terrorize';
@@ -104,6 +104,12 @@ export interface Prisoner {
   broken: boolean; // already interrogated / made an example
   /** Wave 18 — a Chemist draught can be given to a war captive before Ludi Captivorum. */
   psychState?: PsychState;
+  /**
+   * Wave 88 — the Chemist's draught also charges dependence on a war captive
+   * (12 per dose, clamped 0–100). Optional for old saves; Wave 91 types it and
+   * clamps it in `normalizeCampaign`.
+   */
+  drugAddiction?: number;
 }
 
 /** A propaganda operation launched by the player (white/gray/black/deepfake…). */
@@ -116,6 +122,18 @@ export interface PropagandaCampaign {
   targetName: string;
   cycle: number;
   summary: string;
+}
+
+/**
+ * Wave 89 — the belief a domestic broadcast's craft leaves behind. Registers
+ * are signed, accumulated deltas clamped -100..100 and folded into
+ * computePublicMood, not a second mood calculation. Optional on saves:
+ * missing reads as zeros.
+ */
+export interface PropagandaBelief {
+  trust: number;
+  fear: number;
+  resentment: number;
 }
 
 /** The Atlantean trait standard, set in counsel with Markus Vellus. */
@@ -154,6 +172,11 @@ export interface AsylumInmate {
   psychState?: PsychState;
   /** Wave 24 — cycle in which the inmate last received care; care is once per cycle. */
   lastCareCycle?: number;
+  /**
+   * W2-PSYCH-87-01 — the full heir record as it stood when the mind broke.
+   * Discharge restores it so the patient who walks out is the one who went in.
+   */
+  heirSnapshot?: DynastyHeir;
 }
 
 /** A formal command in a swarm-forged Lingua Franca (ATH "Lingua Atlantea"). */
@@ -2052,6 +2075,14 @@ export interface VettingInquiryDef {
   }>;
 }
 
+export type ArenaTrialVerdict = 'spared' | 'humiliated' | 'skipped';
+
+export interface ArenaTrialLedger {
+  completed: boolean;
+  verdict: ArenaTrialVerdict | null;
+  cycle: number;
+}
+
 export interface VettingState {
   completed: boolean;
   passedInquiryIds: string[];
@@ -2060,6 +2091,8 @@ export interface VettingState {
   verdictNote: string | null;
   /** The doctrinal inquiries generated for this campaign (dynamic each run). */
   inquiries?: VettingInquiryDef[];
+  /** Trial of the Thumb: one real-time, nonlethal sand trial at vetting. */
+  arenaTrial?: ArenaTrialLedger | null;
 }
 
 export interface CouncilVote {
@@ -3010,6 +3043,8 @@ export interface ViceState {
   playerAddiction?: number;
   /** The sovereign's own craving when no dealer reaches the palace (0–100). */
   playerWithdrawal?: number;
+  /** Wave 89 — cycle in which the sovereign last took a dose (-1 before the first). */
+  lastPlayerDoseCycle?: number;
   lastStepCycle: number;
 }
 
@@ -3396,6 +3431,8 @@ export interface CampaignState {
   foodStockpile: number;
   prisoners: Prisoner[];
   propagandaCampaigns: PropagandaCampaign[];
+  /** Wave 89 — accumulated domestic-broadcast belief; missing on legacy saves = zeros. */
+  propagandaBelief?: PropagandaBelief;
   zersetzungRecords: ZersetzungRecord[];
   stateControl: number; // 0-100 surveillance/suppression over citizenry
   asylumInmates: AsylumInmate[];
@@ -3537,6 +3574,14 @@ export interface CampaignState {
   damnatio?: DamnatioRecord[];
   /** Unwritten names: first bloods the Chancery left out of the public record. */
   chanceryVeils?: ChanceryVeilRecord[];
+  /**
+   * Wave 89 (W2-PK-01) — Ascetic Observances. `lastCycle` is the cycle of the
+   * last kept vow (-1 before the first), `total` the lifetime count of every
+   * observance kept, `streak` the current consecutive-cycle run (≤ total).
+   */
+  asceticVow?: { streak: number; total: number; lastCycle: number };
+  /** Wave 89 — Auctoritas from kept observances (0–100), read by the title only. */
+  auctoritas?: number;
 }
 
 export type ArchitectFeatureEffect =

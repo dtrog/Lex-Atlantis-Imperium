@@ -6,9 +6,9 @@ import { normalizeCampaign } from './saveSystem';
 import {
   addDrugDependence, assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
   CHEMIST_DOSE_DEPENDENCE, doseDependence,
-  initialViceState, playerWithdrawalEnergyCost, sellSubstance, stepVice, treatDrugAddiction,
+  initialViceState, PLAYER_DOSE_HIGH_ENERGY, playerWithdrawalEnergyCost, sellSubstance, stepVice, treatDrugAddiction,
 } from './viceEngine';
-import type { AutonomousAgent, CampaignState, SubstanceId } from './types';
+import type { AutonomousAgent, CampaignState, DynastyHeir, SubstanceId } from './types';
 
 const PROFILE = {
   name: 'Nero Vex', gender: 'male' as const, roleId: 'magnate' as const,
@@ -448,15 +448,16 @@ test("a sovereign without supply withdraws and drains the Aether Grid; supply or
   };
   const taken = consumeSubstance(campaign, 'soma', 'player').state;
   assert.equal(taken.viceState!.playerAddiction, 8);
+  assert.equal(taken.energyStockpile, 100 + PLAYER_DOSE_HIGH_ENERGY.soma, 'the first dose of the cycle pays the high');
 
   const cycle1 = stepVice({ ...taken, cycle: taken.cycle + 1 });
   assert.equal(cycle1.viceState!.playerAddiction, 8, 'the habit itself does not grow without a dose');
   assert.equal(cycle1.viceState!.playerWithdrawal, 3, 'one unsupplied cycle raises withdrawal by 3');
-  assert.equal(cycle1.energyStockpile, 99, 'withdrawal costs the grid at least 1 energy');
+  assert.equal(cycle1.energyStockpile, taken.energyStockpile - 1, 'withdrawal costs the grid at least 1 energy');
 
   const cycle2 = stepVice({ ...cycle1, cycle: cycle1.cycle + 1 });
   assert.equal(cycle2.viceState!.playerWithdrawal, 6);
-  assert.equal(cycle2.energyStockpile, 98);
+  assert.equal(cycle2.energyStockpile, cycle1.energyStockpile - 1);
 
   const relieved = consumeSubstance(cycle1, 'soma', 'player');
   assert.equal(relieved.ok, true, relieved.message);
@@ -469,7 +470,7 @@ test("a sovereign without supply withdraws and drains the Aether Grid; supply or
     viceState: { ...taken.viceState!, dealers: 2 },
   });
   assert.equal(supplied.viceState!.playerWithdrawal, 0, 'with dealers, the craving does not worsen');
-  assert.equal(supplied.energyStockpile, 100, 'a supplied cycle does not charge the grid');
+  assert.equal(supplied.energyStockpile, taken.energyStockpile, 'a supplied cycle does not charge the grid');
 
   const clean = stepVice({ ...campaign, cycle: campaign.cycle + 1 });
   assert.equal(clean.viceState!.playerAddiction, 0);
@@ -541,4 +542,234 @@ test('Wave 88 — the shared dependence helper starts undefined at 0, caps at 10
   assert.equal(after.id, 's1');
   assert.equal(before.drugAddiction, undefined, 'the helper returns a new object and never mutates its subject');
   assert.equal(addDrugDependence(after, 14).drugAddiction, 26, 'doses accumulate in the shared ledger');
+});
+
+test('W2-CHEM-TARGET-87: dosing picks the selected slave; an unknown id fails instead of dosing slaves[0]', () => {
+  let campaign = withHousehold(createInitialCampaign(PROFILE));
+  campaign = {
+    ...campaign,
+    slaves: [
+      ...campaign.slaves,
+      {
+        id: 'slave_vice_2', name: 'Sera', gender: 'female', origin: 'Market Auction',
+        capturedCycle: 1, stats: { might: 4, agility: 4, intellect: 4, charisma: 4, cunning: 4, resilience: 4 },
+        working: false, health: 80, workRate: 40, rations: 'full',
+      },
+    ],
+  };
+  const topUp = buySubstance(campaign, 'soma', 3);
+  assert.equal(topUp.ok, true, topUp.message);
+  campaign = topUp.state;
+
+  // A valid id doses exactly the picked slave, not the first row of the roster.
+  const targeted = consumeSubstance(campaign, 'soma', 'slave', 'slave_vice_2');
+  assert.equal(targeted.ok, true, targeted.message);
+  assert.equal(
+    targeted.state.slaves.find((s) => s.id === 'slave_vice_2')!.drugAddiction,
+    14,
+    'the selected slave is the one dosed'
+  );
+  assert.equal(
+    targeted.state.slaves.find((s) => s.id === 'slave_vice_1')!.drugAddiction ?? 0,
+    0,
+    'slaves[0] is not dosed in their place'
+  );
+  assert.equal(targeted.state.viceState!.substances.soma.stock, campaign.viceState!.substances.soma.stock - 1);
+
+  // An unknown id fails cleanly: no dose is spent and nobody is dosed.
+  const unknown = consumeSubstance(campaign, 'soma', 'slave', 'slave_ghost');
+  assert.equal(unknown.ok, false, 'an unknown slave id is refused');
+  assert.match(unknown.message, /Slave not found/);
+  assert.equal(
+    unknown.state.slaves.find((s) => s.id === 'slave_vice_1')!.drugAddiction ?? 0,
+    0,
+    'an unknown id does not fall back to slaves[0]'
+  );
+  assert.equal(
+    unknown.state.viceState!.substances.soma.stock,
+    campaign.viceState!.substances.soma.stock,
+    'no dose is spent when the target id is unknown'
+  );
+
+  // Dropping the target id entirely no longer falls back to slaves[0] either.
+  const untargeted = consumeSubstance(campaign, 'soma', 'slave');
+  assert.equal(untargeted.ok, false, 'a slave dose without a picked id is refused');
+  assert.equal(
+    untargeted.state.slaves[0].drugAddiction ?? 0,
+    0,
+    'no slave is dosed when no id is given'
+  );
+});
+
+test('W2-CHEM-TARGET-87: an unknown heir id fails like an unknown slave id', () => {
+  const heir = (id: string, name: string): DynastyHeir => ({
+    id, name, gender: 'male',
+    stats: { might: 5, agility: 5, intellect: 6, charisma: 4, cunning: 5, resilience: 5 },
+    generation: 2, bornCycle: 1, ageCycles: 4, parentSpouseName: 'Drusilla Vex', inheritedTraitIds: [],
+    potentialStats: {}, doctrineFocus: 'Martial', isDesignatedHeir: id === 'heir_vice_1', tutoringLevel: 1,
+    affinity: 40, politicalStance: 'Civic Reform', autonomyMood: 'Harmonious', willingToJoinMission: true,
+  });
+  const household = withHousehold(createInitialCampaign(PROFILE));
+  const campaign: CampaignState = {
+    ...household,
+    dynasty: {
+      ...household.dynasty,
+      heirs: [heir('heir_vice_1', 'Aulus Vex'), heir('heir_vice_2', 'Caelia Vex')],
+    },
+  };
+
+  const targeted = consumeSubstance(campaign, 'soma', 'heir', 'heir_vice_2');
+  assert.equal(targeted.ok, true, targeted.message);
+  assert.equal(
+    targeted.state.dynasty.heirs.find((h) => h.id === 'heir_vice_2')!.drugAddiction,
+    12,
+    'the picked heir is dosed'
+  );
+  assert.equal(
+    targeted.state.dynasty.heirs.find((h) => h.id === 'heir_vice_1')!.drugAddiction ?? 0,
+    0,
+    'heirs[0] is not dosed in their place'
+  );
+
+  const unknown = consumeSubstance(campaign, 'soma', 'heir', 'heir_ghost');
+  assert.equal(unknown.ok, false, 'an unknown heir id is refused');
+  assert.match(unknown.message, /Heir not found/);
+  assert.equal(unknown.state.dynasty.heirs[0].drugAddiction ?? 0, 0, 'heirs[0] is not dosed in their place');
+  assert.equal(
+    unknown.state.viceState!.substances.soma.stock,
+    campaign.viceState!.substances.soma.stock,
+    'no dose is spent when the heir id is unknown'
+  );
+});
+
+test("W2-PK-02: the sovereign's dose pays a real Aether high once per cycle; a second dose in the same cycle does not stack it", () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const campaign: CampaignState = {
+    ...base,
+    cycle: 4,
+    energyStockpile: 100,
+    viceState: {
+      ...base.viceState!,
+      substances: {
+        soma: { ...base.viceState!.substances.soma, stock: 5 },
+        nectar: { ...base.viceState!.substances.nectar, stock: 5 },
+        dust: { ...base.viceState!.substances.dust, stock: 5 },
+      },
+      dealers: 0,
+      comfortDistrict: false,
+      playerAddiction: 0,
+      playerWithdrawal: 0,
+      lastStepCycle: 4,
+    },
+  };
+
+  const first = consumeSubstance(campaign, 'soma', 'player');
+  assert.equal(first.ok, true, first.message);
+  assert.ok(PLAYER_DOSE_HIGH_ENERGY.soma > 0, 'the high is a positive constant');
+  assert.equal(first.state.energyStockpile, 100 + PLAYER_DOSE_HIGH_ENERGY.soma, 'the high is a real energy gain');
+  assert.equal(first.state.viceState!.playerAddiction, 8, 'the habit is still charged');
+  assert.equal(first.state.viceState!.playerWithdrawal, 0);
+  assert.equal(first.state.viceState!.lastPlayerDoseCycle, 4);
+  assert.match(first.message, /Aether/);
+
+  const second = consumeSubstance(first.state, 'soma', 'player');
+  assert.equal(second.ok, true, second.message);
+  assert.equal(second.state.energyStockpile, first.state.energyStockpile, 'the second dose in the same cycle pays no high');
+  assert.equal(second.state.viceState!.playerAddiction, 16, 'but the habit still deepens');
+
+  // The stronger compounds pay a larger (still bounded) high.
+  for (const id of ['soma', 'nectar', 'dust'] as SubstanceId[]) {
+    const dosed = consumeSubstance(campaign, id, 'player');
+    assert.equal(dosed.ok, true, dosed.message);
+    assert.equal(dosed.state.energyStockpile, 100 + PLAYER_DOSE_HIGH_ENERGY[id], `${id} pays its own high`);
+  }
+  assert.ok(PLAYER_DOSE_HIGH_ENERGY.dust > PLAYER_DOSE_HIGH_ENERGY.nectar, 'dust is the strongest high');
+  assert.ok(PLAYER_DOSE_HIGH_ENERGY.nectar > PLAYER_DOSE_HIGH_ENERGY.soma, 'soma is the mildest high');
+});
+
+test('W2-PK-02: the high is bounded by the Aether Grid capacity', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const at = (energyStockpile: number, researchedTechs: string[] = []) =>
+    consumeSubstance(
+      {
+        ...base,
+        cycle: 4,
+        energyStockpile,
+        researchedTechs,
+        viceState: {
+          ...base.viceState!,
+          substances: { ...base.viceState!.substances, dust: { ...base.viceState!.substances.dust, stock: 5 } },
+          dealers: 0,
+          comfortDistrict: false,
+          playerAddiction: 0,
+          playerWithdrawal: 0,
+        },
+      },
+      'dust',
+      'player'
+    );
+
+  const partial = at(298);
+  assert.equal(partial.ok, true, partial.message);
+  assert.equal(partial.state.energyStockpile, 300, 'the gain stops at the 300 Aether capacity (only 2 of 14 paid)');
+
+  const full = at(300);
+  assert.equal(full.ok, true, full.message);
+  assert.equal(full.state.energyStockpile, 300, 'a full grid gains nothing and keeps its charge');
+  assert.equal(full.state.viceState!.playerAddiction, 8, 'the dose still costs its habit at the cap');
+  assert.doesNotMatch(full.message, /Aether/);
+
+  const extended = at(498, ['void_capacitor']);
+  assert.equal(extended.state.energyStockpile, 500, 'void_capacitor raises the bound to 500 (only 2 of 14 paid)');
+});
+
+test('W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the existing withdrawal crash', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const campaign: CampaignState = {
+    ...base,
+    cycle: 4,
+    energyStockpile: 100,
+    viceState: { ...base.viceState!, dealers: 0, comfortDistrict: false, playerAddiction: 0, playerWithdrawal: 0 },
+  };
+  const dosed = consumeSubstance(campaign, 'soma', 'player');
+  assert.equal(dosed.ok, true, dosed.message);
+  assert.equal(dosed.state.energyStockpile, 100 + PLAYER_DOSE_HIGH_ENERGY.soma);
+
+  const crash = stepVice({ ...dosed.state, cycle: 5 });
+  assert.equal(crash.viceState!.playerWithdrawal, 3, 'the crash: withdrawal returns the next cycle');
+  assert.equal(crash.viceState!.playerAddiction, 8);
+  assert.equal(
+    crash.energyStockpile,
+    dosed.state.energyStockpile - playerWithdrawalEnergyCost(8, 3),
+    'the existing withdrawal drain claws the grid back'
+  );
+  assert.ok(crash.energyStockpile < dosed.state.energyStockpile, 'the high is not a permanent gain');
+  assert.equal(playerWithdrawalEnergyCost(8, 3), 1, 'the crash gives back 1 of the 4 Aether soma paid');
+
+  // A later cycle's first dose pays the high again — the bound is per cycle.
+  const redosed = consumeSubstance(crash, 'soma', 'player');
+  assert.equal(redosed.ok, true, redosed.message);
+  assert.equal(redosed.state.energyStockpile, crash.energyStockpile + PLAYER_DOSE_HIGH_ENERGY.soma, 'a new cycle opens a new high');
+  assert.equal(redosed.state.viceState!.playerWithdrawal, 0, 'the dose eases the withdrawal as before');
+});
+
+test('W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN', () => {
+  const base = withHousehold(createInitialCampaign(PROFILE));
+  const corrupt: CampaignState = {
+    ...base,
+    cycle: 2,
+    energyStockpile: Number.NaN,
+    viceState: {
+      ...base.viceState!,
+      dealers: 0,
+      comfortDistrict: false,
+      playerAddiction: Number.NaN,
+      playerWithdrawal: Number.NaN,
+    },
+  };
+  const dosed = consumeSubstance(corrupt, 'soma', 'player');
+  assert.equal(dosed.ok, true, dosed.message);
+  assert.ok(Number.isFinite(dosed.state.energyStockpile), 'a NaN stockpile is repaired, not propagated');
+  assert.equal(dosed.state.energyStockpile, PLAYER_DOSE_HIGH_ENERGY.soma, 'a corrupt grid reads as empty, then the high lands');
+  assert.equal(dosed.state.viceState!.playerAddiction, 8, 'a NaN habit reads as zero before the dose adds 8');
 });

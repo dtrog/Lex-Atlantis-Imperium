@@ -9,7 +9,7 @@ import {
 } from './operativeEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
 import { officePracticeView, performOfficePractice } from './officePractices';
-import type { CampaignState, DynastyHeir, Operative, Slave } from './types';
+import type { AsylumInmate, CampaignState, DynastyHeir, Operative, Slave } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -511,4 +511,134 @@ test('Wave 22 regression — an operative with no eligible slave refuses cleanly
   assert.deepEqual(emptyStepped.slaves, []);
   assert.equal(emptyStepped.officePractices, undefined, 'an empty roster stamps no lock');
   assert.equal(emptyStepped.dinarii, emptySpawned.state.dinarii, 'an empty roster charges no experiment');
+});
+
+const asylumRow = (over: Partial<AsylumInmate>): AsylumInmate => ({
+  id: 'inmate_a',
+  name: 'Livia',
+  originKind: 'citizen',
+  originId: 'cit_livia',
+  psyche: 100,
+  disorder: 'Melancholia',
+  criminalRecord: 30,
+  institutionalized: true,
+  enslaved: false,
+  tortured: false,
+  committedCycle: 0,
+  ...over,
+});
+
+test('W2-PSYCH-87-02 — the reform psychiatrist discharges the recovered and treats the next patient', () => {
+  const base = rich();
+  const state: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 0 },
+    asylumInmates: [
+      asylumRow({ id: 'inmate_a', name: 'Livia', psyche: 100, psychState: 'steady' }),
+      asylumRow({ id: 'inmate_b', name: 'Milo', psyche: 20, psychState: 'steady' }),
+    ],
+  };
+  const spawned = spawnOperative(state, 'psychiatrist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+
+  assert.equal(stepped.asylumInmates.some((i) => i.id === 'inmate_a'), false, 'the whole, steady patient is discharged');
+  const remaining = stepped.asylumInmates.find((i) => i.id === 'inmate_b');
+  assert.ok(remaining, 'the second patient stays in the ward');
+  assert.equal(remaining!.psyche, 50, 'the first not-yet-whole inmate receives the care (+30), not the whole patient');
+  assert.equal(stepped.operatives[0].missionsRun, 1);
+
+  // PSYCH-87-03 — the complete patient was never passed to rehabilitateInmate
+  // (which would have paid +2 ethics and a "Rehabilitated Livia by care." deed).
+  assert.equal(
+    stepped.deeds.some((d) => d.note === 'Rehabilitated Livia by care.'),
+    false,
+    'no care is expended on a 100/steady patient'
+  );
+  assert.equal(
+    stepped.deeds.some((d) => d.note === 'Discharged Livia from the Insane Asylum.'),
+    true,
+    'the discharge is recorded as a mercy deed'
+  );
+  assert.equal(
+    stepped.deeds.filter((d) => d.note === 'Rehabilitated Milo by care.').length,
+    1,
+    'the one care of the cycle went to the second patient'
+  );
+  assert.equal(
+    stepped.ethicalScore,
+    spawned.state.ethicalScore + 2,
+    'care is the only ethics gain (+2): the discharged patient is not re-treated'
+  );
+});
+
+test('W2-PSYCH-87-03 — a lone 100/steady patient is discharged, never re-cared for a free ethics tick', () => {
+  const base = rich();
+  const state: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 0 },
+    asylumInmates: [asylumRow({ id: 'inmate_whole', name: 'Livia', psyche: 100, psychState: 'steady' })],
+  };
+  const spawned = spawnOperative(state, 'psychiatrist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+
+  assert.equal(stepped.asylumInmates.length, 0, 'the whole, steady patient leaves the ward');
+  assert.equal(stepped.ethicalScore, spawned.state.ethicalScore, 'no +2 care tap is applied to a 100/steady patient');
+  assert.equal(
+    stepped.deeds.some((d) => d.note === 'Rehabilitated Livia by care.'),
+    false,
+    'rehabilitateInmate is never called on the complete patient'
+  );
+  assert.equal(
+    stepped.deeds.filter((d) => d.note === 'Discharged Livia from the Insane Asylum.').length,
+    1,
+    'exactly one discharge deed'
+  );
+
+  // The next cycle has an empty ward: a clean no-op, not a free ethics tap.
+  const next = stepOperatives(stepped);
+  assert.equal(next.operatives[0].lastResult, 'No asylum inmate to treat.');
+  assert.equal(next.ethicalScore, stepped.ethicalScore, 'no patient, no ethics');
+});
+
+test('W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges them the same cycle', () => {
+  const base = rich();
+  const state: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 0 },
+    asylumInmates: [asylumRow({ id: 'inmate_edge', name: 'Milo', psyche: 70, psychState: 'steady' })],
+  };
+  const spawned = spawnOperative(state, 'psychiatrist');
+  assert.equal(spawned.ok, true, spawned.message);
+  const stepped = stepOperatives(spawned.state);
+
+  assert.equal(stepped.asylumInmates.length, 0, '70 + 30 = 100, steady — the patient is discharged at once');
+  assert.equal(
+    stepped.deeds.filter((d) => d.note === 'Rehabilitated Milo by care.').length,
+    1,
+    'the care itself is recorded'
+  );
+  assert.equal(
+    stepped.deeds.filter((d) => d.note === 'Discharged Milo from the Insane Asylum.').length,
+    1,
+    'and so is the discharge'
+  );
+
+  // A psyche-100 patient who is not steady is still not whole: care steadies
+  // them (100 + 30 clamps to 100) and the same cycle discharges them.
+  const unsteady: CampaignState = {
+    ...base,
+    alignment: { ...base.alignment, tyranny: 0 },
+    asylumInmates: [asylumRow({ id: 'inmate_feral', name: 'Titus', psyche: 100, psychState: 'feral' })],
+  };
+  const spawnedUnsteady = spawnOperative(unsteady, 'psychiatrist');
+  assert.equal(spawnedUnsteady.ok, true, spawnedUnsteady.message);
+  const steppedUnsteady = stepOperatives(spawnedUnsteady.state);
+  assert.equal(steppedUnsteady.asylumInmates.length, 0, 'the unsteady patient is cared steady, then discharged');
+  assert.equal(
+    steppedUnsteady.deeds.filter((d) => d.note === 'Rehabilitated Titus by care.').length,
+    1,
+    'the unsteady 100 patient is treated, not discharged unsteady'
+  );
 });

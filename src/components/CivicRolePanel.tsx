@@ -309,9 +309,21 @@ export const CivicRolePanel: React.FC<CivicRolePanelProps> = ({
               )}
             </>
           ) : (
-            <span className="text-[11px] text-[#C6BAA6]">
-              Your next duty unlocks as your role rank rises. Sealed duties reopen when you Advance Cycle.
-            </span>
+            <>
+              <span className="text-[11px] text-[#C6BAA6]">
+                Your next duty unlocks as your role rank rises. Sealed duties reopen when you Advance Cycle.
+              </span>
+              {onAdvanceCycle && (
+                <button
+                  type="button"
+                  data-testid="civic-advance-cycle"
+                  onClick={onAdvanceCycle}
+                  className="px-2.5 py-1 rounded border border-[#D4A44A]/60 bg-[#211A12] hover:bg-[#2D2417] text-[10px] font-mono-num uppercase tracking-wider text-[#F5DBA0]"
+                >
+                  Advance Cycle (reopens all three)
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

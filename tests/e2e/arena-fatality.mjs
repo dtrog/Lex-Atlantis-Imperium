@@ -21,12 +21,13 @@ const snap = () => driver.cdp.evaluate(() => {
   const q = (id) => root?.querySelector('[data-testid="' + id + '"]');
   const word = q('arena-fatality-word');
   return {
-    fatality: a(root,'data-arena-fatality'), attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'),
+    fatality: a(root,'data-arena-fatality'), attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'), reaction: a(root,'data-arena-verdict-reaction'), crowdWave: a(host,'data-arena-crowd-wave'),
     combatPhase: a(root,'data-combat-phase'), overlay: a(root,'data-arena-overlay'), theatre: a(root,'data-arena-theatre'), fullscreen: a(root,'data-battle-fullscreen'), intel: a(root,'data-battle-intel'),
     eligible: a(host,'data-battle-highres-eligible'), applied: a(host,'data-battle-highres-applied'), models: a(host,'data-battle-highres-models'), meshes: a(host,'data-battle-skeletal-meshes'), animators: a(host,'data-battle-skeletal-animators'), bones: a(host,'data-battle-skeletal-bones'), moving: a(host,'data-battle-skeletal-moving'), motion: a(host,'data-battle-skeletal-motion'), states: a(host,'data-battle-skeletal-states'), ritual: a(root,'data-arena-ritual-level') || a(host,'data-arena-ritual-level'), inworldMarkers: a(host,'data-arena-inworld-markers'),
     verdict: shown(q('spectacle-verdict')), slay: shown(q('spectacle-verdict-slay')), spare: shown(q('spectacle-verdict-spare')), verdictOpenButton: shown(q('arena-theatre-verdict-open')),
     style: a(root,'data-arena-fatality-style'), move: a(root,'data-arena-fatality-move'),
     camera: root?.querySelector('[data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') ?? null,
+    fallen: root?.querySelector('[data-arena-verdict-fallen]')?.getAttribute('data-arena-verdict-fallen') ?? null,
     windupText: q('arena-fatality-windup')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     moveText: q('arena-fatality-move')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     wordText: word?.textContent?.trim() ?? null, wordBox: boxOf(word), wordOpacity: word ? Number(getComputedStyle(word).opacity) : 0,
@@ -84,6 +85,7 @@ try {
   assert.ok((wind.windupText || '').includes('The throne answers'), 'the wind-up shows the signature line');
   assert.ok(!/sand claims/i.test(wind.windupText || ''), 'the old shared placeholder line is gone');
   assert.equal(wind.overlay, 'none', 'the verdict sheet leaves the sand for the kill');
+  assert.ok(wind.fallen && wind.fallen.split(',').every((s) => s === 'defeat'), 'the victim is already fallen and holds defeat through the wind-up, got ' + wind.fallen);
   assert.equal(wind.verdict, false, 'no verdict card covers the kill');
   assert.equal(wind.headerShown, false, 'header chrome hides for the kill');
   assert.equal(wind.railShown, false, 'fighter rail hides for the kill');
@@ -97,13 +99,26 @@ try {
   assert.ok(windCam.clearanceDeg >= 14, 'the fatality wind-up frame clears the horizon by ≥ 14°, got ' + windCam.clearanceDeg);
   await writeFile(shot('arena-fatality-windup-live.png'), await driver.cdp.captureScreenshot());
   phase = 'fatality strike';
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'strike', 3000, 20, 'fatality strike never started');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'strike', 6500, 20, 'fatality strike never started');
   const strikeAt = Date.now() - slayAt;
   assert.ok(strikeAt >= 600, 'the strike waits for the overhead clip contact (~722ms), got ' + strikeAt + 'ms');
-  await driver.waitFor(() => { const w = document.querySelector('[data-testid="arena-fatality-word"]'); return Boolean(w) && Number(getComputedStyle(w).opacity) >= 0.8; }, 2500, 25, 'FATALITY word never reached visible opacity');
+  await driver.waitFor(() => {
+    const root = document.querySelector('[data-testid="combat-arena-3d"]');
+    const host = root?.querySelector('canvas')?.parentElement;
+    const parts = (host?.getAttribute('data-arena-crowd-wave') || '').split(':');
+    const w = document.querySelector('[data-testid="arena-fatality-word"]');
+    const crowdMoves = root?.getAttribute('data-arena-verdict-reaction') === 'cheer' && parts[0] === 'cheer' && Number(parts[2]) > 0 && Number(parts[3]) > 0;
+    return crowdMoves && Boolean(w) && Number(getComputedStyle(w).opacity) >= 0.8;
+  }, 2500, 20, 'the cheering crowd never moved while the FATALITY word was bright');
   const strike = await snap();
   console.log('FATALITY STRIKE', JSON.stringify({attacker:strike.attacker, victim:strike.victim, word:strike.wordText, style:strike.style, move:strike.move, moveText:strike.moveText, strikeAt, duel:strike.duelText, wordBox:strike.wordBox, opacity:strike.wordOpacity, ritual:strike.ritual, stage:strike.stage, scroll:strike.rootScroll}));
   assert.equal(strike.wordText, 'FATALITY');
+  assert.equal(strike.reaction, 'cheer', 'the tiers answer a slay with the cheer reaction');
+  const cheerWave = (strike.crowdWave || '').split(':');
+  assert.equal(cheerWave[0], 'cheer', 'the live sample names the full-lap cheer ola');
+  assert.ok(Number(cheerWave[2]) > 0 && Number(cheerWave[3]) > 0, 'actual spectator bodies lift and arms rise during the cheer: ' + strike.crowdWave);
+  assert.ok(Number(cheerWave[4]) > 0.03 && Number(cheerWave[4]) <= 0.36, 'the cheer stays within the full-height ola budget, got ' + cheerWave[4]);
+  console.log('CROWD CHEER WAVE', JSON.stringify({sample:strike.crowdWave, liftedSeats:Number(cheerWave[2]), raisedArms:Number(cheerWave[3]), peakLiftM:Number(cheerWave[4])}));
   assert.equal(strike.style, 'imperial', 'the attack keeps the same signature style at strike');
   assert.equal(strike.moveText, 'Imperial Judgment', 'the move name remains above the FATALITY title');
   assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the title must be a large screen-filling word');
@@ -119,7 +134,10 @@ try {
   await driver.waitFor(() => { const raw = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') || ''; try { return JSON.parse(raw).stage === 'strike'; } catch { return false; } }, 9000, 25, 'fatality verdict camera never settled on the strike shot');
   const settled = await snap();
   const strikeCam = JSON.parse(settled.camera || 'null');
+  const settledFallen = (settled.fallen || '').split(',').filter(Boolean);
   console.log('VERDICT CAMERA STRIKE', JSON.stringify(strikeCam));
+  console.log('FALLEN POSE SETTLED', JSON.stringify({windup:wind.fallen,strike:strike.fallen,settled:settled.fallen}));
+  assert.ok(settledFallen.length === 1 && settledFallen[0] === 'defeat', 'the executed victim remains in defeat after the strike, got ' + settled.fallen);
   assert.ok(strikeCam && strikeCam.stage === 'strike', 'the fatality push-in reports the settled strike camera');
   assert.ok(strikeCam.radius <= 8.6, 'the fatality strike lens stays on the sand (radius ≤ 8.6 m), got ' + strikeCam.radius);
   assert.ok(strikeCam.clearanceDeg >= 4, 'the fatality strike frame still clears the horizon by ≥ 4°, got ' + strikeCam.clearanceDeg);
@@ -141,7 +159,8 @@ try {
   assert.equal(restored.railShown, true, 'fighter rail returns after the kill');
   assert.equal(restored.inworldMarkers, 'hidden', 'the clean show stays free of overlapping in-world plates after the kill');
   assert.equal(restored.camera, null, 'the verdict-camera diagnostic is cleared with the cinematic');
+  assert.equal(restored.fallen, null, 'the fallen-pose diagnostic is cleared with the cinematic');
   await writeFile(shot('arena-fatality-restored-live.png'), await driver.cdp.captureScreenshot());
   await driver.clearErrorsAndAssertClean('arena fatality');
-  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], camera: {windup: windCam, strike: strikeCam}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity} }));
+  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], camera: {windup: windCam, strike: strikeCam}, fallen: {windup: wind.fallen, settled: settled.fallen}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity}, crowd: {reaction:strike.reaction, wave:strike.crowdWave} }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

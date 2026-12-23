@@ -142,3 +142,31 @@ test('the two arena demo flows drive the real-time show engine, not manual AP co
     assert.equal(/3D AP|Turn-Based AP|AP Combat/i.test(copy), false, `${id} no longer advertises AP controls`);
   }
 });
+
+test('the demo polity step refuses a same-cycle tick instead of minting coin (Wave 91, RT88-03)', () => {
+  const storage = createMemoryStorage();
+  let campaign = createInitialCampaign(DEMO_PROFILE);
+  let combat: import('./types').CombatState | null = null;
+  for (const step of DEMO_WALKTHROUGH_STEPS) {
+    if (step.id === 'vetting_polity') break;
+    const out = executeDemoStep(step.id, campaign, combat, storage);
+    campaign = out.campaign;
+    combat = out.combat;
+  }
+  assert.equal(campaign.cycle, 1);
+  assert.equal(campaign.polityTick, 1);
+
+  const tickBefore = campaign.polityTick;
+  const dinariiBefore = campaign.dinarii;
+  const out = executeDemoStep('vetting_polity', campaign, combat, storage);
+  const step = DEMO_WALKTHROUGH_STEPS.find((s) => s.id === 'vetting_polity')!;
+  assert.equal(out.campaign.polityTick, tickBefore, 'Step Citizens holds its tick at cycle 1');
+  assert.ok(
+    out.campaign.dinarii - dinariiBefore < 200,
+    'only the small vetting stipend is paid — the old raw four-tick loop paid another 1,632 DA at cycle 1'
+  );
+  const guarded = out.assertions.find((a) => /Cycle-Guarded/i.test(a.label));
+  assert.ok(guarded, 'the demo names the guard');
+  assert.equal(guarded!.passed, true);
+  assert.match(step.narration, /cycle guard/i);
+});

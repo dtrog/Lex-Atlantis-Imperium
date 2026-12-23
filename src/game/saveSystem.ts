@@ -3,10 +3,12 @@ import { LUCK_NEUTRAL, luckOf } from './attributes';
 import { normalizeArenaCallings } from './arenaCallings';
 import { normalizeOfficePractices } from './officePractices';
 import { normalizeCivicRoleState } from './civicRoleEngine';
+import { normalizeAsceticAuctoritas, normalizeAsceticVow } from './asceticEngine';
 import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeArenaWounds } from './arenaWounds';
+import { normalizeArenaTrialLedger } from './arenaTrial';
 import { normalizeArenaCareers } from './arenaHonour';
 import { normalizeArenaRivals } from './arenaFoes';
 import { normalizeArenaTraining } from './arenaTraining';
@@ -356,6 +358,7 @@ const VALID_MISSION_TYPES = new Set<string>([
   'vetting_duel',
   'brawl',
   'gladiator_games',
+  'arena_trial',
   'siege',
   'assassination',
 ]);
@@ -655,8 +658,11 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       : [],
   vetting: (value) => {
     const vetting = isRawRecord(value) ? value : {};
+    const arenaTrial = normalizeArenaTrialLedger(vetting.arenaTrial);
+    const vettingRest = { ...vetting };
+    delete vettingRest.arenaTrial;
     return {
-      ...vetting,
+      ...vettingRest,
       completed: booleanOr(vetting.completed, false),
       passedInquiryIds: stringArray(vetting.passedInquiryIds),
       duelWon: booleanOr(vetting.duelWon, false),
@@ -664,6 +670,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       verdictNote: nullableString(vetting.verdictNote),
       // Overrides any corrupt docket copied by the spread above.
       inquiries: normalizeVettingInquiries(vetting.inquiries),
+      ...(arenaTrial ? { arenaTrial } : {}),
     };
   },
   currentOfficeId: (value) => normalizeOfficeId(value),
@@ -826,6 +833,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       comfortDistrict: booleanOr(value.comfortDistrict, base.comfortDistrict),
       playerAddiction: finiteNumber(value.playerAddiction, 0),
       playerWithdrawal: finiteNumber(value.playerWithdrawal, 0),
+      lastPlayerDoseCycle: Math.max(-1, Math.floor(finiteNumber(value.lastPlayerDoseCycle, -1))),
       lastStepCycle: finiteNumber(value.lastStepCycle, base.lastStepCycle),
       substances: {
         soma: normalizeSubstance('soma'),
@@ -888,8 +896,29 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
     };
   },
   foodStockpile: (value) => finiteNumber(value, 100),
-  prisoners: (value) => objectArray(value),
+  // Wave 91 — the Chemist's draught writes dependence onto war captives too
+  // (Wave 88). Legacy saves have no `drugAddiction`; when one is present it is
+  // clamped to 0–100 so a hand-edited save can't carry an unbounded habit.
+  prisoners: (value) =>
+    objectArray<Record<string, unknown>>(value).map((prisoner) => {
+      if (!('drugAddiction' in prisoner)) return prisoner;
+      return {
+        ...prisoner,
+        drugAddiction: clampNumber(prisoner.drugAddiction, 0, 100, 0),
+      };
+    }),
   propagandaCampaigns: (value) => objectArray(value),
+  // Wave 89 — optional belief vector from domestic propaganda. Legacy saves
+  // have none; it normalizes to zeros, which leaves computePublicMood exactly
+  // at its old reading.
+  propagandaBelief: (value) => {
+    const belief = isRawRecord(value) ? value : {};
+    return {
+      trust: clampNumber(belief.trust, -100, 100, 0),
+      fear: clampNumber(belief.fear, -100, 100, 0),
+      resentment: clampNumber(belief.resentment, -100, 100, 0),
+    };
+  },
   zersetzungRecords: (value) => objectArray(value),
   stateControl: (value) => finiteNumber(value, 10),
   asylumInmates: (value) =>
@@ -1304,6 +1333,10 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   // Role-based civic duty standing: absent/garbage reads as an empty, fully
   // usable state (0 XP, 40 trust, no locks), so legacy saves stay eligible.
   civicRole: (value) => normalizeCivicRoleState(value),
+  // Wave 89 (W2-PK-01) — Ascetic Observances. A legacy save with neither field
+  // reads as no vow kept and 0 Auctoritas.
+  asceticVow: (value) => normalizeAsceticVow(value),
+  auctoritas: (value) => normalizeAsceticAuctoritas(value),
 };
 
 /**

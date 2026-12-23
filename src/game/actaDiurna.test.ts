@@ -1,0 +1,566 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { isOnPalaceAcropolis, isWalkableWorldPoint } from '../components/world3d/worldSimulators';
+import {
+  ACTA_DIURNA_CATEGORY,
+  ACTA_DIURNA_ENTITY_ID,
+  ACTA_DIURNA_FOOTPRINT,
+  ACTA_DIURNA_HEADLINE_MAX,
+  ACTA_DIURNA_NAME,
+  ACTA_DIURNA_NO_CHRONICLE_LINE,
+  ACTA_DIURNA_NO_DISPATCH_LINE,
+  ACTA_DIURNA_SITE,
+  actaDiurnaBlurb,
+  actaDiurnaBoard,
+  actaDiurnaCrierLine,
+  actaDiurnaVeteranBlurb,
+  clipActaHeadline,
+  newestActaChronicle,
+  newestPendingActaDispatch,
+} from './actaDiurna';
+import { cityMoodLine, cityWarFooting, NO_HOSTILE_WAR_LINE } from './cityChronicle';
+import { createInitialCampaign } from './strategyEngine';
+import type { CampaignState, PolityChronicleEntry, WorldDispatch } from './types';
+
+const PROFILE = {
+  name: 'Aurelia Vex',
+  gender: 'female' as const,
+  roleId: 'arbitrator' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'aquila' as const,
+  traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
+};
+
+const base = createInitialCampaign(PROFILE);
+
+/** The same save with no power in Hostile War. */
+const peace: CampaignState = {
+  ...base,
+  nations: base.nations.map((nation) => ({ ...nation, stance: 'neutral' as const })),
+};
+
+const withChronicle = (campaign: CampaignState, entries: unknown[]): CampaignState => ({
+  ...campaign,
+  polityChronicle: entries as PolityChronicleEntry[],
+});
+
+const withDispatches = (campaign: CampaignState, entries: unknown[]): CampaignState => ({
+  ...campaign,
+  livingWorld: {
+    ...(campaign.livingWorld ?? {
+      version: 1 as const,
+      seq: 0,
+      history: [],
+      relations: [],
+      bonds: [],
+      lastStepCycle: 0,
+    }),
+    dispatches: entries as WorldDispatch[],
+  },
+});
+
+const chronicleEntry = (over: Record<string, unknown>) => ({
+  id: 'chron_test',
+  cycle: 9,
+  tick: 1,
+  speakers: ['Test'],
+  kind: 'civic_life',
+  headline: 'A clean act',
+  body: 'body',
+  ...over,
+});
+
+const dispatch = (over: Record<string, unknown>) => ({
+  id: 'wd_test',
+  cycle: 5,
+  expiresCycle: 7,
+  seq: 1,
+  source: 'nation',
+  actorId: 'actor_test',
+  actorName: 'Consul Test',
+  title: 'A test dispatch',
+  body: 'SECRET_BODY_TOKEN',
+  participants: [],
+  responses: [],
+  status: 'pending',
+  chosenResponseId: null,
+  resolvedCycle: null,
+  consequenceNote: null,
+  chainId: null,
+  linkedMissionId: null,
+  linkedRouteIds: [],
+  seed: 1,
+  ...over,
+});
+
+test('the board repeats cityMoodLine and cityWarFooting().line verbatim', () => {
+  const board = actaDiurnaBoard(base);
+  assert.equal(board.moodLine, cityMoodLine(base));
+  assert.equal(board.warLine, cityWarFooting(base).line);
+  assert.equal(board.warCount, cityWarFooting(base).count);
+  assert.equal(board.warCount, 3, 'the fresh campaign opens with three hostile powers');
+  assert.equal(board.lines[0], cityMoodLine(base));
+  assert.equal(board.lines[1], cityWarFooting(base).line);
+  assert.match(board.warLine, /^3 powers stand in Hostile War: /);
+  assert.equal(board.statsLine, `Forum bulletin · Hostile War: ${board.warCount}`);
+
+  const quiet = actaDiurnaBoard(peace);
+  assert.equal(quiet.warCount, 0);
+  assert.equal(quiet.warLine, NO_HOSTILE_WAR_LINE);
+  assert.equal(quiet.lines[1], NO_HOSTILE_WAR_LINE);
+  assert.equal(quiet.statsLine, 'Forum bulletin · Hostile War: 0');
+
+  const oneHostile: CampaignState = {
+    ...peace,
+    nations: peace.nations.map((nation, index) =>
+      index === 0 ? { ...nation, stance: 'hostile' as const } : nation,
+    ),
+  };
+  const warBoard = actaDiurnaBoard(oneHostile);
+  assert.equal(warBoard.warCount, 1);
+  assert.equal(warBoard.warLine, cityWarFooting(oneHostile).line);
+  assert.match(warBoard.warLine, /^1 power stands in Hostile War: /);
+  assert.equal(warBoard.statsLine, 'Forum bulletin · Hostile War: 1');
+  assert.equal(warBoard.lines[1], cityWarFooting(oneHostile).line);
+});
+
+test('the newest non-empty chronicle headline is posted with its cycle', () => {
+  const initial = actaDiurnaBoard(base);
+  assert.equal(initial.chronicle?.cycle, 1);
+  assert.equal(initial.chronicle?.headline, 'Trial of Spirit Summons Issued (§9999.9999)');
+  assert.match(initial.chronicleLine, /cycle 1/);
+  assert.ok(initial.chronicleLine.includes('Trial of Spirit Summons Issued (§9999.9999)'));
+
+  const seeded = withChronicle(base, [
+    chronicleEntry({ id: 'new', cycle: 12, headline: 'The newer act of the Senate' }),
+    chronicleEntry({ id: 'old', cycle: 11, headline: 'The older act' }),
+  ]);
+  const board = actaDiurnaBoard(seeded);
+  assert.deepEqual(board.chronicle, {
+    cycle: 12,
+    headline: 'The newer act of the Senate',
+    clipped: false,
+  });
+  assert.ok(board.chronicleLine.includes('cycle 12'));
+  assert.ok(board.chronicleLine.includes('The newer act of the Senate'));
+  assert.equal(board.chronicleLine.includes('The older act'), false);
+  assert.equal(board.chronicleLine.includes('undefined'), false);
+  assert.equal(board.lines[2], board.chronicleLine);
+});
+
+test('a blank newest headline falls through to the next usable act', () => {
+  const seeded = withChronicle(base, [
+    chronicleEntry({ id: 'blank', cycle: 20, headline: '   \n\t  ' }),
+    chronicleEntry({ id: 'usable', cycle: 19, headline: 'The next posted act' }),
+  ]);
+  const board = actaDiurnaBoard(seeded);
+  assert.equal(board.chronicle?.cycle, 19);
+  assert.equal(board.chronicle?.headline, 'The next posted act');
+});
+
+test('no chronicle returns authored fallback copy with no undefined or null', () => {
+  const empty = withChronicle(peace, []);
+  const board = actaDiurnaBoard(empty);
+  assert.equal(board.chronicle, null);
+  assert.equal(board.chronicleLine, ACTA_DIURNA_NO_CHRONICLE_LINE);
+  assert.match(board.chronicleLine, /No act is posted/);
+  assert.equal(board.warLine, NO_HOSTILE_WAR_LINE);
+  assert.equal(board.lines[1], NO_HOSTILE_WAR_LINE);
+  assert.equal(board.lines[2], ACTA_DIURNA_NO_CHRONICLE_LINE);
+  assert.equal(board.lines.length, 4);
+  for (const text of [board.chronicleLine, board.dispatchLine, board.statsLine, ...board.lines]) {
+    assert.doesNotMatch(text, /undefined|null|NaN|Infinity/);
+  }
+
+  // A save that predates the field (or carries a corrupt non-array) is the
+  // same silence, not a crash.
+  const missing = { ...base, polityChronicle: undefined } as unknown as CampaignState;
+  assert.equal(newestActaChronicle(missing), null);
+  assert.equal(actaDiurnaBoard(missing).chronicleLine, ACTA_DIURNA_NO_CHRONICLE_LINE);
+  const corrupt = { ...base, polityChronicle: 'not-an-array' } as unknown as CampaignState;
+  assert.equal(actaDiurnaBoard(corrupt).chronicleLine, ACTA_DIURNA_NO_CHRONICLE_LINE);
+  assert.equal(actaDiurnaBlurb().includes('undefined'), false);
+});
+
+test('a 300-char headline is clipped at a word boundary to <= 140 chars ending with an ellipsis', () => {
+  const words: string[] = [];
+  let length = 0;
+  let n = 0;
+  while (length < 300) {
+    const word = `act${String(n).padStart(2, '0')}`;
+    const next = length + (words.length ? 1 : 0) + word.length;
+    if (next > 300) break;
+    words.push(word);
+    length = next;
+    n += 1;
+  }
+  // Pad the last word so the headline is exactly 300 characters.
+  const headline = `${words.join(' ')}${'x'.repeat(300 - length)}`;
+  assert.equal(headline.length, 300);
+
+  const board = actaDiurnaBoard(
+    withChronicle(base, [chronicleEntry({ id: 'long', cycle: 30, headline })]),
+  );
+  assert.ok(board.chronicle);
+  assert.equal(board.chronicle?.clipped, true);
+  assert.ok(board.chronicle.headline.length <= ACTA_DIURNA_HEADLINE_MAX, 'fits in 140 chars');
+  assert.ok(
+    board.chronicle.headline.length > 100,
+    `clipped headline keeps most of the 140-char budget (was ${board.chronicle.headline.length})`,
+  );
+  assert.ok(board.chronicle.headline.endsWith('…'));
+  const stem = board.chronicle.headline.slice(0, -1);
+  assert.ok(headline.startsWith(stem), 'clipped headline is a prefix of the original');
+  assert.equal(headline.charAt(stem.length), ' ', 'the cut lands on a word boundary');
+  assert.equal(stem.includes('act0'), true);
+  assert.ok(board.chronicleLine.length > board.chronicle.headline.length);
+  assert.ok(board.chronicleLine.includes('…'));
+  assert.ok(board.chronicleLine.length < headline.length, 'the posted line is shorter than the raw 300-char act');
+
+  // Text that already fits is left whole.
+  assert.deepEqual(clipActaHeadline('A short act.', 140), { text: 'A short act.', clipped: false });
+  assert.deepEqual(clipActaHeadline('  A   short\nact.  '), { text: 'A short act.', clipped: false });
+  // A single token with no space in the limit is cut hard, never overflowing.
+  const unbroken = clipActaHeadline('x'.repeat(300));
+  assert.equal(unbroken.clipped, true);
+  assert.equal(unbroken.text.length, 140);
+  assert.ok(unbroken.text.endsWith('…'));
+});
+
+test('corrupt chronicle entries are skipped rather than printed', () => {
+  const corrupted = withChronicle(base, [
+    null,
+    'not an entry',
+    42,
+    { id: 'null-headline', cycle: 8, headline: null, body: 'x' },
+    { id: 'number-headline', cycle: 7, headline: 12345, body: 'x' },
+    { id: 'blank-headline', cycle: 6, headline: '  \n ', body: 'x' },
+    chronicleEntry({ id: 'clean', cycle: 5, headline: 'A clean act survives' }),
+    chronicleEntry({ id: 'older', cycle: 4, headline: 'Older still' }),
+  ]);
+  const board = actaDiurnaBoard(corrupted);
+  assert.deepEqual(board.chronicle, {
+    cycle: 5,
+    headline: 'A clean act survives',
+    clipped: false,
+  });
+  for (const text of board.lines) assert.doesNotMatch(text, /undefined|null|NaN/);
+
+  // Every entry corrupt -> authored silence, never a blank interpolation.
+  const allBad = withChronicle(base, [null, { headline: null }, { headline: '' }]);
+  const silent = actaDiurnaBoard(allBad);
+  assert.equal(silent.chronicle, null);
+  assert.equal(silent.chronicleLine, ACTA_DIURNA_NO_CHRONICLE_LINE);
+
+  // A usable headline with a missing cycle still posts — cycle is omitted, not "undefined".
+  const noCycle = withChronicle(base, [
+    { id: 'no-cycle', cycle: null, headline: 'An undated act', body: 'x' },
+  ]);
+  const undated = actaDiurnaBoard(noCycle);
+  assert.equal(undated.chronicle?.cycle, null);
+  assert.equal(undated.chronicle?.headline, 'An undated act');
+  assert.ok(undated.chronicleLine.includes('An undated act'));
+  assert.doesNotMatch(undated.chronicleLine, /undefined|null|NaN|cycle/);
+});
+
+test('the newest pending dispatch prints its title and actorName only', () => {
+  const seeded = withDispatches(base, [
+    dispatch({
+      id: 'old',
+      cycle: 4,
+      seq: 10,
+      title: 'The older demand',
+      actorName: 'Old Consul',
+      body: 'OLDER_BODY_TOKEN',
+    }),
+    dispatch({
+      id: 'new',
+      cycle: 5,
+      seq: 11,
+      title: 'The newer demand',
+      actorName: 'Nyx of the Harbour',
+      body: 'SECRET_BODY_TOKEN',
+      consequenceNote: 'SECRET_OUTCOME_TOKEN',
+      chosenResponseId: 'resp_secret',
+      responses: [{ id: 'resp_secret', label: 'HIDDEN_RESPONSE_TOKEN' }],
+    }),
+    // A resolved dispatch is newer still — it must not be posted as pending.
+    dispatch({
+      id: 'resolved',
+      cycle: 6,
+      seq: 12,
+      title: 'RESOLVED_TITLE_TOKEN',
+      actorName: 'Resolved Actor',
+      status: 'resolved',
+    }),
+  ]);
+
+  const board = actaDiurnaBoard(seeded);
+  assert.deepEqual(board.dispatch, {
+    title: 'The newer demand',
+    actorName: 'Nyx of the Harbour',
+    cycle: 5,
+  });
+  assert.ok(board.dispatchLine.includes('The newer demand'));
+  assert.ok(board.dispatchLine.includes('Nyx of the Harbour'));
+  assert.equal(board.lines[3], board.dispatchLine);
+  for (const hidden of [
+    'SECRET_BODY_TOKEN',
+    'SECRET_OUTCOME_TOKEN',
+    'HIDDEN_RESPONSE_TOKEN',
+    'OLDER_BODY_TOKEN',
+    'RESOLVED_TITLE_TOKEN',
+    'Old Consul',
+    'Resolved Actor',
+    'The older demand',
+  ]) {
+    assert.equal(board.dispatchLine.includes(hidden), false, `dispatch line leaks ${hidden}`);
+    assert.equal(board.lines.join(' ').includes(hidden), false, `board leaks ${hidden}`);
+  }
+
+  // Order is by cycle/seq, not array position: a newer pending placed first still wins.
+  const reordered = withDispatches(base, [
+    dispatch({ id: 'newer', cycle: 8, seq: 3, title: 'Newest by cycle', actorName: 'Late Actor' }),
+    dispatch({ id: 'older', cycle: 7, seq: 9, title: 'Older by cycle', actorName: 'Early Actor' }),
+  ]);
+  assert.equal(actaDiurnaBoard(reordered).dispatch?.title, 'Newest by cycle');
+  assert.equal(actaDiurnaBoard(reordered).dispatch?.actorName, 'Late Actor');
+
+  // Pending corrupt entries (no title / no actorName) are skipped.
+  const withCorrupt = withDispatches(base, [
+    dispatch({ id: 'no-actor', cycle: 9, title: 'Corrupt actor', actorName: '' }),
+    dispatch({ id: 'no-title', cycle: 9, title: null, actorName: 'Corrupt title' }),
+    dispatch({ id: 'valid', cycle: 3, title: 'Survivor', actorName: 'Valid Actor' }),
+  ]);
+  assert.equal(actaDiurnaBoard(withCorrupt).dispatch?.title, 'Survivor');
+  assert.equal(newestPendingActaDispatch(withCorrupt)?.actorName, 'Valid Actor');
+});
+
+test('no pending dispatch falls back to authored copy; resolved ones never print', () => {
+  const none = withDispatches(base, [
+    dispatch({ id: 'resolved', cycle: 9, title: 'RESOLVED_TITLE_TOKEN', status: 'resolved' }),
+    dispatch({ id: 'lapsed', cycle: 8, title: 'LAPSED_TITLE_TOKEN', status: 'lapsed' }),
+    dispatch({ id: 'accepted', cycle: 7, title: 'ACCEPTED_TITLE_TOKEN', status: 'accepted' }),
+  ]);
+  const board = actaDiurnaBoard(none);
+  assert.equal(board.dispatch, null);
+  assert.equal(board.dispatchLine, ACTA_DIURNA_NO_DISPATCH_LINE);
+  assert.doesNotMatch(board.dispatchLine, /undefined|null|NaN/);
+  for (const token of ['RESOLVED_TITLE_TOKEN', 'LAPSED_TITLE_TOKEN', 'ACCEPTED_TITLE_TOKEN']) {
+    assert.equal(board.lines.join(' ').includes(token), false);
+  }
+
+  const noWorld = { ...base, livingWorld: undefined } as unknown as CampaignState;
+  assert.equal(newestPendingActaDispatch(noWorld), null);
+  assert.equal(actaDiurnaBoard(noWorld).dispatchLine, ACTA_DIURNA_NO_DISPATCH_LINE);
+  const corruptWorld = { ...base, livingWorld: { dispatches: 'nope' } } as unknown as CampaignState;
+  assert.equal(newestPendingActaDispatch(corruptWorld), null);
+});
+
+test('deterministic: identical campaigns give identical output and nothing is mutated', () => {
+  const seeded = withDispatches(
+    withChronicle(base, [
+      chronicleEntry({ id: 'det', cycle: 14, headline: 'A deterministic act' }),
+    ]),
+    [dispatch({ id: 'det-d', cycle: 14, seq: 2, title: 'A deterministic demand', actorName: 'Deterministic Actor' })],
+  );
+  const before = JSON.stringify(seeded);
+  const first = actaDiurnaBoard(seeded);
+  const second = actaDiurnaBoard(seeded);
+  assert.deepEqual(first, second);
+  assert.deepEqual(actaDiurnaBoard(seeded), actaDiurnaBoard({ ...seeded }));
+  assert.equal(JSON.stringify(seeded), before, 'reading the board never writes state');
+  assert.equal(actaDiurnaCrierLine(seeded), actaDiurnaCrierLine(seeded));
+
+  // Different state -> different copy (the board really reads the campaign).
+  const other = withChronicle(base, [
+    chronicleEntry({ id: 'other', cycle: 2, headline: 'Another act entirely' }),
+  ]);
+  assert.notEqual(actaDiurnaBoard(other).chronicleLine, first.chronicleLine);
+});
+
+test('the Veteran Citizen crier line is the same board in the city’s voice', () => {
+  const board = actaDiurnaBoard(base);
+  const crier = actaDiurnaCrierLine(base);
+  assert.ok(crier.includes(board.moodLine));
+  assert.ok(crier.includes(board.warLine));
+  assert.ok(crier.includes(board.chronicleLine));
+  assert.ok(crier.includes(board.dispatchLine));
+  assert.doesNotMatch(crier, /undefined|null|NaN/);
+  assert.ok(actaDiurnaVeteranBlurb(base).includes(crier));
+
+  // The line follows live state: a different mood / chronicle / war changes it.
+  const atWar: CampaignState = {
+    ...withChronicle(peace, [
+      chronicleEntry({ id: 'x', cycle: 5, headline: 'The war budget passes' }),
+    ]),
+    nations: peace.nations.map((nation, index) =>
+      index === 0 ? { ...nation, stance: 'hostile' as const } : nation,
+    ),
+  };
+  const warCrier = actaDiurnaCrierLine(atWar);
+  assert.notEqual(warCrier, crier);
+  assert.ok(warCrier.includes('1 power stands in Hostile War:'));
+  assert.ok(warCrier.includes('The war budget passes'));
+  assert.ok(warCrier.includes(actaDiurnaBoard(atWar).moodLine));
+});
+
+test('paste the numbers: the board’s stat line and name are the dossier’s', () => {
+  assert.equal(ACTA_DIURNA_NAME, 'Acta Diurna');
+  assert.equal(ACTA_DIURNA_ENTITY_ID, 'entity_acta_diurna');
+  assert.equal(ACTA_DIURNA_CATEGORY, 'Forum Gazette');
+  const board = actaDiurnaBoard(base);
+  assert.equal(ACTA_DIURNA_HEADLINE_MAX, 140);
+  assert.equal(board.statsLine, `Forum bulletin · Hostile War: ${cityWarFooting(base).count}`);
+});
+
+// ---------------------------------------------------------------------------
+// Geometry — the slab is proved against the walk mask and its neighbours.
+// ---------------------------------------------------------------------------
+
+type Box = { name: string; minX: number; maxX: number; minZ: number; maxZ: number };
+
+const overlaps = (a: Box, b: Box): boolean =>
+  a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+
+/** Axis gap between two boxes (negative means they overlap on that axis). */
+const axisGap = (a: Box, b: Box): number =>
+  Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minZ - a.maxZ, a.minZ - b.maxZ);
+
+/** Distance from a point to an axis-aligned box (0 when inside). */
+const pointBoxDistance = (x: number, z: number, box: Box): number => {
+  const dx = Math.max(box.minX - x, 0, x - box.maxX);
+  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+  return Math.hypot(dx, dz);
+};
+
+/** The three civic posts' daises: 0.56 m base radius at these world XZ. */
+const CIVIC_POST_BASES = [
+  { name: 'Civic Post I', x: -1.9, z: 7.1, r: 0.56 },
+  { name: 'Civic Post II', x: 0, z: 7.9, r: 0.56 },
+  { name: 'Civic Post III', x: 1.9, z: 7.1, r: 0.56 },
+];
+
+/**
+ * The buildings that already occupy the Forum's south promenade (world XZ from
+ * `ImperiumWorld3DView.tsx` / the sibling story modules):
+ * - the Chancery of the Veil: CHANCERY_SITE (-6.0, -9.9) 3.4 × 2.4,
+ * - the Aetherium: AETHER_SITE (-0.8, 13.1) 2.8 × 2.4,
+ * - the Marble court: (4.0, 11.8) 5.2 × 3.4,
+ * - the Amphitheatrum bowl: 5.3..15.1 × 1.3..11.1,
+ * - the Broker's Scale and the Nocturne (fountain, domus and the rest are far).
+ */
+const KEEP_CLEAR: Box[] = [
+  { name: 'Chancery of the Veil', minX: -7.7, maxX: -4.3, minZ: -11.1, maxZ: -8.7 },
+  { name: 'Sanctuarium Aetheris', minX: -2.2, maxX: 0.6, minZ: 11.9, maxZ: 14.3 },
+  { name: 'The Marble court', minX: 1.4, maxX: 6.6, minZ: 10.1, maxZ: 13.5 },
+  { name: 'Amphitheatrum bowl', minX: 5.3, maxX: 15.1, minZ: 1.3, maxZ: 11.1 },
+  { name: "Broker's Scale", minX: -4.1, maxX: -2.15, minZ: 8.65, maxZ: 9.35 },
+  { name: 'The Nocturne', minX: -7.6, maxX: -3.8, minZ: 10.6, maxZ: 13.4 },
+];
+
+test('the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin', () => {
+  assert.deepEqual(ACTA_DIURNA_SITE, { x: 2.9, z: 8.95, width: 2.2, depth: 0.5 });
+  for (const [actual, expected] of [
+    [ACTA_DIURNA_FOOTPRINT.minX, 1.8],
+    [ACTA_DIURNA_FOOTPRINT.maxX, 4.0],
+    [ACTA_DIURNA_FOOTPRINT.minZ, 8.7],
+    [ACTA_DIURNA_FOOTPRINT.maxZ, 9.2],
+  ] as const) {
+    assert.ok(Math.abs(actual - expected) < 1e-9, `footprint edge ${actual} ≈ ${expected}`);
+  }
+
+  // Sample the whole slab against the main-island walk mask (centre (0, 1), radius 15.2).
+  let minMaskMargin = Infinity;
+  for (let x = ACTA_DIURNA_FOOTPRINT.minX; x <= ACTA_DIURNA_FOOTPRINT.maxX + 1e-9; x += 0.2) {
+    for (let z = ACTA_DIURNA_FOOTPRINT.minZ; z <= ACTA_DIURNA_FOOTPRINT.maxZ + 1e-9; z += 0.2) {
+      assert.equal(isWalkableWorldPoint(x, z), true, `slab (${x.toFixed(1)}, ${z.toFixed(1)}) is on land`);
+      minMaskMargin = Math.min(minMaskMargin, 15.2 - Math.hypot(x, z - 1));
+    }
+  }
+  assert.ok(
+    minMaskMargin >= 0.6,
+    `slab keeps a ${minMaskMargin.toFixed(2)} m margin inside the walk mask (need >= 0.6 m)`,
+  );
+
+  // Not on the palace acropolis; pedestrians have a walkable apron before the
+  // reading face (facing +z / south) and can pass behind it.
+  assert.equal(isOnPalaceAcropolis(ACTA_DIURNA_SITE.x, ACTA_DIURNA_SITE.z), false);
+  for (const [x, z] of [
+    [ACTA_DIURNA_SITE.x, ACTA_DIURNA_FOOTPRINT.maxZ + 0.7],
+    [ACTA_DIURNA_SITE.x - 0.9, ACTA_DIURNA_FOOTPRINT.maxZ + 0.7],
+    [ACTA_DIURNA_SITE.x + 0.9, ACTA_DIURNA_FOOTPRINT.maxZ + 0.7],
+  ] as const) {
+    assert.equal(isWalkableWorldPoint(x, z), true, `apron point (${x.toFixed(2)}, ${z.toFixed(2)}) is on land`);
+  }
+});
+
+test('the Acta Diurna slab clears the civic posts, Chancery and Aetherium', () => {
+  const site: Box = { name: 'Acta Diurna slab', ...ACTA_DIURNA_FOOTPRINT };
+
+  let nearestPost = Infinity;
+  for (const post of CIVIC_POST_BASES) {
+    const gap = pointBoxDistance(post.x, post.z, site) - post.r;
+    assert.ok(gap >= 0.6, `${post.name} is ${gap.toFixed(2)} m clear (need >= 0.6 m)`);
+    nearestPost = Math.min(nearestPost, gap);
+  }
+  assert.ok(nearestPost >= 0.6 && nearestPost < 2, `nearest civic post gap ${nearestPost.toFixed(2)} m`);
+
+  const gaps: Record<string, number> = {};
+  for (const box of KEEP_CLEAR) {
+    assert.equal(overlaps(site, box), false, `Acta Diurna slab overlaps ${box.name}`);
+    gaps[box.name] = axisGap(site, box);
+  }
+  assert.ok(gaps['Chancery of the Veil'] >= 1, 'clears the Chancery by >= 1 m');
+  assert.ok(gaps['Sanctuarium Aetheris'] >= 0.6, 'clears the Aetherium by >= 0.6 m');
+  assert.ok(gaps['The Marble court'] >= 0.6, 'clears the Marble court by >= 0.6 m');
+  assert.ok(gaps['Amphitheatrum bowl'] >= 0.6, 'clears the arena bowl by >= 0.6 m');
+  assert.ok(gaps["Broker's Scale"] >= 0.6, 'clears the Broker’s Scale by >= 0.6 m');
+  assert.ok(gaps['The Nocturne'] >= 0.6, 'clears the Nocturne by >= 0.6 m');
+});
+
+// ---------------------------------------------------------------------------
+// Wiring pins: one new pickable, one new dossier block, the veteran reads it.
+// ---------------------------------------------------------------------------
+
+test('the world view mounts exactly one new Acta Diurna pickable and the veteran reads it', async () => {
+  const world = await readFile(
+    new URL('../components/ImperiumWorld3DView.tsx', import.meta.url),
+    'utf8',
+  );
+  const e2e = await readFile(new URL('../../tests/e2e/city-story-truth.mjs', import.meta.url), 'utf8');
+
+  // One new pickable: 44 -> 45, and the new entity is attached to the raycast list.
+  assert.ok(e2e.includes('const EXPECTED_PICKABLES = 45;'), 'city-story-truth pins 45 pickables');
+  assert.ok(world.includes("attachPickableTo(staticPickables, actaDiurnaGroup, 'entity_acta_diurna')"));
+  assert.equal(world.includes("entity_acta_diurna"), true);
+  assert.ok(world.includes("data-testid=\"world3d-acta-diurna\""), 'the dossier block has its own testid');
+
+  // The board is a WorldEntity with the pure module's name, category and site.
+  assert.ok(world.includes('id: ACTA_DIURNA_ENTITY_ID'));
+  assert.ok(world.includes('category: ACTA_DIURNA_CATEGORY'));
+  assert.ok(world.includes('position: [ACTA_DIURNA_SITE.x, 0, ACTA_DIURNA_SITE.z]'));
+  assert.ok(world.includes("from '../game/actaDiurna'"), 'the view imports the pure view model');
+  assert.ok(world.includes('actaDiurnaBoard(campaign)'));
+  assert.ok(world.includes('actaDiurnaVeteranBlurb(campaign)'), 'the veteran speaks the crier line');
+
+  // The label sprite path is reused; ACTA DIURNA is a venue plate (not one of the
+  // six pinned overview district plates, which the label gate asserts).
+  assert.ok(world.includes("addStaticLabel(actaDiurnaGroup, 'ACTA DIURNA'"));
+  const districtFn = world.slice(
+    world.indexOf('function isDistrictLabel'),
+    world.indexOf('function isVenueLabel'),
+  );
+  assert.equal(/ACTA/i.test(districtFn), false, 'ACTA DIURNA must not become a seventh district plate');
+  const venueFn = world.slice(
+    world.indexOf('function isVenueLabel'),
+    world.indexOf('function isVenueLabel') + 400,
+  );
+  assert.equal(/ACTA DIURNA/.test(venueFn), true, 'ACTA DIURNA is readable at venue range');
+
+  // The veteran citizen now carries the crier line from live state.
+  const veteranStart = world.indexOf("id: 'entity_veteran_citizen'");
+  const veteranBlock = world.slice(veteranStart, veteranStart + 1400);
+  assert.ok(veteranBlock.includes('actaDiurnaVeteranBlurb(campaign)'));
+});

@@ -25,7 +25,7 @@ import {
   answerVettingInquiry,
   applyForDoctrinalOffice,
   completeVettingDuel,
-  stepAutonomousPolity,
+  stepAutonomousPolityManual,
   VETTING_INQUIRIES,
 } from './polityEngine';
 import {
@@ -256,7 +256,7 @@ export const DEMO_WALKTHROUGH_STEPS: DemoStepSpec[] = [
       'Autonomous Multi-Agent Polity Simulation',
     ],
     narration:
-      'Completing the §9999.9999 Vetting Inquiry, promoting to Civis Atlantis, winning a 5-seat Byzantine Fault-Tolerant vote for Vetting Agent, and ticking the autonomous AI citizen simulation.',
+      'Completing the §9999.9999 Vetting Inquiry, promoting to Civis Atlantis, winning a 5-seat Byzantine Fault-Tolerant vote for Vetting Agent, and verifying the cycle guard on the autonomous AI citizen simulation (Step Citizens cannot pay twice in one cycle).',
     ui: {
       theater: 'polity',
       politySubTab: 'offices',
@@ -772,9 +772,12 @@ export function executeDemoStep(
       state = voteRes.state;
 
       const tickBefore = state.polityTick;
-      for (let i = 0; i < 4; i++) {
-        state = stepAutonomousPolity(state);
-      }
+      const dinariiBefore = state.dinarii;
+      // W2-ECON-02 / RT88-03: Step Citizens is cycle-settled. The old raw
+      // loop paid four ticks at cycle 1 (+1772 DA in this demo), minting coin
+      // and dominance no real campaign could earn. Use the guarded step and
+      // prove that a same-cycle tick is refused.
+      state = stepAutonomousPolityManual(state);
 
       const assertions: DemoAssertionResult[] = [
         {
@@ -788,16 +791,19 @@ export function executeDemoStep(
           detail: `Promoted to Vetting Agent (${voteRes.votes.filter((v) => v.vote === 'APPROVE').length}/5 BFT votes)`,
         },
         {
-          label: 'Autonomous Polity Simulation Advanced',
-          passed: state.polityTick === tickBefore + 4 && state.polityChronicle.length > 0,
-          detail: `Polity tick ${tickBefore} → ${state.polityTick} (${state.polityChronicle.length} chronicle records)`,
+          label: 'Autonomous Polity Step Is Cycle-Guarded',
+          passed:
+            state.polityTick === tickBefore &&
+            state.dinarii === dinariiBefore &&
+            state.polityChronicle.length > 0,
+          detail: `Step Citizens refused at cycle ${state.cycle} · tick ${tickBefore} held · ${state.dinarii} DA unchanged · ${state.polityChronicle.length} chronicle records`,
         },
       ];
       return {
         campaign: state,
         combat: null,
         assertions,
-        summaryNote: 'Vetting completed, BFT office election won, and autonomous polity agents simulated.',
+        summaryNote: 'Vetting completed, BFT office election won, and the same-cycle Step Citizens guard verified.',
       };
     }
 

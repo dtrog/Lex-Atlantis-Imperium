@@ -11,6 +11,7 @@
 import type {
   AsylumInmate,
   CampaignState,
+  PropagandaBelief,
   PropagandaCampaign,
   ZersetzungRecord,
 } from './types';
@@ -113,19 +114,58 @@ const PROPAGANDA_TARGET_KINDS: readonly PropagandaCampaign['targetKind'][] = [
  * between. The `black`/`deepfake` shadow-and-tyranny stain below still applies
  * on top, and every broadcast still inscribes the Propagandist brand.
  */
+export interface DomesticPropagandaEffect {
+  dominance: number;
+  stateControl: number;
+  /**
+   * Wave 89 (W2-PROP-02) — the belief the craft buys. Additive points to the
+   * trust / fear / resentment registers read by computePublicMood: signed,
+   * accumulated deltas clamped -100..100 on CampaignState.propagandaBelief.
+   * Small, deterministic, and tied
+   * to the craft paid for: white truth does not spend trust, the dark crafts
+   * buy fear at the cost of trust.
+   */
+  belief: PropagandaBelief;
+}
+
 export const DOMESTIC_PROPAGANDA_EFFECTS: Record<
   PropagandaTechniqueDef['kind'],
-  { dominance: number; stateControl: number }
+  DomesticPropagandaEffect
 > = {
-  white: { dominance: 5, stateControl: 2 },
-  gray: { dominance: 3, stateControl: 4 },
-  rumor: { dominance: 2, stateControl: 5 },
-  subversion: { dominance: 3, stateControl: 4 },
-  black: { dominance: 2, stateControl: 6 },
-  deepfake: { dominance: 2, stateControl: 6 },
-  active_measures: { dominance: 2, stateControl: 6 },
-  memetic: { dominance: 2, stateControl: 6 },
+  white: { dominance: 5, stateControl: 2, belief: { trust: 3, fear: 0, resentment: -1 } },
+  gray: { dominance: 3, stateControl: 4, belief: { trust: 1, fear: 1, resentment: 0 } },
+  rumor: { dominance: 2, stateControl: 5, belief: { trust: 0, fear: 2, resentment: 1 } },
+  subversion: { dominance: 3, stateControl: 4, belief: { trust: -1, fear: 1, resentment: 2 } },
+  black: { dominance: 2, stateControl: 6, belief: { trust: -4, fear: 5, resentment: 1 } },
+  deepfake: { dominance: 2, stateControl: 6, belief: { trust: -3, fear: 4, resentment: 2 } },
+  active_measures: { dominance: 2, stateControl: 6, belief: { trust: -2, fear: 3, resentment: 3 } },
+  memetic: { dominance: 2, stateControl: 6, belief: { trust: -4, fear: 6, resentment: 2 } },
 };
+
+const signedBeliefDelta = (value: number) => (value < 0 ? `-${Math.abs(value)}` : `+${value}`);
+
+/**
+ * Wave 89 — the one place a domestic broadcast's receipt sentence is built.
+ * The pre-Wave-89 prefix (`+N% Dominance, +N State Control`) is unchanged so
+ * old pins still match; the craft's belief deltas follow it.
+ */
+export function domesticPropagandaSummary(
+  techniqueName: string,
+  effect: DomesticPropagandaEffect
+): string {
+  const belief = (
+    [
+      ['trust', effect.belief.trust],
+      ['fear', effect.belief.fear],
+      ['resentment', effect.belief.resentment],
+    ] as Array<[string, number]>
+  )
+    .filter(([, value]) => value !== 0)
+    .map(([name, value]) => `${name} ${signedBeliefDelta(value)}`)
+    .join(', ');
+  const beliefClause = belief ? `; belief: ${belief}` : '';
+  return `${techniqueName} broadcast across the Imperium (+${effect.dominance}% Dominance, +${effect.stateControl} State Control${beliefClause}).`;
+}
 
 /** Valid target kinds for a Zersetzung technique. */
 const ZERSETZUNG_TARGET_KINDS: readonly ZersetzungRecord['targetKind'][] = [
@@ -168,7 +208,8 @@ function makeInmate(
   originKind: AsylumInmate['originKind'],
   originId: string,
   cycle: number,
-  disorder: string
+  disorder: string,
+  heirSnapshot?: AsylumInmate['heirSnapshot']
 ): AsylumInmate {
   return {
     id: `inmate_${cycle}_${originId}`,
@@ -182,6 +223,7 @@ function makeInmate(
     enslaved: false,
     tortured: false,
     committedCycle: cycle,
+    ...(heirSnapshot ? { heirSnapshot } : {}),
   };
 }
 
@@ -246,12 +288,18 @@ export function spreadPropaganda(
     // technique kind (DOMESTIC_PROPAGANDA_EFFECTS) — a white truth and a
     // memetic assault no longer buy the same sway.
     const effect = DOMESTIC_PROPAGANDA_EFFECTS[technique.kind];
+    const currentBelief: PropagandaBelief = state.propagandaBelief ?? { trust: 0, fear: 0, resentment: 0 };
     state = {
       ...state,
       dominance: clamp((state.dominance ?? 0) + effect.dominance, 0, 100),
       stateControl: clamp((state.stateControl ?? 0) + effect.stateControl, 0, 100),
+      propagandaBelief: {
+        trust: clamp(currentBelief.trust + effect.belief.trust, -100, 100),
+        fear: clamp(currentBelief.fear + effect.belief.fear, -100, 100),
+        resentment: clamp(currentBelief.resentment + effect.belief.resentment, -100, 100),
+      },
     };
-    summary = `${technique.name} broadcast across the Imperium (+${effect.dominance}% Dominance, +${effect.stateControl} State Control).`;
+    summary = domesticPropagandaSummary(technique.name, effect);
   }
 
   // Dark arts leave a stain.
@@ -312,6 +360,11 @@ export function applyZersetzung(
   if (targetKind === 'rival_faction') {
     const faction = campaign.rivalFactions.find((f) => f.id === targetId);
     if (!faction) return { state: campaign, ok: false, message: 'Unknown faction.' };
+    // A disenfranchised rival is a spent target: refuse before any DA, Shadow,
+    // ledger or Operations write, or the gate could be padded for 45 DA a click.
+    if (faction.disenfranchised) {
+      return { state: campaign, ok: false, message: 'A disenfranchised rival cannot be targeted.' };
+    }
     targetName = faction.leaderName;
     const drop = technique.id === 'character_assassination' ? 15 : 9;
     const nextInfluence = clamp(faction.influence - drop, 0, 100);
@@ -353,7 +406,7 @@ export function applyZersetzung(
         asylumInmates: alreadyCommitted
           ? dedupeInmateRecords(removed.asylumInmates ?? [], 'heir', targetId)
           : [
-              makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown'),
+              makeInmate(heir.name, 'heir', targetId, campaign.cycle, 'Mental breakdown', { ...heir }),
               ...(removed.asylumInmates ?? []),
             ],
       };

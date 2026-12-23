@@ -29,6 +29,16 @@ import {
   substanceLabel,
   treatDrugAddiction,
 } from '../game/viceEngine';
+import {
+  ASCETIC_REWARD_DINARII,
+  ASCETIC_REWARD_ETHICS,
+  OBSERVANCES,
+  asceticAuctoritas,
+  asceticStreak,
+  asceticTitle,
+  canKeepObservance,
+  keepObservance,
+} from '../game/asceticEngine';
 import { domusPets, dosePet, lastPetDose, servePetAlcohol } from '../game/domusPets';
 import {
   announceDomusCeremony,
@@ -59,6 +69,10 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const [labChoiceId, setLabChoiceId] = useState<string>('');
   const [slaveChoiceId, setSlaveChoiceId] = useState<string>('');
   const [heirChoiceId, setHeirChoiceId] = useState<string>('');
+  // Dosing picks its own row per household group; kept separate from the lab
+  // staffing picks so choosing a worker there never retargets a dose.
+  const [doseSlaveChoiceId, setDoseSlaveChoiceId] = useState<string>('');
+  const [doseHeirChoiceId, setDoseHeirChoiceId] = useState<string>('');
   const [hubTab, setHubTab] = useState<'affairs' | 'tavern' | 'vice'>('affairs');
 
   const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
@@ -117,6 +131,12 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const selectedHeirId = campaign.dynasty.heirs.some((h) => h.id === heirChoiceId)
     ? heirChoiceId
     : campaign.dynasty.heirs[0]?.id ?? '';
+  const selectedDoseSlaveId = livingSlaves.some((s) => s.id === doseSlaveChoiceId)
+    ? doseSlaveChoiceId
+    : livingSlaves[0]?.id ?? '';
+  const selectedDoseHeirId = campaign.dynasty.heirs.some((h) => h.id === doseHeirChoiceId)
+    ? doseHeirChoiceId
+    : campaign.dynasty.heirs[0]?.id ?? '';
   const labForWorker = (kind: 'slave' | 'heir' | 'spouse', id: string) =>
     drugLabs.find((lab) => {
       const ids =
@@ -141,14 +161,16 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
     setNotice(res.message);
   };
 
-  const householdMember = (target: 'spouse' | 'heir' | 'slave') => {
+  const householdMember = (target: 'spouse' | 'heir' | 'slave', targetId?: string) => {
     if (target === 'spouse') {
       return { name: campaign.dynasty.spouseName ?? 'The spouse', role: 'the spouse' };
     }
     if (target === 'heir') {
-      return { name: campaign.dynasty.heirs[0]?.name ?? 'An heir', role: 'an heir of the house' };
+      const heir = targetId ? campaign.dynasty.heirs.find((h) => h.id === targetId) : campaign.dynasty.heirs[0];
+      return { name: heir?.name ?? 'An heir', role: 'an heir of the house' };
     }
-    return { name: campaign.slaves[0]?.name ?? 'A slave', role: 'a slave of the house' };
+    const slave = targetId ? campaign.slaves.find((s) => s.id === targetId) : campaign.slaves[0];
+    return { name: slave?.name ?? 'A slave', role: 'a slave of the house' };
   };
 
   const brawl = (target: 'spouse' | 'heir' | 'slave') => {
@@ -221,8 +243,8 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
 
   // Dosing a household member is irreversible (dependence, health, affinity),
   // so preview the exact engine result before the dose is administered.
-  const requestDose = (id: SubstanceId, target: 'player' | 'spouse' | 'heir' | 'slave') => {
-    const preview = consumeSubstance(campaign, id, target);
+  const requestDose = (id: SubstanceId, target: 'player' | 'spouse' | 'heir' | 'slave', targetId?: string) => {
+    const preview = consumeSubstance(campaign, id, target, targetId);
     if (!preview.ok) {
       setNotice(preview.message);
       return;
@@ -241,12 +263,12 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
       confirmLabel: target === 'player' ? 'Take the dose' : 'Administer the dose',
       execute: () => {
         const current = campaignRef.current;
-        const res = consumeSubstance(current, id, target);
+        const res = consumeSubstance(current, id, target, targetId);
         onUpdate(res.state);
         setNotice(res.message);
         if (res.ok && target !== 'player') {
           // Taking a dose is the sovereign's own habit, not a household rite.
-          const member = householdMember(target);
+          const member = householdMember(target, targetId);
           announceDomusCeremony({
             kind: 'dose',
             actorName: current.profile.name,
@@ -304,10 +326,48 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
             <button type="button" className={btn} onClick={() => requestDose(id, 'spouse')}>Dose spouse</button>
           )}
           {item.stock > 0 && hasHeirs && (
-            <button type="button" className={btn} onClick={() => requestDose(id, 'heir')}>Dose heir</button>
+            <span className="inline-flex items-center gap-1">
+              <select
+                aria-label={`Heir to dose with ${substanceLabel(id)}`}
+                data-testid={`vice-dose-heir-select-${id}`}
+                className="rounded border border-[#4A3E33] bg-[#1A1620] px-1 py-0.5 text-[10px] text-[#EAE1D0]"
+                value={selectedDoseHeirId}
+                onChange={(e) => setDoseHeirChoiceId(e.target.value)}
+              >
+                {campaign.dynasty.heirs.map((heir) => (
+                  <option key={heir.id} value={heir.id}>{heir.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={btn}
+                onClick={() => requestDose(id, 'heir', selectedDoseHeirId)}
+              >
+                Dose heir
+              </button>
+            </span>
           )}
           {item.stock > 0 && hasSlaves && (
-            <button type="button" className={btn} onClick={() => requestDose(id, 'slave')}>Dose slave</button>
+            <span className="inline-flex items-center gap-1">
+              <select
+                aria-label={`Slave to dose with ${substanceLabel(id)}`}
+                data-testid={`vice-dose-slave-select-${id}`}
+                className="rounded border border-[#4A3E33] bg-[#1A1620] px-1 py-0.5 text-[10px] text-[#EAE1D0]"
+                value={selectedDoseSlaveId}
+                onChange={(e) => setDoseSlaveChoiceId(e.target.value)}
+              >
+                {livingSlaves.map((slave) => (
+                  <option key={slave.id} value={slave.id}>{slave.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={btn}
+                onClick={() => requestDose(id, 'slave', selectedDoseSlaveId)}
+              >
+                Dose slave
+              </button>
+            </span>
           )}
         </div>
       </div>
@@ -780,6 +840,42 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
                 })}
               </div>
             )}
+
+            {/* Wave 89 (W2-PK-01) — Ascetic Observances: one vow per cycle, a
+                visible cost, Auctoritas, and the Ascetic label on a 3-cycle streak. */}
+            <div data-testid="ascetic-observances" className="space-y-1.5 border-t border-[#2F2823] pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Ascetic Observances</div>
+                <div className="text-right font-mono-num text-[10px] text-[#F5DBA0]">
+                  <span data-testid="ascetic-auctoritas">Auctoritas {asceticAuctoritas(campaign)}/100</span>
+                  {' · '}
+                  <span data-testid="ascetic-streak">Streak {asceticStreak(campaign)}</span>
+                  {asceticTitle(campaign) && <span data-testid="ascetic-title"> · {asceticTitle(campaign)}</span>}
+                </div>
+              </div>
+              <p className="text-[10px] text-[#A39887]">
+                One observance per cycle. Three consecutive cycles earn the Codex label Ascetic and a one-time civic
+                stipend ({ASCETIC_REWARD_DINARII} DA · +{ASCETIC_REWARD_ETHICS} ethics) — a fourth cycle pays no second stipend.
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {OBSERVANCES.map((observance) => {
+                  const check = canKeepObservance(campaign, observance.id);
+                  return (
+                    <button
+                      key={observance.id}
+                      type="button"
+                      className={btn}
+                      data-testid={`ascetic-observance-${observance.id}`}
+                      disabled={!check.ok}
+                      title={check.ok ? observance.summary : check.message}
+                      onClick={() => apply(keepObservance(campaign, observance.id))}
+                    >
+                      {observance.label} · {observance.dinariiCost > 0 ? `${observance.dinariiCost} DA` : 'forgo a dose'} → +{observance.auctoritas} Auctoritas
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
       )}
       <RiteOfConsequence

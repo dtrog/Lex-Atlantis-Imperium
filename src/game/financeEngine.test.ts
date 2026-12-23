@@ -128,6 +128,68 @@ test('non-finite loan and transfer amounts are refused without touching a ledger
   }
 });
 
+test('embezzle ethics and investment dominance scale with the amount', () => {
+  const base: CampaignState = {
+    ...vettedCampaign(),
+    imperialTreasury: 20_000,
+    dinarii: 20_000,
+    ethicalScore: 50,
+    dominance: 10,
+  };
+
+  const small = transferToPersonal(base, 500);
+  const large = transferToPersonal(base, 5000);
+  assert.equal(small.ok, true);
+  assert.equal(large.ok, true);
+  assert.ok(
+    large.state.ethicalScore <= small.state.ethicalScore - 4,
+    '5000 DA embezzlement must cost at least 4 more ethics than 500 DA'
+  );
+  assert.ok(small.state.ethicalScore < base.ethicalScore, 'petty embezzlement still stings');
+  assert.match(small.message, /−\d+ Ethical Score/, 'the message names the ethics actually lost');
+  assert.match(large.message, /−\d+ Ethical Score/);
+
+  // Splitting an amount must not beat one transfer: 100 × 1 DA → same as 100 DA.
+  const once = transferToImperial(base, 100);
+  let drip = base;
+  for (let i = 0; i < 100; i++) {
+    const step = transferToImperial(drip, 1);
+    assert.equal(step.ok, true);
+    drip = step.state;
+  }
+  assert.equal(drip.dominance, once.state.dominance);
+  assert.equal(once.state.dominance, base.dominance, '100 DA does not move Dominance');
+
+  const invest = transferToImperial(base, 5000);
+  assert.equal(invest.state.dominance, base.dominance + 10);
+  assert.match(invest.message, /\+10% Dominance/, 'the message names the real dominance gain');
+  assert.doesNotMatch(once.message, /\+1% Dominance/);
+});
+
+test('transfer refusals (non-positive, over-fiscus, over-purse) leave the state untouched', () => {
+  const base: CampaignState = {
+    ...vettedCampaign(),
+    imperialTreasury: 100,
+    dinarii: 100,
+    ethicalScore: 40,
+    dominance: 20,
+  };
+  for (const bad of [0, -1, -500, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const embezzled = transferToPersonal(base, bad);
+    assert.equal(embezzled.ok, false, `embezzle ${bad} refused`);
+    assert.equal(embezzled.state, base, `embezzle ${bad} leaves the state untouched`);
+    const invested = transferToImperial(base, bad);
+    assert.equal(invested.ok, false, `invest ${bad} refused`);
+    assert.equal(invested.state, base, `invest ${bad} leaves the state untouched`);
+  }
+  const overFiscus = transferToPersonal(base, 101);
+  assert.equal(overFiscus.ok, false, 'amount above the fiscus is refused');
+  assert.equal(overFiscus.state, base);
+  const overPurse = transferToImperial(base, 101);
+  assert.equal(overPurse.ok, false, 'amount above the purse is refused');
+  assert.equal(overPurse.state, base);
+});
+
 test('non-finite repayments are refused without touching either ledger', () => {
   const personal: CampaignState = borrowPersonal(vettedCampaign(), 100).state;
   const imperial: CampaignState = borrowImperial(vettedCampaign(), 100).state;

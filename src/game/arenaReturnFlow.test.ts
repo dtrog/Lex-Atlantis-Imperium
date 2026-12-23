@@ -8,7 +8,12 @@ test('a world-launched gladiator show carries its origin on combat, not on a sta
   const [app, types] = await Promise.all([readSrc('App.tsx'), readSrc('game/types.ts')]);
   assert.match(types, /arenaOrigin\?: 'world3d';/);
   const launch = app.slice(app.indexOf('const launchCombatMission'), app.indexOf('const launchSpectatorArena'));
-  assert.ok(launch.includes("theatreOnOpen && missionType === 'gladiator_games'"), 'only the world show marks this origin');
+  assert.ok(launch.includes('theatreOnOpen && isArenaShowMission(missionType)'), 'theatre entry covers real-time shows including the vetting trial');
+  assert.match(
+    launch,
+    /missionType === 'gladiator_games'\s*\?\s*\{ \.\.\.started, arenaOrigin: 'world3d' as const \}\s*:\s*\{ \.\.\.started \}/,
+    'only the world gladiator show carries the arena origin; the trial gets its own state object without it'
+  );
   assert.ok(launch.includes("{ ...started, arenaOrigin: 'world3d' as const }"), 'origin is attached to the actual combat object');
   assert.ok(launch.includes('arenaTheatreEntryRef.current = shown === started ? null : shown;'), 'the auto-theatre identity still sees the same started show');
   assert.ok(launch.includes('setCombat(shown);'), 'the marked state is what enters combat');

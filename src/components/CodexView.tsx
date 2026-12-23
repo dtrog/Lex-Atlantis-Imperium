@@ -10,6 +10,7 @@ import { getCharacterPortrait } from '../game/characterPortraits';
 import { cityMoodLine } from '../game/cityChronicle';
 import { NARRATIVE_CHAPTERS } from '../game/data';
 import { characterTraitsFor, getMoralAlignmentInfo } from '../game/lifeSimEngine';
+import { asceticAuctoritas, asceticStreak, asceticTitle } from '../game/asceticEngine';
 import { getOfficeDef } from '../game/polityEngine';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
@@ -1098,6 +1099,16 @@ export const CodexView: React.FC<CodexViewProps> = ({
                     </p>
                   ))}
                 </div>
+              )}
+              {/* Wave 89 (W2-PK-01) — three consecutive ascetic observances earn
+                  the Codex label "Ascetic", read from the pure asceticTitle. */}
+              {asceticTitle(campaign) && (
+                <p data-testid="codex-ascetic-title" className="text-xs leading-relaxed border-t border-[#3B322B] pt-2">
+                  <span className="font-semibold text-[#D8B06A]">{asceticTitle(campaign)}</span>
+                  <span className="text-[#A39887]">
+                    {' '}· {asceticStreak(campaign)}-cycle observance streak · Auctoritas {asceticAuctoritas(campaign)}/100
+                  </span>
+                </p>
               )}
             </section>
 

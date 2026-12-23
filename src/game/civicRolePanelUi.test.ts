@@ -295,3 +295,21 @@ test('CivicRolePanel stays in the gothic/cyber-Roman palette with no icon or UI 
   assert.equal(src.includes('react-icons'), false, 'no icon library');
   assert.equal(/from '(?!react'|\.\.\/game\/civicRoleEngine'|\.\.\/game\/types')[^']+'/.test(src), false);
 });
+
+test('the rank-locked next-step row still offers Advance Cycle (Wave 91, GP-09)', async () => {
+  const src = await read('components/CivicRolePanel.tsx');
+
+  // Three post-result branches: next ready, all sealed, rank-locked. Each one
+  // needs the Advance Cycle button when the parent wires onAdvanceCycle — the
+  // rank-locked branch used to be text-only while the guide sent the player
+  // back to the sealed posts.
+  assert.equal((src.match(/data-testid="civic-advance-cycle"/g) ?? []).length, 3);
+  const lockedCopy = 'Your next duty unlocks as your role rank rises. Sealed duties reopen when you Advance Cycle.';
+  const lockedAt = src.indexOf(lockedCopy);
+  assert.ok(lockedAt >= 0, 'the rank-locked explanation is still present');
+  const lockedBranch = src.slice(lockedAt);
+  const advanceAt = lockedBranch.indexOf('data-testid="civic-advance-cycle"');
+  assert.ok(advanceAt > 0, 'the rank-locked row carries the Advance Cycle button');
+  assert.ok(advanceAt < 900, 'the button belongs to the same next-step row, not a later one');
+  assert.match(lockedBranch.slice(0, advanceAt + 200), /onClick=\{onAdvanceCycle\}/);
+});

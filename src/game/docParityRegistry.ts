@@ -2776,7 +2776,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       '`rotation.z = -0.32`',
     ],
     owner: 'src/components/scene3d/arenaEnvironment.ts',
-    note: 'Wave 34 — the crowd-arms instanced layer (arena_crowd_arms): one tapered, cloth-tinted arm cylinder per seat, zero-scaled at rest and raised within the crowd ola band or across the whole cavea while the victory pulse roar is fresh (roar = pulse > 0.2 ? min(1, (pulse - 0.2) / 0.6) : 0), offset to the side and tilted outward (rotation.z = -0.32). Skipped under reduced motion and disposed with the stadium root.',
+    note: 'Wave 34 — the crowd-arms instanced layer (arena_crowd_arms): one tapered, cloth-tinted arm cylinder per seat, zero-scaled at rest and raised within the crowd ola band or across the whole cavea while the victory pulse roar is fresh (roar = pulse > 0.2 ? min(1, (pulse - 0.2) / 0.6) : 0), offset to the side and tilted outward. Skipped under reduced motion and disposed with the stadium root. Wave-two crowd-body pass: crowdWaveStrength(kind, progress, waveAngle) keeps cheer at the 0.36 m lap, gives laugh a 0.29 m out-and-back four-beat sweep and a per-seat laughShake shoulder shiver, and rotates the arm -0.32 + laughShake during mockery; getCrowdWaveState reports counted lifted seats and arms.',
   },
   {
     id: 'office-practica-wave34-docket-ledger',

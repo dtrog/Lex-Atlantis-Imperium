@@ -32,6 +32,22 @@ import type { ActorAnimController, AttackVariant } from './actorAnimator';
 
 export type ImperatorReaction = 'approve' | 'rage' | 'awe';
 
+/** Cheer is the broad victory ola; laugh is a choppier, bucking lap for mockery. */
+export type CrowdWaveKind = 'cheer' | 'laugh';
+
+/** Per-frame snapshot of the instanced crowd's current verdict reaction. */
+export interface CrowdWaveState {
+  kind: CrowdWaveKind;
+  active: boolean;
+  progress: number;
+  /** Spectator bodies actually lifted by the wave this frame. */
+  liftedSeats: number;
+  /** Wave-driven raised arms this frame (before any victory-pulse roar). */
+  raisedArms: number;
+  /** Highest world-unit wave lift among the seats this frame. */
+  peakLift: number;
+}
+
 /**
  * Shared camera anchors for the Wave 9 Imperator / Crowd presets and the
  * Imperial Box picture-in-picture inset. The UI imports these directly so the
@@ -87,11 +103,14 @@ export interface ArenaStadiumHandle {
   triggerImperatorReaction(kind: ImperatorReaction): void;
   /**
    * Wave 23 — the "ola": a rising band of the mob sweeps once around the
-   * cavea for CROWD_WAVE_DURATION seconds. Ignored under reduced motion; a new
-   * call restarts the lap; inert before mount and after dispose. Optional so
-   * older handles and test doubles stay valid.
+   * cavea for CROWD_WAVE_DURATION seconds. `laugh` is a choppier back-and-forth
+   * wave with a shoulder shake; the default `cheer` preserves the original lap.
+   * Ignored under reduced motion; a new call restarts the lap; inert before
+   * mount and after dispose. Optional so older handles and test doubles stay valid.
    */
-  triggerCrowdWave?(): void;
+  triggerCrowdWave?(kind?: CrowdWaveKind): void;
+  /** Read-only live sample of the instanced crowd's wave motion for diagnostics. */
+  getCrowdWaveState?(): CrowdWaveState;
   /**
    * Victory laurel shower: instanced rose and gold petals drift down over the
    * sand for LAUREL_SHOWER_DURATION seconds. Optional so older handles stay
@@ -119,6 +138,35 @@ export const LAUREL_SHOWER_DURATION = 7;
 const CROWD_WAVE_BAND = 0.16;
 /** Peak world-unit lift at the crest of the wave. */
 const CROWD_WAVE_LIFT = 0.36;
+/** Mockery's lower, jittering wave keeps its bounces readable without becoming a calm ola. */
+const CROWD_LAUGH_LIFT = 0.29;
+
+/**
+ * Normalised (0..1) strength of one spectator seat in the current wave. Cheer
+ * makes one uninterrupted rising-band lap around the cavea. Laugh sends the
+ * band out to the far side and back in two choppy, beat-punctuated sweeps.
+ * Pure and allocation-free so both the instanced crowd and its tests share it.
+ */
+export function crowdWaveStrength(kind: CrowdWaveKind, progress: number, waveAngle: number): number {
+  const p = Math.min(1, Math.max(0, progress));
+  if (p <= 0 || p >= 1) return 0;
+  const angle = ((waveAngle % 1) + 1) % 1;
+  if (kind === 'laugh') {
+    // 0 -> 1 -> 0 over the full reaction: the rib of laughter runs one way,
+    // then answers itself back along the cavea instead of a single stately lap.
+    const sweep = 0.5 - 0.5 * Math.cos(p * TAU);
+    let d = Math.abs(angle - sweep);
+    if (d > 0.5) d = 1 - d;
+    const band = Math.max(0, 1 - d / 0.115);
+    const envelope = Math.pow(Math.sin(p * Math.PI), 0.55);
+    const beat = 0.56 + 0.44 * Math.pow(0.5 + 0.5 * Math.cos(p * TAU * 8), 2);
+    return band * band * envelope * beat;
+  }
+  let d = Math.abs(angle - p);
+  if (d > 0.5) d = 1 - d;
+  const band = Math.max(0, 1 - d / CROWD_WAVE_BAND);
+  return band * band * Math.sin(p * Math.PI);
+}
 
 /** Duration (seconds) of an Imperator reaction beat. */
 export const IMPERATOR_REACTION_DURATION = 1.6;
@@ -2286,6 +2334,8 @@ export function buildArenaStadium(
   let sealSpin = 0;
   /** Wave 23 — seconds into the crowd "ola" lap, or -1 when idle. */
   let waveTimer = -1;
+  let waveKind: CrowdWaveKind = 'cheer';
+  const crowdWaveState: CrowdWaveState = { kind: 'cheer', active: false, progress: 0, liftedSeats: 0, raisedArms: 0, peakLift: 0 };
   /** Laurel shower: seconds left of the victory petal fall, 0 when idle. */
   let petalTimer = 0;
   const flameCount = brazierCount * 2;
@@ -2306,6 +2356,11 @@ export function buildArenaStadium(
       waveTimer += dt;
       if (waveTimer >= CROWD_WAVE_DURATION) waveTimer = -1;
     }
+    const waveActive = waveTimer >= 0 && !reducedMotion;
+    const waveProgress = waveActive ? waveTimer / CROWD_WAVE_DURATION : 0;
+    let waveLiftedSeats = 0;
+    let waveRaisedArms = 0;
+    let wavePeakLift = 0;
 
     // Imperator reaction timeline: ramp in, hold, settle. A newer trigger
     // overwrites the running beat, and the animator is parked back on idle
@@ -2371,24 +2426,31 @@ export function buildArenaStadium(
       // Crowd Surge. Skipped entirely under reduced motion.
       let waveLift = 0;
       let waveStrength = 0;
-      if (waveTimer >= 0 && !reducedMotion) {
-        const progress = waveTimer / CROWD_WAVE_DURATION;
-        let d = Math.abs(seat.waveAngle - progress);
-        if (d > 0.5) d = 1 - d;
-        const band = Math.max(0, 1 - d / CROWD_WAVE_BAND);
-        const envelope = Math.sin(Math.min(1, progress) * Math.PI);
-        waveStrength = band * band * envelope;
-        waveLift = waveStrength * CROWD_WAVE_LIFT;
+      let laughShake = 0;
+      if (waveActive) {
+        waveStrength = crowdWaveStrength(waveKind, waveProgress, seat.waveAngle);
+        const waveLiftPeak = waveKind === 'laugh' ? CROWD_LAUGH_LIFT : CROWD_WAVE_LIFT;
+        waveLift = waveStrength * waveLiftPeak;
+        if (waveKind === 'laugh') {
+          // Mockery buckles the shoulders: a fast, per-seat shiver under the
+          // lifted body makes it read as laughing, not simply a slower cheer.
+          laughShake = Math.sin(elapsed * 31 + seat.phase) * 0.052 * waveStrength;
+        }
+        if (waveLift > wavePeakLift) wavePeakLift = waveLift;
+        if (waveLift > 0.006) waveLiftedSeats += 1;
+        if (waveStrength > 0.012) waveRaisedArms += 1;
       }
-      scratch.position.set(seat.x, seat.y + bob + waveLift, seat.z);
-      scratch.rotation.set(0, seat.yaw + Math.sin(elapsed * 0.8 + seat.phase) * 0.06, 0);
+      const seatX = seat.x + laughShake;
+      const seatZ = seat.z + laughShake * 0.3;
+      scratch.position.set(seatX, seat.y + bob + waveLift, seatZ);
+      scratch.rotation.set(0, seat.yaw + Math.sin(elapsed * 0.8 + seat.phase) * 0.06, laughShake);
       scratch.scale.set(seat.scale, seat.scale, seat.scale);
       scratch.updateMatrix();
       crowdBody.setMatrixAt(i, scratch.matrix);
       scratch.position.set(
-        seat.x,
+        seatX,
         seat.y + 0.65 * seat.scale + bob * 1.15 + waveLift * 1.08,
-        seat.z,
+        seatZ,
       );
       scratch.updateMatrix();
       crowdHead.setMatrixAt(i, scratch.matrix);
@@ -2404,11 +2466,11 @@ export function buildArenaStadium(
         // reads as an arm rather than a hat, tilted outward in the seat's frame.
         const armSide = 0.17 * seat.scale;
         scratch.position.set(
-          seat.x + Math.cos(seat.yaw) * armSide,
+          seatX + Math.cos(seat.yaw) * armSide,
           seat.y + 0.5 * seat.scale + bob + waveLift,
-          seat.z - Math.sin(seat.yaw) * armSide,
+          seatZ - Math.sin(seat.yaw) * armSide,
         );
-        scratch.rotation.set(0, seat.yaw, -0.32);
+        scratch.rotation.set(0, seat.yaw, -0.32 + laughShake);
         scratch.scale.set(seat.scale, seat.scale * (0.7 + 0.4 * armStrength), seat.scale);
       } else {
         scratch.position.set(seat.x, seat.y, seat.z);
@@ -2421,6 +2483,12 @@ export function buildArenaStadium(
     crowdBody.instanceMatrix.needsUpdate = true;
     crowdHead.instanceMatrix.needsUpdate = true;
     crowdArm.instanceMatrix.needsUpdate = true;
+    crowdWaveState.kind = waveKind;
+    crowdWaveState.active = waveActive;
+    crowdWaveState.progress = waveActive ? waveProgress : 0;
+    crowdWaveState.liftedSeats = waveLiftedSeats;
+    crowdWaveState.raisedArms = waveRaisedArms;
+    crowdWaveState.peakLift = wavePeakLift;
 
     // Banners sway from their top edge; a victory pulse whips them.
     const swayAmp = (0.035 + crowdFervor * 0.05) * (reducedMotion ? 0.3 : 1) + pulse * 0.28;
@@ -2667,8 +2735,9 @@ export function buildArenaStadium(
     });
   };
 
-  const triggerCrowdWave = (): void => {
+  const triggerCrowdWave = (kind: CrowdWaveKind = 'cheer'): void => {
     if (disposed || reducedMotion) return;
+    waveKind = kind === 'laugh' ? 'laugh' : 'cheer';
     waveTimer = 0;
   };
 
@@ -2745,6 +2814,7 @@ export function buildArenaStadium(
     triggerVictoryPulse,
     triggerImperatorReaction,
     triggerCrowdWave,
+    getCrowdWaveState: () => crowdWaveState,
     triggerLaurelShower,
   };
 }

@@ -5051,7 +5051,10 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(save.includes("import { normalizeOfficePractices } from './officePractices';"));
     assert.ok(save.includes('officePractices: (value) => normalizeOfficePractices(value),'));
     assert.ok(save.includes('chemistDoses: Math.max(0, Math.min(2, Math.floor(finiteNumber(slave.chemistDoses, 0)))),'));
-    assert.ok(save.includes('prisoners: (value) => objectArray(value),'));
+    // The prisoner normalizer later gained the Wave 91 drug-habit clamp; the
+    // office psych fields still normalize through the same array mapping.
+    assert.match(save, /prisoners: \(value\) =>\s*objectArray<Record<string, unknown>>\(value\)\.map\(\(prisoner\) => \{/);
+    assert.ok(save.includes('drugAddiction: clampNumber(prisoner.drugAddiction, 0, 100, 0),'));
     assert.equal(save.includes('chanceryAudit'), false, 'the Chancery Audit adds no save field');
     const types = source('src/game/types.ts');
     assert.ok(types.includes('export type PsychState ='));
@@ -8487,8 +8490,9 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     const env = source('src/components/scene3d/arenaEnvironment.ts');
     assert.match(env, /crowdArm\.name = 'arena_crowd_arms'/);
     assert.match(env, /pulse > 0\.2 \? Math\.min\(1, \(pulse - 0\.2\) \/ 0\.6\) : 0/);
-    assert.match(env, /scratch\.rotation\.set\(0, seat\.yaw, -0\.32\)/);
+    assert.match(env, /scratch\.rotation\.set\(0, seat\.yaw, -0\.32 \+ laughShake\)/);
     assert.match(env, /const armSide = 0\.17 \* seat\.scale/);
+    assert.match(env, /crowdWaveStrength\(waveKind, waveProgress, seat\.waveAngle\)/);
     assert.match(doc, /\*\*Crowd arms — the roar made visible\.\*\*/);
   },
 

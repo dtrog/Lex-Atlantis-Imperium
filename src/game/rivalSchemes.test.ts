@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { checkOfficeEligibility } from './polityEngine';
 import { applyZersetzung } from './propagandaEngine';
 import { normalizeCampaign } from './saveSystem';
 import { createInitialCampaign } from './strategyEngine';
+import { whisperOffer } from './worldRites';
 import type { CampaignState, DoctrinalOfficeId } from './types';
 
 const PROFILE = {
@@ -140,4 +142,89 @@ test('saves with no rival schemes and saves from the fixed build need no backfil
   const normalizedNew = normalizeCampaign(applied);
   assert.equal(normalizedNew.stats.schemesExecuted, 1, 'new saves already carry the counted rival scheme');
   assert.equal(normalizedNew.stats.rivalSchemesExecuted, 1);
+});
+
+test('a disenfranchised rival refuses Zersetzung before any DA, Shadow, ledger or Operations write', () => {
+  const base = readyForLegifer();
+  const target = base.rivalFactions[0];
+  assert.ok(target, 'the starting world has a rival legation');
+  const dead: CampaignState = {
+    ...base,
+    rivalFactions: base.rivalFactions.map((f) =>
+      f.id === target.id ? { ...f, influence: 15, disenfranchised: true } : f
+    ),
+  };
+  const snapshot = structuredClone(dead);
+  const refused = applyZersetzung(dead, target.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.state, dead, 'the refusal returns the input campaign itself');
+  assert.deepEqual(refused.state, snapshot, 'no DA, Shadow, ledger or counter changed');
+  assert.equal(refused.state.dinarii, snapshot.dinarii);
+  assert.equal(refused.state.alignment.shadow, snapshot.alignment.shadow);
+  assert.equal(refused.state.stats.schemesExecuted, snapshot.stats.schemesExecuted);
+  assert.equal(refused.state.stats.rivalSchemesExecuted, snapshot.stats.rivalSchemesExecuted);
+  assert.equal(
+    (refused.state.zersetzungRecords ?? []).length,
+    (snapshot.zersetzungRecords ?? []).length,
+    'no Zersetzung record is appended'
+  );
+
+  const active: CampaignState = {
+    ...base,
+    rivalFactions: base.rivalFactions.map((f) =>
+      f.id === target.id ? { ...f, influence: 25, disenfranchised: false } : f
+    ),
+  };
+  const applied = applyZersetzung(active, target.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(applied.ok, true, applied.message);
+  const after = applied.state.rivalFactions.find((f) => f.id === target.id);
+  assert.equal(after?.influence, 16, 'an active 25-influence faction still falls to 16');
+  assert.equal(applied.state.stats.schemesExecuted, active.stats.schemesExecuted + 1);
+});
+
+test('no Whisper offer targets a disenfranchised rival and the Council option list filters it out', () => {
+  const base = readyForLegifer();
+  const rival = base.rivalFactions[0];
+  assert.ok(rival, 'the starting world has a rival legation');
+  const dead: CampaignState = {
+    ...base,
+    dinarii: 1000,
+    rivalFactions: base.rivalFactions.map((f) =>
+      f.id === rival.id ? { ...f, influence: 15, disenfranchised: true } : f
+    ),
+  };
+  const before = JSON.stringify(dead);
+  const offer = whisperOffer(dead, rival.id);
+  assert.equal(offer.status, 'no_rival');
+  assert.equal(offer.offer, null, 'no before → after preview for a dead rival');
+  assert.ok(offer.reason.length > 0, 'the refusal explains itself');
+  assert.equal(JSON.stringify(dead), before, 'whisperOffer stays read-only');
+
+  // Omitting the id picks the first active rival instead of the dead first one.
+  const unnamed = whisperOffer(dead);
+  assert.equal(unnamed.status, 'ready', unnamed.reason);
+  assert.notEqual(unnamed.offer?.rivalId, rival.id);
+  assert.notEqual(unnamed.offer?.influenceAfter, undefined);
+
+  // Active rivals remain whisperable: the guard only closes the dead door.
+  const live = whisperOffer(base, rival.id);
+  assert.equal(live.status, 'ready', live.reason);
+  assert.equal(live.offer?.rivalId, rival.id);
+
+  const council = readFileSync(new URL('../components/CouncilView.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    council.includes('const activeRivals = campaign.rivalFactions.filter((f) => !f.disenfranchised);'),
+    'CouncilView filters disenfranchised rivals out of the Zersetzung target list'
+  );
+  const selectBlock = council.slice(
+    council.indexOf('aria-label="Rival faction to decompose"'),
+    council.indexOf('aria-label="Zersetzung technique"')
+  );
+  assert.ok(selectBlock.includes('activeRivals.map((f) => ('), 'option list renders activeRivals');
+  assert.ok(
+    !selectBlock.includes('campaign.rivalFactions.map((f) => ('),
+    'no unfiltered rival list remains in the Zersetzung faction picker'
+  );
+  const doc = readFileSync(new URL('../../docs/zersetzung-and-propaganda.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('A disenfranchised rival cannot be targeted.'), 'docs sentence present');
 });

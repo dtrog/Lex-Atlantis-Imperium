@@ -738,6 +738,21 @@ test('completed defeat pose across all 26 archetypes stays visibly collapsed and
   }
 });
 
+test('a fallen victim holds the completed defeat pose through a long verdict hold', () => {
+  const rig = buildArticulatedHumanoid({ archetype: 'citizen' });
+  const ctrl = new ActorAnimController(rig);
+  ctrl.setState('defeat');
+  for (let i = 0; i < 25; i += 1) ctrl.update(0.04, 1 + i * 0.04);
+  assert.equal(ctrl.getState(), 'defeat');
+  assert.ok(rig.parts.pelvis.rotation.z > 0.8, 'victim starts on the sand, not at attention');
+  const heldZ = rig.parts.pelvis.rotation.z;
+  for (let i = 0; i < 150; i += 1) ctrl.update(0.04, 2 + i * 0.04);
+  assert.equal(ctrl.getState(), 'defeat', 'defeat never loops round to a standing idle');
+  assert.equal(ctrl.getSnapshot().progress, 1, 'the controller stays clamped on the final fall frame');
+  assert.ok(Math.abs(rig.parts.pelvis.rotation.z - heldZ) < 0.12, 'the whole verdict wind-up and strike hold the fall');
+  rig.dispose();
+});
+
 test('CombatVfxManager blood pools: persistent flat decals, deterministic variation, cap 16 recycling, NaN safety and disposal', () => {
   // ------------------------------------------------------------------
   // Spawn, appearance and persistence outside the timed-VFX pool.

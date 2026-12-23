@@ -11,10 +11,12 @@ import {
   madchenBloodlust,
   madchenBloodlustTier,
   madchenHeat,
+  madchenOperationDef,
   madchenOperationReadiness,
   performMadchenOperation,
   recordMadchenArenaVictory,
 } from './madchenOperations';
+import { computeNotorietyFromDeeds } from './deedsEngine';
 import type { CampaignState, CombatState, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -415,4 +417,31 @@ test('first blood is a full 15-second show for every Mädchen, not a 7.8s execut
     assert.ok((trained.end.arenaShow?.elapsedMs ?? 0) >= 14_000, 'trained Mädchen get a full-length show: ' + JSON.stringify(extra) + ' / ' + trained.end.arenaShow?.elapsedMs);
     assert.ok((trained.end.arenaShow?.elapsedMs ?? 0) <= 16_000, 'the show never drags: ' + JSON.stringify(extra));
   }
+});
+
+
+test('DARK-87-02: the assassination copy and the ledger agree on +10 notoriety, never +25', () => {
+  const seed = blooded(campaign());
+  const target = seed.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  const sabotage = performMadchenOperation(seed, GIRL.id, 'sabotage', target.id, { roll: 0 });
+  const bomb = performMadchenOperation(sabotage.state, GIRL.id, 'bombing', target.id, { roll: 0 });
+  assert.equal(bomb.success, true, 'the bombing lands so the knife is unlocked');
+  const before = bomb.state.notoriety;
+  const killed = performMadchenOperation(bomb.state, GIRL.id, 'assassination', target.id, { roll: 0 });
+  assert.equal(killed.ok, true);
+  assert.equal(killed.success, true, 'the assassination lands');
+
+  // The real delta: the assassination deed weighs 20 ethics → 10 notoriety.
+  assert.equal(killed.state.notoriety - before, 10, 'an assassination adds exactly +10 notoriety, not +25');
+  assert.equal(
+    killed.state.notoriety,
+    computeNotorietyFromDeeds(killed.state.deeds, killed.state.clearedDeedIds),
+    'the displayed meter and the deed ledger agree'
+  );
+
+  // The player-facing definition must quote the honest figure.
+  const copy = madchenOperationDef('assassination').description;
+  assert.match(copy, /\+10 notoriety/, 'the copy names the real +10 notoriety');
+  assert.doesNotMatch(copy, /25\s*notoriety|notoriety\s*\+?\s*25/i, 'the stale +25 notoriety is gone');
+  assert.match(copy, /\+25 heat/, 'the +25 belongs to heat, not notoriety');
 });
