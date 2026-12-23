@@ -251,6 +251,21 @@ export function repayImperialDebt(
   };
 }
 
+/**
+ * Ethics cost of embezzling `amt` DA. Petty theft still costs 4, and the
+ * pain climbs with the square root of the take, capped at 100.
+ */
+export const embezzleEthicsPenalty = (amt: number): number =>
+  clamp(Math.round(2 + Math.sqrt(Math.max(0, amt)) / 4), 4, 100);
+
+/**
+ * Dominance earned by investing `amt` DA. One point per full 500 DA, capped
+ * at 100. A transfer below that threshold earns none, so splitting `amt` into
+ * 1-DA transfers can never out-earn one transfer of the same total.
+ */
+export const investmentDominanceGain = (amt: number): number =>
+  clamp(Math.floor(Math.max(0, amt) / 500), 0, 100);
+
 /** Embezzle state funds into your own purse (an unethical deed). */
 export function transferToPersonal(
   c: CampaignState,
@@ -260,16 +275,21 @@ export function transferToPersonal(
   if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
   const fiscus = num(c.imperialTreasury);
   if (fiscus < amt) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
+  const ethics = num(c.ethicalScore);
+  const ethicsAfter = clamp(ethics - embezzleEthicsPenalty(amt), -100, 100);
+  const ethicsLost = Math.max(0, ethics - ethicsAfter);
   return {
     state: {
       ...c,
       imperialTreasury: fiscus - amt,
       dinarii: num(c.dinarii) + amt,
-      ethicalScore: clamp(num(c.ethicalScore) - 4, -100, 100),
+      ethicalScore: ethicsAfter,
       alignment: { ...c.alignment, shadow: c.alignment.shadow + 3, ethicalDebt: clamp(num(c.alignment.ethicalDebt) + 1, 0, 30) },
     },
     ok: true,
-    message: `Embezzled ${amt} DA from the fiscus into your purse. The court will not forget.`,
+    message: ethicsLost > 0
+      ? `Embezzled ${amt} DA from the fiscus into your purse. The court will not forget (−${ethicsLost} Ethical Score).`
+      : `Embezzled ${amt} DA from the fiscus into your purse. The court will not forget.`,
   };
 }
 
@@ -282,15 +302,23 @@ export function transferToImperial(
   if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
   const purse = num(c.dinarii);
   if (purse < amt) return { state: c, ok: false, message: 'Insufficient personal funds.' };
+  const dominanceBefore = num(c.dominance);
+  const dominance = clamp(dominanceBefore + investmentDominanceGain(amt), 0, 100);
+  const gained = Math.max(0, dominance - dominanceBefore);
+  const message = gained > 0
+    ? `Invested ${amt} DA into the Imperium (+${gained}% Dominance).`
+    : dominance >= 100
+      ? `Invested ${amt} DA into the Imperium — Dominance is already at its height.`
+      : `Invested ${amt} DA into the Imperium — too little to move Dominance (500 DA per point).`;
   return {
     state: {
       ...c,
       dinarii: purse - amt,
       imperialTreasury: num(c.imperialTreasury) + amt,
-      dominance: clamp(num(c.dominance) + 1, 0, 100),
+      dominance,
     },
     ok: true,
-    message: `Invested ${amt} DA into the Imperium (+1% Dominance).`,
+    message,
   };
 }
 
