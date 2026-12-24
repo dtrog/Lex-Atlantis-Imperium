@@ -204,14 +204,17 @@ export function verdictActa(verdict: unknown, input?: VerdictActaInput | null): 
  * The 140-character chronicle headline cannot be read on the 1.9 m bronze
  * face; `verdictActaFace` authors a short, distinct act per verdict that fits
  * the face's headline budget (ACTA_VERDICT_ACT_MAX = 44 code units, so the
- * whole `CYCLE n — “…”` line stays within ACTA_FACE_LINE_MAX = 56):
- *   - slay:      `The arena claims <victim>`
- *   - spare:     `The sands spare <victim> — the thumbs turn up`
- *   - humiliate: `The sands mock <victim> — the crowd howls`
- * It always names the victim once and never uses an ellipsis: a long name is
- * cut at a word boundary and dangling connectors are dropped. An unknown
- * verdict, or a budget too small to name anyone, returns null so the caller
- * keeps its ordinary clipped act.
+ * whole `CYCLE n — “…”` line stays within ACTA_FACE_LINE_MAX = 56).
+ *
+ * Wave 102 (W2-PROP-101A) — the bronze face never prints a fragment of a
+ * victim's name. It prints the whole name once, or it prints none of it:
+ *   1. prefix + whole name + tail   (e.g. `The sands spare Brutus — the thumbs turn up`)
+ *   2. prefix + whole name          (the tail is the first thing dropped; the name
+ *                                    is never cut — e.g. `The sands spare Decimus Varro`)
+ *   3. a verdict-distinct sentence that shares no word with the name, when even
+ *      the whole name cannot fit (e.g. `The arena claims a life`)
+ * No ellipsis is ever used. An unknown verdict, or a budget too small even for
+ * a generic act, returns null so the caller keeps its ordinary clipped act.
  */
 export const ACTA_VERDICT_ACT_MAX = 44;
 
@@ -232,31 +235,59 @@ const VERDICT_FACE_TAIL: Readonly<Record<VerdictActVerdict, string>> = {
 /** Short face-only fallback when the authored long fallback cannot fit. */
 const VERDICT_FACE_SHORT_VICTIM = 'the foe';
 
-/** Words that must not be left dangling when a long victim name is cut. */
-const VICTIM_NAME_CONNECTORS = new Set([
-  'of', 'the', 'de', 'van', 'von', 'der', 'den', 'and', '&', 'ap', 'bin', 'ibn', 'al', 'di', 'da', 'du',
-  'del', 'della', 'la', 'le', 'el', 'y', 'e',
-]);
+/**
+ * Whole acts used only when the whole victim name cannot fit the face. They are
+ * tried in order; the first whose words do not occur in the victim's name wins,
+ * so the face carries no part of a long name (not a lone first name, not a
+ * stray word shared with it). Each is short enough for the default budget.
+ */
+const VERDICT_FACE_FALLBACKS: Readonly<Record<VerdictActVerdict, readonly string[]>> = {
+  slay: [
+    'Death takes its due',
+    'Another falls today',
+    'A grave is owed',
+    'Doom has spoken',
+    'Blood answers blood',
+    'A life is ended',
+  ],
+  spare: [
+    'Mercy prevails',
+    'Clemency wins today',
+    'A life is granted',
+    'Grace answers',
+    'Pardon is given',
+    'A reprieve is spoken',
+  ],
+  humiliate: [
+    'Laughter rings out',
+    'Mockery reigns',
+    'Jests are served',
+    'Ridicule prevails',
+    'Mirth bursts forth',
+    'A jeer is answered',
+  ],
+};
 
-/** Cut a victim name to `room` code units at a word boundary, with no ellipsis. */
-function clipVerdictVictimName(name: string, room: number): string {
-  if (room <= 0) return '';
-  if (name.length <= room) return name;
-  const head = name.slice(0, room);
-  let cut = head;
-  // Never end mid-word when there is a whole word to fall back to.
-  if (name.charAt(room) !== ' ') {
-    const space = head.lastIndexOf(' ');
-    if (space > 0) cut = head.slice(0, space);
+function nameWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 2);
+}
+
+/** True when the candidate sentence borrows no word of the victim's name. */
+function avoidsVictimName(candidate: string, name: string): boolean {
+  const lower = candidate.toLowerCase();
+  const own = new Set(lower.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  return nameWords(name).every((word) => !own.has(word) && (word.length < 4 || !lower.includes(word)));
+}
+
+/** A generic whole act for this verdict that fits `limit` and names no part of the victim. */
+function verdictFaceFallback(verdict: VerdictActVerdict, name: string, limit: number): string | null {
+  for (const candidate of VERDICT_FACE_FALLBACKS[verdict]) {
+    if (candidate.length <= limit && avoidsVictimName(candidate, name)) return candidate;
   }
-  cut = cut.replace(/[\s,;:.–—-]+$/u, '');
-  const words = cut.split(' ');
-  while (words.length > 1 && VICTIM_NAME_CONNECTORS.has(words[words.length - 1].toLowerCase())) {
-    words.pop();
-  }
-  cut = words.join(' ').replace(/[\s,;:.–—-]+$/u, '');
-  if (!cut) cut = head.replace(/[\s,;:.–—-]+$/u, '') || name.slice(0, Math.max(1, room));
-  return cut;
+  return null;
 }
 
 export function verdictActaFace(
@@ -269,14 +300,20 @@ export function verdictActaFace(
   if (!Number.isFinite(limit)) return null;
   const prefix = VERDICT_FACE_PREFIX[verdict];
   const tail = VERDICT_FACE_TAIL[verdict];
-  const room = limit - prefix.length - tail.length;
-  if (room < 1) return null;
   const rawName = oneLine(input?.victim);
-  const fallback = room >= VERDICT_ACTA_UNKNOWN_VICTIM.length ? VERDICT_ACTA_UNKNOWN_VICTIM : VERDICT_FACE_SHORT_VICTIM;
-  const name = rawName || fallback;
-  const victim = clipVerdictVictimName(name, room);
-  if (!victim || victim.length > room) return null;
-  return `${prefix}${victim}${tail}`;
+  if (!rawName) {
+    const fallback = limit - prefix.length >= VERDICT_ACTA_UNKNOWN_VICTIM.length ? VERDICT_ACTA_UNKNOWN_VICTIM : VERDICT_FACE_SHORT_VICTIM;
+    if (limit - prefix.length < fallback.length) return null;
+    return `${prefix}${fallback}`;
+  }
+  // 1. Whole name with the verdict's tail, when it all fits.
+  const full = `${prefix}${rawName}${tail}`;
+  if (full.length <= limit) return full;
+  // 2. Whole name without the tail — the name is never split.
+  const bare = `${prefix}${rawName}`;
+  if (bare.length <= limit) return bare;
+  // 3. No part of the name at all.
+  return verdictFaceFallback(verdict, rawName, limit);
 }
 
 /** The verdict carried by an `arena_verdict_*` chronicle id, or null. */

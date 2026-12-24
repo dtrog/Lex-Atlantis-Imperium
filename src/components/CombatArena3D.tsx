@@ -87,6 +87,8 @@ import {
 } from '../game/verdictMemory';
 import { computeBrands } from '../game/deedsEngine';
 import {
+  ARENA_DOSE_GATE_MESSAGE,
+  canDoseHere,
   SPECTACLE_BEASTS,
   SPECTACLE_DOSE_CAP,
   SPECTACLE_INTERVENTION_COSTS,
@@ -108,6 +110,7 @@ import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
 import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt';
 import { arenaStipulationById } from '../game/arenaStipulations';
 import { PATRON_DEFIANCE_FAVOR, stagedPatronAsk } from '../game/arenaPatronage';
+import { verdictBeliefLine } from '../game/propagandaEngine';
 import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
 import { arenaGearSummaryForCombat, arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
@@ -5096,6 +5099,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     : arenaShowLeader?.id ?? '';
   const spectacleDosesUsed = (substance: SpectacleSubstance) =>
     spectacleDoseCount(combat, spectacleDoseLeadId, substance);
+  // Wave 102 (A4) — the dose tray follows the same vice predicate as the engine.
+  const canDoseOnSand = canDoseHere(campaign);
   // The engine sabotages the first *living* opponent; the label must name the
   // same target or the player cannot tell who was poisoned.
   const spectacleSabotageTargetName =
@@ -5623,29 +5628,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       {arenaOverlay === 'humiliations' && (
         <div className="space-y-3">
           <p className="font-mono-num text-[10px] text-[#A39887]">Dose {spectacleLeadName} or sabotage {spectacleSabotageTargetName} — the mob howls either way.</p>
-          <div className="flex flex-wrap gap-1.5">
-            {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
-              const used = spectacleDosesUsed(substance);
-              const capped = used >= SPECTACLE_DOSE_CAP;
-              return (
-                <button
-                  key={substance}
-                  type="button"
-                  data-testid={`arena-overlay-dose-${substance}`}
-                  onClick={() => onSpectacleDose(substance)}
-                  disabled={capped}
-                  title={
-                    capped
-                      ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
-                      : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
-                  }
-                  className={`${overlayChrome} border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
-                </button>
-              );
-            })}
-          </div>
+          {canDoseOnSand ? (
+            <div className="flex flex-wrap gap-1.5">
+              {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
+                const used = spectacleDosesUsed(substance);
+                const capped = used >= SPECTACLE_DOSE_CAP;
+                return (
+                  <button
+                    key={substance}
+                    type="button"
+                    data-testid={`arena-overlay-dose-${substance}`}
+                    onClick={() => onSpectacleDose(substance)}
+                    disabled={capped}
+                    title={
+                      capped
+                        ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
+                        : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
+                    }
+                    className={`${overlayChrome} border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:cursor-not-allowed disabled:opacity-40`}
+                  >
+                    {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p data-testid="arena-overlay-dose-gate" className="font-mono-num text-[10px] text-[#A39887]">{ARENA_DOSE_GATE_MESSAGE}</p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {(['chemical', 'alcohol', 'comfort'] as const).map((method) => (<button key={method} type="button" data-testid={`arena-overlay-sabotage-${method}`} onClick={() => onSpectacleSabotage(method)} className={`${overlayChrome} border-[#7A3030] bg-[#1F1215] text-[#F08E8E]`}>{method} · {method === 'comfort' ? '150 DA' : '120 DA'}</button>))}
           </div>
@@ -6075,9 +6084,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   className="text-[#E0B04E]"
                 >
                   Patron {patronAsk.patronName}: {patronAsk.conditionLine}
-                  {patronAsk.requiredVerdict
-                    ? ` — defy the named thumb −${PATRON_DEFIANCE_FAVOR} favour`
-                    : ''}
                 </span>
               )}
             </div>
@@ -7333,9 +7339,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                             className="text-[#E0B04E]"
                           >
                             Patron {patronAsk.patronName}: {patronAsk.conditionLine}
-                            {patronAsk.requiredVerdict
-                              ? ` — defy the named thumb −${PATRON_DEFIANCE_FAVOR} favour`
-                              : ''}
                           </span>
                         </>
                       )}
@@ -7607,27 +7610,33 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] mr-1">
                   Dose {spectacleLeadName}:
                 </span>
-                {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
-                  const used = spectacleDosesUsed(substance);
-                  const capped = used >= SPECTACLE_DOSE_CAP;
-                  return (
-                    <button
-                      key={substance}
-                      type="button"
-                      data-testid={`spectacle-dose-${substance}`}
-                      onClick={() => onSpectacleDose(substance)}
-                      disabled={capped}
-                      title={
-                        capped
-                          ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
-                          : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
-                      }
-                      className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#132622]"
-                    >
-                      {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
-                    </button>
-                  );
-                })}
+                {canDoseOnSand ? (
+                  (['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
+                    const used = spectacleDosesUsed(substance);
+                    const capped = used >= SPECTACLE_DOSE_CAP;
+                    return (
+                      <button
+                        key={substance}
+                        type="button"
+                        data-testid={`spectacle-dose-${substance}`}
+                        onClick={() => onSpectacleDose(substance)}
+                        disabled={capped}
+                        title={
+                          capped
+                            ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
+                            : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
+                        }
+                        className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#132622]"
+                      >
+                        {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <span data-testid="spectacle-dose-gate" className="font-mono-num text-[10px] text-[#A39887]">
+                    {ARENA_DOSE_GATE_MESSAGE}
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#F08E8E] mr-1">
@@ -7735,7 +7744,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     onClick={() => setArenaOverlay(null)}
                     className="px-2 py-1 rounded border border-[#342C26] text-[#C6BAA6] hover:border-[#6B573C] text-xs"
                   >
-                    ×
+                    ✕
                   </button>
                 </div>
               )}
@@ -7749,9 +7758,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   <div className="font-display text-lg tracking-[0.3em] text-[#F5DBA0] uppercase">
                     Trial of the Thumb
                   </div>
-                  <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
-                    A nonlethal vetting rite · no purse · no XP · no career marked
-                  </div>
                   <p className="font-serif text-[13px] leading-relaxed text-[#EAE1D0]">
                     {combat.phase === 'victory'
                       ? verdictGiven
@@ -7761,7 +7767,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   </p>
                   <p className="font-mono-num text-[10px] text-[#C6BAA6]">
                     {combat.phase === 'victory' && !verdictGiven
-                      ? 'The slay thumb is refused here. Choose spare or humiliate to finish the rite.'
+                      ? 'This is a nonlethal rite — the slay thumb is refused here. Choose spare or humiliate to finish it.'
                       : 'The Examinator-III inquiries and the campaign beyond them remain exactly where you left them.'}
                   </p>
                 </div>
@@ -7774,48 +7780,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   data-verdict={grade.verdict}
                   className="w-full max-w-2xl rounded-md border border-[#5B4830] bg-[#0B0A0C]/92 px-4 py-3 space-y-2"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="font-display text-lg tracking-[0.3em] text-[#F5DBA0] uppercase">
-                        {grade.latinLabel}
-                      </div>
-                      <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
-                        {grade.label} · {grade.verdictLine}
-                      </div>
+                  <div>
+                    <div className="font-display text-lg tracking-[0.3em] text-[#F5DBA0] uppercase">
+                      {grade.latinLabel}
                     </div>
-                    <div className="text-right font-mono-num text-[11px] text-[#F5DBA0] space-y-0.5">
-                      <div>
-                        BASE {purseBase} DA ×{grade.purseMultiplier.toFixed(2)} ={' '}
-                        {grade.bonusDinarii > 0 ? `+${grade.bonusDinarii}` : '+0'} DA
-                      </div>
-                      <div className="text-[10px] text-[#C6BAA6]">
-                        Fervor {signed(grade.fervorDelta)} · Fame {signed(grade.fameDelta)} ({fameTotal})
-                      </div>
+                    <div className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54]">
+                      {grade.label} · {grade.verdictLine}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num text-[9px] uppercase tracking-wider text-[#8E8476]">
-                      Spectacle
-                    </span>
-                    <div className="flex-1 h-1.5 bg-[#17141C] rounded overflow-hidden">
-                      <div className="h-full bg-[#D4A44A]" style={{ width: `${grade.spectacle}%` }} />
-                    </div>
-                    <span className="font-mono-num text-[10px] text-[#F5DBA0]">
-                      {grade.spectacle}/100
-                    </span>
                   </div>
                   <div className="font-mono-num text-[10px] text-[#D4A44A]">{grade.imperatorLine}</div>
-                  {grade.humiliationLine && (
-                    <div
-                      data-testid="arena-humiliation-reaction"
-                      className="font-mono-num text-[10px] text-[#F08E8E]"
-                    >
-                      {grade.humiliationLine}
-                      {grade.humiliationFavor
-                        ? ` Throne favour ${grade.humiliationFavor > 0 ? '+' : ''}${grade.humiliationFavor}.`
-                        : ''}
-                    </div>
-                  )}
                   {spectacleResultLine && (
                     <div className="font-mono-num text-[10px] text-[#C6BAA6]">{spectacleResultLine}</div>
                   )}
@@ -7855,7 +7828,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       <span>{patronAsk.conditionLine}.</span>{' '}
                       {patronAsk.requiredVerdict && (
                         <span className="text-[#C6BAA6]">
-                          Give the thumb they named, or the patron takes −{PATRON_DEFIANCE_FAVOR} favour.
+                          Give the thumb they named, or the patron will not forget.
                         </span>
                       )}
                     </div>
@@ -7870,7 +7843,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       <span className="uppercase tracking-wider text-[#C89B54]">The tiers chant</span>{' '}
                       <span className="text-[#F5DBA0]">“{verdictPreviews.humiliate.chantLine}”</span>{' '}
                       <span className="text-[#C6BAA6]">
-                        — obey the pre-thumb chant for +6 favour; ignore it and pay −4.
+                        — give the thumb they call for, and the tiers will remember it; deny them and they will not forget.
                       </span>
                     </div>
                   )}
@@ -7886,34 +7859,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       data-chant={verdictGiven ? undefined : verdictPreviews.spare.chant}
                       data-chant-favour={verdictGiven ? undefined : verdictPreviews.spare.chantFavour}
                       disabled={verdictGiven}
-                      title={
-                        verdictGiven
-                          ? 'The thumbs have already been given.'
-                          : 'Spare the fallen: +4 Ethics, −2 Dominance, and −4 Suspicion unless the Imperator is sadistic. Favour pays +8 satiety when the tiers chant for mercy (+14 with the +6 chant), −10 satiety otherwise, and −4 when they chant for another thumb.'
-                      }
+                      title={verdictGiven ? 'The thumbs have already been given.' : 'Spare the fallen — thumb up.'}
                       onClick={() => onSpectacleVerdict('spare')}
                       className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
-                      <span>
-                        spare · +4 ethics · −2 dominance
-                        {spectacleMood === 'sadistic' ? '' : ' · −4 suspicion'}
-                      </span>
-                      {!verdictGiven && (
-                        <span
-                          data-testid="spectacle-verdict-spare-favour"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#9AD8C9]"
-                        >
-                          {verdictFavourLine(verdictPreviews.spare)}
-                        </span>
-                      )}
-                      {patronNamedThumb === 'spare' && (
-                        <span
-                          data-testid="spectacle-verdict-spare-patron"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
-                        >
-                          patron −{PATRON_DEFIANCE_FAVOR} if refused
-                        </span>
-                      )}
+                      <span>Spare the fallen — thumb up</span>
                     </button>
                     <button
                       type="button"
@@ -7927,29 +7877,13 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                         verdictGiven
                           ? 'The thumbs have already been given.'
                           : isArenaTrial
-                            ? 'Trial of the Thumb is nonlethal: the slay thumb is refused. Spare the fallen or humiliate them.'
-                            : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius. Favour pays satiety +14 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers bay for blood (−4 when they do not).'
+                            ? 'This is a nonlethal rite: the downward thumb is forbidden.'
+                            : 'Slay the fallen — thumb down.'
                       }
                       onClick={() => onSpectacleVerdict('slay')}
                       className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
-                      <span>{isArenaTrial ? 'slay · forbidden in trial' : 'slay · −6 ethics · +3 tyranny'}</span>
-                      {!verdictGiven && !isArenaTrial && (
-                        <span
-                          data-testid="spectacle-verdict-slay-favour"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#F2B6B6]"
-                        >
-                          {verdictFavourLine(verdictPreviews.slay)}
-                        </span>
-                      )}
-                      {patronNamedThumb === 'slay' && (
-                        <span
-                          data-testid="spectacle-verdict-slay-patron"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
-                        >
-                          patron −{PATRON_DEFIANCE_FAVOR} if refused
-                        </span>
-                      )}
+                      <span>{isArenaTrial ? 'The rite forbids the downward thumb' : 'Slay the fallen — thumb down'}</span>
                     </button>
                     <button
                       type="button"
@@ -7959,35 +7893,132 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       data-chant={verdictGiven ? undefined : verdictPreviews.humiliate.chant}
                       data-chant-favour={verdictGiven ? undefined : verdictPreviews.humiliate.chantFavour}
                       disabled={verdictGiven}
-                      title={
-                        verdictGiven
-                          ? 'The thumbs have already been given.'
-                          : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. On the next arena card the rivals\' side enters shaken: −2 attack, −1 armour. Spectacle rises. Favour pays satiety +16 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers want a jest (−4 when they do not).'
-                      }
+                      title={verdictGiven ? 'The thumbs have already been given.' : 'Humiliate the fallen — thumb sideways.'}
                       onClick={() => onSpectacleVerdict('humiliate')}
                       className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#D77AA8] bg-[#2A1524] text-[#FFB3D6] text-[10px] font-display uppercase hover:bg-[#3A1D32] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
-                      <span>humiliate · rivals −2 atk / −1 arm</span>
-                      {!verdictGiven && (
-                        <span
-                          data-testid="spectacle-verdict-humiliate-favour"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#FFD0E6]"
-                        >
-                          {verdictFavourLine(verdictPreviews.humiliate)}
-                        </span>
-                      )}
-                      {patronNamedThumb === 'humiliate' && (
-                        <span
-                          data-testid="spectacle-verdict-humiliate-patron"
-                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
-                        >
-                          patron −{PATRON_DEFIANCE_FAVOR} if refused
-                        </span>
-                      )}
+                      <span>Humiliate the fallen — thumb sideways</span>
                     </button>
                   </div>
                 </div>
               )}
+              {/* W2-LORE-101-01 — the thumbs speak prose. Every price, payout and
+                  grade figure lives in this one closed reckoning, above Conclude. */}
+              <details
+                data-testid="spectacle-verdict-reckoning"
+                className="w-full max-w-2xl rounded border border-[#3B322B] bg-[#0B0A0C]/85 px-3 py-1.5 font-mono-num text-[10px] leading-relaxed text-[#C6BAA6]"
+              >
+                <summary className="cursor-pointer select-none text-center text-[10px] uppercase tracking-wider text-[#C89B54] hover:text-[#F5DBA0]">
+                  Read the reckoning
+                </summary>
+                <div className="mt-2 space-y-2">
+                  {isArenaTrial && (
+                    <div data-testid="spectacle-verdict-trial-meta" className="text-center">
+                      A nonlethal vetting rite · no purse · no XP · no career marked
+                    </div>
+                  )}
+                  {!isArenaTrial && grade && (
+                    <div data-testid="spectacle-verdict-grade-math" className="text-center space-y-0.5">
+                      <div>
+                        BASE {purseBase} DA ×{grade.purseMultiplier.toFixed(2)} ={' '}
+                        {grade.bonusDinarii > 0 ? `+${grade.bonusDinarii}` : '+0'} DA
+                      </div>
+                      <div>
+                        Fervor {signed(grade.fervorDelta)} · Fame {signed(grade.fameDelta)} ({fameTotal})
+                      </div>
+                      <div>Spectacle {grade.spectacle}/100</div>
+                      {grade.humiliationLine && (
+                        <div data-testid="arena-humiliation-reaction" className="text-[#F08E8E]">
+                          {grade.humiliationLine}
+                          {grade.humiliationFavor
+                            ? ` Throne favour ${grade.humiliationFavor > 0 ? '+' : ''}${grade.humiliationFavor}.`
+                            : ''}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {combat.phase === 'victory' && onSpectacleVerdict && (
+                    <div data-testid="spectacle-verdict-prices" className="space-y-2 text-left">
+                      {!isArenaTrial && (
+                        <div data-testid="spectacle-verdict-price-spare" data-verdict="spare">
+                          <div className="uppercase tracking-wider text-[#7CE0C9]">
+                            Spare the fallen — thumb up · +4 Ethics, −2 Dominance, −4 Suspicion unless the Imperator is sadistic
+                          </div>
+                          {!verdictGiven && (
+                            <div data-testid="spectacle-verdict-spare-favour" className="text-[#9AD8C9]">
+                              {verdictFavourLine(verdictPreviews.spare)}
+                            </div>
+                          )}
+                          {patronNamedThumb === 'spare' && (
+                            <div className="text-[#E0B04E]">
+                              patron −{PATRON_DEFIANCE_FAVOR} if refused
+                            </div>
+                          )}
+                          <div className="text-[#9C9283]">
+                            {'Spare the fallen: +4 Ethics, −2 Dominance, and −4 Suspicion unless the Imperator is sadistic. Favour pays +8 satiety when the tiers chant for mercy (+14 with the +6 chant), −10 satiety otherwise, and −4 when they chant for another thumb.'}
+                          </div>
+                        </div>
+                      )}
+                      {!isArenaTrial && (
+                        <div data-testid="spectacle-verdict-price-slay" data-verdict="slay">
+                          <div className="uppercase tracking-wider text-[#F08E8E]">
+                            Slay the fallen — thumb down · −6 Ethics, +3 Tyranny
+                          </div>
+                          {!verdictGiven && (
+                            <div data-testid="spectacle-verdict-slay-favour" className="text-[#F2B6B6]">
+                              {verdictFavourLine(verdictPreviews.slay)}
+                            </div>
+                          )}
+                          {patronNamedThumb === 'slay' && (
+                            <div className="text-[#E0B04E]">
+                              patron −{PATRON_DEFIANCE_FAVOR} if refused
+                            </div>
+                          )}
+                          <div className="text-[#9C9283]">
+                            {'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius. Favour pays satiety +14 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers bay for blood (−4 when they do not).'}
+                          </div>
+                        </div>
+                      )}
+                      {isArenaTrial && (
+                        <div data-testid="spectacle-verdict-price-slay" data-verdict="slay">
+                          <div className="uppercase tracking-wider text-[#F08E8E]">
+                            The rite forbids the downward thumb
+                          </div>
+                          <div className="text-[#9C9283]">
+                            {'Trial of the Thumb is nonlethal: the slay thumb is refused. Spare the fallen or humiliate them.'}
+                          </div>
+                        </div>
+                      )}
+                      <div data-testid="spectacle-verdict-price-humiliate" data-verdict="humiliate">
+                        <div className="uppercase tracking-wider text-[#FFB3D6]">
+                          humiliate · rivals −2 atk / −1 arm
+                        </div>
+                        <div className="text-[#FFD0E6]">
+                          Humiliate — inner cost: −2 Ethics · +2 Dominance · +1 Tyranny. On the next arena card the rivals&apos; side enters shaken: −2 attack, −1 armour. Spectacle rises.
+                        </div>
+                        {!verdictGiven && (
+                          <div data-testid="spectacle-verdict-humiliate-favour" className="text-[#FFD0E6]">
+                            {verdictFavourLine(verdictPreviews.humiliate)}
+                          </div>
+                        )}
+                        {patronNamedThumb === 'humiliate' && (
+                          <div className="text-[#E0B04E]">
+                            patron −{PATRON_DEFIANCE_FAVOR} if refused
+                          </div>
+                        )}
+                        <div className="text-[#9C9283]">
+                          {'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. On the next arena card the rivals\' side enters shaken: −2 attack, −1 armour. Spectacle rises. Favour pays satiety +16 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers want a jest (−4 when they do not).'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {patronAsk?.requiredVerdict && (
+                    <div data-testid="spectacle-verdict-patron-price" className="text-center text-[#E0B04E]">
+                      Give the thumb they named, or the patron takes −{PATRON_DEFIANCE_FAVOR} favour.
+                    </div>
+                  )}
+                </div>
+              </details>
               {combat.phase === 'victory' && verdictReceipt && (
                 <div
                   data-testid="spectacle-verdict-receipt"
@@ -8010,6 +8041,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       : verdictReceipt.choice === 'humiliate'
                         ? 'HUMILIATION'
                         : 'MERCY'}
+                  </div>
+                  <div data-testid="spectacle-verdict-belief" data-verdict-belief={verdictReceipt.choice} className="text-[#F5DBA0]">
+                    {verdictBeliefLine(verdictReceipt.choice)}
                   </div>
                   <div data-testid="spectacle-verdict-receipt-favour" className="text-[#F5DBA0]">
                     {verdictReceipt.chant

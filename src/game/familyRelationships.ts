@@ -11,7 +11,7 @@
  */
 import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
-import { welcomeHeir } from './lifeSimEngine';
+import { heirGenderForOrdinal, nextHeirBirthOrdinal, welcomeHeir } from './lifeSimEngine';
 import { computeNotorietyFromDeeds, recordDeed, snapshotClearedDeedIds } from './deedsEngine';
 import { initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
@@ -65,7 +65,7 @@ function maybeUnexpectedOffspring(campaign: CampaignState, nextGrievance: number
     campaign.cycle * 911 + seedSalt + campaign.dynasty.heirs.length * 131 + nextGrievance
   );
   if (rng() >= OFFSPRING_CHANCE) return campaign;
-  const gender: 'male' | 'female' = campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male';
+  const gender: 'male' | 'female' = heirGenderForOrdinal(nextHeirBirthOrdinal(campaign));
   const heir = welcomeHeir(campaign, unexpectedOffspringName(campaign, gender), offspringFocus(campaign));
   return heir.ok ? heir.state : campaign;
 }

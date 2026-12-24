@@ -13,6 +13,7 @@ import {
   ACTA_DIURNA_NO_DISPATCH_LINE,
   ACTA_DIURNA_SITE,
   ACTA_FACE_LINE_MAX,
+  ACTA_VERDICT_ACT_MAX,
   actaDiurnaBlurb,
   actaDiurnaBoard,
   actaDiurnaCrierLine,
@@ -782,12 +783,15 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(world.includes("`Acta Diurna · Cycle ${acta.chronicle.cycle}`"), 'F-04: the header prints the act’s cycle');
   assert.equal(world.includes('The board writes nothing.'), false, 'F-04: the dossier footer stays in-world');
 }],
-  ['Wave 99 — the Acta face carries the arena verdict, names the victim once and stays ≤ 56 chars', () => {
+  ['Wave 99/102 — the Acta face carries the arena verdict, prints the victim whole once and stays ≤ 56 chars', () => {
   const input = { fighter: 'Cassia Vex', victim: 'Brutus of the Sand', propLabel: 'Rubber Chicken', others: 1 };
+  // Wave 102 (W2-PROP-101A): a seven-letter budget is no longer spent on the
+  // first word. Spare and humiliate keep the whole name and drop the tail;
+  // slay never had a tail.
   const expected = {
     slay: 'The arena claims Brutus of the Sand',
-    spare: 'The sands spare Brutus — the thumbs turn up',
-    humiliate: 'The sands mock Brutus — the crowd howls',
+    spare: 'The sands spare Brutus of the Sand',
+    humiliate: 'The sands mock Brutus of the Sand',
   } as const;
   for (const verdict of ['slay', 'spare', 'humiliate'] as const) {
     assert.equal(verdictActaFace(verdict, input), expected[verdict]);
@@ -807,7 +811,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(line.length <= ACTA_FACE_LINE_MAX, `${verdict} face ${line.length} ≤ ${ACTA_FACE_LINE_MAX}`);
     assert.ok(line.endsWith('”'));
     assert.ok(!line.includes('…'));
-    assert.ok(line.includes('Brutus'));
+    assert.ok(line.includes('Brutus of the Sand'), 'the whole victim name is on the face');
     assert.ok(!line.includes('Rubber Chicken'), 'the prop is not named');
     assert.ok(!line.includes('(+1 more)'), 'the others count is not named');
     assert.equal((line.match(/Brutus/g) ?? []).length, 1, 'the victim is named once');
@@ -827,36 +831,71 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'verdictActa keeps its full-text length'
   );
 }],
-  ['Wave 99 — a 60-character victim name still fits the Acta face and is clipped, not elided', () => {
-  const victim = 'Quintus Fabius Maximus Verrucosus Cunctator the Elder of Rome'.slice(0, 60);
-  assert.equal(victim.length, 60);
-  const input = { fighter: 'Cassia Vex', victim, propLabel: 'Rubber Chicken', others: 1 };
-  for (const verdict of ['slay', 'spare', 'humiliate'] as const) {
-    const withVerdict: CampaignState = {
-      ...base,
-      cycle: 7,
-      polityChronicle: [
-        {
-          id: `arena_verdict_7_4_${verdict}`,
-          cycle: 7,
-          tick: 4,
-          speakers: ['The Amphitheatrum'],
-          kind: 'arena',
-          headline: verdictActa(verdict, input)!,
-          body: '',
-          clauseRef: '§7.4',
-        },
-        ...base.polityChronicle,
-      ],
-    };
-    const line = actaDiurnaInscription(withVerdict).lines[0]!;
-    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `${verdict} face with a 60-char victim is ${line.length}`);
-    assert.ok(!line.includes('…'), 'clipped by word, not elided');
-    assert.ok(line.endsWith('”'));
-    assert.ok(line.includes('Quintus'), 'the victim is still named');
-    assert.equal((line.match(/Quintus/g) ?? []).length, 1, 'the victim is named once');
-    assert.ok(line.length > 'CYCLE 7 — “'.length + 1);
+  ['Wave 102 — the Acta face never prints a fragment of a victim name: whole once or none at all', () => {
+  const longVictim = 'Quintus Fabius Maximus Verrucosus Cunctator the Elder of Rome'.slice(0, 60);
+  assert.equal(longVictim.length, 60);
+  const victims = [
+    'Decimus Varro',
+    'Wild Caspian Lion',
+    'Murmillo Arena Champion',
+    'Brutus of the Sand',
+    longVictim,
+  ];
+  const faces = new Map<string, string>();
+  for (const victim of victims) {
+    const input = { fighter: 'Cassia Vex', victim, propLabel: 'Rubber Chicken', others: 1 };
+    for (const verdict of ['slay', 'spare', 'humiliate'] as const) {
+      const face = verdictActaFace(verdict, input);
+      assert.ok(face, `${verdict} ${victim}: a face act exists`);
+      assert.ok([...face].length <= ACTA_VERDICT_ACT_MAX, `${verdict}: face is ${[...face].length} ≤ ${ACTA_VERDICT_ACT_MAX}`);
+      assert.ok(!face.includes('…'), `${verdict}: no ellipsis`);
+      const whole = face.includes(victim);
+      for (const word of victim.split(/\s+/).filter((part) => part.length >= 2)) {
+        const printedAsWholeWord = face.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(word.toLowerCase());
+        if (whole) break;
+        assert.ok(!face.includes(word), `${verdict} "${face}" borrows the name word "${word}" without printing the whole victim`);
+        assert.ok(!printedAsWholeWord, `${verdict} "${face}" repeats the name word "${word}" without printing the whole victim`);
+      }
+      if (whole) assert.equal((face.match(new RegExp(victim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? []).length, 1, `${verdict}: whole victim once`);
+      if (!whole) {
+        const first = victim.split(' ')[0]!;
+        assert.ok(!face.includes(first), `${verdict} "${face}" never prints a lone first name "${first}"`);
+      }
+      faces.set(`${verdict}:${victim}`, face);
+      const entry: PolityChronicleEntry = {
+        id: `arena_verdict_7_4_${verdict}`,
+        cycle: 7,
+        tick: 4,
+        speakers: ['The Amphitheatrum'],
+        kind: 'arena',
+        headline: verdictActa(verdict, input)!,
+        body: '',
+        clauseRef: '§7.4',
+      };
+      const withVerdict: CampaignState = { ...base, cycle: 7, polityChronicle: [entry, ...base.polityChronicle] };
+      const line = actaDiurnaInscription(withVerdict).lines[0]!;
+      assert.equal(line, `CYCLE 7 — “${face}”`);
+      assert.ok(line.length <= ACTA_FACE_LINE_MAX, `${verdict} face with "${victim}" is ${line.length}`);
+      assert.ok(line.endsWith('”'));
+    }
   }
+  // A short two-word name keeps the tail where it fits; the whole name stays.
+  assert.equal(
+    verdictActaFace('spare', { victim: 'Brutus' }),
+    'The sands spare Brutus — the thumbs turn up',
+    'a short whole name still earns the spare tail',
+  );
+  // A 60-char victim loses the whole name (never a lone first name); each
+  // verdict still gets its own complete sentence.
+  const longFaces = (['slay', 'spare', 'humiliate'] as const).map((v) => faces.get(`${v}:${longVictim}`)!);
+  assert.equal(new Set(longFaces).size, 3, 'the three verdicts keep distinct generic acts');
+  for (const face of longFaces) {
+    assert.ok(!face.includes('Quintus'), 'the long victim is neither printed nor reduced to a first name');
+    assert.ok(!face.includes('…'), 'no ellipsis stands in for the name');
+    assert.match(face, /\p{L}{3,}/u, 'a generic act is still words');
+  }
+  // The long chronicle headline (the board act) keeps the whole name.
+  assert.ok(verdictActa('spare', { victim: longVictim })!.includes(longVictim), 'verdictActa keeps the whole-name headline');
   // A newer non-verdict arena entry drops the belief line again.
   const later: CampaignState = {
     ...base,

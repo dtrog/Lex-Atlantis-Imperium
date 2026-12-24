@@ -1,15 +1,18 @@
 // @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createInitialCampaign } from './strategyEngine';
+import { createInitialCampaign, evaluateEnding } from './strategyEngine';
 import {
   ascendAsHeir,
   barterMarketItem,
   buyMarketItem,
   designateHeir,
+  ethicsRepairGain,
   getEffectiveBuyPrice,
   getStealSuccessScore,
+  heirGenderForOrdinal,
   interactWithCitizen,
+  nextHeirBirthOrdinal,
   proposeMarriage,
   stealMarketItem,
   tutorHeir,
@@ -791,6 +794,161 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(coercedAgentOf(f.state).relationship.lastCoercedCycle, undefined);
   assert.equal(f.state.stats.manipulationsPulled, weak.stats.manipulationsPulled);
 }],
+  ['Wave 102 — a successful manipulation accrues one Ethical Debt and a tithe cannot restore Ethics while it stands', () => {
+  const start = coercionCampaign();
+  assert.equal(start.alignment.ethicalDebt, 0);
+  const dealt = interactWithCitizen(start, 'agent_livia', 'manipulate');
+  assert.equal(dealt.success, true, dealt.summary);
+  assert.equal(dealt.state.alignment.ethicalDebt, 1, 'each successful manipulation adds +1 Ethical Debt');
+  assert.match(dealt.summary, /\+1 Ethical Debt/);
+
+  const tithed = interactWithCitizen(dealt.state, 'agent_livia', 'donate');
+  assert.equal(tithed.success, true, tithed.summary);
+  assert.equal(tithed.state.ethicalScore, dealt.state.ethicalScore, 'the tithe restores ZERO Ethics while Ethical Debt stands');
+  assert.equal(tithed.state.alignment.ethicalDebt, 0, 'the tithe services 2 debt');
+  assert.equal(tithed.state.dinarii, dealt.state.dinarii - 35, 'the debt-servicing tithe still costs 35 DA');
+  assert.equal(coercedAgentOf(tithed.state).relationship.affinity, 79, 'the tithe still adds +15 Affinity');
+
+  const repaired = interactWithCitizen(tithed.state, 'agent_livia', 'donate');
+  assert.equal(repaired.state.alignment.ethicalDebt, 0);
+  assert.equal(repaired.state.ethicalScore, tithed.state.ethicalScore + 14, 'a clear lien restores the full 0.4/DA tithe at positive Ethics');
+
+  const weak = coercionCampaign({}, {
+    characterStats: { ...DEFAULT_STATS, charisma: 0, cunning: 0 },
+    civicSkills: { ...DEFAULT_SKILLS, persuasion: 0 },
+  });
+  const failed = interactWithCitizen(weak, 'agent_livia', 'manipulate');
+  assert.equal(failed.success, false, 'a failed manipulation is not a debt success');
+  assert.equal(failed.state.alignment.ethicalDebt, weak.alignment.ethicalDebt, 'a failed roll adds no Ethical Debt');
+}],
+  ['Wave 102 — ethics repair is priced by the deficit and 24 unpaid manipulations reach Infamia', () => {
+  assert.equal(ethicsRepairGain(35, 50), 14, 'no deficit keeps the 0.4/DA rate');
+  assert.equal(ethicsRepairGain(35, 0), 14);
+  assert.equal(ethicsRepairGain(35, -10), 7);
+  assert.equal(ethicsRepairGain(35, -50), 2);
+  assert.equal(ethicsRepairGain(35, -100), 1);
+  assert.equal(ethicsRepairGain(0, 50), 0);
+  assert.equal(ethicsRepairGain(35, Number.NaN), 14, 'a corrupt score is not a deficit');
+  const pricePerPoint = (deficit: number) => 35 / ethicsRepairGain(35, -deficit);
+  assert.ok(pricePerPoint(10) > 35 / 14, 'one restored point costs more at −10 than at 0');
+  assert.ok(pricePerPoint(50) > pricePerPoint(10), 'the price keeps rising with the deficit');
+  assert.ok(pricePerPoint(100) > pricePerPoint(50));
+
+  const poor = coercionCampaign({}, { ethicalScore: -50 });
+  const gift = interactWithCitizen(poor, 'agent_livia', 'donate');
+  assert.equal(gift.success, true, gift.summary);
+  assert.equal(gift.state.ethicalScore, -48, 'a 35 DA tithe restores +2 at a −50 deficit');
+  assert.equal(gift.state.dinarii, 465);
+  assert.equal(gift.state.alignment.ethicalDebt, 0);
+  assert.match(gift.summary, /\+2 Ethical Score at a −50 deficit/);
+
+  const agents = Array.from({ length: 21 }, (_, i) => agentFixture({
+    id: `agent_${i + 1}`,
+    name: `Citizen ${i + 1}`,
+    relationship: { affinity: 70, bondStatus: 'Friend', owedFavors: 0, lastInteraction: 'Courted' },
+  }));
+  let state: CampaignState = { ...coercionCampaign(), autonomousAgents: agents };
+  assert.equal(state.alignment.ethicalDebt, 0);
+  for (const a of state.autonomousAgents) {
+    const res = interactWithCitizen(state, a.id, 'manipulate');
+    assert.equal(res.success, true, res.summary);
+    state = res.state;
+  }
+  assert.equal(state.alignment.ethicalDebt, 21, 'a full 21-citizen roster of manipulations = 21 debt');
+  assert.equal(evaluateEnding(state), null, '21 debt is not yet Infamia');
+  state = { ...state, cycle: state.cycle + 1 };
+  for (const a of state.autonomousAgents.slice(0, 3)) {
+    const res = interactWithCitizen(state, a.id, 'manipulate');
+    assert.equal(res.success, true, res.summary);
+    state = res.state;
+  }
+  assert.equal(state.alignment.ethicalDebt, 24, 'three more next cycle reach the Infamia threshold');
+  assert.equal(state.dominance, 18, 'manipulation alone does not lift Dominance over the ending gate');
+  assert.equal(evaluateEnding(state), 'codex_infamiae_exile', '24 unpaid manipulations reach the Infamia ending');
+
+  const capped = interactWithCitizen(
+    { ...state, cycle: state.cycle + 1, alignment: { ...state.alignment, ethicalDebt: 30 } },
+    'agent_1',
+    'manipulate',
+  );
+  assert.equal(capped.success, true, capped.summary);
+  assert.equal(capped.state.alignment.ethicalDebt, 30, 'Ethical Debt still caps at 30');
+}],
+  ['Wave 102 — a newborn folds both parents in: spouse stats shape the child and spouse identity is recorded', () => {
+  const weakSpouse = agentFixture({ stats: { might: 1, agility: 1, intellect: 1, charisma: 1, cunning: 1, resilience: 1, luck: 4 } });
+  const strongSpouse = agentFixture({ stats: { might: 20, agility: 20, intellect: 20, charisma: 20, cunning: 20, resilience: 20, luck: 12 } });
+  const withSpouse = (agent: AutonomousAgent) => ({ ...marriedCampaign(), autonomousAgents: [agent] });
+  const weak = welcomeHeir(withSpouse(weakSpouse), 'Gaius', 'Martial');
+  const strong = welcomeHeir(withSpouse(strongSpouse), 'Gaius', 'Martial');
+  assert.ok(weak.ok && strong.ok);
+  const weakHeir = lastHeir(weak.state);
+  const strongHeir = lastHeir(strong.state);
+  const mainStats = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'] as const;
+  const total = (heir: DynastyHeir) => mainStats.reduce((sum, stat) => sum + heir.stats[stat], 0);
+  assert.ok(
+    total(strongHeir) > total(weakHeir),
+    `a spouse with 20s must sire a stronger child than one with 1s (${total(strongHeir)} vs ${total(weakHeir)})`
+  );
+  for (const stat of mainStats) {
+    assert.ok(strongHeir.stats[stat] > weakHeir.stats[stat], `${stat} follows the second parent's stats`);
+  }
+  assert.equal(weakHeir.parentSpouseName, 'Livia-Secunda', 'the second parent is recorded on the child');
+  assert.equal(weakHeir.stats.luck, 5, 'Fortune stays the parental average');
+  assert.equal(strongHeir.stats.luck, 9, 'a luckier spouse raises the child Fortune average');
+
+  const gladiatorSpouse = agentFixture({ role: 'civis_gladiator' });
+  const swapped = welcomeHeir(withSpouse(gladiatorSpouse), 'Gaius', 'Martial');
+  assert.ok(swapped.ok);
+  assert.deepEqual(
+    lastHeir(swapped.state).inheritedTraitIds,
+    ['silver_tongued', 'iron_blooded'],
+    'the spouse identity (role) supplies the second inherited trait'
+  );
+}],
+  ['Wave 102 — birth dice are keyed by a stable birth ordinal, never by the child name or roster parity', () => {
+  const base = marriedCampaign();
+  assert.equal(nextHeirBirthOrdinal(base), 1);
+  assert.equal(heirGenderForOrdinal(1), 'female');
+  assert.equal(heirGenderForOrdinal(2), 'male');
+  const namedA = welcomeHeir(base, 'Aurelia', 'Martial');
+  const namedB = welcomeHeir(base, 'Zosimus', 'Martial');
+  assert.ok(namedA.ok && namedB.ok);
+  const a = lastHeir(namedA.state);
+  const b = lastHeir(namedB.state);
+  assert.deepEqual(a.stats, b.stats, 'renaming a child does not reroll heredity');
+  assert.equal(a.gender, 'female');
+  assert.equal(b.gender, 'female');
+  assert.equal((a as DynastyHeir & { birthOrdinal?: number }).birthOrdinal, 1, 'the birth ordinal is stamped on the heir');
+  assert.equal((b as DynastyHeir & { birthOrdinal?: number }).birthOrdinal, 1);
+  assert.equal((namedA.state.dynasty as { heirsBorn?: number }).heirsBorn, 1, 'the dynasty counter persists the ordinal');
+  assert.equal((base.dynasty as { heirsBorn?: number }).heirsBorn, undefined, 'the input campaign is not mutated');
+  assert.equal(nextHeirBirthOrdinal(namedA.state), 2);
+
+  const second = welcomeHeir(namedA.state, 'Gaius', 'Martial');
+  assert.ok(second.ok);
+  const child2 = lastHeir(second.state);
+  assert.equal((child2 as DynastyHeir & { birthOrdinal?: number }).birthOrdinal, 2);
+  assert.equal(child2.gender, 'male');
+  assert.equal(nextHeirBirthOrdinal(second.state), 3);
+
+  const branded = { ...namedA.state, dynasty: { ...namedA.state.dynasty, heirs: [] as DynastyHeir[] } };
+  const afterBrand = welcomeHeir(branded, 'Gaius', 'Martial');
+  assert.ok(afterBrand.ok);
+  assert.equal(lastHeir(afterBrand.state).gender, 'male', 'a branded daughter does not force the next child female');
+
+  const legacy: CampaignState = {
+    ...base,
+    dynasty: {
+      ...base.dynasty,
+      heirs: [heirFixture(), heirFixture({ id: 'heir_legacy_2', name: 'Livia Minor', gender: 'female' })],
+    },
+  };
+  assert.equal(nextHeirBirthOrdinal(legacy), 3, 'a legacy save without a counter resumes after its roster');
+  const legacyBirth = welcomeHeir(legacy, 'Tertius', 'Martial');
+  assert.ok(legacyBirth.ok);
+  assert.equal((lastHeir(legacyBirth.state) as DynastyHeir & { birthOrdinal?: number }).birthOrdinal, 3);
+  assert.equal((legacyBirth.state.dynasty as { heirsBorn?: number }).heirsBorn, 3);
+}],
 ];
 
 
@@ -902,7 +1060,7 @@ const coercedAgentOf = (state: CampaignState, id = 'agent_livia'): AutonomousAge
 
 
 
-test('lifeSimEngine.test.ts — 43 cases', async () => {
+test('lifeSimEngine.test.ts — 47 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

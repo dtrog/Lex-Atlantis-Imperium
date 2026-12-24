@@ -76,7 +76,10 @@ function makeSpectacleCampaign(): CampaignState {
       passedInquiryIds: (base.vetting.inquiries ?? []).map((i) => i.id),
     },
     currentOfficeId: 'vetting_agent' as const,
-    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent'] as DoctrinalOfficeId[],
+    // Wave 102 (A4) — arena dosing is gated to Hegemon (vice_economy) or the
+    // Chemist office; this fixture is a household that has held rank 4, so the
+    // existing 41 dose/sabotage/beast/mob cases still exercise a Hegemon sand.
+    unlockedOfficeIds: ['aspirans', 'civis', 'vetting_agent', 'chemist'] as DoctrinalOfficeId[],
     dynasty: { ...base.dynasty, heirs: [heir] },
     dinarii: 500,
     viceState: {
@@ -1285,6 +1288,43 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(emptyCupBrokenThisCycle(res.campaign), false);
     assert.notEqual(res.campaign.viceState!.lastPlayerDoseCycle, 4);
   }],
+  ['Wave 102 — arena dosing is gated to Hegemon or the Chemist office; a vetting trial refuses all four substances untouched', () => {
+    // (1) A fresh Trial of the Thumb is a real spectacle at the Vetting stage:
+    // the shared predicate must refuse every dose before any cost is paid.
+    const fresh = createInitialCampaign(defaultProfile);
+    assert.equal(fresh.vetting.completed, false, 'fresh campaign is still in Vetting');
+    const trial = startArenaShow(createCombatEncounter(fresh.nations[0], 'arena_trial', fresh), fresh);
+    assert.equal(trial.spectacle, true, 'the trial is a real arena show');
+    assert.equal(trial.phase, 'player');
+    const viceBefore = fresh.viceState;
+    const viceJson = JSON.stringify(viceBefore);
+    const dinariiBefore = fresh.dinarii;
+    const lead = trial.units.find((u) => u.faction === 'player' && u.hp > 0 && u.id === 'hero')
+      ?? trial.units.find((u) => u.faction === 'player' && u.hp > 0);
+    for (const substance of ['alcohol', 'soma', 'nectar', 'dust'] as const) {
+      const res = spectacleDose(fresh, trial, substance);
+      assert.equal(res.ok, false, `the vetting trial refuses ${substance}`);
+      assert.equal(res.campaign, fresh, 'refusal returns the campaign reference untouched');
+      assert.equal(res.combat, trial, 'refusal returns the combat reference untouched');
+      assert.match(res.message, /Hegemon stage or to the Chemist office/);
+      assert.equal(spectacleDoseCount(trial, lead?.id ?? '', substance), 0, 'no dose was stamped');
+    }
+    assert.equal(JSON.stringify(fresh.viceState), viceJson, 'no stock, habit, tolerance or last-dose stamp moved');
+    assert.equal(fresh.dinarii, dinariiBefore, 'no DA was charged');
+    const availability = spectacleInterventionAvailable(fresh, trial, [], 'dose_soma');
+    assert.equal(availability.available, false);
+    assert.match(availability.reason ?? '', /Hegemon stage or to the Chemist office/);
+    assert.equal(spectacleInterventionAvailable(fresh, trial, [], 'dose_alcohol').available, false);
+
+    // (2) A Hegemon sand (rank 4 held → vice_economy) and the Chemist office
+    // both keep dosing open exactly as before.
+    const hegemon = makeSpectacleCampaign();
+    const hegemonDose = spectacleDose(hegemon, makeSpectacleCombat(hegemon), 'soma');
+    assert.equal(hegemonDose.ok, true, hegemonDose.message);
+    const chemist = { ...makeSpectacleCampaign(), currentOfficeId: 'chemist' as const };
+    const chemistDose = spectacleDose(chemist, makeSpectacleCombat(chemist), 'soma');
+    assert.equal(chemistDose.ok, true, chemistDose.message);
+  }],
 ];
 
 
@@ -1359,7 +1399,7 @@ function heroOf(combat: CombatState) {
 
 
 
-test('spectacleInterventions.test.ts — 41 cases', async () => {
+test('spectacleInterventions.test.ts — 42 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

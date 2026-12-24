@@ -61,6 +61,56 @@
       "label": "matrona_consort attack slash"
     },
     {
+      "id": "sovereign_male",
+      "clip": "move",
+      "label": "sovereign_male walk"
+    },
+    {
+      "id": "sovereign_male",
+      "clip": "attack:slash",
+      "label": "sovereign_male attack slash"
+    },
+    {
+      "id": "sovereign_female",
+      "clip": "move",
+      "label": "sovereign_female walk"
+    },
+    {
+      "id": "sovereign_female",
+      "clip": "attack:slash",
+      "label": "sovereign_female attack slash"
+    },
+    {
+      "id": "imperator",
+      "clip": "move",
+      "label": "imperator walk"
+    },
+    {
+      "id": "imperator",
+      "clip": "attack:slash",
+      "label": "imperator attack slash"
+    },
+    {
+      "id": "heir_female",
+      "clip": "move",
+      "label": "heir_female walk"
+    },
+    {
+      "id": "heir_female",
+      "clip": "attack:slash",
+      "label": "heir_female attack slash"
+    },
+    {
+      "id": "heir_male",
+      "clip": "move",
+      "label": "heir_male walk"
+    },
+    {
+      "id": "heir_male",
+      "clip": "attack:slash",
+      "label": "heir_male attack slash"
+    },
+    {
       "id": "arena_lion_highres",
       "clip": "move",
       "label": "arena_lion_highres walk"

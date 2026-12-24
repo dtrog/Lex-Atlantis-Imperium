@@ -3,14 +3,14 @@
   "baseline": {
     "files": 262,
     "registeredCases": 2645,
-    "assertCallsRaw": 25804,
-    "assertCallsLexical": 25804,
-    "logicalCases": 2696
+    "assertCallsRaw": 26042,
+    "assertCallsLexical": 26042,
+    "logicalCases": 2706
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
-      "assertCallsRaw": 218,
-      "assertCallsLexical": 218,
+      "assertCallsRaw": 228,
+      "assertCallsLexical": 228,
       "caseNames": [
         "the board repeats cityMoodLine and cityWarFooting().line verbatim",
         "the newest non-empty chronicle headline is posted with its cycle",
@@ -29,8 +29,8 @@
         "the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin",
         "the Acta Diurna slab clears the civic posts, Chancery and Aetherium",
         "the world view mounts exactly one new Acta Diurna pickable and the veteran reads it",
-        "Wave 99 — the Acta face carries the arena verdict, names the victim once and stays ≤ 56 chars",
-        "Wave 99 — a 60-character victim name still fits the Acta face and is clipped, not elided"
+        "Wave 99/102 — the Acta face carries the arena verdict, prints the victim whole once and stays ≤ 56 chars",
+        "Wave 102 — the Acta face never prints a fragment of a victim name: whole once or none at all"
       ],
       "logicalCaseCount": 19,
       "registeredCaseCount": 19
@@ -633,18 +633,19 @@
       "registeredCaseCount": 25
     },
     "src/game/arenaPropaganda.test.ts": {
-      "assertCallsRaw": 82,
-      "assertCallsLexical": 82,
+      "assertCallsRaw": 102,
+      "assertCallsLexical": 102,
       "caseNames": [
         "verdictActa: three verdicts, three distinct <=140 headlines that each name the victim",
         "verdictBeliefDelta: slay fear +2, spare trust +2, humiliate resentment +2; unknown is null",
         "real thumb -> settlement: one Acta act with the verdictActa wording, one belief move, mood follows",
         "seeded arena outcome (no thumb): settlement still posts its one act naming the victim and moves belief once",
+        "W2-PROP-101A — the Trial of the Thumb settles its belief once and keeps its ledger (spare trust +2, humiliate resentment +2)",
         "no verdict (or an unknown one): polityChronicle and propagandaBelief stay byte-identical",
         "legacy undefined propagandaBelief and near-limit beliefs: no throw, clamped -100..100"
       ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
     },
     "src/game/arenaRetinueDeath.test.ts": {
       "assertCallsRaw": 51,
@@ -912,8 +913,8 @@
       "registeredCaseCount": 14
     },
     "src/game/arenaTrial.test.ts": {
-      "assertCallsRaw": 49,
-      "assertCallsLexical": 49,
+      "assertCallsRaw": 52,
+      "assertCallsLexical": 52,
       "caseNames": [
         "Trial of the Thumb is an optional, once-per-campaign vetting gate that never opens the regular arena early",
         "the real three-enemy trial finishes on its own clock and slay is refused without a remain or a verdict",
@@ -2598,14 +2599,15 @@
       "registeredCaseCount": 3
     },
     "src/game/httpRateLimit.server.test.ts": {
-      "assertCallsRaw": 10,
-      "assertCallsLexical": 10,
+      "assertCallsRaw": 69,
+      "assertCallsLexical": 69,
       "caseNames": [
         "H12: the real server charges every alias to the LLM tier",
-        "H16: absolute-form request targets are charged the LLM tier and reach the chat handler"
+        "H16: absolute-form request targets are charged the LLM tier and reach the chat handler",
+        "L1: the real server clamps LLM-authored doctrine, mission and audience numbers to schema bounds"
       ],
-      "logicalCaseCount": 2,
-      "registeredCaseCount": 2
+      "logicalCaseCount": 3,
+      "registeredCaseCount": 3
     },
     "src/game/httpRateLimit.test.ts": {
       "assertCallsRaw": 122,
@@ -2756,8 +2758,8 @@
       "registeredCaseCount": 3
     },
     "src/game/lifeSimEngine.test.ts": {
-      "assertCallsRaw": 218,
-      "assertCallsLexical": 218,
+      "assertCallsRaw": 286,
+      "assertCallsLexical": 286,
       "caseNames": [
         "getEffectiveBuyPrice applies a capped barter/charisma discount and floors at 40 DA",
         "getStealSuccessScore compares cunning + stealth + agility against the listing difficulty",
@@ -2801,10 +2803,14 @@
         "pickpocket difficulty scales with the victim’s cunning and a failed attempt costs Stealth gain",
         "Wave 99 — manipulate takes at most the citizen’s purse and stamps the cycle",
         "Wave 99 — manipulation is a once-per-cycle lock shared with extortion",
-        "Wave 99 — an empty purse refuses manipulation at no cost and a failed attempt grants no Persuasion"
+        "Wave 99 — an empty purse refuses manipulation at no cost and a failed attempt grants no Persuasion",
+        "Wave 102 — a successful manipulation accrues one Ethical Debt and a tithe cannot restore Ethics while it stands",
+        "Wave 102 — ethics repair is priced by the deficit and 24 unpaid manipulations reach Infamia",
+        "Wave 102 — a newborn folds both parents in: spouse stats shape the child and spouse identity is recorded",
+        "Wave 102 — birth dice are keyed by a stable birth ordinal, never by the child name or roster parity"
       ],
-      "logicalCaseCount": 43,
-      "registeredCaseCount": 43
+      "logicalCaseCount": 47,
+      "registeredCaseCount": 47
     },
     "src/game/lineageLaws.test.ts": {
       "assertCallsRaw": 25,
@@ -3858,8 +3864,8 @@
       "registeredCaseCount": 13
     },
     "src/game/spectacleInterventions.test.ts": {
-      "assertCallsRaw": 443,
-      "assertCallsLexical": 443,
+      "assertCallsRaw": 458,
+      "assertCallsLexical": 458,
       "caseNames": [
         "spectacleDose buffs the fighter and drains vice stock with addiction",
         "spectacleDose refuses when the vice supply is empty",
@@ -3901,10 +3907,11 @@
         "Wave 94 — an overdose in the ladder keeps its full −6 attack / −12 HP hit and clamps HP at 0",
         "Wave 94 — dose counts live on the arena runtime: sanitised on advance, capped, and reset on a new show",
         "W2-CHEM-EMPTY-CUP-98: a sand dose on your own house-show fighter voids the kept Empty Cup — the vow message reaches both the result and the combat log",
-        "W2-CHEM-EMPTY-CUP-98: sand alcohol does not void the Empty Cup, and dosing another household fighter never touches the sovereign vow"
+        "W2-CHEM-EMPTY-CUP-98: sand alcohol does not void the Empty Cup, and dosing another household fighter never touches the sovereign vow",
+        "Wave 102 — arena dosing is gated to Hegemon or the Chemist office; a vetting trial refuses all four substances untouched"
       ],
-      "logicalCaseCount": 41,
-      "registeredCaseCount": 41
+      "logicalCaseCount": 42,
+      "registeredCaseCount": 42
     },
     "src/game/spectatorGender.test.ts": {
       "assertCallsRaw": 13,
@@ -4030,7 +4037,7 @@
         "a resolved record without resolvedCycle round-trips through a save and is eligible again"
       ],
       "logicalCaseCount": 6,
-      "registeredCaseCount": 1
+      "registeredCaseCount": 6
     },
     "src/game/swarmEngine.test.ts": {
       "assertCallsRaw": 48,
@@ -4198,8 +4205,8 @@
       "registeredCaseCount": 10
     },
     "src/game/verdictMemory.test.ts": {
-      "assertCallsRaw": 265,
-      "assertCallsLexical": 265,
+      "assertCallsRaw": 267,
+      "assertCallsLexical": 267,
       "caseNames": [
         "normalizeVerdictHistory keeps only honest rows, trims the victim and keeps the newest three",
         "satiety ladder: a repeated thumb sates the mob; a different thumb resets the run",
@@ -4302,18 +4309,20 @@
       "registeredCaseCount": 20
     },
     "src/game/voiceProse.test.ts": {
-      "assertCallsRaw": 37,
-      "assertCallsLexical": 37,
+      "assertCallsRaw": 89,
+      "assertCallsLexical": 89,
       "caseNames": [
         "T4 every humiliation crowd line is the mob shouting, never a narrator describing it",
         "T6 one death word on the poster: the fatality word is the MORS the banner and the praeco already say",
         "T6 the first-blood verdict line does not repeat the label the summary prints beside it",
         "T7 the verdict receipt narrates the mob — the numbers stay in the data attributes",
         "W2-PSY-98A the live chant forecast shows the tiers' own line, never a number, before the victory sheet",
-        "W2-PSY-98A the bout HUD and victory sheet show the patron ask from the staged request, with the refusal price read from the constant"
+        "W2-PSY-98A the bout HUD and victory sheet show the patron ask from the staged request, with the refusal price read from the constant",
+        "W2-PROP-101A — the default verdict sheet is prose only; arithmetic, prices, trial meta and the belief line sit once in the closed reckoning / on the receipt",
+        "W2-PSYCH-101-01 — Manipulate names its Affinity price and the Rite diff names the Auctoritas / vow streak a dose gives back"
       ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
     },
     "src/game/warProfessionEngine.test.ts": {
       "assertCallsRaw": 40,
@@ -4713,16 +4722,17 @@
       "registeredCaseCount": 2
     },
     "src/game/worldFirstOnboarding.test.ts": {
-      "assertCallsRaw": 32,
-      "assertCallsLexical": 32,
+      "assertCallsRaw": 41,
+      "assertCallsLexical": 41,
       "caseNames": [
         "a clean new campaign opens the 3D city and the 2D trial is read-only",
         "the won Regula Octava reveals the civic role and returns to the street",
         "after sealing a duty the Next step points at the next ready post in 3D",
-        "TTS wiring voices the Trial, the dossier Speak button and the first gesture"
+        "TTS wiring voices the Trial, the dossier Speak button and the first gesture",
+        "Wave 102 — a spared Trial of the Thumb still seals Civis Atlantis at 20 Dominance"
       ],
-      "logicalCaseCount": 4,
-      "registeredCaseCount": 4
+      "logicalCaseCount": 5,
+      "registeredCaseCount": 5
     },
     "src/game/worldRites.test.ts": {
       "assertCallsRaw": 608,

@@ -1,7 +1,7 @@
 {
   "schema": "lex-atlantis/immersive-cast-slave-textures/1",
   "generator": "scripts/gimp/immersive_cast_slave_textures.py",
-  "generatorSha256": "8cb65d315410cb05fd3a30313e892dffe6e591c4fbed059702a98a63488060fa",
+  "generatorSha256": "0be6a166a8d6fffd52583e1e12cecf6791e531bf37aded9775594ae770c67b67",
   "tool": "GIMP 3.2.8 batch Python-Fu (procedural maps; no provider image generation)",
   "rebuildCommand": "/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_slave_textures.py').read())\" --quit",
   "sourceProvider": "procedural fixed-seed Python in generator (no network, no image-generation credits)",
@@ -22,7 +22,9 @@
   "notes": [
     "Adult complexion skin library for the slave ensemble: four tones (alabaster, olive, umber, bronze); each has a 1024 px albedo atlas plus 512 px normal and roughness atlases in identical layout.",
     "Atlas layout: row 0 general_skin 512x256 (seamless repeat) + cheek_nose 512x256; row 1 underjaw_neck, wrist_forearm, shoulders 512x256; row 2 joints, lower_abdomen, hip_stretch, navel; row 3 areola_nipple, vulva_labia, lips, scar_brand. Exact rectangles and UVs in atlas.regions.",
-    "Albedo carries photographic-strength pigment, pores, vellus, moles, stretch marks, joint blush and zone pigmentation bands; nothing is a hard decal. scar_brand is an optional healed scar and small XII brand; a builder may use one, both or neither.",
+    "v2 living-skin rework (same filenames, same 13 atlas rectangles): dermal ground is z-scored then built from warm/cool haemoglobin drift, rosy capillary flush islands on coprime noise scales, satin micro-ridge lift, thousands of individual pore dots with relief pits and roughness, and shorter curved vellus hair. Every tile is luma-equalised to its tone target so no rectangle reads brighter than its neighbours.",
+    "Anatomy zones are painted as form and pigment gradients, not decals: areola has a ragged melanin frontier, mottled areolar pigment, a darker peripapillary ring, radial furrows, low-contrast Montgomery gland bumps of varied size and a soft papilla dome; vulva blends labia majora swellings into surrounding skin with asymmetric labia minora folds, mucosal colour shift, wandering tapered cleft and prepuce; navel has a superior hood occlusion, recessed funnel, asymmetric slit and short tension folds; lips have a broken vermilion border, cupid's bow, two-scale radiating creases and fading corners.",
+    "Albedo carries photographic-strength pigment, pores, vellus, moles, stretch marks, joint blush and zone pigmentation bands. scar_brand is an optional healed scar and a subtle XII brand; a builder may use one, both or neither (skip if it reads as text).",
     "Designed for Principled BSDF: Base Color = albedo, Normal Map = normal, Roughness = roughness at Strength 1.0 (values are absolute, not a height mask); Metallic 0. Skin uses no emission.",
     "genital / nipple zones are painted as flat swatches matching the body UV tiles, at adult anatomical scale and with the same palette discipline as the rest of the cast; apply only to adult characters."
   ],
@@ -215,96 +217,96 @@
   },
   "tones": {
     "alabaster": {
-      "meanLuma": 212.64,
-      "meanHSVSaturation": 0.1202,
+      "meanLuma": 210.34,
+      "meanHSVSaturation": 0.1607,
       "meanRGB": [
-        225.86,
-        210.1,
-        198.93
+        231.09,
+        205.82,
+        193.94
       ],
-      "minLuma": 81.3,
-      "maxLuma": 239.7,
-      "decodedReloadErrorMax": 15,
+      "minLuma": 95.7,
+      "maxLuma": 237.0,
+      "decodedReloadErrorMax": 22,
       "normalMeanRGB": [
-        127.47,
-        127.56,
-        245.33
+        127.49,
+        127.51,
+        246.33
       ],
-      "roughnessMean": 0.518,
-      "roughnessMin": 0.282,
-      "roughnessMax": 0.753,
-      "seconds": 33.9,
-      "label": "Cool porcelain ivory",
-      "normalStrengthApplied": 1.317
+      "roughnessMean": 0.502,
+      "roughnessMin": 0.082,
+      "roughnessMax": 0.851,
+      "seconds": 16.0,
+      "label": "Warm rosy porcelain ivory",
+      "normalStrengthApplied": 1.232
     },
     "olive": {
-      "meanLuma": 141.73,
-      "meanHSVSaturation": 0.3565,
+      "meanLuma": 141.49,
+      "meanHSVSaturation": 0.3226,
       "meanRGB": [
-        165.46,
-        138.22,
-        106.65
+        169.59,
+        135.82,
+        114.86
       ],
-      "minLuma": 50.7,
-      "maxLuma": 179.3,
-      "decodedReloadErrorMax": 18,
+      "minLuma": 58.2,
+      "maxLuma": 168.9,
+      "decodedReloadErrorMax": 20,
       "normalMeanRGB": [
-        127.48,
-        127.55,
-        244.42
+        127.51,
+        127.53,
+        244.91
       ],
-      "roughnessMean": 0.488,
-      "roughnessMin": 0.251,
-      "roughnessMax": 0.725,
-      "seconds": 21.6,
-      "label": "Warm Mediterranean olive",
-      "normalStrengthApplied": 1.402
+      "roughnessMean": 0.472,
+      "roughnessMin": 0.098,
+      "roughnessMax": 0.875,
+      "seconds": 21.8,
+      "label": "Warm Mediterranean olive with rose undertone",
+      "normalStrengthApplied": 1.36
     },
     "umber": {
-      "meanLuma": 84.52,
-      "meanHSVSaturation": 0.4731,
+      "meanLuma": 104.71,
+      "meanHSVSaturation": 0.4629,
       "meanRGB": [
-        111.44,
-        79.12,
-        58.84
+        139.39,
+        97.42,
+        74.8
       ],
-      "minLuma": 26.6,
-      "maxLuma": 125.9,
+      "minLuma": 41.2,
+      "maxLuma": 143.6,
       "decodedReloadErrorMax": 15,
       "normalMeanRGB": [
-        127.45,
-        127.58,
-        243.58
+        127.53,
+        127.54,
+        244.54
       ],
-      "roughnessMean": 0.405,
-      "roughnessMin": 0.184,
-      "roughnessMax": 0.667,
-      "seconds": 14.3,
-      "label": "Deep warm brown umber",
-      "normalStrengthApplied": 1.488
+      "roughnessMean": 0.421,
+      "roughnessMin": 0.055,
+      "roughnessMax": 0.796,
+      "seconds": 18.6,
+      "label": "Deep warm chestnut brown",
+      "normalStrengthApplied": 1.402
     },
     "bronze": {
-      "meanLuma": 139.72,
-      "meanHSVSaturation": 0.5563,
+      "meanLuma": 144.7,
+      "meanHSVSaturation": 0.4013,
       "meanRGB": [
-        187.98,
-        131.04,
-        83.61
+        181.85,
+        137.27,
+        108.86
       ],
-      "minLuma": 60.4,
-      "maxLuma": 187.4,
+      "minLuma": 64.6,
+      "maxLuma": 184.3,
       "decodedReloadErrorMax": 17,
       "normalMeanRGB": [
-        127.48,
-        127.54,
-        244.55
+        127.51,
+        127.5,
+        245.47
       ],
-      "roughnessMean": 0.467,
-      "roughnessMin": 0.231,
-      "roughnessMax": 0.737,
-      "seconds": 40.2,
-      "label": "Sun-warmed amber bronze",
-      "normalStrengthApplied": 1.402
+      "roughnessMean": 0.462,
+      "roughnessMin": 0.067,
+      "roughnessMax": 0.792,
+      "seconds": 20.0,
+      "label": "Sun-warmed golden brown",
+      "normalStrengthApplied": 1.317
     }
   },
   "counts": {
@@ -320,12 +322,12 @@
       "tone": "alabaster",
       "width": 1024,
       "height": 1024,
-      "bytes": 215417,
-      "sha256": "00c3341d2ff399a59a4bf8267c18ae3dbf1e6cf94508a0eae52ac96be840e90d",
+      "bytes": 201542,
+      "sha256": "95a7d61764c0965fddfd81f8afe6b85f30ce6a91ba02438934b42107451b5063",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 900000,
-      "description": "Cool porcelain ivory skin atlas: albedo (sRGB) with micro-detail zones"
+      "description": "Warm rosy porcelain ivory skin atlas: albedo (sRGB) with micro-detail zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_alabaster_normal_512.jpg",
@@ -333,12 +335,12 @@
       "tone": "alabaster",
       "width": 512,
       "height": 512,
-      "bytes": 220861,
-      "sha256": "280198ea2e0d5a57fd0a08f9d0e35de99cb0bf86e69e28ddda91c0d850932e9b",
+      "bytes": 188139,
+      "sha256": "d96ed5e1e234d8ddfc8308867251f549cb7e4ec3282e5ea4aac5d00ca0df8126",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 360000,
-      "description": "Cool porcelain ivory skin atlas: tangent-space normal derived from authored relief"
+      "description": "Warm rosy porcelain ivory skin atlas: tangent-space normal derived from authored relief"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_alabaster_rough_512.jpg",
@@ -346,12 +348,12 @@
       "tone": "alabaster",
       "width": 512,
       "height": 512,
-      "bytes": 77734,
-      "sha256": "be7a3a42a75d29a4acb2f1ba68a25712e54781ff17c1af6e4201597e48ade7b8",
+      "bytes": 81215,
+      "sha256": "16935a4c8b256726428dd1bec14ed6660297c4fabbdccf3e85762dc8c68f00dc",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 300000,
-      "description": "Cool porcelain ivory skin atlas: greyscale roughness (linear) matching albedo zones"
+      "description": "Warm rosy porcelain ivory skin atlas: greyscale roughness (linear) matching albedo zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_olive_skin_1024.jpg",
@@ -359,12 +361,12 @@
       "tone": "olive",
       "width": 1024,
       "height": 1024,
-      "bytes": 225741,
-      "sha256": "f51801c63a94e3ac752491f75a5e4d905a2621f4fef4b8dc57bb0122f1e70799",
+      "bytes": 187759,
+      "sha256": "4d34f58449eeebac7cf3d8ea8c7cd275a73e30724672c2fce0cf7d75ff9873bc",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 900000,
-      "description": "Warm Mediterranean olive skin atlas: albedo (sRGB) with micro-detail zones"
+      "description": "Warm Mediterranean olive with rose undertone skin atlas: albedo (sRGB) with micro-detail zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_olive_normal_512.jpg",
@@ -372,12 +374,12 @@
       "tone": "olive",
       "width": 512,
       "height": 512,
-      "bytes": 228248,
-      "sha256": "671af107d35e6fdabbba635862330b3237ca1f7be68f22e7a32ae15a45886c96",
+      "bytes": 198448,
+      "sha256": "d9d7ab994bd61f389c7f21e512c545bb8adeee8765b7bb4e61356f8c9812461f",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 360000,
-      "description": "Warm Mediterranean olive skin atlas: tangent-space normal derived from authored relief"
+      "description": "Warm Mediterranean olive with rose undertone skin atlas: tangent-space normal derived from authored relief"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_olive_rough_512.jpg",
@@ -385,12 +387,12 @@
       "tone": "olive",
       "width": 512,
       "height": 512,
-      "bytes": 77894,
-      "sha256": "4fd3a1d298c128e1867073bd1e7ef7f5afac2b5e77fa2b623d24e57f4aa8d1f4",
+      "bytes": 81614,
+      "sha256": "579fde19ca28704f4124ee5508e4a01cdc766b954f7e8132c3abc69efcafcabe",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 300000,
-      "description": "Warm Mediterranean olive skin atlas: greyscale roughness (linear) matching albedo zones"
+      "description": "Warm Mediterranean olive with rose undertone skin atlas: greyscale roughness (linear) matching albedo zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_umber_skin_1024.jpg",
@@ -398,12 +400,12 @@
       "tone": "umber",
       "width": 1024,
       "height": 1024,
-      "bytes": 201886,
-      "sha256": "3efb7a3e04cfdf216aa07b08d47a47cf82180d70f77ed6b1602ebf9250d58a4b",
+      "bytes": 162079,
+      "sha256": "534a18f5b015856eb5f9a53aceaa643e534c838c5fc909df5e6c08456ffe8706",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 900000,
-      "description": "Deep warm brown umber skin atlas: albedo (sRGB) with micro-detail zones"
+      "description": "Deep warm chestnut brown skin atlas: albedo (sRGB) with micro-detail zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_umber_normal_512.jpg",
@@ -411,12 +413,12 @@
       "tone": "umber",
       "width": 512,
       "height": 512,
-      "bytes": 233907,
-      "sha256": "cb6420c458e02b805476ccae1b0c8a5161bb40df06eab1f77f219c96d7bbd488",
+      "bytes": 200615,
+      "sha256": "31c57857a9ef6c8348b4ba0c88e501411400a52022f210e3822bb16b077f2257",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 360000,
-      "description": "Deep warm brown umber skin atlas: tangent-space normal derived from authored relief"
+      "description": "Deep warm chestnut brown skin atlas: tangent-space normal derived from authored relief"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_umber_rough_512.jpg",
@@ -424,12 +426,12 @@
       "tone": "umber",
       "width": 512,
       "height": 512,
-      "bytes": 77593,
-      "sha256": "7cc8c9348849ab77687fec293f5c32aa8af1995f4b25ce2f8b87d4fc1e3e625b",
+      "bytes": 80988,
+      "sha256": "3c142cec03c88ab76e16c71dc0d84e3f8207fee990cd84abd6a45ddd67227f7e",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 300000,
-      "description": "Deep warm brown umber skin atlas: greyscale roughness (linear) matching albedo zones"
+      "description": "Deep warm chestnut brown skin atlas: greyscale roughness (linear) matching albedo zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_skin_1024.jpg",
@@ -437,12 +439,12 @@
       "tone": "bronze",
       "width": 1024,
       "height": 1024,
-      "bytes": 261284,
-      "sha256": "9ea9c1a589fe72b1a7a9e07aa7874acd8a20f5a5e02b1337655917e25d8e74d0",
+      "bytes": 192830,
+      "sha256": "f91bc3e1aeef96f540a49aa96a42a12714a4826af2873011b3ca0d26183ed31e",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 900000,
-      "description": "Sun-warmed amber bronze skin atlas: albedo (sRGB) with micro-detail zones"
+      "description": "Sun-warmed golden brown skin atlas: albedo (sRGB) with micro-detail zones"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_normal_512.jpg",
@@ -450,12 +452,12 @@
       "tone": "bronze",
       "width": 512,
       "height": 512,
-      "bytes": 226777,
-      "sha256": "b79787902d73cb9dc5f5c3b38e7a863c1ec09d9cedd9449f7e5956edbbee3359",
+      "bytes": 194452,
+      "sha256": "a181cc64f7475015418bf38c5d281295533789be009b8983038fa278e890e84c",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 360000,
-      "description": "Sun-warmed amber bronze skin atlas: tangent-space normal derived from authored relief"
+      "description": "Sun-warmed golden brown skin atlas: tangent-space normal derived from authored relief"
     },
     {
       "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_rough_512.jpg",
@@ -463,12 +465,12 @@
       "tone": "bronze",
       "width": 512,
       "height": 512,
-      "bytes": 77571,
-      "sha256": "2a203045cc3ed4a09c4ae7dc1fca23eea1e14c5924b2184ea49d6070a33c8160",
+      "bytes": 81549,
+      "sha256": "80ba5064915f98ed0367d30650e7e0b2537830fe94636d0328d9b1cbfbe40a66",
       "generator": "GIMP file-jpeg-export",
       "quality": 0.88,
       "cap": 300000,
-      "description": "Sun-warmed amber bronze skin atlas: greyscale roughness (linear) matching albedo zones"
+      "description": "Sun-warmed golden brown skin atlas: greyscale roughness (linear) matching albedo zones"
     }
   ]
 }

@@ -23,6 +23,10 @@ const HUMANOIDS = [
   'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord',
   'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort',
 ] as const;
+// Every cast entry that advertises a verdictUrl must have its verdict GLB on disk and in the manifest.
+const VERDICT_RIGS = (Object.keys(HIGH_RES_CAST_MODELS) as (keyof typeof HIGH_RES_CAST_MODELS)[]).filter(
+  (id) => HIGH_RES_CAST_MODELS[id].verdictUrl,
+);
 const VERDICT_NAMES: VerdictClipName[] = ['last_breath', 'shame_writhe'];
 const HUMAN_BONES = ['cape','chest','footL','footR','foreArmL','foreArmR','handL','handR','head','neck','pelvis','root','shinL','shinR','spine','thighL','thighR','upperArmL','upperArmR'].sort();
 const PEAK_BONES = ['chest', 'head', 'upperArmR'] as const;
@@ -123,7 +127,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     totals?: { files: number; bytes: number; tris: number; textures: number; meshes: number; materials: number };
   };
   let total = 0;
-  for (const id of HUMANOIDS) {
+  for (const id of VERDICT_RIGS) {
     const url = HIGH_RES_CAST_MODELS[id].verdictUrl;
     assert.ok(url, id + ': has a verdictUrl');
     assert.match(url!, /^\/models\/verdict\/arena_lastbreath_[a-z_]+\.glb$/);
@@ -146,9 +150,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(entry!.sha256, sha, id + ': manifest sha256 match disk');
     assert.equal(entry!.clips?.length, 2, id + ': manifest lists both clips');
   }
-  assert.ok(total <= 11 * 120 * 1024, `eleven verdict files total ${total} B is over 1,320 KB`);
-  assert.equal(manifest.totals?.files, 11);
-  assert.equal(manifest.totals?.bytes, total);
+  assert.ok(total <= 14 * 120 * 1024, `fourteen verdict files total ${total} B is over 1,680 KB`);
+  assert.equal(manifest.totals?.files, (manifest.files ?? []).length);
+  assert.equal(manifest.totals?.bytes, (manifest.files ?? []).reduce((sum, file) => sum + file.bytes, 0));
   assert.equal(manifest.totals?.tris, 0);
   assert.equal(manifest.totals?.meshes, 0);
   for (const id of ['scribe', 'psychiatrist', 'hound', 'lion'] as const) {

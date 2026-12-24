@@ -274,7 +274,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(perStat.size >= 2, 'stats roll independently within the same birth');
 }],
   ['welcomeHeir rolls varied main stats while Fortune stays the parental average', () => {
-  const campaign = marriedCampaign();
+  let campaign = marriedCampaign();
   const signatures = new Set<string>();
   for (let i = 0; i < 12; i += 1) {
     const res = welcomeHeir(campaign, `Child ${i}`, 'Jurisprudence');
@@ -300,6 +300,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const repeat = welcomeHeir(campaign, `Child ${i}`, 'Jurisprudence');
     const again = repeat.state.dynasty.heirs[repeat.state.dynasty.heirs.length - 1];
     assert.deepEqual(heir.stats, again.stats, 'same birth inputs reproduce the same stats');
+    // Wave 102 — birth dice are name-independent (keyed by birthOrdinal), so
+    // variation must come from successive births, not from renaming one campaign.
+    campaign = res.state;
   }
   assert.ok(signatures.size >= 2, `heir main stats vary across births (${signatures.size} profiles)`);
 }],

@@ -18,6 +18,17 @@
  * manifest skip parity (never required); `--no-parity` skips it explicitly,
  * `--parity` requires it and fails when the checker or manifest is missing.
  *
+ * Since Wave 102 (W2-PROGRAMMER-101-01) the gate also runs the unit fleet
+ * (`node_modules/.bin/tsx --test --test-reporter=tap` over `src/game/*.test.ts`)
+ * and reports it under `unit`. A PASS now needs a green TAP summary: the runner
+ * must exit 0, emit a summary block whose `# tests` matches the plan and the
+ * unit-file count, with tests > 0 and pass === tests and fail/cancelled/skipped/
+ * todo all zero, and no top-level `not ok`. A red suite therefore blocks PASS.
+ * If unit files exist under `root` but `node_modules/.bin/tsx` is missing the
+ * gate fails (it never silently passes a suite it did not run); fixture roots
+ * with no unit fleet skip this step. `--no-unit` skips explicitly, `--unit`
+ * requires the fleet and a runner and fails when either is missing.
+ *
  * Since Wave 99 (W2-HARNESS-REPORT-CONTRACT-01) full review waves (wave >= 19,
  * not --implementation) also enforce the report contract per seat report: an
  * H1 `# Wave <N> — …` naming the wave, at least one executed-evidence
@@ -128,6 +139,8 @@ const requireSynthesis = args.includes('--require-synthesis');
 const implementation = args.includes('--implementation');
 const noParity = args.includes('--no-parity');
 const requireParity = args.includes('--parity');
+const noUnit = args.includes('--no-unit');
+const requireUnit = args.includes('--unit');
 const waveDir = path.join(root, 'docs', 'gamedev-team', `wave-${wave}`);
 
 const issues = [];
@@ -136,6 +149,43 @@ const missing = [];
 const reports = [];
 let synthesis = null;
 let parity = null;
+let unit = null;
+
+/** Parse the trailing node:test TAP summary block; null unless every count is present. */
+function parseTapSummary(stdout) {
+  const lines = String(stdout ?? '').split(/\r?\n/);
+  const counts = {};
+  for (const line of lines) {
+    const m = line.match(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)\s*$/);
+    if (m) counts[m[1]] = Number(m[2]);
+    const plan = line.match(/^1\.\.(\d+)\s*$/);
+    if (plan) counts.plan = Number(plan[1]);
+  }
+  const required = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo', 'plan'];
+  if (!required.every((key) => Number.isInteger(counts[key]))) return null;
+  return {
+    ...counts,
+    header: lines.some((line) => /^TAP version \d+\s*$/.test(line)),
+    topLevelFailure: lines.some((line) => /^not ok \d+ - /.test(line)),
+  };
+}
+
+/** Green means every planned top-level test ran, passed, and nothing was skipped/todo/cancelled. */
+function tapIsGreen(tap, expectedFiles) {
+  if (!tap) return false;
+  return (
+    tap.header === true &&
+    tap.tests > 0 &&
+    tap.tests === expectedFiles &&
+    tap.plan === tap.tests &&
+    tap.pass === tap.tests &&
+    tap.fail === 0 &&
+    tap.cancelled === 0 &&
+    tap.skipped === 0 &&
+    tap.todo === 0 &&
+    tap.topLevelFailure === false
+  );
+}
 
 if (!Number.isInteger(wave) || wave < 1) {
   issues.push('--wave must be a positive integer');
@@ -271,6 +321,87 @@ if (!issues.length && !existsSync(waveDir)) {
     warnings.push('00-synthesis.md is not present yet');
   }
 
+  // Unit fleet (W2-PROGRAMMER-101-01): a PASS is only allowed over a green
+  // TAP summary. Runs the tree under `root`, not the gate's own repository.
+  const unitDir = path.join(root, 'src', 'game');
+  const unitRunner = path.join(
+    root,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'tsx.cmd' : 'tsx',
+  );
+  const unitFiles = existsSync(unitDir)
+    ? readdirSync(unitDir).filter((f) => f.endsWith('.test.ts')).sort().map((f) => `src/game/${f}`)
+    : [];
+  const unitFleetPresent = unitFiles.length > 0;
+  if (!noUnit && unitFleetPresent && existsSync(unitRunner)) {
+    const run = spawnSync(unitRunner, ['--test', '--test-reporter=tap', ...unitFiles], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 128 * 1024 * 1024,
+      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    });
+    const tap = parseTapSummary(run.stdout);
+    const unitOk = run.status === 0 && !run.error && tapIsGreen(tap, unitFiles.length);
+    unit = {
+      ran: true,
+      ok: unitOk,
+      exitCode: run.status,
+      summary: tap
+        ? {
+            files: unitFiles.length,
+            tests: tap.tests,
+            pass: tap.pass,
+            fail: tap.fail,
+            cancelled: tap.cancelled,
+            skipped: tap.skipped,
+            todo: tap.todo,
+            plan: tap.plan,
+          }
+        : null,
+    };
+    if (!unitOk) {
+      const bits = [];
+      if (tap) {
+        bits.push(
+          `TAP tests=${tap.tests}/${unitFiles.length} plan=${tap.plan} pass=${tap.pass} fail=${tap.fail} cancelled=${tap.cancelled} skipped=${tap.skipped} todo=${tap.todo}${tap.header ? '' : ' missing-TAP-header'}${tap.topLevelFailure ? ' not-ok-present' : ''}`,
+        );
+      } else {
+        bits.push('no parseable TAP summary');
+      }
+      if (run.error) bits.push(`spawn error: ${run.error.message}`);
+      const failing = String(run.stdout ?? '')
+        .split(/\r?\n/)
+        .filter((line) => /^\s*not ok \d+ - /.test(line))
+        .map((line) => line.trim())
+        .slice(0, 8);
+      if (failing.length) bits.push(`failing: ${failing.join('; ')}`);
+      const stderrTail = String(run.stderr ?? '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ').slice(0, 240);
+      if (stderrTail) bits.push(`stderr: ${stderrTail}`);
+      issues.push(`unit: unit suite is not green (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''}) — ${bits.join(' · ')}`);
+    }
+  } else if (!noUnit && requireUnit && (!unitFleetPresent || !existsSync(unitRunner))) {
+    unit = {
+      ran: false,
+      ok: false,
+      reason: !unitFleetPresent
+        ? 'no src/game/*.test.ts unit fleet under root'
+        : 'node_modules/.bin/tsx is missing under root',
+    };
+    issues.push(`unit: --unit was requested but ${unit.reason}`);
+  } else if (!noUnit && unitFleetPresent) {
+    // The fleet exists but the runner is missing: fail closed instead of
+    // reporting PASS over tests that were never executed.
+    unit = { ran: false, ok: false, reason: 'node_modules/.bin/tsx is missing under root' };
+    issues.push(`unit: ${unitFiles.length} unit test file(s) found but ${unit.reason} — run npm install or pass --no-unit`);
+  } else {
+    unit = {
+      ran: false,
+      ok: null,
+      reason: noUnit ? '--no-unit' : 'no src/game/*.test.ts unit fleet under root',
+    };
+  }
+
   // Unit-test parity (W2-TEST-95-01): additive, only when the tree under
   // `root` ships both the checker and its committed manifest. The parity
   // script resolves its own repository root from its file path, so `root`
@@ -319,12 +450,23 @@ if (!issues.length && !existsSync(waveDir)) {
 
 const ok = issues.length === 0;
 if (json) {
-  console.log(JSON.stringify({ wave, ok, reports, missing, issues, warnings, synthesis, parity }, null, 2));
+  console.log(JSON.stringify({ wave, ok, reports, missing, issues, warnings, synthesis, parity, unit }, null, 2));
 } else {
   console.log(`gamedev-wave check · wave ${wave} · ${ok ? 'PASS' : 'FAIL'}`);
   console.log(`  reports: ${reports.length} checked · missing: ${missing.length} · issues: ${issues.length}`);
   for (const report of reports) {
     console.log(`  ok  ${report.file} (${report.lines} lines)`);
+  }
+  if (unit) {
+    const u = unit.summary;
+    const label = unit.ok === true ? 'PASS' : unit.ok === false ? (unit.ran ? 'FAIL' : 'FAIL (not run)') : `skipped (${unit.reason})`;
+    console.log(
+      `  unit: ${label}${
+        u
+          ? ` · files=${u.files} tests=${u.tests} plan=${u.plan} pass=${u.pass} fail=${u.fail} cancelled=${u.cancelled} skipped=${u.skipped} todo=${u.todo}`
+          : ''
+      }`,
+    );
   }
   if (parity) {
     const p = parity.summary;

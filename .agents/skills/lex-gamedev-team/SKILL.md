@@ -134,12 +134,20 @@ Complete task-XX and reply with ≤10 lines + the path.
 ## Verification gates
 
 - Before synthesis: `npm run wave:check -- --wave N --require-synthesis`; `--json`
-  prints `{ wave, ok, reports, missing, issues, warnings, synthesis, parity }`. Add
+  prints `{ wave, ok, reports, missing, issues, warnings, synthesis, parity, unit }`. Add
   `--implementation` for implementation-only follow-up waves (e.g. Wave 20).
   When `scripts/test-parity.mjs` + `scripts/test-parity-manifest.json` exist under
   `--root` the gate also runs the parity check and fails on a red run (reported as
   `parity: { ran, ok, exitCode, summary }`); fixture roots without them skip it,
   `--no-parity` opts out and `--parity` requires it.
+- Unit fleet in the gate (Wave 102, W2-PROGRAMMER-101-01): when `--root` ships
+  `src/game/*.test.ts` and `node_modules/.bin/tsx`, `wave:check` runs
+  `tsx --test --test-reporter=tap <files>` and reports `unit: { ran, ok, exitCode,
+  summary }`. PASS requires the runner to exit 0 and a green TAP summary: plan line
+  equals trailing `# tests` equals the unit-file count (>0), `pass === tests`, and
+  fail/cancelled/skipped/todo are 0 with no top-level `not ok`. A red suite blocks
+  PASS. Unit files present without the runner fail closed; fixture roots with no unit
+  fleet skip unit; `--no-unit` opts out, `--unit` requires the fleet and runner.
 - After code changes: `npm run lint` → focused `tsx --test <files>` → `npm run build`
   → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`
   → `npm run --silent test:parity` (exit 0).
@@ -157,6 +165,14 @@ Complete task-XX and reply with ≤10 lines + the path.
   plus `PARITY OK`. Exit 1 names the drifting file(s) on stderr and in
   `summary.problems` / `missingFiles` / `extraFiles` when a CASES row or assertion is
   removed, a case name is lost, or a `src/game/*.test.ts` file appears/disappears.
+  Wave 102 adds live bindings: row *i*'s name must equal the manifest's
+  `caseNames[i]`; its second element must be a runnable callback (non-empty
+  arrow/function, same-file helper expression, or same-file helper call); and the
+  file must have exactly one top-level `test()` runner that iterates `CASES` and
+  invokes `run()`. Renamed, swapped or gutted rows and deleted runners are rejected;
+  `summary.caseRows/boundRows/runnableRows/runnerChecks` expose the coverage.
+  `node scripts/test-parity-selftest.mjs` must pass: clean fixture green, deleted
+  `test()`, gutted `() => {}` row, swapped names and `undefined` callback each rejected.
   Never refresh the manifest to turn a red parity run green — fix the test or get a
   lead decision.
 - Critical-verb smoke (`npm run smoke:verbs`, W2-VERB-SMOKE-01): the manifest in

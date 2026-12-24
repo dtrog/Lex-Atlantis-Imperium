@@ -608,7 +608,7 @@ export function interactWithCitizen(
       // Ethics until serviced; 24 unpaid manipulations reach Infamia.
       nextDebt = Math.min(30, nextDebt + 1);
       headline = `Art of Suggestion (§13.9) on ${agent.name}`;
-      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and ${purse} DA (-11 Ethical Score, +1 Ethical Debt, +1 Persuasion).`;
+      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and ${purse} DA (-11 Ethical Score, -6 Affinity, +1 Ethical Debt, +1 Persuasion).`;
     } else {
       success = false;
       nextAffinity = clampAff(nextAffinity - 16);
@@ -1226,6 +1226,30 @@ export function inheritedHeirTraits(
   return slots.filter((trait) => !rejected.includes(trait));
 }
 
+/**
+ * Wave 102 (A3) — a child's birth ordinal is stamped at birth and the dynasty
+ * counter only ever moves forward. Branding or removing an heir from the roster
+ * therefore no longer changes the sex or the dice of the next child.
+ */
+type BirthStampedHeir = DynastyHeir & { birthOrdinal: number };
+type BirthCountedDynasty = CampaignState['dynasty'] & { heirsBorn?: number };
+
+/** The ordinal the next child born into this dynasty will receive. */
+export function nextHeirBirthOrdinal(campaign: CampaignState): number {
+  const recorded = (campaign.dynasty as BirthCountedDynasty).heirsBorn;
+  const counter = typeof recorded === 'number' && Number.isFinite(recorded) ? recorded : 0;
+  const stamped = campaign.dynasty.heirs.reduce((max, heir) => {
+    const ordinal = (heir as Partial<BirthStampedHeir>).birthOrdinal;
+    return Math.max(max, typeof ordinal === 'number' && Number.isFinite(ordinal) ? ordinal : 0);
+  }, 0);
+  return Math.max(counter, stamped, campaign.dynasty.heirs.length) + 1;
+}
+
+/** Birth sex follows the ordinal, never the current roster length (1st child = daughter). */
+export function heirGenderForOrdinal(birthOrdinal: number): 'male' | 'female' {
+  return birthOrdinal % 2 === 1 ? 'female' : 'male';
+}
+
 export function welcomeHeir(
   campaign: CampaignState,
   heirName: string,
@@ -1266,13 +1290,20 @@ export function welcomeHeir(
     Commerce: { might: 1, agility: 2, intellect: 2, charisma: 3, cunning: 2, resilience: 1 },
   };
 
-  // Inherit a portion of the sovereign's stats, shaped by the doctrine focus,
-  // plus Wave 43 birth dice (−2..+2 per main stat).
+  // Inherit a portion of both parents' stats (so a stronger or weaker spouse
+  // changes the child), shaped by the doctrine focus, plus Wave 43 birth dice
+  // (−2..+2 per main stat). Wave 102 (A3): the dice key is the stamped birth
+  // ordinal, not the chosen name, so renaming a child never rerolls them.
   const playerStats = campaign.characterStats;
-  const heirDiceSeed = `${campaign.profile.name}|${campaign.dynasty.houseName}|${campaign.dynasty.spouseName ?? ''}|${campaign.cycle}|${campaign.dynasty.heirs.length}|${doctrineFocus}|${cleanName}`;
+  const birthOrdinal = nextHeirBirthOrdinal(campaign);
+  const heirDiceSeed = `${campaign.profile.name}|${campaign.dynasty.houseName}|${campaign.dynasty.spouseAgentId ?? ''}|${campaign.dynasty.spouseName ?? ''}|${spouse?.role ?? ''}|${campaign.cycle}|${birthOrdinal}|${doctrineFocus}`;
   const rolled = (stat: 'might' | 'agility' | 'intellect' | 'charisma' | 'cunning' | 'resilience') =>
     clampStat(
-      Math.round(4 + focusStats[doctrineFocus][stat] + playerStats[stat] / 3) +
+      Math.round(
+        4 +
+          focusStats[doctrineFocus][stat] +
+          ((playerStats[stat] ?? 6) + (spouse?.stats?.[stat] ?? playerStats[stat] ?? 6)) / 6
+      ) +
         heirStatVariance(heirDiceSeed, stat)
     );
   const heirStats: CharacterStats = {
@@ -1287,7 +1318,7 @@ export function welcomeHeir(
       Math.round(((playerStats.luck ?? 6) + (spouse?.stats?.luck ?? 6)) / 2)
     ),
   };
-  const heirGender: 'male' | 'female' = campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male';
+  const heirGender: 'male' | 'female' = heirGenderForOrdinal(birthOrdinal);
 
   const stanceByFocus: Record<HeirDoctrineFocus, PoliticalStance> = {
     Martial: 'Iron Tyranny',
@@ -1298,9 +1329,10 @@ export function welcomeHeir(
 
   const isFirstHeir = campaign.dynasty.heirs.length === 0;
   const persona = generatePersona(campaign.cycle * 7919 + campaign.dynasty.heirs.length * 131, heirGender);
-  const newHeir: DynastyHeir = {
+  const newHeir: BirthStampedHeir = {
     id: `heir_${Date.now()}_${campaign.dynasty.heirs.length}`,
     name: cleanName,
+    birthOrdinal,
     gender: heirGender,
     stats: heirStats,
     generation: campaign.dynasty.generation + 1,
@@ -1331,6 +1363,12 @@ export function welcomeHeir(
     clauseRef: '§0.7 Domus Imperii',
   };
 
+  const nextDynasty: BirthCountedDynasty = {
+    ...campaign.dynasty,
+    heirsBorn: birthOrdinal,
+    heirs: [...campaign.dynasty.heirs, newHeir],
+  };
+
   return {
     ok: true,
     message: `${cleanName} entered the lineage of ${campaign.dynasty.houseName} (Generation ${newHeir.generation})!`,
@@ -1338,10 +1376,7 @@ export function welcomeHeir(
       ...campaign,
       dinarii: campaign.dinarii - endowmentCost,
       ethicalScore: Math.min(100, campaign.ethicalScore + 5),
-      dynasty: {
-        ...campaign.dynasty,
-        heirs: [...campaign.dynasty.heirs, newHeir],
-      },
+      dynasty: nextDynasty,
       polityChronicle: [chronEntry, ...campaign.polityChronicle].slice(0, 40),
       culturaeEntries: appendCulturaeEvent(campaign, {
         title: `Birth of Heir ${cleanName}`,

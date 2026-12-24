@@ -7,6 +7,7 @@ import {
   verdictActa,
   type VerdictActaInput,
 } from './actaDiurna';
+import { advanceArenaShow, startArenaShow } from './arenaShow';
 import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
 import { computePublicMood } from './npcSentiment';
 import { addPropagandaBelief, verdictBeliefDelta } from './propagandaEngine';
@@ -240,6 +241,51 @@ const CASES: Array<[string, () => void | Promise<void>]> = [
     assert.equal((next.arenaVerdictHistory ?? []).length, 0, 'settlement does not fabricate a thumb history row');
   }],
 
+  ['W2-PROP-101A — the Trial of the Thumb settles its belief once and keeps its ledger (spare trust +2, humiliate resentment +2)', () => {
+  for (const choice of ['spare', 'humiliate'] as const) {
+    let campaign = freshCampaign();
+    assert.equal(campaign.vetting.arenaTrial, undefined, 'a fresh campaign has not faced the trial');
+    let combat = startArenaShow(createCombatEncounter(campaign.nations[0], 'arena_trial', campaign), campaign);
+    let elapsedMs = 0;
+    while (!combat.arenaShow?.finished && elapsedMs < 25_000) {
+      const tick = advanceArenaShow(campaign, combat, 100);
+      campaign = tick.campaign;
+      combat = tick.combat;
+      elapsedMs += 100;
+    }
+    assert.equal(combat.arenaShow?.finished, true, 'the trial show terminates');
+    assert.equal(combat.phase, 'victory', 'the fresh retinue wins the trial');
+    const chronicleBefore = (campaign.polityChronicle ?? []).length;
+    assert.equal(spectacleVerdict(campaign, combat, 'slay').ok, false, 'the trial still refuses the slay thumb');
+    const thumb = spectacleVerdict(campaign, combat, choice);
+    assert.equal(thumb.ok, true, thumb.message);
+    assert.equal(thumb.campaign.vetting.arenaTrial?.completed, true, 'the thumb records the trial ledger');
+    assert.equal(thumb.campaign.vetting.arenaTrial?.verdict, choice === 'spare' ? 'spared' : 'humiliated');
+    assert.equal(thumb.campaign.propagandaBelief, undefined, 'the thumb alone still does not move belief');
+    assert.equal((thumb.campaign.polityChronicle ?? []).length, chronicleBefore + 1, 'the thumb posts one act');
+    assert.match(thumb.campaign.polityChronicle[0]?.id ?? '', /^arena_verdict_/);
+    const outcome = buildCombatOutcome(thumb.combat, thumb.campaign);
+    assert.equal(outcome.missionType, 'arena_trial');
+    assert.equal(outcome.spectacleVerdict, choice, 'the trial outcome carries the verdict');
+    const next = applyCombatOutcome(thumb.campaign, outcome);
+    assert.deepEqual(
+      next.propagandaBelief,
+      choice === 'spare' ? { trust: 2, fear: 0, resentment: 0 } : { trust: 0, fear: 0, resentment: 2 },
+      `${choice}: the trial verdict settles exactly one belief delta`,
+    );
+    assert.deepEqual(next.vetting.arenaTrial, thumb.campaign.vetting.arenaTrial, `${choice}: the trial ledger is intact`);
+    assert.equal(next.vetting.arenaTrial?.completed, true, 'the trial stays completed after settlement');
+    assert.equal((next.polityChronicle ?? []).length, chronicleBefore + 1, `${choice}: settlement posts no second act`);
+    assert.equal(
+      (next.polityChronicle ?? []).filter((entry) => entry.id.startsWith('arena_verdict_')).length,
+      1,
+      `${choice}: exactly one arena_verdict_ chronicle entry`,
+    );
+    assert.equal(newestActaChronicle(next)?.headline, thumb.campaign.polityChronicle[0]?.headline, 'the same act is still the newest on the board');
+    assert.equal((next.arenaVerdictHistory ?? []).length, 1, `${choice}: one verdict history row from the thumb`);
+    assert.equal(next.dinarii, thumb.campaign.dinarii, `${choice}: the trial takes no purse`);
+  }
+}],
   ['no verdict (or an unknown one): polityChronicle and propagandaBelief stay byte-identical', () => {
     const campaign: CampaignState = {
       ...freshCampaign(),

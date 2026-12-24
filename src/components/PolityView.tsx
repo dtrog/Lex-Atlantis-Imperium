@@ -3154,7 +3154,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="px-2.5 py-2 rounded border border-[#5E3A26] bg-[#211512] hover:border-[#E08A55] text-left text-xs text-[#EAE1D0]"
                     >
                       <div className="font-semibold text-[#E8A473]">Manipulate (§13.9)</div>
-                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor &amp; up to 55 DA, once per cycle · -11 Ethics</div>
+                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor &amp; up to 55 DA, once per cycle · -11 Ethics · -6 Affinity if it lands</div>
                     </button>
                     {canAccessStageFeature(campaign, 'alley_brawl') && (
                       <button

@@ -37,7 +37,10 @@ for(const f of files){
  for(let i=0;i<=NN;i++){const p=i/NN;pose('move',p);legs.forEach((l,k)=>ks[k].push(knee(l)));pel.push(wp(beast?'spine':'pelvis').y-restPelY);const top=wp('neck').sub(beast?wp('spine'):wp('chest'));lean.push(Math.atan2(top.z,top.y));pts.push(legs.map((l,k)=>{const w=soles[k].map(s=>B(l[2]).localToWorld(s.clone()));return w;}));}
  const at=(arr:number[],p:number)=>arr[Math.round((((p%1)+1)%1)*NN)];
  const duty=beast?0.505:0.6; // rear offset handled per-leg via contact phase below
- const contactPhase=beast?[0.47,0.97,0,0.5]:[0,0.5];
+ // Contact phase (q=0) per leg: the step phases are assigned from the head end of the rig
+ // (the rebuilt wave-2 beasts name fore*=front legs, the older rigs had them reversed).
+ const frontIsFore=beast?Math.abs(wp('foreUpperL').z-wp('head').z)<=Math.abs(wp('hindUpperL').z-wp('head').z):true;
+ const contactPhase=beast?(frontIsFore?[0,0.5,0.47,0.97]:[0.47,0.97,0,0.5]):[0,0.5];
  const o:any={rig:f,kind,legLen:f3(L),strideSpeed:f3(speed),restKneeDeg:restKnee.map(deg),restSoleY:f3(restSoleMin),restHipHeight:f3(restPelY-restSoleMin),restPoints};
  o.legs=legs.map((l,k)=>{const K=ks[k];const c=contactPhase[k];const mx=Math.max(...K);const mid=K.indexOf(mx);
    // slip: walk the contact point through stance (heel roll q<0.10, then toe). Compare consecutive world xz displacements against -speed*dt on z.

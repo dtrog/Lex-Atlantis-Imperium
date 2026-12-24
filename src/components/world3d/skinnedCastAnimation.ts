@@ -565,11 +565,14 @@ function quadrupedAttackPose(variant: SkeletalAttackVariant, p: number): Motion 
   add(pose, 'jaw', 0.34 * Math.max(0, rake), 0, 0);
   add(pose, 'tail1', 0.26 * rear, -0.20 * rake, 0.08 * rake);
   add(pose, 'tail2', 0, -0.20 * rake, 0);
-  hip[1] = flow(p, [[0, 0], [0.20, -0.14], [contact, -0.02], [0.72, -0.10], [1, 0]]);
+  // The hind legs hold a knee target while the body rears: the pelvis height comes
+  // from that bend (hip[1] is only an upper bound) so the hocks never fold flat.
+  hip[1] = 1;
   hip[2] = flow(p, [[0, 0], [0.22, -0.16], [contact, 0.30], [0.66, 0.14], [1, 0]]);
   feet.frontL = paw(0, 1.15, 1);
   feet.frontR = paw(0.03, 0.80, -1);
-  feet.rearL = feet.rearR = { pitch: 0.40 * Math.max(0, rear) };
+  const hindBend = flow(p, [[0, 0.88], [0.18, 1.15], [contact, 1.10], [0.66, 1.05], [0.90, 0.88], [1, 0.88]]);
+  feet.rearL = feet.rearR = { bend: hindBend };
   return motion;
 }
 

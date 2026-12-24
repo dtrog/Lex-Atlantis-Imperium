@@ -3605,6 +3605,11 @@ function deployedDemandTags(campaign: CampaignState): string[] {
  * six-bout ledger row. Runs for arena engagements only.
  */
 function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
+  // Wave 102 (W2-PROP-101A): the Trial of the Thumb takes no purse, circuit or
+  // fame, but a thumb given before the Examinator is still a verdict the city
+  // hears. Its ledger was written by applyCombatOutcomeBase and the thumb
+  // already posted the one arena_verdict_ act, so only the belief delta settles.
+  if (outcome.missionType === 'arena_trial') return settleVerdictPropaganda(campaign, outcome);
   const isArena = outcome.missionType === 'gladiator_games' || outcome.spectator === true;
   if (!isArena) return campaign;
 

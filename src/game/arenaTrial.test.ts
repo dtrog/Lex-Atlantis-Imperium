@@ -107,7 +107,22 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const outcome = buildCombatOutcome(verdict.combat, verdict.campaign);
     assert.equal(outcome.missionType, 'arena_trial');
     const after = applyCombatOutcome(verdict.campaign, outcome);
-    assert.equal(after, verdict.campaign, 'trial settlement returns the campaign without a siege payout or arena career reward');
+    // Wave 102 (W2-PROP-101A): a trial thumb still settles the city's belief
+    // once, so settlement may return a new state — but ONLY the belief register
+    // changes: no purse, fame, career reward, ledger or chronicle drift.
+    assert.deepEqual(after.vetting.arenaTrial, verdict.campaign.vetting.arenaTrial);
+    assert.deepEqual(
+      { ...after, propagandaBelief: undefined },
+      { ...verdict.campaign, propagandaBelief: undefined },
+      'trial settlement changes only the belief register'
+    );
+    assert.equal(after.polityChronicle.length, verdict.campaign.polityChronicle.length, 'the thumb already posted the act; settlement posts no second one');
+    const priorBelief = verdict.campaign.propagandaBelief ?? { trust: 0, fear: 0, resentment: 0 };
+    assert.deepEqual(after.propagandaBelief, {
+      trust: priorBelief.trust + (choice === 'spared' ? 2 : 0),
+      fear: priorBelief.fear,
+      resentment: priorBelief.resentment + (choice === 'humiliated' ? 2 : 0),
+    }, 'the trial thumb settles belief once: spare → trust +2, humiliate → resentment +2');
     assert.equal(after.dinarii, verdict.campaign.dinarii);
     assert.equal(after.level, verdict.campaign.level);
     assert.equal(after.gladiatorWins, verdict.campaign.gladiatorWins);

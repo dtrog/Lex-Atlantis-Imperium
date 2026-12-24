@@ -8,6 +8,7 @@ import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
 import { deriveCrowd } from './crowdMoodEngine';
 import { spectacleVerdict } from './spectacleInterventions';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
+import { addPropagandaBelief } from './propagandaEngine';
 import {
   LEGACY_VERDICT_DELTAS,
   VERDICT_CHANT_BOREDOM,
@@ -608,10 +609,21 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(payout.satiety, 16);
     assert.equal(payout.favour, payout.satiety + payout.chantFavour);
     assert.equal(payout.applied.fervor, payout.after!.fervor - payout.before!.fervor);
-    // The trial settlement rule is untouched: the campaign rides through as-is.
+    // Wave 102 (W2-PROP-101A): a trial verdict now preaches its belief at settlement (+2 on
+    // the axis the verdict names); nothing else about the trial campaign moves, and the act
+    // the thumb already posted is not posted twice.
     const outcome = buildCombatOutcome(hum.combat, hum.campaign);
-    assert.equal(applyCombatOutcome(hum.campaign, outcome), hum.campaign, 'trial settlement returns the campaign');
-    assert.equal(arenaTrialLedger(hum.campaign)?.verdict, 'humiliated');
+    const settled = applyCombatOutcome(hum.campaign, outcome);
+    const { propagandaBelief: beliefAfter, ...settledRest } = settled;
+    const { propagandaBelief: beliefBefore, ...campaignRest } = hum.campaign;
+    assert.deepEqual(settledRest, campaignRest, 'trial settlement changes nothing but the verdict belief');
+    assert.deepEqual(
+      beliefAfter,
+      addPropagandaBelief(beliefBefore, { resentment: 2 }),
+      'a trial humiliation turns the city +2 toward resentment (spare: trust +2)',
+    );
+    assert.equal(settled.polityChronicle?.length, hum.campaign.polityChronicle?.length, 'the trial act is not posted twice');
+    assert.equal(arenaTrialLedger(settled)?.verdict, 'humiliated');
   }],
   ['RT-97-01: a Mädchen Unterkind slay through the real thumb settles once — one execution deed, one body', () => {
     const campaign = freshCampaign();

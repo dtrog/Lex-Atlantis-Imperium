@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CampaignState } from '../game/types';
+import { asceticAuctoritas, asceticVowOf } from '../game/asceticEngine';
 
 /**
  * A consequence prompt for irreversible household acts.
@@ -74,6 +75,23 @@ export function diffConsequences(before: CampaignState, after: CampaignState): s
   push('Tyranny', numberOr(after.alignment?.tyranny) - numberOr(before.alignment?.tyranny));
   push('Shadow', numberOr(after.alignment?.shadow) - numberOr(before.alignment?.shadow));
   push('Aether stores', numberOr(after.energyStockpile) - numberOr(before.energyStockpile));
+
+  // Ascetic vows (Wave 102, W2-PSYCH-101-01): the state diff already carries
+  // Auctoritas and the vow streak, but the rite used to hide them. A dose that
+  // voids the kept Empty Cup gives back its Auctoritas and streak step (and
+  // stipend) — say so in words beside the numbers, like the named deaths above.
+  const vowBefore = asceticVowOf(before);
+  const vowAfter = asceticVowOf(after);
+  if (vowBefore.emptyCupKeep && !vowAfter.emptyCupKeep) {
+    lines.push('The Vow of the Empty Cup is voided — its Auctoritas, streak step and stipend are given back.');
+  } else if (!vowBefore.emptyCupKeep && vowAfter.emptyCupKeep) {
+    lines.push('The Vow of the Empty Cup is kept this cycle.');
+  } else if (vowBefore.lastCycle !== vowAfter.lastCycle && vowAfter.lastCycle === after.cycle) {
+    lines.push('A vow is kept this cycle.');
+  }
+  push('Auctoritas', asceticAuctoritas(after) - asceticAuctoritas(before));
+  push('Vow streak', vowAfter.streak - vowBefore.streak);
+  push('Vows kept (total)', vowAfter.total - vowBefore.total);
 
   // Retained household members can be changed without leaving the roster.
   const spouseBefore = before.spouseState;

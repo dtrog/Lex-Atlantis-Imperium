@@ -34,6 +34,8 @@ import { deriveCrowd } from './crowdMoodEngine';
 import { verdictActa } from './actaDiurna';
 import { voidEmptyCupOnDose } from './asceticEngine';
 import { VERDICT_HISTORY_CAP, normalizeVerdictHistory, verdictPayout } from './verdictMemory';
+import { canAccessStageFeature } from './progressionGuide';
+import { canUseOffice } from './access';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -56,6 +58,19 @@ export type SpectacleBeast = 'wolf' | 'lion' | 'chimera' | 'bear' | 'hyena';
 /** The vivarium's full roster, in the order shown on the show controls. */
 export const SPECTACLE_BEASTS: readonly SpectacleBeast[] = ['wolf', 'lion', 'chimera', 'bear', 'hyena'];
 export type SpectacleMobKind = 'laurels' | 'chant';
+
+/** Wave 102 (A4) — the single vice gate for arena dosing. */
+export const ARENA_DOSE_GATE_MESSAGE =
+  'Arena dosing opens only at the Hegemon stage or to the Chemist office.';
+
+/**
+ * The sand answers to the same household law as the Vice & Labs panel:
+ * vice_economy unlocks at Hegemon, or the Chemist office may dose by fiat.
+ * Vetting trials, Citizens, Magistrates and Domus households are refused.
+ */
+export function canDoseHere(campaign: CampaignState): boolean {
+  return canAccessStageFeature(campaign, 'vice_economy') || canUseOffice(campaign, 'chemist');
+}
 
 export interface SpectacleInterventionResult {
   campaign: CampaignState;
@@ -195,6 +210,9 @@ export function spectacleDose(
   combat: CombatState,
   substance: SpectacleSubstance
 ): SpectacleInterventionResult {
+  if (!canDoseHere(campaign)) {
+    return { campaign, combat, ok: false, message: ARENA_DOSE_GATE_MESSAGE };
+  }
   const bout = combat.spectatorBout;
   if (!bout && !combat.arenaShow) {
     return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
@@ -707,6 +725,7 @@ export function spectacleInterventionAvailable(
       return { available: true, reason: null, cost };
     }
     case 'dose_alcohol': {
+      if (!canDoseHere(campaign)) return deny(ARENA_DOSE_GATE_MESSAGE);
       if (campaign.dinarii < cost) return deny('Not enough DA for a round.');
       if (!campaign.tavernState || (campaign.tavernState.stock ?? 0) < 1) return deny('The tavern is dry.');
       return { available: true, reason: null, cost };
@@ -714,6 +733,7 @@ export function spectacleInterventionAvailable(
     case 'dose_soma':
     case 'dose_nectar':
     case 'dose_dust': {
+      if (!canDoseHere(campaign)) return deny(ARENA_DOSE_GATE_MESSAGE);
       const substance = kind.replace('dose_', '') as SpectacleSubstance;
       const stock =
         campaign.viceState?.substances?.[substance as 'soma' | 'nectar' | 'dust']?.stock ?? 0;

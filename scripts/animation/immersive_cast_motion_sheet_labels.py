@@ -19,7 +19,8 @@ f_idx=ImageFont.truetype(AR,12)
 C_TXT=(236,232,220); C_DIM=(134,144,164); C_GOLD=(232,196,96); C_ACCENT=(122,200,190)
 
 d.text((20,12),'IMMERSIVE CAST · SKELETAL MOTION SHEET',font=f_title,fill=C_TXT)
-d.text((22,64),'Final rigged GLBs · 8 rigs × walk (8 frames) + attack (8 frames) · 3/4 orthographic view (65°) · frames run left → right',font=f_sub,fill=C_DIM)
+nrigs=len(set(r['id'] for r in meta['rows']))
+d.text((22,64),'Final rigged GLBs · %d rigs × walk (8 frames) + attack (8 frames) · 3/4 orthographic view (65°) · frames run left → right'%nrigs,font=f_sub,fill=C_DIM)
 d.line((0,92,SW,92),fill=(64,70,86),width=2)
 
 def clipinfo(clip):
