@@ -10,7 +10,7 @@ import { access } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CdpClient } from './cdp-client.mjs';
+import { CdpClient, LivenessError } from './cdp-client.mjs';
 import { analyzePng, compareFrameSequence, diffPng } from './png-diff.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -59,14 +59,253 @@ async function fileExists(filePath) {
   }
 }
 
+function signalServerTree(proc, signal) {
+  if (!proc?.pid) return;
+  // The server is spawned detached in its own process group (POSIX), so
+  // signalling -pid reaches both the tsx wrapper and the real node server it
+  // spawned. Killing only the wrapper used to orphan the grandchild, which kept
+  // the stdout/stderr pipes open and could hang the runner after its summary.
+  if (proc.__ownProcessGroup) {
+    try {
+      process.kill(-proc.pid, signal);
+      return;
+    } catch (err) {
+      if (err?.code !== 'ESRCH') {
+        // fall through to the direct kill below
+      }
+    }
+  }
+  try {
+    proc.kill(signal);
+  } catch {
+    // ignore
+  }
+}
+
+function serverTreeAlive(proc) {
+  if (!proc?.pid) return false;
+  if (proc.__ownProcessGroup) {
+    try {
+      process.kill(-proc.pid, 0);
+      return true;
+    } catch (err) {
+      return err?.code === 'EPERM';
+    }
+  }
+  return proc.exitCode === null && proc.signalCode === null;
+}
+
+async function stopChildProcess(proc, graceMs = 2000) {
+  if (!proc) return;
+  // IMPORTANT for a detached server group: the tsx wrapper may already be dead
+  // while its grandchild (the real HTTP server) is still alive in the group.
+  if (!serverTreeAlive(proc)) return;
+  signalServerTree(proc, 'SIGTERM');
+  const graceDeadline = Date.now() + graceMs;
+  while (Date.now() < graceDeadline) {
+    await sleep(25);
+    if (!serverTreeAlive(proc)) return;
+  }
+  signalServerTree(proc, 'SIGKILL');
+  // Give the OS a moment to tear the group down so its pipe handles release.
+  const killDeadline = Date.now() + 500;
+  while (Date.now() < killDeadline) {
+    await sleep(25);
+    if (!serverTreeAlive(proc)) return;
+  }
+}
+
+/**
+ * Spawn the real app server on an ephemeral port and wait until GET / answers.
+ * Returns the log sink alongside the process so the liveness watchdog can put
+ * the last server output into a fatal error.
+ */
+async function startServerProcess() {
+  const port = await allocateFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const tsxBin = path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
+
+  const logRef = { text: '' };
+  const serverProc = spawn(tsxBin, ['server.ts'], {
+    cwd: REPO_ROOT,
+    // Own process group on POSIX so stopChildProcess can kill the tsx wrapper
+    // AND the node server grandchild it spawns (no orphans, no hanging pipes).
+    detached: process.platform !== 'win32',
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(port),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  serverProc.__ownProcessGroup = process.platform !== 'win32';
+  const appendLog = (d) => {
+    logRef.text = (logRef.text + d.toString('utf8')).slice(-4000);
+  };
+  serverProc.stdout.on('data', appendLog);
+  serverProc.stderr.on('data', appendLog);
+
+  const readyDeadline = Date.now() + 15_000;
+  let serverReady = false;
+  while (Date.now() < readyDeadline) {
+    if (serverProc.exitCode !== null || serverProc.signalCode !== null) {
+      throw new Error(
+        `server.ts exited early (code=${serverProc.exitCode}, signal=${serverProc.signalCode}). Logs:\n${logRef.text}`
+      );
+    }
+    try {
+      const resp = await fetch(`${baseUrl}/`, {
+        headers: { Connection: 'close' },
+        signal: AbortSignal.timeout(1000),
+      });
+      if (resp.ok) {
+        await resp.text();
+        serverReady = true;
+        break;
+      }
+    } catch {
+      // retry
+    }
+    await sleep(80);
+  }
+
+  if (!serverReady) {
+    signalServerTree(serverProc, 'SIGKILL');
+    throw new Error(`Timed out waiting for server at ${baseUrl}. Logs:\n${logRef.text}`);
+  }
+
+  return { port, baseUrl, serverProc, logRef };
+}
+
 export class AppDriver {
-  constructor({ port, baseUrl, serverProc, cdp, swiftshader = false }) {
+  constructor({ port, baseUrl, serverProc, cdp, swiftshader = false, serverLog = null }) {
     this.port = port;
     this.baseUrl = baseUrl;
     this.serverProc = serverProc;
     this.cdp = cdp;
     this.swiftshader = swiftshader;
+    this.serverLog = serverLog || { text: '' };
     this.closed = false;
+    // Wave 93: latest liveness failure (Chrome or server death) for the
+    // current browser/server epoch, plus waiters + listeners.
+    this._fatalInfo = null;
+    this._fatalWaiters = new Set();
+    this._fatalListeners = new Set();
+    this._offCdpFatal = null;
+    this._serverWatch = null;
+    this._attachServerWatch(serverProc);
+    this._attachCdpWatch(cdp);
+  }
+
+  get fatalInfo() {
+    return this._fatalInfo;
+  }
+
+  /** Resolves with the fatal info for the next (or already-happened) death. */
+  get fatalPromise() {
+    return this.nextFatal();
+  }
+
+  onFatal(fn) {
+    if (this._fatalInfo) {
+      try {
+        fn(this._fatalInfo);
+      } catch {
+        // ignore listener error
+      }
+      return () => {};
+    }
+    this._fatalListeners.add(fn);
+    return () => this._fatalListeners.delete(fn);
+  }
+
+  nextFatal() {
+    if (this._fatalInfo) return Promise.resolve(this._fatalInfo);
+    return new Promise((resolve) => this._fatalWaiters.add(resolve));
+  }
+
+  _reportFatal(info) {
+    if (this.closed) return null;
+    if (this._fatalInfo) return this._fatalInfo;
+    const full = { at: Date.now(), ...info };
+    this._fatalInfo = full;
+    for (const resolve of [...this._fatalWaiters]) {
+      try {
+        resolve(full);
+      } catch {
+        // ignore
+      }
+    }
+    this._fatalWaiters.clear();
+    for (const fn of [...this._fatalListeners]) {
+      try {
+        fn(full);
+      } catch {
+        // ignore listener error
+      }
+    }
+    return full;
+  }
+
+  _clearBrowserFatal() {
+    // Only a browser-origin fatal is cleared by relaunching; a dead server
+    // stays fatal until restartServer() succeeds.
+    if (this._fatalInfo && String(this._fatalInfo.source || '').startsWith('chrome')) {
+      this._fatalInfo = null;
+    }
+  }
+
+  _attachCdpWatch(cdp) {
+    if (this._offCdpFatal) {
+      try {
+        this._offCdpFatal();
+      } catch {
+        // ignore
+      }
+      this._offCdpFatal = null;
+    }
+    if (typeof cdp?.onFatal !== 'function') return;
+    this._offCdpFatal = cdp.onFatal((info) => {
+      // A late exit from an old browser after relaunchBrowser() must not
+      // affect the current attempt: only the live client can report.
+      if (this.closed || this.cdp !== cdp) return;
+      this._reportFatal({ source: 'chrome', ...info });
+    });
+  }
+
+  _detachServerWatch() {
+    if (this._serverWatch) {
+      this._serverWatch.proc.removeListener('exit', this._serverWatch.onExit);
+      this._serverWatch.proc.removeListener('error', this._serverWatch.onError);
+      this._serverWatch = null;
+    }
+  }
+
+  _attachServerWatch(proc) {
+    this._detachServerWatch();
+    if (!proc) return;
+    const onExit = (code, signal) => {
+      if (this.closed || this.serverProc !== proc) return;
+      this._reportFatal({
+        source: 'server',
+        message: `server exited (code=${code}, signal=${signal})`,
+        code,
+        signal,
+        log: this.serverLog.text.slice(-2000),
+      });
+    };
+    const onError = (err) => {
+      if (this.closed || this.serverProc !== proc) return;
+      this._reportFatal({
+        source: 'server',
+        message: `server process error: ${err?.message || String(err)}`,
+        error: String(err?.stack || err),
+        log: this.serverLog.text.slice(-2000),
+      });
+    };
+    proc.on('exit', onExit);
+    proc.on('error', onError);
+    this._serverWatch = { proc, onExit, onError };
   }
 
   static async start({ build = false, swiftshader = false } = {}) {
@@ -83,101 +322,62 @@ export class AppDriver {
       }
     }
 
-    const port = await allocateFreePort();
-    const baseUrl = `http://127.0.0.1:${port}`;
-    const tsxBin = path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
-
-    let serverLog = '';
-    const serverProc = spawn(tsxBin, ['server.ts'], {
-      cwd: REPO_ROOT,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: String(port),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    serverProc.stdout.on('data', (d) => {
-      serverLog = (serverLog + d.toString('utf8')).slice(-4000);
-    });
-    serverProc.stderr.on('data', (d) => {
-      serverLog = (serverLog + d.toString('utf8')).slice(-4000);
-    });
-
-    const readyDeadline = Date.now() + 15_000;
-    let serverReady = false;
-    while (Date.now() < readyDeadline) {
-      if (serverProc.exitCode !== null) {
-        throw new Error(
-          `server.ts exited early (code=${serverProc.exitCode}). Logs:\n${serverLog}`
-        );
-      }
-      try {
-        const resp = await fetch(`${baseUrl}/`, { headers: { Connection: 'close' } });
-        if (resp.ok) {
-          await resp.text();
-          serverReady = true;
-          break;
-        }
-      } catch {
-        // retry
-      }
-      await sleep(80);
-    }
-
-    if (!serverReady) {
-      try {
-        serverProc.kill('SIGKILL');
-      } catch {
-        // ignore
-      }
-      throw new Error(`Timed out waiting for server at ${baseUrl}. Logs:\n${serverLog}`);
-    }
-
+    const { port, baseUrl, serverProc, logRef } = await startServerProcess();
     let cdp;
     try {
       cdp = await CdpClient.launch({ swiftshader });
     } catch (err) {
       try {
-        serverProc.kill('SIGTERM');
+        signalServerTree(serverProc, 'SIGTERM');
       } catch {
         // ignore
       }
       throw err;
     }
 
-    return new AppDriver({ port, baseUrl, serverProc, cdp, swiftshader });
+    return new AppDriver({ port, baseUrl, serverProc, cdp, swiftshader, serverLog: logRef });
   }
 
   async relaunchBrowser() {
-    await this.cdp.close().catch(() => {});
-    this.cdp = await CdpClient.launch({ swiftshader: this.swiftshader });
+    if (this.closed) throw new Error('AppDriver is closed');
+    this._offCdpFatal?.();
+    this._offCdpFatal = null;
+    const old = this.cdp;
+    this.cdp = null;
+    await old?.close().catch(() => {});
+    // A new browser epoch: an old-browser fatal no longer applies.
+    this._clearBrowserFatal();
+    const cdp = await CdpClient.launch({ swiftshader: this.swiftshader });
+    this.cdp = cdp;
+    this._attachCdpWatch(cdp);
+    return cdp;
+  }
+
+  async restartServer() {
+    if (this.closed) throw new Error('AppDriver is closed');
+    this._detachServerWatch();
+    const old = this.serverProc;
+    this.serverProc = null;
+    await stopChildProcess(old, 2000);
+    if (this._fatalInfo && this._fatalInfo.source === 'server') this._fatalInfo = null;
+    const server = await startServerProcess();
+    this.port = server.port;
+    this.baseUrl = server.baseUrl;
+    this.serverProc = server.serverProc;
+    this.serverLog = server.logRef;
+    this._attachServerWatch(server.serverProc);
+    return { port: this.port, baseUrl: this.baseUrl };
   }
 
   async close() {
     if (this.closed) return;
     this.closed = true;
+    this._offCdpFatal?.();
+    this._offCdpFatal = null;
+    this._detachServerWatch();
 
-    await this.cdp.close().catch(() => {});
-
-    if (this.serverProc.exitCode === null && this.serverProc.signalCode === null) {
-      try {
-        this.serverProc.kill('SIGTERM');
-      } catch {
-        // ignore
-      }
-      const exited = await Promise.race([
-        new Promise((resolve) => this.serverProc.once('exit', () => resolve(true))),
-        sleep(2000).then(() => false),
-      ]);
-      if (!exited && this.serverProc.exitCode === null) {
-        try {
-          this.serverProc.kill('SIGKILL');
-        } catch {
-          // ignore
-        }
-      }
-    }
+    await this.cdp?.close().catch(() => {});
+    await stopChildProcess(this.serverProc, 2000);
   }
 
   async resetAndBoot(
@@ -461,7 +661,13 @@ export class AppDriver {
     const off = this.cdp.on('Page.loadEventFired', () => resolveLoad());
     try {
       await this.cdp.send('Page.reload', { ignoreCache: false }, 15_000);
-      await Promise.race([loadPromise, sleep(15_000)]);
+      await Promise.race([
+        loadPromise,
+        sleep(15_000),
+        this.cdp.fatalPromise.then((info) => {
+          throw new LivenessError(info, 'Page.reload aborted');
+        }),
+      ]);
     } finally {
       off();
     }
@@ -516,10 +722,17 @@ export class AppDriver {
     const deadline = Date.now() + timeoutMs;
     let lastErr = null;
     while (Date.now() < deadline) {
+      const fatalBeforePoll = this.cdp?.fatalInfo || this.fatalInfo;
+      if (fatalBeforePoll) throw new LivenessError(fatalBeforePoll, `waitFor "${message}" aborted`);
       try {
         const val = await this.cdp.evaluate(fnOrExpr, ...args);
         if (val) return val;
       } catch (err) {
+        // Wave 93: a dead browser/server is terminal. Never keep polling until
+        // the (much larger) "nothing appeared" deadline.
+        if (err?.liveness === true) throw err;
+        const fatal = this.cdp?.fatalInfo || this.fatalInfo;
+        if (fatal) throw new LivenessError(fatal, `waitFor "${message}" aborted`);
         lastErr = err;
       }
       await sleep(pollMs);

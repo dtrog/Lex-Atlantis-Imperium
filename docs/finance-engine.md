@@ -31,13 +31,14 @@ Neo-Roma enforces a strict legal wall between personal funds (`dinarii`, `person
 | :--- | :--- | :--- | :--- |
 | **Personal Loan** | `borrowPersonal(c, amt)` | **`+5%` interest / cycle** (`PERSONAL_INTEREST`) | Adds `dinarii` & `personalDebt`; Debt Crisis above `400 DA` |
 | **Repay Personal** | `repayPersonalDebt(c, amt)` | `1:1` from `dinarii` | Reduces `personalDebt` down to `0` |
-| **Imperial Loan** | `borrowImperial(c, amt)` | **`+3%` interest / cycle** (`IMPERIAL_INTEREST`) | Cheaper sovereign credit; adds `imperialTreasury` & `imperialDebt` |
+| **Imperial Loan** | `borrowImperial(c, amt)` | **`+3%` interest / cycle** (`IMPERIAL_INTEREST`); credit line `IMPERIAL_CREDIT_RATIO × amsTreasury − imperialDebt` (`10×`; seed `120` → `1,200 DA`) | Cheaper sovereign credit, but bounded: a loan above the remaining line is refused with the state untouched and the message names the credit left; otherwise adds `imperialTreasury` & `imperialDebt` |
 | **Repay Imperial** | `repayImperialDebt(c, amt)` | `1:1` from `imperialTreasury` | Cleans the state ledger |
-| **Embezzle to Purse** | `transferToPersonal(c, amt)` | `imperialTreasury` → `dinarii` | **`−clamp(round(2 + sqrt(amt)/4), 4, 100)` Ethical Score** (`−4` at 1 DA, `−8` at 500, `−20` at 5,000), **`+3` Shadow**, **`+1` Ethical Debt** (§8.10) |
+| **Embezzle to Purse** | `transferToPersonal(c, amt)` | `imperialTreasury` → `dinarii` | **`−clamp(round(2 + sqrt(amt)/4), 4, 100)` Ethical Score** (`−4` at 1 DA, `−8` at 500, `−20` at 5,000), **`+3` Shadow**, **`+1` Ethical Debt** (§8.10). **Refused while `imperialDebt > 0` (the debt seal), at/below `EMBEZZLE_REFUSAL_ETHICS = −60`, or when the penalty would breach that floor** — the refusal leaves the state identical |
 | **Invest Into Fiscus** | `transferToImperial(c, amt)` | `dinarii` → `imperialTreasury` | **`+clamp(floor(amt/500), 0, 100)` Global Dominance** — one point per full `500 DA`, capped at 100; below 500 DA earns none |
 | **Net Worth Audits** | `personalNetWorth` / `imperialNetWorth` | `assets - debt` | Test-only helpers; the Finance panel displays the raw purse, debt, fiscus and imperial-debt fields |
 
 - **Repayment Discipline:** A repayment clamps to the outstanding balance — `repayPersonalDebt(c, 500)` against a `100 DA` debt moves `100 DA`, provided the purse covers the debt — and an already-settled ledger is refused. Non-finite amounts (`NaN`, `±Infinity`) are rejected before any treasury field is touched, and `stepImperialFinance` treats non-finite `amsTreasury`, `dominance`, `imperialTreasury`, `personalDebt` and `imperialDebt` as `0`. A non-finite crisis counter is also treated as `0` before use, then re-derived from the repaired debt — so high debt yields `1`, not `0`.
+  - **W2-ECON-91-01 — no free loop:** the Imperial Loan → Embezzle bridge is closed at the engine boundary. Borrowing is limited to `IMPERIAL_CREDIT_RATIO × amsTreasury − imperialDebt` (`IMPERIAL_CREDIT_RATIO = 10`; the seed's `amsTreasury 120` gives a `1,200 DA` line, so one `1,000 DA` loan fits and a second without repayment is refused with the same campaign state). While `imperialDebt > 0`, `transferToPersonal` refuses with a message naming the debt; `repayImperialDebt` still works and lifts the seal. Embezzlement is refused once `ethicalScore <= EMBEZZLE_REFUSAL_ETHICS` (`−60`) or when the take's ethics penalty would push the score below that floor, so the old crawl to `−100` and the free-theft zone past it are gone (a −60 floor rather than the report's example −50 keeps the existing census worked-example fixture — a profile that starts at −46 — able to make its single 500 DA embezzlement observation) — `embezzleEthicsPenalty` is unchanged (`−4` at 1 DA, `−8` at 500, `−20` at 5,000, capped at 100). `imperialCreditRemaining(c)` exposes the line to UI callers.
 
 ### 2. Standing Upkeep, Tribute & Per-Cycle Settlement (`stepImperialFinance`)
 
@@ -57,6 +58,16 @@ Upkeep = round(0.50 × Revenue + 0.20 × dominance + 25 × subjugatedNations + 1
 next imperialTreasury = clamp(imperialTreasury + Revenue + Tribute − Upkeep, 0, 1,000,000)
 ```
 
+**W2-ECON-91-01 — the fiscus pays its interest.** After tax, tribute and upkeep, the state's accrued interest is debited from the fiscus and applied to the debt instead of merely compounding in `imperialDebt`:
+
+```text
+Interest      = min(treasury after tax/tribute/upkeep, round(imperialDebt_before_accrual × 0.03))
+next treasury = clamp(imperialTreasury + Revenue + Tribute − Upkeep, 0, 1,000,000) − Interest
+next imperialDebt = max(0, accrueInterest(imperialDebt) − Interest)
+```
+
+`accrueInterest` still capitalises 3 % (`1,000 → 1,030`); paying the `30 DA` back from the fiscus leaves the principal at `1,000` and the treasury `30 DA` lower than the debt-free baseline (`2,002 → 1,972` at the seed). If the fiscus cannot cover the interest, it pays what it has, the treasury floors at zero, and the unpaid interest stays in `imperialDebt` (`treasury 0, debt 1,000 → treasury 0, debt 1,028`). Sustained imperial-only debt now feeds `debtCrisisCycles` under the personal-debt rule (`(personalDebt + imperialDebt) > 400` for `2` consecutive cycles); see §I.3.
+
 | Constant | Value | Doctrinal Rationale |
 | :--- | :---: | :--- |
 | `IMPERIAL_UPKEEP_REVENUE_SHARE` | `50%` | Curia, offices, and Basilica consume half of gross receipts |
@@ -70,7 +81,7 @@ next imperialTreasury = clamp(imperialTreasury + Revenue + Tribute − Upkeep, 0
 The census *tributum* is a separate levy, not part of this per-cycle settlement — see §I.4.
 
 ### 3. Debt Crisis, `_Schuld` Intersection & Aether Hoarding Decay
-- **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks optional family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). Monetary debt and Ethical Debt are separate ledgers: repayment clears the debt, but the `debtCrisis` flag itself clears only on the next `stepImperialFinance`, and the `gambling_addict` deed and its Notoriety persist. Playable *Purgatio* is instead a flat **`60 DA`**, granting **`+22` Ethical Score** and **`−5` Ethical Debt**; it has no monetary-debt prerequisite.
+- **Personal Debt Crisis (§8.7 / §8.9):** `personalDebt > 400 DA` for **2 consecutive cycles** (`DEBT_CRISIS_THRESHOLD` / `DEBT_CRISIS_CYCLES`) sets `debtCrisis = true`, inscribes **`gambling_addict`**, and unlocks optional family liquidation ([`docs/family-relationships.md`](family-relationships.md) §IV). **W2-ECON-91-01:** the crisis counter now reads total debt — `personalDebt + imperialDebt > 400` for two consecutive `stepImperialFinance` calls also sets `debtCrisis` from sustained imperial-only debt (and clears on the next step after the debt is settled). The `gambling_addict` brand stays tied to ruinous *personal* debt. Monetary debt and Ethical Debt are separate ledgers: repayment clears the debt, but the `debtCrisis` flag itself clears only on the next `stepImperialFinance`, and the `gambling_addict` deed and its Notoriety persist. Playable *Purgatio* is instead a flat **`60 DA`**, granting **`+22` Ethical Score** and **`−5` Ethical Debt**; it has no monetary-debt prerequisite.
 - **Aether Hoarding Decay (`decayAetherHoarding`):** The decay threshold is a flat **`500`**, independent of the accrual cap: normal accrual clamps at `300` (`500` with `void_capacitor`), so the decay fires only on imported or otherwise over-cap stock — energy between `300` and `500` cannot arise from ordinary accrual without `void_capacitor`. `energyStockpile` above **`500`** bleeds **`5%` of the excess per cycle** (`AETHER_HOARDING_DECAY_RATE = 0.05`), after facility upkeep is charged; `aetherCores` never decay. Spend energy on tech and *Wunderwaffen* before entropy claims an imported hoard.
 
 ### 4. The Lustrum — *tributum* on the Declaration (`censusTributum`)

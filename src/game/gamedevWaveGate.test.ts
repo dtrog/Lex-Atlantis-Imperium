@@ -38,6 +38,10 @@ const EXPANDED_74_SEATS = [
 // from Wave 87 on require all nineteen reports.
 const ASSET_FORGE_SEAT = '19-asset-forge.md';
 const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, ASSET_FORGE_SEAT];
+// Wave 91 (user direction 2026-12-24) consolidated the panel back to sixteen
+// actors for the sixteen-agent concurrency ceiling: seats 17–18 merged into
+// seat 03 and seat 19 into seat 06. Waves 87–90 keep the nineteen-seat roster.
+const CONSOLIDATED_91_SEATS = [...EXPANDED_SEATS];
 
 const report = (title = 'W2-FIXTURE-01 — A fixture task') => `# Wave 99 — Fixture Review
 
@@ -148,6 +152,40 @@ test('wave 86 keeps its eighteen-seat roster; the 19th seat is only required fro
     assert.equal(parsed.ok, true);
     assert.equal(parsed.reports.length, 18);
     assert.deepEqual(parsed.missing, []);
+  });
+});
+
+test('wave 91 consolidates the roster back to sixteen actors and keeps waves 87–90 at nineteen', () => {
+  const sixteen = Object.fromEntries(
+    CONSOLIDATED_91_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+  );
+  withRoot(sixteen, 91, (root) => {
+    const { status, parsed } = runGate(root, 91);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 16);
+    assert.deepEqual(parsed.missing, []);
+    for (const merged of [ASSET_FORGE_SEAT, '17-wicked-sadistic-machiavellian-gamers.md', '18-psychiatrist.md']) {
+      assert.ok(
+        !parsed.reports.some((item: { file: string }) => item.file === merged),
+        `${merged} is merged into seat 03 or 06 from wave 91`,
+      );
+    }
+  });
+
+  const missingMerged = { ...sixteen };
+  delete missingMerged['03-player-psychology-personas.md'];
+  withRoot(missingMerged, 91, (root) => {
+    const { status, parsed } = runGate(root, 91);
+    assert.equal(status, 1);
+    assert.deepEqual(parsed.missing, ['03-player-psychology-personas.md']);
+  });
+
+  withRoot(sixteen, 90, (root) => {
+    const { status, parsed } = runGate(root, 90);
+    assert.equal(status, 1);
+    assert.equal(parsed.missing.length, 3);
+    assert.ok(parsed.missing.includes(ASSET_FORGE_SEAT));
   });
 });
 

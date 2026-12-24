@@ -55,7 +55,7 @@ The three textile originals were generated with the configured **google-sub / ge
 - `npm test` — **2,330 pass, 0 fail**. Includes 7 new `madchenOperations` tests (first blood and cap, tiers, readiness gates, success effect chain, failure heat/bloodlust, the next-bout humiliation shock, and the child_ludus berserk state). Two existing arenaPlayability assertions were widened for the new optional berserk field and untouched contracts still pass.
 - After the guide was added, a repeat of the full suite produced 2,329 passes and one cancelled H16 rate-limit test at its 90 s timeout under host load; running `src/game/httpRateLimit.server.test.ts` by itself then passed 2 / 2 (exit 0). The implementation run before the doc addition was the clean 2,330 / 0.
 - `npm run build` — production bundle succeeds. `node --check` passes for the new E2E.
-- `node tests/e2e/madchen-arena-gameplay.mjs` — exit 0, `MADCHEN_ARENA_GAMEPLAY_OK`; `node tests/e2e/tier3-combinations.e2e.mjs` — T3-19 passes after the new default-theatre flow.
+- `node tests/e2e/madchen-arena-gameplay.mjs` — exit 0, `MADCHEN_ARENA_GAMEPLAY_OK`; `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --filter=T3-19` — T3-19 passes after the new default-theatre flow.
 - Wave 87 (bloodlust gate + heat cooling): `./node_modules/.bin/tsx --test src/game/madchenOperations.test.ts src/game/madchenBloodRites.test.ts src/game/madchenEngine.test.ts` — 23 pass, 0 fail; `src/game/chanceryVeil.test.ts` — 10 pass (the +0.05 chance and halved-heat veil are untouched).
 
 ## Limits and unverified edges

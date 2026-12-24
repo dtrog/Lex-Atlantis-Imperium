@@ -1,5 +1,5 @@
 /**
- * Tier 3: Cross-Feature Pairwise Combinations (18 tests >= 16 threshold).
+ * Tier 3: Cross-Feature Pairwise Combinations (20 tests >= 16 threshold).
  * Exercises shared state, theater transitions, animation lifecycles, and reduced motion.
  */
 

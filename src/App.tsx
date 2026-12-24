@@ -285,7 +285,7 @@ import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
 import { performMadchenOperation, type MadchenOperationKind } from './game/madchenOperations';
-import { madchenFirstBloodOpponent } from './game/madchenBloodRites';
+import { madchenFirstBloodOpponent, resolveFirstBloodLaunch } from './game/madchenBloodRites';
 import { spawnOperative, dismissOperative, directOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
@@ -470,6 +470,7 @@ const GUIDE_ANCHORS = new Set([
   'household-hub-panel',
   'domus-heir-card',
   'madchen-blood-rites',
+  'madchen-operations-panel',
   'civic-instruments',
   'civic-role-panel',
 ]);
@@ -483,7 +484,9 @@ function scrollGuideAnchor(anchor: string | undefined) {
   if (!anchor || !GUIDE_ANCHORS.has(anchor)) return;
   const tryScroll = (attempt: number) => {
     const target = document.querySelector<HTMLElement>(`[data-testid="${anchor}"]`);
-    if (target) {
+    // A target inside a hidden Domus sub-tab is mounted but unreachable; keep
+    // waiting for the owning panel to reveal it instead of scrolling nowhere.
+    if (target && target.offsetParent !== null) {
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -1301,25 +1304,25 @@ export default function App() {
           return false;
         }
       }
-      // Ludi Unterkind prefers the player's own Mädchen for her first kill;
-      // the Unterkind is the victim, not the fighter. A blood-rite mission names
-      // the exact daughter so its CTA never starts the wrong girl's rite.
+      // Ludi Unterkind fields the player's own Mädchen; the Unterkind is the
+      // victim, never the fighter. W2-MADCHEN-FIRSTBLOOD-01: the card, the
+      // blood-rite CTA and this launcher share ONE resolver, so the girl named
+      // on screen is always the girl who steps onto the sand. Without an
+      // enrolled Mädchen the bout refuses instead of falling back to a child.
       const requestedMadchenId =
         category === 'unterkind_practice' && typeof madchenId === 'string' && madchenId.length > 0
           ? madchenId
           : undefined;
-      const madchen =
-        category === 'unterkind_practice'
-          ? requestedMadchenId
-            ? campaign.dynasty.heirs.find((h) => h.id === requestedMadchenId && h.madchen?.enrolled)
-            : campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
-              campaign.dynasty.heirs.find((h) => h.madchen?.enrolled)
-          : undefined;
-      if (requestedMadchenId && !madchen) {
-        showToast('That Mädchen is no longer enrolled at the camps.');
+      const madchenLaunch =
+        category === 'unterkind_practice' ? resolveFirstBloodLaunch(campaign, requestedMadchenId) : undefined;
+      const madchen = madchenLaunch?.ok
+        ? campaign.dynasty.heirs.find((h) => h.id === madchenLaunch.heirId)
+        : undefined;
+      if (category === 'unterkind_practice' && !madchen) {
+        showToast(madchenLaunch?.reason ?? 'Enrol a daughter in the Atlantis Mädchen first.');
         return false;
       }
-      const unterkind = category === 'unterkind_practice' ? (campaign.unterkind ?? [])[0] : undefined;
+      const unterkind = category === 'unterkind_practice' ? undefined : (campaign.unterkind ?? [])[0];
       // A calling can name exactly which subject enters its show. When it
       // does, never silently substitute someone else; a stale id rejects the
       // launch so the player sees the refusal and the card refreshes.

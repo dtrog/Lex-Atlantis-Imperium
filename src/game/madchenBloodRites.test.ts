@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
@@ -6,6 +7,7 @@ import { sentenceUnfitToOrphanage } from './eugenicsEngine';
 import { graduateMadchenIfReady } from './madchenEngine';
 import { madchenBloodlust, recordMadchenArenaVictory } from './madchenOperations';
 import {
+  MADCHEN_FIRST_BLOOD_NO_CANDIDATE,
   MADCHEN_BLOOD_RITES,
   madchenBloodRiteRecord,
   madchenBloodRites,
@@ -13,6 +15,7 @@ import {
   madchenFirstBloodOpponent,
   nextMadchenBloodRite,
   recordMadchenBloodRiteBout,
+  resolveFirstBloodLaunch,
 } from './madchenBloodRites';
 import type { CampaignState, DynastyHeir, SpectacleVerdict } from './types';
 
@@ -188,3 +191,145 @@ test('a win over a female Unterkind feeds bloodlust but cannot open First Blood 
   const falseStart = recordMadchenArenaVictory(start, 'heir_blade', { firstBloodEligible: false });
   assert.equal(falseStart.dynasty.heirs[0].madchen?.firstBloodCycle, undefined);
 });
+
+// ── W2-MADCHEN-FIRSTBLOOD-01 — the First Blood card only ever launches a real Mädchen ──
+
+function withoutMadchen(overrides: Partial<DynastyHeir> = {}): DynastyHeir {
+  const { madchen: _enrolment, ...rest } = heir(overrides);
+  return rest as DynastyHeir;
+}
+
+test('W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting', () => {
+  const base = fresh();
+  const roster: CampaignState = {
+    ...base,
+    unterkind: [maleUnterkind('heir_own_branded_son')],
+    dynasty: {
+      ...base.dynasty,
+      heirs: [withoutMadchen({ id: 'heir_son', name: 'Branded Son', gender: 'male' })],
+    },
+  };
+  const none = resolveFirstBloodLaunch(roster);
+  assert.equal(none.ok, false, 'an orphanage full of boys is never a Mädchen First Blood');
+  assert.equal(none.heirId, undefined);
+  assert.equal(none.reason, 'Enrol a daughter in the Atlantis Mädchen first.');
+  assert.equal(none.reason, MADCHEN_FIRST_BLOOD_NO_CANDIDATE);
+  assert.equal(
+    resolveFirstBloodLaunch(roster, 'heir_son').ok,
+    false,
+    'a requested heir who is not enrolled is never fielded'
+  );
+  const empty: CampaignState = { ...roster, dynasty: { ...roster.dynasty, heirs: [] } };
+  assert.equal(resolveFirstBloodLaunch(empty).ok, false);
+  // An enrolled girl is enough even with no Unterkind in the house: the Ludi supplies the male opponent.
+  const enrolled: CampaignState = { ...roster, unterkind: [], dynasty: { ...roster.dynasty, heirs: [heir()] } };
+  const ok = resolveFirstBloodLaunch(enrolled);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.heirId, 'heir_blade');
+  assert.equal(madchenFirstBloodOpponent(enrolled).name, 'Unterkind Orphan');
+});
+
+test('W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains', () => {
+  const base = fresh();
+  const elite = heir({
+    id: 'heir_elite',
+    name: 'Julia Vex',
+    madchen: { enrolled: true, trainingCycles: 4, graduated: true, firstBloodCycle: 1, bloodlust: 62 },
+  });
+  const twoBloods = heir({
+    id: 'heir_two',
+    name: 'Octavia Vex',
+    madchen: {
+      enrolled: true,
+      trainingCycles: 4,
+      graduated: false,
+      firstBloodCycle: 1,
+      bloodlust: 30,
+      bloodRites: { completed: 2, fatalities: 1, humiliations: 1 },
+    },
+  });
+  const freshGirl = heir({ id: 'heir_fresh', name: 'Lyra Vex' });
+  const freshTwin = heir({ id: 'heir_twin', name: 'Vibia Vex' });
+  const camp: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [elite, twoBloods, freshGirl, freshTwin] },
+  };
+  assert.equal(
+    resolveFirstBloodLaunch(camp).heirId,
+    'heir_fresh',
+    'unfinished girls go before an Elite; fewest bloods first; array order breaks the tie'
+  );
+  assert.equal(resolveFirstBloodLaunch(camp, 'heir_twin').heirId, 'heir_twin', 'a requested, enrolled daughter is honoured');
+  assert.equal(resolveFirstBloodLaunch(camp, 'heir_elite').heirId, 'heir_elite', 'even an Elite can be requested by name');
+  assert.equal(resolveFirstBloodLaunch(camp, 'heir_missing').heirId, 'heir_fresh', 'an unknown request falls back to the default girl');
+  assert.equal(resolveFirstBloodLaunch(camp, 'heir_son').heirId, 'heir_fresh', 'a non-enrolled request falls back too');
+
+  const withSon: CampaignState = {
+    ...camp,
+    dynasty: { ...camp.dynasty, heirs: [withoutMadchen({ id: 'heir_son', name: 'Branded Son', gender: 'male' }), twoBloods, elite] },
+  };
+  assert.equal(resolveFirstBloodLaunch(withSon).heirId, 'heir_two', 'the non-enrolled son is skipped though he is first in the array');
+  assert.equal(resolveFirstBloodLaunch(withSon, 'heir_son').heirId, 'heir_two');
+
+  const onlyElite: CampaignState = { ...camp, dynasty: { ...camp.dynasty, heirs: [elite, elite] } };
+  assert.deepEqual(
+    resolveFirstBloodLaunch(onlyElite),
+    { ok: true, heirId: 'heir_elite' },
+    'when every enrolled girl is Elite the first one is fielded rather than nobody'
+  );
+  const eliteFirst: CampaignState = {
+    ...camp,
+    dynasty: { ...camp.dynasty, heirs: [elite, { ...elite, id: 'heir_elite_two', name: 'Antonia Vex' }] },
+  };
+  assert.equal(resolveFirstBloodLaunch(eliteFirst).heirId, 'heir_elite');
+});
+
+test('W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built', () => {
+  const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+
+  // One resolver feeds the card's name, the opponent helper and the click payload.
+  assert.match(polity, /const madchenLaunch = resolveFirstBloodLaunch\(campaign\);/);
+  assert.match(instrumentCard(polity, 'arena-bout-unterkind'), / disabled=\{!madchen\}/);
+  assert.match(instrumentCard(polity, 'arena-bout-unterkind'), /onClick=\{\(\) => onLaunchSpectatorBout\('unterkind_practice', undefined, undefined, madchen\?\.id\)\}/);
+  assert.match(polity, /const firstBloodOpponent = madchenFirstBloodOpponent\(campaign\);/);
+  assert.match(polity, /`Your Mädchen \$\{madchen\.name\} vs \$\{firstBloodOpponent\.name\} · male Unterkind/, 'the card prints the chosen daughter and the opponent');
+  assert.ok(polity.includes('Fighter: none — enrol a daughter in the Atlantis Mädchen'), 'the no-Mädchen footer no longer offers an unfit heir');
+  assert.equal(polity.includes('enrol a Mädchen or sentence an unfit heir'), false);
+  assert.ok(polity.includes('Enrol a daughter in the Atlantis Mädchen to open a First Blood card.'));
+
+  // The launcher: requested id in, resolver out; a refusal toasts and returns false BEFORE any fighter exists.
+  assert.match(app, /category === 'unterkind_practice' \? resolveFirstBloodLaunch\(campaign, requestedMadchenId\) : undefined/);
+  const guard = app.match(/if \(category === 'unterkind_practice' && !madchen\) \{\s*showToast\(madchenLaunch\?\.reason \?\? 'Enrol a daughter in the Atlantis Mädchen first\.'\);\s*return false;\s*\}/);
+  assert.ok(guard, 'the !ok path shows the resolver reason as a toast and returns false');
+  const guardAt = app.indexOf('if (category === \'unterkind_practice\' && !madchen) {');
+  const fighterAt = app.indexOf('const fighter =', guardAt);
+  const victimAt = app.indexOf('const firstBloodVictim = madchen ? madchenFirstBloodOpponent(campaign) : undefined;', guardAt);
+  assert.ok(fighterAt > guardAt && victimAt > guardAt, 'the refusal returns before a fighter or victim is constructed');
+  // For unterkind_practice the roster Unterkind slot is deliberately undefined;
+  // the only way into the `kind: 'unterkind'` fighter branch is unreachable there.
+  assert.match(app, /const unterkind = category === 'unterkind_practice' \? undefined : \(campaign\.unterkind \?\? \[\]\)\[0\];/);
+  assert.match(app, /const fighter =\s+madchen\s+\?\s+\{\s+kind: 'madchen' as const,\s+id: madchen\.id,\s+name: madchen\.name,\s+heirId: madchen\.id,\s+\}/);
+  // The card is disabled when !madchen, so a click is a no-op; the guard covers any other caller.
+  assert.match(app, /onEnterMadchenBloodRite=\{\(heirId: string\) =>\s+launchSpectatorBout\('unterkind_practice', undefined, undefined, heirId\)/);
+
+  // With exactly one enrolled Mädchen the resolver's girl is the printed one, and her opponent is the male Ludi victim.
+  const single = fresh({ unterkind: [maleUnterkind('ludi_male'), { ...maleUnterkind('ludi_female'), gender: 'female' as const }] });
+  const launch = resolveFirstBloodLaunch(single);
+  assert.equal(launch.ok, true);
+  const girl = single.dynasty.heirs.find((h) => h.id === launch.heirId);
+  assert.equal(girl?.name, 'Sexta Vex');
+  const opponent = madchenFirstBloodOpponent(single);
+  assert.equal(opponent.name, 'Branded Child ludi_male');
+  assert.equal(opponent.gender, 'male');
+  assert.equal(opponent.fromRoster, true);
+});
+
+function instrumentCard(source: string, testId: string): string {
+  const at = source.indexOf(`data-testid="${testId}"`);
+  assert.ok(at > 0, `the ${testId} card exists`);
+  const start = source.lastIndexOf('<button', at);
+  const end = source.indexOf('className=', at);
+  assert.ok(start >= 0 && end > at, `the ${testId} card opening tag is readable`);
+  return source.slice(start, end);
+}

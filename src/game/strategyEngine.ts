@@ -3828,8 +3828,10 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
     if (outcome.spectatorBout) {
       const { category, fighter } = outcome.spectatorBout;
 
-      // The player's own Mädchen vs an Unterkind: the child is the victim of
-      // her first kill — she keeps the purse and the XP, the Unterkind dies.
+      // The player's own Mädchen vs an Unterkind: she keeps the purse and the
+      // XP, and the victory seals First Blood. Only a `slay` Thumb kills the
+      // boy: spare, humiliate and a missing verdict leave him on the roll,
+      // with no remains and no killing deed.
       if (fighter.kind === 'madchen') {
         const victim = outcome.spectatorBout.victim;
         if (!outcome.victory) {
@@ -3851,25 +3853,33 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
             markusBriefing: `“${fighter.name} fell to an Unterkind. The sand takes even the elite.”`,
           };
         }
-        let next: CampaignState = victim
+        const heirKey = fighter.heirId ?? fighter.id;
+        // Only the Thumb may kill. A spare, a humiliation or a victory with no
+        // verdict leaves the Unterkind on the orphanage roll — no remains, no
+        // execution deed. First Blood still seals on the victory itself.
+        const slain = outcome.spectacleVerdict === 'slay';
+        let next: CampaignState = slain && victim
           ? { ...campaign, unterkind: (campaign.unterkind ?? []).filter((u) => u.id !== victim.id) }
           : campaign;
-        const heirKey = fighter.heirId ?? fighter.id;
         const beforeRites = madchenBloodRiteRecord(next.dynasty.heirs.find((h) => h.id === heirKey));
         const hadFirstBlood = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.firstBloodCycle !== undefined;
         const wasElite = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.graduated ?? false;
         const killWord = hadFirstBlood ? 'another kill' : 'her first kill';
-        next = recordRemains(next, {
-          name: victim?.name ?? 'an Unterkind',
-          kind: 'other',
-          cause: hadFirstBlood ? 'the Mädchen\'s kill on the sand' : 'the Mädchen\'s first kill on the sand',
-        });
+        if (slain) {
+          next = recordRemains(next, {
+            name: victim?.name ?? 'an Unterkind',
+            kind: 'other',
+            cause: hadFirstBlood ? 'the Mädchen\'s kill on the sand' : 'the Mädchen\'s first kill on the sand',
+          });
+        }
         next = grantFighterXp(next, 'child', heirKey, ARENA_XP_WIN);
-        next = recordDeed(
-          next,
-          'execution',
-          `${fighter.name} took ${killWord} — ${victim?.name ?? 'an Unterkind'} died on the sand.`
-        );
+        if (slain) {
+          next = recordDeed(
+            next,
+            'execution',
+            `${fighter.name} took ${killWord} — ${victim?.name ?? 'an Unterkind'} died on the sand.`
+          );
+        }
         // The arena feeds the Mädchen ledger: first blood is set once and
         // lifts bloodlust sharply; later victories add a smaller surge.
         const firstBloodEligible =
@@ -3877,8 +3887,8 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
           outcome.spectatorBout.victim?.kind === 'unterkind' &&
           outcome.spectatorBout.victim?.gender === 'male';
         next = recordMadchenArenaVictory(next, heirKey, { firstBloodEligible });
-        // Only a verdict actually given at the thumbs counts. A spare is still
-        // a kill, but the bloods demand both the slay and the humiliation.
+        // Only a verdict actually given at the thumbs counts: fatalities tick
+        // for a slay, humiliations for a humiliation; a spare ticks neither.
         next = recordMadchenBloodRiteBout(next, heirKey, outcome.spectacleVerdict, outcome.spectatorBout.boutId);
         // Four drills alone cannot make an Elite: final promotion is checked
         // again right here, and pays its purse exactly once via the graduated latch.
@@ -3892,15 +3902,37 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
           ? 'Four bloods are sealed.'
           : `${afterRites.completed}/4 bloods sealed. Next: ${nextRite?.title ?? '—'} — bloodlust ${nextRite?.bloodlust ?? 0}, ${nextRite?.fatalities ?? 0} slay, ${nextRite?.humiliations ?? 0} humiliation (you have ${madchenBloodlust(afterHeir)}, ${afterRites.fatalities}, ${afterRites.humiliations}).`;
         const firstSealedNow = !hadFirstBlood && afterHeir?.madchen?.firstBloodCycle !== undefined;
+        const victimName = victim?.name ?? 'the Unterkind';
+        const boutWord = slain
+          ? killWord
+          : outcome.spectacleVerdict === 'humiliate'
+            ? 'a humiliation'
+            : outcome.spectacleVerdict === 'spare'
+              ? 'a spare'
+              : 'the victory';
+        const boutClause = slain
+          ? `took ${killWord}`
+          : outcome.spectacleVerdict === 'humiliate'
+            ? 'gave the crowd a humiliation'
+            : outcome.spectacleVerdict === 'spare'
+              ? 'showed mercy'
+              : 'won';
+        const sparedOutcome = outcome.spectacleVerdict === 'humiliate'
+          ? `the crowd mocks ${victimName}; no blood is spilled`
+          : outcome.spectacleVerdict === 'spare'
+            ? `${victimName} lives, spared`
+            : `no Thumb is given — ${victimName} lives`;
         const briefing = firstSealedNow
-          ? `“${fighter.name} took her first kill — ${victim?.name ?? 'the Unterkind'} lies on the sand. First Blood is sealed against the male Unterkind. ${bloodProgress}”`
+          ? slain
+            ? `“${fighter.name} took her first kill — ${victimName} lies on the sand. First Blood is sealed against the male Unterkind. ${bloodProgress}”`
+            : `“${fighter.name} defeats ${victimName} and seals First Blood against the male Unterkind — ${sparedOutcome}. ${bloodProgress}”`
           : !hadFirstBlood
             ? `“${fighter.name} wins — but First Blood still awaits the Ludi's male Unterkind. ${bloodProgress}”`
-          : eliteNow
-            ? `“${fighter.name} seals ${newRite?.title ?? 'the Fourth Blood'} and ascends to Mädchen · Elite — four drills, four bloods, one blade.”`
-            : newRite
-              ? `“${fighter.name} seals the ${newRite.title} after ${killWord}. ${eliteNow ? '' : bloodProgress}”`
-              : `“${fighter.name} takes ${killWord}; bloodlust rises to ${madchenBloodlust(afterHeir)}. ${bloodProgress}”`;
+            : eliteNow
+              ? `“${fighter.name} seals ${newRite?.title ?? 'the Fourth Blood'} and ascends to Mädchen · Elite — four drills, four bloods, one blade.”`
+              : newRite
+                ? `“${fighter.name} seals the ${newRite.title} after ${boutWord}. ${eliteNow ? '' : bloodProgress}”`
+                : `“${fighter.name} ${boutClause}; bloodlust rises to ${madchenBloodlust(afterHeir)}. ${bloodProgress}”`;
         return {
           ...next,
           dinarii: campaign.dinarii + outcome.dinariiEarned,

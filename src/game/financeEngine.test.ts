@@ -73,11 +73,22 @@ test('the imperium borrows, repays, and can be embezzled from or invested into',
   assert.equal(state.imperialTreasury, fiscus + 1000);
   assert.equal(state.imperialDebt, 1000);
 
+  // W2-ECON-91-01: while imperial debt is outstanding, embezzlement is refused
+  // (the debt seal) — the old expectation that this call succeeded was the leak.
+  const blocked = transferToPersonal(state, 500);
+  assert.equal(blocked.ok, false, 'the debt seal refuses embezzlement while the fiscus owes money');
+  assert.equal(blocked.state, state, 'the refused embezzlement leaves the state untouched');
+
+  // Repay the loan first; only then is the fiscus open to theft again.
+  state = repayImperialDebt(state, 1000).state;
+  assert.equal(state.imperialDebt, 0);
+  assert.equal(state.imperialTreasury, fiscus);
+
   // Embezzle 500: fiscus down, purse up, ethics down.
   const ethicsBefore = state.ethicalScore;
   const purseBefore = state.dinarii;
   state = transferToPersonal(state, 500).state;
-  assert.equal(state.imperialTreasury, fiscus + 500);
+  assert.equal(state.imperialTreasury, fiscus - 500);
   assert.equal(state.dinarii, purseBefore + 500);
   assert.ok(state.ethicalScore < ethicsBefore, 'embezzlement stains the soul');
 
@@ -85,9 +96,11 @@ test('the imperium borrows, repays, and can be embezzled from or invested into',
   const domBefore = state.dominance;
   state = transferToImperial(state, 500).state;
   assert.equal(state.dinarii, purseBefore);
-  assert.equal(state.imperialTreasury, fiscus + 1000);
+  assert.equal(state.imperialTreasury, fiscus);
   assert.ok(state.dominance > domBefore, 'investment raises dominance');
 
+  // Borrow again (repayment lifted the seal), then settle the ledger.
+  state = borrowImperial(state, 1000).state;
   state = repayImperialDebt(state, 1000).state;
   assert.equal(state.imperialDebt, 0);
 });
@@ -101,9 +114,20 @@ test('interest accrues on debts and the fiscus grows each cycle', () => {
   assert.ok(withInterest.personalDebt > 1000, 'personal interest accrues');
   assert.ok(withInterest.imperialDebt > 1000, 'imperial interest accrues');
 
+  // W2-ECON-91-01: with imperial debt outstanding the fiscus now pays the 3%
+  // interest (30 DA on 1,000) instead of the debt merely capitalising it. The
+  // old expectation ('fiscus grows from tax + dominance') held only while the
+  // interest was never debited; the debt-free step still grows.
   const fiscusBefore = state.imperialTreasury;
   const stepped = stepImperialFinance(state);
-  assert.ok(stepped.imperialTreasury > fiscusBefore, 'fiscus grows from tax + dominance');
+  const debtFree = stepImperialFinance({ ...state, imperialDebt: 0 });
+  assert.ok(debtFree.imperialTreasury > fiscusBefore, 'fiscus grows from tax + dominance when debt-free');
+  assert.equal(
+    stepped.imperialTreasury,
+    debtFree.imperialTreasury - 30,
+    'the fiscus pays round(1000 × 3%) = 30 DA interest, ending 30 DA below the debt-free baseline (W2-ECON-91-01)'
+  );
+  assert.equal(stepped.imperialDebt, 1000, 'the paid interest is applied to the accrued debt, leaving the principal at 1,000');
 });
 
 test('non-finite loan and transfer amounts are refused without touching a ledger', () => {

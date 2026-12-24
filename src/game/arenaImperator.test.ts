@@ -289,20 +289,67 @@ test('the closer Imperator shot fills the frame in the centre with no occluding 
   const [camX, camY, camZ] = anchor.position;
   assert.ok(camY > 2.0, 'camera is above the sand and podium');
   assert.ok(Math.hypot(camX, camZ) < 9.6, 'camera sits inside the bowl radius');
+  // Exact nearest point-to-triangle distance over the set and every crowd
+  // instance. This is strictly stronger than the old 512-ray Fibonacci sweep
+  // (no surface anywhere within 2 m of the camera, not just along sampled
+  // directions) and avoids 512 full-scene raycasts (~0.5 s per run).
+  const triangle = new THREE.Triangle();
+  const closestPoint = new THREE.Vector3();
+  const cornerA = new THREE.Vector3();
+  const cornerB = new THREE.Vector3();
+  const cornerC = new THREE.Vector3();
+  const instanceWorld = new THREE.Matrix4();
+  const meshWorld = new THREE.Matrix4();
+  const bounds = new THREE.Sphere();
+  const instanceCenter = new THREE.Vector3();
   let closestSurface = Infinity;
   let closestName = '';
-  for (let i = 0; i < 512; i += 1) {
-    const y = 1 - (2 * (i + 0.5)) / 512;
-    const radial = Math.sqrt(1 - y * y);
-    const theta = i * 2.399963;
-    const dir = new THREE.Vector3(Math.cos(theta) * radial, y, Math.sin(theta) * radial);
-    raycaster.set(cam.position, dir);
-    const hit = raycaster.intersectObject(arena.root, true)[0];
-    if (hit && hit.distance < closestSurface) {
-      closestSurface = hit.distance;
-      closestName = hit.object.name || hit.object.parent?.name || hit.object.type;
+  const checkGeometrySurface = (
+    geometry: THREE.BufferGeometry,
+    matrixWorld: THREE.Matrix4,
+    name: string,
+  ): void => {
+    const position = geometry.getAttribute('position');
+    if (!position) return;
+    const index = geometry.getIndex();
+    const count = index ? index.count : position.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      const ia = index ? index.getX(i) : i;
+      const ib = index ? index.getX(i + 1) : i + 1;
+      const ic = index ? index.getX(i + 2) : i + 2;
+      cornerA.fromBufferAttribute(position, ia).applyMatrix4(matrixWorld);
+      cornerB.fromBufferAttribute(position, ib).applyMatrix4(matrixWorld);
+      cornerC.fromBufferAttribute(position, ic).applyMatrix4(matrixWorld);
+      triangle.set(cornerA, cornerB, cornerC);
+      triangle.closestPointToPoint(cam.position, closestPoint);
+      const distance = closestPoint.distanceTo(cam.position);
+      if (distance < closestSurface) {
+        closestSurface = distance;
+        closestName = name;
+      }
     }
-  }
+  };
+  arena.root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const geometry = node.geometry as THREE.BufferGeometry;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const sphere = geometry.boundingSphere;
+    if (!sphere) return;
+    if (node instanceof THREE.InstancedMesh) {
+      for (let i = 0; i < node.count; i += 1) {
+        node.getMatrixAt(i, instanceWorld);
+        meshWorld.multiplyMatrices(node.matrixWorld, instanceWorld);
+        instanceCenter.copy(sphere.center).applyMatrix4(meshWorld);
+        const radius = sphere.radius * meshWorld.getMaxScaleOnAxis();
+        if (instanceCenter.distanceTo(cam.position) - radius >= closestSurface) continue;
+        checkGeometrySurface(geometry, meshWorld, node.name || node.parent?.name || node.type);
+      }
+      return;
+    }
+    bounds.copy(sphere).applyMatrix4(node.matrixWorld);
+    if (bounds.center.distanceTo(cam.position) - bounds.radius >= closestSurface) return;
+    checkGeometrySurface(geometry, node.matrixWorld, node.name || node.parent?.name || node.type);
+  });
   assert.ok(
     closestSurface > 2,
     `camera is outside all geometry (nearest surface ${closestSurface.toFixed(2)} at ${closestName})`,

@@ -95,8 +95,35 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const STDERR_TAIL_LIMIT = 4000;
+
+function compactTail(text, limit = 600) {
+  const oneLine = String(text || '').replace(/\s+/g, ' ').trim();
+  if (oneLine.length <= limit) return oneLine;
+  return `…${oneLine.slice(-limit)}`;
+}
+
+/**
+ * Wave 93 liveness watchdog: a fatal (= process / CDP connection death) error.
+ * `liveness === true` lets run-e2e tell a dead-process failure apart from an
+ * ordinary assertion or deadline failure without matching message text.
+ */
+export class LivenessError extends Error {
+  constructor(info, detail = '') {
+    const tail = info?.stderrTail ? ` | stderr tail: ${compactTail(info.stderrTail)}` : '';
+    super(`liveness: ${info.message}${detail ? ` — ${detail}` : ''}${tail}`);
+    this.name = 'LivenessError';
+    this.liveness = true;
+    this.fatalInfo = info;
+  }
+}
+
+export function isLivenessError(err) {
+  return Boolean(err && err.liveness === true);
+}
+
 export class CdpClient {
-  constructor({ proc, userDataDir, ws }) {
+  constructor({ proc, userDataDir, ws, stderrTail = '' }) {
     this.proc = proc;
     this.userDataDir = userDataDir;
     this.ws = ws;
@@ -105,6 +132,15 @@ export class CdpClient {
     this.consoleErrors = [];
     this.exceptions = [];
     this.closed = false;
+    // Non-null once the client has shut down for any reason; a fatal reason
+    // (e.g. "chrome exited (code=137, signal=null)") is what run-e2e reports.
+    this.closedReason = null;
+    // Set only on unexpected death (process exit/error or WebSocket close).
+    this.fatalInfo = null;
+    this._stderrTail = String(stderrTail || '').slice(-STDERR_TAIL_LIMIT);
+    this._fatalListeners = new Set();
+    this._fatalWaiters = new Set();
+    this._fatalPromise = new Promise((resolve) => this._fatalWaiters.add(resolve));
     this._reducedMotion = null;
     this.eventListeners = new Map();
 
@@ -170,13 +206,113 @@ export class CdpClient {
       }
     });
 
-    this.ws.addEventListener('close', () => {
-      for (const [id, entry] of this.pending.entries()) {
-        clearTimeout(entry.timer);
-        entry.reject(new Error(`CDP WebSocket closed while waiting for ${entry.method} (#${id})`));
+    this.ws.addEventListener('close', (event) => {
+      if (this.closed) {
+        this._rejectPending(new Error('CDP WebSocket closed while client was closing'));
+        return;
       }
-      this.pending.clear();
+      const code = event?.code ?? '?';
+      const reason = event?.reason ? `, reason=${event.reason}` : '';
+      this._markFatal({
+        source: 'chrome',
+        message: `CDP WebSocket closed unexpectedly (code=${code}${reason})`,
+      });
     });
+
+    // 'error' on a WebSocket is always followed by 'close'; the close event
+    // carries the code, so it owns the fatality transition.
+    this.ws.addEventListener('error', () => {});
+
+    if (proc) {
+      this._onProcExit = (code, signal) => {
+        if (this.closed) return;
+        this._markFatal({
+          source: 'chrome',
+          message: `chrome exited (code=${code}, signal=${signal})`,
+          code,
+          signal,
+        });
+      };
+      this._onProcError = (err) => {
+        if (this.closed) return;
+        this._markFatal({
+          source: 'chrome',
+          message: `chrome process error: ${err?.message || String(err)}`,
+          error: String(err?.stack || err),
+        });
+      };
+      proc.on('exit', this._onProcExit);
+      proc.on('error', this._onProcError);
+      proc.stderr?.on('data', (chunk) => {
+        this._stderrTail = (this._stderrTail + chunk.toString('utf8')).slice(-STDERR_TAIL_LIMIT);
+      });
+    }
+  }
+
+  get alive() {
+    return (
+      !this.closed &&
+      !this.fatalInfo &&
+      (this.proc == null || (this.proc.exitCode === null && this.proc.signalCode === null))
+    );
+  }
+
+  /** Resolves with the fatal info once this browser dies; never rejects. */
+  get fatalPromise() {
+    return this._fatalPromise;
+  }
+
+  onFatal(fn) {
+    if (this.fatalInfo) {
+      try {
+        fn(this.fatalInfo);
+      } catch {
+        // ignore listener error
+      }
+      return () => {};
+    }
+    this._fatalListeners.add(fn);
+    return () => this._fatalListeners.delete(fn);
+  }
+
+  _rejectPending(error) {
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(error);
+    }
+    this.pending.clear();
+  }
+
+  _markFatal(info) {
+    if (this.fatalInfo) return this.fatalInfo;
+    if (this.closed) return null;
+    const full = { at: Date.now(), stderrTail: this._stderrTail, ...info };
+    this.fatalInfo = full;
+    this.closedReason = full.message;
+    // Wake liveness waiters BEFORE rejecting pending CDP calls so run-e2e's
+    // fatal race wins over any catch-and-retry loop inside the test body.
+    for (const resolve of [...this._fatalWaiters]) {
+      try {
+        resolve(full);
+      } catch {
+        // ignore
+      }
+    }
+    this._fatalWaiters.clear();
+    for (const fn of [...this._fatalListeners]) {
+      try {
+        fn(full);
+      } catch {
+        // ignore listener error
+      }
+    }
+    this._fatalListeners.clear();
+    for (const [id, entry] of this.pending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new LivenessError(full, `CDP ${entry.method} (#${id}) aborted while in flight`));
+    }
+    this.pending.clear();
+    return full;
   }
 
   static async launch({ chromeBin = DEFAULT_CHROME_BIN, swiftshader = false, windowSize = '1440,900' } = {}) {
@@ -227,63 +363,71 @@ export class CdpClient {
     };
     activeCleanups.add(syncKill);
 
-    const wsUrl = await new Promise((resolve, reject) => {
-      let stderrBuf = '';
-      const timer = setTimeout(() => {
-        reject(new Error(`Timed out waiting for Chrome DevTools endpoint. stderr=${stderrBuf}`));
-      }, 15_000);
+    let stderrBuf = '';
+    try {
+      const wsUrl = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for Chrome DevTools endpoint. stderr=${stderrBuf}`));
+        }, 15_000);
 
-      proc.once('exit', (code, sig) => {
-        clearTimeout(timer);
-        reject(new Error(`Chrome exited prematurely (code=${code}, sig=${sig}). stderr=${stderrBuf}`));
-      });
-
-      proc.stderr.on('data', (chunk) => {
-        stderrBuf += chunk.toString('utf8');
-        const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
+        proc.once('exit', (code, sig) => {
           clearTimeout(timer);
-          resolve(m[1]);
-        }
-      });
-    });
+          reject(new Error(`Chrome exited prematurely (code=${code}, sig=${sig}). stderr=${stderrBuf}`));
+        });
 
-    const parsed = new URL(wsUrl);
-    const listResp = await fetch(`http://${parsed.host}/json/list`, {
-      headers: { Connection: 'close' },
-    });
-    const targets = await listResp.json();
-    const pageTarget = targets.find((t) => t.type === 'page') || targets[0];
-    if (!pageTarget?.webSocketDebuggerUrl) {
-      throw new Error(`No inspectable page target found at http://${parsed.host}/json/list`);
+        proc.stderr.on('data', (chunk) => {
+          stderrBuf = (stderrBuf + chunk.toString('utf8')).slice(-STDERR_TAIL_LIMIT);
+          const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+          if (m) {
+            clearTimeout(timer);
+            resolve(m[1]);
+          }
+        });
+      });
+
+      const parsed = new URL(wsUrl);
+      const listResp = await fetch(`http://${parsed.host}/json/list`, {
+        headers: { Connection: 'close' },
+      });
+      const targets = await listResp.json();
+      const pageTarget = targets.find((t) => t.type === 'page') || targets[0];
+      if (!pageTarget?.webSocketDebuggerUrl) {
+        throw new Error(`No inspectable page target found at http://${parsed.host}/json/list`);
+      }
+
+      const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Timed out connecting CDP WebSocket')), 10_000);
+        ws.addEventListener('open', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        ws.addEventListener('error', (err) => {
+          clearTimeout(timer);
+          reject(new Error(`CDP WebSocket error: ${err?.message || 'unknown'}`));
+        });
+      });
+
+      const client = new CdpClient({ proc, userDataDir, ws, stderrTail: stderrBuf });
+      client._syncKill = syncKill;
+
+      await client.send('Runtime.enable');
+      await client.send('Page.enable');
+      await client.send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+
+      return client;
+    } catch (err) {
+      // Do not leak a half-launched Chrome / temp profile when startup fails.
+      syncKill();
+      activeCleanups.delete(syncKill);
+      await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+      throw err;
     }
-
-    const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Timed out connecting CDP WebSocket')), 10_000);
-      ws.addEventListener('open', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      ws.addEventListener('error', (err) => {
-        clearTimeout(timer);
-        reject(new Error(`CDP WebSocket error: ${err?.message || 'unknown'}`));
-      });
-    });
-
-    const client = new CdpClient({ proc, userDataDir, ws });
-    client._syncKill = syncKill;
-
-    await client.send('Runtime.enable');
-    await client.send('Page.enable');
-    await client.send('Emulation.setDeviceMetricsOverride', {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-
-    return client;
   }
 
   on(method, fn) {
@@ -295,6 +439,11 @@ export class CdpClient {
   }
 
   send(method, params = {}, timeoutMs = 15_000) {
+    if (this.fatalInfo) {
+      return Promise.reject(
+        new LivenessError(this.fatalInfo, `CDP ${method} refused: browser connection is dead`)
+      );
+    }
     if (this.closed) {
       return Promise.reject(new Error(`Cannot send ${method}: CDP client closed`));
     }
@@ -305,7 +454,18 @@ export class CdpClient {
         reject(new Error(`CDP call timed out after ${timeoutMs}ms: ${method}`));
       }, timeoutMs);
       this.pending.set(id, { method, resolve, reject, timer });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch (err) {
+        this.pending.delete(id);
+        clearTimeout(timer);
+        reject(
+          new Error(
+            `CDP WebSocket send failed for ${method}: ${err?.message || String(err)}` +
+              ` (closedReason=${this.closedReason ?? 'unknown'})`
+          )
+        );
+      }
     });
   }
 
@@ -340,10 +500,17 @@ export class CdpClient {
     const off = this.on('Page.loadEventFired', () => resolveLoad());
     try {
       await this.send('Page.navigate', { url }, timeoutMs);
-      await Promise.race([loadPromise, sleep(timeoutMs)]);
+      await Promise.race([
+        loadPromise,
+        sleep(timeoutMs),
+        this.fatalPromise.then((info) => {
+          throw new LivenessError(info, `Page.navigate(${url}) aborted`);
+        }),
+      ]);
       // Verify location updated (guards against stale loadEventFired from prior document)
       const deadline = Date.now() + 4000;
       while (Date.now() < deadline) {
+        if (this.fatalInfo) throw new LivenessError(this.fatalInfo, 'Page.navigate location check');
         const cur = await this.evaluate(() => ({
           href: window.location.href,
           ready: document.readyState,
@@ -514,6 +681,12 @@ export class CdpClient {
   async close() {
     if (this.closed) return;
     this.closed = true;
+    if (!this.closedReason) this.closedReason = 'closed by client';
+    this._rejectPending(new Error('CDP client closed'));
+    if (this.proc) {
+      if (this._onProcExit) this.proc.removeListener('exit', this._onProcExit);
+      if (this._onProcError) this.proc.removeListener('error', this._onProcError);
+    }
 
     try {
       this.ws.close();

@@ -77,6 +77,49 @@ const readActa = () =>
     };
   });
 
+// W2-LORE-91-01 — what the bronze face is actually cut with (set by the view
+// when the CanvasTexture is painted from actaDiurnaInscription).
+const readActaFace = () =>
+  driver.cdp.evaluate(() => {
+    const host = document.querySelector('[data-world-canvas]');
+    const raw = host?.getAttribute('data-acta-face-lines') || '';
+    let lines = [];
+    try {
+      lines = JSON.parse(raw);
+    } catch {
+      lines = [];
+    }
+    return { key: host?.getAttribute('data-acta-face-key') || '', lines };
+  });
+
+// Projected label-card QA for the captured Acta frame (world-label-legibility
+// probe, extended with venue card rects + venueOverlaps for W2-LORE-91-01).
+const readLabelQa = () =>
+  driver.cdp.evaluate(() => {
+    const qa = typeof window.__lexWorldLabelQa === 'function' ? window.__lexWorldLabelQa() : null;
+    if (!qa) return null;
+    return {
+      labels: qa.labels,
+      venueLabels: qa.venueLabels || [],
+      venueOverlaps: qa.venueOverlaps || [],
+      otherLabels: qa.otherLabels || [],
+      actaFaceRect: qa.actaFaceRect || null,
+      camera: qa.camera,
+      canvas: qa.canvas,
+    };
+  });
+
+const clipWords = (text, max) => {
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  let cut = clean.slice(0, max - 1);
+  if (clean[max - 1] !== ' ') {
+    const space = cut.lastIndexOf(' ');
+    if (space > 0) cut = cut.slice(0, space);
+  }
+  return `${cut.replace(/[\s,;:.–—-]+$/u, '')}…`;
+};
+
 const selectEntity = async (entityId) => {
   await driver.waitFor(
     (id) => Boolean(document.querySelector(`[data-testid="world3d-roster-${id}"]`)),
@@ -143,7 +186,20 @@ try {
   assert.match(boardDossier.text, /Acta Diurna/, 'the dossier names the board');
   assert.match(boardDossier.text, /Forum Gazette/, 'the dossier carries the Forum Gazette category');
   assert.match(boardDossier.text, /Hostile War: 3/, 'the stat line reads the live Hostile War count');
-  assert.match(boardDossier.text, /posted this cycle/i, 'the dossier frames the board as this cycle’s posting');
+  assert.match(boardDossier.text, /Acta Diurna · Cycle 1/i, 'F-04: the header stamps the printed act’s own cycle');
+  assert.equal(/posted this cycle/i.test(boardDossier.text), false, 'F-04: no “Posted this cycle” stamp remains');
+
+  // W2-LORE-91-01 — the bronze face is cut from actaDiurnaInscription: cycle +
+  // newest act, war footing, pending dispatch (or its authored fallback).
+  const freshFace = await readActaFace();
+  const freshFaceLines = [
+    'CYCLE 1 — “Trial of Spirit Summons Issued (§9999.9999)”',
+    'HOSTILE WAR · 3 POWERS',
+    'No dispatch waits upon the city’s answer.',
+  ];
+  assert.deepEqual(freshFace.lines, freshFaceLines, 'the bronze face carries the three live cut lines');
+  assert.ok(freshFaceLines.every((line) => line.length <= 56), 'each cut line fits the 56-char bronze measure');
+  assert.equal(freshFace.key, freshFaceLines.join('\n'), 'the face key is the three lines joined');
 
   assert.equal(fresh.lines[0], mood0, 'line 1 repeats the HUD cityMoodLine word for word');
   assert.equal(
@@ -351,6 +407,8 @@ try {
   assert.equal(seededBoard.present, true);
   assert.equal(seededBoard.lines.length, 4, 'four posted lines after the reload');
   assert.match(seededDossier.text, /Hostile War: 3/, 'the war footing survives the reload');
+  assert.match(seededDossier.text, /Acta Diurna · Cycle 37/i, 'F-04: the header stamps the printed entry’s cycle (37)');
+  assert.equal(/posted this cycle/i.test(seededDossier.text), false, 'F-04: the seeded header never says “Posted this cycle”');
 
   // Clipped headline: ≤ 140 chars, ends with `…`, cut on a word boundary, cycle 37.
   const actLine = seededBoard.lines[2];
@@ -391,6 +449,26 @@ try {
   }
   assert.ok(seededBoard.text.includes('The harbour tithe'), 'the board block shows the pending dispatch title');
 
+  // W2-LORE-91-01 — after the reload the bronze has been re-cut to the seeded
+  // record: cycle 37 + the 43-char-clipped act, the same war footing, and the
+  // pending dispatch's title + actor within 56 chars (never its hidden body).
+  const seededFace = await readActaFace();
+  const faceAct = `CYCLE 37 — “${clipWords(seeded.longHeadline, 43)}”`;
+  const seededFaceLines = [
+    faceAct,
+    'HOSTILE WAR · 3 POWERS',
+    'UNANSWERED — “The harbour tithe” — Nyx of the Harbour',
+  ];
+  assert.deepEqual(seededFace.lines, seededFaceLines, 'the bronze face is re-cut from the seeded record');
+  assert.ok(seededFaceLines.every((line) => line.length <= 56), 'every seeded cut line fits the 56-char measure');
+  assert.equal(seededFace.key, seededFaceLines.join('\n'), 'the face key follows the new lines');
+  assert.notEqual(seededFace.key, freshFace.key, 'the accent changes when the record changes');
+  assert.ok(faceAct.endsWith('…”'), 'the face clips the chronicle act with an ellipsis');
+  assert.equal(seeded.longHeadline.charAt(faceAct.length - 14), ' ', 'the face cut lands on a word boundary');
+  for (const hidden of ['E2E_HIDDEN_BODY', 'HIDDEN_OUTCOME_TEXT_E2E', 'THE_OLDER_DEMAND_E2E']) {
+    assert.equal(seededFace.key.includes(hidden), false, `the bronze face never receives ${hidden}`);
+  }
+
   // The Veteran reads the same live lines after the reload (and no hidden text).
   const seededVeteran = await selectEntity('entity_veteran_citizen');
   assert.ok(seededVeteran.text.includes('The harbour tithe'), 'the Veteran reads the live dispatch title');
@@ -405,6 +483,60 @@ try {
   await sleep(900); // let the roster-triggered camera glide settle on the board
   await driver.cdp.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await sleep(250);
+
+  // W2-LORE-91-01: the captured frame is framed on the board and carries zero
+  // overlapping venue-label boxes (positive-area intersection, the same
+  // metric as world-label-legibility.mjs). No label card sits on the bronze
+  // reading face, and the face fills a good part of the frame.
+  const frameQa = await readLabelQa();
+  assert.ok(frameQa, 'the world label QA probe is available for the captured frame');
+  assert.ok(
+    Math.abs(frameQa.camera.target[0] - 2.9) < 0.01 && Math.abs(frameQa.camera.target[2] - 8.95) < 0.01,
+    'the Acta roster click frames the board as its camera target'
+  );
+  assert.ok(frameQa.camera.position[2] < 8.95 - 2.5, 'the Acta camera stands north of the reading face');
+  const faceRect = frameQa.actaFaceRect;
+  assert.ok(faceRect, 'the QA probe projects the Acta reading face');
+  const faceW = faceRect.right - faceRect.left;
+  const faceH = faceRect.bottom - faceRect.top;
+  assert.ok(
+    faceW >= frameQa.canvas.width * 0.3 && faceH >= frameQa.canvas.height * 0.25,
+    `the Acta face fills the frame (${Math.round(faceW)}×${Math.round(faceH)} px of ${frameQa.canvas.width}×${frameQa.canvas.height})`
+  );
+  assert.ok(
+    Math.abs((faceRect.left + faceRect.right) / 2 - frameQa.canvas.width / 2) < frameQa.canvas.width * 0.12 &&
+      Math.abs((faceRect.top + faceRect.bottom) / 2 - frameQa.canvas.height / 2) < frameQa.canvas.height * 0.15,
+    'the Acta face is centred in the frame'
+  );
+  const cardCollides = (a, b) =>
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  const drawnVenues = frameQa.venueLabels.filter((label) => label.visible && label.onScreen);
+  assert.ok(drawnVenues.length >= 1, 'the Libitinarius venue card beside the board is not withdrawn');
+  for (let i = 0; i < drawnVenues.length; i += 1) {
+    for (let j = i + 1; j < drawnVenues.length; j += 1) {
+      const a = drawnVenues[i];
+      const b = drawnVenues[j];
+      const overlapW = Math.min(a.rectPx.right, b.rectPx.right) - Math.max(a.rectPx.left, b.rectPx.left);
+      const overlapH = Math.min(a.rectPx.bottom, b.rectPx.bottom) - Math.max(a.rectPx.top, b.rectPx.top);
+      assert.equal(
+        overlapW > 0 && overlapH > 0,
+        false,
+        `venue cards ${a.title} and ${b.title} overlap by ${overlapW.toFixed(1)}×${overlapH.toFixed(1)} px`
+      );
+    }
+  }
+  assert.deepEqual(frameQa.venueOverlaps, [], 'zero overlapping venue-label boxes in the captured Acta frame');
+  for (const label of drawnVenues) {
+    assert.equal(cardCollides(label.rectPx, faceRect), false, `venue card ${label.title} does not cover the Acta face`);
+  }
+  const onScreenOther = frameQa.otherLabels.filter((label) => label.visible && label.onScreen);
+  for (const label of onScreenOther) {
+    assert.equal(cardCollides(label.rectPx, faceRect), false, `“${label.title}” label does not sit on the Acta face`);
+  }
+  const frameVenues = drawnVenues.map((label) => label.title);
+  const frameOtherCards = onScreenOther.map((label) => label.title);
+
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(SHOT, await driver.cdp.captureScreenshot());
   const dossierInView = await driver.cdp.evaluate(() => {
@@ -427,6 +559,11 @@ try {
       chronicle: seededBoard.lines[2],
       dispatch: dispatchLine,
       veteranCarriesCrier: true,
+      faceLines: seededFace.lines,
+      frameVenues,
+      frameOtherCards,
+      faceRectPx: [Math.round(faceW), Math.round(faceH)],
+      venueOverlaps: frameQa.venueOverlaps.length,
     },
   });
 

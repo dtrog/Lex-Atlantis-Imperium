@@ -1,5 +1,5 @@
 /**
- * Tier 2: Boundary & Corner-Case Suite (80 tests — 5 distinct boundary tests per Feature F1–F16).
+ * Tier 2: Boundary & Corner-Case Suite (86 tests — boundary tests per Feature F1–F17, F16 has 6).
  * Covers edge tiles, 0-AP disabled states, impassable terrain, stun skips, reduced motion,
  * OrbitControls thresholds, corrupt localStorage, and WebGL teardown stress.
  */

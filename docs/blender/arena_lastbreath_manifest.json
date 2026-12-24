@@ -1,0 +1,165 @@
+{
+  "schema": "lex-atlantis.arena-lastbreath-clips.v1",
+  "generator": "scripts/blender/arena_lastbreath_clips.py",
+  "generatorSha256": "c7ec5b6e6107efb4d6e2ea70d38a4fd9de66a460a37c024679c75c62fb11c211",
+  "blender": "5.3.1",
+  "rebuild": "Blender -b --factory-startup -noaudio -P scripts/blender/arena_lastbreath_clips.py && node scripts/asset-provenance.mjs",
+  "fps": 30,
+  "contactSeconds": 0.45,
+  "rigCount": 5,
+  "totals": {
+    "files": 5,
+    "bytes": 284488,
+    "tris": 0,
+    "textures": 0,
+    "meshes": 0,
+    "materials": 0
+  },
+  "files": [
+    {
+      "path": "public/models/verdict/arena_lastbreath_citizen.glb",
+      "bytes": 56836,
+      "sha256": "e354fa979be02e0fc46d61c178cbc71329b96ebe6c5e7144f1f46efc0989090a",
+      "sourceRig": {
+        "path": "public/models/rigged/civic_citizen_rigged.glb",
+        "sha256": "461c8355ec86767f2dcffacddaa5ff13de3d089ead0dd385aceb7c836df8b1b8"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_vanguard.glb",
+      "bytes": 56892,
+      "sha256": "80b3977cce4a8979cc81d9c7eb9f18f73ba055b8bf3bc408d7c5f5e52e91c8c0",
+      "sourceRig": {
+        "path": "public/models/rigged/madchen_vanguard_rigged.glb",
+        "sha256": "06d1ed4be14929eda22dcf4ae065f75b5fdd23461106b55bfaf5465bbd204b2c"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_carnifex.glb",
+      "bytes": 56808,
+      "sha256": "3694cb3fd7451c2e1c95699b148969a3f2c9045bb6ca846314b5cc373e07fb9b",
+      "sourceRig": {
+        "path": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+        "sha256": "13341563d77d1a5f4b06e1341d8dc53adbae2111b8c8bea5795a808348d4dc96"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_heir_female.glb",
+      "bytes": 56904,
+      "sha256": "26f6fde19c2ddc02fbda6f00cc7acfc14f23de7b02c32e80a16796d8a38fea4b",
+      "sourceRig": {
+        "path": "public/models/rigged/heir_female_rigged.glb",
+        "sha256": "c1e604be748cff913b7b9c819a1fe0e7e8904a8e1a246ac26317c55fa067b370"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_heir_male.glb",
+      "bytes": 57048,
+      "sha256": "9268d42aa07bd7db3d45cd02cfcfbbc51aafd143aa2f168044d3c29cf81d12f8",
+      "sourceRig": {
+        "path": "public/models/rigged/heir_male_rigged.glb",
+        "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    }
+  ]
+}

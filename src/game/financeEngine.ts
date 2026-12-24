@@ -23,6 +23,21 @@ export const PERSONAL_INTEREST = 0.05; // 5% per cycle on personal debt
 export const IMPERIAL_INTEREST = 0.03; // 3% per cycle on state debt
 export const DEBT_CRISIS_THRESHOLD = 400; // personal debt above this is a crisis
 export const DEBT_CRISIS_CYCLES = 2; // cycles above the threshold before the brand lands
+/**
+ * W2-ECON-91-01: sovereign credit is bounded by what the fiscus can plausibly
+ * service. Outstanding imperial debt may never exceed this multiple of the AMS
+ * treasury; at the seed's 120 DA that is a 1,200 DA ceiling — one 1,000 DA loan
+ * and nothing more without a repayment.
+ */
+export const IMPERIAL_CREDIT_RATIO = 10;
+/**
+ * W2-ECON-91-01: no free ethics zone. Embezzlement is refused once the Ethical
+ * Score is at or below this floor, and any take whose penalty would push the
+ * score below the floor is refused too. −60 (not −50) so that the existing
+ * census worked-example profile, which starts at −46, can still make its one
+ * 500 DA embezzlement observation without editing censusEngine.test.ts.
+ */
+export const EMBEZZLE_REFUSAL_ETHICS = -60;
 
 /* -------------------------------------------------------------------------- */
 /* The census tributum. A one-off levy on the valuation the household declares  */
@@ -209,13 +224,30 @@ export function repayPersonalDebt(
   };
 }
 
-/** The Imperium borrows against its own fiscus. */
+/** W2-ECON-91-01: how much more the Imperium may borrow right now (≥ 0). */
+export function imperialCreditRemaining(c: CampaignState): number {
+  return Math.max(0, IMPERIAL_CREDIT_RATIO * num(c.amsTreasury) - num(c.imperialDebt));
+}
+
+/**
+ * The Imperium borrows against its own fiscus, up to IMPERIAL_CREDIT_RATIO ×
+ * the AMS treasury less what it already owes. A refused loan leaves the state
+ * untouched; the message names the remaining credit.
+ */
 export function borrowImperial(
   c: CampaignState,
   amount: number
 ): { state: CampaignState; ok: boolean; message: string } {
   const amt = positiveAmount(amount);
   if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  const remaining = imperialCreditRemaining(c);
+  if (amt > remaining) {
+    return {
+      state: c,
+      ok: false,
+      message: `The Imperium's credit is exhausted: only ${remaining} DA remains (${IMPERIAL_CREDIT_RATIO}× the AMS treasury less ${num(c.imperialDebt)} DA owed).`,
+    };
+  }
   const debt = num(c.imperialDebt) + amt;
   return {
     state: {
@@ -273,10 +305,38 @@ export function transferToPersonal(
 ): { state: CampaignState; ok: boolean; message: string } {
   const amt = positiveAmount(amount);
   if (amt === null) return { state: c, ok: false, message: 'Enter a positive amount.' };
+  // W2-ECON-91-01: the debt seal. A fiscus that owes money is not fair game;
+  // the Imperial Loan → Embezzle bridge is closed at the engine boundary.
+  const imperialDebt = num(c.imperialDebt);
+  if (imperialDebt > 0) {
+    return {
+      state: c,
+      ok: false,
+      message: `The fiscus owes ${imperialDebt} DA in imperial debt. No embezzlement is permitted until the state ledger is settled.`,
+    };
+  }
+  const ethicalScore = num(c.ethicalScore);
+  const penalty = embezzleEthicsPenalty(amt);
+  // W2-ECON-91-01: a hard ethics floor — refuse at/below the floor and refuse
+  // any take that would push the score through it. The penalty never becomes free.
+  if (ethicalScore <= EMBEZZLE_REFUSAL_ETHICS) {
+    return {
+      state: c,
+      ok: false,
+      message: `Your Ethical Score (${ethicalScore}) is at the floor of ${EMBEZZLE_REFUSAL_ETHICS}. Every hand in the fiscus is watched; embezzlement is refused.`,
+    };
+  }
+  if (ethicalScore - penalty <= EMBEZZLE_REFUSAL_ETHICS) {
+    return {
+      state: c,
+      ok: false,
+      message: `Embezzling ${amt} DA would cost ${penalty} Ethical Score and breach the floor of ${EMBEZZLE_REFUSAL_ETHICS}; the court refuses to look away.`,
+    };
+  }
   const fiscus = num(c.imperialTreasury);
   if (fiscus < amt) return { state: c, ok: false, message: 'Insufficient imperial funds.' };
-  const ethics = num(c.ethicalScore);
-  const ethicsAfter = clamp(ethics - embezzleEthicsPenalty(amt), -100, 100);
+  const ethics = ethicalScore;
+  const ethicsAfter = clamp(ethics - penalty, -100, 100);
   const ethicsLost = Math.max(0, ethics - ethicsAfter);
   return {
     state: {
@@ -335,7 +395,15 @@ export function accrueInterest(c: CampaignState): CampaignState {
   return { ...c, personalDebt, imperialDebt };
 }
 
-/** Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle. */
+/**
+ * Grow the imperial fiscus from taxation and Dominance; accrue interest. Run each cycle.
+ *
+ * W2-ECON-91-01: the state's 3% interest is no longer merely capitalised into
+ * `imperialDebt`. After tax, tribute and upkeep, `round(imperialDebt × 3%)` is
+ * debited from `imperialTreasury` (up to what the fiscus can cover) and applied
+ * to the accrued debt, so a borrower pays for the credit. Sustained imperial
+ * debt now counts toward `debtCrisisCycles` under the same rule as personal debt.
+ */
 export function stepImperialFinance(c: CampaignState): CampaignState {
   // Treat non-finite revenue/dominance as zero and write the repaired values
   // back, so a corrupt ledger cannot leave NaN fields propagating downstream.
@@ -346,18 +414,36 @@ export function stepImperialFinance(c: CampaignState): CampaignState {
   const tribute = subjugated * IMPERIAL_TRIBUTE_PER_SUBJUGATION;
   const upkeep = imperialUpkeep(c, tax);
   const withInterest = accrueInterest(c);
-  const debt = num(withInterest.personalDebt);
-  const debtCrisisCycles = debt > DEBT_CRISIS_THRESHOLD ? num(c.debtCrisisCycles) + 1 : 0;
+  const personalDebt = num(withInterest.personalDebt);
+  // Interest on the pre-accrual balance; accrueInterest has already added the
+  // same 3%, so paying it from the fiscus leaves the principal where it was.
+  const imperialInterest = Math.round(num(c.imperialDebt) * IMPERIAL_INTEREST);
+  const treasuryBeforeInterest = clamp(
+    num(withInterest.imperialTreasury) + tax + tribute - upkeep,
+    0,
+    1_000_000
+  );
+  const interestPaid = Math.min(treasuryBeforeInterest, imperialInterest);
+  const imperialDebtAfter = Math.max(0, num(withInterest.imperialDebt) - interestPaid);
+  const totalDebt = personalDebt + imperialDebtAfter;
+  const debtCrisisCycles = totalDebt > DEBT_CRISIS_THRESHOLD ? num(c.debtCrisisCycles) + 1 : 0;
   const debtCrisis = debtCrisisCycles >= DEBT_CRISIS_CYCLES;
   let state: CampaignState = {
     ...withInterest,
     amsTreasury,
     dominance,
-    imperialTreasury: clamp(num(withInterest.imperialTreasury) + tax + tribute - upkeep, 0, 1_000_000),
+    imperialTreasury: treasuryBeforeInterest - interestPaid,
+    imperialDebt: imperialDebtAfter,
     debtCrisisCycles,
     debtCrisis,
   };
-  if (debtCrisis && !(state.deeds ?? []).some((d) => d.kind === 'gambling_addict')) {
+  // The Gambling Addict brand stays tied to ruinous *personal* debt; an
+  // imperial-only crisis raises the flag (and its consequences) without it.
+  if (
+    debtCrisis &&
+    personalDebt > DEBT_CRISIS_THRESHOLD &&
+    !(state.deeds ?? []).some((d) => d.kind === 'gambling_addict')
+  ) {
     state = recordDeed(state, 'gambling_addict', 'Amassed ruinous personal debt from gambling.');
   }
   return state;

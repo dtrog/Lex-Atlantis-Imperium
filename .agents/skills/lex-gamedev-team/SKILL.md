@@ -1,6 +1,6 @@
 ---
 name: lex-gamedev-team
-description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: eighteen specialist seats, shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
+description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: sixteen specialist seats (Wave 91 consolidated roster), shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
 whenToUse: 'Use when planning, running or validating a gamedev review/implementation wave for Lex Atlantis: Imperium, when adding a specialist seat, writing a Wave report or synthesis, or checking wave completeness with npm run wave:check.'
 ---
 
@@ -19,16 +19,16 @@ surface; shrink the old 2D chrome; keep the world mouse-clickable. No screen
 overlay that softens the render; ink = geometry (`EdgesGeometry`), materials,
 silhouette and lighting.
 
-## The eighteen seats (plus lead)
+## The sixteen seats (plus lead; consolidated from Wave 91)
 
 | Seat | File in `docs/gamedev-team/wave-N/` | Question |
 | :--- | :--- | :--- |
 | Redteam + Testing | `01-redteam-and-testing.md` | How can we break it? What test is missing? |
 | Gameplay + Onboarding | `02-gameplay-and-onboarding.md` | Does the first ten minutes work? |
-| Psychologist + Personas | `03-player-psychology-personas.md` | Do criminal / sadistic / Machiavellian players feel agency? |
+| Psychologist + Player Personas **+ merged 17–18** | `03-player-psychology-personas.md` | Do criminal / sadistic / Machiavellian players feel agency? Does the dark-triad payoff satisfy, and does the inner cost (trauma, bloodlust, asceticism, bonds) land? Since Wave 91 this seat also carries the former Wicked/Sadistic/Machiavellian Gamers and Psychiatrist briefs as labelled subsections |
 | Eugenicist | `04-eugenicist-doctrine.md` | Is the heredity/breeding doctrine faithfully and safely staged? |
 | Storyteller + Lore | `05-storyteller-lore.md` | Does the city tell the story? |
-| Art Director | `06-art-director.md` | Does it read as ink-woodcut cyberpunk? |
+| Art Director **+ merged 19** | `06-art-director.md` | Does it read as ink-woodcut cyberpunk? Since Wave 91 this seat also carries the former Asset Forge brief (Blender/GIMP/image-gen rebuild recipe, provenance and manifest gate) |
 | Art Refiner | `07-art-refiner.md` | What exact geometry/material/label fix buys the most detail? |
 | Programmer | `08-programmer.md` | What is the technical truth (input, perf, architecture)? |
 | Audio Engineer | `09-audio-engineer.md` | Can the city be heard — score, crowd, SFX, TTS? |
@@ -39,20 +39,23 @@ silhouette and lighting.
 | Zersetzunger | `14-zersetzung-officer.md` | Can a covert operator run a real, legible subversion loop — and do rival schemes count? |
 | Propagandist | `15-propagandist.md` | Does information warfare change what the city believes, and can the player see it? |
 | Economist | `16-economist.md` | Do treasury, trade, licences, fees and rations close as a sane economy? |
-| Wicked / Sadistic / Machiavellian Gamers | `17-wicked-sadistic-machiavellian-gamers.md` | Does the dark playstyle triad — wicked transgressor, sadist who savours suffering, Machiavellian schemer — each have a supported verb loop, honest trade-offs and an identity that answers back? |
-| Psychiatrist | `18-psychiatrist.md` | Is the mind of Atlantis real — psyche states, asylum therapy, the court psychiatrist and the Psychiatrist office faithful as gameplay? |
-
 The first ten are the core panel (the original fourteen roles, consolidated).
 At the user's direction, Wave 19 expanded the team with seats 11–16 so the panel
 also hears the different player kinds, crime economics, the chemist, the
 Zersetzunger, the propagandist and the economist; Wave 74 (user direction,
-2026-12-23) added the dark-gamers triad seat and the dedicated Psychiatrist.
-These are distinct voices, not synonyms to merge back into the core seats. A
-wave opened before the expansion (Wave 1, 13–18) keeps its original ten-report
-roster; review waves from Wave 19 require all sixteen reports, and review waves
-from Wave 74 require all eighteen. Implementation-only follow-up waves (four
-seats, e.g. Wave 20) use the gate's `--implementation` flag and validate their present
-reports; do not confuse them with review waves.
+2026-12-23) added the dark-gamers triad seat and the dedicated Psychiatrist;
+Wave 87 added the nineteenth seat, Asset Forge. These are distinct voices, not
+synonyms to merge back into the core seats. At the user's direction
+(2026-12-24) **Wave 91 consolidated the panel back to sixteen actors** to match
+the sixteen-agent concurrency ceiling: seats 17–18 are merged into seat 03
+(dark-triad gamers + Psychiatrist) and seat 19 (Asset Forge) into seat 06, each
+kept as a labelled subsection of that seat's single report. Waves 87–90 keep
+their historical nineteen-seat roster. A wave opened before the expansion
+(Wave 1, 13–18) keeps its original ten-report roster; review waves from Wave 19
+require all sixteen reports, from Wave 74 eighteen, from Wave 87 nineteen, and
+from Wave 91 sixteen again (the consolidated roster). Implementation-only
+follow-up waves (four seats, e.g. Wave 20) use the gate's `--implementation` flag
+and validate their present reports; do not confuse them with review waves.
 
 ## Wave lifecycle
 
@@ -68,8 +71,9 @@ reports; do not confuse them with review waves.
    `npm run wave:check -- --wave N --require-synthesis` once the synthesis exists.
    `git status --short` should show nothing unexpected outside the wave folder
    (remember the pre-wave working tree may already be dirty). For a review wave
-   from Wave 19 the gate fails closed on a missing seat (16/16, 18/18 from
-   Wave 74) and requires
+   from Wave 19 the gate fails closed on a missing seat (16/16; 18/18 from
+   Wave 74; 19/19 for Waves 87–90; 16/16 again from Wave 91, the consolidated
+   roster) and requires
    `Evidence inspected` and `Findings` as well as the three original frozen
    headings. For an implementation-only follow-up wave pass `--implementation`:
    `npm run wave:check -- --wave 20 --implementation --require-synthesis`;
@@ -79,7 +83,10 @@ reports; do not confuse them with review waves.
    writes `00-synthesis.md`. The Wave-2 queue goes in `LEARNINGS.md` too.
 5. **Implement next wave.** Only accepted, disjoint file scopes. Run `npm run lint`,
    the focused `tsx --test` files, the one focused SwiftShader E2E, then the whole
-   `npm test`; capture screenshots via the E2E. Prefer one district/ritual per
+   `npm test`; capture screenshots via the E2E. If any primary verb changed or a
+   fix should make a verb work, run the critical-verb smoke both ways:
+   `npm run smoke:verbs -- --json` (whole manifest, exit 0) and
+   `npm run smoke:verbs -- --only <id>` (one verb). Prefer one district/ritual per
    iteration. Do not re-introduce the old screen overlay.
 6. **Validate wave.** Redteam/Testing + the owning specialists re-review the
    changes; update `LEARNINGS.md` with what held/failed.
@@ -126,6 +133,29 @@ Complete task-XX and reply with ≤10 lines + the path.
   → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`.
   `SWIFTSHADER=1` is only an explicit fallback on hosts without a GPU; its lighting
   and outlines are not the player-visible tier.
+- Critical-verb smoke (`npm run smoke:verbs`, W2-VERB-SMOKE-01): the manifest in
+  `tests/e2e/verb-smoke-manifest.mjs` clicks the real primary CTA for the Mädchen
+  First Blood entry, the Arena First Blood card, the first Mädchen operation, the
+  arena fatality verdict, the HUD Advance Cycle button and the Civic Quarter
+  landmark — plus one deliberately ineligible Mädchen seed that must stay
+  disabled with a visible refusal reason. Every verb gets a fresh Chrome; a
+  browser exception, console.error, WebGL error, missing CTA, disabled eligible
+  CTA or dead next-state marker is `failed`; a gated-by-design seed is
+  `expected-disabled` (never clicked, never a failure). `--json` is one JSON
+  document on stdout — when piping through npm add `--silent` (`npm run --silent
+  smoke:verbs -- --json`), otherwise npm prints its own two-line banner first.
+  `--only <id>[,<id>]` runs a subset, `--out <file>` writes the JSON document to a
+  file (pure even with npm's banner), `--shots <dir>` saves a PNG per verb. It is
+  sequential by default (one fresh Chrome + server per verb; `--jobs 2` was tried
+  on 2026-12-24 and both WebGL Chromes died with "CDP WebSocket closed", so >1 is
+  experimental only). It never builds silently: it tests the current `dist` and
+  warns when `dist/index.html` is older than `src`; pass `--build` to rebuild once
+  upfront. Each verb is one `?autostart=1` boot; the seed (`hegemon: true` + its
+  fixture) is written into the autosave and reloaded through the visible
+  Save → Load Autosave dialog. `--guard-fixture` proves the classifier with no
+  browser: synthetic browser exception, disabled eligible CTA, missing CTA, dead
+  marker and gate-leak cases must come out `failed`; it exits 1 by design when
+  the guard is intact.
 - Keep a wave small enough that one focused E2E proves it. If an E2E flakes under
   SwiftShader, fix the test race (wait for real state), do not hand-wave it.
 - Docs are gameplay: update `docs/civic-life-and-quarter.md`,
@@ -154,7 +184,9 @@ Complete task-XX and reply with ≤10 lines + the path.
 
 - Don't let a seat edit app code in a review wave.
 - Don't drop or merge the expanded voices (11–16) back into the core seats, and don't
-  add a further seat without the user's direction.
+  add a further seat without the user's direction. The one sanctioned merge is the
+  user-directed Wave 91 consolidation: seats 17–18 live inside seat 03 and seat 19
+  inside seat 06 — keep those labelled subsections.
 - Don't write a report without `file:line`/measured evidence.
 - Don't add a new 2D dashboard for an AI/world feature; wire it into the speech
   bubble, dossier, barker, companion drawer or world cue.

@@ -16,6 +16,10 @@ import {
   type RigWeaponKind,
   type VisualThemeId,
 } from '../components/scene3d/index';
+import {
+  SkinnedCastAnimator,
+  buildSkinnedCastClips,
+} from '../components/world3d/skinnedCastAnimation';
 
 const ALL_HUMANOID_ARCHETYPES = Object.keys(
   HUMANOID_ARCHETYPE_PRESETS,
@@ -906,4 +910,283 @@ test('CombatVfxManager blood pools: persistent flat decals, deterministic variat
   capVfx.update(0.016);
   assert.equal(capVfx.getBloodPoolCount(), 0, 'spawning after dispose is ignored');
   assert.equal(capScene.children.length, 0);
+});
+
+test('W2-VERDICT-CONTACT-01: verdict VFX are a tapered crescent, a thin shockwave and soft sprites', () => {
+  const scene = new THREE.Scene();
+  const vfx = new CombatVfxManager(scene);
+  vfx.spawnSlashArc({
+    origin: [0, 1.4, 0],
+    directionYaw: 0.4,
+    element: 'imperial',
+    color: 0xffd27a,
+    scale: 2.1,
+    duration: 0.58,
+  });
+  const slash = scene.children.find((c) => c.name === 'vfx_slash_arc') as THREE.Mesh;
+  assert.ok(slash, 'the slash mesh is spawned');
+  const torus = slash.geometry as THREE.TorusGeometry;
+  assert.ok(torus instanceof THREE.TorusGeometry, 'slash must be a torus crescent');
+  assert.ok(torus.parameters.radius <= 0.62, `slash major radius ${torus.parameters.radius}`);
+  assert.ok(torus.parameters.tube <= 0.022, `slash tube ${torus.parameters.tube}`);
+  assert.ok(Math.abs(torus.parameters.arc - Math.PI * 0.72) < 1e-9, 'slash arc is 0.72π');
+  const slashMat = slash.material as THREE.MeshBasicMaterial;
+  assert.equal(slashMat.opacity, 0.42, 'slash starts at the translucent baseOpacity');
+  assert.equal(slashMat.vertexColors, true, 'slash carries the vertex-colour taper');
+  const taper = torus.getAttribute('color') as THREE.BufferAttribute;
+  const slashUv = torus.getAttribute('uv') as THREE.BufferAttribute;
+  assert.ok(taper, 'shared slash geometry must have the taper colour attribute');
+  assert.equal(taper.count, slashUv.count);
+  let endMax = 0;
+  let bellyMax = 0;
+  for (let i = 0; i < slashUv.count; i++) {
+    const ramp = taper.getX(i);
+    assert.equal(taper.getY(i), ramp);
+    assert.equal(taper.getZ(i), ramp);
+    const u = slashUv.getX(i);
+    if (u <= 0.001 || u >= 0.999) endMax = Math.max(endMax, ramp);
+    if (Math.abs(u - 0.5) < 0.03) bellyMax = Math.max(bellyMax, ramp);
+  }
+  assert.ok(endMax < 0.05, `slash tips taper to zero, got ${endMax}`);
+  assert.ok(bellyMax > 0.9, `slash belly stays bright, got ${bellyMax}`);
+
+  const slashDt = 0.05;
+  vfx.update(slashDt);
+  const slashP = slashDt / 0.58;
+  assert.ok(
+    Math.abs(slashMat.opacity - 0.42 * Math.pow(1 - slashP, 1.6)) < 1e-6,
+    `slash fade mismatch: ${slashMat.opacity}`,
+  );
+  assert.ok(
+    Math.abs(slash.scale.x - 2.1 * (0.85 + 0.22 * slashP)) < 1e-5,
+    `slash scale mismatch: ${slash.scale.x}`,
+  );
+  assert.ok(slashMat.opacity < 0.42 && slashMat.opacity > 0.3, 'slash is visibly dimmer one frame in');
+
+  // The thin shockwave ring: a 0.885 inner/outer ratio, not the old 0.32..0.52 plate.
+  const waveScene = new THREE.Scene();
+  const wave = new CombatVfxManager(waveScene);
+  wave.spawnShockwaveRing({
+    position: [0, 0.05, 0],
+    element: 'imperial',
+    maxRadius: 2.25,
+    duration: 0.32,
+  });
+  const ring = waveScene.children.find((c) => c.name === 'vfx_shockwave_ring') as THREE.Mesh;
+  assert.ok(ring, 'the shockwave ring is spawned');
+  const ringGeo = ring.geometry as THREE.RingGeometry;
+  assert.ok(ringGeo instanceof THREE.RingGeometry, 'shockwave must be a ring geometry');
+  assert.equal(ringGeo.parameters.innerRadius, 0.46);
+  assert.equal(ringGeo.parameters.outerRadius, 0.52);
+  assert.ok(
+    Math.abs(ringGeo.parameters.innerRadius / ringGeo.parameters.outerRadius - 0.885) < 0.01,
+    'shockwave ring is thin (ratio ≈ 0.885)',
+  );
+  const ringMat = ring.material as THREE.MeshBasicMaterial;
+  assert.equal(ringMat.opacity, 0.6, 'shockwave starts at 0.6 opacity');
+  wave.update(0.04);
+  const ringP = 0.04 / 0.32;
+  assert.ok(
+    Math.abs(ringMat.opacity - 0.6 * Math.pow(1 - ringP, 1.8)) < 1e-6,
+    `shockwave fade mismatch: ${ringMat.opacity}`,
+  );
+  assert.ok(
+    Math.abs(ring.scale.x - (0.5 + (2.25 / 0.52 - 0.5) * ringP)) < 1e-5,
+    'shockwave keeps its maxRadius-driven scale curve',
+  );
+
+  // The slash still expires back out of the pool on its own duration.
+  const expiryScene = new THREE.Scene();
+  const expiry = new CombatVfxManager(expiryScene);
+  expiry.spawnSlashArc({ origin: [0, 1, 0], element: 'imperial' });
+  assert.equal(expiry.getActiveCount(), 1);
+  let sawSlashMesh = false;
+  for (let i = 0; i < 12; i++) {
+    expiry.update(0.05);
+    if (expiryScene.children.some((c) => c.name === 'vfx_slash_arc')) sawSlashMesh = true;
+  }
+  assert.ok(sawSlashMesh, 'slash mesh is in the active scene during its lifetime');
+  assert.equal(expiry.getActiveCount(), 0, 'slash expires after 0.6 s at the default 0.32 s duration');
+  assert.equal(expiryScene.children.length, 0);
+
+  // Headless (no document) hit burst has no map; with a canvas it uses the soft puff sprite.
+  const headlessScene = new THREE.Scene();
+  const headless = new CombatVfxManager(headlessScene);
+  headless.spawnHitBurst({ position: [0, 1, 0], element: 'pyro', count: 12 });
+  const headlessBurst = headlessScene.children.find((c) => c.name === 'vfx_hit_burst') as THREE.Points;
+  const headlessMat = headlessBurst.material as THREE.PointsMaterial;
+  assert.equal(headlessMat.map, null, 'headless fallback stays map-less');
+  assert.equal(headlessMat.size, 0.10, 'hit burst particles shrink to soft 0.10 sprites');
+
+  const previousDocument = (globalThis as { document?: unknown }).document;
+  try {
+    const gradient = { addColorStop: (_offset: number, _color: string) => {} };
+    const ctx = {
+      fillStyle: '' as string | CanvasGradient,
+      strokeStyle: '',
+      lineWidth: 1,
+      createRadialGradient: () => gradient,
+      fillRect: () => {},
+      clearRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      closePath: () => {},
+      stroke: () => {},
+    };
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
+    };
+    const spriteScene = new THREE.Scene();
+    const spriteVfx = new CombatVfxManager(spriteScene);
+    spriteVfx.spawnHitBurst({ position: [0, 1, 0], element: 'pyro', count: 12 });
+    const spriteBurst = spriteScene.children.find((c) => c.name === 'vfx_hit_burst') as THREE.Points;
+    const spriteMat = spriteBurst.material as THREE.PointsMaterial;
+    assert.ok(spriteMat.map, 'hit burst PointsMaterial.map must be non-null when a canvas exists');
+    assert.ok(spriteMat.map instanceof THREE.CanvasTexture, 'hit burst uses the shared soft CanvasTexture');
+    assert.equal(spriteMat.map, (spriteVfx as unknown as { softPuffTexture: THREE.Texture }).softPuffTexture);
+    spriteVfx.dispose();
+    assert.equal(spriteScene.children.length, 0, 'dispose clears the sprite scene');
+  } finally {
+    if (previousDocument === undefined) {
+      delete (globalThis as { document?: unknown }).document;
+    } else {
+      (globalThis as { document?: unknown }).document = previousDocument;
+    }
+  }
+
+  vfx.dispose();
+  wave.dispose();
+  expiry.dispose();
+  headless.dispose();
+});
+
+test('W2-VERDICT-CONTACT-01: triggerFlinch twitches a fallen actor and a beast, then settles without reviving them', () => {
+  const rig = buildArticulatedHumanoid({ archetype: 'citizen' });
+  const ctrl = new ActorAnimController(rig);
+  ctrl.setState('defeat');
+  for (let i = 0; i < 25; i += 1) ctrl.update(0.04, 1 + i * 0.04);
+  assert.equal(ctrl.getState(), 'defeat');
+  const heldPelvisZ = rig.parts.pelvis.rotation.z;
+  const restHead = rig.parts.head.rotation.x;
+  const restTorso = rig.parts.torso.rotation.x;
+  const restLeftArmZ = rig.parts.leftArm.rotation.z;
+  assert.equal(ctrl.flinchPeak, 0);
+  assert.equal(ctrl.getSnapshot().flinchPeak, 0);
+
+  ctrl.triggerFlinch();
+  assert.equal(ctrl.flinchPeak, 1, 'triggerFlinch raises the 0..1 pulse');
+  assert.equal(ctrl.getSnapshot().flinchPeak, 1, 'the pulse is exposed on the snapshot');
+  assert.equal(ctrl.getState(), 'defeat', 'triggering a flinch never revives the body');
+
+  let deepestHead = 0;
+  let deepestTorso = 0;
+  let deepestArm = 0;
+  for (let i = 0; i < 4; i += 1) {
+    ctrl.update(0.02, 20 + i * 0.02);
+    deepestHead = Math.max(deepestHead, restHead - rig.parts.head.rotation.x);
+    deepestTorso = Math.max(deepestTorso, restTorso - rig.parts.torso.rotation.x);
+    deepestArm = Math.max(deepestArm, restLeftArmZ - rig.parts.leftArm.rotation.z);
+  }
+  assert.ok(deepestHead > 0.08, `head should pitch through the twitch, got ${deepestHead}`);
+  assert.ok(deepestTorso > 0.04, `torso should pitch through the twitch, got ${deepestTorso}`);
+  assert.ok(deepestArm > 0.05, `left arm should drop through the twitch, got ${deepestArm}`);
+  assert.ok(Math.abs(ctrl.flinchPeak - 0.75) < 1e-6, `pulse decays linearly: ${ctrl.flinchPeak}`);
+  assert.equal(ctrl.getState(), 'defeat');
+  assert.equal(ctrl.getSnapshot().progress, 1, 'the defeat hold stays clamped at its final frame');
+
+  for (let i = 0; i < 40; i += 1) ctrl.update(0.02, 21 + i * 0.02);
+  assert.equal(ctrl.flinchPeak, 0, 'the pulse is spent within 0.32 s');
+  assert.equal(ctrl.getState(), 'defeat', 'the fallen body stays fallen after the twitch');
+  assert.ok(Math.abs(rig.parts.pelvis.rotation.z - heldPelvisZ) < 0.01, 'the held fall did not move');
+  assert.ok(Math.abs(rig.parts.head.rotation.x - restHead) < 0.01, 'the head settles back to its defeat pose');
+  assert.ok(Math.abs(rig.parts.leftArm.rotation.z - restLeftArmZ) < 0.01, 'the arm settles back to its defeat pose');
+
+  // Reduced motion keeps the pulse but scales the visible twitch by motionAmp (0.2).
+  ctrl.triggerFlinch();
+  ctrl.update(0.02, 40, true);
+  const reducedHead = restHead - rig.parts.head.rotation.x;
+  assert.ok(reducedHead > 0.02 && reducedHead < 0.08, `reduced-motion twitch ${reducedHead}`);
+  for (let i = 0; i < 25; i += 1) ctrl.update(0.02, 41 + i * 0.02, true);
+  assert.equal(ctrl.flinchPeak, 0);
+  assert.equal(ctrl.getState(), 'defeat');
+
+  // Beasts get the same decaying contact pulse as a small leg shake.
+  const beast = buildArticulatedBeast({ archetype: ALL_BEAST_ARCHETYPES[0] });
+  const beastCtrl = new ActorAnimController(beast);
+  beastCtrl.setState('defeat');
+  for (let i = 0; i < 25; i += 1) beastCtrl.update(0.04, 1 + i * 0.04);
+  const beastLegs = beast.parts.beastLegs!;
+  const restLegs = beastLegs.map((leg) => leg.rotation.x);
+  const heldBeastPelvis = beast.parts.pelvis.rotation.z;
+  beastCtrl.triggerFlinch();
+  assert.equal(beastCtrl.getState(), 'defeat');
+  let maxLegDelta = 0;
+  for (let i = 0; i < 8; i += 1) {
+    beastCtrl.update(0.02, 30 + i * 0.02);
+    for (let k = 0; k < 4; k += 1) {
+      maxLegDelta = Math.max(maxLegDelta, Math.abs(beastLegs[k].rotation.x - restLegs[k]));
+    }
+  }
+  assert.ok(maxLegDelta > 0.01, `beast legs should shake through the pulse, got ${maxLegDelta}`);
+  assert.equal(beastCtrl.getState(), 'defeat');
+  for (let i = 0; i < 30; i += 1) beastCtrl.update(0.02, 31 + i * 0.02);
+  assert.equal(beastCtrl.flinchPeak, 0);
+  assert.equal(beastCtrl.getState(), 'defeat');
+  assert.ok(Math.abs(beast.parts.pelvis.rotation.z - heldBeastPelvis) < 0.01, 'the beast keeps its held fall');
+
+  rig.dispose();
+  beast.dispose();
+});
+
+test('W2-VERDICT-CONTACT-01: SkinnedCastAnimator layers the contact twitch on the defeat clip without accumulation', () => {
+  const root = new THREE.Group();
+  for (const name of [
+    'root', 'pelvis', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'upperArmR',
+    'foreArmL', 'foreArmR', 'handL', 'handR', 'thighL', 'thighR', 'shinL', 'shinR',
+    'footL', 'footR', 'cape',
+  ]) {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    root.add(bone);
+  }
+  const clips = buildSkinnedCastClips(root, 'humanoid');
+  assert.ok(clips, 'the synthetic humanoid skeleton builds its clips');
+  let flinchPeak = 0;
+  const controller = {
+    getState: () => 'defeat',
+    getSnapshot: () => ({
+      state: 'defeat',
+      stateTime: 1.25,
+      stateDuration: 1.25,
+      progress: 1,
+      flinchPeak,
+    }),
+  };
+  const animator = new SkinnedCastAnimator(root, clips!, controller);
+  for (let i = 0; i < 30; i += 1) animator.update(0.04, false);
+  assert.equal(animator.state, 'defeat');
+  const head = root.getObjectByName('head') as THREE.Bone;
+  const leftArm = root.getObjectByName('upperArmL') as THREE.Bone;
+  const rightArm = root.getObjectByName('upperArmR') as THREE.Bone;
+  const headBefore = head.quaternion.clone();
+  const leftArmBefore = leftArm.quaternion.clone();
+  const rightArmBefore = rightArm.quaternion.clone();
+
+  flinchPeak = 1;
+  animator.update(0.016, false);
+  const headTwitch = headBefore.angleTo(head.quaternion);
+  const leftArmTwitch = leftArmBefore.angleTo(leftArm.quaternion);
+  const rightArmTwitch = rightArmBefore.angleTo(rightArm.quaternion);
+  assert.ok(headTwitch > 0.2 && headTwitch < 0.24, `skinned head additive pitch ${headTwitch}`);
+  assert.ok(leftArmTwitch > 0.28 && leftArmTwitch < 0.32, `skinned left arm additive roll ${leftArmTwitch}`);
+  assert.ok(rightArmTwitch > 0.22 && rightArmTwitch < 0.26, `skinned right arm additive roll ${rightArmTwitch}`);
+
+  flinchPeak = 0;
+  animator.update(0.016, false);
+  assert.ok(headBefore.angleTo(head.quaternion) < 1e-3, 'a zero pulse leaves no residue on the head');
+  assert.ok(leftArmBefore.angleTo(leftArm.quaternion) < 1e-3, 'a zero pulse leaves no residue on the arm');
+  assert.ok(rightArmBefore.angleTo(rightArm.quaternion) < 1e-3);
+  assert.equal(animator.state, 'defeat', 'the skinned body stays in its defeat hold');
+  animator.dispose();
 });

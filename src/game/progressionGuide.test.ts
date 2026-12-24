@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createInitialCampaign } from './strategyEngine';
 import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
 import { CIVIC_DUTIES } from './civicRoleEngine';
+import MadchenOperationsPanel from '../components/MadchenOperationsPanel';
+import { madchenOperationReadiness, performMadchenOperation, recordMadchenArenaVictory } from './madchenOperations';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -12,7 +17,7 @@ import {
   getGuidedNextStep,
   nextObjectives,
 } from './progressionGuide';
-import type { CampaignState } from './types';
+import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
   name: 'Aurelia Vex',
@@ -257,3 +262,226 @@ test("W2-KINDS-02 — the Broker's Scale objective is shown until the last resul
 function civicDutyChoices() {
   return CIVIC_DUTIES.flatMap((duty) => duty.choices.map((choice) => ({ duty, choice })));
 }
+
+// ── W2-ONBOARD-01 — the Elite Mädchen's next click is named, explained and one click away ──
+
+function eliteHeir(bloodlust: number): DynastyHeir {
+  return {
+    id: 'heir_blade',
+    name: 'Sexta Vex',
+    gender: 'female',
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 4, resilience: 5 },
+    generation: 2,
+    bornCycle: 0,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: false,
+    tutoringLevel: 0,
+    affinity: 40,
+    politicalStance: 'Civic Reform',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    psyche: 100,
+    madchen: {
+      enrolled: true,
+      trainingCycles: 4,
+      graduated: true,
+      firstBloodCycle: 1,
+      bloodlust,
+      heat: 0,
+      operations: [],
+    },
+    combatXp: 0,
+    combatLevel: 1,
+  };
+}
+
+/** A Stage-4 Domus whose only Mädchen graduated with four bloods and has 3000 DA. */
+function eliteCampaign(bloodlust = 62): CampaignState {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+    dominance: 30,
+    cycle: 4,
+    dinarii: 3000,
+    dynasty: { ...base.dynasty, spouseName: 'Livia Vex', heirs: [eliteHeir(bloodlust)] },
+  };
+}
+
+function renderOpsPanel(campaign: CampaignState): string {
+  return renderToStaticMarkup(
+    React.createElement(MadchenOperationsPanel, {
+      campaign,
+      onExecute: () => ({ ok: false, message: 'test stub' }),
+      onEnterBloodRite: () => {},
+    })
+  );
+}
+
+function buttonTag(html: string, testId: string): string {
+  return html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
+}
+
+test('W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domus Hub', () => {
+  const elite = eliteCampaign(62);
+  assert.equal(deriveProgressionStage(elite), 'domus');
+  const guided = getGuidedNextStep(elite);
+  assert.equal(guided.stage, 'domus');
+  assert.equal(guided.cta, 'Open the Mädchen Dossier');
+  assert.notEqual(guided.cta, 'Open the Domus Hub');
+  assert.equal(guided.theater, 'polity');
+  assert.equal(guided.politySubTab, 'lineage');
+  assert.equal(guided.anchor, 'madchen-operations-panel');
+  assert.match(guided.title, /Sexta Vex/);
+  assert.match(guided.title, /Elite/);
+  assert.match(guided.title, /Sabotage/);
+
+  // The CTA must land on a real element: the panel carries that test id...
+  const panel = readFileSync(new URL('../components/MadchenOperationsPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /<section data-testid="madchen-operations-panel"/);
+  // ...and the banner's scroll registry knows the new anchor.
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  const anchors = app.match(/const GUIDE_ANCHORS = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? '';
+  assert.match(anchors, /'madchen-operations-panel'/);
+  // Entering through the guide intent resets the Domus tab to the House & Heirs roster.
+  const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
+  assert.match(polity, /if \(externalSubTab === 'lineage'\) setDomusTab\('family'\);/);
+});
+
+test('W2-ONBOARD-01: the requirement text lives in the guide title because the detail is hidden below 1024px', () => {
+  const camp = eliteCampaign(54);
+  const third = {
+    ...camp,
+    dynasty: {
+      ...camp.dynasty,
+      heirs: [
+        {
+          ...camp.dynasty.heirs[0],
+          madchen: {
+            enrolled: true,
+            trainingCycles: 4,
+            graduated: false,
+            firstBloodCycle: 1,
+            bloodlust: 54,
+            bloodRites: { completed: 3, fatalities: 2, humiliations: 2 },
+          },
+        },
+      ],
+    },
+  };
+  const guided = getGuidedNextStep(third);
+  assert.equal(guided.cta, 'Open the Blood Rite Missions');
+  assert.equal(guided.anchor, 'madchen-blood-rites');
+  assert.match(guided.title, /Fourth Blood/);
+  assert.match(guided.title, /3 slay \+ 3 humiliations/);
+  assert.match(guided.title, /60 bloodlust/);
+  // The banner renders guided.detail only at lg and up; the title is always shown.
+  const banner = readFileSync(new URL('../components/CampaignObjectivesPanel.tsx', import.meta.url), 'utf8');
+  assert.match(banner, /className="hidden lg:inline[^"]*"> — \{guided\.detail\}/);
+  assert.match(banner, /font-display text-\[13px\] font-bold text-\[#F5DBA0\]">\{guided\.title\}</);
+});
+
+test('W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and Feed the ledger offers the 3 wins', () => {
+  const fresh = eliteCampaign(62);
+  const target = fresh.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive);
+  assert.ok(target, 'a live foreign regulator is the first target');
+  const sabotage = performMadchenOperation(fresh, 'heir_blade', 'sabotage', target!.id, { roll: 0.01 });
+  assert.equal(sabotage.success, true);
+  const bombing = performMadchenOperation(sabotage.state, 'heir_blade', 'bombing', target!.id, { roll: 0.01 });
+  assert.equal(bombing.success, true);
+  const afterTwo = bombing.state;
+  assert.equal(afterTwo.dynasty.heirs[0].madchen?.bloodlust, 22, '62 − 15 − 25 = 22');
+
+  const readiness = madchenOperationReadiness(afterTwo, 'heir_blade', 'assassination', target!.id);
+  assert.equal(readiness.ok, false);
+  assert.equal(readiness.reason, 'Assassination needs 40 bloodlust (has 22). Win more arena bouts to feed the ledger.');
+
+  const guided = getGuidedNextStep(afterTwo);
+  assert.equal(guided.cta, 'Open the Mädchen Dossier');
+  assert.equal(guided.anchor, 'madchen-operations-panel');
+  assert.equal(guided.politySubTab, 'lineage');
+  assert.match(guided.title, /Assassination/);
+  assert.match(guided.title, /3 wins to go/);
+
+  const html = renderOpsPanel(afterTwo);
+  // The sentence is a real text node, not only a title attribute.
+  assert.ok(html.includes(`>${readiness.reason}</p>`), 'the refusal reason is visible text');
+  const assassinationTag = buttonTag(html, 'madchen-op-assassination-heir_blade');
+  assert.match(assassinationTag, / disabled=""/, 'assassination is disabled until 40 bloodlust');
+  assert.match(assassinationTag, /title="Assassination needs 40 bloodlust \(has 22\)\. Win more arena bouts to feed the ledger\."/);
+  const describedBy = assassinationTag.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(describedBy, 'the disabled button is described by the visible reason');
+  const describedText = html.match(new RegExp(`<p id="${describedBy}"[^>]*>([^<]*)</p>`))?.[1];
+  assert.equal(describedText, readiness.reason, 'aria-describedby resolves to that text');
+  assert.ok(html.includes('data-testid="madchen-op-reason-assassination-heir_blade"'));
+  // The rungs already sealed on this target are shut, say so in text and do
+  // not quote a bloodlust price for finished work (BL 22 is below 25 and 15).
+  for (const kind of ['sabotage', 'bombing']) {
+    const tag = buttonTag(html, `madchen-op-${kind}-heir_blade`);
+    assert.match(tag, / disabled=""/, `${kind} is sealed and cannot be paid for twice`);
+    assert.doesNotMatch(tag, /aria-describedby=/, `${kind} is not described by a refusal it has already passed`);
+    assert.match(html, new RegExp(`data-testid="madchen-op-${kind}-heir_blade"[^>]*>✓ ${kind === 'sabotage' ? 'Sabotage' : 'Bombing'} · sealed</button>`));
+    assert.ok(html.includes(`data-testid="madchen-op-sealed-${kind}-heir_blade"`), `${kind} says it is sealed in visible text`);
+    assert.equal(html.includes(`data-testid="madchen-op-reason-${kind}-heir_blade"`), false, `${kind} has no shortage line once sealed`);
+  }
+  // The only refusal left on the board is the next rung: assassination.
+  assert.equal((html.match(/data-testid="madchen-op-reason-/g) ?? []).length, 1, 'one blocked rung, one reason');
+
+  const feedBox = html.match(/data-testid="madchen-op-feed-heir_blade"/)?.[0] ?? '';
+  assert.ok(feedBox, 'the panel offers the next click that removes the block');
+  assert.match(html, /<button[^>]*data-testid="madchen-op-feed-ledger-heir_blade"[^>]*>Feed the ledger — 3 wins to go<\/button>/);
+  assert.match(html, /Ludi Unterkind bout · each win adds 8 bloodlust\. Assassination opens at 40\./);
+
+  // The feed button is wired to the same callback as the blood-rite CTA, which
+  // App routes to the Ludi Unterkind bout with this exact heir id.
+  const panel = readFileSync(new URL('../components/MadchenOperationsPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /data-testid=\{`madchen-op-feed-ledger-\$\{heir\.id\}`\}\s+onClick=\{\(\) => onEnterBloodRite\?\.\(heir\.id\)\}/);
+  const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
+  assert.match(polity, /<MadchenOperationsPanel\s+campaign=\{campaign\}\s+onExecute=\{onExecuteMadchenOperation\}\s+onEnterBloodRite=\{onEnterMadchenBloodRite\}\s+\/>/);
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /onEnterMadchenBloodRite=\{\(heirId: string\) =>\s+launchSpectatorBout\('unterkind_practice', undefined, undefined, heirId\)\s+\}/);
+
+  // Three more victories feed the ledger to 46: the rung flips enabled and the feed prompt disappears.
+  let fed = afterTwo;
+  for (let i = 0; i < 3; i += 1) fed = recordMadchenArenaVictory(fed, 'heir_blade');
+  assert.equal(fed.dynasty.heirs[0].madchen?.bloodlust, 46, '22 + 3 × 8 = 46');
+  assert.equal(madchenOperationReadiness(fed, 'heir_blade', 'assassination', target!.id).ok, true);
+  const readyHtml = renderOpsPanel(fed);
+  assert.doesNotMatch(buttonTag(readyHtml, 'madchen-op-assassination-heir_blade'), / disabled=""/);
+  assert.equal(readyHtml.includes('data-testid="madchen-op-feed-heir_blade"'), false, 'no Feed prompt once the rung is affordable');
+  assert.equal(readyHtml.includes('data-testid="madchen-op-reason-assassination-heir_blade"'), false);
+  // At BL 46 a sealed rung would pass its bloodlust check again — the board
+  // must still keep it shut, and never offer a paid repeat of finished work.
+  assert.match(buttonTag(readyHtml, 'madchen-op-sabotage-heir_blade'), / disabled=""/, 'sabotage stays sealed at 46 bloodlust');
+  assert.match(buttonTag(readyHtml, 'madchen-op-bombing-heir_blade'), / disabled=""/, 'bombing stays sealed at 46 bloodlust');
+  assert.ok(readyHtml.includes('data-testid="madchen-op-sealed-sabotage-heir_blade"'));
+  assert.equal(readyHtml.includes('data-testid="madchen-op-reason-sabotage-heir_blade"'), false);
+
+  // After the assassination the board refarms against the next live regulator: a visible refusal + the wins to go.
+  const assassinationResult = performMadchenOperation(fed, 'heir_blade', 'assassination', target!.id, { roll: 0.01 });
+  assert.equal(assassinationResult.success, true, assassinationResult.message);
+  const refarm = assassinationResult.state;
+  assert.equal(refarm.dynasty.heirs[0].madchen?.bloodlust, 6, '46 − 40 = 6');
+  const nextTarget = refarm.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive);
+  assert.ok(nextTarget && nextTarget.id !== target!.id, 'the dead regulator\'s nation leaves the target list');
+  const refarmHtml = renderOpsPanel(refarm);
+  const refarmReadiness = madchenOperationReadiness(refarm, 'heir_blade', 'sabotage', nextTarget!.id);
+  assert.equal(refarmReadiness.ok, false);
+  assert.equal(refarmReadiness.reason, 'Sabotage needs 15 bloodlust (has 6). Win more arena bouts to feed the ledger.');
+  assert.ok(refarmHtml.includes(`>${refarmReadiness.reason}</p>`), 'the silent disabled row is replaced by the refusal sentence');
+  assert.match(refarmHtml, /<button[^>]*data-testid="madchen-op-feed-ledger-heir_blade"[^>]*>Feed the ledger — 2 wins to go<\/button>/);
+  assert.ok(refarmHtml.includes(`data-testid="madchen-op-reason-sabotage-heir_blade"`));
+  const refarmSabotage = buttonTag(refarmHtml, 'madchen-op-sabotage-heir_blade');
+  const refarmId = refarmSabotage.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.equal(refarmId, 'madchen-op-reason-sabotage-heir_blade');
+  const guidedRefarm = getGuidedNextStep(refarm);
+  assert.equal(guidedRefarm.anchor, 'madchen-operations-panel');
+  assert.match(guidedRefarm.title, /2 wins to go/);
+  assert.match(guidedRefarm.title, /Sabotage/);
+});

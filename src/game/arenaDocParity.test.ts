@@ -6,6 +6,13 @@
  * the markdown and check them against the live engines, so a rebalance that
  * forgets the doc (or a doc edit that invents a number) fails here instead of
  * shipping wrong rules to the Codex.
+ *
+ * Wave 93 (W2-PRUNE-93-01): the six duplicated wave-paragraph tests for Waves
+ * 10, 11, 12, 18, 19 and 26 were retired here after a 115/115 assertion map.
+ * Their coverage lives in docParityArena.test.ts ENGINE_CHECKS (arena-mob-momentum,
+ * arena-focus-mode, arena-callings-standing-and-ranks, arena-season-full-width,
+ * arena-quick-nav, race-favor-wave26), with the 15 unmatched assertions carried
+ * there first — see docs/gamedev-team/wave-93/05-prune-arena-parity.md.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,10 +35,7 @@ import { SPECTACLE_GRADES, gradeForSpectacle } from './spectacleGrade';
 import {
   ARENA_SHOW_LIVE_BET_OPEN_CAP,
   ARENA_SHOW_LIVE_BET_STAKES,
-  ARENA_SHOW_MOMENTUM_GAIN,
   ARENA_SHOW_STEP_MS,
-  ARENA_SHOW_SURGE,
-  ARENA_SHOW_SURGE_MESSAGE,
   ARENA_SHOW_TEAM_BUFF_MS,
   advanceArenaShow,
   liveBookOdds,
@@ -39,12 +43,6 @@ import {
   refundArenaShowBets,
   startArenaShow,
 } from './arenaShow';
-import {
-  ARENA_CAMERA_ANCHORS,
-  BOX_SPOT_ABSENT_INTENSITY,
-  BOX_SPOT_PRESENT_INTENSITY,
-  BOX_SPOT_REACTION_PULSE,
-} from '../components/scene3d/arenaEnvironment';
 import { LUDI_ASYLI_FIGHTER_BASE, createCombatEncounter } from './combatEngine';
 import {
   applySubjectPsychologyToEncounter,
@@ -781,150 +779,6 @@ test('the Live Book rules table matches arenaShow and placeArenaShowLiveBet gate
   assert.equal(refundArenaShowBets(refund.campaign, refund.combat).refunded, 0, 'refund is once-only');
 });
 
-test('the Wave 10 Mob Momentum and Crowd Surge section matches arenaShow, the UI hooks and the closer Imperial court', () => {
-  assert.deepEqual(
-    ARENA_SHOW_MOMENTUM_GAIN,
-    { houseFall: 55, houseCombo: 15, enemyFallLoss: 25 },
-    'the Mob Momentum gain/loss tuple'
-  );
-  assert.deepEqual(
-    ARENA_SHOW_SURGE,
-    {
-      threshold: 100,
-      durationMs: 8000,
-      damageMultiplier: 1.15,
-      attackRateMultiplier: 1.15,
-      moveSpeedMultiplier: 1.1,
-    },
-    'the Crowd Surge threshold, duration and multipliers'
-  );
-  const sectionStart = DOC.indexOf('### The Wave 10 Crowd Surge');
-  assert.ok(sectionStart >= 0, 'the Wave 10 section exists');
-  const nextHeading = DOC.indexOf('\n### ', sectionStart + 1);
-  const section = DOC.slice(sectionStart, nextHeading < 0 ? undefined : nextHeading);
-  assert.ok(section.includes('ARENA_SHOW_MOMENTUM_GAIN'), 'the section names the gain constants');
-  assert.ok(section.includes('ARENA_SHOW_SURGE'), 'the section names the surge constants');
-  assert.ok(section.includes(ARENA_SHOW_SURGE_MESSAGE), 'the section quotes the exact surge message');
-  assert.match(section, /Enemy falls \+55 · house combos \+15 · house falls cost 25/);
-  assert.match(section, /CROWD SURGE ACTIVE — \{ceil\(surgeRemainingMs \/ 1000\)\}s/);
-  assert.match(section, /House \+15% damage · \+15% attack speed · \+10% move/);
-  assert.ok(section.includes('`data-testid="arena-momentum"`'));
-  assert.ok(section.includes('`data-testid="arena-crowd-surge"`'));
-  assert.ok(section.includes('surgeActive && !stageHudHidden'));
-  assert.ok(section.includes('The sand has settled'));
-  assert.match(section, /`\[0, 8\.6, -3\.6\]` → `\[0, 7\.25, -14\.0\]`/);
-  assert.ok(section.includes('31.9%'));
-  assert.ok(section.includes('±0.47'));
-  assert.equal(ARENA_CAMERA_ANCHORS.imperator.position[1], 8.6);
-  assert.equal(ARENA_CAMERA_ANCHORS.imperator.position[2], -3.6);
-  assert.equal(ARENA_CAMERA_ANCHORS.imperator.target[1], 7.25);
-  assert.equal(BOX_SPOT_PRESENT_INTENSITY, 165);
-  assert.equal(BOX_SPOT_ABSENT_INTENSITY, 42);
-  assert.equal(BOX_SPOT_REACTION_PULSE, 85);
-
-  const ui = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
-  assert.ok(ui.includes('data-testid="arena-momentum"'), 'the strip test id is rendered');
-  assert.ok(ui.includes('data-testid="arena-crowd-surge"'), 'the stage surge pill test id is rendered');
-  assert.ok(ui.includes("arenaAudio.playArenaCrowd('cheer')"), 'a new surge cheers');
-  assert.ok(ui.includes("arenaAudio.playArenaCue('war_horn')"), 'a new surge sounds the war horn');
-  assert.equal(
-    (ui.match(/triggerImperatorReaction\?\.\(/g) ?? []).length,
-    4,
-    'approve, rage, combo awe and surge awe are the four guarded reaction call sites'
-  );
-});
-
-test('the Wave 11 Focus on the Sand and surge atmosphere section matches CombatArena3D', () => {
-  const sectionStart = DOC.indexOf('### The Wave 11 Focus Pass');
-  assert.ok(sectionStart >= 0, 'the Wave 11 section exists');
-  const nextHeading = DOC.indexOf('\n### ', sectionStart + 1);
-  const section = DOC.slice(sectionStart, nextHeading < 0 ? undefined : nextHeading);
-  assert.ok(section.includes('`data-testid="arena-focus-toggle"`'), 'the focus test id');
-  assert.ok(section.includes('`aria-pressed={focusMode}`'), 'aria-pressed');
-  assert.ok(section.includes('**`Focus on the Sand`** when off and **`Show Briefing`** when on'), 'both labels');
-  assert.ok(
-    section.includes(
-      '`Hide Fight Plan, wagers and briefings to watch the arena` when off, `Show the Fight Plan, wagers and briefings` when on'
-    ),
-    'both title/aria-label strings'
-  );
-  assert.ok(section.includes('**`arena-focus-mode`**'), 'the root class');
-  assert.ok(section.includes('gated on `arenaShow && focusMode`'), 'the class gate');
-  const hidden = [
-    'arena-stipulation-banner',
-    'arena-rival-banner',
-    'arena-verdict',
-    'arena-fight-plan',
-    'arena-wager',
-    'arena-live-book',
-    'champion-court-banner',
-    'crowd-demand',
-    'arena-career',
-    'combat-combo-banner',
-    'arena-stage-bill',
-    'crowd-meter',
-    'barker-box',
-  ];
-  for (const testid of hidden) {
-    assert.ok(section.includes(`\`${testid}\``), `the hidden testid ${testid} is named`);
-  }
-  assert.ok(section.includes('**mounted**'), 'the panels stay mounted');
-  assert.ok(section.includes('`display: none !important`'), 'hiding is display-only');
-  assert.ok(section.includes("prefersReducedMotion() ? 'auto' : 'smooth'"), 'reduced-motion scroll');
-  assert.ok(section.includes('**no localStorage/campaign persistence**'), 'local-only');
-  assert.ok(section.includes('non-arena AP mission never receives it'), 'non-arena gating');
-  assert.ok(section.includes('`arena-fighter-rail`'), 'the rail is preserved');
-  assert.ok(section.includes('`arena-momentum`'), 'the momentum strip is preserved');
-  assert.ok(section.includes('`const SURGE_FERVOR_BOOST = 0.22;`'), 'the surge boost constant');
-  assert.ok(
-    section.includes('`const surgeBoost = momentumView?.surgeActive ? SURGE_FERVOR_BOOST : 0;`'),
-    'the surge-only gating'
-  );
-  assert.ok(
-    section.includes('`ctx.baseFervor = Math.min(1, Math.max(0, fervor + surgeBoost));`'),
-    'the clamp to 1'
-  );
-  assert.ok(section.includes('**display-only**'), 'the boost is display-only');
-  assert.ok(section.includes('`setCrowdFervor`'), 'the boost feeds setCrowdFervor');
-  assert.ok(section.includes('no new render loop, light, material or asset'), 'no new assets or loops');
-
-  const ui = readFileSync(join(process.cwd(), 'src/components/CombatArena3D.tsx'), 'utf8');
-  assert.ok(ui.includes('const SURGE_FERVOR_BOOST = 0.22;'), 'the constant matches the UI');
-  assert.ok(ui.includes('data-testid="arena-focus-toggle"'), 'the toggle test id is rendered');
-  assert.ok(ui.includes('aria-pressed={focusMode}'), 'the toggle carries aria-pressed');
-  assert.ok(ui.includes("{focusMode ? 'Show Briefing' : 'Focus on the Sand'}"), 'the labels match the UI');
-  assert.ok(ui.includes("(arenaShow && focusMode ? ' arena-focus-mode' : '')"), 'the class gate matches the UI');
-  assert.ok(ui.includes('ref={arenaRootRef}'), 'arenaRootRef is attached');
-  assert.ok(ui.includes("behavior: prefersReducedMotion() ? 'auto' : 'smooth',"), 'the reduced-motion scroll matches');
-  assert.ok(ui.includes('momentumView?.surgeActive,'), 'surgeActive is an effect dependency');
-});
-
-test('the Wave 12 Eight Callings cross-link in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('### The Eight Callings of the Ludus (Wave 12)');
-  assert.ok(start >= 0, 'the Wave 12 cross-link section exists in the arena guide');
-  const next = DOC.indexOf('\n## ', start + 1);
-  const section = DOC.slice(start, next < 0 ? undefined : next);
-  for (const calling of ARENA_CALLINGS) {
-    assert.ok(section.includes(calling.name), `the section names ${calling.name}`);
-    assert.ok(section.includes(calling.tradeName), `the section names ${calling.tradeName}`);
-    assert.ok(section.includes(calling.spectacleName), `the section names ${calling.spectacleName}`);
-  }
-  assert.ok(section.includes('docs/arena-callings.md'), 'the section links to the owner guide');
-  for (const category of [
-    'poultry_spectacle',
-    'monstrum_match',
-    'captivi_arena',
-    'ludi_asyli',
-    'slave_ludus',
-    'beast_venatio',
-  ]) {
-    assert.ok(section.includes(category), `the section names the ${category} launch category`);
-  }
-  assert.ok(section.includes('round(base × (1 + standing / 200))'), 'the section restates the payout formula');
-  assert.ok(section.includes('polity_arena'), 'the section restates the stage gate');
-  assert.ok(section.includes('lg:col-span-12'), 'the section restates the full-width panel placement');
-});
-
 test('the Wave 14 trade-subject paragraph in the arena guide points at the owner guide', () => {
   const start = DOC.indexOf('**Trade subjects (Wave 14).**');
   assert.ok(start >= 0, 'the Wave 14 trade-subject paragraph exists in the arena guide');
@@ -1060,216 +914,6 @@ test('the Wave 16-22 office-practica paragraph in the arena guide points at the 
   ]) {
     assert.ok(section.includes(token), `the Wave 16-18 paragraph includes ${JSON.stringify(token)}`);
   }
-});
-
-test('the Wave 18 arena layout paragraphs and PolityView placement are pinned', () => {
-  const seasonStart = DOC.indexOf('**Full-width season board (Wave 18).**');
-  assert.ok(seasonStart >= 0, 'the Wave 18 full-width season board paragraph exists');
-  const seasonLineEnd = DOC.indexOf('\n', seasonStart);
-  const seasonSection = DOC.slice(seasonStart, seasonLineEnd);
-  for (const token of [
-    '`data-testid="arena-season-mount"`',
-    '`lg:col-span-12`',
-    'after the *Ludi Cursus* block',
-    'above the left 5-column Gladiator Games and the right 7-column Ludus column row',
-    '`ArenaSeasonBoard`',
-    'no season rule, engine value or save field changes',
-  ]) {
-    assert.ok(seasonSection.includes(token), `the full-width season paragraph includes ${JSON.stringify(token)}`);
-  }
-  const galleryStart = DOC.indexOf('**Gallery of the sands (Wave 18).**');
-  assert.ok(galleryStart >= 0, 'the Wave 18 arena gallery paragraph exists');
-  const galleryLineEnd = DOC.indexOf('\n', galleryStart);
-  const gallerySection = DOC.slice(galleryStart, galleryLineEnd);
-  for (const token of [
-    '`<details data-testid="arena-gallery-details">`',
-    '**Gallery of the sands**',
-    'default-closed',
-    '`ASSET_PATHS.gladiatorDuel`',
-    '`ArtPlateStrip`',
-  ]) {
-    assert.ok(gallerySection.includes(token), `the gallery paragraph includes ${JSON.stringify(token)}`);
-  }
-  const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
-  const mountAt = polity.indexOf('data-testid="arena-season-mount"');
-  assert.ok(mountAt > 0, 'PolityView has the arena-season-mount wrapper');
-  const wrapStart = polity.lastIndexOf('<div', mountAt);
-  const wrapEnd = polity.indexOf('</div>', mountAt) + 6;
-  const wrap = polity.slice(wrapStart, wrapEnd);
-  assert.ok(wrap.includes('lg:col-span-12'), 'the season mount is a full-width lg:col-span-12 cell');
-  assert.ok(wrap.includes('<ArenaSeasonBoard'), 'ArenaSeasonBoard is inside the mount');
-  assert.ok(wrap.includes('onOpenArenaSeason={onOpenArenaSeason}'));
-  assert.ok(wrap.includes('onStagePatron={onStageArenaPatron}'));
-  assert.ok(wrap.includes('onEnterFinale={onEnterArenaFinale}'));
-  assert.equal(polity.split('<ArenaSeasonBoard').length - 1, 1, 'the season board is mounted exactly once');
-  const ludiAt = polity.indexOf('Ludi Cursus · Non-Combat Track Race');
-  assert.ok(ludiAt > 0 && ludiAt < mountAt, 'the season mount sits after the Ludi Cursus block');
-  const leftAt = polity.indexOf('<section className="lg:col-span-5 gothic-panel', mountAt);
-  assert.ok(leftAt > mountAt, 'the season mount sits above the left 5-column games section');
-  assert.equal(polity.slice(leftAt, polity.indexOf('</section>', leftAt)).includes('<ArenaSeasonBoard'), false);
-  const testAt = polity.indexOf('data-testid="arena-gallery-details"');
-  assert.ok(testAt > 0, 'PolityView has the arena-gallery-details testid');
-  const detailsAt = polity.lastIndexOf('<details', testAt);
-  assert.ok(detailsAt > 0 && testAt - detailsAt < 120, 'the testid belongs to the details element');
-  const detailsEnd = polity.indexOf('</details>', detailsAt);
-  const block = polity.slice(detailsAt, detailsEnd + '</details>'.length);
-  assert.ok(block.includes('<summary'), 'the gallery details has a summary');
-  assert.ok(block.includes('Gallery of the sands'), 'the summary copy is Gallery of the sands');
-  assert.ok(block.includes('ASSET_PATHS.gladiatorDuel'), 'the hero image is inside the gallery details');
-  assert.ok(block.includes('ArtPlateStrip'), 'the ArtPlateStrip is inside the gallery details');
-  assert.ok(block.includes("plates={['loreBeastmaster', 'loreMenagerie', 'loreVenatio']}"));
-  assert.equal(block.includes(' open='), false, 'the gallery details is default-closed');
-  const board = readFileSync(join(process.cwd(), 'src/components/ArenaSeasonBoard.tsx'), 'utf8');
-  assert.ok(board.includes('const [detailsOpen, setDetailsOpen] = useState(false);'), 'the compact board is unchanged');
-  assert.ok(board.includes('hidden={!detailsOpen}'));
-});
-
-test('the Wave 19 Arena quick nav and calling accordion paragraph matches the UI', () => {
-  const start = DOC.indexOf('**Arena quick nav & the calling accordion (Wave 19).**');
-  assert.ok(start >= 0, 'the Wave 19 arena layout paragraph exists');
-  const lineEnd = DOC.indexOf('\n', start);
-  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
-  for (const token of [
-    '`data-testid="arena-quick-nav"`',
-    '**Arena quick nav**',
-    '`arena-quick-nav-tournament`',
-    '`arena-quick-nav-callings`',
-    '`arena-quick-nav-offices`',
-    '`arena-quick-nav-menagerie`',
-    '`data-testid="arena-menagerie"`',
-    '`<details data-testid="arena-callings-about">`',
-    '**How the Eight Callings work**',
-    '`arena-calling-toggle-<id>`',
-    '`aria-expanded`',
-    '`aria-controls="arena-calling-body-<id>"`',
-    '`arena-calling-body-<id>`',
-    '`hidden` while collapsed',
-    '`Trade ready · +<payout> DA` / `Trade locked`',
-    '`Spectacle ready` / `Spectacle locked`',
-    'No arena rule, payout, season value, engine value or save field changes',
-    'awaiting the rites · <Kind> · <cause> · cycle <N>',
-    '`psychState`',
-    '`steady`',
-  ]) {
-    assert.ok(section.includes(token), `the Wave 19 paragraph includes ${JSON.stringify(token)}`);
-  }
-  const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
-  assert.ok(polity.includes('data-testid="arena-quick-nav"'));
-  assert.ok(polity.includes('data-testid={`arena-quick-nav-${key}`}'));
-  assert.ok(polity.includes('data-testid="arena-menagerie"'));
-  assert.ok(polity.includes("?.scrollIntoView({ behavior: 'smooth', block: 'start' });"));
-  const panel = readFileSync(join(process.cwd(), 'src/components/ArenaCallingsPanel.tsx'), 'utf8');
-  assert.ok(panel.includes('data-testid="arena-callings-about"'));
-  assert.ok(panel.includes('How the Eight Callings work'));
-  assert.ok(panel.includes('data-testid={`arena-calling-toggle-${offer.id}`}'));
-  assert.ok(panel.includes('hidden={!isExpanded}'));
-});
-
-test('the Wave 26 Ludi Cursus favour rule in the arena guide matches raceEngine', () => {
-  const start = DOC.indexOf("**The Imperator's favour on the *Ludi Cursus* purse (Wave 26).**");
-  assert.ok(start >= 0, 'the Wave 26 favour paragraph exists in the arena guide');
-  const lineEnd = DOC.indexOf('\n', start);
-  const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
-  for (const token of [
-    '`arenaFavorPrizeMultiplier(favor)`',
-    '`1 + 0.05 × tier`',
-    '`tier = clamp(floor(clamp(finite(favor), −100, 200) / 25), −4, 8)`',
-    'Favour `0–24` is neutral (`×1`)',
-    '`25` is `+5%`',
-    '`200` is `+40%`',
-    '`−100` is `−20%`',
-    '`NaN` is `×1`',
-    '**only to the winning purse, before `Math.round`**',
-    '`min(2 × spectacle, 59)`',
-    '`clamp((favor ?? 0) + round(imperatorScore / 10), −100, 200)`',
-    '`The Imperator’s favour lifts the purse by ${|tier| × 5}%.`',
-    '`The Imperator’s favour dims the purse by ${|tier| × 5}%.`',
-    '`message` and `markusBriefing`',
-    'a neutral win keeps `Race won.` and a loss keeps `Race lost.`',
-    '`imperatorArenaFavor +2`',
-    'docs/office-practica.md',
-    '§XIV',
-  ]) {
-    assert.ok(section.includes(token), `the Wave 26 favour paragraph includes ${JSON.stringify(token)}`);
-  }
-  for (const [favor, expected] of [
-    [Number.NaN, 1],
-    [0, 1],
-    [24, 1],
-    [25, 1.05],
-    [100, 1.2],
-    [200, 1.4],
-    [250, 1.4],
-    [-1, 0.95],
-    [-26, 0.9],
-    [-100, 0.8],
-    [-250, 0.8],
-  ] as const) {
-    assert.equal(arenaFavorPrizeMultiplier(favor), expected, `favour ${favor}`);
-  }
-
-  const campaign: CampaignState = {
-    ...createInitialCampaign(PROFILE),
-    dinarii: 5000,
-    slaves: [
-      {
-        id: 'slave_starved',
-        name: 'Starved Dren',
-        gender: 'male',
-        origin: 'Market',
-        capturedCycle: 1,
-        stats: { might: 5, agility: 6, intellect: 3, charisma: 3, cunning: 4, resilience: 4 },
-        working: false,
-        health: 35,
-        workRate: 20,
-        rations: 'reduced',
-      },
-      {
-        id: 'slave_fat',
-        name: 'Fed Cassius',
-        gender: 'male',
-        origin: 'Market',
-        capturedCycle: 1,
-        stats: { might: 5, agility: 5, intellect: 3, charisma: 3, cunning: 4, resilience: 5 },
-        working: false,
-        health: 98,
-        workRate: 40,
-        rations: 'full',
-      },
-    ],
-  };
-  const WINNER = 'slave:slave_starved';
-  const neutral = resolveRace(startRace({ ...campaign, imperatorArenaFavor: 0 }, WINNER, 50).state);
-  assert.equal(neutral.ok, true, neutral.message);
-  assert.equal(neutral.message, 'Race won.');
-  const neutralRace = neutral.state.lastRace!;
-  assert.equal(neutralRace.finish[0], WINNER, 'fixture: the starved slave wins');
-  const neutralPrize = neutralRace.prizePaid;
-  const gain = Math.round(neutralRace.imperatorScore / 10);
-  for (const [favor, multiplier, phrase] of [
-    [24, 1, ''],
-    [25, 1.05, 'The Imperator’s favour lifts the purse by 5%.'],
-    [100, 1.2, 'The Imperator’s favour lifts the purse by 20%.'],
-    [200, 1.4, 'The Imperator’s favour lifts the purse by 40%.'],
-    [-100, 0.8, 'The Imperator’s favour dims the purse by 20%.'],
-  ] as const) {
-    const input: CampaignState = { ...campaign, imperatorArenaFavor: favor };
-    const run = resolveRace(startRace(input, WINNER, 50).state);
-    assert.equal(run.ok, true, run.message);
-    assert.equal(run.state.lastRace!.prizePaid, Math.round(neutralPrize * multiplier), `favour ${favor}: prize`);
-    assert.equal(run.message, phrase ? `Race won. ${phrase}` : 'Race won.');
-    if (phrase) assert.ok((run.state.markusBriefing ?? '').includes(phrase));
-    assert.equal(run.state.imperatorArenaFavor, Math.max(-100, Math.min(200, favor + gain)));
-  }
-  // A loss is not scaled and carries no favour phrase.
-  const LOSER = 'beast:beast_molossian_hound';
-  const lowLoss = resolveRace(startRace({ ...campaign, imperatorArenaFavor: -100 }, LOSER, 50).state);
-  const highLoss = resolveRace(startRace({ ...campaign, imperatorArenaFavor: 200 }, LOSER, 50).state);
-  assert.notEqual(lowLoss.state.lastRace!.finish[0], LOSER);
-  assert.equal(lowLoss.state.lastRace!.prizePaid, highLoss.state.lastRace!.prizePaid);
-  assert.equal(lowLoss.message, 'Race lost.');
-  assert.equal(highLoss.message, 'Race lost.');
-  assert.equal((highLoss.state.markusBriefing ?? '').includes('favour'), false);
 });
 
 test('the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes', () => {

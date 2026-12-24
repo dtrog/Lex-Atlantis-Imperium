@@ -122,3 +122,26 @@ test('the contact beat plays the helper stack through arenaAudio while the crowd
   assert.ok(source.includes("playArenaCrowd('cheer')"), 'the slay cheer must remain');
   assert.ok(source.includes("playArenaCrowd('laugh')"), 'the humiliation laugh must remain');
 });
+
+test('W2-VERDICT-CONTACT-01: the verdict beat pulses every fallen rival without a state restart and clears its readout', async () => {
+  const source = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes("'data-arena-verdict-flinch'"), 'the flinch readout attribute must be written');
+  assert.match(source, /removeAttribute\('data-arena-verdict-flinch'\)/, 'the readout must be cleared at restore');
+  assert.match(
+    source,
+    /for \(const target of humTargets\) \{[\s\S]{0,340}?target\.actor\.ctrl\.triggerFlinch\(\);/,
+    'every humiliation target gets the contact pulse',
+  );
+  assert.match(
+    source,
+    /for \(const fallen of cineVictims\) fallen\.ctrl\.triggerFlinch\(\);/,
+    'every slay victim gets the contact pulse',
+  );
+  const reportAfterTrigger = /triggerFlinch\(\);[\s\S]{0,120}?reportFallenPose\(\);/;
+  assert.equal(source.match(new RegExp(reportAfterTrigger.source, 'g'))?.length, 2, 'both verdict paths report the pulse they just triggered');
+  const humStart = source.indexOf("if (cineKind === 'humiliation') {");
+  assert.ok(humStart >= 0, 'the humiliation branch exists');
+  const humBlock = source.slice(humStart, source.indexOf('reportFallenPose();', humStart));
+  assert.ok(humBlock.includes("setState('defeat'"), 'humiliation still holds the victims in defeat');
+  assert.ok(!humBlock.includes("setState('hit'"), 'mockery must never play the upright hit clip on a fallen rival');
+});

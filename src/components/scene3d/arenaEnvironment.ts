@@ -1949,9 +1949,12 @@ export function buildArenaStadium(
   }
   const emberGeometry = new THREE.BufferGeometry();
   emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+  // Soft radial sprite shared by the embers, crowd flashes and victory burst.
+  const flashTexture = texture(32, 32, drawFlashTexture);
   const emberMaterial = new THREE.PointsMaterial({
     color: 0xff8a3a,
-    size: 0.085,
+    size: 0.07,
+    map: flashTexture,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0.72,
@@ -1967,7 +1970,6 @@ export function buildArenaStadium(
   // Crowd camera flashes (one additive Points draw call) and the drifting
   // sand/dust mote layer. Both use preallocated arrays only.
   // -------------------------------------------------------------------------
-  const flashTexture = texture(32, 32, drawFlashTexture);
   const flashCount = lowFidelity
     ? CROWD_FLASH_COUNT_LOW_FIDELITY
     : CROWD_FLASH_COUNT;
@@ -2282,6 +2284,7 @@ export function buildArenaStadium(
   const burstMaterial = new THREE.PointsMaterial({
     color: 0xffa04a,
     size: 0.14,
+    map: flashTexture,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0,

@@ -182,6 +182,7 @@ interface SlashVfxEntry extends ActiveVfxBase {
   material: THREE.MeshBasicMaterial;
   baseYaw: number;
   baseScale: number;
+  baseOpacity: number;
 }
 
 interface ProjectileVfxEntry extends ActiveVfxBase {
@@ -570,9 +571,22 @@ export class CombatVfxManager {
     );
     this.options = options;
 
-    this.slashGeo = new THREE.TorusGeometry(0.82, 0.055, 6, 20, Math.PI * 0.85);
+    // Verdict slash: a thin tapered crescent, not a thick glowing hula-hoop.
+    // The shared torus carries a vertex-colour ramp along its arc so both tips
+    // fade to nothing while the belly of the arc stays bright (additive RGB).
+    this.slashGeo = new THREE.TorusGeometry(0.62, 0.022, 10, 48, Math.PI * 0.72);
+    const slashUv = this.slashGeo.getAttribute('uv');
+    const slashTaper = new Float32Array(slashUv.count * 3);
+    for (let i = 0; i < slashUv.count; i++) {
+      const u = Math.min(1, Math.max(0, slashUv.getX(i)));
+      const ramp = Math.pow(Math.sin(Math.PI * u), 0.65);
+      slashTaper[i * 3] = ramp;
+      slashTaper[i * 3 + 1] = ramp;
+      slashTaper[i * 3 + 2] = ramp;
+    }
+    this.slashGeo.setAttribute('color', new THREE.BufferAttribute(slashTaper, 3));
     this.projectileCoreGeo = new THREE.OctahedronGeometry(0.14, 0);
-    this.shockwaveGeo = new THREE.RingGeometry(0.32, 0.52, 24);
+    this.shockwaveGeo = new THREE.RingGeometry(0.46, 0.52, 40);
     this.thinRingGeo = new THREE.RingGeometry(0.86, 1, 40);
     this.glyphPlaneGeo = new THREE.PlaneGeometry(1, 1);
     this.softPuffTexture = buildSoftPuffTexture();
@@ -717,14 +731,16 @@ export class CombatVfxManager {
     const baseScale = Math.min(10, Math.max(0.2, finiteOr(opts.scale, 1.0)));
     const baseYaw = finiteOr(opts.directionYaw, 0);
     const duration = Math.min(30, Math.max(0.05, finiteOr(opts.duration, 0.32)));
+    const baseOpacity = 0.42;
 
     const material = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: 0.95,
+      opacity: baseOpacity,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
+      vertexColors: true,
     });
 
     const mesh = new THREE.Mesh(this.slashGeo, material);
@@ -745,6 +761,7 @@ export class CombatVfxManager {
       material,
       baseYaw,
       baseScale,
+      baseOpacity,
     });
   }
 
@@ -865,7 +882,8 @@ export class CombatVfxManager {
 
     const material = new THREE.PointsMaterial({
       color,
-      size: 0.14,
+      size: 0.10,
+      map: this.softPuffTexture,
       transparent: true,
       opacity: 1.0,
       blending: THREE.AdditiveBlending,
@@ -904,7 +922,7 @@ export class CombatVfxManager {
     const material = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.6,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
@@ -1450,8 +1468,11 @@ export class CombatVfxManager {
       if (entry.kind === 'slash') {
         entry.mesh.rotation.y =
           entry.baseYaw + (-0.9 + 1.8 * p) * motionAmp;
-        entry.mesh.scale.setScalar(entry.baseScale * (0.92 + 0.28 * p));
-        entry.material.opacity = Math.max(0, 0.95 * (1 - p));
+        entry.mesh.scale.setScalar(entry.baseScale * (0.85 + 0.22 * p));
+        entry.material.opacity = Math.max(
+          0,
+          entry.baseOpacity * Math.pow(1 - p, 1.6),
+        );
       } else if (entry.kind === 'projectile') {
         const px =
           entry.fromX + (entry.toX - entry.fromX) * p;
@@ -1507,7 +1528,7 @@ export class CombatVfxManager {
       } else if (entry.kind === 'shockwave') {
         const s = 0.5 + (entry.maxScale - 0.5) * p;
         entry.mesh.scale.setScalar(s);
-        entry.material.opacity = Math.max(0, 0.9 * (1 - p));
+        entry.material.opacity = Math.max(0, 0.6 * Math.pow(1 - p, 1.8));
       } else if (entry.kind === 'callout') {
         const rise = entry.riseDistance * (reducedMotion ? 0.35 : 1.0);
         entry.sprite.position.y = entry.startY + rise * p;

@@ -45,6 +45,50 @@ export function madchenFirstBloodOpponent(campaign: CampaignState): { id: string
     : { ...MADCHEN_FIRST_BLOOD_FALLBACK, fromRoster: false };
 }
 
+/** Exact refusal the Ludi card and launcher share when nobody is enrolled at the camps. */
+export const MADCHEN_FIRST_BLOOD_NO_CANDIDATE = 'Enrol a daughter in the Atlantis Mädchen first.';
+
+export interface MadchenFirstBloodLaunchResolution {
+  ok: boolean;
+  /** The enrolled daughter the Ludi Unterkind bout should field as the Mädchen. */
+  heirId?: string;
+  reason?: string;
+}
+
+/**
+ * W2-MADCHEN-FIRSTBLOOD-01 — one resolver for the Ludi Unterkind card, the
+ * launcher and the blood-rite CTA, so the printed fighter and the bout that
+ * starts can never disagree.
+ *
+ * - A requested, enrolled Mädchen is always honoured (the blood-rite CTA names
+ *   the exact girl whose rite must advance).
+ * - Otherwise the least-advanced enrolled Mädchen goes: unfinished girls before
+ *   Elites, fewest completed bloods first, then heir array order.
+ * - No enrolled Mädchen → ok:false — an Unterkind can never stand in as the
+ *   fighter of her first kill, even if one is waiting in the orphanage.
+ */
+export function resolveFirstBloodLaunch(
+  campaign: CampaignState,
+  requestedHeirId?: string
+): MadchenFirstBloodLaunchResolution {
+  const enrolled = (campaign.dynasty.heirs ?? []).filter((h) => h.madchen?.enrolled === true);
+  if (requestedHeirId) {
+    const requested = enrolled.find((h) => h.id === requestedHeirId);
+    if (requested) return { ok: true, heirId: requested.id };
+  }
+  let best: DynastyHeir | undefined;
+  let bestRank = Number.POSITIVE_INFINITY;
+  for (const candidate of enrolled) {
+    const rank = (candidate.madchen?.graduated ? 1000 : 0) + madchenBloodRiteRecord(candidate).completed;
+    if (rank < bestRank) {
+      best = candidate;
+      bestRank = rank;
+    }
+  }
+  if (!best) return { ok: false, reason: MADCHEN_FIRST_BLOOD_NO_CANDIDATE };
+  return { ok: true, heirId: best.id };
+}
+
 export interface MadchenBloodRiteRequirementView {
   label: string;
   current: number;

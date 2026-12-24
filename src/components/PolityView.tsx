@@ -86,7 +86,7 @@ import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
-import { madchenBloodRiteRecord, madchenFirstBloodOpponent } from '../game/madchenBloodRites';
+import { madchenBloodRiteRecord, madchenFirstBloodOpponent, resolveFirstBloodLaunch } from '../game/madchenBloodRites';
 import MadchenOperationsPanel from './MadchenOperationsPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
@@ -211,7 +211,12 @@ interface PolityViewProps {
   onOpenArenaSeason: () => void;
   onStageArenaPatron: (requestId: string) => void;
   onEnterArenaFinale: () => void;
-  onLaunchSpectatorBout: (category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match' | 'pram_spectacle' | 'cruelty_match' | 'hybrid_spectacle') => void;
+  onLaunchSpectatorBout: (
+    category: 'ludi_asyli' | 'captivi_arena' | 'unterkind_practice' | 'poultry_spectacle' | 'monstrum_match' | 'pram_spectacle' | 'cruelty_match' | 'hybrid_spectacle',
+    calling?: ArenaCallingId,
+    subjectId?: string,
+    madchenId?: string
+  ) => void;
   onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
   onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;
   onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
@@ -622,6 +627,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
     if (!externalSubTab) return;
     if (allowedSubTabs.includes(externalSubTab)) {
       setSubTab(externalSubTab);
+      // A guided Mädchen step names the lineage tab, but the operations panel
+      // sits in the House & Heirs column — reveal that column so the anchor
+      // target is actually visible rather than inside a hidden Domus sub-tab.
+      if (externalSubTab === 'lineage') setDomusTab('family');
     }
     // One-shot: tell the owner the request has been handled so it cannot linger
     // and re-apply on a later stage change or remount, overriding manual tabs.
@@ -6224,9 +6233,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   const captive = campaign.prisoners[0];
                   const unterkind = (campaign.unterkind ?? [])[0];
                   const firstBloodOpponent = madchenFirstBloodOpponent(campaign);
-                  const madchen =
-                    campaign.dynasty.heirs.find((h) => h.madchen?.graduated) ??
-                    campaign.dynasty.heirs.find((h) => h.madchen?.enrolled);
+                  // One resolver for card, CTA and launcher: the printed girl
+                  // is exactly the one who steps onto the sand.
+                  const madchenLaunch = resolveFirstBloodLaunch(campaign);
+                  const madchen = madchenLaunch.ok
+                    ? campaign.dynasty.heirs.find((h) => h.id === madchenLaunch.heirId)
+                    : undefined;
                   const poultryName = inmate?.name ?? captive?.name ?? unterkind?.name;
                   const spliced = campaign.slaves.find((s) => (s.geneticTier ?? 0) >= 2 && s.health > 0);
                   const pramSlave = campaign.slaves.find((s) => s.health > 0) ?? campaign.slaves[0];
@@ -6291,12 +6303,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <button
                         type="button"
                         data-testid="arena-bout-unterkind"
-                        disabled={!unterkind && !madchen}
-                        onClick={() => onLaunchSpectatorBout('unterkind_practice')}
+                        disabled={!madchen}
+                        onClick={() => onLaunchSpectatorBout('unterkind_practice', undefined, undefined, madchen?.id)}
                         title={
                           madchen
                             ? `Ludi Unterkind: your Mädchen ${madchen.name} faces ${firstBloodOpponent.name}, the Ludi's male Unterkind${firstBloodOpponent.fromRoster ? '' : ' (arena-supplied)'}. Lethal for him. A win can seal her First Blood.`
-                            : 'Enrol a daughter in the Atlantis Mädchen (or sentence an unfit heir) to open a First Blood card.'
+                            : 'Enrol a daughter in the Atlantis Mädchen to open a First Blood card.'
                         }
                         className="w-full text-left rounded border border-[#8C4B7A] bg-[#1E1420] p-2.5 space-y-1 hover:bg-[#291C2D] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                       >
@@ -6315,7 +6327,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         <div className="font-mono-num text-[10px] text-[#F5DBA0]">
                           {madchen
                             ? `Your Mädchen ${madchen.name} vs ${firstBloodOpponent.name} · male Unterkind${firstBloodOpponent.fromRoster ? '' : ' (arena-supplied)'}`
-                            : 'Fighter: none — enrol a Mädchen or sentence an unfit heir'}
+                            : 'Fighter: none — enrol a daughter in the Atlantis Mädchen'}
                         </div>
                       </button>
                       <button

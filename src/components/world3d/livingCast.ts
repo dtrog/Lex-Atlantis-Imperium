@@ -5,9 +5,14 @@ import { clone as cloneSkinnedObject } from 'three/examples/jsm/utils/SkeletonUt
 import {
   buildSkinnedCastClips,
   SkinnedCastAnimator,
+  VERDICT_CLIP_DURATIONS,
+  VERDICT_CLIP_NAMES,
+  VERDICT_CLIP_SOURCES,
   type SkeletalController,
   type SkinnedCastClips,
   type SkeletalClipName,
+  type VerdictClipName,
+  type VerdictClipState,
 } from './skinnedCastAnimation';
 import type { CampaignState } from '../../game/types';
 import { arenaWeaponForUnit } from '../../game/arenaGear';
@@ -27,17 +32,82 @@ export type HighResModelId =
   | 'heir_female'
   | 'heir_male';
 
-export const HIGH_RES_CAST_MODELS: Record<HighResModelId, { url: string; label: string; sourceUrl: string }> = {
-  citizen: { url: '/models/rigged/civic_citizen_rigged.glb', sourceUrl: '/models/civic_citizen.glb', label: 'Veteran Citizen' },
-  vanguard: { url: '/models/rigged/madchen_vanguard_rigged.glb', sourceUrl: '/models/madchen_vanguard.glb', label: 'Vanguard' },
-  executioner: { url: '/models/rigged/executioner_carnifex_imperii_rigged.glb', sourceUrl: '/models/executioner_carnifex_imperii.glb', label: 'Carnifex' },
+export interface HighResCastModelMeta {
+  url: string;
+  label: string;
+  sourceUrl: string;
+  /** Companion Blender-authored verdict clip GLB — five humanoid rigs only. */
+  verdictUrl?: string;
+}
+
+export const HIGH_RES_CAST_MODELS: Record<HighResModelId, HighResCastModelMeta> = {
+  citizen: { url: '/models/rigged/civic_citizen_rigged.glb', sourceUrl: '/models/civic_citizen.glb', label: 'Veteran Citizen', verdictUrl: '/models/verdict/arena_lastbreath_citizen.glb' },
+  vanguard: { url: '/models/rigged/madchen_vanguard_rigged.glb', sourceUrl: '/models/madchen_vanguard.glb', label: 'Vanguard', verdictUrl: '/models/verdict/arena_lastbreath_vanguard.glb' },
+  executioner: { url: '/models/rigged/executioner_carnifex_imperii_rigged.glb', sourceUrl: '/models/executioner_carnifex_imperii.glb', label: 'Carnifex', verdictUrl: '/models/verdict/arena_lastbreath_carnifex.glb' },
   scribe: { url: '/models/rigged/chancery_scribe_rigged.glb', sourceUrl: '/models/chancery_scribe.glb', label: 'Chancery Scribe' },
   psychiatrist: { url: '/models/rigged/psychiatrist_medicus_mentis_rigged.glb', sourceUrl: '/models/psychiatrist_medicus_mentis.glb', label: 'Medicus Mentis' },
   hound: { url: '/models/rigged/sovereign_hound_highres_rigged.glb', sourceUrl: '/models/sovereign_hound_highres.glb', label: 'Molossian War Hound' },
   lion: { url: '/models/rigged/arena_lion_highres_rigged.glb', sourceUrl: '/models/arena_lion_highres.glb', label: 'Arena Lion' },
-  heir_female: { url: '/models/rigged/heir_female_rigged.glb', sourceUrl: '/models/heir_female.glb', label: 'Imperial Heir · Daughter' },
-  heir_male: { url: '/models/rigged/heir_male_rigged.glb', sourceUrl: '/models/heir_male.glb', label: 'Imperial Heir · Son' },
+  heir_female: { url: '/models/rigged/heir_female_rigged.glb', sourceUrl: '/models/heir_female.glb', label: 'Imperial Heir · Daughter', verdictUrl: '/models/verdict/arena_lastbreath_heir_female.glb' },
+  heir_male: { url: '/models/rigged/heir_male_rigged.glb', sourceUrl: '/models/heir_male.glb', label: 'Imperial Heir · Son', verdictUrl: '/models/verdict/arena_lastbreath_heir_male.glb' },
 };
+
+/** Normalise one companion verdict GLB onto a rig: keep only quaternion tracks
+ * that target bones existing here, require both authored clips and verify the
+ * first/last samples meet the rig's held procedural defeat pose. Throws when
+ * the clip cannot be trusted; the caller logs one warning and keeps defeat. */
+export function prepareVerdictClips(
+  animations: readonly THREE.AnimationClip[],
+  rigRoot: THREE.Object3D,
+  clips: SkinnedCastClips,
+): Partial<Record<VerdictClipName, THREE.AnimationClip>> {
+  const bones = new Set<string>();
+  rigRoot.traverse((item) => {
+    if ((item as THREE.Bone).isBone) bones.add(item.name);
+  });
+  const defeatEnd = new Map<string, THREE.Quaternion>();
+  for (const track of clips.clips.defeat.tracks) {
+    if (!track.name.endsWith('.quaternion')) continue;
+    const boneName = track.name.slice(0, -'.quaternion'.length);
+    defeatEnd.set(boneName, new THREE.Quaternion().fromArray(track.values, track.values.length - 4).normalize());
+  }
+  const prepared: Partial<Record<VerdictClipName, THREE.AnimationClip>> = {};
+  for (const name of VERDICT_CLIP_NAMES) {
+    const source = VERDICT_CLIP_SOURCES[name];
+    const clip = animations.find((item) => item.name === source);
+    if (!clip) throw new Error(`missing verdict clip ${source}`);
+    if (Math.abs(clip.duration - VERDICT_CLIP_DURATIONS[name]) > 0.02) {
+      throw new Error(`${source}: duration ${clip.duration.toFixed(3)} s is not ${VERDICT_CLIP_DURATIONS[name]} s`);
+    }
+    const tracks: THREE.QuaternionKeyframeTrack[] = [];
+    const covered = new Set<string>();
+    for (const track of clip.tracks) {
+      if (!track.name.endsWith('.quaternion')) continue;
+      const boneName = track.name.slice(0, -'.quaternion'.length);
+      if (!bones.has(boneName)) throw new Error(`${source}: track targets missing bone ${boneName}`);
+      covered.add(boneName);
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${boneName}.quaternion`, Array.from(track.times), Array.from(track.values)));
+    }
+    if (tracks.length < 16) throw new Error(`${source}: covers only ${tracks.length} bones`);
+    for (const boneName of defeatEnd.keys()) {
+      if (!covered.has(boneName)) throw new Error(`${source}: does not cover the defeated bone ${boneName}`);
+    }
+    for (const track of tracks) {
+      const boneName = track.name.slice(0, -'.quaternion'.length);
+      const held = defeatEnd.get(boneName)
+        ?? (rigRoot.getObjectByName(boneName) as THREE.Bone | null)?.quaternion
+        ?? null;
+      if (!held) continue;
+      const first = new THREE.Quaternion().fromArray(track.values, 0).normalize();
+      const last = new THREE.Quaternion().fromArray(track.values, track.values.length - 4).normalize();
+      if (first.angleTo(held) > 0.02 || last.angleTo(held) > 0.02) {
+        throw new Error(`${source}: ${boneName} does not start and end on the held defeat pose`);
+      }
+    }
+    prepared[name] = new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  }
+  return prepared;
+}
 
 export interface HighResModel {
   group: THREE.Group;
@@ -177,25 +247,52 @@ export class HighResCastLibrary {
     for (const id of ids) {
       if (this.models.has(id) || this.pending.has(id)) continue;
       this.pending.add(id);
-      this.loader.load(
-        HIGH_RES_CAST_MODELS[id].url,
-        (gltf) => {
-          this.pending.delete(id);
-          if (this.disposed) return;
-          const loaded = skinnedLoadedScene(gltf.scene, id) ?? mergeLoadedScene(gltf.scene, id);
-          if (!loaded) { this.failed.add(id); this.onChanged?.(); return; }
-          this.models.set(id, loaded);
-          this.onChanged?.();
-        },
-        undefined,
-        (error) => {
-          this.pending.delete(id);
-          if (this.disposed) return;
+      const meta = HIGH_RES_CAST_MODELS[id];
+      let remaining = meta.verdictUrl ? 2 : 1;
+      let rigScene: THREE.Object3D | null = null;
+      let rigError: unknown = null;
+      let verdictAnimations: THREE.AnimationClip[] | null = null;
+      let verdictError: unknown = null;
+      const settle = () => {
+        remaining -= 1;
+        if (remaining > 0) return;
+        this.pending.delete(id);
+        if (this.disposed) return;
+        if (!rigScene) {
           this.failed.add(id);
-          console.warn('[living-cast] high-res GLB failed; procedural fallback remains', id, error);
+          console.warn('[living-cast] high-res GLB failed; procedural fallback remains', id, rigError);
           this.onChanged?.();
-        },
+          return;
+        }
+        const loaded = skinnedLoadedScene(rigScene, id) ?? mergeLoadedScene(rigScene, id);
+        if (!loaded) { this.failed.add(id); this.onChanged?.(); return; }
+        if (meta.verdictUrl && loaded.clips) {
+          // The companion GLB is optional: any fetch/parse/validation problem
+          // keeps the procedural defeat hold and reports the fallback to the UI.
+          try {
+            if (!verdictAnimations) throw verdictError ?? new Error('verdict GLB returned no animations');
+            loaded.clips.verdictClips = prepareVerdictClips(verdictAnimations, rigScene, loaded.clips);
+          } catch (error) {
+            console.warn('[living-cast] verdict clips failed; procedural defeat remains', id, error);
+          }
+        }
+        this.models.set(id, loaded);
+        this.onChanged?.();
+      };
+      this.loader.load(
+        meta.url,
+        (gltf) => { rigScene = gltf.scene; settle(); },
+        undefined,
+        (error) => { rigError = error; settle(); },
       );
+      if (meta.verdictUrl) {
+        this.loader.load(
+          meta.verdictUrl,
+          (gltf) => { verdictAnimations = gltf.animations; settle(); },
+          undefined,
+          (error) => { verdictError = error; settle(); },
+        );
+      }
     }
   }
 
@@ -227,25 +324,58 @@ export class HighResCastLibrary {
     return removed;
   }
 
-  updateAnimations(dt: number, reducedMotion: boolean): {
+  /** Drive every registered animator; the verdict clip runs on the unscaled
+   * arena clock (`verdictDt`) while the cast follows the slow-motion `dt`. */
+  updateAnimations(dt: number, reducedMotion: boolean, verdictDt: number = dt): {
     animatorCount: number; animatedBones: number; movingCount: number; maxBoneStep: number;
     states: Record<SkeletalClipName, number>;
+    verdictClip: VerdictClipName | null; verdictClipState: VerdictClipState; verdictClipCount: number;
   } {
     let maxBoneStep = 0;
     let movingCount = 0;
     let animatedBones = 0;
+    let verdictClip: VerdictClipName | null = null;
+    let verdictClipState: VerdictClipState = 'idle';
+    let verdictClipCount = 0;
     const states: Record<SkeletalClipName, number> = { idle: 0, move: 0, attack: 0, block: 0, hit: 0, defeat: 0 };
     for (const animator of this.animators.values()) {
-      const step = animator.update(dt, reducedMotion);
+      const step = animator.update(dt, reducedMotion, verdictDt);
       if (step > maxBoneStep) maxBoneStep = step;
       if (step > 1e-6) movingCount += 1;
       animatedBones = Math.max(animatedBones, animator.animatedBoneCount);
       states[animator.state] += 1;
+      if (animator.verdictClipName) {
+        verdictClipCount += 1;
+        if (!verdictClip) verdictClip = animator.verdictClipName;
+        const state = animator.verdictState;
+        if (state === 'playing') verdictClipState = 'playing';
+        else if (state === 'held' && verdictClipState === 'idle') verdictClipState = 'held';
+      }
     }
-    return { animatorCount: this.animators.size, animatedBones, movingCount, maxBoneStep, states };
+    return {
+      animatorCount: this.animators.size, animatedBones, movingCount, maxBoneStep, states,
+      verdictClip, verdictClipState, verdictClipCount,
+    };
   }
 
   animatorCount(): number { return this.animators.size; }
+  /** Play a companion verdict clip on one live owner; false when that rig has
+   * no trusted clips (low-res, quadruped or failed validation/fetch). */
+  playVerdictClip(ownerRoot: THREE.Object3D, name: VerdictClipName): boolean {
+    if (this.disposed) return false;
+    return this.animators.get(ownerRoot)?.playVerdictClip(name) ?? false;
+  }
+  releaseVerdictClip(ownerRoot: THREE.Object3D): void {
+    this.animators.get(ownerRoot)?.releaseVerdictClip();
+  }
+  /** True when this model's companion clips passed fetch + validation. */
+  verdictClipsReady(id: HighResModelId): boolean {
+    return Boolean(this.models.get(id)?.clips?.verdictClips);
+  }
+  /** Diagnostics: world Y of the animator's sample bone (head for humanoids). */
+  sampleBoneWorldY(ownerRoot: THREE.Object3D): number | null {
+    return this.animators.get(ownerRoot)?.sampleBoneWorldY() ?? null;
+  }
 
   dispose(): void {
     this.disposed = true;

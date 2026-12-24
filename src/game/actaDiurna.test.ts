@@ -11,9 +11,11 @@ import {
   ACTA_DIURNA_NO_CHRONICLE_LINE,
   ACTA_DIURNA_NO_DISPATCH_LINE,
   ACTA_DIURNA_SITE,
+  ACTA_FACE_LINE_MAX,
   actaDiurnaBlurb,
   actaDiurnaBoard,
   actaDiurnaCrierLine,
+  actaDiurnaInscription,
   actaDiurnaVeteranBlurb,
   clipActaHeadline,
   newestActaChronicle,
@@ -93,6 +95,22 @@ const dispatch = (over: Record<string, unknown>) => ({
   seed: 1,
   ...over,
 });
+
+/** A 300-char headline built of act00, act01 … words (same shape as the E2E seed). */
+function longHeadline(): string {
+  const words: string[] = [];
+  let length = 0;
+  let n = 0;
+  while (length < 300) {
+    const word = `act${String(n).padStart(2, '0')}`;
+    const next = length + (words.length ? 1 : 0) + word.length;
+    if (next > 300) break;
+    words.push(word);
+    length = next;
+    n += 1;
+  }
+  return `${words.join(' ')}${'x'.repeat(300 - length)}`;
+}
 
 test('the board repeats cityMoodLine and cityWarFooting().line verbatim', () => {
   const board = actaDiurnaBoard(base);
@@ -406,6 +424,257 @@ test('the Veteran Citizen crier line is the same board in the city’s voice', (
   assert.ok(warCrier.includes(actaDiurnaBoard(atWar).moodLine));
 });
 
+// ---------------------------------------------------------------------------
+// The three-line bronze face (W2-LORE-91-01): the pure inscription.
+// ---------------------------------------------------------------------------
+
+test('the bronze face sets cycle + headline, war footing and the pending dispatch', () => {
+  const face = actaDiurnaInscription(base);
+  assert.equal(face.lines.length, 3);
+  assert.equal(face.lines[0], 'CYCLE 1 — “Trial of Spirit Summons Issued (§9999.9999)”');
+  assert.equal(face.lines[1], 'HOSTILE WAR · 3 POWERS');
+  assert.equal(face.lines[2], ACTA_DIURNA_NO_DISPATCH_LINE);
+  assert.equal(face.key, face.lines.join('\n'));
+  assert.equal(new Set(face.lines).size, 3, 'three distinct lines');
+
+  // PAX when nobody stands hostile; the singular when one power does.
+  assert.equal(actaDiurnaInscription(peace).lines[1], 'PAX');
+  const oneHostile: CampaignState = {
+    ...peace,
+    nations: peace.nations.map((nation, index) =>
+      index === 0 ? { ...nation, stance: 'hostile' as const } : nation,
+    ),
+  };
+  assert.equal(actaDiurnaInscription(oneHostile).lines[1], 'HOSTILE WAR · 1 POWER');
+
+  // Seeded save: cycle 37, a 300-char act and the harbour tithe pending.
+  const headline = longHeadline();
+  const seeded = withDispatches(
+    withChronicle(base, [
+      chronicleEntry({ id: 'blank', cycle: 41, headline: '   \n ' }),
+      chronicleEntry({ id: 'long', cycle: 37, headline }),
+      chronicleEntry({ id: 'old', cycle: 12, headline: 'An older act that must not print' }),
+    ]),
+    [
+      dispatch({ id: 'old', cycle: 30, seq: 1, title: 'OLD_DEMAND', actorName: 'OLD_ACTOR' }),
+      dispatch({
+        id: 'pending',
+        cycle: 37,
+        seq: 5,
+        title: 'The harbour tithe',
+        actorName: 'Nyx of the Harbour',
+        body: 'E2E_HIDDEN_BODY',
+      }),
+      dispatch({ id: 'resolved', cycle: 38, seq: 6, title: 'RESOLVED_TITLE_E2E', status: 'resolved' }),
+    ],
+  );
+  const inscribed = actaDiurnaInscription(seeded);
+  assert.equal(inscribed.lines.length, 3);
+  assert.ok(inscribed.lines[0].startsWith('CYCLE 37 — “'));
+  assert.ok(inscribed.lines[0].endsWith('…”'));
+  assert.ok(inscribed.lines[0].length <= ACTA_FACE_LINE_MAX);
+  const quoted = inscribed.lines[0].slice('CYCLE 37 — “'.length, -1);
+  assert.equal(quoted.endsWith('…'), true);
+  const stem = quoted.slice(0, -1);
+  assert.ok(headline.startsWith(stem), 'the face quotes a prefix of the real act');
+  assert.equal(headline.charAt(stem.length), ' ', 'clipped on a word boundary');
+  assert.equal(inscribed.lines[0].includes('older act'), false);
+  assert.equal(inscribed.lines[1], 'HOSTILE WAR · 3 POWERS');
+  assert.equal(inscribed.lines[2], 'UNANSWERED — “The harbour tithe” — Nyx of the Harbour');
+  assert.equal(inscribed.lines[2].length, 53, 'the seeded dispatch is set in full');
+  for (const hidden of ['E2E_HIDDEN_BODY', 'RESOLVED_TITLE_E2E', 'OLD_DEMAND', 'OLD_ACTOR']) {
+    assert.equal(inscribed.key.includes(hidden), false, `face leaks ${hidden}`);
+  }
+});
+
+test('every face line fits ACTA_FACE_LINE_MAX and clips at a word boundary', () => {
+  assert.equal(ACTA_FACE_LINE_MAX, 56);
+  const state = withDispatches(
+    withChronicle(base, [chronicleEntry({ id: 'long', cycle: 37, headline: longHeadline() })]),
+    [
+      dispatch({
+        id: 'long',
+        cycle: 37,
+        seq: 5,
+        title: 'The extraordinary levy upon the harbour guilds',
+        actorName: 'Nyx of the Harbour and the Outer Wharves',
+      }),
+    ],
+  );
+  const face = actaDiurnaInscription(state);
+  for (const line of face.lines) {
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `line of ${line.length} fits: ${line}`);
+    assert.doesNotMatch(line, /undefined|null|NaN|Infinity/);
+  }
+  assert.equal(face.lines[2], 'UNANSWERED — “The extraordinary levy…” — Nyx of the…');
+
+  // Unbroken tokens are cut hard rather than overflowing the face.
+  const unbroken = withDispatches(base, [
+    dispatch({ id: 'u', cycle: 3, seq: 1, title: 'T'.repeat(120), actorName: 'A'.repeat(120) }),
+  ]);
+  const cut = actaDiurnaInscription(unbroken);
+  assert.equal(cut.lines[2].length, ACTA_FACE_LINE_MAX);
+  assert.ok(cut.lines[2].includes('…'));
+  assert.doesNotMatch(cut.lines[2], /T{30}|A{20}/);
+
+  // Silent chronicle, undated chronicle, missing arrays and odd cycle numbers.
+  const silentFace = actaDiurnaInscription(withChronicle(peace, []));
+  assert.equal(silentFace.lines[0], `CYCLE ${base.cycle} — NO ACT IS POSTED`);
+  assert.equal(silentFace.lines[1], 'PAX');
+  assert.equal(silentFace.lines[2], ACTA_DIURNA_NO_DISPATCH_LINE);
+
+  const undated = withChronicle(base, [
+    chronicleEntry({ id: 'u', cycle: null, headline: 'An undated act' }),
+  ]);
+  assert.equal(actaDiurnaInscription(undated).lines[0], 'CYCLE — “An undated act”');
+
+  const missing = {
+    ...base,
+    polityChronicle: undefined,
+    livingWorld: undefined,
+  } as unknown as CampaignState;
+  const missingFace = actaDiurnaInscription(missing);
+  assert.equal(missingFace.lines[0], `CYCLE ${base.cycle} — NO ACT IS POSTED`);
+  assert.equal(missingFace.lines[2], ACTA_DIURNA_NO_DISPATCH_LINE);
+  for (const line of missingFace.lines) assert.doesNotMatch(line, /undefined|null|NaN/);
+
+  const corrupt = {
+    ...base,
+    polityChronicle: 'nope',
+    livingWorld: { dispatches: 'nope' },
+  } as unknown as CampaignState;
+  for (const line of actaDiurnaInscription(corrupt).lines) {
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX);
+    assert.doesNotMatch(line, /undefined|null|NaN/);
+  }
+
+  const hugeCycle = withChronicle({ ...base, cycle: 123456789 }, [
+    chronicleEntry({ id: 'h', cycle: 123456789, headline: 'A long-numbered act of the Senate' }),
+  ]);
+  for (const line of actaDiurnaInscription(hugeCycle).lines) {
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `line fits: ${line}`);
+  }
+  const absurd = withChronicle({ ...base, cycle: 1e300 }, []);
+  for (const line of actaDiurnaInscription(absurd).lines) {
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `line fits: ${line}`);
+  }
+});
+
+test('the face key changes iff a line changes, and reading the face never writes state', () => {
+  const headline = 'The harbour tithe is called';
+  const state = withDispatches(
+    withChronicle(base, [chronicleEntry({ id: 'k', cycle: 37, headline })]),
+    [
+      dispatch({
+        id: 'd',
+        cycle: 37,
+        seq: 5,
+        title: 'The harbour tithe',
+        actorName: 'Nyx of the Harbour',
+        body: 'E2E_HIDDEN_BODY',
+      }),
+    ],
+  );
+  const face = actaDiurnaInscription(state);
+  assert.equal(face.lines[0], 'CYCLE 37 — “The harbour tithe is called”');
+  assert.equal(face.lines[1], 'HOSTILE WAR · 3 POWERS');
+  assert.equal(face.lines[2], 'UNANSWERED — “The harbour tithe” — Nyx of the Harbour');
+  assert.equal(face.key, face.lines.join('\n'));
+  assert.deepEqual(actaDiurnaInscription(state), face);
+  assert.deepEqual(actaDiurnaInscription({ ...state }), face, 'a copy with the same data has the same key');
+  const before = JSON.stringify(state);
+  actaDiurnaInscription(state);
+  assert.equal(JSON.stringify(state), before, 'reading the inscription never writes state');
+
+  const pendingOther = [
+    dispatch({
+      id: 'd',
+      cycle: 37,
+      seq: 5,
+      title: 'The harbour tithe',
+      actorName: 'Nyx of the Harbour',
+      body: 'ANOTHER_HIDDEN_BODY',
+      consequenceNote: 'HIDDEN_OUTCOME',
+      responses: [{ id: 'resp_secret', label: 'HIDDEN_RESPONSE' }],
+    }),
+  ];
+  // Hidden copy the face never prints does not re-etch the bronze.
+  assert.equal(
+    actaDiurnaInscription(
+      withDispatches(
+        withChronicle(base, [chronicleEntry({ id: 'k', cycle: 37, headline, body: 'another body' })]),
+        pendingOther,
+      ),
+    ).key,
+    face.key,
+    'hidden body/outcome never moves the key',
+  );
+  // A newer RESOLVED dispatch is not posted at all.
+  assert.equal(
+    actaDiurnaInscription(
+      withDispatches(state, [
+        ...pendingOther,
+        dispatch({ id: 'r', cycle: 40, seq: 9, title: 'RESOLVED_TITLE', status: 'resolved' }),
+      ]),
+    ).key,
+    face.key,
+    'a newer resolved dispatch does not move the key',
+  );
+
+  // Each of the three lines moves the key when it moves.
+  assert.notEqual(
+    actaDiurnaInscription(withChronicle(state, [chronicleEntry({ id: 'k', cycle: 38, headline })])).key,
+    face.key,
+  );
+  assert.notEqual(
+    actaDiurnaInscription(
+      withChronicle(state, [chronicleEntry({ id: 'k', cycle: 37, headline: 'Another act entirely' })]),
+    ).key,
+    face.key,
+  );
+  const atPeace: CampaignState = {
+    ...state,
+    nations: state.nations.map((nation) => ({ ...nation, stance: 'neutral' as const })),
+  };
+  const peaceFace = actaDiurnaInscription(atPeace);
+  assert.equal(peaceFace.lines[1], 'PAX');
+  assert.notEqual(peaceFace.key, face.key);
+  assert.notEqual(
+    actaDiurnaInscription(
+      withDispatches(state, [
+        dispatch({
+          id: 'd',
+          cycle: 37,
+          seq: 5,
+          title: 'Another demand entirely',
+          actorName: 'Nyx of the Harbour',
+        }),
+      ]),
+    ).key,
+    face.key,
+  );
+  assert.notEqual(
+    actaDiurnaInscription(
+      withDispatches(state, [
+        dispatch({ id: 'd', cycle: 37, seq: 5, title: 'The harbour tithe', actorName: 'Another actor' }),
+      ]),
+    ).key,
+    face.key,
+  );
+  assert.equal(
+    actaDiurnaInscription(withDispatches(state, [])).lines[2],
+    ACTA_DIURNA_NO_DISPATCH_LINE,
+  );
+  assert.notEqual(actaDiurnaInscription(withDispatches(state, [])).key, face.key);
+
+  // key is exactly the joined lines, so equal keys <=> equal lines.
+  for (const other of [atPeace, state, withDispatches(state, []), withChronicle(state, [])]) {
+    const next = actaDiurnaInscription(other);
+    assert.equal(next.key, next.lines.join('\n'));
+    assert.equal(next.key === face.key, next.lines.join('\n') === face.lines.join('\n'));
+  }
+});
+
 test('paste the numbers: the board’s stat line and name are the dossier’s', () => {
   assert.equal(ACTA_DIURNA_NAME, 'Acta Diurna');
   assert.equal(ACTA_DIURNA_ENTITY_ID, 'entity_acta_diurna');
@@ -484,8 +753,9 @@ test('the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin', () 
     `slab keeps a ${minMaskMargin.toFixed(2)} m margin inside the walk mask (need >= 0.6 m)`,
   );
 
-  // Not on the palace acropolis; pedestrians have a walkable apron before the
-  // reading face (facing +z / south) and can pass behind it.
+  // Not on the palace acropolis; pedestrians have a walkable apron on both
+  // sides of the slab (its reading face was turned north into the Forum by
+  // W2-LORE-91-01, the footprint is unchanged).
   assert.equal(isOnPalaceAcropolis(ACTA_DIURNA_SITE.x, ACTA_DIURNA_SITE.z), false);
   for (const [x, z] of [
     [ACTA_DIURNA_SITE.x, ACTA_DIURNA_FOOTPRINT.maxZ + 0.7],
@@ -563,4 +833,15 @@ test('the world view mounts exactly one new Acta Diurna pickable and the veteran
   const veteranStart = world.indexOf("id: 'entity_veteran_citizen'");
   const veteranBlock = world.slice(veteranStart, veteranStart + 1400);
   assert.ok(veteranBlock.includes('actaDiurnaVeteranBlurb(campaign)'));
+
+  // W2-LORE-91-01 wiring: the face is a live CanvasTexture cut from the pure
+  // actaDiurnaInscription, turned to face the Forum, and the dossier no longer
+  // stamps every chronicle act as "Posted this cycle" (F-04).
+  assert.ok(world.includes('actaDiurnaInscription(campaignRef.current)'), 'the face starts from the pure inscription');
+  assert.ok(world.includes('new THREE.CanvasTexture(actaFaceCanvas)'), 'the bronze face is a CanvasTexture');
+  assert.ok(world.includes('actaDiurnaGroup.rotation.y = Math.PI'), 'the reading face looks north into the Forum');
+  assert.ok(world.includes('data-acta-face-lines'), 'the face exposes its last cut lines');
+  assert.equal(world.includes('Acta Diurna · Posted this cycle'), false, 'F-04: no “this cycle” stamp over an older act');
+  assert.ok(world.includes("`Acta Diurna · Cycle ${acta.chronicle.cycle}`"), 'F-04: the header prints the act’s cycle');
+  assert.equal(world.includes('The board writes nothing.'), false, 'F-04: the dossier footer stays in-world');
 });

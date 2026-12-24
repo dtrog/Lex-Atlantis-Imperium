@@ -123,8 +123,49 @@ import {
   type FatalityStyleId,
 } from '../game/arenaFinisher';
 import { humiliationProp } from '../game/arenaHumiliation';
-import { skeletalAttackLeadSeconds } from './world3d/skinnedCastAnimation';
+import { skeletalAttackLeadSeconds, type VerdictClipName } from './world3d/skinnedCastAnimation';
 import type { ArenaWeaponId, HumiliationPropId } from '../game/types';
+
+/**
+ * Screen-space box (root px) around the high-res condemned figure. The e2e
+ * verdict-clip evidence crops the fixed 1440x900 frame to this box so the
+ * baseline→rise pixel shift is measured on the body alone, not the HUD.
+ */
+function verdictFigureScreenRect(
+  camera: THREE.Camera,
+  root: THREE.Object3D,
+  view: { left: number; top: number; width: number; height: number },
+): string | null {
+  const cloneRoot = root.getObjectByName('hires_cast_override') ?? root;
+  const point = new THREE.Vector3();
+  camera.updateMatrixWorld();
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const name of ['head', 'neck', 'chest', 'spine', 'pelvis', 'handL', 'handR', 'footL', 'footR']) {
+    const bone = cloneRoot.getObjectByName(name);
+    if (!bone) continue;
+    bone.getWorldPosition(point);
+    point.project(camera);
+    if (point.z < -1 || point.z > 1) continue;
+    const x = view.left + (point.x * 0.5 + 0.5) * view.width;
+    const y = view.top + (-point.y * 0.5 + 0.5) * view.height;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+  const pad = 56;
+  const x0 = Math.max(0, Math.round(minX - pad));
+  const y0 = Math.max(0, Math.round(minY - pad));
+  const x1 = Math.min(Math.round(view.left + view.width), Math.round(maxX + pad));
+  const y1 = Math.min(Math.round(view.top + view.height), Math.round(maxY + pad));
+  if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+  return `${x0},${y0},${x1 - x0},${y1 - y0}`;
+}
 
 export interface CombatArena3DProps {
   combat: CombatState;
@@ -1446,6 +1487,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const autoTheatreBootRef = useRef(false);
   const fatalityTokenRef = useRef(0);
   const fatalitySlowUntilRef = useRef(0);
+  /** Live verdict-clip bearer while a slay/humiliate reaction clip plays. */
+  const verdictClipRef = useRef<{ root: THREE.Object3D; name: VerdictClipName } | null>(null);
+  const verdictHeadRootRef = useRef<THREE.Object3D | null>(null);
+  const verdictHeadBaselineRef = useRef<number | null>(null);
+  const verdictViewRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   const lastSpectacleVerdictRef = useRef(combat.spectacleVerdict);
   const lastSpectacleEpochRef = useRef(loadEpoch);
   const humiliationPropsRef = useRef<THREE.Object3D[]>([]);
@@ -2459,13 +2505,31 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
       // 6) Skinned Amphitheatrum: advance the real bone tracks after every
       // ActorAnimController has applied its state for this frame.
-      const skeletal = ctx.highResCast?.updateAnimations(animDt, reduced);
+      // `dt` (the unscaled arena clock) drives the verdict companion clip, so
+      // the finishing slow-motion does not stretch its authored 1.60/1.70 s
+      // beats past the 1.95 s post-strike hold.
+      const skeletal = ctx.highResCast?.updateAnimations(animDt, reduced, dt);
       if (skeletal) {
         container.setAttribute('data-battle-skeletal-animators', String(skeletal.animatorCount));
         container.setAttribute('data-battle-skeletal-bones', String(skeletal.animatedBones));
         container.setAttribute('data-battle-skeletal-moving', String(skeletal.movingCount));
         container.setAttribute('data-battle-skeletal-motion', skeletal.maxBoneStep.toFixed(5));
         container.setAttribute('data-battle-skeletal-states', JSON.stringify(skeletal.states));
+        if (verdictClipRef.current) {
+          container.setAttribute('data-arena-verdict-clip-state', skeletal.verdictClipState);
+        }
+        if (verdictHeadRootRef.current) {
+          const headY = ctx.highResCast?.sampleBoneWorldY(verdictHeadRootRef.current);
+          if (headY !== undefined && headY !== null) {
+            container.setAttribute('data-arena-verdict-head-y', headY.toFixed(3));
+          }
+        }
+        const viewRect = verdictViewRef.current;
+        if (verdictClipRef.current && viewRect) {
+          const rect = verdictFigureScreenRect(camera, verdictClipRef.current.root, viewRect);
+          if (rect) container.setAttribute('data-arena-verdict-victim-rect', rect);
+          else container.removeAttribute('data-arena-verdict-victim-rect');
+        }
       }
 
       // Wave 23 — screen-constant nameplates. With sizeAttenuation off the
@@ -3700,9 +3764,19 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       }
     }
     const reportFallenPose = () => {
-      containerRef.current?.setAttribute(
+      const host = containerRef.current;
+      host?.setAttribute(
         'data-arena-verdict-fallen',
         cineVictims.map((actor) => actor.ctrl.getState()).join(','),
+      );
+      if (!host) return;
+      // Contact twitch readout: the 0..1 pulse converted to the torso's peak
+      // pitch in degrees (0.16 rad additive pitch), so a live check can watch
+      // the fallen body answer the blow without changing its defeat hold.
+      const peak = Math.max(...cineVictims.map((actor) => actor.ctrl.flinchPeak), 0);
+      host.setAttribute(
+        'data-arena-verdict-flinch',
+        String(Math.round(((peak * 180) / Math.PI) * 0.16 * 10) / 10),
       );
     };
     reportFallenPose();
@@ -3724,6 +3798,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     for (const saved of savedActors) {
       for (const marker of saved.actor.markers) marker.visible = false;
       saved.actor.rig.root.visible = saved.actor === attacker || cineVictims.includes(saved.actor);
+    }
+    // Wind-up baseline for "The Last Breath": world Y of the condemned head in
+    // the held defeat pose, read before any verdict clip can move it.
+    verdictHeadRootRef.current = victim.rig.root;
+    verdictHeadBaselineRef.current = ctx.highResCast?.sampleBoneWorldY(victim.rig.root) ?? null;
+    if (verdictHeadBaselineRef.current !== null) {
+      containerRef.current?.setAttribute(
+        'data-arena-verdict-head-baseline',
+        verdictHeadBaselineRef.current.toFixed(3),
+      );
     }
 
     const mid = attackerSpot.clone().lerp(cineVictims[cineVictims.length - 1].rig.root.position, 0.5);
@@ -3940,6 +4024,47 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       if (!reduced) ctx.vfx.spawnGroundDust({ position: attackerSpot, radius: 0.7 });
     });
 
+    // Wave 93 — "The Last Breath": the condemned pushes up on a companion,
+    // mesh-free clip 0.45 s before contact, then falls back into the same
+    // held defeat pose. The controller's 'defeat' state remains the logic
+    // truth; low-res / quadruped victims simply report the fallback.
+    const verdictClipName: VerdictClipName = cineKind === 'humiliation' ? 'shame_writhe' : 'last_breath';
+    beat(Math.max(0, strikeDelay - 0.45), () => {
+      const host = containerRef.current;
+      const library = ctx.highResCast;
+      let bearer: (typeof cineVictims)[number] | null = null;
+      let bearerBaseline: number | null = null;
+      for (const actor of cineVictims) {
+        const baseline = library?.sampleBoneWorldY(actor.rig.root) ?? null;
+        if (library?.playVerdictClip(actor.rig.root, verdictClipName)) {
+          if (!bearer) {
+            bearer = actor;
+            bearerBaseline = baseline;
+          }
+        }
+      }
+      if (!bearer) {
+        host?.setAttribute('data-arena-verdict-clip', 'fallback');
+        host?.setAttribute('data-arena-verdict-clip-state', 'idle');
+        return;
+      }
+      verdictClipRef.current = { root: bearer.rig.root, name: verdictClipName };
+      verdictHeadRootRef.current = bearer.rig.root;
+      verdictHeadBaselineRef.current = bearerBaseline;
+      // Measure the stage once, not every frame: the verdict overlay hides the
+      // scrollbars and the stage cannot move during the cinematic, so a cached
+      // viewport box avoids a forced layout inside the render loop.
+      const view = host?.getBoundingClientRect();
+      verdictViewRef.current = view
+        ? { left: view.left, top: view.top, width: view.width, height: view.height }
+        : null;
+      if (bearerBaseline !== null) {
+        host?.setAttribute('data-arena-verdict-head-baseline', bearerBaseline.toFixed(3));
+      }
+      host?.setAttribute('data-arena-verdict-clip', verdictClipName);
+      host?.setAttribute('data-arena-verdict-clip-state', 'playing');
+    });
+
     // Beat 2 - the killing blow. The title lands on the selected clip's own
     // contact key (overhead .56 / cleave .55 / thrust .48 / bite .50), not early.
     beat(strikeDelay, () => {
@@ -3963,6 +4088,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           if (target.actor.ctrl.getState() !== 'defeat') {
             target.actor.ctrl.setState('defeat', { forceRestart: true, duration: 1.25 });
           }
+          target.actor.ctrl.triggerFlinch();
         }
         reportFallenPose();
         buildHumiliationProps();
@@ -4002,6 +4128,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       if (victim.ctrl.getState() !== 'defeat') {
         victim.ctrl.setState('hit', { forceRestart: true, duration: 0.42, hitColor: 0xff6a56 });
       }
+      // Every fallen body answers the blow: an additive twitch on the held
+      // defeat pose, never a state restart (the victim stays 'defeat').
+      for (const fallen of cineVictims) fallen.ctrl.triggerFlinch();
+      reportFallenPose();
       if (!reduced) {
         if (finisher.slashScale > 0) {
           ctx.vfx.spawnSlashArc({
@@ -4087,9 +4217,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Final beat - give the arena, camera, cast and verdict buttons back.
     beat(resolveDelay, () => {
       clearHumiliationProps();
+      for (const actor of cineVictims) ctx.highResCast?.releaseVerdictClip(actor.rig.root);
+      verdictClipRef.current = null;
+      verdictHeadRootRef.current = null;
+      verdictHeadBaselineRef.current = null;
+      verdictViewRef.current = null;
+      containerRef.current?.removeAttribute('data-arena-verdict-clip');
+      containerRef.current?.removeAttribute('data-arena-verdict-clip-state');
+      containerRef.current?.removeAttribute('data-arena-verdict-head-y');
+      containerRef.current?.removeAttribute('data-arena-verdict-head-baseline');
+      containerRef.current?.removeAttribute('data-arena-verdict-victim-rect');
       containerRef.current?.removeAttribute('data-arena-cinematic-gear');
       containerRef.current?.removeAttribute('data-arena-verdict-camera');
       containerRef.current?.removeAttribute('data-arena-verdict-fallen');
+      containerRef.current?.removeAttribute('data-arena-verdict-flinch');
       fatalitySlowUntilRef.current = 0;
       finisherCamRef.current = 0;
       for (const saved of savedActors) {

@@ -23,6 +23,21 @@ export const SKELETAL_CLIP_DURATIONS: Record<SkeletalClipName, number> = {
   defeat: 1.25,
 };
 
+/** Blender-authored verdict reaction clips. They ship in separate, mesh-free
+ * companion GLBs (public/models/verdict/) loaded beside the five humanoid
+ * rigs; the six procedural clips above stay the controller's truth. */
+export type VerdictClipName = 'last_breath' | 'shame_writhe';
+export const VERDICT_CLIP_NAMES: VerdictClipName[] = ['last_breath', 'shame_writhe'];
+export const VERDICT_CLIP_SOURCES: Record<VerdictClipName, string> = {
+  last_breath: 'verdict_last_breath',
+  shame_writhe: 'verdict_shame_writhe',
+};
+export const VERDICT_CLIP_DURATIONS: Record<VerdictClipName, number> = {
+  last_breath: 1.6,
+  shame_writhe: 1.7,
+};
+export type VerdictClipState = 'idle' | 'playing' | 'held';
+
 /** Contact fractions mirror actorAnimator's authored clips. Verdicts stretch
  * these same poses over 1.2 seconds, so their variant must participate in the
  * lead calculation as well as in clip selection. */
@@ -67,6 +82,9 @@ const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
 export interface SkinnedCastClips {
   clips: Record<SkeletalClipName, THREE.AnimationClip>;
   attackClips: Partial<Record<SkeletalAttackVariant, THREE.AnimationClip>>;
+  /** Optional companion clips: keys are the short verdict names, the clip
+   * names come from the GLB (verdict_last_breath / verdict_shame_writhe). */
+  verdictClips?: Partial<Record<VerdictClipName, THREE.AnimationClip>>;
   kind: SkeletalKind;
   animatedBones: string[];
   trackCount: number;
@@ -75,12 +93,15 @@ export interface SkinnedCastClips {
 
 export interface SkeletalController {
   getState(): string;
+  /** Additive post-strike contact pulse (ActorAnimController.flinchPeak). */
+  flinchPeak?: number;
   getSnapshot?(): {
     state: string;
     attackVariant?: string;
     stateTime: number;
     stateDuration: number;
     progress: number;
+    flinchPeak?: number;
   };
 }
 
@@ -539,6 +560,18 @@ export class SkinnedCastAnimator {
   private readonly actions: Record<string, THREE.AnimationAction>;
   private readonly sampleBone: THREE.Bone | null;
   private readonly lastSample = new THREE.Quaternion();
+  private readonly sampleWorld = new THREE.Vector3();
+  private readonly flinchBones: Array<{
+    bone: THREE.Bone;
+    axis: THREE.Vector3;
+    amount: number;
+    /** Post-mixer base quaternion for the current frame (before the additive twitch). */
+    base: THREE.Quaternion;
+  }> = [];
+  private readonly flinchQuat = new THREE.Quaternion();
+  private readonly verdictActions: Partial<Record<VerdictClipName, THREE.AnimationAction>> = {};
+  private verdictName: VerdictClipName | null = null;
+  private verdictAction: THREE.AnimationAction | null = null;
   private current: SkeletalClipName = 'idle';
   private currentAction = 'idle';
   private disposed = false;
@@ -565,17 +598,97 @@ export class SkinnedCastAnimator {
       action.loop = THREE.LoopOnce;
       this.actions['attack_' + variant] = action;
     }
+    for (const name of VERDICT_CLIP_NAMES) {
+      const clip = clipSet.verdictClips?.[name];
+      if (!clip) continue;
+      const action = this.mixer.clipAction(clip);
+      action.clampWhenFinished = true;
+      action.loop = THREE.LoopOnce;
+      this.verdictActions[name] = action;
+    }
     const idle = this.actions.idle;
     idle.reset().play();
     idle.time = ((phaseSeed * 0.37) % SKELETAL_CLIP_DURATIONS.idle);
     const found = cloneRoot.getObjectByName(clipSet.sampleBone);
     this.sampleBone = (found as THREE.Bone | null) && ((found as THREE.Bone).isBone) ? (found as THREE.Bone) : null;
     if (this.sampleBone) this.lastSample.copy(this.sampleBone.quaternion);
+
+    // Additive contact-flinch channels, layered after the mixer writes the
+    // held defeat pose. Bones are cached once; rigs that lack a bone skip it.
+    const addFlinch = (name: string, axis: THREE.Vector3, amount: number): void => {
+      const bone = cloneRoot.getObjectByName(name) as THREE.Bone | null;
+      if (bone && bone.isBone) {
+        this.flinchBones.push({ bone, axis, amount, base: bone.quaternion.clone() });
+      }
+    };
+    addFlinch('spine', X_AXIS, -0.16);
+    addFlinch('chest', X_AXIS, -0.14);
+    addFlinch('head', X_AXIS, -0.22);
+    if (clipSet.kind === 'humanoid') {
+      addFlinch('upperArmL', Z_AXIS, -0.30);
+      addFlinch('upperArmR', Z_AXIS, 0.24);
+    }
   }
 
   get state(): SkeletalClipName { return this.current; }
   get animatedBoneCount(): number { return this.clipSet.animatedBones.length; }
   get trackCount(): number { return this.clipSet.trackCount; }
+  get hasVerdictClips(): boolean { return VERDICT_CLIP_NAMES.some((name) => Boolean(this.verdictActions[name])); }
+  get verdictClipName(): VerdictClipName | null { return this.verdictName; }
+  get verdictState(): VerdictClipState {
+    if (!this.verdictName || !this.verdictAction) return 'idle';
+    const duration = this.verdictAction.getClip().duration;
+    return this.verdictAction.time >= duration - 1e-4 ? 'held' : 'playing';
+  }
+
+  /** World Y of the sample bone (head for humanoids) — live diagnostics. */
+  sampleBoneWorldY(): number | null {
+    if (!this.sampleBone) return null;
+    this.sampleBone.getWorldPosition(this.sampleWorld);
+    return this.sampleWorld.y;
+  }
+
+  /** Cross-fade from the controller's face-down hold into a one-shot verdict
+   * clip. The override sits above ActorAnimController: its 'defeat' state
+   * remains the truth for every other system. One clip per actor; a second
+   * call is ignored (same name returns true, a different one false). */
+  playVerdictClip(name: VerdictClipName): boolean {
+    if (this.disposed) return false;
+    const action = this.verdictActions[name];
+    if (!action) return false;
+    if (this.verdictName !== null) return this.verdictName === name;
+    const previous = this.actions[this.currentAction];
+    action.stopFading();
+    action.reset();
+    action.setEffectiveTimeScale(1);
+    action.setEffectiveWeight(1);
+    action.fadeIn(0.12);
+    action.play();
+    if (previous) {
+      previous.stopFading();
+      previous.fadeOut(0.12);
+    }
+    this.verdictName = name;
+    this.verdictAction = action;
+    return true;
+  }
+
+  /** Fade back to the controller's clip over 0.18 s without resetting it. */
+  releaseVerdictClip(): void {
+    if (this.disposed || this.verdictName === null) return;
+    this.verdictAction?.stopFading();
+    this.verdictAction?.fadeOut(0.18);
+    const base = this.actions[this.currentAction];
+    if (base) {
+      base.stopFading();
+      base.enabled = true;
+      base.paused = false;
+      base.fadeIn(0.18);
+      base.play();
+    }
+    this.verdictName = null;
+    this.verdictAction = null;
+  }
 
   private transition(next: SkeletalClipName, actionName: string = next): void {
     const previous = this.actions[this.currentAction];
@@ -595,15 +708,18 @@ export class SkinnedCastAnimator {
     this.currentAction = actionName;
   }
 
-  /** Advance mixer and return how far the sampled joint rotated this frame. */
-  update(dt: number, reducedMotion: boolean): number {
+  /** Advance mixer and return how far the sampled joint rotated this frame.
+   * `verdictDt` is the unscaled arena clock used by the verdict clip while
+   * the rest of the cast runs on the slow-motion `dt`. */
+  update(dt: number, reducedMotion: boolean, verdictDt: number = dt): number {
     if (this.disposed) return 0;
     const snapshot = this.controller?.getSnapshot?.();
     const raw = snapshot?.state ?? (this.controller ? this.controller.getState() : 'idle');
     const next = (SKELETAL_CLIP_NAMES as string[]).includes(raw) ? (raw as SkeletalClipName) : 'idle';
     const variant = next === 'attack' ? resolvedAttackVariant(this.clipSet.kind, snapshot?.attackVariant) : undefined;
     const actionName = variant ? 'attack_' + variant : next;
-    if (next !== this.current || actionName !== this.currentAction) this.transition(next, actionName);
+    const verdictActive = this.verdictName !== null;
+    if (!verdictActive && (next !== this.current || actionName !== this.currentAction)) this.transition(next, actionName);
     if (variant && snapshot) {
       const action = this.actions[actionName];
       const duration = Number.isFinite(snapshot.stateDuration) ? Math.max(0.05, snapshot.stateDuration) : SKELETAL_CLIP_DURATIONS.attack;
@@ -611,8 +727,41 @@ export class SkinnedCastAnimator {
       action.setEffectiveTimeScale(SKELETAL_CLIP_DURATIONS.attack / duration);
       action.time = progress * SKELETAL_CLIP_DURATIONS.attack;
     }
-    this.mixer.timeScale = reducedMotion ? 0.24 : 1;
+    this.mixer.timeScale = reducedMotion && !verdictActive ? 0.24 : 1;
+    if (verdictActive && this.verdictAction) {
+      // The verdict clip is scheduled against the arena render clock, which
+      // keeps running through the finishing slow-motion. Compensate for both
+      // the reduced mixer timescale and the slow-mo already folded into dt.
+      const mixerScale = this.mixer.timeScale;
+      const rate = dt > 0 && mixerScale > 0 ? verdictDt / (dt * mixerScale) : 1;
+      this.verdictAction.setEffectiveTimeScale(rate);
+    }
+    // Undo last frame's additive twitch first. A finished LoopOnce clip with
+    // clampWhenFinished keeps its pose but no longer rewrites the bone each
+    // mixer.update(), so the cached base is what makes the pulse decay instead
+    // of accumulating on the fallen skeleton.
+    for (const entry of this.flinchBones) {
+      entry.bone.quaternion.copy(entry.base);
+    }
     this.mixer.update(dt);
+    // Post-strike twitch: same additive pitch as the procedural rig, applied
+    // on top of the clamped defeat pose. The mixer rewrites animated bone
+    // quaternions every frame, so this never accumulates across frames.
+    const flinch = THREE.MathUtils.clamp(
+      snapshot?.flinchPeak ?? this.controller?.flinchPeak ?? 0,
+      0,
+      1,
+    );
+    for (const entry of this.flinchBones) {
+      // Remember what the mixer produced this frame (the mixer skips writing a
+      // binding when its accumulated value is unchanged, so this cache — not
+      // another mixer.update — is the base to return to next frame).
+      entry.base.copy(entry.bone.quaternion);
+      if (flinch > 0.0001) {
+        this.flinchQuat.setFromAxisAngle(entry.axis, entry.amount * flinch);
+        entry.bone.quaternion.multiply(this.flinchQuat);
+      }
+    }
     if (!this.sampleBone) return 0;
     const delta = this.sampleBone.quaternion.angleTo(this.lastSample);
     this.lastSample.copy(this.sampleBone.quaternion);
@@ -623,7 +772,14 @@ export class SkinnedCastAnimator {
     if (this.disposed) return;
     this.disposed = true;
     for (const action of Object.values(this.actions)) action.stop();
+    for (const action of Object.values(this.verdictActions)) action?.stop();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.cloneRoot);
+    for (const name of VERDICT_CLIP_NAMES) {
+      const clip = this.clipSet.verdictClips?.[name];
+      if (clip) this.mixer.uncacheClip(clip);
+    }
+    this.verdictName = null;
+    this.verdictAction = null;
   }
 }

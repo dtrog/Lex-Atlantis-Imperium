@@ -81,6 +81,7 @@ import {
   ACTA_DIURNA_SUBTITLE,
   actaDiurnaBlurb,
   actaDiurnaBoard,
+  actaDiurnaInscription,
   actaDiurnaVeteranBlurb,
 } from '../game/actaDiurna';
 import {
@@ -4099,19 +4100,30 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     attachPickableTo(staticPickables, brokerGroup, 'entity_brokers_scale');
     scene.add(brokerGroup);
 
-    // ==================== 7a3b. ACTA DIURNA — THE FORUM'S BRONZE NOTICE BOARD (W2-LORE-01) ====================
-    // A 2.2 × 0.5 m bronze slab at (2.9, 8.95), reading face toward +z (south),
-    // in the open band between the civic-post arc and the Marble court. The
-    // site and footprint are pinned by actaDiurna.test.ts against the walk mask,
+    // ==================== 7a3b. ACTA DIURNA — THE FORUM'S BRONZE NOTICE BOARD (W2-LORE-01 / W2-LORE-91-01) ====================
+    // A 2.2 × 0.5 m bronze slab at (2.9, 8.95) in the open band between the
+    // civic-post arc and the Marble court. Its reading face looks north (−z)
+    // into the Forum: the Marble court's columbarium wall stands ~1.1 m to the
+    // south, so a south-facing face could never be read or framed. The site
+    // and footprint are pinned by actaDiurna.test.ts against the walk mask,
     // the three posts, the Chancery, the Aetherium, the Marble court and the
-    // arena bowl. Low-segment primitives on the shared brass material; no new
-    // textures, no GLB, no audio, no state. Its four posted lines are live in
-    // the dossier block (actaDiurnaBoard) — the mesh itself is static.
+    // arena bowl; the slab is bisected by both plan axes, so turning it leaves
+    // every pinned clearance unchanged. Low-segment primitives on the shared
+    // brass material; no GLB, no audio, no state.
+    //
+    // W2-LORE-91-01: the three cut lines on the face are a live CanvasTexture
+    // painted from the pure actaDiurnaInscription(campaign): the cycle + the
+    // newest chronicle act, the war footing, and the pending dispatch. When
+    // the inscription key changes the bronze is re-etched — a wet-brass sweep
+    // reveals the new cut with a brief warm lift on the emissive (skipped
+    // under reduced motion). The canvas texture lives in staticTextures and is
+    // disposed with the rest of the scene.
     const actaDiurnaGroup = new THREE.Group();
     actaDiurnaGroup.position.set(ACTA_DIURNA_SITE.x, 0, ACTA_DIURNA_SITE.z);
+    // Built facing +z; turned to face the Forum (north) where its reader stands.
+    actaDiurnaGroup.rotation.y = Math.PI;
     const actaBronzeMat = createSurfaceMat(0x8a6a34, 0.4, 0.82);
     const actaVerdigrisMat = createSurfaceMat(0x2f4a44, 0.78, 0.25);
-    const actaInkMat = createSurfaceMat(0x211a14, 0.86, 0.12);
 
     // Two stepped bronze feet and uprights inside the slab's own footprint.
     for (const sx of [-0.86, 0.86]) {
@@ -4149,17 +4161,197 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actaDiurnaGroup.add(finial);
     }
 
-    // Inscription face (proud of the slab, facing +z) and the posted lines cast
-    // as thin brass rules — deterministic widths, no text texture.
-    const actaFace = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.08, 0.04), actaInkMat);
+    // W2-LORE-91-01 — the inscription face. A 640 × 360 canvas mapped onto the
+    // proud face plate: warm-gold cut lettering on an ink-bronze ground, three
+    // lines that follow the city (actaDiurnaInscription), plus a masthead and
+    // crier's mark. When the key changes the plate is re-etched below.
+    const ACTA_FACE_W = 640;
+    const ACTA_FACE_H = 360;
+    const ACTA_FACE_FONT = '"Cinzel", "Trajan Pro", Georgia, "Times New Roman", serif';
+    const ACTA_FACE_BASE_GLOW = 0.5;
+    const ACTA_ETCH_SECONDS = 0.9;
+    const actaFaceCanvas = document.createElement('canvas');
+    actaFaceCanvas.width = ACTA_FACE_W;
+    actaFaceCanvas.height = ACTA_FACE_H;
+    const actaFaceCtx = actaFaceCanvas.getContext('2d');
+    const actaNextCanvas = document.createElement('canvas');
+    actaNextCanvas.width = ACTA_FACE_W;
+    actaNextCanvas.height = ACTA_FACE_H;
+    const actaNextCtx = actaNextCanvas.getContext('2d');
+    const actaPrevCanvas = document.createElement('canvas');
+    actaPrevCanvas.width = ACTA_FACE_W;
+    actaPrevCanvas.height = ACTA_FACE_H;
+    const actaPrevCtx = actaPrevCanvas.getContext('2d');
+    const actaFaceTexture = new THREE.CanvasTexture(actaFaceCanvas);
+    actaFaceTexture.colorSpace = THREE.SRGBColorSpace;
+    actaFaceTexture.minFilter = THREE.LinearFilter;
+    actaFaceTexture.magFilter = THREE.LinearFilter;
+    actaFaceTexture.generateMipmaps = false;
+    staticTextures.push(actaFaceTexture);
+    const actaFaceMat = (isSoftwareGl
+      ? new THREE.MeshLambertMaterial({ color: 0xffffff })
+      : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.16 })) as THREE.MeshStandardMaterial;
+    actaFaceMat.map = actaFaceTexture;
+    actaFaceMat.emissive = new THREE.Color(0xffe2a8);
+    actaFaceMat.emissiveMap = actaFaceTexture;
+    actaFaceMat.emissiveIntensity = ACTA_FACE_BASE_GLOW;
+    const actaFace = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.08, 0.04), actaFaceMat);
     actaFace.position.set(0, 1.32, 0.095);
     actaDiurnaGroup.add(actaFace);
-    const actaRuleWidths = [1.56, 1.34, 1.5, 1.22, 0.98, 1.4];
-    actaRuleWidths.forEach((width, index) => {
-      const rule = new THREE.Mesh(new THREE.BoxGeometry(width, 0.035, 0.02), brassMat);
-      rule.position.set(-0.62 + width / 2, 1.66 - index * 0.135, 0.12);
-      actaDiurnaGroup.add(rule);
-    });
+
+    // Centre-tracked lettering (canvas letterSpacing is not portable across
+    // the browser engines we test), used for the masthead and war line.
+    const drawActaSpacedText = (
+      ctx: CanvasRenderingContext2D,
+      text: string,
+      centerX: number,
+      centerY: number,
+      spacing: number,
+    ) => {
+      const chars = Array.from(text);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      let total = spacing * Math.max(0, chars.length - 1);
+      for (const cw of widths) total += cw;
+      let x = centerX - total / 2;
+      const previousAlign = ctx.textAlign;
+      ctx.textAlign = 'left';
+      for (let i = 0; i < chars.length; i += 1) {
+        ctx.fillText(chars[i], x, centerY);
+        x += widths[i] + spacing;
+      }
+      ctx.textAlign = previousAlign;
+    };
+
+    const paintActaFace = (ctx: CanvasRenderingContext2D, lines: readonly string[]) => {
+      const w = ACTA_FACE_W;
+      const h = ACTA_FACE_H;
+      const [line1 = '', line2 = '', line3 = ''] = lines;
+      const maxWidth = w - 64;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.clearRect(0, 0, w, h);
+      // Ink-bronze ground: hearth-warm centre, cold patina pooling in the corners.
+      const ground = ctx.createRadialGradient(w * 0.5, h * 0.46, 40, w * 0.5, h * 0.5, w * 0.72);
+      ground.addColorStop(0, '#3b2c18');
+      ground.addColorStop(0.58, '#261c12');
+      ground.addColorStop(1, '#120e0a');
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, 0, w, h);
+      const patina = ctx.createLinearGradient(0, 0, w, h);
+      patina.addColorStop(0, 'rgba(70, 118, 102, 0.24)');
+      patina.addColorStop(0.34, 'rgba(70, 118, 102, 0)');
+      patina.addColorStop(0.7, 'rgba(70, 118, 102, 0)');
+      patina.addColorStop(1, 'rgba(70, 118, 102, 0.22)');
+      ctx.fillStyle = patina;
+      ctx.fillRect(0, 0, w, h);
+      // Brushed-brass striations.
+      ctx.strokeStyle = 'rgba(255, 226, 168, 0.035)';
+      ctx.lineWidth = 1;
+      for (let y = 24; y < h - 12; y += 7) {
+        ctx.beginPath();
+        ctx.moveTo(22, y + ((y * 7) % 3));
+        ctx.lineTo(w - 22, y + ((y * 5) % 3));
+        ctx.stroke();
+      }
+      // Engraved double frame with corner rivets.
+      ctx.strokeStyle = 'rgba(224, 176, 78, 0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.strokeStyle = 'rgba(224, 176, 78, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+      ctx.fillStyle = 'rgba(240, 198, 112, 0.9)';
+      for (const [rx, ry] of [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Masthead: ACTA DIURNA, flanked by a rule and a brass lozenge.
+      ctx.fillStyle = '#D9AE5C';
+      ctx.font = `700 16px ${ACTA_FACE_FONT}`;
+      drawActaSpacedText(ctx, 'ACTA DIURNA', w / 2, 48, 5);
+      ctx.strokeStyle = 'rgba(224, 176, 78, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(44, 68);
+      ctx.lineTo(w / 2 - 20, 68);
+      ctx.moveTo(w / 2 + 20, 68);
+      ctx.lineTo(w - 44, 68);
+      ctx.stroke();
+      ctx.fillStyle = '#E0B04E';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 61);
+      ctx.lineTo(w / 2 + 7, 68);
+      ctx.lineTo(w / 2, 75);
+      ctx.lineTo(w / 2 - 7, 68);
+      ctx.closePath();
+      ctx.fill();
+      // Line 1 — the cycle and the newest chronicle act (largest, shrunk to fit).
+      let size1 = 34;
+      ctx.font = `700 ${size1}px ${ACTA_FACE_FONT}`;
+      while (size1 > 17 && ctx.measureText(line1).width > maxWidth) {
+        size1 -= 1;
+        ctx.font = `700 ${size1}px ${ACTA_FACE_FONT}`;
+      }
+      ctx.fillStyle = '#F8E2B0';
+      ctx.fillText(line1, w / 2, 118);
+      // Line 2 — the war footing, or PAX (tracked small caps feel).
+      const track2 = 2.4;
+      let size2 = 25;
+      ctx.font = `600 ${size2}px ${ACTA_FACE_FONT}`;
+      while (size2 > 13 && ctx.measureText(line2).width + track2 * Math.max(0, line2.length - 1) > maxWidth) {
+        size2 -= 1;
+        ctx.font = `600 ${size2}px ${ACTA_FACE_FONT}`;
+      }
+      ctx.fillStyle = '#E9C47E';
+      drawActaSpacedText(ctx, line2, w / 2, 178, track2);
+      // Line 3 — the unanswered dispatch (title + actor only), or the calm fallback.
+      let size3 = 24;
+      ctx.font = `500 ${size3}px ${ACTA_FACE_FONT}`;
+      while (size3 > 13 && ctx.measureText(line3).width > maxWidth) {
+        size3 -= 1;
+        ctx.font = `500 ${size3}px ${ACTA_FACE_FONT}`;
+      }
+      ctx.fillStyle = '#F0DEB4';
+      ctx.fillText(line3, w / 2, 226);
+      // Footer rule and the crier's mark.
+      ctx.strokeStyle = 'rgba(224, 176, 78, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(56, 276);
+      ctx.lineTo(w / 2 - 20, 276);
+      ctx.moveTo(w / 2 + 20, 276);
+      ctx.lineTo(w - 56, 276);
+      ctx.stroke();
+      ctx.fillStyle = '#B9945A';
+      ctx.font = `600 11.5px ${ACTA_FACE_FONT}`;
+      drawActaSpacedText(ctx, 'BY ORDER OF THE STATE CRIERS', w / 2, 300, 3.2);
+      ctx.restore();
+    };
+
+    // Live face state: key last etched, the three lines, and whether the
+    // wet-brass wipe is running (startedAt in simElapsed seconds).
+    const actaEtch: { key: string; lines: readonly string[]; etching: boolean; startedAt: number } = {
+      key: '',
+      lines: [],
+      etching: false,
+      startedAt: 0,
+    };
+    const commitActaFace = (lines: readonly string[]) => {
+      if (!actaFaceCtx) return;
+      paintActaFace(actaFaceCtx, lines);
+      actaFaceTexture.needsUpdate = true;
+    };
+    const initialActa = actaDiurnaInscription(campaignRef.current);
+    commitActaFace(initialActa.lines);
+    actaEtch.key = initialActa.key;
+    actaEtch.lines = initialActa.lines;
+    // E2E assertion hooks: what the bronze was last cut with (same strings as
+    // the pure actaDiurnaInscription key/lines, never derived from the state).
+    container.setAttribute('data-acta-face-key', initialActa.key);
+    container.setAttribute('data-acta-face-lines', JSON.stringify(initialActa.lines));
+    let actaFaceCampaign: CampaignState = campaignRef.current;
     // A brass header plate and a small bronze eagle over the cornice.
     const actaHeaderPlate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.05), brassMat);
     actaHeaderPlate.position.set(0, 1.9, 0.1);
@@ -6617,6 +6809,28 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const qaWorld = new THREE.Vector3();
       const qaView = new THREE.Vector3();
       const districts: WorldLabelQaDistrict[] = [];
+      // W2-LORE-91-01: venue plates get the same projected card rect as the six
+      // district plates so a close-up can prove they do not stack on each other
+      // (the animate loop keeps the nearest venue card and withdraws a venue
+      // card that would collide with a kept card; 'other' cards are withdrawn
+      // when they collide with any kept card).
+      const venueLabels: Array<{
+        title: string;
+        visible: boolean;
+        onScreen: boolean;
+        distance: number;
+        centerPx: { x: number; y: number };
+        sizePx: { width: number; height: number };
+        rectPx: { left: number; right: number; top: number; bottom: number };
+      }> = [];
+      // W2-LORE-91-01: 'other' cards get a rect too, so a close-up can prove
+      // no character plate sits on the Acta's bronze reading face.
+      const otherLabels: Array<{
+        title: string;
+        visible: boolean;
+        onScreen: boolean;
+        rectPx: { left: number; right: number; top: number; bottom: number };
+      }> = [];
       let venueCount = 0;
       let otherCount = 0;
       let visibleVenueCount = 0;
@@ -6627,11 +6841,74 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         if (label.kind === 'venue') {
           venueCount += 1;
           if (sprite.visible) visibleVenueCount += 1;
+          sprite.getWorldPosition(qaWorld);
+          const venueDistance = camera.position.distanceTo(qaWorld);
+          qaView.copy(qaWorld).applyMatrix4(camera.matrixWorldInverse);
+          const venueViewZ = -qaView.z; // negative = behind the camera
+          const venueDepth = Math.max(0.001, venueViewZ);
+          const venuePxPerWorld = ch / (2 * tanHalfFov * venueDepth);
+          qaWorld.project(camera);
+          const venueCenterX = (qaWorld.x * 0.5 + 0.5) * cw;
+          const venueCenterY = (1 - (qaWorld.y * 0.5 + 0.5)) * ch;
+          const venueWidthPx = sprite.scale.x * venuePxPerWorld;
+          const venueHeightPx = sprite.scale.y * venuePxPerWorld;
+          const venueRect = {
+            left: venueCenterX - venueWidthPx / 2,
+            right: venueCenterX + venueWidthPx / 2,
+            top: venueCenterY - venueHeightPx / 2,
+            bottom: venueCenterY + venueHeightPx / 2,
+          };
+          // `onScreen` = really drawn in this frame: in front of the camera and
+          // its card rect intersects the canvas (a sprite behind the camera
+          // still projects to a giant phantom rect).
+          const venueOnScreen =
+            venueViewZ > 0 &&
+            venueRect.right > 0 &&
+            venueRect.left < cw &&
+            venueRect.bottom > 0 &&
+            venueRect.top < ch;
+          venueLabels.push({
+            title: label.title,
+            visible: sprite.visible,
+            onScreen: venueOnScreen,
+            distance: venueDistance,
+            centerPx: { x: venueCenterX, y: venueCenterY },
+            sizePx: { width: venueWidthPx, height: venueHeightPx },
+            rectPx: venueRect,
+          });
           continue;
         }
         if (label.kind === 'other') {
           otherCount += 1;
-          if (sprite.visible) visibleOtherCount += 1;
+          if (sprite.visible) {
+            visibleOtherCount += 1;
+            sprite.getWorldPosition(qaWorld);
+            qaView.copy(qaWorld).applyMatrix4(camera.matrixWorldInverse);
+            const otherViewZ = -qaView.z;
+            const otherPxPerWorld = ch / (2 * tanHalfFov * Math.max(0.001, otherViewZ));
+            qaWorld.project(camera);
+            const otherCenterX = (qaWorld.x * 0.5 + 0.5) * cw;
+            const otherCenterY = (1 - (qaWorld.y * 0.5 + 0.5)) * ch;
+            const otherWidthPx = sprite.scale.x * otherPxPerWorld;
+            const otherHeightPx = sprite.scale.y * otherPxPerWorld;
+            const otherRect = {
+              left: otherCenterX - otherWidthPx / 2,
+              right: otherCenterX + otherWidthPx / 2,
+              top: otherCenterY - otherHeightPx / 2,
+              bottom: otherCenterY + otherHeightPx / 2,
+            };
+            otherLabels.push({
+              title: label.title,
+              visible: true,
+              onScreen:
+                otherViewZ > 0 &&
+                otherRect.right > 0 &&
+                otherRect.left < cw &&
+                otherRect.bottom > 0 &&
+                otherRect.top < ch,
+              rectPx: otherRect,
+            });
+          }
           continue;
         }
         sprite.getWorldPosition(qaWorld);
@@ -6688,6 +6965,36 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           }
         }
       }
+      // Same overlap metric as the district gate (positive-area intersection),
+      // applied to the venue cards that are actually on screen.
+      const venueOverlaps: Array<{ a: string; b: string; widthPx: number; heightPx: number }> = [];
+      const drawnVenues = venueLabels.filter((label) => label.visible && label.onScreen);
+      for (let i = 0; i < drawnVenues.length; i += 1) {
+        for (let j = i + 1; j < drawnVenues.length; j += 1) {
+          const a = drawnVenues[i];
+          const b = drawnVenues[j];
+          const overlapW = Math.min(a.rectPx.right, b.rectPx.right) - Math.max(a.rectPx.left, b.rectPx.left);
+          const overlapH = Math.min(a.rectPx.bottom, b.rectPx.bottom) - Math.max(a.rectPx.top, b.rectPx.top);
+          if (overlapW > 0 && overlapH > 0) {
+            venueOverlaps.push({ a: a.title, b: b.title, widthPx: overlapW, heightPx: overlapH });
+          }
+        }
+      }
+      // W2-LORE-91-01: projected rect of the Acta Diurna reading face. The
+      // 1.9 × 1.08 m face plane sits at local z = 0.095 (the group is turned
+      // 180° about Y so it looks north across the Forum).
+      const actaFaceCorners = [
+        new THREE.Vector3(-0.95, 1.32 - 0.54, 0.095),
+        new THREE.Vector3(0.95, 1.32 - 0.54, 0.095),
+        new THREE.Vector3(0.95, 1.32 + 0.54, 0.095),
+        new THREE.Vector3(-0.95, 1.32 + 0.54, 0.095),
+      ].map((corner) => corner.applyMatrix4(actaDiurnaGroup.matrixWorld).project(camera));
+      const actaFaceRect = {
+        left: (Math.min(...actaFaceCorners.map((corner) => corner.x)) * 0.5 + 0.5) * cw,
+        right: (Math.max(...actaFaceCorners.map((corner) => corner.x)) * 0.5 + 0.5) * cw,
+        top: (1 - (Math.max(...actaFaceCorners.map((corner) => corner.y)) * 0.5 + 0.5)) * ch,
+        bottom: (1 - (Math.min(...actaFaceCorners.map((corner) => corner.y)) * 0.5 + 0.5)) * ch,
+      };
       return {
         canvas: {
           width: cw,
@@ -6712,6 +7019,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         },
         districts,
         overlaps,
+        venueLabels,
+        venueOverlaps,
+        otherLabels,
+        actaFaceRect,
       };
     };
     const qaWindow = window as unknown as { __lexWorldLabelQa?: () => unknown };
@@ -7953,6 +8264,59 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       lastSimNow = now;
       simElapsed += dt;
 
+      // 0a) Acta Diurna — re-etch the bronze face when its three lines change.
+      // The inscription is pure; equal keys mean equal lines, so the face is
+      // only repainted on a real record change (cycle, chronicle, war,
+      // dispatch). The wipe runs left→right over ACTA_ETCH_SECONDS: the old
+      // bronze to the right of the line, the new cut to the left, a molten
+      // wet-brass edge in between. Reduced motion commits at once, no lift.
+      if (actaFaceCampaign !== campaignRef.current) {
+        actaFaceCampaign = campaignRef.current;
+        const nextActa = actaDiurnaInscription(actaFaceCampaign);
+        if (nextActa.key !== actaEtch.key) {
+          actaEtch.key = nextActa.key;
+          actaEtch.lines = nextActa.lines;
+          container.setAttribute('data-acta-face-key', nextActa.key);
+          container.setAttribute('data-acta-face-lines', JSON.stringify(nextActa.lines));
+          if (actaFaceCtx && actaNextCtx && actaPrevCtx && !reducedMotion) {
+            actaPrevCtx.drawImage(actaFaceCanvas, 0, 0);
+            paintActaFace(actaNextCtx, nextActa.lines);
+            actaEtch.etching = true;
+            actaEtch.startedAt = simElapsed;
+          } else {
+            commitActaFace(nextActa.lines);
+            actaEtch.etching = false;
+            actaFaceMat.emissiveIntensity = ACTA_FACE_BASE_GLOW;
+          }
+        }
+      }
+      if (actaEtch.etching && actaFaceCtx) {
+        const etchT = Math.min(1, Math.max(0, (simElapsed - actaEtch.startedAt) / ACTA_ETCH_SECONDS));
+        if (etchT >= 1 || reducedMotion) {
+          commitActaFace(actaEtch.lines);
+          actaEtch.etching = false;
+          actaFaceMat.emissiveIntensity = ACTA_FACE_BASE_GLOW;
+        } else {
+          const eased = etchT * etchT * (3 - 2 * etchT);
+          const sweepX = -30 + eased * (ACTA_FACE_W + 60);
+          actaFaceCtx.drawImage(actaPrevCanvas, 0, 0);
+          actaFaceCtx.save();
+          actaFaceCtx.beginPath();
+          actaFaceCtx.rect(0, 0, Math.max(0, sweepX), ACTA_FACE_H);
+          actaFaceCtx.clip();
+          actaFaceCtx.drawImage(actaNextCanvas, 0, 0);
+          actaFaceCtx.restore();
+          const edge = actaFaceCtx.createLinearGradient(sweepX - 26, 0, sweepX + 26, 0);
+          edge.addColorStop(0, 'rgba(255, 214, 140, 0)');
+          edge.addColorStop(0.5, 'rgba(255, 228, 170, 0.85)');
+          edge.addColorStop(1, 'rgba(255, 214, 140, 0)');
+          actaFaceCtx.fillStyle = edge;
+          actaFaceCtx.fillRect(sweepX - 26, 0, 52, ACTA_FACE_H);
+          actaFaceTexture.needsUpdate = true;
+          actaFaceMat.emissiveIntensity = ACTA_FACE_BASE_GLOW + 0.55 * (1 - etchT);
+        }
+      }
+
       // 0) Advance the live Amphitheatrum duel on the same reduced-motion-aware
       // clock. Its cues feed the existing pooled VFX manager and its pose state
       // is copied to the rigs every frame before their skeletal mixers update.
@@ -8370,7 +8734,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const labelViewportHeight = renderer.domElement.clientHeight || height;
       const labelViewportWidth = renderer.domElement.clientWidth || width;
       const labelViewMatrix = camera.matrixWorldInverse.elements;
-      const labelScreenRects: Array<{ label: (typeof labelSprites)[number]; left: number; right: number; top: number; bottom: number }> = [];
+      const labelScreenRects: Array<{ label: (typeof labelSprites)[number]; left: number; right: number; top: number; bottom: number; distance: number; viewDepth: number }> = [];
       for (const label of labelSprites) {
         const sprite = label.sprite;
         if (!sprite.parent) continue;
@@ -8387,7 +8751,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         labelScratch.project(camera);
         const inSafeArea = Math.abs(labelScratch.x) <= 0.93 && Math.abs(labelScratch.y) <= 0.88;
         if (label.kind === 'district') {
-          sprite.visible = inSafeArea;
+          // viewDepth > 0: a sign behind the camera must not count as visible
+          // (its projected card rect is a screen-sized phantom that would
+          // otherwise collide with — and withdraw — a real venue card).
+          sprite.visible = inSafeArea && viewDepth > 0;
           // Far / overview tier (>26 m): original 2.8× baseline raised per
           // label by the legibility floor (fitted-title target em). Near/mid
           // tiers stay at the original 1× / 1.8× scales.
@@ -8399,9 +8766,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                 : 1;
           sprite.scale.set(2.35 * scale, 0.62 * scale, 1);
         } else if (label.kind === 'venue') {
-          sprite.visible = inSafeArea && distance <= 14;
+          // A venue card behind the camera must not stay "visible": its card
+          // rect projects to a phantom screen-sized box.
+          sprite.visible = inSafeArea && distance <= 14 && viewDepth > 0;
         } else {
-          sprite.visible = inSafeArea && distance <= 9.5;
+          sprite.visible = inSafeArea && distance <= 9.5 && viewDepth > 0;
         }
         if (
           container.getAttribute('data-world-arena-focus') === '1' &&
@@ -8426,20 +8795,50 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             right: centerPxX + halfWidth,
             top: centerPxY - halfHeight,
             bottom: centerPxY + halfHeight,
+            distance,
+            viewDepth,
           });
         }
       }
+      // Collision priority: district signs always stay; venue plates (office /
+      // board / shop signs) are kept nearest-first, and a venue card that would
+      // stack on an already-kept card is withdrawn (two venue plates can share
+      // a spot — e.g. an autonomous citizen named after an office standing by
+      // that office's sign); every other plate is withdrawn when it would sit
+      // on any kept card.
+      const labelRectCollides = (rect: (typeof labelScreenRects)[number], kept: typeof labelScreenRects): boolean =>
+        kept.some(
+          (other) =>
+            Math.min(rect.right, other.right) - Math.max(rect.left, other.left) > 4 &&
+            Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top) > 2
+        );
       const labelScreenKept: typeof labelScreenRects = [];
       for (const rect of labelScreenRects) {
-        if (rect.label.kind === 'other') {
-          const collides = labelScreenKept.some((kept) => (
-            Math.min(rect.right, kept.right) - Math.max(rect.left, kept.left) > 4 &&
-            Math.min(rect.bottom, kept.bottom) - Math.max(rect.top, kept.top) > 2
-          ));
-          if (collides) {
-            rect.label.sprite.visible = false;
-            continue;
-          }
+        if (rect.label.kind === 'district') labelScreenKept.push(rect);
+      }
+      const venueLabelRects = labelScreenRects
+        .filter(
+          (rect) =>
+            rect.label.kind === 'venue' &&
+            rect.viewDepth > 0 &&
+            rect.right > 0 &&
+            rect.left < labelViewportWidth &&
+            rect.bottom > 0 &&
+            rect.top < labelViewportHeight
+        )
+        .sort((a, b) => a.distance - b.distance);
+      for (const rect of venueLabelRects) {
+        if (labelRectCollides(rect, labelScreenKept)) {
+          rect.label.sprite.visible = false;
+          continue;
+        }
+        labelScreenKept.push(rect);
+      }
+      for (const rect of labelScreenRects) {
+        if (rect.label.kind !== 'other') continue;
+        if (labelRectCollides(rect, labelScreenKept)) {
+          rect.label.sprite.visible = false;
+          continue;
         }
         labelScreenKept.push(rect);
       }
@@ -8498,6 +8897,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         'data-arena-highres-mob',
       ]) container.removeAttribute(attr);
       container.removeAttribute('data-world-labels-hidden');
+      container.removeAttribute('data-acta-face-key');
+      container.removeAttribute('data-acta-face-lines');
       highResCastDisposed = true;
       if (qaWindow.__lexWorldLabelQa === collectWorldLabelQa) delete qaWindow.__lexWorldLabelQa;
       delete qaHeirWindow.__lexWorldCastList;
@@ -9237,13 +9638,21 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                     or outcome). Read-only: this block writes nothing. */}
                 {selectedEntity.id === 'entity_acta_diurna' && (() => {
                   const acta = actaDiurnaBoard(campaign);
+                  // F-04: the header names the cycle of the act it actually
+                  // prints (the newest usable chronicle entry), never "this
+                  // cycle" over an older entry.
+                  const actaCycleLabel = acta.chronicle
+                    ? acta.chronicle.cycle === null
+                      ? 'Acta Diurna · Undated act'
+                      : `Acta Diurna · Cycle ${acta.chronicle.cycle}`
+                    : 'Acta Diurna · No act posted';
                   return (
                     <div
                       data-testid="world3d-acta-diurna"
                       className="rounded border border-[#5A4B3A] bg-[#111018] px-2.5 py-2 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2 font-mono-num text-[9px] uppercase tracking-[0.16em] text-[#E0B04E]">
-                        <span>Acta Diurna · Posted this cycle</span>
+                        <span>{actaCycleLabel}</span>
                         <span>{acta.warCount > 0 ? `${acta.warCount} at war` : 'No war declared'}</span>
                       </div>
                       <ul className="space-y-1">
@@ -9268,8 +9677,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                         ))}
                       </ul>
                       <p className="text-[10px] leading-snug text-[#A39887]">
-                        The crier posts only what the city already records — its temper, its war, its newest act and
-                        the dispatch that still waits. The board writes nothing.
+                        By order of the state criers — the city’s temper, its war, its newest act and the dispatch that
+                        still waits are cut into this bronze at dawn.
                       </p>
                     </div>
                   );
@@ -9748,6 +10157,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                     ) {
                       jumpToLandmark('aether');
                       setSelectedEntityId(ent.id);
+                      return;
+                    }
+                    // W2-LORE-91-01: the Acta Diurna's reading face looks north
+                    // into the Forum. Frame the bronze head-on, close enough to
+                    // read its three cut lines, instead of the generic
+                    // south-east roster camera that would stare at the Marble's
+                    // columbarium wall behind it.
+                    if (ent.id === 'entity_acta_diurna' && cameraRef.current && controlsRef.current) {
+                      // Rise just above the heads of the Veteran and the Forum
+                      // crowd so the whole bronze face fills the frame:
+                      // distance ~3.15 m (controls.minDistance is 3.2), level
+                      // with the face at 2.2 m, looking down onto the slab.
+                      controlsRef.current.target.set(ACTA_DIURNA_SITE.x, 1.42, ACTA_DIURNA_SITE.z);
+                      cameraRef.current.position.set(ACTA_DIURNA_SITE.x, 2.2, ACTA_DIURNA_SITE.z - 3.05);
+                      controlsRef.current.update();
+                      renderOnceRef.current?.();
                       return;
                     }
                     if (cameraRef.current && controlsRef.current) {

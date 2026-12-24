@@ -29,6 +29,12 @@ import {
 import { civicInstrumentForRole } from './civicInstruments';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
 import { nextMadchenBloodRite } from './madchenBloodRites';
+import {
+  MADCHEN_OPERATIONS,
+  MADCHEN_VICTORY_GAIN,
+  madchenBloodlust,
+  madchenOperationReadiness,
+} from './madchenOperations';
 import { arenaTrialPending } from './arenaTrial';
 
 /** In-page targets a guided CTA can scroll to once its theater has mounted. */
@@ -36,6 +42,7 @@ export type GuideAnchor =
   | 'household-hub-panel'
   | 'domus-heir-card'
   | 'madchen-blood-rites'
+  | 'madchen-operations-panel'
   | 'civic-instruments'
   | 'civic-role-panel';
 
@@ -333,6 +340,62 @@ function nextReadyCivicDutyId(campaign: CampaignState): string | undefined {
   )?.duty.id;
 }
 
+/**
+ * W2-ONBOARD-01 — after the fourth blood the `drilling` branch stops matching,
+ * and the generic Domus Hub fallback used to send the player away from the very
+ * panel that owns her next move. This picks the first covert rung on the target
+ * the panel selects (first live non-Imperial regulator) through the engine's
+ * own readiness check, and names the shortfall in arena wins when bloodlust is
+ * the only thing missing.
+ */
+interface EliteMadchenGuide {
+  heirName: string;
+  targetName: string;
+  label: string;
+  ready: boolean;
+  reason: string;
+  bloodCost: number;
+  bloodlust: number;
+  winsToGo: number;
+}
+
+function nextEliteMadchenGuide(campaign: CampaignState): EliteMadchenGuide | undefined {
+  const elite = (campaign.dynasty?.heirs ?? []).find(
+    (heir) => heir.madchen?.enrolled && heir.madchen.graduated,
+  );
+  if (!elite) return undefined;
+  const target = campaign.nations.find((nation) => nation.id !== 'imperium' && nation.regulatorAlive);
+  if (!target) return undefined;
+  const operations = elite.madchen?.operations ?? [];
+  const nextOperation = MADCHEN_OPERATIONS.find(
+    (def) =>
+      !operations.some(
+        (op) => op.kind === def.kind && op.success && op.targetId === target.id,
+      ),
+  );
+  if (!nextOperation) return undefined;
+  const readiness = madchenOperationReadiness(campaign, elite.id, nextOperation.kind, target.id);
+  const bloodlust = madchenBloodlust(elite);
+  // Readiness checks bloodlust before target/coin/heat, so a graduate who has
+  // bled and still sits under the cost is blocked on bloodlust alone.
+  const bloodBlocked =
+    !readiness.ok &&
+    elite.madchen?.firstBloodCycle !== undefined &&
+    bloodlust < nextOperation.bloodCost;
+  return {
+    heirName: elite.name,
+    targetName: target.name,
+    label: nextOperation.label,
+    ready: readiness.ok,
+    reason: readiness.reason,
+    bloodCost: nextOperation.bloodCost,
+    bloodlust,
+    winsToGo: bloodBlocked
+      ? Math.max(1, Math.ceil((nextOperation.bloodCost - bloodlust) / MADCHEN_VICTORY_GAIN))
+      : 0,
+  };
+}
+
 export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   const stage = deriveProgressionStage(campaign);
 
@@ -577,7 +640,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
           totalStages: 5,
           stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
           title: nextRite
-            ? `${drilling.name}: seal the ${nextRite.title} to become Elite`
+            ? `${drilling.name}: seal the ${nextRite.title} to become Elite — needs ${nextRite.fatalities} slay + ${nextRite.humiliations} ${nextRite.humiliations === 1 ? 'humiliation' : 'humiliations'} at ${nextRite.bloodlust} bloodlust`
             : `${drilling.name}: seal her Elite rank`,
           detail:
             `She has finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills, but drills alone do not make a Mädchen Elite. ` +
@@ -604,6 +667,29 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         theater: 'polity',
         politySubTab: 'lineage',
         anchor: 'domus-heir-card',
+      };
+    }
+    const eliteGuide = nextEliteMadchenGuide(campaign);
+    if (eliteGuide) {
+      const winsWord = eliteGuide.winsToGo === 1 ? 'win' : 'wins';
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title:
+          eliteGuide.winsToGo > 0
+            ? `${eliteGuide.heirName}: feed the ledger — ${eliteGuide.winsToGo} ${winsWord} to go for ${eliteGuide.label} ${eliteGuide.targetName}`
+            : `${eliteGuide.heirName} · Elite — ${eliteGuide.label} ${eliteGuide.targetName}`,
+        detail:
+          (eliteGuide.winsToGo > 0
+            ? `${eliteGuide.reason} Each Ludi Unterkind win feeds ${MADCHEN_VICTORY_GAIN} bloodlust — the Dossier has the one-click Feed the ledger bout. `
+            : `${eliteGuide.reason}. `) +
+          'Open the Mädchen Dossier under Polity → House & Lineage for sabotage, bombing and assassination.',
+        cta: 'Open the Mädchen Dossier',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'madchen-operations-panel',
       };
     }
     const eligible = heirs.find((heir) => !heir.madchen?.enrolled && hasMadchenPotential(heir).potential);

@@ -61,7 +61,7 @@
     "deterministicRoll": 0.01
   },
   "regression": {
-    "command": "node tests/e2e/tier3-combinations.e2e.mjs (T3-19)",
+    "command": "node tests/e2e/run-e2e.mjs --filter=T3-19",
     "result": "pass",
     "note": "updated for world -> Polity navigation and theatre verdict before conclude; 5655 ms run"
   },

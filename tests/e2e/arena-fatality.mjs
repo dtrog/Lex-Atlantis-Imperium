@@ -6,12 +6,49 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
 import { openWorldTravel } from './world-travel.mjs';
+import { decodePng } from './png-diff.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const shot = (name) => path.join(HERE, '..', '..', 'docs', 'screenshots', name);
+function cropDiff(bufA, bufB, [x, y, w, h], threshold = 24) {
+  const a = decodePng(bufA);
+  const b = decodePng(bufB);
+  assert.equal(a.width, 1440, 'the verdict evidence frame is the fixed 1440x900 capture');
+  assert.equal(a.height, 900);
+  assert.equal(a.width, b.width);
+  assert.equal(a.height, b.height);
+  let total = 0;
+  let changed = 0;
+  for (let yy = Math.max(0, y); yy < Math.min(a.height, y + h); yy += 1) {
+    for (let xx = Math.max(0, x); xx < Math.min(a.width, x + w); xx += 1) {
+      const i = (yy * a.width + xx) * 4;
+      const d = Math.max(
+        Math.abs(a.rgba[i] - b.rgba[i]),
+        Math.abs(a.rgba[i + 1] - b.rgba[i + 1]),
+        Math.abs(a.rgba[i + 2] - b.rgba[i + 2]),
+      );
+      total += 1;
+      if (d > threshold) changed += 1;
+    }
+  }
+  return { x, y, w, h, total, changed, ratio: total ? changed / total : 0 };
+}
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
 const rawSend = driver.cdp.send.bind(driver.cdp);
 driver.cdp.send = (method, params = {}, timeoutMs = 15000) => rawSend(method, params, timeoutMs === 15000 ? 45000 : timeoutMs);
 let phase = 'boot';
+driver.cdp.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'warning' || p.type === 'error') console.log('BROWSER-CONSOLE', p.type, (p.args || []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 800)); });
+
+// The rise frame is picked from the CDP screencast: frames arrive from the compositor
+// asynchronously (about 10 fps, delivery 100-400 ms after the pixels). metadata.timestamp
+// is the capture time in epoch seconds, so frames are matched to the in-page monitor by
+// that stamp and never by Node receipt time. The wind-up baseline is a separate
+// Page.captureScreenshot requested at the wind-up snapshot and awaited only at the end.
+const castFrames = { list: [] };
+driver.cdp.on('Page.screencastFrame', (p) => {
+  castFrames.list.push({ at: Date.now(), ts: p.metadata?.timestamp ?? null, png: Buffer.from(p.data, 'base64') });
+  if (castFrames.list.length > 90) castFrames.list.shift();
+  driver.cdp.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {});
+});
 const snap = () => driver.cdp.evaluate(() => {
   const root = document.querySelector('[data-testid="combat-arena-3d"]');
   const host = root?.querySelector('canvas')?.parentElement;
@@ -30,6 +67,10 @@ const snap = () => driver.cdp.evaluate(() => {
     fallen: root?.querySelector('[data-arena-verdict-fallen]')?.getAttribute('data-arena-verdict-fallen') ?? null,
     windupText: q('arena-fatality-windup')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     moveText: q('arena-fatality-move')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
+    clip: a(host,'data-arena-verdict-clip'), clipState: a(host,'data-arena-verdict-clip-state'),
+    headY: a(host,'data-arena-verdict-head-y') === null ? null : Number(a(host,'data-arena-verdict-head-y')),
+    headBaseline: a(host,'data-arena-verdict-head-baseline') === null ? null : Number(a(host,'data-arena-verdict-head-baseline')),
+    victimRect: a(host,'data-arena-verdict-victim-rect'),
     wordText: word?.textContent?.trim() ?? null, wordBox: boxOf(word), wordOpacity: word ? Number(getComputedStyle(word).opacity) : 0,
     duelText: q('arena-fatality-duel')?.textContent?.replace(/\s+/g,' ').trim() ?? null,
     headerShown: shown(root?.querySelector('[data-arena-theatre-header="true"]')), railShown: shown(q('arena-fighter-rail')),
@@ -75,11 +116,41 @@ try {
   console.log('VERDICT OPEN', JSON.stringify({phase:opened.combatPhase, slay:opened.slay, victim:opened.victim, verdict:opened.verdict}));
   assert.equal(opened.combatPhase, 'victory', 'this run must reach a victory verdict to expose the player choice');
   assert.equal(opened.slay, true, 'Slay choice must be visible in the opened verdict');
+  // The rise window is ~250 ms of show clock and CDP evaluate round-trips can take
+  // as long again, so the page itself watches every rAF for the first head lift
+  // and records the state + wall time of that exact frame.
+  await driver.cdp.evaluate(() => {
+    window.__lastBreathMonitor = { rise: null, contact: null, peak: 0, samples: 0, lowY: null, trace: [] };
+    const tick = () => {
+      const rec = window.__lastBreathMonitor;
+      if (!rec) return;
+      const root = document.querySelector('[data-testid="combat-arena-3d"]');
+      const host = root?.querySelector('canvas')?.parentElement;
+      const clip = host?.getAttribute('data-arena-verdict-clip');
+      const state = host?.getAttribute('data-arena-verdict-clip-state');
+      const y = Number(host?.getAttribute('data-arena-verdict-head-y') ?? 'NaN');
+      const baseline = Number(host?.getAttribute('data-arena-verdict-head-baseline') ?? 'NaN');
+      const fatality = root?.getAttribute('data-arena-fatality');
+      rec.samples += 1;
+      if (clip === 'last_breath' && state === 'playing' && Number.isFinite(y) && Number.isFinite(baseline)) {
+        rec.peak = Math.max(rec.peak, y - baseline);
+        if (!rec.rise && y - baseline >= 0.25) rec.rise = { wall: Date.now(), clip, state, y, baseline, fatality, rect: host.getAttribute('data-arena-verdict-victim-rect') };
+      }
+      if (rec.rise && !rec.contact && fatality === 'strike') rec.contact = { wall: Date.now(), y: Number.isFinite(y) ? y : null };
+      if (rec.contact && Number.isFinite(y) && (rec.lowY === null || y < rec.lowY)) rec.lowY = y;
+      rec.trace.push({ t: Date.now(), y: Number.isFinite(y) ? Math.round(y * 1000) / 1000 : null, c: clip || null, s: state || null, f: fatality || null });
+      if (rec.trace.length > 1500) rec.trace.shift();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await driver.cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 1440, maxHeight: 900 });
   const slayAt = Date.now();
   await driver.clickSelector('[data-testid="spectacle-verdict-slay"]');
   phase = 'fatality wind-up';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'wind-up', 4000, 20, 'fatality wind-up never started');
   const wind = await snap();
+  console.log('WIND SNAP', JSON.stringify({ ms: Date.now() - slayAt, fatality: wind.fatality, attacker: wind.attacker, victim: wind.victim, clip: wind.clip, clipState: wind.clipState, headY: wind.headY, headBaseline: wind.headBaseline, fallen: wind.fallen, models: wind.models, eligible: wind.eligible, applied: wind.applied }));
   assert.equal(wind.style, 'imperial', 'the hero Valerius resolves to the Imperial finisher');
   assert.equal(wind.move, 'Imperial Judgment', 'the signature move name is on the root');
   assert.ok((wind.windupText || '').includes('The throne answers'), 'the wind-up shows the signature line');
@@ -97,11 +168,52 @@ try {
   assert.ok(windCam && windCam.stage === 'wind-up', 'the fatality establishes on the planned wind-up camera');
   assert.ok(windCam.radius <= 8.6, 'the fatality wind-up lens stays on the sand (radius ≤ 8.6 m), got ' + windCam.radius);
   assert.ok(windCam.clearanceDeg >= 14, 'the fatality wind-up frame clears the horizon by ≥ 14°, got ' + windCam.clearanceDeg);
-  await writeFile(shot('arena-fatality-windup-live.png'), await driver.cdp.captureScreenshot());
+  phase = 'last breath verdict clip';
+  const baselineHeadY = wind.headY;
+  assert.ok(Number.isFinite(baselineHeadY) && baselineHeadY > 0, 'the wind-up snapshot records the condemned head world Y, got ' + wind.headY);
+  // Baseline = a Page.captureScreenshot requested at the wind-up snapshot. It is NOT
+  // awaited here: its round-trip can outlast the show while the rAF clock keeps
+  // running. The returned image is the wind-up surface (condemned still collapsed).
+  const windShotPromise = driver.cdp.captureScreenshot().then((png) => {
+    console.log('WIND SHOT', JSON.stringify({ ms: Date.now() - slayAt, bytes: png.length }));
+    return png;
+  });
+  await driver.waitFor(() => Boolean(window.__lastBreathMonitor && window.__lastBreathMonitor.rise), 12000, 10, 'the last_breath clip never lifted the condemned head 0.25 m above its wind-up baseline');
+  const monitor = await driver.cdp.evaluate(() => JSON.parse(JSON.stringify(window.__lastBreathMonitor)));
+  console.log('LAST BREATH MONITOR', JSON.stringify({ rise: monitor.rise, contact: monitor.contact, peak: monitor.peak, samples: monitor.samples, riseMs: monitor.rise ? monitor.rise.wall - slayAt : null }));
+  const riseInfo = monitor.rise;
+  assert.ok(riseInfo, 'the in-page rAF monitor recorded the last_breath rise');
+  assert.equal(riseInfo.clip, 'last_breath', 'the verdict reaction clip is named on the arena');
+  assert.equal(riseInfo.state, 'playing', 'the last_breath clip is live, not held or idle, on the rise frame');
+  assert.equal(riseInfo.fatality, 'wind-up', 'the rise is measured inside the wind-up, before contact');
+  assert.ok(riseInfo.y - wind.headY >= 0.25, 'the condemned head sits at least 0.25 m above its wind-up baseline: ' + JSON.stringify({ wind: wind.headY, rise: riseInfo.y }));
+  assert.ok(Number.isFinite(riseInfo.baseline) && Math.abs(riseInfo.baseline - wind.headY) <= 0.02, 'the reported baseline matches the wind-up head Y, got ' + riseInfo.baseline + ' vs ' + wind.headY);
+  let riseFrame = null;
+  const riseWindowEnd = monitor.contact ? monitor.contact.wall : slayAt + 3000;
+  const tsT0 = Date.now();
+  while (Date.now() - tsT0 < 3000) {
+    riseFrame = castFrames.list.find((f) => f.ts !== null && f.ts * 1000 >= riseInfo.wall && f.ts * 1000 <= riseWindowEnd);
+    if (riseFrame) break;
+    await sleep(20);
+  }
+  assert.ok(riseFrame, 'the screencast delivered a frame whose capture time falls inside the rise window');
+  console.log('RISE FRAME', JSON.stringify({ at: riseFrame.at - slayAt, ts: Math.round(riseFrame.ts * 1000 - slayAt), bytes: riseFrame.png.length, contactAt: monitor.contact ? monitor.contact.wall - slayAt : null, riseWall: Math.round(riseInfo.wall - slayAt) }));
+  const risePng = riseFrame.png;
+  await writeFile(shot('arena-lastbreath-rise-live.png'), risePng);
+  await driver.cdp.send('Page.stopScreencast');
+  const rise = { clip: riseInfo.clip, clipState: riseInfo.state, headY: riseInfo.y, fatality: riseInfo.fatality, victimRect: riseInfo.rect, headBaseline: riseInfo.baseline };
+  const rect = (rise.victimRect || '').split(',').map(Number);
+  assert.equal(rect.length, 4, 'the arena reports a victim screen box for the crop check: ' + rise.victimRect);
+  let crop = null;
   phase = 'fatality strike';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'strike', 6500, 20, 'fatality strike never started');
   const strikeAt = Date.now() - slayAt;
   assert.ok(strikeAt >= 600, 'the strike waits for the overhead clip contact (~722ms), got ' + strikeAt + 'ms');
+  await sleep(350);
+  const flat = await snap();
+  const late = await driver.cdp.evaluate(() => ({ lowY: window.__lastBreathMonitor.lowY }));
+  console.log('LAST BREATH LATE FALL', JSON.stringify({ clip: flat.clip, clipState: flat.clipState, headY: flat.headY, baseline: wind.headY, delta: flat.headY - wind.headY, lowY: late.lowY, lowDelta: late.lowY === null ? null : late.lowY - wind.headY }));
+  assert.ok(late.lowY !== null && late.lowY < wind.headY, 'the condemned head falls below its wind-up baseline after contact: low ' + late.lowY + ' vs ' + wind.headY);
   await driver.waitFor(() => {
     const root = document.querySelector('[data-testid="combat-arena-3d"]');
     const host = root?.querySelector('canvas')?.parentElement;
@@ -129,7 +241,9 @@ try {
   assert.equal(strike.inworldMarkers, 'hidden', 'no in-world markers cover the kill');
   assert.equal(strike.headerShown, false, 'no HUD returns under the title');
   assert.equal(strike.stage.height >= 700, true, 'no black-band shrink during the kill');
-  await writeFile(shot('arena-fatality-strike-live.png'), await driver.cdp.captureScreenshot());
+  const strikePng = await driver.cdp.captureScreenshot();
+  await writeFile(shot('arena-fatality-strike-live.png'), strikePng);
+  await writeFile(shot('arena-lastbreath-strike-live.png'), strikePng);
   phase = 'fatality strike camera settle';
   await driver.waitFor(() => { const raw = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') || ''; try { return JSON.parse(raw).stage === 'strike'; } catch { return false; } }, 9000, 25, 'fatality verdict camera never settled on the strike shot');
   const settled = await snap();
@@ -160,7 +274,17 @@ try {
   assert.equal(restored.inworldMarkers, 'hidden', 'the clean show stays free of overlapping in-world plates after the kill');
   assert.equal(restored.camera, null, 'the verdict-camera diagnostic is cleared with the cinematic');
   assert.equal(restored.fallen, null, 'the fallen-pose diagnostic is cleared with the cinematic');
+  assert.equal(restored.clip, null, 'the verdict reaction clip name is cleared with the cinematic');
+  assert.equal(restored.clipState, null, 'the verdict clip state is cleared with the cinematic');
+  assert.equal(restored.victimRect, null, 'the victim screen box is cleared with the cinematic');
+  assert.equal(restored.headY, null, 'the condemned head diagnostic is cleared with the cinematic');
   await writeFile(shot('arena-fatality-restored-live.png'), await driver.cdp.captureScreenshot());
+  // The deferred wind-up capture (requested before the lift) is the baseline frame.
+  const windShot = await windShotPromise;
+  await writeFile(shot('arena-fatality-windup-live.png'), windShot);
+  crop = cropDiff(windShot, risePng, rect, 24);
+  console.log('LAST BREATH CROP', JSON.stringify({ rect, ...crop }));
+  assert.ok(crop.ratio >= 0.02, 'the fixed victim crop changed at least 2 % of pixels (>24/255) between the wind-up baseline and the rise: ' + JSON.stringify(crop));
   await driver.clearErrorsAndAssertClean('arena fatality');
-  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], camera: {windup: windCam, strike: strikeCam}, fallen: {windup: wind.fallen, settled: settled.fallen}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity}, crowd: {reaction:strike.reaction, wave:strike.crowdWave} }));
+  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-lastbreath-rise-live.png','arena-lastbreath-strike-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], verdictClip: {name: rise.clip, state: rise.clipState, baselineY: wind.headY, riseY: rise.headY, crop}, camera: {windup: windCam, strike: strikeCam}, fallen: {windup: wind.fallen, settled: settled.fallen}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity}, crowd: {reaction:strike.reaction, wave:strike.crowdWave} }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

@@ -36,10 +36,12 @@ export const ACTA_DIURNA_NO_DISPATCH_LINE = 'No dispatch waits upon the city’s
 
 /**
  * World XZ of the notice board on the Forum's south promenade (walk mask:
- * centre (0, 1), radius 15.2). The slab is 2.2 × 0.5 m with its reading face
- * toward +z (south). Pinned by actaDiurna.test.ts: every sampled point stays
- * inside the walk mask with margin, and the slab clears the three civic posts,
- * the Chancery, the Aetherium, the Marble court and the arena bowl.
+ * centre (0, 1), radius 15.2). The slab is 2.2 × 0.5 m; the view turns its
+ * reading face north (−z) into the open Forum, since the Marble court's
+ * columbarium wall stands ~1.1 m to the south. Pinned by actaDiurna.test.ts:
+ * every sampled point stays inside the walk mask with margin, and the slab
+ * clears the three civic posts, the Chancery, the Aetherium, the Marble court
+ * and the arena bowl.
  */
 export const ACTA_DIURNA_SITE = {
   x: 2.9,
@@ -233,6 +235,84 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
     statsLine: `Forum bulletin · Hostile War: ${footing.count}`,
     lines: [moodLine, warLine, chronicleLine, dispatchLine],
   };
+}
+
+/** Longest line set on the three-line bronze face, trailing ellipsis included. */
+export const ACTA_FACE_LINE_MAX = 56;
+
+export interface ActaDiurnaInscription {
+  /**
+   * Joined face lines. Equal text means the bronze need not be re-etched, so
+   * the 3D view redraws the texture only when a line really changed.
+   */
+  key: string;
+  /** The three lines cut into the bronze reading face, top to bottom. */
+  lines: readonly string[];
+}
+
+/**
+ * The three lines set on the bronze reading face, in the board's own voice:
+ *   1. `CYCLE <n> — “<headline>”` — the newest posted act,
+ *   2. `HOSTILE WAR · <n> POWER(S)` — or `PAX` when no power stands hostile,
+ *   3. `UNANSWERED — “<title>” — <actorName>` — or the authored quiet line.
+ * The face is 1.9 m wide, so every line is clipped at a word boundary to
+ * ACTA_FACE_LINE_MAX (ellipsis included) instead of shrinking the type below
+ * legibility. Pure: the same campaign always yields the same inscription, and
+ * `key` changes exactly when one of the three lines changes.
+ */
+export function actaDiurnaInscription(campaign: CampaignState): ActaDiurnaInscription {
+  const board = actaDiurnaBoard(campaign);
+  const max = ACTA_FACE_LINE_MAX;
+
+  // 1 — the cycle and the newest headline. An undated act omits the number
+  // rather than borrowing the current cycle; a silent chronicle says so.
+  let actLine: string;
+  if (board.chronicle) {
+    const cycle = board.chronicle.cycle;
+    const lead = cycle === null ? 'CYCLE — “' : `CYCLE ${cycle} — “`;
+    const budget = Math.max(2, max - lead.length - 1);
+    actLine = `${lead}${clipActaHeadline(board.chronicle.headline, budget).text}”`;
+  } else {
+    const cycle = finiteNumber(asRecord(campaign)?.cycle);
+    actLine =
+      cycle === null
+        ? 'NO ACT IS POSTED THIS CYCLE'
+        : `CYCLE ${Math.trunc(cycle)} — NO ACT IS POSTED`;
+  }
+
+  // 2 — the war footing, word for word what cityWarFooting counts.
+  const warLine =
+    board.warCount > 0
+      ? `HOSTILE WAR · ${board.warCount} ${board.warCount === 1 ? 'POWER' : 'POWERS'}`
+      : 'PAX';
+
+  // 3 — the dispatch that still waits: title and actor only, clipped to the
+  // face. The actor keeps about half the room so neither half disappears.
+  let dispatchLine: string;
+  if (!board.dispatch) {
+    dispatchLine = ACTA_DIURNA_NO_DISPATCH_LINE;
+  } else {
+    const lead = 'UNANSWERED — “';
+    const join = '” — ';
+    const { title, actorName } = board.dispatch;
+    const room = Math.max(4, max - lead.length - join.length);
+    if (title.length + actorName.length <= room) {
+      dispatchLine = `${lead}${title}${join}${actorName}`;
+    } else {
+      let actor = clipActaHeadline(actorName, Math.max(4, Math.floor(room * 0.45)));
+      const titleClip = clipActaHeadline(title, Math.max(2, room - actor.text.length));
+      const spare = room - titleClip.text.length - actor.text.length;
+      if (spare > 0 && actor.clipped) {
+        actor = clipActaHeadline(actorName, actor.text.length + spare);
+      }
+      dispatchLine = `${lead}${titleClip.text}${join}${actor.text}`;
+    }
+  }
+
+  // A pathological cycle number could overrun the lead; the final cut keeps
+  // the invariant that every line fits the face.
+  const lines = [actLine, warLine, dispatchLine].map((line) => clipActaHeadline(line, max).text);
+  return { key: lines.join('\n'), lines };
 }
 
 /**

@@ -76,6 +76,8 @@ export interface ActorAnimSnapshot {
   stateDuration: number;
   progress: number;
   isFinished: boolean;
+  /** Post-strike contact pulse 0..1, decaying over 0.32 s (W2-VERDICT-CONTACT-01). */
+  flinchPeak: number;
 }
 
 interface MaterialBaseline {
@@ -1074,6 +1076,10 @@ export class ActorAnimController {
   private returnTo: 'idle' | 'move' = 'idle';
   private stateTime = 0;
   private stateDuration = 1.0;
+  // Additive contact pulse applied on top of the held defeat pose. It never
+  // restarts or changes the state (a fallen actor stays fallen); it decays to
+  // zero within 0.32 s so the corpse settles back onto the same pose.
+  private flinch = 0;
 
   // Rest pose snapshots (scalar numbers, zero per-frame allocations)
   private readonly restPelvisX: number;
@@ -1420,6 +1426,7 @@ export class ActorAnimController {
       stateDuration: this.stateDuration,
       progress: 0,
       isFinished: false,
+      flinchPeak: 0,
     };
   }
 
@@ -1435,6 +1442,16 @@ export class ActorAnimController {
     return this.state;
   }
 
+  /** Current 0..1 contact pulse (read by the skinned animator and the arena HUD attr). */
+  get flinchPeak(): number {
+    return this.flinch;
+  }
+
+  /** Kick the additive contact pulse: a sharp twitch that decays over 0.32 s. */
+  triggerFlinch(): void {
+    this.flinch = 1;
+  }
+
   getSnapshot(): ActorAnimSnapshot {
     const progress =
       this.state === 'attack' ||
@@ -1448,6 +1465,7 @@ export class ActorAnimController {
     this.snapshot.stateTime = this.stateTime;
     this.snapshot.stateDuration = this.stateDuration;
     this.snapshot.progress = progress;
+    this.snapshot.flinchPeak = this.flinch;
     this.snapshot.isFinished =
       this.state === 'defeat' && this.stateTime >= this.stateDuration;
     return this.snapshot;
@@ -1498,6 +1516,7 @@ export class ActorAnimController {
     this.returnTo = 'idle';
     this.stateTime = 0;
     this.stateDuration = 1.0;
+    this.flinch = 0;
 
     this.curPelvisX = 0;
     this.curPelvisY = 0;
@@ -1717,6 +1736,7 @@ export class ActorAnimController {
       tgt.shieldRx = 0.12 * recoil * motionAmp;
     } else if (this.state === 'defeat') {
       const collapse = Math.min(1, progress * 1.15);
+      const pulse = this.flinch * motionAmp;
       tgt.pelvisX = 0.02 * s * collapse;
       tgt.pelvisY = -0.19 * s * collapse;
       tgt.pelvisZ = 0.03 * s * collapse;
@@ -1735,6 +1755,12 @@ export class ActorAnimController {
       tgt.weaponRz = 0.25 * collapse;
       tgt.shieldRx = 0.2 * collapse;
       tgt.cloakRx = 0.32 * collapse;
+      // Contact twitch layered on the held collapse — a sharp shoulder/head
+      // shudder at the strike beat that settles back into the same pose.
+      tgt.torsoRx -= 0.16 * pulse;
+      tgt.headRx -= 0.22 * pulse;
+      tgt.leftArmRz -= 0.3 * pulse;
+      tgt.rightArmRz += 0.24 * pulse;
       this.targetDefeatFade = collapse;
     }
   }
@@ -1791,6 +1817,7 @@ export class ActorAnimController {
       tgt.tailRx = 0.25 * recoil * motionAmp;
     } else if (this.state === 'defeat') {
       const collapse = Math.min(1, progress * 1.15);
+      const pulse = this.flinch * motionAmp;
       tgt.pelvisY = -0.02 * s * collapse;
       tgt.pelvisRx = 0.1 * collapse;
       tgt.pelvisRz = 1.26 * collapse;
@@ -1799,6 +1826,14 @@ export class ActorAnimController {
       tgt.beastLeg2Rx = 0.35 * collapse;
       tgt.beastLeg3Rx = -0.35 * collapse;
       tgt.tailRx = 0.2 * collapse;
+      // Dying-legs twitch, equal and opposite on each diagonal so the body
+      // does not travel across the sand.
+      const twitch = Math.sin(t * 36 + 0.8) * pulse;
+      tgt.beastLeg0Rx += 0.12 * twitch;
+      tgt.beastLeg1Rx -= 0.12 * twitch;
+      tgt.beastLeg2Rx -= 0.1 * twitch;
+      tgt.beastLeg3Rx += 0.1 * twitch;
+      tgt.tailRx += 0.14 * pulse;
       this.targetDefeatFade = collapse;
     }
   }
@@ -1810,6 +1845,7 @@ export class ActorAnimController {
   update(dt: number, elapsed: number, reducedMotion = false): ActorAnimState {
     const clampedDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
     const safeElapsed = Number.isFinite(elapsed) ? elapsed : 0;
+    this.flinch = Math.max(0, this.flinch - clampedDt / 0.32);
 
     if (this.state === 'defeat') {
       this.stateTime = Math.min(this.stateDuration, this.stateTime + clampedDt);

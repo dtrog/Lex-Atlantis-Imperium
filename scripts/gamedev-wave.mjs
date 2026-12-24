@@ -58,6 +58,14 @@ const EXPANDED_74_SEATS = [
 // keep their historical eighteen-seat roster.
 const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, '19-asset-forge.md'];
 
+// At the user's direction (2026-12-24) Wave 91 consolidated the review panel
+// back to sixteen actors to match the sixteen-agent concurrency ceiling:
+// former seats 17–18 (dark-triad gamers, Psychiatrist) are merged into seat 03,
+// and former seat 19 (Asset Forge) is merged into seat 06. Review waves from
+// Wave 91 require all sixteen reports; Waves 87–90 keep their nineteen-seat
+// historical roster.
+const CONSOLIDATED_91_SEATS = [...EXPANDED_SEATS];
+
 const REQUIRED_HEADINGS = [
   { key: 'verdict', pattern: /^##\s+Verdict\b/im },
   { key: 'wave2', pattern: /^##\s+Wave-2 task\b/im },
@@ -105,11 +113,13 @@ if (!issues.length && !existsSync(waveDir)) {
     wave === 1 || wave === 13
       ? CORE_SEATS
       : expandedWave
-        ? wave >= 87
-          ? EXPANDED_87_SEATS
-          : wave >= 74
-            ? EXPANDED_74_SEATS
-            : EXPANDED_SEATS
+        ? wave >= 91
+          ? CONSOLIDATED_91_SEATS
+          : wave >= 87
+            ? EXPANDED_87_SEATS
+            : wave >= 74
+              ? EXPANDED_74_SEATS
+              : EXPANDED_SEATS
         : present.filter((f) => f !== '00-synthesis.md').sort();
   if (wave !== 1 && wave !== 13 && expected.length === 0) {
     issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);

@@ -53,10 +53,16 @@ async function stopServer(child: ServerChild): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
   child.kill('SIGTERM');
+  let killTimer: ReturnType<typeof setTimeout> | undefined;
   const graceful = await Promise.race([
     exited.then(() => true),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), EXIT_WAIT_MS)),
+    new Promise<boolean>((resolve) => {
+      killTimer = setTimeout(() => resolve(false), EXIT_WAIT_MS);
+    }),
   ]);
+  // Clear the escalation timer when the child exits gracefully; otherwise it
+  // keeps this test process alive for EXIT_WAIT_MS after the last assertion.
+  if (killTimer) clearTimeout(killTimer);
   if (!graceful) {
     child.kill('SIGKILL');
     await exited;

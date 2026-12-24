@@ -133,7 +133,7 @@ test('an enrolled daughter between drills shows the Mädchen drilling step', () 
   assert.equal(guided.anchor, 'domus-heir-card');
 });
 
-test('a graduate is not sent back to the camps; the Domus Hub takes the next step', () => {
+test('a graduate is not sent back to the camps; the Mädchen Dossier takes the next step', () => {
   const graduated = domus([
     heir({
       id: 'heir_grad',
@@ -142,11 +142,14 @@ test('a graduate is not sent back to the camps; the Domus Hub takes the next ste
     }),
   ]);
   const guidedGrad = getGuidedNextStep(graduated);
-  assert.equal(guidedGrad.title, 'Hold a rite in the Domus Hub');
-  assert.equal(guidedGrad.cta, 'Open the Domus Hub');
+  assert.match(guidedGrad.title, /Julia Vex/);
+  assert.match(guidedGrad.title, /Elite/);
+  assert.match(guidedGrad.title, /Sabotage/);
+  assert.equal(guidedGrad.cta, 'Open the Mädchen Dossier');
+  assert.notEqual(guidedGrad.cta, 'Open the Domus Hub');
   assert.equal(guidedGrad.theater, 'polity');
   assert.equal(guidedGrad.politySubTab, 'lineage');
-  assert.equal(guidedGrad.anchor, 'household-hub-panel');
+  assert.equal(guidedGrad.anchor, 'madchen-operations-panel');
 
   const ineligible = domus([
     heir({

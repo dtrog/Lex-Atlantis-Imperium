@@ -427,10 +427,13 @@ test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () =
   assert.equal(enemies[0].name, 'Branded Child');
   assert.equal(enemies[0].gender, 'male', 'the Unterkind victim is male');
 
-  // Victory: the Unterkind dies, the Mädchen earns XP and the 60 DA purse.
-  const won = { ...state, phase: 'victory' as const };
+  // Victory by slay: the Unterkind dies, the Mädchen earns XP and the 60 DA purse.
+  // Only the Thumb's `slay` kills — a spare or humiliation leaves the boy alive
+  // (see firstBloodThumb.test.ts for the full verdict matrix).
+  const won = { ...state, phase: 'victory' as const, spectacleVerdict: 'slay' as const };
   const outcome = buildCombatOutcome(won, campaign);
   assert.equal(outcome.spectatorBout?.fighter.kind, 'madchen');
+  assert.equal(outcome.spectacleVerdict, 'slay', 'the Thumb verdict rides along to settlement');
   assert.equal(outcome.dinariiEarned, 60);
   const beforeXp = campaign.dynasty.heirs[0].combatXp ?? 0;
   const after = applyCombatOutcome(campaign, outcome);
@@ -439,6 +442,18 @@ test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () =
   assert.ok((after.dynasty.heirs[0].combatXp ?? 0) > beforeXp, 'the Mädchen earns combat XP');
   assert.equal(after.dinarii, campaign.dinarii + 60);
   assert.match(after.markusBriefing, /first kill/i);
+
+  // A spare is still a victory and seals First Blood — but the boy stays on the roll,
+  // with no remains and no killing briefing.
+  const sparedOutcome = buildCombatOutcome(
+    { ...state, phase: 'victory' as const, spectacleVerdict: 'spare' as const },
+    campaign
+  );
+  const afterSpare = applyCombatOutcome(campaign, sparedOutcome);
+  assert.deepEqual((afterSpare.unterkind ?? []).map((u) => u.id), ['unterkind_k'], 'a spare leaves the Unterkind on the roll');
+  assert.equal((afterSpare.remains ?? []).length, (campaign.remains ?? []).length, 'no body is queued for a spared Unterkind');
+  assert.equal(afterSpare.dynasty.heirs[0].madchen?.firstBloodCycle, campaign.cycle, 'First Blood still seals on a spare victory');
+  assert.doesNotMatch(afterSpare.markusBriefing, /first kill|lies on the sand/i, 'a spare never claims a kill');
 
   // Defeat: the Mädchen falls — the dynasty loses her to the sand.
   const lost = { ...state, phase: 'defeat' as const };
@@ -999,7 +1014,8 @@ test('a Mädchen can take her first blood against an arena-supplied Unterkind', 
   assert.equal(state.units.filter((u) => u.faction === 'player').length, 1, 'the Mädchen fights alone');
   assert.ok(state.units.some((u) => u.id === 'enemy_bout_unterkind'), 'the supplied Unterkind is fielded');
 
-  const won = { ...state, phase: 'victory' as const };
+  // Only the Thumb's `slay` kills: without a verdict the arena-supplied boy lives.
+  const won = { ...state, phase: 'victory' as const, spectacleVerdict: 'slay' as const };
   const outcome = buildCombatOutcome(won, campaign);
   assert.equal(outcome.dinariiEarned, BOUT_PURSES.unterkind_practice, 'the first-blood purse is paid');
   const after = applyCombatOutcome(campaign, outcome);

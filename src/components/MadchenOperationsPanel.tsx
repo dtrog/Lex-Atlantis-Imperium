@@ -3,6 +3,7 @@ import type { CampaignState } from '../game/types';
 import { MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
 import {
   MADCHEN_OPERATIONS,
+  MADCHEN_VICTORY_GAIN,
   madchenBloodlust,
   madchenBloodlustTier,
   madchenFirstBloodCycle,
@@ -133,6 +134,23 @@ export default function MadchenOperationsPanel({
           const firstBlood = madchenFirstBloodCycle(heir);
           const heat = madchenHeat(heir);
           const ops = heir.madchen?.operations ?? [];
+          const succeeded = (kind: MadchenOperationKind) =>
+            ops.some((o) => o.kind === kind && o.success && o.targetId === chosenTarget);
+          // The first rung of this target that has not been sealed yet. Its
+          // readiness reason is the engine's own, so the board and the button
+          // can never disagree about why the ladder is blocked.
+          const nextRung = targets.length > 0 ? MADCHEN_OPERATIONS.find((def) => !succeeded(def.kind)) : undefined;
+          const nextRungReady = nextRung
+            ? madchenOperationReadiness(campaign, heir.id, nextRung.kind, chosenTarget)
+            : undefined;
+          const feedShortfall =
+            nextRung && nextRungReady && !nextRungReady.ok &&
+            !!heir.madchen?.graduated && firstBlood !== null && value < nextRung.bloodCost
+              ? nextRung
+              : undefined;
+          const winsToGo = feedShortfall
+            ? Math.max(1, Math.ceil((feedShortfall.bloodCost - value) / MADCHEN_VICTORY_GAIN))
+            : 0;
           return (
             <div key={heir.id} className="rounded border border-[#3A2B36] bg-[#130F16] p-3 space-y-2">
               <div className="flex items-center gap-2">
@@ -147,27 +165,78 @@ export default function MadchenOperationsPanel({
                 {firstBlood === null ? 'First blood: not yet — win the Ludi Unterkind bout' : `First blood: cycle ${firstBlood}`}
                 {' · '}Heat {heat}/100 · {heir.madchen?.graduated ? 'Mädchen · Elite' : 'Drills ' + Math.min(MADCHEN_TRAINING_CYCLES, heir.madchen?.trainingCycles ?? 0) + '/4'}
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {MADCHEN_OPERATIONS.map((def) => {
                   const ready = madchenOperationReadiness(campaign, heir.id, def.kind, chosenTarget);
+                  // A rung already sealed on this target is not "blocked": its
+                  // readiness line would only quote a bloodlust price for work
+                  // that is done. It stays shut and says so in its own words.
+                  const done = succeeded(def.kind);
+                  const blocked = !done && !ready.ok;
+                  const reasonId = `madchen-op-reason-${def.kind}-${heir.id}`;
                   return (
-                    <button
-                      key={def.kind}
-                      type="button"
-                      data-testid={`madchen-op-${def.kind}-${heir.id}`}
-                      disabled={!ready.ok}
-                      title={ready.ok ? `${def.description} ${ready.reason}. ${def.bloodCost} bloodlust.` : ready.reason}
-                      onClick={() => {
-                        const res = onExecute(heir.id, def.kind, chosenTarget);
-                        setNotice(res.message);
-                      }}
-                      className="px-2.5 py-1 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {def.label} · {def.cost} DA · {def.bloodCost} bloodlust
-                    </button>
+                    <div key={def.kind} className="space-y-1">
+                      <button
+                        type="button"
+                        data-testid={`madchen-op-${def.kind}-${heir.id}`}
+                        disabled={done || !ready.ok}
+                        aria-describedby={blocked ? reasonId : undefined}
+                        title={
+                          done
+                            ? `${def.label} is already sealed on this target.`
+                            : ready.ok
+                              ? `${def.description} ${ready.reason}. ${def.bloodCost} bloodlust.`
+                              : ready.reason
+                        }
+                        onClick={() => {
+                          const res = onExecute(heir.id, def.kind, chosenTarget);
+                          setNotice(res.message);
+                        }}
+                        className="w-full px-2.5 py-1 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {done ? `✓ ${def.label} · sealed` : `${def.label} · ${def.cost} DA · ${def.bloodCost} bloodlust`}
+                      </button>
+                      {done ? (
+                        <p
+                          data-testid={`madchen-op-sealed-${def.kind}-${heir.id}`}
+                          className="text-[10px] leading-snug text-[#8FCFA8]"
+                        >
+                          Sealed on this target — no second strike needed.
+                        </p>
+                      ) : !ready.ok ? (
+                        // A touchscreen has no hover: the engine's refusal must
+                        // be readable text, not a title tooltip only.
+                        <p
+                          id={reasonId}
+                          data-testid={`madchen-op-reason-${def.kind}-${heir.id}`}
+                          className="text-[10px] leading-snug text-[#E6B58C]"
+                        >
+                          {ready.reason}
+                        </p>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
+              {feedShortfall && (
+                <div
+                  data-testid={`madchen-op-feed-${heir.id}`}
+                  className="rounded border border-[#6E5327] bg-[#1A1410] px-2.5 py-2 space-y-1"
+                >
+                  <button
+                    type="button"
+                    data-testid={`madchen-op-feed-ledger-${heir.id}`}
+                    onClick={() => onEnterBloodRite?.(heir.id)}
+                    className="w-full px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#3A2916] text-[#FFE3AC] text-[10px] font-display uppercase tracking-wider hover:bg-[#4C361B]"
+                  >
+                    Feed the ledger — {winsToGo} {winsToGo === 1 ? 'win' : 'wins'} to go
+                  </button>
+                  <p className="text-[10px] leading-snug text-[#B9AC9A]">
+                    Ludi Unterkind bout · each win adds {MADCHEN_VICTORY_GAIN} bloodlust. {feedShortfall.label} opens at{' '}
+                    {feedShortfall.bloodCost}.
+                  </p>
+                </div>
+              )}
               {ops.length > 0 && (
                 <p className="text-[10px] text-[#A39887] font-mono-num">
                   Ops: {ops.slice(-4).map((o) => `${o.kind} ${o.success ? '✓' : '✗'} ${o.targetName}`).join(' · ')}
