@@ -29,6 +29,14 @@ export const VERDICT_HISTORY_CAP = 3;
 export const VERDICT_CHANT_FAVOUR = 6;
 export const VERDICT_CHANT_IGNORED = 4;
 
+/**
+ * W2-PSY-97A — satiety paid when the tiers chant for mercy and the thumb obeys.
+ * Obeying a mercy chant is a real alternative, not a lesser one: +8 satiety plus
+ * the +6 chant favour = +14, above ignoring the cry for a jest (16 − 4 = 12)
+ * and ignoring it for blood (14 − 4 = 10).
+ */
+export const VERDICT_MERCY_CHANT_SATIETY = 8;
+
 /** The three chant lines, verbatim, keyed by the thumb the tiers want. */
 export const VERDICT_CHANT_LINES: Readonly<Record<SpectacleVerdict, string>> = {
   slay: 'the tiers bay for blood',
@@ -167,10 +175,15 @@ export interface VerdictPayoutInput {
 export function verdictPayout(choice: SpectacleVerdict, input: VerdictPayoutInput = {}): VerdictPayout {
   const recent = (input.recentChoices ?? []).filter(isSpectacleVerdict);
   const streak = verdictSatietyStreak(choice, recent);
-  const satiety = verdictSatietyFavour(choice, recent);
   const crowd = input.crowd ?? null;
   const chant = crowd ? verdictChant(crowd, input.demand ?? null) : null;
   const chantMatched = chant !== null && chant === choice;
+  // W2-PSY-97A: a thumb that obeys the tiers' cry for mercy pays satiety +8
+  // instead of the flat −10 spare; every other payout stays on today's ladder.
+  const satiety =
+    choice === 'spare' && chant === 'spare'
+      ? VERDICT_MERCY_CHANT_SATIETY
+      : verdictSatietyFavour(choice, recent);
   const chantFavour = chant === null ? 0 : chantMatched ? VERDICT_CHANT_FAVOUR : -VERDICT_CHANT_IGNORED;
   const favour = satiety + chantFavour;
   const counters = VERDICT_CROWD_DELTAS[choice];

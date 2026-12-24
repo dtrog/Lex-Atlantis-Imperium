@@ -1,0 +1,1561 @@
+{
+  "schema": "immersive-cast-brief/1",
+  "status": "frozen",
+  "date": "2026-12-24",
+  "owner": "art-director",
+  "evidence": {
+    "read": [
+      "docs/civic-art-direction.md",
+      "docs/skeletal-cast-animation.md",
+      "docs/living-cast-arena.md"
+    ],
+    "preview_basis": "Dominant-colour measurements and generator docstrings only.",
+    "limitation": "No preview image was visually inspected: the vision tool returned HTTP 429 on every attempt. Visual consistency with the existing cast is unverified."
+  },
+  "style": {
+    "name": "ink-woodcut cyberpunk Rome",
+    "one_line": "Heavy ink line, basalt-and-umber mass, civic brass warmth, spent crimson and a surgical cyan glint: a Roman woodcut cut a second time with a cyberpunk blade.",
+    "ink_principle": "Ink comes from geometry and materials. Every model must read as a woodcut in its own right, with no post-processing and no screen overlay. Dark silhouettes, carved grooves, hard chamfers, layered plate edges and hatched cloth maps do the drawing.",
+    "core_palette": {
+      "ink_black": "#10121D",
+      "basalt": "#1E1D26",
+      "marble": "#35313D",
+      "umber": "#4F3324",
+      "brass": "#D4A44A",
+      "bronze": "#B5793C",
+      "lantern_amber": "#FFCF78",
+      "ember": "#E69C32",
+      "oxblood": "#641C24",
+      "blood_pool": "#65101B",
+      "terracotta": "#7C3626",
+      "holo_cyan": "#3EE8D2",
+      "holo_cyan_emissive": "#22CCB8",
+      "violet": "#C792E8",
+      "eclipse": "#FF5C3C",
+      "eclipse_dark": "#C3372C",
+      "dust_mote": "#FFD3A0",
+      "ivory_linen": "#C7B899",
+      "honed_steel": "#C9C2B4"
+    },
+    "rules": [
+      "Ink first: ink-black #10121D, basalt #1E1D26 and marble #35313D carry most of every figure. A character should still read as a bold black shape at thumbnail size.",
+      "Civic gold is warmth, not glitter: aged bronze #B5793C bodies, bright brass #D4A44A only on edges, buckles, crests and small seals. Lantern amber #FFCF78 / ember #E69C32 are the only welcoming lights.",
+      "Crimson is spent: oxblood #641C24 is for cloth of office, gladiator mantles, shields and wounds; blood-pool #65101B and terracotta #7C3626 stay in the arena. Never use crimson as a general accent on a third of the model.",
+      "Cyan #3EE8D2 with emission #22CCB8 is the cyber signature and is used sparingly: one visor slit, one lens, one ring, a few tally marks. Violet #C792E8 appears on one character only (the speculatrix's toxin vials).",
+      "Gothic verticality and weight: tall crests, peaked hoods, upright guards, draped matrons against low, wide bruisers. The six silhouettes must stay distinguishable as pure black shapes.",
+      "Ink is never blur: no soft drop shadows, no glows around non-emissive pieces, no blurred textures. Every opaque map is a hard, dry brush print."
+    ],
+    "ink_devices": [
+      "Carved grooves: every plate seam, strap channel and cloth fold valley carries a narrow strip or loft in the ink recess slot (MAT-*-InkRecess), 4-8 mm wide visually, so the pen line is real geometry and survives software WebGL.",
+      "Hard chamfers on plates (2-3 mm in world scale) so edges catch a sharp light; no rounded toy bevels, no subsurface sheen.",
+      "Layered silhouettes with real thickness: pauldrons, pteruges, tassets, cloak hems and belts are separate overlapping forms 3-10 mm thick that occlude each other.",
+      "Woodcut hatching lives in the maps: twill ribs, herringbone wool, dry-brush fur tufts, brushed blade scratches. Density is authored into the plate or the UV scale at folds, never composited over the screen.",
+      "Flat colour blocking per panel: one dominant hue, one darker hatch, one lighter stroke. No airbrushed gradients across a surface.",
+      "No inverted-hull outline shells: smooth multi-bone skinning would tear them and they are not used; silhouette ink is authored into the form.",
+      "Faces are carved, not painted: brow ridge, nose bridge, cheek plane, jaw and lips are geometry; eye sockets use the ink recess slot with at most one small emissive glint where listed."
+    ],
+    "forbidden": [
+      "No full-screen colour wash, vignette, crosshatch, posterize, bloom, film grain, CRT scan or ink post-effect layer. No softening screen overlay of any kind.",
+      "No runtime LineSegments outline on the new skinned cast: software WebGL skips lines, so ink may not depend on them. The addInkOutline pass of the civic static GLBs is not to be added to these.",
+      "No SubD-blobbed anatomy: muscle planes and jaw planes stay cut and faceted under cloth.",
+      "No emission on non-emissive slots; only the listed emissive materials may be bright, and they stay small in area.",
+      "No photographic gradients, lens flare, bokeh, wet plastic gloss or marble-smooth skin.",
+      "No new files under src/assets/images; no edits to scripts/test-parity-manifest.json."
+    ]
+  },
+  "build_contract": {
+    "triangles": [
+      12000,
+      18000
+    ],
+    "recommended_triangles": "12,000-14,000, to leave room for textures",
+    "file_bytes": {
+      "min_exclusive": 250000,
+      "target_max": 1500000
+    },
+    "embedded_textures": "Resize the 1024 px library maps to 512 px JPEG for embedding, 450 KB total per GLB. Keep 1024 px files in public/textures.",
+    "material_minimum": 11,
+    "skin": "1 mesh, 1 skin, 19 joints; names, hierarchy and rest axes from scripts/blender/rig_highres_cast.py human_bones(); joint positions may follow the body proportions",
+    "weights": "Smooth, at most 4 per vertex and normalised at shoulders, elbows, hips, knees and torso. Helmets, plates, weapons and shields stay rigid to one bone.",
+    "attachments": "Right-hand weapon on handR; shield or net on foreArmL; left-hand item on handL. Bake weapons into the GLB because the runtime hides the procedural ones.",
+    "axes": "Blender Z-up facing -Y; glTF Y-up facing +Z; lowest point at 0; no weapon below ground or above bbox_height_m",
+    "height_definition": "figure_height_m is ground to top of head or hair; bbox_height_m includes helmet, crest, hood and weapon. Measured bbox tolerance +/-0.02 m.",
+    "colour_rule": "srgb is the final surface colour. Textured slots use a white factor when the map already carries that colour. If the slot colour differs from the map base, tint to match. ic_skin_hatch is neutral and is multiplied by the skin colour. Convert sRGB hex to linear for Blender sockets.",
+    "adult_rule": "All six are clearly adults, with adult faces and proportions.",
+    "excluded": "No baked clips, cameras or lights."
+  },
+  "texture_library": [
+    {
+      "file": "public/textures/immersive-cast/ic_ink_twill_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.35,
+      "content": "Ink-black diagonal twill. Seamless. Base #10121D with dry-brush rib bundles up to #2A2D3C and ink pores #07080E. High-contrast enough to read as engraved cloth at 1.5 m.",
+      "required_by": [
+        "speculatrix_shade"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.4,
+      "content": "Coarse basalt herringbone wool for cloaks and palla. Seamless. Base #1E1D26, raised dry strokes #35313D, gaps #0B0C12. Thick, slow, hand-cut rhythm.",
+      "required_by": [
+        "retiarius_netcaster",
+        "barbarian_warlord",
+        "speculatrix_shade",
+        "matrona_consort"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.35,
+      "content": "Dense oxblood felt. Seamless. Base #641C24, fibrous dry-brush strokes #7C2A30, deep #3A0E14, rare terracotta thread #7C3626. No bright red, no shine.",
+      "required_by": [
+        "murmillo_bulwark",
+        "praetoria_sentinel",
+        "matrona_consort"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Warm ivory linen. Seamless. Base #C7B899 with slub lines and carved fold hatching #8A7C66 / #6B5E4C. Used for stola, pteruges and court linen, never pure white.",
+      "required_by": [
+        "retiarius_netcaster",
+        "praetoria_sentinel",
+        "matrona_consort"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.25,
+      "content": "Tooled umber leather. Seamless. Base #5B3A28, crease lines and stitch dashes in #2E1C12, worn edges #8A6042, hatched pores. Reads as carved hide, not glossy vinyl.",
+      "required_by": [
+        "murmillo_bulwark",
+        "retiarius_netcaster",
+        "barbarian_warlord",
+        "speculatrix_shade"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_frost_fur_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.45,
+      "content": "Hacked fur for the barbarian warlord's bear mantle. Seamless. Bold woodcut tufts: charcoal #14131A to #6D6A78, a few bone-grey tips #C7B998 and cold blue-grey #3E5B6B strands. No soft fuzz blur.",
+      "required_by": [
+        "barbarian_warlord"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Engraved bronze/brass. Seamless laurel-scroll and meander filigree. Base #8A6A32 to #C79A4A, engraved lines #2A1F12, hammered patina. Must tile without a visible repeat bar.",
+      "required_by": [
+        "murmillo_bulwark",
+        "retiarius_netcaster",
+        "praetoria_sentinel",
+        "matrona_consort"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Blackened blued steel plate for helmets, pauldrons and housings. Seamless. Base #24242C, hammer dimples #33333E, fine scratches #4B4B58, ink crevices #0B0B10. No rust, no chrome.",
+      "required_by": [
+        "murmillo_bulwark",
+        "barbarian_warlord",
+        "speculatrix_shade",
+        "praetoria_sentinel"
+      ]
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_honed_steel_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.2,
+      "content": "Honed blade steel. Seamless. Base #C9C2B4, directional brushed scratches, dark ink etch lines #4B463E and pale edge glints #E4DDCC. Satin, not mirror.",
+      "required_by": [],
+      "optional": true
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_holo_glyph_emissive_512.png",
+      "width_px": 512,
+      "height_px": 512,
+      "format": "PNG RGB8 (opaque, black background)",
+      "colour_space": "linear emission",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Cyan data-lit glyph plate. Seamless. Black field; #22CCB8 traces with #3EE8D2 cores: circuit meanders, Roman numerals I V X, reticle ticks and tally rings. Fine lines kept at >=2 px for crisp mip behaviour. Used as emission colour map.",
+      "required_by": [],
+      "optional": true
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_ember_ink_emissive_512.png",
+      "width_px": 512,
+      "height_px": 512,
+      "format": "PNG RGB8 (opaque, black background)",
+      "colour_space": "linear emission",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Warm lantern-vein plate. Seamless. Black field; amber #E69C32 and #FFCF78 vein cracks and meander frets, a few deep #C3372C embers. Used for hearth lamps, ember vents and warm inlays as emission colour map.",
+      "required_by": [],
+      "optional": true
+    },
+    {
+      "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+      "width_px": 1024,
+      "height_px": 1024,
+      "format": "JPEG",
+      "colour_space": "sRGB",
+      "tileable": true,
+      "tile_world_m": 0.3,
+      "content": "Neutral light grey (mean near #D8D8D8) skin plate with sparse fine woodcut hatching and pores. Seamless, no face features, no hue: the material's skin tone multiplies it. Darkest hatch no lower than #8C8C8C so faces stay readable.",
+      "required_by": [
+        "murmillo_bulwark",
+        "retiarius_netcaster",
+        "barbarian_warlord",
+        "speculatrix_shade",
+        "praetoria_sentinel",
+        "matrona_consort"
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "murmillo_bulwark",
+      "label": "Murmillo Bulwark",
+      "gender": "male",
+      "age": 38,
+      "builder": "blender-male",
+      "figure_height_m": 1.82,
+      "bbox_height_m": 1.94,
+      "proportions": {
+        "head_units": 7,
+        "shoulder_width_m": 0.6,
+        "hip_width_m": 0.39,
+        "leg_length_ratio": 0.46,
+        "build": "Heavyweight: barrel chest, thick neck, solid belly, heavy calves"
+      },
+      "silhouette": "Wide block with a tall fin crest and a big curved shield covering the left side.",
+      "costume_parts": [
+        "Broad-brimmed murmillo helmet with grille visor and tall fin crest",
+        "Thin cyan sight line behind the grille",
+        "Bare hatched chest with one leather cross-strap",
+        "Segmented right arm guard (manica)",
+        "Wide bronze belt over oxblood loincloth",
+        "Short left greave and padded wraps",
+        "Curved rectangular shield on the left forearm",
+        "Short broad gladius in the right hand"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-MBU-Skin",
+          "srgb": "#8C6248",
+          "metallic": 0,
+          "roughness": 0.62,
+          "use": "Torso, arm, thighs, neck",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-MBU-HelmetSteel",
+          "srgb": "#24242C",
+          "metallic": 0.82,
+          "roughness": 0.46,
+          "use": "Helmet, manica plates",
+          "base_color_texture": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg"
+        },
+        {
+          "slot": "MAT-MBU-Bronze",
+          "srgb": "#B5793C",
+          "metallic": 0.88,
+          "roughness": 0.38,
+          "use": "Belt, greave, shield boss, brim trim",
+          "base_color_texture": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg"
+        },
+        {
+          "slot": "MAT-MBU-BrassEdge",
+          "srgb": "#D4A44A",
+          "metallic": 0.92,
+          "roughness": 0.26,
+          "use": "Rivets, narrow rims"
+        },
+        {
+          "slot": "MAT-MBU-OxbloodCloth",
+          "srgb": "#641C24",
+          "metallic": 0,
+          "roughness": 0.82,
+          "use": "Loincloth, shield face",
+          "base_color_texture": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg"
+        },
+        {
+          "slot": "MAT-MBU-CrestTerracotta",
+          "srgb": "#7C3626",
+          "metallic": 0,
+          "roughness": 0.85,
+          "use": "Fin crest"
+        },
+        {
+          "slot": "MAT-MBU-UmberLeather",
+          "srgb": "#5B3A28",
+          "metallic": 0.02,
+          "roughness": 0.68,
+          "use": "Straps, grips, sandals",
+          "base_color_texture": "public/textures/immersive-cast/ic_umber_leather_1024.jpg"
+        },
+        {
+          "slot": "MAT-MBU-LinenWrap",
+          "srgb": "#C7B899",
+          "metallic": 0,
+          "roughness": 0.86,
+          "use": "Wrist, knee and shin wraps"
+        },
+        {
+          "slot": "MAT-MBU-HonedSteel",
+          "srgb": "#C9C2B4",
+          "metallic": 0.95,
+          "roughness": 0.22,
+          "use": "Gladius blade"
+        },
+        {
+          "slot": "MAT-MBU-ShieldCore",
+          "srgb": "#4F3324",
+          "metallic": 0.02,
+          "roughness": 0.78,
+          "use": "Shield back and edge"
+        },
+        {
+          "slot": "MAT-MBU-VisorHolo",
+          "srgb": "#10121D",
+          "metallic": 0.1,
+          "roughness": 0.35,
+          "use": "Sight line only",
+          "emission_srgb": "#22CCB8",
+          "emission_strength": 2
+        },
+        {
+          "slot": "MAT-MBU-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "murmillo (male or unspecified)",
+        "sentinel (male or unspecified)"
+      ],
+      "outputs": {
+        "unrigged": "public/models/murmillo_bulwark.glb",
+        "rigged": "public/models/rigged/murmillo_bulwark_rigged.glb",
+        "preview": "docs/visuals/character_murmillo_bulwark_preview.png"
+      },
+      "palette": [
+        "#8C6248",
+        "#24242C",
+        "#B5793C",
+        "#D4A44A",
+        "#641C24",
+        "#7C3626",
+        "#5B3A28",
+        "#C7B899",
+        "#C9C2B4",
+        "#4F3324",
+        "#10121D",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    },
+    {
+      "id": "retiarius_netcaster",
+      "label": "Retiarius Netcaster",
+      "gender": "male",
+      "age": 26,
+      "builder": "blender-male",
+      "figure_height_m": 1.78,
+      "bbox_height_m": 1.8,
+      "proportions": {
+        "head_units": 7.6,
+        "shoulder_width_m": 0.45,
+        "hip_width_m": 0.32,
+        "leg_length_ratio": 0.5,
+        "build": "Lean and wiry: narrow waist, long limbs, visible ribs and tendons; clearly adult face with stubble"
+      },
+      "silhouette": "Narrow and bare-headed, with one tall shoulder guard, a long trident and a hanging net.",
+      "costume_parts": [
+        "Cropped dark hair, broken nose, short stubble",
+        "Tall flared left shoulder guard (galerus)",
+        "Quilted left arm sleeve",
+        "Weighted net gathered on the left forearm, modelled as thick cords",
+        "Basalt loincloth with broad bronze belt",
+        "Ankle wraps, bare feet",
+        "Wave tattoo as raised inlay strips on the right arm",
+        "Trident 1.75 m long in the right hand"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-RET-Skin",
+          "srgb": "#9A6B4B",
+          "metallic": 0,
+          "roughness": 0.6,
+          "use": "Body and face",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-RET-Hair",
+          "srgb": "#14131A",
+          "metallic": 0,
+          "roughness": 0.8,
+          "use": "Hair, brows, stubble"
+        },
+        {
+          "slot": "MAT-RET-GalerusBronze",
+          "srgb": "#B5793C",
+          "metallic": 0.88,
+          "roughness": 0.36,
+          "use": "Shoulder guard, belt",
+          "base_color_texture": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg"
+        },
+        {
+          "slot": "MAT-RET-BrassEdge",
+          "srgb": "#B08A4A",
+          "metallic": 0.9,
+          "roughness": 0.28,
+          "use": "Rims, net weights"
+        },
+        {
+          "slot": "MAT-RET-BasaltCloth",
+          "srgb": "#1E1D26",
+          "metallic": 0,
+          "roughness": 0.86,
+          "use": "Loincloth",
+          "base_color_texture": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg"
+        },
+        {
+          "slot": "MAT-RET-QuiltedLinen",
+          "srgb": "#C7B899",
+          "metallic": 0,
+          "roughness": 0.86,
+          "use": "Arm sleeve, ankle wraps",
+          "base_color_texture": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg"
+        },
+        {
+          "slot": "MAT-RET-UmberLeather",
+          "srgb": "#5B3A28",
+          "metallic": 0.02,
+          "roughness": 0.7,
+          "use": "Straps, belt backing",
+          "base_color_texture": "public/textures/immersive-cast/ic_umber_leather_1024.jpg"
+        },
+        {
+          "slot": "MAT-RET-NetCord",
+          "srgb": "#6B5E4C",
+          "metallic": 0,
+          "roughness": 0.92,
+          "use": "Net"
+        },
+        {
+          "slot": "MAT-RET-TridentSteel",
+          "srgb": "#C8C6BC",
+          "metallic": 0.95,
+          "roughness": 0.22,
+          "use": "Three tines"
+        },
+        {
+          "slot": "MAT-RET-TridentHaft",
+          "srgb": "#3E3228",
+          "metallic": 0.02,
+          "roughness": 0.72,
+          "use": "Haft"
+        },
+        {
+          "slot": "MAT-RET-TattooInk",
+          "srgb": "#14222C",
+          "metallic": 0,
+          "roughness": 0.7,
+          "use": "Raised tattoo strips"
+        },
+        {
+          "slot": "MAT-RET-NetNodeHolo",
+          "srgb": "#10121D",
+          "metallic": 0.1,
+          "roughness": 0.4,
+          "use": "Six small net nodes",
+          "emission_srgb": "#22CCB8",
+          "emission_strength": 1.6
+        },
+        {
+          "slot": "MAT-RET-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "retiarius (male or unspecified)",
+        "slave_* combat units (male), checked before the barbarian_raider case"
+      ],
+      "outputs": {
+        "unrigged": "public/models/retiarius_netcaster.glb",
+        "rigged": "public/models/rigged/retiarius_netcaster_rigged.glb",
+        "preview": "docs/visuals/character_retiarius_netcaster_preview.png"
+      },
+      "palette": [
+        "#9A6B4B",
+        "#14131A",
+        "#B5793C",
+        "#B08A4A",
+        "#1E1D26",
+        "#C7B899",
+        "#5B3A28",
+        "#6B5E4C",
+        "#C8C6BC",
+        "#3E3228",
+        "#14222C",
+        "#10121D",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    },
+    {
+      "id": "barbarian_warlord",
+      "label": "Barbarian Warlord",
+      "gender": "male",
+      "age": 57,
+      "builder": "blender-male",
+      "figure_height_m": 1.98,
+      "bbox_height_m": 2.02,
+      "proportions": {
+        "head_units": 7.3,
+        "shoulder_width_m": 0.66,
+        "hip_width_m": 0.42,
+        "leg_length_ratio": 0.47,
+        "build": "Giant, ageing strongman: sloped traps, long arms, thick waist, slight forward hunch"
+      },
+      "silhouette": "Huge fur-topped triangle with a braided beard and a heavy axe.",
+      "costume_parts": [
+        "Grey braided beard and long swept hair",
+        "Scarred, weathered face with heavy brow",
+        "Bear-fur mantle across both shoulders, short fur back on the cape bone",
+        "Crossed leather harness with iron rings",
+        "Wide studded belt and layered hide kilt",
+        "Wool trousers with cross-bound leg straps and fur boots",
+        "Woad bands as inlay strips on the forearms",
+        "Bearded axe in the right hand, small round shield on the left forearm"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-BWL-Skin",
+          "srgb": "#A59180",
+          "metallic": 0,
+          "roughness": 0.66,
+          "use": "Face, arms, torso",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-BWL-HairGrey",
+          "srgb": "#8B8784",
+          "metallic": 0,
+          "roughness": 0.84,
+          "use": "Hair, beard, brows"
+        },
+        {
+          "slot": "MAT-BWL-BearFur",
+          "srgb": "#2A2932",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Mantle, boot cuffs",
+          "base_color_texture": "public/textures/immersive-cast/ic_frost_fur_1024.jpg"
+        },
+        {
+          "slot": "MAT-BWL-Hide",
+          "srgb": "#4F3324",
+          "metallic": 0.02,
+          "roughness": 0.76,
+          "use": "Harness, kilt, boots",
+          "base_color_texture": "public/textures/immersive-cast/ic_umber_leather_1024.jpg"
+        },
+        {
+          "slot": "MAT-BWL-WoolTrousers",
+          "srgb": "#1E1D26",
+          "metallic": 0,
+          "roughness": 0.9,
+          "use": "Trousers",
+          "base_color_texture": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg"
+        },
+        {
+          "slot": "MAT-BWL-BlackIron",
+          "srgb": "#26262E",
+          "metallic": 0.8,
+          "roughness": 0.52,
+          "use": "Rings, studs, axe body",
+          "base_color_texture": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg"
+        },
+        {
+          "slot": "MAT-BWL-AxeEdge",
+          "srgb": "#D2CCBC",
+          "metallic": 0.95,
+          "roughness": 0.2,
+          "use": "Sharpened axe edge"
+        },
+        {
+          "slot": "MAT-BWL-BrassClasp",
+          "srgb": "#B98A45",
+          "metallic": 0.9,
+          "roughness": 0.32,
+          "use": "Mantle clasp, beard rings"
+        },
+        {
+          "slot": "MAT-BWL-BoneTooth",
+          "srgb": "#C7B998",
+          "metallic": 0,
+          "roughness": 0.6,
+          "use": "Claw necklace"
+        },
+        {
+          "slot": "MAT-BWL-WoadInk",
+          "srgb": "#162B3B",
+          "metallic": 0,
+          "roughness": 0.72,
+          "use": "Forearm bands"
+        },
+        {
+          "slot": "MAT-BWL-OxbloodSash",
+          "srgb": "#641C24",
+          "metallic": 0,
+          "roughness": 0.84,
+          "use": "Waist sash"
+        },
+        {
+          "slot": "MAT-BWL-ShieldWood",
+          "srgb": "#3E3228",
+          "metallic": 0.02,
+          "roughness": 0.8,
+          "use": "Shield, axe haft"
+        },
+        {
+          "slot": "MAT-BWL-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "barbarian_warlord (any gender)",
+        "barbarian_raider (male or unspecified, excluding slave_*)"
+      ],
+      "outputs": {
+        "unrigged": "public/models/barbarian_warlord.glb",
+        "rigged": "public/models/rigged/barbarian_warlord_rigged.glb",
+        "preview": "docs/visuals/character_barbarian_warlord_preview.png"
+      },
+      "palette": [
+        "#A59180",
+        "#8B8784",
+        "#2A2932",
+        "#4F3324",
+        "#1E1D26",
+        "#26262E",
+        "#D2CCBC",
+        "#B98A45",
+        "#C7B998",
+        "#162B3B",
+        "#641C24",
+        "#3E3228",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_frost_fur_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    },
+    {
+      "id": "speculatrix_shade",
+      "label": "Speculatrix Shade",
+      "gender": "female",
+      "age": 31,
+      "builder": "blender-female",
+      "figure_height_m": 1.7,
+      "bbox_height_m": 1.75,
+      "proportions": {
+        "head_units": 7.6,
+        "shoulder_width_m": 0.39,
+        "hip_width_m": 0.35,
+        "leg_length_ratio": 0.51,
+        "build": "Lithe runner: compact torso, strong thighs, narrow shoulders"
+      },
+      "silhouette": "Slim figure under a sharp peaked hood, split coat tails and two short blades.",
+      "costume_parts": [
+        "Peaked hood with angular adult face visible below",
+        "Single cyan lens over the left eye",
+        "Fitted twill jacket with asymmetric front",
+        "Short split cloak on the cape bone",
+        "Leather harness with three violet vials",
+        "Fitted trousers, knee plates, soft tall boots",
+        "Leather bracers",
+        "One short curved blade in each hand"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-SPE-Skin",
+          "srgb": "#9A7A62",
+          "metallic": 0,
+          "roughness": 0.58,
+          "use": "Face, fingers",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-SPE-Lips",
+          "srgb": "#6B2E3B",
+          "metallic": 0,
+          "roughness": 0.5,
+          "use": "Lips"
+        },
+        {
+          "slot": "MAT-SPE-Hair",
+          "srgb": "#1A1518",
+          "metallic": 0,
+          "roughness": 0.76,
+          "use": "Visible hair and brows"
+        },
+        {
+          "slot": "MAT-SPE-InkTwill",
+          "srgb": "#10121D",
+          "metallic": 0,
+          "roughness": 0.82,
+          "use": "Jacket, trousers",
+          "base_color_texture": "public/textures/immersive-cast/ic_ink_twill_1024.jpg"
+        },
+        {
+          "slot": "MAT-SPE-CloakWool",
+          "srgb": "#1E1D26",
+          "metallic": 0,
+          "roughness": 0.9,
+          "use": "Hood, split cloak",
+          "base_color_texture": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg"
+        },
+        {
+          "slot": "MAT-SPE-HarnessLeather",
+          "srgb": "#5B3A28",
+          "metallic": 0.02,
+          "roughness": 0.66,
+          "use": "Harness, bracers, boots",
+          "base_color_texture": "public/textures/immersive-cast/ic_umber_leather_1024.jpg"
+        },
+        {
+          "slot": "MAT-SPE-PlateSteel",
+          "srgb": "#2B2B35",
+          "metallic": 0.82,
+          "roughness": 0.44,
+          "use": "Knee plates, lens housing",
+          "base_color_texture": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg"
+        },
+        {
+          "slot": "MAT-SPE-BladeSteel",
+          "srgb": "#C9C2B4",
+          "metallic": 0.95,
+          "roughness": 0.18,
+          "use": "Twin blades"
+        },
+        {
+          "slot": "MAT-SPE-BrassFitting",
+          "srgb": "#D4A44A",
+          "metallic": 0.92,
+          "roughness": 0.28,
+          "use": "Buckles, blade guards"
+        },
+        {
+          "slot": "MAT-SPE-CrimsonLining",
+          "srgb": "#641C24",
+          "metallic": 0,
+          "roughness": 0.84,
+          "use": "Thin cloak lining edge"
+        },
+        {
+          "slot": "MAT-SPE-LensHolo",
+          "srgb": "#10121D",
+          "metallic": 0.1,
+          "roughness": 0.25,
+          "use": "Eye lens",
+          "emission_srgb": "#22CCB8",
+          "emission_strength": 2.4
+        },
+        {
+          "slot": "MAT-SPE-VialViolet",
+          "srgb": "#3A2A4A",
+          "metallic": 0.05,
+          "roughness": 0.2,
+          "use": "Three vials",
+          "emission_srgb": "#C792E8",
+          "emission_strength": 1.4
+        },
+        {
+          "slot": "MAT-SPE-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "speculatrix (any gender)",
+        "shadow_agent (female or unspecified)",
+        "infiltrator (female or unspecified)",
+        "retiarius (female)"
+      ],
+      "outputs": {
+        "unrigged": "public/models/speculatrix_shade.glb",
+        "rigged": "public/models/rigged/speculatrix_shade_rigged.glb",
+        "preview": "docs/visuals/character_speculatrix_shade_preview.png"
+      },
+      "palette": [
+        "#9A7A62",
+        "#6B2E3B",
+        "#1A1518",
+        "#10121D",
+        "#1E1D26",
+        "#5B3A28",
+        "#2B2B35",
+        "#C9C2B4",
+        "#D4A44A",
+        "#641C24",
+        "#3A2A4A",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_ink_twill_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    },
+    {
+      "id": "praetoria_sentinel",
+      "label": "Praetoria Sentinel",
+      "gender": "female",
+      "age": 43,
+      "builder": "blender-female",
+      "figure_height_m": 1.84,
+      "bbox_height_m": 1.98,
+      "proportions": {
+        "head_units": 7.7,
+        "shoulder_width_m": 0.49,
+        "hip_width_m": 0.38,
+        "leg_length_ratio": 0.5,
+        "build": "Tall, broad-shouldered veteran athlete; strong arms and straight upright stance"
+      },
+      "silhouette": "Upright column with a side-to-side crest, square shoulders, long cloak and round shield.",
+      "costume_parts": [
+        "Open-faced helmet with transverse crest",
+        "Weathered face with a cheek scar",
+        "Practical scale cuirass, no sculpted breast cups",
+        "Square layered shoulder plates",
+        "Linen and leather strip skirt (pteruges)",
+        "Long oxblood cloak on the cape bone",
+        "Full greaves and military sandals",
+        "Round shield on the left forearm, longsword in the right hand"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-PRS-Skin",
+          "srgb": "#8F6047",
+          "metallic": 0,
+          "roughness": 0.6,
+          "use": "Face, upper arms, knees",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-PRS-HelmetSteel",
+          "srgb": "#24242C",
+          "metallic": 0.84,
+          "roughness": 0.42,
+          "use": "Helmet, shoulder plates, greaves",
+          "base_color_texture": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg"
+        },
+        {
+          "slot": "MAT-PRS-BrassScale",
+          "srgb": "#B7893F",
+          "metallic": 0.88,
+          "roughness": 0.36,
+          "use": "Scale cuirass, shield face",
+          "base_color_texture": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg"
+        },
+        {
+          "slot": "MAT-PRS-BrassEdge",
+          "srgb": "#D4A44A",
+          "metallic": 0.92,
+          "roughness": 0.24,
+          "use": "Rims, eagle badge"
+        },
+        {
+          "slot": "MAT-PRS-OxbloodCloak",
+          "srgb": "#641C24",
+          "metallic": 0,
+          "roughness": 0.84,
+          "use": "Cloak",
+          "base_color_texture": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg"
+        },
+        {
+          "slot": "MAT-PRS-CrestTerracotta",
+          "srgb": "#7C3626",
+          "metallic": 0,
+          "roughness": 0.86,
+          "use": "Transverse crest"
+        },
+        {
+          "slot": "MAT-PRS-IvoryLinen",
+          "srgb": "#C7B899",
+          "metallic": 0,
+          "roughness": 0.84,
+          "use": "Under-tunic, skirt strips",
+          "base_color_texture": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg"
+        },
+        {
+          "slot": "MAT-PRS-UmberLeather",
+          "srgb": "#4F3324",
+          "metallic": 0.02,
+          "roughness": 0.7,
+          "use": "Straps, sandals, grip"
+        },
+        {
+          "slot": "MAT-PRS-SwordSteel",
+          "srgb": "#D0CCC1",
+          "metallic": 0.96,
+          "roughness": 0.18,
+          "use": "Longsword blade"
+        },
+        {
+          "slot": "MAT-PRS-Hair",
+          "srgb": "#2A1C16",
+          "metallic": 0,
+          "roughness": 0.78,
+          "use": "Hair at nape, brows"
+        },
+        {
+          "slot": "MAT-PRS-RankHolo",
+          "srgb": "#10121D",
+          "metallic": 0.1,
+          "roughness": 0.35,
+          "use": "Rank ticks on left shoulder",
+          "emission_srgb": "#22CCB8",
+          "emission_strength": 1.8
+        },
+        {
+          "slot": "MAT-PRS-LampInlay",
+          "srgb": "#4F3324",
+          "metallic": 0.2,
+          "roughness": 0.5,
+          "use": "Tiny shield-boss inlay",
+          "emission_srgb": "#E69C32",
+          "emission_strength": 1.6
+        },
+        {
+          "slot": "MAT-PRS-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "praetorian (female)",
+        "citadel_sentinel (female)",
+        "sentinel (female)",
+        "murmillo (female)",
+        "barbarian_raider (female, excluding slave_*)"
+      ],
+      "outputs": {
+        "unrigged": "public/models/praetoria_sentinel.glb",
+        "rigged": "public/models/rigged/praetoria_sentinel_rigged.glb",
+        "preview": "docs/visuals/character_praetoria_sentinel_preview.png"
+      },
+      "palette": [
+        "#8F6047",
+        "#24242C",
+        "#B7893F",
+        "#D4A44A",
+        "#641C24",
+        "#7C3626",
+        "#C7B899",
+        "#4F3324",
+        "#D0CCC1",
+        "#2A1C16",
+        "#10121D",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    },
+    {
+      "id": "matrona_consort",
+      "label": "Matrona Consort",
+      "gender": "female",
+      "age": 54,
+      "builder": "blender-female",
+      "figure_height_m": 1.66,
+      "bbox_height_m": 1.72,
+      "proportions": {
+        "head_units": 7,
+        "shoulder_width_m": 0.42,
+        "hip_width_m": 0.44,
+        "leg_length_ratio": 0.46,
+        "build": "Full-figured, mature: soft waist, broad hips, rounded arms, dignified upright neck"
+      },
+      "silhouette": "Draped bell shape with a high braided crown and a diagonal shawl.",
+      "costume_parts": [
+        "High silver braided hair with brass diadem",
+        "Mature face with carved smile lines",
+        "Floor-near ivory stola, split at both sides over trousers so legs can walk",
+        "Basalt shawl (palla) crossing the torso, tail on the cape bone",
+        "Broad oxblood sash",
+        "Brass collar and bracelets",
+        "Closed leather shoes",
+        "Scroll case in the left hand, ceremonial dagger in the right hand"
+      ],
+      "materials": [
+        {
+          "slot": "MAT-MAT-Skin",
+          "srgb": "#A67C63",
+          "metallic": 0,
+          "roughness": 0.58,
+          "use": "Face, neck, arms",
+          "base_color_texture": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg"
+        },
+        {
+          "slot": "MAT-MAT-Lips",
+          "srgb": "#7B3340",
+          "metallic": 0,
+          "roughness": 0.5,
+          "use": "Lips"
+        },
+        {
+          "slot": "MAT-MAT-SilverHair",
+          "srgb": "#9C9A9A",
+          "metallic": 0.02,
+          "roughness": 0.7,
+          "use": "Hair, brows"
+        },
+        {
+          "slot": "MAT-MAT-IvoryStola",
+          "srgb": "#C7B899",
+          "metallic": 0,
+          "roughness": 0.82,
+          "use": "Stola",
+          "base_color_texture": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg"
+        },
+        {
+          "slot": "MAT-MAT-BasaltPalla",
+          "srgb": "#1E1D26",
+          "metallic": 0,
+          "roughness": 0.88,
+          "use": "Shawl and tail",
+          "base_color_texture": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg"
+        },
+        {
+          "slot": "MAT-MAT-OxbloodSash",
+          "srgb": "#641C24",
+          "metallic": 0,
+          "roughness": 0.82,
+          "use": "Sash, hem band",
+          "base_color_texture": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg"
+        },
+        {
+          "slot": "MAT-MAT-BronzeFiligree",
+          "srgb": "#B98A45",
+          "metallic": 0.88,
+          "roughness": 0.34,
+          "use": "Diadem, collar, scroll case",
+          "base_color_texture": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg"
+        },
+        {
+          "slot": "MAT-MAT-BrassEdge",
+          "srgb": "#D4A44A",
+          "metallic": 0.92,
+          "roughness": 0.24,
+          "use": "Bracelets, pins"
+        },
+        {
+          "slot": "MAT-MAT-ShoeLeather",
+          "srgb": "#4F3324",
+          "metallic": 0.02,
+          "roughness": 0.66,
+          "use": "Shoes, dagger grip"
+        },
+        {
+          "slot": "MAT-MAT-InkTrousers",
+          "srgb": "#10121D",
+          "metallic": 0,
+          "roughness": 0.86,
+          "use": "Trousers under stola"
+        },
+        {
+          "slot": "MAT-MAT-Parchment",
+          "srgb": "#D8C8A6",
+          "metallic": 0,
+          "roughness": 0.8,
+          "use": "Visible scroll ends"
+        },
+        {
+          "slot": "MAT-MAT-DaggerSteel",
+          "srgb": "#C9C2B4",
+          "metallic": 0.95,
+          "roughness": 0.2,
+          "use": "Dagger blade"
+        },
+        {
+          "slot": "MAT-MAT-SealHolo",
+          "srgb": "#10121D",
+          "metallic": 0.1,
+          "roughness": 0.35,
+          "use": "Seal ring on scroll case",
+          "emission_srgb": "#22CCB8",
+          "emission_strength": 1.6
+        },
+        {
+          "slot": "MAT-MAT-HearthAmber",
+          "srgb": "#4F3324",
+          "metallic": 0.1,
+          "roughness": 0.45,
+          "use": "One diadem stone",
+          "emission_srgb": "#E69C32",
+          "emission_strength": 1.6
+        },
+        {
+          "slot": "MAT-MAT-InkRecess",
+          "srgb": "#0B0C12",
+          "metallic": 0,
+          "roughness": 0.95,
+          "use": "Carved seams, strap channels, eye sockets, deep folds"
+        }
+      ],
+      "archetypes": [
+        "spouse (female)"
+      ],
+      "outputs": {
+        "unrigged": "public/models/matrona_consort.glb",
+        "rigged": "public/models/rigged/matrona_consort_rigged.glb",
+        "preview": "docs/visuals/character_matrona_consort_preview.png"
+      },
+      "palette": [
+        "#A67C63",
+        "#7B3340",
+        "#9C9A9A",
+        "#C7B899",
+        "#1E1D26",
+        "#641C24",
+        "#B98A45",
+        "#D4A44A",
+        "#4F3324",
+        "#10121D",
+        "#D8C8A6",
+        "#C9C2B4",
+        "#0B0C12"
+      ],
+      "textures": [
+        {
+          "file": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        },
+        {
+          "file": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+          "source_width_px": 1024,
+          "source_height_px": 1024,
+          "embedded_width_px": 512,
+          "embedded_height_px": 512,
+          "format": "JPEG"
+        }
+      ]
+    }
+  ],
+  "runtime_mapping": {
+    "owner": "integrator",
+    "rule_order": [
+      "Keep turret, beast, Mädchen and heir rules first and unchanged.",
+      "Handle slave_* male before archetype rules; female or unspecified slave_* keep executioner.",
+      "Then apply each character's archetypes list.",
+      "Everything else stays as it is, including imperator, male or unspecified praetorian and citadel_sentinel, male shadow_agent and infiltrator, justiciar and rival_hologram."
+    ],
+    "pinned_by_tests": [
+      "female citizen -> vanguard",
+      "male spouse -> citizen",
+      "race slave -> executioner",
+      "heirs and Mädchen -> heir models"
+    ],
+    "height": "The runtime currently scales every human to 1.85 x rig scale. Use bbox_height_m x rig scale for the six new ids, or their height differences disappear.",
+    "risks": [
+      "tests/e2e/arena-fatality.mjs asserts the exact roster 'citizen,executioner,hound,lion' and needs a last_breath clip on the victim. New mappings can change that roster.",
+      "The new models have no verdict clips of their own. Reusing an existing companion clip may work because the joints match, but it is untested. Otherwise they use the procedural defeat.",
+      "New ids fall through to the 'gladiator' finisher style unless the role or unit id matches another rule. That is acceptable."
+    ]
+  },
+  "effect_sprites": {
+    "directory": "public/textures/immersive-vfx/",
+    "common": "PNG RGBA, straight alpha, transparent corners and 8 px clear border. Neutral white/grey where tinted by code. Keep the canvas fallback. Hard woodcut edges, no blurry glow.",
+    "files": [
+      {
+        "file": "public/textures/immersive-vfx/vfx_spark_256.png",
+        "width_px": 256,
+        "height_px": 256,
+        "look": "White-hot four-point chisel spark with 5-7 broken splinters",
+        "tint": "#FFCF78 to #E69C32",
+        "blending": "additive",
+        "use": "Metal contact"
+      },
+      {
+        "file": "public/textures/immersive-vfx/vfx_dust_256.png",
+        "width_px": 256,
+        "height_px": 256,
+        "look": "Lumpy dust puff with carved contour strokes and ragged alpha edge",
+        "tint": "#FFD3A0 darkened toward #7C6A58",
+        "blending": "normal",
+        "use": "Footfalls, slams, falls; peak opacity 0.45"
+      },
+      {
+        "file": "public/textures/immersive-vfx/vfx_slash_512.png",
+        "width_px": 512,
+        "height_px": 512,
+        "look": "Tapered crescent with 3-4 dry-brush gaps, sharp outer edge. Centred on the image; mid-radius 220 px; sweeps 130 degrees counter-clockwise from +X; belly up to 34 px thick",
+        "tint": "White, multiplied by weapon or element colour",
+        "blending": "additive",
+        "use": "1.44 m plane matching the existing 0.62 m arc radius; do not wrap on the torus tube"
+      },
+      {
+        "file": "public/textures/immersive-vfx/vfx_blood_mist_256.png",
+        "width_px": 256,
+        "height_px": 256,
+        "look": "Irregular ink-spatter cluster: dense core, 12-18 droplets, no smooth radial falloff",
+        "tint": "White/grey source, tinted #65101B",
+        "blending": "normal",
+        "use": "Flesh contact only; peak opacity 0.78, under 0.6 s"
+      }
+    ]
+  },
+  "motion_notes": {
+    "owner": "animator",
+    "durations_s": {
+      "idle": 4,
+      "move": 0.9,
+      "attack": 0.64,
+      "block": 0.9,
+      "hit": 0.44,
+      "defeat": 1.25
+    },
+    "walk": [
+      "One 0.9 s cycle is two steps. Contact, down, passing, up on each side.",
+      "Knee: about 5 degrees at contact, 15-20 in loading, 55-65 at peak swing. Never bends backwards.",
+      "Hip: about 25-30 forward, 10 back. Heel strikes first; toe pushes off.",
+      "Pelvis and chest counter-rotate; arms swing opposite the legs; the weapon arm swings less.",
+      "Loop start and end poses match. Report planted-foot slip in metres."
+    ],
+    "fight": [
+      "Each strike: wind-up, hip leads, chest follows, arm lands last, follow-through, recovery.",
+      "Peak on the existing contact fractions; do not retime damage.",
+      "Back foot drives; front knee bends into the blow. Off hand keeps guard.",
+      "Block absorbs with bent knees; hit recoils from chest, then head, then settles.",
+      "Keep the final defeat pose unchanged: verdict clips must match it within 0.02 rad."
+    ],
+    "contact_fractions": {
+      "slash": 0.5,
+      "overhead": 0.56,
+      "cleave": 0.55,
+      "thrust": 0.48,
+      "slam": 0.62,
+      "cast": 0.62,
+      "salute": 0.42,
+      "combo": 0.34,
+      "claw": 0.5,
+      "bite": 0.5
+    },
+    "character_feel": {
+      "murmillo_bulwark": "Short heavy steps, shield first",
+      "retiarius_netcaster": "Springy, side-on, long thrusts",
+      "barbarian_warlord": "Wide, slow wind-up, big follow-through",
+      "speculatrix_shade": "Low and quick, small arcs",
+      "praetoria_sentinel": "Upright and economical",
+      "matrona_consort": "Measured, short guarded movements"
+    },
+    "feel_note": "Character feel is guidance. Shared clips are acceptable; do not add new clip names."
+  },
+  "music_notes": {
+    "owner": "sound-designer",
+    "keep": "Existing mood names, roots, tempos, mute, ducking and public functions",
+    "combat": "Cruor, 92 bpm, Phrygian: low skin drums and anvil hits, bowed bass, short brass calls, a thin counter-melody. Leave gaps for impacts.",
+    "world3d": "Vigil of Ash, 62 bpm, Phrygian: low choir, slow bass drone, distant bell, sparse plucked line.",
+    "arena_sound": "Impact in three layers: transient, body, tail. Steel is bright and short; flesh is dull and low; shield is woody with a metal ring. Footsteps are sandy with small pitch changes. The crowd has a low murmur bed and higher separate reactions.",
+    "avoid": "Constant full-volume drums, modern EDM drops, long reverb over hits"
+  },
+  "review_criteria": [
+    "Six silhouettes are distinct as black shapes at 128 px tall",
+    "Faces, ages and sexes read clearly; all are adult",
+    "Dark mass dominates; cyan or violet is under about 3% of visible area",
+    "No tears or collapsed joints in walk, attack, block and defeat",
+    "Textures are visible at arena camera distance, with no obvious seams",
+    "Weapons stay in the hand; feet stay on the ground",
+    "No screen overlay is used for the ink look"
+  ]
+}

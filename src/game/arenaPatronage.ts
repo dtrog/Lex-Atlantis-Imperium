@@ -17,15 +17,27 @@ import type {
   CampaignState,
   CombatOutcome,
   RivalChampion,
+  SpectacleVerdict,
   WorldEffectDelta,
 } from './types';
 
 export const PATRON_REQUEST_LIMIT = 4;
 export const PATRON_SUCCESS_FAVOR = 4;
 export const PATRON_FAILURE_FAVOR = 2;
+/**
+ * W2-MACH-97-01 — a named patron's thumb is personal. Refusing a `verdict`
+ * condition (another thumb, or no thumb at all) costs this much favor instead
+ * of the ordinary `PATRON_FAILURE_FAVOR`; the other conditions stay at −2.
+ */
+export const PATRON_DEFIANCE_FAVOR = 4;
 export const PATRON_PAY_RANGE = { min: 40, max: 90 } as const;
 
 const CONDITIONS: readonly ArenaPatronCondition[] = ['victory', 'spectacle', 'crowd_demand'];
+/** The fourth, rarer condition: the patron names the thumb they want. */
+const VERDICT_CONDITION: ArenaPatronCondition = 'verdict';
+/** One card in four names a thumb; the other three keep their historical seed draw. */
+const VERDICT_CONDITION_RATE = 4;
+const PATRON_VERDICT_CHOICES: readonly SpectacleVerdict[] = ['slay', 'humiliate', 'spare'];
 const SPECTACLE_THRESHOLDS = [60, 65, 70] as const;
 
 const finite = (value: unknown, fallback = 0): number =>
@@ -231,7 +243,15 @@ export function generatePatronRequests(
     const stipulationId =
       ARENA_STIPULATIONS[seed('stipulation') % ARENA_STIPULATIONS.length]
         .id as ArenaStipulationId;
-    const condition = CONDITIONS[seed('condition') % CONDITIONS.length];
+    const baseCondition = CONDITIONS[seed('condition') % CONDITIONS.length];
+    // W2-MACH-97-01: a second hash of the same seed decides whether this card
+    // asks for a named thumb instead. The draw is seed-only (no clock, no RNG)
+    // and the three ordinary conditions keep the condition they always drew.
+    const namesThumb = seed('verdict') % VERDICT_CONDITION_RATE === 0;
+    const condition: ArenaPatronCondition = namesThumb ? VERDICT_CONDITION : baseCondition;
+    const requiredVerdict: SpectacleVerdict | null = namesThumb
+      ? PATRON_VERDICT_CHOICES[seed('requiredVerdict') % PATRON_VERDICT_CHOICES.length]
+      : null;
     const minSpectacle =
       condition === 'spectacle'
         ? SPECTACLE_THRESHOLDS[seed('minSpectacle') % SPECTACLE_THRESHOLDS.length]
@@ -251,6 +271,7 @@ export function generatePatronRequests(
       rivalId: rival.id,
       stipulationId,
       condition,
+      ...(requiredVerdict ? { requiredVerdict } : {}),
       minSpectacle,
       payDinarii,
       favor: PATRON_SUCCESS_FAVOR,
@@ -287,12 +308,16 @@ export function generatePatronRequests(
 
 /**
  * Evaluate a posted condition against a settled arena outcome. Every condition
- * requires a victory; `spectacle` reads the graded 0–100 score and
- * `crowd_demand` requires the live demand to have been met.
+ * requires a victory; `spectacle` reads the graded 0–100 score,
+ * `crowd_demand` requires the live demand to have been met, and `verdict`
+ * requires the thumb the patron named (a missing or bogus named thumb never
+ * pays — fail closed).
  */
 export function evaluatePatronRequest(
   request: ArenaPatronRequest,
-  outcome: Pick<CombatOutcome, 'victory' | 'spectacle' | 'crowdDemandMet'>
+  outcome: Pick<CombatOutcome, 'victory' | 'spectacle' | 'crowdDemandMet'> & {
+    spectacleVerdict?: SpectacleVerdict;
+  }
 ): boolean {
   if (!request || !outcome || outcome.victory !== true) return false;
   if (request.condition === 'victory') return true;
@@ -301,6 +326,13 @@ export function evaluatePatronRequest(
     return finite(outcome.spectacle, 0) >= min;
   }
   if (request.condition === 'crowd_demand') return outcome.crowdDemandMet === true;
+  if (request.condition === 'verdict') {
+    const named = request.requiredVerdict;
+    return (
+      (named === 'slay' || named === 'humiliate' || named === 'spare') &&
+      outcome.spectacleVerdict === named
+    );
+  }
   return false;
 }
 
@@ -329,7 +361,8 @@ function favorEffect(request: ArenaPatronRequest, delta: number): WorldEffectDel
 /**
  * The consequence of a settled patron request. On success the patron pays
  * `payDinarii` into the player's purse and gains `favor` with its target; on
- * failure nobody pays and the same target loses `PATRON_FAILURE_FAVOR`.
+ * failure nobody pays and the same target loses `PATRON_FAILURE_FAVOR` — or
+ * `PATRON_DEFIANCE_FAVOR` when the refused condition was a named thumb.
  */
 export function patronRequestEffect(
   request: ArenaPatronRequest,
@@ -341,7 +374,9 @@ export function patronRequestEffect(
     const pay = finite(request.payDinarii, 0);
     if (pay !== 0) effect.player = { dinarii: Math.trunc(pay) };
   }
-  const favor = favorEffect(request, met === true ? request.favor : -PATRON_FAILURE_FAVOR);
+  const failureFavor =
+    request.condition === 'verdict' ? PATRON_DEFIANCE_FAVOR : PATRON_FAILURE_FAVOR;
+  const favor = favorEffect(request, met === true ? request.favor : -failureFavor);
   if (favor.agent) effect.agent = favor.agent;
   if (favor.relation) effect.relation = favor.relation;
   return effect;
@@ -363,6 +398,13 @@ export function patronRequestConditionLine(request: ArenaPatronRequest): string 
   }
   if (request.condition === 'crowd_demand') {
     return `Win under ${label} and satisfy the mob's demand`;
+  }
+  if (request.condition === 'verdict') {
+    const named = request.requiredVerdict;
+    if (named === 'slay' || named === 'humiliate' || named === 'spare') {
+      return `Win under ${label} and give the thumb they ask: ${named}`;
+    }
+    return `Win under ${label} and give the thumb they ask`;
   }
   return `Win under ${label}`;
 }

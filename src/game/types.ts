@@ -1251,7 +1251,11 @@ export interface RivalChampion {
 }
 
 export type ArenaPatronKind = 'agent' | 'nation';
-export type ArenaPatronCondition = 'victory' | 'spectacle' | 'crowd_demand';
+/**
+ * W2-MACH-97-01 — `verdict` is the fourth condition: a named patron asks for a
+ * named thumb (`requiredVerdict`), not merely for a win.
+ */
+export type ArenaPatronCondition = 'victory' | 'spectacle' | 'crowd_demand' | 'verdict';
 export type ArenaPatronRequestStatus = 'open' | 'staged' | 'met' | 'failed' | 'lapsed';
 
 /**
@@ -1273,6 +1277,12 @@ export interface ArenaPatronRequest {
   rivalId: string;
   stipulationId: ArenaStipulationId;
   condition: ArenaPatronCondition;
+  /**
+   * W2-MACH-97-01 — the thumb a `verdict` condition demands. Present only on
+   * verdict rows posted since Wave 97; absent on every other condition and on
+   * legacy rows, which therefore never pay for a missing thumb.
+   */
+  requiredVerdict?: SpectacleVerdict;
   minSpectacle: number;
   payDinarii: number;
   /** Loyalty (agent patron) or throne standing (nation patron) on success; negated on failure. */

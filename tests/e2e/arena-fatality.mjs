@@ -244,10 +244,10 @@ try {
     const w = document.querySelector('[data-testid="arena-fatality-word"]');
     const crowdMoves = root?.getAttribute('data-arena-verdict-reaction') === 'cheer' && parts[0] === 'cheer' && Number(parts[2]) > 0 && Number(parts[3]) > 0;
     return crowdMoves && Boolean(w) && Number(getComputedStyle(w).opacity) >= 0.8;
-  }, 2500, 20, 'the cheering crowd never moved while the FATALITY word was bright');
+  }, 2500, 20, 'the cheering crowd never moved while the MORS word was bright');
   const strike = await snap();
   console.log('FATALITY STRIKE', JSON.stringify({attacker:strike.attacker, victim:strike.victim, word:strike.wordText, style:strike.style, move:strike.move, moveText:strike.moveText, strikeAt, duel:strike.duelText, wordBox:strike.wordBox, opacity:strike.wordOpacity, ritual:strike.ritual, stage:strike.stage, scroll:strike.rootScroll}));
-  assert.equal(strike.wordText, 'FATALITY');
+  assert.equal(strike.wordText, 'MORS', 'the poster death word is the same MORS the finisher banner and the praeco say');
   assert.equal(strike.reaction, 'cheer', 'the tiers answer a slay with the cheer reaction');
   const cheerWave = (strike.crowdWave || '').split(':');
   assert.equal(cheerWave[0], 'cheer', 'the live sample names the full-lap cheer ola');
@@ -255,7 +255,7 @@ try {
   assert.ok(Number(cheerWave[4]) > 0.03 && Number(cheerWave[4]) <= 0.36, 'the cheer stays within the full-height ola budget, got ' + cheerWave[4]);
   console.log('CROWD CHEER WAVE', JSON.stringify({sample:strike.crowdWave, liftedSeats:Number(cheerWave[2]), raisedArms:Number(cheerWave[3]), peakLiftM:Number(cheerWave[4])}));
   assert.equal(strike.style, 'imperial', 'the attack keeps the same signature style at strike');
-  assert.equal(strike.moveText, 'Imperial Judgment', 'the move name remains above the FATALITY title');
+  assert.equal(strike.moveText, 'Imperial Judgment', 'the move name remains above the MORS title');
   assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the title must be a large screen-filling word');
   assert.ok(strike.wordOpacity >= 0.8, 'the title is painted, not hidden under the capture');
   // Wave 96 (W2-AUDIO-16) — the finisher score's beat list lands in order and

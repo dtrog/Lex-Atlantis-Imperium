@@ -5075,6 +5075,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     combat.spectacleVerdictPayout.choice === combat.spectacleVerdict
       ? combat.spectacleVerdictPayout
       : null;
+  const verdictSated = (verdictReceipt?.streak ?? 0) > 0;
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
 
@@ -5818,7 +5819,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   filter: fatalityCine.kind === 'humiliation' ? 'drop-shadow(0 0 32px rgba(255,130,210,0.8)) drop-shadow(0 6px 0 rgba(40,8,46,0.95))' : 'drop-shadow(0 0 32px rgba(255,113,46,0.8)) drop-shadow(0 6px 0 rgba(40,8,6,0.95))',
                 }}
               >
-                {fatalityCine.kind === 'humiliation' ? 'HUMILIATION' : 'FATALITY'}
+                {fatalityCine.kind === 'humiliation' ? 'HUMILIATION' : 'MORS'}
               </div>
               {fatalityCine.kind === 'humiliation' ? (
                 <div className="flex flex-col items-center" style={{ gap: '0.4vh' }}>
@@ -7581,7 +7582,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       title={
                         verdictGiven
                           ? 'The thumbs have already been given.'
-                          : 'Spare the fallen: +4 Ethics, −2 Dominance, and −4 Suspicion unless the Imperator is sadistic. Favour pays −10 satiety, plus +6 when the tiers chant for mercy (−4 when they do not).'
+                          : 'Spare the fallen: +4 Ethics, −2 Dominance, and −4 Suspicion unless the Imperator is sadistic. Favour pays +8 satiety when the tiers chant for mercy (+14 with the +6 chant), −10 satiety otherwise, and −4 when they chant for another thumb.'
                       }
                       onClick={() => onSpectacleVerdict('spare')}
                       className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -7672,26 +7673,41 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                   className="w-full max-w-2xl rounded border border-[#5B4830] bg-[#0B0A0C]/92 px-4 py-2 text-center font-mono-num text-[11px] text-[#EAE1D0] space-y-0.5"
                 >
                   <div className="uppercase tracking-wider text-[#C89B54]">
-                    The verdict receipt · {verdictReceipt.choice} · the mob remembers
+                    The mob remembers ·{' '}
+                    {verdictReceipt.choice === 'slay'
+                      ? 'MORS'
+                      : verdictReceipt.choice === 'humiliate'
+                        ? 'HUMILIATION'
+                        : 'MERCY'}
                   </div>
                   <div data-testid="spectacle-verdict-receipt-favour" className="text-[#F5DBA0]">
-                    favour {signed(verdictReceipt.favour)} = satiety {signed(verdictReceipt.satiety)} (streak{' '}
-                    {verdictReceipt.streak})
                     {verdictReceipt.chant
                       ? verdictReceipt.chantMatched
-                        ? ` + ${verdictReceipt.chantFavour} chant obeyed (“${verdictReceipt.chantLine}”)`
-                        : ` − ${Math.abs(verdictReceipt.chantFavour)} chant ignored (they chanted “${verdictReceipt.chantLine}”)`
-                      : ''}
+                        ? `They chanted that ${verdictReceipt.chantLine} — and the thumb obeyed.`
+                        : `They chanted that ${verdictReceipt.chantLine} — and the thumb refused them.`
+                      : 'No chant rose from the tiers.'}{' '}
+                    {verdictSated ? 'They have tasted this before, and it sates them.' : ''}{' '}
                     {verdictReceipt.applied.fervor !== verdictReceipt.favour
-                      ? ` · applied ${signed(verdictReceipt.applied.fervor)} — the meter holds 0–100`
+                      ? 'The sand could hold no more of their fever.'
                       : ''}
                   </div>
                   {verdictReceipt.before && verdictReceipt.after && (
                     <div data-testid="spectacle-verdict-receipt-crowd" className="text-[10px] text-[#C6BAA6]">
-                      Crowd favour {verdictReceipt.before.fervor} → {verdictReceipt.after.fervor} · boredom{' '}
-                      {verdictReceipt.before.boredom} → {verdictReceipt.after.boredom} · bloodlust{' '}
-                      {verdictReceipt.before.bloodlust} → {verdictReceipt.after.bloodlust} · repeat{' '}
-                      {verdictReceipt.choice} sates from here.
+                      {verdictReceipt.after.fervor > verdictReceipt.before.fervor
+                        ? 'The tiers leave warmer than they came.'
+                        : verdictReceipt.after.fervor < verdictReceipt.before.fervor
+                          ? 'The tiers leave colder than they came.'
+                          : 'The tiers leave as they came.'}{' '}
+                      {verdictReceipt.after.boredom < verdictReceipt.before.boredom
+                        ? 'Their boredom lifts.'
+                        : verdictReceipt.after.boredom > verdictReceipt.before.boredom
+                          ? 'Boredom settles over them.'
+                          : ''}{' '}
+                      {verdictReceipt.after.bloodlust > verdictReceipt.before.bloodlust
+                        ? 'Their bloodlust runs hotter.'
+                        : verdictReceipt.after.bloodlust < verdictReceipt.before.bloodlust
+                          ? 'Their bloodlust cools.'
+                          : ''}
                     </div>
                   )}
                 </div>

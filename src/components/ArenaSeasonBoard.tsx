@@ -16,7 +16,11 @@ import {
   arenaSeasonStandings,
 } from '../game/arenaSeason';
 import { arenaStipulationById } from '../game/arenaStipulations';
-import { PATRON_FAILURE_FAVOR, patronRequestConditionLine } from '../game/arenaPatronage';
+import {
+  PATRON_DEFIANCE_FAVOR,
+  PATRON_FAILURE_FAVOR,
+  patronRequestConditionLine,
+} from '../game/arenaPatronage';
 
 export interface ArenaSeasonBoardProps {
   campaign: CampaignState;
@@ -389,7 +393,11 @@ export const ArenaSeasonBoard: React.FC<ArenaSeasonBoardProps> = ({
                     </span>
                     <span className="text-[#C6BAA6]">
                       Favor <strong className="text-[#7CE0C9]">+{request.favor}</strong> /{' '}
-                      <span className="text-[#F08E8E]">−{PATRON_FAILURE_FAVOR}</span>
+                      <span className="text-[#F08E8E]">
+                        {request.condition === 'verdict'
+                          ? `refused −${PATRON_DEFIANCE_FAVOR}`
+                          : `−${PATRON_FAILURE_FAVOR}`}
+                      </span>
                     </span>
                     <span className="text-[#C6BAA6]">
                       Stipend <strong className="text-[#E0B04E]">{stip?.stipendDinarii ?? 0} DA</strong>{' '}

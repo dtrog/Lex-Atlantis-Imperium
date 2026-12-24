@@ -26,7 +26,7 @@ export const HUMILIATION_PROP_DEFS: readonly HumiliationPropDef[] = [
     crowdLine: 'Suck on that, champion!' },
   { id: 'rubber_chicken', label: 'Rubber Chicken', moveName: 'The Rubber Chicken Rebuke',
     windup: 'The crowd wants a jest — and the sand provides.',
-    crowdLine: 'The tiers honk back in one glorious chorus!' },
+    crowdLine: 'Honk for the mighty champion!' },
   { id: 'pram_of_the_fallen', label: 'Pram of the Fallen', moveName: 'A Pram for the Fallen',
     windup: 'No cradle was spared for the would-be conqueror.',
     crowdLine: 'Back to the nursery, little lion!' },

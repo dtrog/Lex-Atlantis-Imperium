@@ -16,6 +16,7 @@ import {
   VERDICT_CHANT_IGNORED,
   VERDICT_CHANT_LINES,
   VERDICT_HISTORY_CAP,
+  VERDICT_MERCY_CHANT_SATIETY,
   normalizeVerdictHistory,
   verdictChant,
   verdictPayout,
@@ -277,10 +278,49 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(verdictPayout('spare', { crowd: baying }).favour, -10 - 4);
 
     const calm = snapshot({ fervor: 60, boredom: 0, bloodlust: 0 });
-    assert.equal(verdictPayout('spare', { crowd: calm }).favour, -10 + 6, 'mercy obeyed: −4');
+    // W2-PSY-97A — obeying the tiers' cry for mercy now pays satiety +8 (favour +14), not −4.
+    assert.equal(verdictPayout('spare', { crowd: calm }).favour, 8 + 6, 'mercy obeyed: +14');
+    assert.equal(verdictPayout('spare', { crowd: calm }).satiety, VERDICT_MERCY_CHANT_SATIETY);
     assert.equal(verdictPayout('slay', { crowd: calm }).favour, 14 - 4);
     assert.equal(verdictPayout('humiliate', { crowd: calm }).favour, 16 - 4);
     assert.equal(verdictPayout('spare', { crowd: calm }).streak, 0);
+  }],
+  ['W2-PSY-97A: a thumb that obeys the cry for mercy is paid +8 satiety — +14 favour, above the mockery and the blade', () => {
+    const calm = snapshot({ fervor: 60, boredom: 0, bloodlust: 0 });
+    const mercy = verdictPayout('spare', { crowd: calm });
+    assert.equal(mercy.chant, 'spare');
+    assert.equal(mercy.chantMatched, true);
+    assert.equal(mercy.chantFavour, VERDICT_CHANT_FAVOUR);
+    assert.equal(mercy.satiety, VERDICT_MERCY_CHANT_SATIETY);
+    assert.equal(mercy.satiety, 8, 'obeying the tiers’ cry for mercy pays satiety +8, not −10');
+    assert.equal(mercy.favour, 14, '+8 satiety + 6 chant favour = +14');
+    assert.deepEqual(mercy.applied, { fervor: 14, boredom: 2, bloodlust: 0 }, 'the whole +14 reaches the meter from fervor 60');
+    assert.deepEqual(mercy.after, { fervor: 74, boredom: 2, bloodlust: 0 });
+    // Mercy never sates: the ladder stays flat however many spares came before.
+    const repeated = verdictPayout('spare', { recentChoices: ['spare', 'spare', 'spare'], crowd: calm });
+    assert.equal(repeated.streak, 0);
+    assert.equal(repeated.satiety, 8);
+    assert.equal(repeated.favour, 14);
+    // The mercy option is a real alternative: obeying the cry out-pays ignoring it for a jest or for blood.
+    const jest = verdictPayout('humiliate', { crowd: calm });
+    const blade = verdictPayout('slay', { crowd: calm });
+    assert.equal(jest.chantFavour, -VERDICT_CHANT_IGNORED);
+    assert.equal(jest.favour, 16 - 4, 'ignoring mercy for a mockery pays 12');
+    assert.equal(blade.favour, 14 - 4, 'ignoring mercy for blood pays 10');
+    assert.ok(mercy.favour > jest.favour && jest.favour > blade.favour, 'mercy 14 > mockery 12 > blade 10');
+    // Ignoring the cry for mercy still costs: the plain −10 satiety plus the −4 ignored chant.
+    const bored = verdictPayout('spare', { crowd: snapshot({ fervor: 20, boredom: 70, bloodlust: 0 }) });
+    assert.equal(bored.chant, 'humiliate');
+    assert.equal(bored.chantMatched, false);
+    assert.equal(bored.satiety, -10, 'a spare that ignores the cry for a jest still pays the plain −10');
+    assert.equal(bored.favour, -14);
+    const baying = verdictPayout('spare', { crowd: snapshot({ fervor: 80, boredom: 0, bloodlust: 60 }) });
+    assert.equal(baying.chant, 'slay');
+    assert.equal(baying.satiety, -10);
+    assert.equal(baying.favour, -14);
+    // No crowd, no chant: the plain negative ladder is untouched.
+    assert.equal(verdictPayout('spare').satiety, -10);
+    assert.equal(verdictPayout('spare', { recentChoices: ['spare'] }).favour, -10);
   }],
   ['verdictPayout clamps the applied favour to the 0–100 meter but reports the full arithmetic', () => {
     const hot = verdictPayout('slay', { crowd: snapshot({ fervor: 95, boredom: 0, bloodlust: 60 }) });

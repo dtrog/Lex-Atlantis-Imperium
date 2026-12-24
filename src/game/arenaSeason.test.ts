@@ -30,6 +30,7 @@ import {
   arenaStipulationStipend,
   ARENA_STIPULATIONS,
 } from './arenaStipulations';
+import { evaluatePatronRequest } from './arenaPatronage';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { opponentFromRival } from './arenaRivals';
 import {
@@ -1340,6 +1341,234 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const withCard = recordArenaSeasonBout(lapsed, out);
   assert.equal(withCard, lapsed, 'lapsed card cannot be settled by a late outcome');
 }],
+  ['W2-MACH-97-01: a settled verdict card pays only the named thumb and a refusal costs four favor', () => {
+  // Agent patron, matching thumb: met, purse paid, favor applied.
+  const c = opened();
+  const agentCard = agentRequest(c);
+  const asked = patchRequest(c, agentCard.id, {
+    condition: 'verdict',
+    requiredVerdict: 'spare',
+    minSpectacle: 0,
+  });
+  const staged = stagePatron(setLoyalty(asked, agentCard.patronId, 40), agentCard.id);
+  const before = staged.campaign;
+  const metOut = cardOutcome(staged.launch!, {
+    victory: true,
+    spectacle: 50,
+    crowdDemandMet: false,
+    spectacleVerdict: 'spare',
+  });
+  const after = recordArenaSeasonBout(before, metOut);
+  const settled = stateOf(after).patronRequests.find((r) => r.id === agentCard.id)!;
+  assert.equal(settled.status, 'met');
+  assert.equal(loyaltyOf(after, agentCard.patronId), 44, 'the named thumb was given: +4 favor');
+  assert.equal(
+    after.dinarii - before.dinarii,
+    arenaStipulationStipend(agentCard.stipulationId, true) + agentCard.payDinarii,
+    'stipend + patron pay'
+  );
+  assert.match(settled.outcomeNote, /well pleased/);
+  const replay = recordArenaSeasonBout(after, metOut);
+  assert.equal(replay, after, 'a settled verdict card is never paid twice');
+
+  // Agent patron, wrong thumb: failed, no pay, favor −4 and a note naming the refused thumb.
+  const c2 = opened();
+  const wrongCard = agentRequest(c2);
+  const askedHumiliate = patchRequest(c2, wrongCard.id, {
+    condition: 'verdict',
+    requiredVerdict: 'humiliate',
+    minSpectacle: 0,
+  });
+  const stagedWrong = stagePatron(setLoyalty(askedHumiliate, wrongCard.patronId, 40), wrongCard.id);
+  const beforeWrong = stagedWrong.campaign;
+  const wrongOut = cardOutcome(stagedWrong.launch!, {
+    victory: true,
+    spectacle: 50,
+    crowdDemandMet: false,
+    spectacleVerdict: 'spare',
+  });
+  const afterWrong = recordArenaSeasonBout(beforeWrong, wrongOut);
+  const failed = stateOf(afterWrong).patronRequests.find((r) => r.id === wrongCard.id)!;
+  assert.equal(failed.status, 'failed');
+  assert.equal(
+    failed.outcomeNote,
+    `${wrongCard.patronName} asked for the humiliate thumb and it was refused; no coin is paid and favor falls.`
+  );
+  assert.equal(loyaltyOf(afterWrong, wrongCard.patronId), 36, 'a refused named thumb costs −4 favor');
+  assert.equal(
+    afterWrong.dinarii - beforeWrong.dinarii,
+    arenaStipulationStipend(wrongCard.stipulationId, true),
+    'stipend only — the patron pays nothing'
+  );
+
+  // Victory with no thumb given at all also refuses the verdict card.
+  const c3 = opened();
+  const bareCard = agentRequest(c3);
+  const askedSlay = patchRequest(c3, bareCard.id, {
+    condition: 'verdict',
+    requiredVerdict: 'slay',
+    minSpectacle: 0,
+  });
+  const stagedBare = stagePatron(setLoyalty(askedSlay, bareCard.patronId, 40), bareCard.id);
+  const beforeBare = stagedBare.campaign;
+  const bareOut = cardOutcome(stagedBare.launch!, {
+    victory: true,
+    spectacle: 50,
+    crowdDemandMet: false,
+  });
+  assert.equal(bareOut.spectacleVerdict, undefined);
+  const afterBare = recordArenaSeasonBout(beforeBare, bareOut);
+  assert.equal(stateOf(afterBare).patronRequests.find((r) => r.id === bareCard.id)!.status, 'failed');
+  assert.equal(loyaltyOf(afterBare, bareCard.patronId), 36, 'no thumb is a refusal too');
+  assert.match(
+    stateOf(afterBare).patronRequests.find((r) => r.id === bareCard.id)!.outcomeNote,
+    /asked for the slay thumb and it was refused/
+  );
+
+  // Nation patron: a refused thumb moves the throne relation by −4, the match by +favor.
+  const c4 = opened();
+  const nationCard = nationRequest(c4);
+  const askedNation = patchRequest(c4, nationCard.id, {
+    condition: 'verdict',
+    requiredVerdict: 'slay',
+    minSpectacle: 0,
+  });
+  const stagedNation = stagePatron(askedNation, nationCard.id);
+  const beforeNation = stagedNation.campaign;
+  const nationRelBefore = relationTo(beforeNation, nationCard.patronId);
+  const refusedNation = recordArenaSeasonBout(
+    beforeNation,
+    cardOutcome(stagedNation.launch!, {
+      victory: true,
+      spectacle: 50,
+      crowdDemandMet: false,
+      spectacleVerdict: 'humiliate',
+    })
+  );
+  assert.equal(
+    stateOf(refusedNation).patronRequests.find((r) => r.id === nationCard.id)!.status,
+    'failed'
+  );
+  assert.equal(
+    relationTo(refusedNation, nationCard.patronId),
+    nationRelBefore - 4,
+    'a nation patron refusal costs 4 relation'
+  );
+  assert.match(
+    stateOf(refusedNation).patronRequests.find((r) => r.id === nationCard.id)!.outcomeNote,
+    /asked for the slay thumb and it was refused/
+  );
+
+  const c5 = opened();
+  const nationCard2 = nationRequest(c5);
+  const askedNation2 = patchRequest(c5, nationCard2.id, {
+    condition: 'verdict',
+    requiredVerdict: 'humiliate',
+    minSpectacle: 0,
+  });
+  const stagedNation2 = stagePatron(askedNation2, nationCard2.id);
+  const beforeNation2 = stagedNation2.campaign;
+  const nationRelBefore2 = relationTo(beforeNation2, nationCard2.patronId);
+  const metNation = recordArenaSeasonBout(
+    beforeNation2,
+    cardOutcome(stagedNation2.launch!, {
+      victory: true,
+      spectacle: 50,
+      crowdDemandMet: false,
+      spectacleVerdict: 'humiliate',
+    })
+  );
+  assert.equal(
+    stateOf(metNation).patronRequests.find((r) => r.id === nationCard2.id)!.status,
+    'met'
+  );
+  assert.equal(
+    relationTo(metNation, nationCard2.patronId),
+    nationRelBefore2 + nationCard2.favor,
+    'the matching thumb pays the nation patron'
+  );
+  assert.equal(
+    metNation.dinarii - beforeNation2.dinarii,
+    arenaStipulationStipend(nationCard2.stipulationId, true) + nationCard2.payDinarii
+  );
+
+  // The ordinary conditions are untouched: a failed spectacle card still costs only two.
+  const c6 = opened();
+  const plain = agentRequest(c6);
+  const hard = patchRequest(c6, plain.id, { condition: 'spectacle', minSpectacle: 99 });
+  const stagedPlain = stagePatron(setLoyalty(hard, plain.patronId, 40), plain.id);
+  const plainFail = recordArenaSeasonBout(
+    stagedPlain.campaign,
+    cardOutcome(stagedPlain.launch!, {
+      victory: true,
+      spectacle: 50,
+      crowdDemandMet: false,
+      spectacleVerdict: 'slay',
+    })
+  );
+  assert.equal(
+    loyaltyOf(plainFail, plain.patronId),
+    38,
+    'an ordinary failure stays −2 even when a thumb was given'
+  );
+}],
+  ['W2-MACH-97-01: normalizeArenaSeason keeps requiredVerdict only on verdict rows and fails closed on bogus names', () => {
+  const c = opened();
+  const season = stateOf(c);
+  const base = season.patronRequests[0];
+  const rivalId = season.rivals[0].id;
+  const mk = (overrides: Partial<ArenaPatronRequest> & { id: string }): ArenaPatronRequest => ({
+    ...base,
+    rivalId,
+    cycle: 3,
+    expiresCycle: 3,
+    // Resolved rows, so the four-live-card cap cannot shed the one we are pinning.
+    status: 'met',
+    ...overrides,
+  });
+  const legacy = mk({ id: 'legacy_victory', condition: 'victory' });
+  delete (legacy as Partial<ArenaPatronRequest>).requiredVerdict;
+  const dirty: ArenaPatronRequest[] = [
+    legacy,
+    mk({ id: 'verdict_spare', condition: 'verdict', requiredVerdict: 'spare' }),
+    mk({ id: 'verdict_bogus', condition: 'verdict', requiredVerdict: 'bogus' as 'spare' }),
+    mk({ id: 'verdict_missing', condition: 'verdict', requiredVerdict: undefined }),
+    mk({ id: 'victory_with_thumb', condition: 'victory', requiredVerdict: 'slay' }),
+  ];
+  const normalized = normalizeArenaSeason({
+    seasonIndex: season.seasonIndex,
+    rivals: season.rivals,
+    patronRequests: dirty,
+  });
+  assert.ok(normalized);
+  const byId = (id: string) => normalized.patronRequests.find((r) => r.id === id)!;
+  assert.ok(byId('legacy_victory'), 'survivors: ' + normalized.patronRequests.map((r) => `${r.id}:${r.condition}`).join(','));
+  assert.equal(
+    'requiredVerdict' in byId('legacy_victory'),
+    false,
+    'a legacy row round-trips without a named thumb'
+  );
+  assert.equal(byId('verdict_spare').condition, 'verdict');
+  assert.equal(byId('verdict_spare').requiredVerdict, 'spare', 'a valid named thumb survives normalization');
+  assert.equal(byId('verdict_bogus').condition, 'verdict', 'the row itself is kept');
+  assert.equal('requiredVerdict' in byId('verdict_bogus'), false, 'a bogus thumb name is dropped');
+  assert.equal('requiredVerdict' in byId('verdict_missing'), false, 'a missing thumb name is not invented');
+  assert.equal('requiredVerdict' in byId('victory_with_thumb'), false, 'non-verdict rows never carry a thumb');
+  assert.deepEqual(normalizeArenaSeason(normalized), normalized, 'idempotent');
+  // Dropped/bogus names never pay: evaluatePatronRequest fails closed.
+  for (const id of ['verdict_bogus', 'verdict_missing']) {
+    assert.equal(
+      evaluatePatronRequest(byId(id), {
+        victory: true,
+        spectacle: 100,
+        crowdDemandMet: true,
+        spectacleVerdict: 'spare',
+      }),
+      false,
+      `${id} can never be met`
+    );
+  }
+}],
   ['a finale win crowns the champion, pays the purse and world effects exactly once', () => {
   const final = enterFinale();
   const state = stateOf(final);
@@ -1832,7 +2061,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('arenaSeason.test.ts — 44 cases', async () => {
+test('arenaSeason.test.ts — 46 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

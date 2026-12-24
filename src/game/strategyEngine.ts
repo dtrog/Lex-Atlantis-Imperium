@@ -4827,10 +4827,10 @@ export interface FirstBloodAftermath {
 }
 
 const FIRST_BLOOD_VERDICT_LINES: Record<FirstBloodAftermathVerdict, string> = {
-  slay: 'Thumb down — the sand takes its tithe.',
-  spare: 'Thumb up — mercy shown, yet the victory still weighs.',
-  humiliate: 'Thumb sideways — the crowd gets its mockery.',
-  none: 'No thumb given — the victory still weighs.',
+  slay: 'The sand takes its tithe — thumb down.',
+  spare: 'Mercy shown — thumb up — yet the victory still weighs.',
+  humiliate: 'The crowd gets its mockery — thumb sideways.',
+  none: 'The victory still weighs — no thumb given.',
 };
 
 export function firstBloodAftermath(

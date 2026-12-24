@@ -142,8 +142,16 @@ function assertReceiptVerdict(r, expected, label) {
   assert.equal(r.chantFavour, expected.chant === expected.choice ? 6 : -4, label + ': receipt chant favour mismatch');
   assert.equal(r.favour, r.satiety + r.chantFavour, label + ': receipt favour must equal satiety + chant favour');
   assert.equal(r.appliedFavour, Number(r.after) - Number(r.before), label + ': receipt applied favour must equal the meter delta');
-  assert.ok(r.favourText && r.favourText.includes('satiety ' + signedFavour(r.satiety)), label + ': receipt line does not spell the satiety: ' + r.favourText);
-  assert.ok(r.crowdText && r.crowdText.includes('Crowd favour ' + r.before + ' → ' + r.after), label + ': receipt line does not narrate the crowd move: ' + r.crowdText);
+  // Wave 97 (W2-VOICE-97-01) — the receipt narrates the mob; the numbers stay in data-*.
+  const narr =
+    r.chantMatched === 'true'
+      ? 'and the thumb obeyed.'
+      : r.chant
+        ? 'and the thumb refused them.'
+        : 'No chant rose from the tiers.';
+  assert.ok(r.favourText && r.favourText.includes(narr), label + ': receipt line does not narrate the chant: ' + r.favourText);
+  assert.ok(r.crowdText && r.crowdText.includes('The tiers leave '), label + ': receipt line does not narrate the crowd: ' + r.crowdText);
+  assert.ok(!/satiety|streak|→/.test((r.favourText || '') + ' ' + (r.crowdText || '')), label + ': receipt still recites arithmetic: ' + r.favourText + ' / ' + r.crowdText);
   return r;
 }
 try {
@@ -410,8 +418,8 @@ try {
   const rb = Number(rm.before), ra = Number(rm.after);
   assert.ok(Number.isFinite(rb) && Number.isFinite(ra), 'the receipt records the crowd favour before and after');
   assert.equal(rm.appliedFavour, ra - rb, 'applied favour is exactly the delta the meter took');
-  assert.ok(rm.favourText && rm.favourText.includes('satiety +16'), 'the receipt line spells the satiety arithmetic: ' + rm.favourText);
-  assert.ok(rm.crowdText && rm.crowdText.includes('Crowd favour') && rm.crowdText.includes(String(rb)) && rm.crowdText.includes(String(ra)), 'the receipt narrates the crowd meter move');
+  assert.ok(rm.favourText && rm.favourText.includes(rm.chantMatched === 'true' ? 'and the thumb obeyed.' : 'and the thumb refused them.'), 'the receipt line narrates whether the thumb obeyed the chant: ' + rm.favourText);
+  assert.ok(rm.crowdText && rm.crowdText.includes('The tiers leave '), 'the receipt narrates the crowd mood in prose: ' + rm.crowdText);
   assert.ok(restored.memory.hum && restored.memory.hum.disabled === true, 'the thumbs are disabled after the verdict');
   assert.equal(restored.memory.hum.favour, null, 'the live price faces are gone once the verdict is given');
   console.log('VERDICT MEMORY RESTORED', JSON.stringify({ receipt: rm }));
@@ -432,7 +440,7 @@ try {
   // ── Wave 96 (W2-PSY-91A): the mob remembers across bouts ───────────────────
   // Round 1 was humiliate (satiety +16). Then: humiliate again (+10, streak 1),
   // a slay (+14 fresh, breaks the run), a humiliate reset by that slay (+16),
-  // and a spare (satiety −10) — all through the real world → show → verdict path.
+  // and a spare (satiety −10, or +8 when the tiers chant for mercy) — all through the real world → show → verdict path.
   const concludeAndDismiss = async (label, expectedHistory) => {
     phase = label + ' → conclude';
     const control = await driver.cdp.evaluate(() => {
@@ -567,11 +575,18 @@ try {
     assert.equal(Number(pre.memory.hum.satiety), 10, 'the second consecutive humiliate pays satiety +10');
     assert.equal(Number(pre.memory.hum.favour), 10 + Number(pre.memory.hum.chantFavour), 'bout 2 price = 10 + chant');
     assert.equal(Number(pre.memory.slay.satiety), 14, 'a slay after a humiliate is a fresh slay: +14');
-    assert.equal(Number(pre.memory.spare.satiety), -10, 'spare always pays satiety −10');
+    // W2-PSY-97A — an obeyed mercy chant pays spare satiety +8 (+14 with the +6 chant); otherwise spare stays −10.
+    const spareSatiety = pre.chantBanner.chant === 'spare' ? 8 : -10;
+    assert.equal(Number(pre.memory.spare.satiety), spareSatiety, pre.chantBanner.chant === 'spare'
+      ? 'an obeyed mercy chant pays spare satiety +8'
+      : 'spare still pays satiety −10 when the tiers chant for another thumb');
+    if (pre.chantBanner.chant === 'spare') {
+      assert.equal(Number(pre.memory.spare.favour), 14, 'obeyed mercy chant: +8 satiety + 6 chant favour = +14');
+    }
     const exp = expected(pre);
     const post = await clickThumbAndAwaitReceipt('humiliate', exp, 'bout 2');
     const receipt = assertReceiptVerdict(post.memory.receipt, exp, 'bout 2');
-    assert.ok(receipt.favourText.includes('streak 1'), 'bout 2 receipt names the streak: ' + receipt.favourText);
+    assert.ok(receipt.favourText.includes('tasted this before'), 'bout 2 receipt narrates the repeated thumb sating the mob: ' + receipt.favourText);
     assert.equal(post.overlay, 'verdict', 'bout 2: verdict overlay is back after the mockery');
     assert.equal(post.chantBanner, null, 'bout 2: the chant banner is spent');
     assertReceiptGoneFaces(post, 'bout 2');
@@ -624,8 +639,11 @@ try {
     assert.equal(pre.combatPhase, 'victory', 'bout 5: must reach a victory verdict');
     assertFavourFaces(pre, 'bout 5 open');
     assert.equal(Number(pre.memory.hum.satiety), 10, 'after the reset humiliate the next humiliate reads +10 again');
-    assert.equal(Number(pre.memory.spare.satiety), -10, 'spare always pays satiety −10');
-    const exp = { choice: 'spare', satiety: -10, streak: 0, chant: pre.chantBanner.chant };
+    const spareObeyed = pre.chantBanner.chant === 'spare';
+    assert.equal(Number(pre.memory.spare.satiety), spareObeyed ? 8 : -10, spareObeyed
+      ? 'an obeyed mercy chant pays spare satiety +8'
+      : 'spare still pays satiety −10 when the tiers chant for another thumb');
+    const exp = { choice: 'spare', satiety: spareObeyed ? 8 : -10, streak: 0, chant: pre.chantBanner.chant };
     const post = await clickThumbAndAwaitReceipt('spare', exp, 'bout 5');
     const receipt = assertReceiptVerdict(post.memory.receipt, exp, 'bout 5');
     assert.equal(post.overlay, 'verdict', 'bout 5: verdict overlay is back after the spare');

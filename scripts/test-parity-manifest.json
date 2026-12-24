@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-24",
   "baseline": {
-    "files": 258,
-    "registeredCases": 2601,
-    "assertCallsRaw": 24750,
-    "assertCallsLexical": 24750,
-    "logicalCases": 2620
+    "files": 261,
+    "registeredCases": 2635,
+    "assertCallsRaw": 25276,
+    "assertCallsLexical": 25276,
+    "logicalCases": 2654
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -141,8 +141,8 @@
       "registeredCaseCount": 4
     },
     "src/game/arenaAudio.test.ts": {
-      "assertCallsRaw": 224,
-      "assertCallsLexical": 224,
+      "assertCallsRaw": 240,
+      "assertCallsLexical": 240,
       "caseNames": [
         "catalog exposes 20+ distinct cues with complete definitions",
         "catalog covers every required arena sound family",
@@ -169,10 +169,12 @@
         "overlapping cues are bounded and slots recover after voices end",
         "stopArenaAudio tears down ambience and active voices together",
         "stopArenaAudio disconnects every envelope and filter node in each voice chain",
-        "a throwing AudioContext constructor never leaks into callers"
+        "a throwing AudioContext constructor never leaks into callers",
+        "W2-AUDIO-16: playArenaCue honours { volume, delayMs } and recentCues records scheduled cues only",
+        "W2-AUDIO-16: recentCues is a bounded ring holding only the last 16 scheduled cues"
       ],
-      "logicalCaseCount": 26,
-      "registeredCaseCount": 26
+      "logicalCaseCount": 28,
+      "registeredCaseCount": 28
     },
     "src/game/arenaBarker.test.ts": {
       "assertCallsRaw": 30,
@@ -391,16 +393,20 @@
       "registeredCaseCount": 12
     },
     "src/game/arenaFinisher.test.ts": {
-      "assertCallsRaw": 103,
-      "assertCallsLexical": 103,
+      "assertCallsRaw": 175,
+      "assertCallsLexical": 175,
       "caseNames": [
         "all six signature finishers are distinct, complete, and tied to real attack clips",
         "the visible high-resolution model wins over generic role labels, with beasts first",
         "contact timing lands on each attack clip key rather than a shared early flash",
         "the slay cut uses the selected style for its label, clip, VFX, and dynamic restore timing",
         "the tiers answer the thumb at the strike: laugh for a humiliation, cheer for a slay",
-        "the contact frame fires a real cue stack per style, and mockery never sounds like a kill",
-        "the contact beat plays the helper stack through arenaAudio while the crowd cheer stays",
+        "the contact frame fires a real cue stack per style, and mockery is exactly one laugh with no kill voice",
+        "W2-AUDIO-16: the finisher score is one beat timeline derived from the shared contact clock",
+        "W2-AUDIO-16: finisher voice arithmetic stays under the 40-voice ceiling and the hush clears before the sting",
+        "W2-AUDIO-16: the contact beat plays finisherSoundTimeline through arenaAudio; the old crowd calls are gone",
+        "W2-AUDIO-16: the terminal effect withholds the fanfare while a spectacle verdict is pending",
+        "the contact beat still plays a helper stack through arenaAudio on the old beat",
         "W2-VERDICT-CONTACT-01: the verdict beat pulses every fallen rival without a state restart and clears its readout",
         "W2-ARENA-CONTACT-01: contact keys are read from the authored attack clip tables",
         "W2-ARENA-CONTACT-01: resolveArenaAttackVariant reads the event attackStyle first",
@@ -408,8 +414,8 @@
         "W2-ARENA-CONTACT-01 source contract: verdict anchor comes from the sampled pose and clears after the beat",
         "W2-ARENA-CONTACT-01: at 1x and 2x the rig clock and the FX delay reach the contact key on the same wall-clock frame"
       ],
-      "logicalCaseCount": 13,
-      "registeredCaseCount": 13
+      "logicalCaseCount": 17,
+      "registeredCaseCount": 17
     },
     "src/game/arenaFoes.test.ts": {
       "assertCallsRaw": 99,
@@ -495,15 +501,16 @@
       "registeredCaseCount": 10
     },
     "src/game/arenaHumiliation.test.ts": {
-      "assertCallsRaw": 18,
-      "assertCallsLexical": 18,
+      "assertCallsRaw": 25,
+      "assertCallsLexical": 25,
       "caseNames": [
         "the Humiliation deck supplies five distinct, non-lethal arena props with stage lines",
         "a shuffle is a permutation of the whole deck and a seeded shuffle repeats",
-        "every fallen opponent gets one matching prop; no prop repeats until the five-card deck cycles"
+        "every fallen opponent gets one matching prop; no prop repeats until the five-card deck cycles",
+        "W2-AUDIO-16: every humiliation prop has its own catalog voice and unknown ids fall back to the squeak"
       ],
-      "logicalCaseCount": 3,
-      "registeredCaseCount": 3
+      "logicalCaseCount": 4,
+      "registeredCaseCount": 4
     },
     "src/game/arenaImperator.test.ts": {
       "assertCallsRaw": 122,
@@ -548,8 +555,8 @@
       "registeredCaseCount": 4
     },
     "src/game/arenaPatronage.test.ts": {
-      "assertCallsRaw": 102,
-      "assertCallsLexical": 102,
+      "assertCallsRaw": 141,
+      "assertCallsLexical": 141,
       "caseNames": [
         "constants match the contract",
         "generation: deterministic, up to two requests, one agent and one nation patron",
@@ -564,10 +571,13 @@
         "lapsePatronRequestEffect is the same no-pay failure effect",
         "effects apply through the real world resolver (success, failure, lapse)",
         "patronRequestConditionLine: readable copy for every condition",
-        "no-op safety: partial/corrupt requests and unknown stipulations never throw"
+        "no-op safety: partial/corrupt requests and unknown stipulations never throw",
+        "W2-MACH-97-01: a verdict card pays on the named thumb and a refusal costs four favor",
+        "W2-MACH-97-01: generation is seed-only, names a real thumb on every verdict card and posts them rarer",
+        "W2-MACH-97-01: the condition line names the thumb and the board shows its refusal price"
       ],
-      "logicalCaseCount": 14,
-      "registeredCaseCount": 14
+      "logicalCaseCount": 17,
+      "registeredCaseCount": 17
     },
     "src/game/arenaPlayability.test.ts": {
       "assertCallsRaw": 452,
@@ -601,6 +611,20 @@
       ],
       "logicalCaseCount": 25,
       "registeredCaseCount": 25
+    },
+    "src/game/arenaPropaganda.test.ts": {
+      "assertCallsRaw": 82,
+      "assertCallsLexical": 82,
+      "caseNames": [
+        "verdictActa: three verdicts, three distinct <=140 headlines that each name the victim",
+        "verdictBeliefDelta: slay fear +2, spare trust +2, humiliate resentment +2; unknown is null",
+        "real thumb -> settlement: one Acta act with the verdictActa wording, one belief move, mood follows",
+        "seeded arena outcome (no thumb): settlement still posts its one act naming the victim and moves belief once",
+        "no verdict (or an unknown one): polityChronicle and propagandaBelief stay byte-identical",
+        "legacy undefined propagandaBelief and near-limit beliefs: no throw, clamped -100..100"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/arenaRetinueDeath.test.ts": {
       "assertCallsRaw": 51,
@@ -669,8 +693,8 @@
       "registeredCaseCount": 15
     },
     "src/game/arenaSeason.test.ts": {
-      "assertCallsRaw": 561,
-      "assertCallsLexical": 561,
+      "assertCallsRaw": 592,
+      "assertCallsLexical": 592,
       "caseNames": [
         "season constants match the contract",
         "normalizeArenaSeason returns undefined for missing/invalid input and never throws",
@@ -705,6 +729,8 @@
         "a nation patron success moves the throne relation and a failed card costs two favor",
         "a patron failure on defeat costs favor, pays nothing, and a good defeat still earns its laurels",
         "a resolved or lapsed patron card is never paid again even with a fresh card object",
+        "W2-MACH-97-01: a settled verdict card pays only the named thumb and a refusal costs four favor",
+        "W2-MACH-97-01: normalizeArenaSeason keeps requiredVerdict only on verdict rows and fails closed on bogus names",
         "a finale win crowns the champion, pays the purse and world effects exactly once",
         "a finale defeat is the paid runner-up, crowns the rival and still writes the world effects",
         "finale honours are newest-first, capped at six; rival titles are capped at eight",
@@ -717,8 +743,8 @@
         "malformed numeric outcomes never leak NaN or Infinity into the season state",
         "the engine never mutates its inputs"
       ],
-      "logicalCaseCount": 44,
-      "registeredCaseCount": 44
+      "logicalCaseCount": 46,
+      "registeredCaseCount": 46
     },
     "src/game/arenaSeasonIntegration.test.ts": {
       "assertCallsRaw": 109,
@@ -4125,6 +4151,26 @@
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
     },
+    "src/game/verdictMemory.test.ts": {
+      "assertCallsRaw": 261,
+      "assertCallsLexical": 261,
+      "caseNames": [
+        "normalizeVerdictHistory keeps only honest rows, trims the victim and keeps the newest three",
+        "satiety ladder: a repeated thumb sates the mob; a different thumb resets the run",
+        "verdictChant: a baying mob wants blood, a bored one wants a jest, a roaring one wants mercy",
+        "verdictPayout without a crowd is nominal satiety only — no chant, no clamp",
+        "verdictPayout: obeying the pre-thumb chant adds +6; ignoring it costs −4",
+        "W2-PSY-97A: a thumb that obeys the cry for mercy is paid +8 satiety — +14 favour, above the mockery and the blade",
+        "verdictPayout clamps the applied favour to the 0–100 meter but reports the full arithmetic",
+        "the engine stamps exactly what the button previewed, and the next bout reads it back",
+        "a slay breaks the run: the same baying mob pays +20, not +22 or +14",
+        "every thumb writes its receipts: chronicle entry, deed, victim, and the humiliation echo",
+        "trial verdicts stamp the memory too, while a refused trial slay leaves no trace",
+        "RT-97-01: a Mädchen Unterkind slay through the real thumb settles once — one execution deed, one body"
+      ],
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
+    },
     "src/game/vettingSpeechOverlayUi.test.ts": {
       "assertCallsRaw": 199,
       "assertCallsLexical": 199,
@@ -4206,6 +4252,18 @@
       ],
       "logicalCaseCount": 20,
       "registeredCaseCount": 20
+    },
+    "src/game/voiceProse.test.ts": {
+      "assertCallsRaw": 18,
+      "assertCallsLexical": 18,
+      "caseNames": [
+        "T4 every humiliation crowd line is the mob shouting, never a narrator describing it",
+        "T6 one death word on the poster: the fatality word is the MORS the banner and the praeco already say",
+        "T6 the first-blood verdict line does not repeat the label the summary prints beside it",
+        "T7 the verdict receipt narrates the mob — the numbers stay in the data attributes"
+      ],
+      "logicalCaseCount": 4,
+      "registeredCaseCount": 4
     },
     "src/game/warProfessionEngine.test.ts": {
       "assertCallsRaw": 40,

@@ -10,7 +10,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
+  PATRON_DEFIANCE_FAVOR,
   PATRON_FAILURE_FAVOR,
   PATRON_PAY_RANGE,
   PATRON_REQUEST_LIMIT,
@@ -39,7 +41,8 @@ import type {
 } from './types';
 
 const STIPULATION_IDS = ARENA_STIPULATIONS.map((entry) => entry.id);
-const CONDITIONS: readonly ArenaPatronCondition[] = ['victory', 'spectacle', 'crowd_demand'];
+const CONDITIONS: readonly ArenaPatronCondition[] = ['victory', 'spectacle', 'crowd_demand', 'verdict'];
+const VERDICTS = ['spare', 'slay', 'humiliate'] as const;
 
 function rival(id: string, overrides: Partial<RivalChampion> = {}): RivalChampion {
   return {
@@ -153,6 +156,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(PATRON_REQUEST_LIMIT, 4);
   assert.equal(PATRON_SUCCESS_FAVOR, 4);
   assert.equal(PATRON_FAILURE_FAVOR, 2);
+  assert.equal(PATRON_DEFIANCE_FAVOR, 4, 'W2-MACH-97-01: a refused named thumb costs 4 favor');
+  assert.ok(PATRON_DEFIANCE_FAVOR > PATRON_FAILURE_FAVOR);
   assert.deepEqual(PATRON_PAY_RANGE, { min: 40, max: 90 });
 }],
   ['generation: deterministic, up to two requests, one agent and one nation patron', () => {
@@ -493,6 +498,156 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     patronRequestEffect(makeRequest({ patronKind: 'bogus' as 'agent' }), true)
   );
 }],
+  ['W2-MACH-97-01: a verdict card pays on the named thumb and a refusal costs four favor', () => {
+  const verdictOutcome = (verdict?: string) => ({
+    victory: true,
+    spectacle: 50,
+    crowdDemandMet: false,
+    ...(verdict === undefined ? {} : { spectacleVerdict: verdict as 'spare' | 'slay' | 'humiliate' }),
+  });
+
+  // Success pays the purse and the ordinary favor, for every named thumb.
+  for (const thumb of VERDICTS) {
+    const request = makeRequest({ condition: 'verdict', requiredVerdict: thumb, payDinarii: 77, favor: 4 });
+    assert.deepEqual(patronRequestEffect(request, true), {
+      player: { dinarii: 77 },
+      agent: { agentId: 'agent_a', loyalty: 4 },
+    });
+  }
+  const nationMet = makeRequest({
+    patronKind: 'nation',
+    patronId: 'nation_b',
+    condition: 'verdict',
+    requiredVerdict: 'slay',
+    payDinarii: 41,
+  });
+  assert.deepEqual(patronRequestEffect(nationMet, true), {
+    player: { dinarii: 41 },
+    relation: { aId: 'imperium', bId: 'nation_b', delta: 4 },
+  });
+
+  // A refused (or ignored) thumb costs PATRON_DEFIANCE_FAVOR from either target.
+  const refusedAgent = makeRequest({ condition: 'verdict', requiredVerdict: 'spare', payDinarii: 77 });
+  assert.deepEqual(patronRequestEffect(refusedAgent, false), {
+    agent: { agentId: 'agent_a', loyalty: -4 },
+  });
+  assert.deepEqual(patronRequestEffect({ ...refusedAgent, patronKind: 'nation', patronId: 'nation_b' }, false), {
+    relation: { aId: 'imperium', bId: 'nation_b', delta: -4 },
+  });
+  assert.equal(PATRON_DEFIANCE_FAVOR, 4);
+  // The ordinary conditions keep the old price.
+  for (const condition of ['victory', 'spectacle', 'crowd_demand'] as const) {
+    const ordinary = makeRequest({ condition, minSpectacle: 0, payDinarii: 77 });
+    assert.deepEqual(patronRequestEffect(ordinary, false), {
+      agent: { agentId: 'agent_a', loyalty: -PATRON_FAILURE_FAVOR },
+    });
+  }
+  // A lapse is not a refusal: it still costs the ordinary two.
+  assert.deepEqual(lapsePatronRequestEffect(refusedAgent), {
+    agent: { agentId: 'agent_a', loyalty: -2 },
+  });
+
+  // Evaluation: exactly the named thumb, only on a victory.
+  const spare = makeRequest({ condition: 'verdict', requiredVerdict: 'spare' });
+  assert.equal(evaluatePatronRequest(spare, verdictOutcome('spare')), true);
+  assert.equal(evaluatePatronRequest(spare, verdictOutcome('slay')), false);
+  assert.equal(evaluatePatronRequest(spare, verdictOutcome('humiliate')), false);
+  assert.equal(evaluatePatronRequest(spare, verdictOutcome()), false, 'no thumb given: fail closed');
+  assert.equal(
+    evaluatePatronRequest(spare, { victory: false, spectacle: 50, crowdDemandMet: false, spectacleVerdict: 'spare' }),
+    false,
+    'every patron condition requires victory'
+  );
+  for (const thumb of VERDICTS) {
+    const request = makeRequest({ condition: 'verdict', requiredVerdict: thumb });
+    for (const given of VERDICTS) {
+      assert.equal(
+        evaluatePatronRequest(request, verdictOutcome(given)),
+        given === thumb,
+        `${thumb}: ${given} ${given === thumb ? 'meets' : 'misses'} the card`
+      );
+    }
+  }
+  // Missing or bogus named thumbs never pay, even against a matching outcome string.
+  const nameless = makeRequest({ condition: 'verdict' });
+  assert.equal(evaluatePatronRequest(nameless, verdictOutcome('spare')), false);
+  const bogusThumb = makeRequest({ condition: 'verdict', requiredVerdict: 'bogus' as 'spare' });
+  assert.equal(evaluatePatronRequest(bogusThumb, verdictOutcome('bogus')), false);
+  // Non-verdict conditions ignore the thumb entirely.
+  const plainVictory = makeRequest({ condition: 'victory' });
+  assert.equal(evaluatePatronRequest(plainVictory, verdictOutcome('slay')), true);
+  const plainSpectacle = makeRequest({ condition: 'spectacle', minSpectacle: 60 });
+  assert.equal(evaluatePatronRequest(plainSpectacle, { victory: true, spectacle: 60, crowdDemandMet: false, spectacleVerdict: 'spare' }), true);
+}],
+  ['W2-MACH-97-01: generation is seed-only, names a real thumb on every verdict card and posts them rarer', () => {
+  const rivals = fourRivals();
+  const campaign = baseCampaign();
+  // Determinism: the same inputs produce the same cards, requiredVerdict included.
+  for (const [season, cycle] of [[1, 0], [2, 7], [3, 19]] as const) {
+    assert.deepEqual(
+      generatePatronRequests(campaign, season, cycle, rivals),
+      generatePatronRequests(campaign, season, cycle, rivals)
+    );
+  }
+  // Sweep: every card is well formed; verdict cards carry one real thumb only.
+  const counts: Record<string, number> = {};
+  const thumbs: Record<string, number> = {};
+  let total = 0;
+  for (let season = 1; season <= 3; season += 1) {
+    for (let cycle = 0; cycle < 40; cycle += 1) {
+      const requests = generatePatronRequests(campaign, season, cycle, rivals);
+      const again = generatePatronRequests(campaign, season, cycle, rivals);
+      assert.deepEqual(again, requests, `season ${season} cycle ${cycle} is deterministic`);
+      for (const request of requests) {
+        total += 1;
+        assert.ok(CONDITIONS.includes(request.condition), `known condition ${request.condition}`);
+        if (request.condition === 'verdict') {
+          assert.ok(
+            request.requiredVerdict === 'spare' || request.requiredVerdict === 'slay' || request.requiredVerdict === 'humiliate',
+            'a verdict card always carries a real named thumb'
+          );
+          thumbs[request.requiredVerdict] = (thumbs[request.requiredVerdict] ?? 0) + 1;
+          assert.equal(request.minSpectacle, 0, 'a verdict card has no spectacle floor');
+        } else {
+          assert.equal('requiredVerdict' in request, false, `${request.condition} rows carry no named thumb`);
+        }
+        counts[request.condition] = (counts[request.condition] ?? 0) + 1;
+      }
+    }
+  }
+  assert.equal(total, 240, 'two cards per cycle across 3 seasons × 40 cycles');
+  assert.ok((counts.verdict ?? 0) > 0, 'verdict cards are actually posted');
+  assert.ok((counts.victory ?? 0) > counts.verdict, 'verdict is rarer than victory');
+  assert.ok((counts.spectacle ?? 0) > counts.verdict, 'verdict is rarer than spectacle');
+  assert.ok((counts.crowd_demand ?? 0) > counts.verdict, 'verdict is rarer than crowd_demand');
+  for (const thumb of VERDICTS) assert.ok((thumbs[thumb] ?? 0) > 0, `${thumb} thumbs are asked for`);
+  // Seed-only: no clock and no Math.random in the patronage engine.
+  const source = readFileSync(new URL('./arenaPatronage.ts', import.meta.url), 'utf8');
+  assert.equal(/Math\.random\s*\(|Date\.now\s*\(|new Date\s*\(/.test(source), false, 'no clock, no Math.random');
+}],
+  ['W2-MACH-97-01: the condition line names the thumb and the board shows its refusal price', () => {
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ condition: 'verdict', requiredVerdict: 'humiliate' })),
+    'Win under The Burning Sand and give the thumb they ask: humiliate'
+  );
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ stipulationId: 'no_quarter', condition: 'verdict', requiredVerdict: 'slay' })),
+    'Win under No Quarter and give the thumb they ask: slay'
+  );
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ condition: 'verdict', requiredVerdict: 'spare' })),
+    'Win under The Burning Sand and give the thumb they ask: spare'
+  );
+  assert.equal(
+    patronRequestConditionLine(makeRequest({ condition: 'verdict' })),
+    'Win under The Burning Sand and give the thumb they ask',
+    'a nameless verdict row promises no thumb'
+  );
+  const board = readFileSync(new URL('../components/ArenaSeasonBoard.tsx', import.meta.url), 'utf8');
+  assert.match(board, /import \{[\s\S]{0,120}PATRON_DEFIANCE_FAVOR[\s\S]{0,160}from '\.\.\/game\/arenaPatronage'/, 'the board imports the refusal price');
+  assert.match(board, /request\.condition === 'verdict'[\s\S]{0,80}refused −\$\{PATRON_DEFIANCE_FAVOR\}/, 'verdict rows show the refused −4 price');
+  assert.match(board, /\{patronRequestConditionLine\(request\)\}/, 'the board renders the condition line that names the thumb');
+}],
 ];
 
 
@@ -508,7 +663,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('arenaPatronage.test.ts — 14 cases', async () => {
+test('arenaPatronage.test.ts — 17 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

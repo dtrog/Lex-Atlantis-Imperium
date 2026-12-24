@@ -25,6 +25,7 @@ import type {
   CombatOutcome,
   RivalChampion,
   SpectacleGradeId,
+  SpectacleVerdict,
   WorldEffectDelta,
 } from './types';
 import { deriveProgressionStage } from './progressionGuide';
@@ -87,8 +88,11 @@ const PHASE_SET: ReadonlySet<string> = new Set(PHASES);
 
 const PATRON_KINDS = ['agent', 'nation'] as const;
 const PATRON_KIND_SET: ReadonlySet<string> = new Set(PATRON_KINDS);
-const PATRON_CONDITIONS = ['victory', 'spectacle', 'crowd_demand'] as const;
+const PATRON_CONDITIONS = ['victory', 'spectacle', 'crowd_demand', 'verdict'] as const;
 const PATRON_CONDITION_SET: ReadonlySet<string> = new Set(PATRON_CONDITIONS);
+/** W2-MACH-97-01 — the thumbs a `verdict` condition can demand. */
+const PATRON_VERDICT_CHOICES: readonly SpectacleVerdict[] = ['spare', 'slay', 'humiliate'];
+const PATRON_VERDICT_SET: ReadonlySet<string> = new Set(PATRON_VERDICT_CHOICES);
 const PATRON_STATUSES = ['open', 'staged', 'met', 'failed', 'lapsed'] as const;
 const PATRON_STATUS_SET: ReadonlySet<string> = new Set(PATRON_STATUSES);
 
@@ -187,6 +191,12 @@ function conditionOr(value: unknown): ArenaPatronRequest['condition'] | null {
     : null;
 }
 
+function requiredVerdictOr(value: unknown): SpectacleVerdict | null {
+  return typeof value === 'string' && PATRON_VERDICT_SET.has(value)
+    ? (value as SpectacleVerdict)
+    : null;
+}
+
 function statusOr(value: unknown): ArenaPatronRequestStatus | null {
   return typeof value === 'string' && PATRON_STATUS_SET.has(value)
     ? (value as ArenaPatronRequestStatus)
@@ -270,6 +280,10 @@ function normalizeRequest(
   if (!id || !patronId || !rivalId) return null;
   const patronKind = kindOr(value.patronKind);
   const condition = conditionOr(value.condition);
+  // W2-MACH-97-01: only a verdict row keeps a named thumb, and only when the
+  // name is one of the three real thumbs. A bogus/missing name is dropped, so
+  // the row survives the sanitizer but can never be met (evaluate fails closed).
+  const requiredVerdict = condition === 'verdict' ? requiredVerdictOr(value.requiredVerdict) : null;
   const status = statusOr(value.status);
   const stipulationId = stipulationOr(value.stipulationId);
   if (!patronKind || !condition || !status || !stipulationId) return null;
@@ -304,6 +318,7 @@ function normalizeRequest(
     rivalId,
     stipulationId,
     condition,
+    ...(requiredVerdict ? { requiredVerdict } : {}),
     minSpectacle: clampedInt(rawMin, 0, 100, 0),
     payDinarii: clampedInt(rawPay, 40, 90, 40),
     favor: clampedInt(rawFavor, 1, 10, 4),
@@ -1260,6 +1275,14 @@ export function recordArenaSeasonBout(
   const spectacle = spectacleOf(outcome);
   const gradeId = gradeOf(outcome);
   const crowdDemandMet = outcome.crowdDemandMet === true;
+  // W2-MACH-97-01 — the settled thumb, when the bout recorded one. Read with
+  // the same closed set the sanitizer uses so a corrupt string cannot match.
+  const verdictChoice: SpectacleVerdict | undefined =
+    outcome.spectacleVerdict === 'spare' ||
+    outcome.spectacleVerdict === 'slay' ||
+    outcome.spectacleVerdict === 'humiliate'
+      ? outcome.spectacleVerdict
+      : undefined;
   const goodOrBetter =
     gradeId != null
       ? gradeId === 'good' || gradeId === 'magnificent' || gradeId === 'legendary'
@@ -1309,7 +1332,8 @@ export function recordArenaSeasonBout(
   }
 
   // (3) Patron card settlement: met pays and raises favor, failed/unmet pays
-  //     no coin and costs two favor. Both write a note and resolve the status.
+  //     no coin and costs two favor — four when a named thumb was refused
+  //     (W2-MACH-97-01). Both write a note and resolve the status.
   let patronMet = false;
   let patronSettled = false;
   if (card?.kind === 'patron' && requestIndex >= 0) {
@@ -1318,6 +1342,7 @@ export function recordArenaSeasonBout(
       victory,
       spectacle,
       crowdDemandMet,
+      spectacleVerdict: verdictChoice,
     });
     patronSettled = true;
     next = applySeasonEffects(
@@ -1325,9 +1350,18 @@ export function recordArenaSeasonBout(
       patronRequestEffect(request, patronMet),
       `Ludus Magni patron card ${patronMet ? 'met' : 'failed'}: ${request.patronName}`
     );
+    const refusedThumb =
+      request.condition === 'verdict' &&
+      (request.requiredVerdict === 'slay' ||
+        request.requiredVerdict === 'humiliate' ||
+        request.requiredVerdict === 'spare')
+        ? request.requiredVerdict
+        : null;
     const note = patronMet
       ? `${request.patronName} is well pleased: the card was answered and ${request.payDinarii} DA is paid.`
-      : `${request.patronName}'s condition went unmet; no coin is paid and favor falls.`;
+      : refusedThumb
+        ? `${request.patronName} asked for the ${refusedThumb} thumb and it was refused; no coin is paid and favor falls.`
+        : `${request.patronName}'s condition went unmet; no coin is paid and favor falls.`;
     state = {
       ...state,
       patronRequests: state.patronRequests.map((entry, index) =>
