@@ -516,10 +516,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(world.includes('NOCTURNE_SITE.x + NOCTURNE_TAPSTER_OFFSET.x'));
   assert.ok(world.includes('NOCTURNE_SITE.z + NOCTURNE_TAPSTER_OFFSET.z'));
 
-  // Voice mapping: both keep the narrator, explicitly.
-  const voiceFn = world.slice(world.indexOf('function voiceSpeakerForEntity'), world.indexOf('function isDistrictLabel'));
-  assert.ok(voiceFn.includes("if (id === 'entity_nocturne' || id === 'entity_nocturne_tapster') return 'narrator';"));
-  assert.match(voiceFn, /'examinator' \| 'markus' \| 'medicus' \| 'veteran' \| 'libitinarius' \| 'narrator'/);
+  // TTS is unwired: neither Nocturne actor has a dossier voice casting any more.
+  assert.equal(world.includes('voiceSpeakerForEntity'), false, 'the dossier voice mapper is gone');
+  assert.equal(world.includes("if (id === 'entity_nocturne' || id === 'entity_nocturne_tapster') return 'narrator';"), false, 'no narrator mapping remains');
 
   // Label LOD: district plate is a district label; the Tapster stays a close-up label.
   const districtFn = world.slice(world.indexOf('function isDistrictLabel'), world.indexOf('function isVenueLabel'));

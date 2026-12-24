@@ -1,0 +1,2047 @@
+{
+  "schema": "lex-atlantis.immersive-cast-beast.v1",
+  "generator": "scripts/blender/living_cast_beasts.py",
+  "generatorSha256": "dcf0de5129810ab477349dc250bb54b13d83d4345f51e70e653954f3dba39521",
+  "generatorBytes": 129888,
+  "blender": "5.3.1",
+  "rebuildCommand": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/living_cast_beasts.py -- --beast hound",
+  "rebuildCommandNote": "Headless run; rewrites both hound GLBs, the preview sheet, this manifest and the hound entry of living_cast_manifest.json. generatorSha256 was captured before the manifests were written (this file only).",
+  "units": "metres",
+  "axes": {
+    "authoring": "Blender Z-up, facing -Y, ground at z=0",
+    "glTF": "+Y up, facing +Z (muzzle at max Z), lowest vertex at y=0"
+  },
+  "livingCastId": "hound",
+  "beast": {
+    "asset": "sovereign_hound_highres",
+    "livingCastId": "hound",
+    "name": "Sovereign hound",
+    "sex": "male",
+    "wave": 2
+  },
+  "textureSource": {
+    "library": "docs/blender/immersive_cast_wave2_manifest.json",
+    "author": "gimp-artist-ds t14",
+    "generator": "scripts/gimp/immersive_cast_wave2.py",
+    "generatorSha256": "acdc9af90693623fc15704b162ae14a48e95c91147cc3b35e543bf844c3ecd07"
+  },
+  "sourceTextures": [
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_1024.jpg",
+      "bytes": 212293,
+      "sha256": "3cc9cf9c24e8f44132eb1a05f7ab2cc262b02530b74145a6952fac7cdf33fbdd"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_normal_512.jpg",
+      "bytes": 58905,
+      "sha256": "ebd7e94d4b332bc9bfa1b0720998336bf04ad8c4ec021c81b56ca6bb9b7c5640"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_1024.jpg",
+      "bytes": 143984,
+      "sha256": "5976ea45c46d50256f0131d7aa0c7d83d9e8506ac0b2393f31d08b6c4e8a5887"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_normal_512.jpg",
+      "bytes": 149271,
+      "sha256": "abf4c7c3430b76099763559d8225af440326ccde5b688dc15f190f168f11273a"
+    }
+  ],
+  "files": {
+    "riggedGlb": {
+      "path": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "bytes": 1034520,
+      "md5": "1cadaaab26339255874718f445386a39",
+      "sha256": "ac961783e47eee00e72882b99dfbc7773c4c6a861079d20f8a2a1e9878eb0107"
+    },
+    "staticGlb": {
+      "path": "public/models/sovereign_hound_highres.glb",
+      "bytes": 760484,
+      "md5": "4c2b19ab97c63d0da9fea49f070a6a88",
+      "sha256": "de23fb45b9a403eae8892b571071687e018602d0f81c465554503042f036cad7"
+    },
+    "preview": {
+      "path": "docs/visuals/character_sovereign_hound_highres_preview.png",
+      "bytes": 3892478,
+      "md5": "865defe195a2c27455922d692ced0e5c",
+      "sha256": "62dfa3da6353f553c9d635ab49439f7f4d079b1c09c18e08c6837bcb7e9b401a",
+      "width": 1860,
+      "height": 1760,
+      "tileOrder": [
+        {
+          "index": 0,
+          "name": "front_three_quarter_left",
+          "pose": null,
+          "orthoScale": 1.589
+        },
+        {
+          "index": 1,
+          "name": "left_profile",
+          "pose": null,
+          "orthoScale": 2.751
+        },
+        {
+          "index": 2,
+          "name": "rear_three_quarter_right",
+          "pose": null,
+          "orthoScale": 1.52
+        },
+        {
+          "index": 3,
+          "name": "head_closeup",
+          "pose": null,
+          "orthoScale": 0.88
+        },
+        {
+          "index": 4,
+          "name": "guard_bark_pose",
+          "pose": "guard",
+          "orthoScale": 1.435
+        },
+        {
+          "index": 5,
+          "name": "lunge_snap_pose",
+          "pose": "lunge",
+          "orthoScale": 1.711
+        }
+      ]
+    }
+  },
+  "geometry": {
+    "sourceParts": 161,
+    "triangles": 14716,
+    "vertices": 13252,
+    "primitives": 11,
+    "materialSlots": 11,
+    "uvPrimitives": 11,
+    "gltfHeightM": 1.3149,
+    "gltfBboxMin": [
+      -0.28796,
+      0.0,
+      -0.91179
+    ],
+    "gltfBboxMax": [
+      0.28796,
+      1.31487,
+      0.90319
+    ]
+  },
+  "proportions": {
+    "withersTopM": 0.9269,
+    "torsoShellTopM": 0.9269,
+    "shoulderJointM": 0.7519,
+    "shoulderHeightSpec": "0.8-1.0 m at the shoulder (back line over the shoulder blades, top of trunk shells)",
+    "bodyLengthM": 1.815,
+    "groundLiftM": 0.00187
+  },
+  "rig": {
+    "armature": "RIG_sovereign_hound_highres",
+    "mesh": "BODY_sovereign_hound_highres",
+    "skins": 1,
+    "meshes": 1,
+    "joints": [
+      "root",
+      "spine",
+      "foreUpperL",
+      "foreLowerL",
+      "forePawL",
+      "foreUpperR",
+      "foreLowerR",
+      "forePawR",
+      "hindUpperL",
+      "hindLowerL",
+      "hindPawL",
+      "hindUpperR",
+      "hindLowerR",
+      "hindPawR",
+      "neck",
+      "head",
+      "jaw",
+      "tail1",
+      "tail2",
+      "tail3"
+    ],
+    "jointCount": 20,
+    "jointParents": {
+      "root": "RIG_sovereign_hound_highres",
+      "spine": "root",
+      "foreUpperL": "spine",
+      "foreLowerL": "foreUpperL",
+      "forePawL": "foreLowerL",
+      "foreUpperR": "spine",
+      "foreLowerR": "foreUpperR",
+      "forePawR": "foreLowerR",
+      "hindUpperL": "spine",
+      "hindLowerL": "hindUpperL",
+      "hindPawL": "hindLowerL",
+      "hindUpperR": "spine",
+      "hindLowerR": "hindUpperR",
+      "hindPawR": "hindLowerR",
+      "neck": "spine",
+      "head": "neck",
+      "jaw": "head",
+      "tail1": "spine",
+      "tail2": "tail1",
+      "tail3": "tail2"
+    },
+    "restJointsBlenderM": {
+      "root": {
+        "head": [
+          0.0,
+          0.0,
+          0.0019
+        ],
+        "tail": [
+          0.0,
+          0.0,
+          0.1419
+        ],
+        "parent": null
+      },
+      "spine": {
+        "head": [
+          0.0,
+          0.16,
+          0.7269
+        ],
+        "tail": [
+          0.0,
+          -0.2,
+          0.7719
+        ],
+        "parent": "root"
+      },
+      "neck": {
+        "head": [
+          0.0,
+          -0.245,
+          0.7769
+        ],
+        "tail": [
+          0.0,
+          -0.49,
+          1.0019
+        ],
+        "parent": "spine"
+      },
+      "head": {
+        "head": [
+          0.0,
+          -0.49,
+          1.0019
+        ],
+        "tail": [
+          0.0,
+          -0.84,
+          1.0519
+        ],
+        "parent": "neck"
+      },
+      "jaw": {
+        "head": [
+          0.0,
+          -0.6,
+          0.9569
+        ],
+        "tail": [
+          0.0,
+          -0.82,
+          0.8869
+        ],
+        "parent": "head"
+      },
+      "foreUpperL": {
+        "head": [
+          0.165,
+          -0.245,
+          0.7519
+        ],
+        "tail": [
+          0.185,
+          -0.175,
+          0.4769
+        ],
+        "parent": "spine"
+      },
+      "foreLowerL": {
+        "head": [
+          0.185,
+          -0.175,
+          0.4769
+        ],
+        "tail": [
+          0.18,
+          -0.235,
+          0.1569
+        ],
+        "parent": "foreUpperL"
+      },
+      "forePawL": {
+        "head": [
+          0.18,
+          -0.235,
+          0.1569
+        ],
+        "tail": [
+          0.183,
+          -0.405,
+          0.0419
+        ],
+        "parent": "foreLowerL"
+      },
+      "foreUpperR": {
+        "head": [
+          -0.165,
+          -0.245,
+          0.7519
+        ],
+        "tail": [
+          -0.185,
+          -0.175,
+          0.4769
+        ],
+        "parent": "spine"
+      },
+      "foreLowerR": {
+        "head": [
+          -0.185,
+          -0.175,
+          0.4769
+        ],
+        "tail": [
+          -0.18,
+          -0.235,
+          0.1569
+        ],
+        "parent": "foreUpperR"
+      },
+      "forePawR": {
+        "head": [
+          -0.18,
+          -0.235,
+          0.1569
+        ],
+        "tail": [
+          -0.183,
+          -0.405,
+          0.0419
+        ],
+        "parent": "foreLowerR"
+      },
+      "hindUpperL": {
+        "head": [
+          0.155,
+          0.335,
+          0.7469
+        ],
+        "tail": [
+          0.195,
+          0.255,
+          0.4569
+        ],
+        "parent": "spine"
+      },
+      "hindLowerL": {
+        "head": [
+          0.195,
+          0.255,
+          0.4569
+        ],
+        "tail": [
+          0.18,
+          0.43,
+          0.1869
+        ],
+        "parent": "hindUpperL"
+      },
+      "hindPawL": {
+        "head": [
+          0.18,
+          0.43,
+          0.1869
+        ],
+        "tail": [
+          0.183,
+          0.265,
+          0.0419
+        ],
+        "parent": "hindLowerL"
+      },
+      "hindUpperR": {
+        "head": [
+          -0.155,
+          0.335,
+          0.7469
+        ],
+        "tail": [
+          -0.195,
+          0.255,
+          0.4569
+        ],
+        "parent": "spine"
+      },
+      "hindLowerR": {
+        "head": [
+          -0.195,
+          0.255,
+          0.4569
+        ],
+        "tail": [
+          -0.18,
+          0.43,
+          0.1869
+        ],
+        "parent": "hindUpperR"
+      },
+      "hindPawR": {
+        "head": [
+          -0.18,
+          0.43,
+          0.1869
+        ],
+        "tail": [
+          -0.183,
+          0.265,
+          0.0419
+        ],
+        "parent": "hindLowerR"
+      },
+      "tail1": {
+        "head": [
+          0.0,
+          0.555,
+          0.7369
+        ],
+        "tail": [
+          0.0,
+          0.795,
+          0.8469
+        ],
+        "parent": "spine"
+      },
+      "tail2": {
+        "head": [
+          0.0,
+          0.795,
+          0.8469
+        ],
+        "tail": [
+          0.0,
+          0.875,
+          1.0019
+        ],
+        "parent": "tail1"
+      },
+      "tail3": {
+        "head": [
+          0.0,
+          0.875,
+          1.0019
+        ],
+        "tail": [
+          0.0,
+          0.74,
+          1.2419
+        ],
+        "parent": "tail2"
+      }
+    },
+    "rootTransforms": [
+      {
+        "name": "RIG_sovereign_hound_highres",
+        "rotation": null,
+        "scale": null,
+        "translation": null
+      }
+    ],
+    "animations": 0,
+    "weights": {
+      "maxInfluencesPerVertex": 1,
+      "unweightedVertices": 0,
+      "worstSumError": 0.0,
+      "hasSecondWeightSet": false,
+      "method": "single-bone rigid weights per authored part, normalised 1.0",
+      "bonesByMaterial": {
+        "MAT-LC-Hound-Coat": [
+          "foreLowerL",
+          "foreLowerR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindUpperL",
+          "hindUpperR",
+          "neck",
+          "spine",
+          "tail1",
+          "tail2",
+          "tail3"
+        ],
+        "MAT-LC-Hound-CoatLight": [
+          "forePawL",
+          "forePawR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindPawL",
+          "hindPawR",
+          "jaw",
+          "neck",
+          "spine",
+          "tail3"
+        ],
+        "MAT-LC-Hound-Belly": [
+          "head",
+          "spine"
+        ],
+        "MAT-LC-Hound-EyeGlow": [
+          "head",
+          "neck"
+        ],
+        "MAT-LC-Hound-Nose": [
+          "head"
+        ],
+        "MAT-LC-Hound-Fang": [
+          "head"
+        ],
+        "MAT-LC-Hound-Steel": [
+          "forePawL",
+          "forePawR",
+          "hindPawL",
+          "hindPawR",
+          "spine"
+        ],
+        "MAT-LC-Hound-BrassAged": [
+          "foreLowerL",
+          "foreLowerR",
+          "hindLowerL",
+          "hindLowerR",
+          "neck",
+          "spine"
+        ],
+        "MAT-LC-Hound-Leather": [
+          "neck",
+          "spine"
+        ],
+        "MAT-LC-Hound-Crimson": [
+          "neck"
+        ],
+        "MAT-LC-Hound-Brass": [
+          "neck",
+          "spine"
+        ]
+      }
+    },
+    "fangNoseHeadOnly": true,
+    "fangNoseEvidence": {
+      "fangParts": 6,
+      "noseMaterialParts": 4,
+      "fangMaterialBones": [
+        "head"
+      ],
+      "noseMaterialBones": [
+        "head"
+      ],
+      "animatorFixPreserved": "Every Fang-material vertex (upper canines + incisors) and every Nose-material vertex (nose leather, mouth interior, pupils) is weighted 1.0 to 'head'; never spine. LowerJaw + Chin are the only jaw-weighted parts."
+    },
+    "motionNotes": [
+      "Quadruped detected by runtime via bone name foreUpperL. Same 20 joint names and hierarchy as the legacy hound rig.",
+      "foreUpperL/R, foreLowerL/R, hindUpperL/R, hindLowerL/R, spine, neck, head, jaw, tail1-3 carry the walk/attack clips; root motion rides 'root'.",
+      "Rest joints repositioned to the new wave-2 anatomy (fore limbs now sit under the shoulders at -Y; legacy rig had them mirrored).",
+      "Hackle locks on the nape ride neck; those behind y=-0.31 ride spine, so the ridge follows both neck and back without tearing.",
+      "All weights are rigid 1.0 to one bone, so no >4 influence or normalisation risk; seams are hidden by overlapping anatomy shells.",
+      "Teal EyeGlow is shared by the eyes and the collar medallion gem; the garnet leather collar/girdle and crimson welts are skinned neck/spine."
+    ]
+  },
+  "skin": {
+    "textureSlots": {
+      "MAT-LC-Hound-Coat": {
+        "name": "MAT-LC-Hound-Coat",
+        "baseColorFactor": [
+          0.8399999737739563,
+          0.8600000143051147,
+          0.9399999976158142,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.800000011920929,
+        "baseColorTexture": 1,
+        "normalTexture": 0,
+        "normalScale": 0.9089999794960022,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-CoatLight": {
+        "name": "MAT-LC-Hound-CoatLight",
+        "baseColorFactor": [
+          1,
+          0.9700000286102295,
+          0.9300000071525574,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.7799999713897705,
+        "baseColorTexture": 3,
+        "normalTexture": 2,
+        "normalScale": 0.9089999794960022,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Belly": {
+        "name": "MAT-LC-Hound-Belly",
+        "baseColorFactor": [
+          1,
+          0.8999999761581421,
+          0.8199999928474426,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8199999928474426,
+        "baseColorTexture": 5,
+        "normalTexture": 4,
+        "normalScale": 0.7730000019073486,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-EyeGlow": {
+        "name": "MAT-LC-Hound-EyeGlow",
+        "baseColorFactor": [
+          0.10000000149011612,
+          0.949999988079071,
+          0.800000011920929,
+          1
+        ],
+        "metallicFactor": 0.10000000149011612,
+        "roughnessFactor": 0.1599999964237213,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": [
+          0.10526316078415872,
+          1,
+          0.8421052862732697
+        ],
+        "emissiveStrength": 3.799999952316284
+      },
+      "MAT-LC-Hound-Nose": {
+        "name": "MAT-LC-Hound-Nose",
+        "baseColorFactor": [
+          0.012000000104308128,
+          0.009999999776482582,
+          0.012000000104308128,
+          1
+        ],
+        "metallicFactor": 0.05000000074505806,
+        "roughnessFactor": 0.41999998688697815,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Fang": {
+        "name": "MAT-LC-Hound-Fang",
+        "baseColorFactor": [
+          0.800000011920929,
+          0.7200000286102295,
+          0.550000011920929,
+          1
+        ],
+        "metallicFactor": 0.05000000074505806,
+        "roughnessFactor": 0.3799999952316284,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Steel": {
+        "name": "MAT-LC-Hound-Steel",
+        "baseColorFactor": [
+          0.12999999523162842,
+          0.14499999582767487,
+          0.17000000178813934,
+          1
+        ],
+        "metallicFactor": 0.8600000143051147,
+        "roughnessFactor": 0.3100000023841858,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-BrassAged": {
+        "name": "MAT-LC-Hound-BrassAged",
+        "baseColorFactor": [
+          0.20000000298023224,
+          0.11500000208616257,
+          0.03999999910593033,
+          1
+        ],
+        "metallicFactor": 0.8600000143051147,
+        "roughnessFactor": 0.4000000059604645,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Leather": {
+        "name": "MAT-LC-Hound-Leather",
+        "baseColorFactor": [
+          0.949999988079071,
+          0.8600000143051147,
+          0.8600000143051147,
+          1
+        ],
+        "metallicFactor": 0.019999999552965164,
+        "roughnessFactor": 0.5400000214576721,
+        "baseColorTexture": 7,
+        "normalTexture": 6,
+        "normalScale": 1.2300000190734863,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Crimson": {
+        "name": "MAT-LC-Hound-Crimson",
+        "baseColorFactor": [
+          0.9399999976158142,
+          0.7799999713897705,
+          0.7599999904632568,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.46000000834465027,
+        "baseColorTexture": 9,
+        "normalTexture": 8,
+        "normalScale": 1.2300000190734863,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      },
+      "MAT-LC-Hound-Brass": {
+        "name": "MAT-LC-Hound-Brass",
+        "baseColorFactor": [
+          0.5,
+          0.2800000011920929,
+          0.07000000029802322,
+          1
+        ],
+        "metallicFactor": 0.8999999761581421,
+        "roughnessFactor": 0.3199999928474426,
+        "baseColorTexture": null,
+        "normalTexture": null,
+        "normalScale": 1.0,
+        "emissiveFactor": null,
+        "emissiveStrength": null
+      }
+    },
+    "embeddedTextures": [
+      {
+        "mimeType": "image/jpeg",
+        "bytes": 43864,
+        "name": "N_icw2_hound_obsidian_coat_normal"
+      },
+      {
+        "mimeType": "image/jpeg",
+        "bytes": 56452,
+        "name": "C_icw2_hound_obsidian_coat"
+      },
+      {
+        "mimeType": "image/jpeg",
+        "bytes": 96895,
+        "name": "N_icw2_hound_garnet_harness_normal"
+      },
+      {
+        "mimeType": "image/jpeg",
+        "bytes": 38706,
+        "name": "C_icw2_hound_garnet_harness"
+      }
+    ],
+    "embeddedTextureBytes": 235917,
+    "embeddedTextureBudgetBytes": 450000,
+    "embeddedMaps": [
+      {
+        "role": "obsidian_base",
+        "source": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_1024.jpg",
+        "embeddedBytes": 56452,
+        "meanLinearRGB": [
+          0.0215,
+          0.0247,
+          0.0406
+        ],
+        "normalStrength": 0.909,
+        "sourceSha256": "3cc9cf9c24e8f44132eb1a05f7ab2cc262b02530b74145a6952fac7cdf33fbdd"
+      },
+      {
+        "role": "obsidian_normal",
+        "source": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_normal_512.jpg",
+        "embeddedBytes": 43864,
+        "slopeKept": 0.991,
+        "normalStrength": 0.909,
+        "sourceSha256": "ebd7e94d4b332bc9bfa1b0720998336bf04ad8c4ec021c81b56ca6bb9b7c5640"
+      },
+      {
+        "role": "garnet_base",
+        "source": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_1024.jpg",
+        "embeddedBytes": 38706,
+        "meanLinearRGB": [
+          0.1056,
+          0.0135,
+          0.013
+        ],
+        "normalStrength": 1.23,
+        "sourceSha256": "5976ea45c46d50256f0131d7aa0c7d83d9e8506ac0b2393f31d08b6c4e8a5887"
+      },
+      {
+        "role": "garnet_normal",
+        "source": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_normal_512.jpg",
+        "embeddedBytes": 96895,
+        "slopeKept": 0.731,
+        "normalStrength": 1.23,
+        "sourceSha256": "abf4c7c3430b76099763559d8225af440326ccde5b688dc15f190f168f11273a"
+      }
+    ],
+    "slotPlan": {
+      "MAT-LC-Hound-Coat": "obsidian coat base + normal (tint 0.84,0.86,0.94, roughness 0.80)",
+      "MAT-LC-Hound-CoatLight": "obsidian coat base + normal (tint 1.0,0.97,0.93, roughness 0.78)",
+      "MAT-LC-Hound-Belly": "obsidian coat base + normal (tint 1.0,0.90,0.82, softer normal, roughness 0.82)",
+      "MAT-LC-Hound-Leather": "garnet stitched harness base + normal (tint 0.95,0.86,0.86, roughness 0.54)",
+      "MAT-LC-Hound-Crimson": "garnet harness base + normal (tint 0.94,0.78,0.76, roughness 0.46)",
+      "MAT-LC-Hound-EyeGlow": "teal emissive 4.0 (eyes + collar medallion gem)",
+      "MAT-LC-Hound-Brass": "antique brass constant, metallic 0.90 roughness 0.32",
+      "MAT-LC-Hound-BrassAged": "aged brass constant, metallic 0.86 roughness 0.40",
+      "MAT-LC-Hound-Steel": "forged steel constant (claws + riveted flank plate), metallic 0.86 roughness 0.31",
+      "MAT-LC-Hound-Nose": "dark nose leather constant (nose, mouth interior, pupils)",
+      "MAT-LC-Hound-Fang": "ivory keratin constant (upper canines + incisors)"
+    }
+  },
+  "audit": {
+    "verdict": "pass",
+    "failures": [],
+    "checks": {
+      "one_mesh_one_skin": {
+        "pass": true,
+        "detail": "rigged meshes=1 skins=1; static meshes=1 skins=0"
+      },
+      "joint_count_20": {
+        "pass": true,
+        "detail": "joints=20"
+      },
+      "joint_names_kept": {
+        "pass": true,
+        "detail": "missing=[] extra=[]"
+      },
+      "joint_hierarchy_kept": {
+        "pass": true,
+        "detail": {
+          "spine": "root",
+          "neck": "spine",
+          "head": "neck",
+          "jaw": "head",
+          "foreUpperL": "spine",
+          "foreLowerL": "foreUpperL",
+          "forePawL": "foreLowerL",
+          "foreUpperR": "spine",
+          "foreLowerR": "foreUpperR",
+          "forePawR": "foreLowerR",
+          "hindUpperL": "spine",
+          "hindLowerL": "hindUpperL",
+          "hindPawL": "hindLowerL",
+          "hindUpperR": "spine",
+          "hindLowerR": "hindUpperR",
+          "hindPawR": "hindLowerR",
+          "tail1": "spine",
+          "tail2": "tail1",
+          "tail3": "tail2",
+          "root": "RIG_sovereign_hound_highres"
+        }
+      },
+      "triangles_12000_18000": {
+        "pass": true,
+        "detail": "rigged=14716 static=14716 authored=14716"
+      },
+      "degenerate_triangles_zero": {
+        "pass": true,
+        "detail": "rigged=0 static=0"
+      },
+      "bad_normals_zero": {
+        "pass": true,
+        "detail": "rigged bad=0 against=0; static bad=0 against=0"
+      },
+      "unreferenced_vertices_zero": {
+        "pass": true,
+        "detail": "rigged=0 static=0"
+      },
+      "uv_on_every_primitive": {
+        "pass": true,
+        "detail": "rigged uv=11 prims=11; static uv=11"
+      },
+      "eleven_material_slots_kept": {
+        "pass": true,
+        "detail": [
+          "MAT-LC-Hound-Coat",
+          "MAT-LC-Hound-CoatLight",
+          "MAT-LC-Hound-Belly",
+          "MAT-LC-Hound-EyeGlow",
+          "MAT-LC-Hound-Nose",
+          "MAT-LC-Hound-Fang",
+          "MAT-LC-Hound-Steel",
+          "MAT-LC-Hound-BrassAged",
+          "MAT-LC-Hound-Leather",
+          "MAT-LC-Hound-Crimson",
+          "MAT-LC-Hound-Brass"
+        ]
+      },
+      "all_material_slots_used": {
+        "pass": true,
+        "detail": [
+          "MAT-LC-Hound-Belly",
+          "MAT-LC-Hound-Brass",
+          "MAT-LC-Hound-BrassAged",
+          "MAT-LC-Hound-Coat",
+          "MAT-LC-Hound-CoatLight",
+          "MAT-LC-Hound-Crimson",
+          "MAT-LC-Hound-EyeGlow",
+          "MAT-LC-Hound-Fang",
+          "MAT-LC-Hound-Leather",
+          "MAT-LC-Hound-Nose",
+          "MAT-LC-Hound-Steel"
+        ]
+      },
+      "weights_at_most_4_per_vertex": {
+        "pass": true,
+        "detail": {
+          "maxInfluencesPerVertex": 1,
+          "unweightedVertices": 0,
+          "worstSumError": 0.0,
+          "hasSecondWeightSet": false
+        }
+      },
+      "weights_unweighted_zero": {
+        "pass": true,
+        "detail": "unweighted=0"
+      },
+      "weights_normalised": {
+        "pass": true,
+        "detail": "worstSumError=0.0"
+      },
+      "no_baked_animations": {
+        "pass": true,
+        "detail": "rigged=0 static=0"
+      },
+      "no_cameras_or_lights": {
+        "pass": true,
+        "detail": "rigged cams=0 lights=0"
+      },
+      "fang_nose_skinned_to_head_only": {
+        "pass": true,
+        "detail": "Fang material bones=['head'] (parts=6); Nose material bones=['head'] (parts PupilL/PupilR/Nose/MouthGape=4); build-side all fang/nose parts on head=True"
+      },
+      "jaw_keeps_small_split": {
+        "pass": true,
+        "detail": "jaw-weighted parts=['LowerJaw', 'Chin'] (88 verts); fang/nose material never on jaw"
+      },
+      "up_axis_plus_y_ground_zero": {
+        "pass": true,
+        "detail": "gltf bbox min=[-0.28796, 0.0, -0.91179] max=[0.28796, 1.31487, 0.90319] (y=up, lowest vertex 0.00000)"
+      },
+      "facing_plus_z_muzzle_forward": {
+        "pass": true,
+        "detail": "max-Z vertex material=MAT-LC-Hound-Nose z=0.9032"
+      },
+      "shoulder_height_0m8_to_1m0": {
+        "pass": true,
+        "detail": "withers/top of trunk shells=0.927 m; torso shell top=0.927 m; shoulder joint=0.752 m"
+      },
+      "rigged_bytes_250k_to_1500k": {
+        "pass": true,
+        "detail": "rigged=1034520 bytes static=760484"
+      },
+      "embedded_pbr_textures_le_450kb": {
+        "pass": true,
+        "detail": "embedded=235917 bytes in 4 images"
+      },
+      "five_pbr_fur_leather_slots_wired": {
+        "pass": true,
+        "detail": {
+          "MAT-LC-Hound-Coat": [
+            1,
+            0
+          ],
+          "MAT-LC-Hound-CoatLight": [
+            3,
+            2
+          ],
+          "MAT-LC-Hound-Belly": [
+            5,
+            4
+          ],
+          "MAT-LC-Hound-Leather": [
+            7,
+            6
+          ],
+          "MAT-LC-Hound-Crimson": [
+            9,
+            8
+          ]
+        }
+      },
+      "inverse_bind_matrices_present": {
+        "pass": true,
+        "detail": "66"
+      },
+      "head_features_ride_head_only": {
+        "pass": true,
+        "detail": "named head features=30 (skull, brow, eyes, pupils, nose, fangs, incisors, ears, jowls, muzzle, whiskers, gape) all on head; offenders=[]"
+      }
+    },
+    "rigged": {
+      "path": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "bytes": 1034520,
+      "md5": "1cadaaab26339255874718f445386a39",
+      "sha256": "ac961783e47eee00e72882b99dfbc7773c4c6a861079d20f8a2a1e9878eb0107",
+      "generator": "Khronos glTF Blender I/O v5.3.43",
+      "version": "2.0",
+      "extensionsUsed": [
+        "KHR_materials_emissive_strength"
+      ],
+      "meshes": 1,
+      "skins": 1,
+      "animations": 0,
+      "cameras": 0,
+      "lights": 0,
+      "scenes": 1,
+      "nodes": 22,
+      "joints": [
+        "root",
+        "spine",
+        "foreUpperL",
+        "foreLowerL",
+        "forePawL",
+        "foreUpperR",
+        "foreLowerR",
+        "forePawR",
+        "hindUpperL",
+        "hindLowerL",
+        "hindPawL",
+        "hindUpperR",
+        "hindLowerR",
+        "hindPawR",
+        "neck",
+        "head",
+        "jaw",
+        "tail1",
+        "tail2",
+        "tail3"
+      ],
+      "jointParents": {
+        "root": "RIG_sovereign_hound_highres",
+        "spine": "root",
+        "foreUpperL": "spine",
+        "foreLowerL": "foreUpperL",
+        "forePawL": "foreLowerL",
+        "foreUpperR": "spine",
+        "foreLowerR": "foreUpperR",
+        "forePawR": "foreLowerR",
+        "hindUpperL": "spine",
+        "hindLowerL": "hindUpperL",
+        "hindPawL": "hindLowerL",
+        "hindUpperR": "spine",
+        "hindLowerR": "hindUpperR",
+        "hindPawR": "hindLowerR",
+        "neck": "spine",
+        "head": "neck",
+        "jaw": "head",
+        "tail1": "spine",
+        "tail2": "tail1",
+        "tail3": "tail2"
+      },
+      "inverseBindMatricesAccessor": 66,
+      "primitives": 11,
+      "triangles": 14716,
+      "vertices": 13252,
+      "degenerateTriangles": 0,
+      "badNormals": 0,
+      "normalsAgainstFace": 0,
+      "unreferencedVertices": 0,
+      "uvPrimitives": 11,
+      "trianglesDegenerate": 0,
+      "bboxMinGltf": [
+        -0.28796,
+        0.0,
+        -0.91179
+      ],
+      "bboxMaxGltf": [
+        0.28796,
+        1.31487,
+        0.90319
+      ],
+      "weights": {
+        "maxInfluencesPerVertex": 1,
+        "unweightedVertices": 0,
+        "worstSumError": 0.0,
+        "hasSecondWeightSet": false
+      },
+      "bonesByMaterial": {
+        "MAT-LC-Hound-Coat": [
+          "foreLowerL",
+          "foreLowerR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindUpperL",
+          "hindUpperR",
+          "neck",
+          "spine",
+          "tail1",
+          "tail2",
+          "tail3"
+        ],
+        "MAT-LC-Hound-CoatLight": [
+          "forePawL",
+          "forePawR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindPawL",
+          "hindPawR",
+          "jaw",
+          "neck",
+          "spine",
+          "tail3"
+        ],
+        "MAT-LC-Hound-Belly": [
+          "head",
+          "spine"
+        ],
+        "MAT-LC-Hound-EyeGlow": [
+          "head",
+          "neck"
+        ],
+        "MAT-LC-Hound-Nose": [
+          "head"
+        ],
+        "MAT-LC-Hound-Fang": [
+          "head"
+        ],
+        "MAT-LC-Hound-Steel": [
+          "forePawL",
+          "forePawR",
+          "hindPawL",
+          "hindPawR",
+          "spine"
+        ],
+        "MAT-LC-Hound-BrassAged": [
+          "foreLowerL",
+          "foreLowerR",
+          "hindLowerL",
+          "hindLowerR",
+          "neck",
+          "spine"
+        ],
+        "MAT-LC-Hound-Leather": [
+          "neck",
+          "spine"
+        ],
+        "MAT-LC-Hound-Crimson": [
+          "neck"
+        ],
+        "MAT-LC-Hound-Brass": [
+          "neck",
+          "spine"
+        ]
+      },
+      "images": [
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 43864,
+          "name": "N_icw2_hound_obsidian_coat_normal"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 56452,
+          "name": "C_icw2_hound_obsidian_coat"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 96895,
+          "name": "N_icw2_hound_garnet_harness_normal"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 38706,
+          "name": "C_icw2_hound_garnet_harness"
+        }
+      ],
+      "embeddedTextureBytes": 235917,
+      "textures": 10,
+      "materials": [
+        {
+          "name": "MAT-LC-Hound-Coat",
+          "baseColorFactor": [
+            0.8399999737739563,
+            0.8600000143051147,
+            0.9399999976158142,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.800000011920929,
+          "baseColorTexture": 1,
+          "normalTexture": 0,
+          "normalScale": 0.9089999794960022,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-CoatLight",
+          "baseColorFactor": [
+            1,
+            0.9700000286102295,
+            0.9300000071525574,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.7799999713897705,
+          "baseColorTexture": 3,
+          "normalTexture": 2,
+          "normalScale": 0.9089999794960022,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Belly",
+          "baseColorFactor": [
+            1,
+            0.8999999761581421,
+            0.8199999928474426,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.8199999928474426,
+          "baseColorTexture": 5,
+          "normalTexture": 4,
+          "normalScale": 0.7730000019073486,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-EyeGlow",
+          "baseColorFactor": [
+            0.10000000149011612,
+            0.949999988079071,
+            0.800000011920929,
+            1
+          ],
+          "metallicFactor": 0.10000000149011612,
+          "roughnessFactor": 0.1599999964237213,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": [
+            0.10526316078415872,
+            1,
+            0.8421052862732697
+          ],
+          "emissiveStrength": 3.799999952316284
+        },
+        {
+          "name": "MAT-LC-Hound-Nose",
+          "baseColorFactor": [
+            0.012000000104308128,
+            0.009999999776482582,
+            0.012000000104308128,
+            1
+          ],
+          "metallicFactor": 0.05000000074505806,
+          "roughnessFactor": 0.41999998688697815,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Fang",
+          "baseColorFactor": [
+            0.800000011920929,
+            0.7200000286102295,
+            0.550000011920929,
+            1
+          ],
+          "metallicFactor": 0.05000000074505806,
+          "roughnessFactor": 0.3799999952316284,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Steel",
+          "baseColorFactor": [
+            0.12999999523162842,
+            0.14499999582767487,
+            0.17000000178813934,
+            1
+          ],
+          "metallicFactor": 0.8600000143051147,
+          "roughnessFactor": 0.3100000023841858,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-BrassAged",
+          "baseColorFactor": [
+            0.20000000298023224,
+            0.11500000208616257,
+            0.03999999910593033,
+            1
+          ],
+          "metallicFactor": 0.8600000143051147,
+          "roughnessFactor": 0.4000000059604645,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Leather",
+          "baseColorFactor": [
+            0.949999988079071,
+            0.8600000143051147,
+            0.8600000143051147,
+            1
+          ],
+          "metallicFactor": 0.019999999552965164,
+          "roughnessFactor": 0.5400000214576721,
+          "baseColorTexture": 7,
+          "normalTexture": 6,
+          "normalScale": 1.2300000190734863,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Crimson",
+          "baseColorFactor": [
+            0.9399999976158142,
+            0.7799999713897705,
+            0.7599999904632568,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.46000000834465027,
+          "baseColorTexture": 9,
+          "normalTexture": 8,
+          "normalScale": 1.2300000190734863,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Brass",
+          "baseColorFactor": [
+            0.5,
+            0.2800000011920929,
+            0.07000000029802322,
+            1
+          ],
+          "metallicFactor": 0.8999999761581421,
+          "roughnessFactor": 0.3199999928474426,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        }
+      ],
+      "forwardExtremeMaterial": "MAT-LC-Hound-Nose",
+      "gltfMaxZ": 0.9032,
+      "materialStats": {
+        "MAT-LC-Hound-Coat": {
+          "triangles": 5548,
+          "vertices": 4568
+        },
+        "MAT-LC-Hound-CoatLight": {
+          "triangles": 4596,
+          "vertices": 4006
+        },
+        "MAT-LC-Hound-Belly": {
+          "triangles": 316,
+          "vertices": 256
+        },
+        "MAT-LC-Hound-EyeGlow": {
+          "triangles": 260,
+          "vertices": 248
+        },
+        "MAT-LC-Hound-Nose": {
+          "triangles": 244,
+          "vertices": 242
+        },
+        "MAT-LC-Hound-Fang": {
+          "triangles": 240,
+          "vertices": 288
+        },
+        "MAT-LC-Hound-Steel": {
+          "triangles": 648,
+          "vertices": 758
+        },
+        "MAT-LC-Hound-BrassAged": {
+          "triangles": 1024,
+          "vertices": 1170
+        },
+        "MAT-LC-Hound-Leather": {
+          "triangles": 752,
+          "vertices": 636
+        },
+        "MAT-LC-Hound-Crimson": {
+          "triangles": 480,
+          "vertices": 488
+        },
+        "MAT-LC-Hound-Brass": {
+          "triangles": 608,
+          "vertices": 592
+        }
+      },
+      "sceneRoots": [
+        "RIG_sovereign_hound_highres"
+      ],
+      "rootNodeTransforms": [
+        {
+          "name": "RIG_sovereign_hound_highres",
+          "rotation": null,
+          "scale": null,
+          "translation": null
+        }
+      ]
+    },
+    "static": {
+      "path": "public/models/sovereign_hound_highres.glb",
+      "bytes": 760484,
+      "md5": "4c2b19ab97c63d0da9fea49f070a6a88",
+      "sha256": "de23fb45b9a403eae8892b571071687e018602d0f81c465554503042f036cad7",
+      "generator": "Khronos glTF Blender I/O v5.3.43",
+      "version": "2.0",
+      "extensionsUsed": [
+        "KHR_materials_emissive_strength"
+      ],
+      "meshes": 1,
+      "skins": 0,
+      "animations": 0,
+      "cameras": 0,
+      "lights": 0,
+      "scenes": 1,
+      "nodes": 1,
+      "joints": [],
+      "primitives": 11,
+      "triangles": 14716,
+      "vertices": 13252,
+      "degenerateTriangles": 0,
+      "badNormals": 0,
+      "normalsAgainstFace": 0,
+      "unreferencedVertices": 0,
+      "uvPrimitives": 11,
+      "trianglesDegenerate": 0,
+      "bboxMinGltf": [
+        -0.28796,
+        0.0,
+        -0.91179
+      ],
+      "bboxMaxGltf": [
+        0.28796,
+        1.31487,
+        0.90319
+      ],
+      "images": [
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 43864,
+          "name": "N_icw2_hound_obsidian_coat_normal"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 56452,
+          "name": "C_icw2_hound_obsidian_coat"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 96895,
+          "name": "N_icw2_hound_garnet_harness_normal"
+        },
+        {
+          "mimeType": "image/jpeg",
+          "bytes": 38706,
+          "name": "C_icw2_hound_garnet_harness"
+        }
+      ],
+      "embeddedTextureBytes": 235917,
+      "textures": 10,
+      "materials": [
+        {
+          "name": "MAT-LC-Hound-Coat",
+          "baseColorFactor": [
+            0.8399999737739563,
+            0.8600000143051147,
+            0.9399999976158142,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.800000011920929,
+          "baseColorTexture": 1,
+          "normalTexture": 0,
+          "normalScale": 0.9089999794960022,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-CoatLight",
+          "baseColorFactor": [
+            1,
+            0.9700000286102295,
+            0.9300000071525574,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.7799999713897705,
+          "baseColorTexture": 3,
+          "normalTexture": 2,
+          "normalScale": 0.9089999794960022,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Belly",
+          "baseColorFactor": [
+            1,
+            0.8999999761581421,
+            0.8199999928474426,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.8199999928474426,
+          "baseColorTexture": 5,
+          "normalTexture": 4,
+          "normalScale": 0.7730000019073486,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-EyeGlow",
+          "baseColorFactor": [
+            0.10000000149011612,
+            0.949999988079071,
+            0.800000011920929,
+            1
+          ],
+          "metallicFactor": 0.10000000149011612,
+          "roughnessFactor": 0.1599999964237213,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": [
+            0.10526316078415872,
+            1,
+            0.8421052862732697
+          ],
+          "emissiveStrength": 3.799999952316284
+        },
+        {
+          "name": "MAT-LC-Hound-Nose",
+          "baseColorFactor": [
+            0.012000000104308128,
+            0.009999999776482582,
+            0.012000000104308128,
+            1
+          ],
+          "metallicFactor": 0.05000000074505806,
+          "roughnessFactor": 0.41999998688697815,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Fang",
+          "baseColorFactor": [
+            0.800000011920929,
+            0.7200000286102295,
+            0.550000011920929,
+            1
+          ],
+          "metallicFactor": 0.05000000074505806,
+          "roughnessFactor": 0.3799999952316284,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Steel",
+          "baseColorFactor": [
+            0.12999999523162842,
+            0.14499999582767487,
+            0.17000000178813934,
+            1
+          ],
+          "metallicFactor": 0.8600000143051147,
+          "roughnessFactor": 0.3100000023841858,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-BrassAged",
+          "baseColorFactor": [
+            0.20000000298023224,
+            0.11500000208616257,
+            0.03999999910593033,
+            1
+          ],
+          "metallicFactor": 0.8600000143051147,
+          "roughnessFactor": 0.4000000059604645,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Leather",
+          "baseColorFactor": [
+            0.949999988079071,
+            0.8600000143051147,
+            0.8600000143051147,
+            1
+          ],
+          "metallicFactor": 0.019999999552965164,
+          "roughnessFactor": 0.5400000214576721,
+          "baseColorTexture": 7,
+          "normalTexture": 6,
+          "normalScale": 1.2300000190734863,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Crimson",
+          "baseColorFactor": [
+            0.9399999976158142,
+            0.7799999713897705,
+            0.7599999904632568,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.46000000834465027,
+          "baseColorTexture": 9,
+          "normalTexture": 8,
+          "normalScale": 1.2300000190734863,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        },
+        {
+          "name": "MAT-LC-Hound-Brass",
+          "baseColorFactor": [
+            0.5,
+            0.2800000011920929,
+            0.07000000029802322,
+            1
+          ],
+          "metallicFactor": 0.8999999761581421,
+          "roughnessFactor": 0.3199999928474426,
+          "baseColorTexture": null,
+          "normalTexture": null,
+          "normalScale": 1.0,
+          "emissiveFactor": null,
+          "emissiveStrength": null
+        }
+      ],
+      "forwardExtremeMaterial": "MAT-LC-Hound-Nose",
+      "gltfMaxZ": 0.9032,
+      "materialStats": {
+        "MAT-LC-Hound-Coat": {
+          "triangles": 5548,
+          "vertices": 4568
+        },
+        "MAT-LC-Hound-CoatLight": {
+          "triangles": 4596,
+          "vertices": 4006
+        },
+        "MAT-LC-Hound-Belly": {
+          "triangles": 316,
+          "vertices": 256
+        },
+        "MAT-LC-Hound-EyeGlow": {
+          "triangles": 260,
+          "vertices": 248
+        },
+        "MAT-LC-Hound-Nose": {
+          "triangles": 244,
+          "vertices": 242
+        },
+        "MAT-LC-Hound-Fang": {
+          "triangles": 240,
+          "vertices": 288
+        },
+        "MAT-LC-Hound-Steel": {
+          "triangles": 648,
+          "vertices": 758
+        },
+        "MAT-LC-Hound-BrassAged": {
+          "triangles": 1024,
+          "vertices": 1170
+        },
+        "MAT-LC-Hound-Leather": {
+          "triangles": 752,
+          "vertices": 636
+        },
+        "MAT-LC-Hound-Crimson": {
+          "triangles": 480,
+          "vertices": 488
+        },
+        "MAT-LC-Hound-Brass": {
+          "triangles": 608,
+          "vertices": 592
+        }
+      },
+      "sceneRoots": [
+        "BODY_sovereign_hound_highres"
+      ],
+      "rootNodeTransforms": [
+        {
+          "name": "BODY_sovereign_hound_highres",
+          "rotation": null,
+          "scale": null,
+          "translation": null
+        }
+      ]
+    },
+    "perPrimitive": [
+      {
+        "material": "MAT-LC-Hound-Coat",
+        "triangles": 5548,
+        "vertices": 4568,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.746961772441864,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "foreLowerL",
+          "foreLowerR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindUpperL",
+          "hindUpperR",
+          "neck",
+          "spine",
+          "tail1",
+          "tail2",
+          "tail3"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-CoatLight",
+        "triangles": 4596,
+        "vertices": 4006,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.8849999904632568,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "forePawL",
+          "forePawR",
+          "foreUpperL",
+          "foreUpperR",
+          "head",
+          "hindLowerL",
+          "hindLowerR",
+          "hindPawL",
+          "hindPawR",
+          "jaw",
+          "neck",
+          "spine",
+          "tail3"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Belly",
+        "triangles": 316,
+        "vertices": 256,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.6011277437210083,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "head",
+          "spine"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-EyeGlow",
+        "triangles": 260,
+        "vertices": 248,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.750612735748291,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "head",
+          "neck"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Nose",
+        "triangles": 244,
+        "vertices": 242,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.9031890630722046,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "head"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Fang",
+        "triangles": 240,
+        "vertices": 288,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.8886602520942688,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "head"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Steel",
+        "triangles": 648,
+        "vertices": 758,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.45058673620224,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "forePawL",
+          "forePawR",
+          "hindPawL",
+          "hindPawR",
+          "spine"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-BrassAged",
+        "triangles": 1024,
+        "vertices": 1170,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.7117757797241211,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "foreLowerL",
+          "foreLowerR",
+          "hindLowerL",
+          "hindLowerR",
+          "neck",
+          "spine"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Leather",
+        "triangles": 752,
+        "vertices": 636,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.6374396681785583,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "neck",
+          "spine"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Crimson",
+        "triangles": 480,
+        "vertices": 488,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.6297998428344727,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "neck"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      },
+      {
+        "material": "MAT-LC-Hound-Brass",
+        "triangles": 608,
+        "vertices": 592,
+        "degenerateTriangles": 0,
+        "gltfMaxZ": 0.7188017964363098,
+        "normalsAgainstFace": 0,
+        "hasUV": true,
+        "attributes": [
+          "JOINTS_0",
+          "NORMAL",
+          "POSITION",
+          "TEXCOORD_0",
+          "WEIGHTS_0"
+        ],
+        "bones": [
+          "neck",
+          "spine"
+        ],
+        "maxInfluences": 1,
+        "weightSumMin": null
+      }
+    ]
+  },
+  "preview": {
+    "path": "docs/visuals/character_sovereign_hound_highres_preview.png",
+    "width": 1860,
+    "height": 1760,
+    "layout": "3 cols x 2 rows, 620x880 px tiles: top = front three-quarter left (garnet collar, medallion and left profile), left profile, rear three-quarter right (steel flank plate side); bottom = head close-up, guard/bark pose, lunge/snap pose. Rendered with Cycles from the re-imported rigged GLB; posed tiles drive the exported armature's bones.",
+    "tiles": [
+      {
+        "index": 0,
+        "name": "front_three_quarter_left",
+        "pose": null,
+        "orthoScale": 1.589
+      },
+      {
+        "index": 1,
+        "name": "left_profile",
+        "pose": null,
+        "orthoScale": 2.751
+      },
+      {
+        "index": 2,
+        "name": "rear_three_quarter_right",
+        "pose": null,
+        "orthoScale": 1.52
+      },
+      {
+        "index": 3,
+        "name": "head_closeup",
+        "pose": null,
+        "orthoScale": 0.88
+      },
+      {
+        "index": 4,
+        "name": "guard_bark_pose",
+        "pose": "guard",
+        "orthoScale": 1.435
+      },
+      {
+        "index": 5,
+        "name": "lunge_snap_pose",
+        "pose": "lunge",
+        "orthoScale": 1.711
+      }
+    ]
+  }
+}

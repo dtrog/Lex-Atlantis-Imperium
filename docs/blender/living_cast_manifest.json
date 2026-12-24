@@ -10,43 +10,50 @@
       "blender": "5.3.1",
       "glb": {
         "path": "public/models/sovereign_hound_highres.glb",
-        "bytes": 284452,
-        "sha256": "1bb78086e528efc1791331e7b9933f74000916ca51ff35c98e8b900b8cbdadec"
+        "bytes": 760484,
+        "sha256": "de23fb45b9a403eae8892b571071687e018602d0f81c465554503042f036cad7"
       },
       "preview": {
-        "path": "docs/visuals/living_cast_hound_preview.png",
-        "bytes": 1452790,
-        "sha256": "3944ab9e66d5777e8f24acdd21481796339bbf8d2d94ac7e08c12a43db561227"
+        "path": "docs/visuals/character_sovereign_hound_highres_preview.png",
+        "bytes": 3892478,
+        "sha256": "62dfa3da6353f553c9d635ab49439f7f4d079b1c09c18e08c6837bcb7e9b401a"
       },
-      "objects": 93,
-      "tris": 16852,
-      "verts": 8596,
+      "objects": 161,
+      "tris": 14716,
+      "verts": 13252,
       "bounds": {
         "min": [
-          -0.3334,
-          -1.2192,
-          0.0034
+          -0.288,
+          -0.9032,
+          0.0
         ],
         "max": [
-          0.3334,
-          0.9788,
-          1.6785
+          0.288,
+          0.9118,
+          1.3149
         ],
-        "heightM": 1.6751
+        "heightM": 1.3149
       },
       "materials": [
-        "MAT-LC-Hound-Belly",
-        "MAT-LC-Hound-Brass",
-        "MAT-LC-Hound-BrassAged",
         "MAT-LC-Hound-Coat",
         "MAT-LC-Hound-CoatLight",
-        "MAT-LC-Hound-Crimson",
+        "MAT-LC-Hound-Belly",
         "MAT-LC-Hound-EyeGlow",
-        "MAT-LC-Hound-Fang",
-        "MAT-LC-Hound-Leather",
         "MAT-LC-Hound-Nose",
-        "MAT-LC-Hound-Steel"
-      ]
+        "MAT-LC-Hound-Fang",
+        "MAT-LC-Hound-Steel",
+        "MAT-LC-Hound-BrassAged",
+        "MAT-LC-Hound-Leather",
+        "MAT-LC-Hound-Crimson",
+        "MAT-LC-Hound-Brass"
+      ],
+      "generatorSha256": "dcf0de5129810ab477349dc250bb54b13d83d4345f51e70e653954f3dba39521",
+      "wave2": {
+        "riggedGlb": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+        "riggedSha256": "ac961783e47eee00e72882b99dfbc7773c4c6a861079d20f8a2a1e9878eb0107",
+        "manifest": "docs/blender/immersive_cast_hound_manifest.json",
+        "workflow": "scripts/blender/living_cast_beasts.py wave 2 hound (procedural Molossian anatomy, embedded Wave 2 PBR maps, 20 bone skin)"
+      }
     },
     {
       "asset": "arena_lion_highres",
@@ -54,44 +61,50 @@
       "blender": "5.3.1",
       "glb": {
         "path": "public/models/arena_lion_highres.glb",
-        "bytes": 276944,
-        "sha256": "0dbfc3b08d97d76079c96220206b3488af2910e58a1b4a0b982e45a771df3f3b"
+        "bytes": 796312,
+        "sha256": "2411443cbbe8d2e5ce9d9c64344dacd1a41b0b18690673dc229e1c9ee8dd72a4"
       },
       "preview": {
-        "path": "docs/visuals/living_cast_lion_preview.png",
-        "bytes": 1462221,
-        "sha256": "7947d62b2626a3a288ff314fb13d6192d01090a830f62ee27c81e2d921add50b"
+        "path": "docs/visuals/character_arena_lion_highres_preview.png",
+        "bytes": 4576804,
+        "sha256": "ba6ab27e0b8394513e48cd6de9e04c8bf34e24f072a04ba8940a0a20e4071d8e"
       },
-      "objects": 114,
-      "tris": 14772,
-      "verts": 7884,
+      "objects": 187,
+      "tris": 16204,
+      "verts": 14118,
       "bounds": {
         "min": [
-          -0.4344,
-          -1.1384,
-          0.0062
+          -0.3969,
+          -1.0143,
+          0.0
         ],
         "max": [
-          0.456,
-          1.0754,
-          2.0874
+          0.4546,
+          1.0707,
+          1.7029
         ],
-        "heightM": 2.0812
+        "heightM": 1.7029
       },
       "materials": [
-        "MAT-LC-Lion-Belly",
-        "MAT-LC-Lion-Brass",
-        "MAT-LC-Lion-Claw",
-        "MAT-LC-Lion-EyeGlow",
-        "MAT-LC-Lion-Fang",
         "MAT-LC-Lion-Fur",
         "MAT-LC-Lion-FurLight",
-        "MAT-LC-Lion-Harness",
+        "MAT-LC-Lion-Belly",
         "MAT-LC-Lion-Mane",
-        "MAT-LC-Lion-ManeGold",
+        "MAT-LC-Lion-EyeGlow",
         "MAT-LC-Lion-Nose",
+        "MAT-LC-Lion-Fang",
+        "MAT-LC-Lion-ManeGold",
+        "MAT-LC-Lion-Claw",
+        "MAT-LC-Lion-Brass",
+        "MAT-LC-Lion-Harness",
         "MAT-LC-Lion-Scar"
-      ]
+      ],
+      "wave2": {
+        "riggedGlb": "public/models/rigged/arena_lion_highres_rigged.glb",
+        "riggedSha256": "ec648569f8c9481680e2596c521eee79ec29f1bddea0e73608e2d2a1998d50a5",
+        "manifest": "docs/blender/immersive_cast_beast_manifest.json",
+        "workflow": "scripts/blender/living_cast_beasts.py wave 2 lion (procedural anatomy, embedded Wave 2 PBR maps, 20 bone skin)"
+      }
     }
   ]
 }

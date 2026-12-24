@@ -412,15 +412,15 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(arena.includes('if (!prefsPersistReadyRef.current) {'));
 
   // Audio wiring (all calls guarded).
-  assert.match(arena, /import \{ arenaAudio \} from '\.\.\/game\/arenaAudio';/);
-  assert.match(arena, /import \{ arenaAudio \} from '\.\.\/game\/arenaAudio';/);
+  assert.match(arena, /import \{[^}]*\barenaAudio\b[^}]*\} from '\.\.\/game\/arenaAudio';/);
+  assert.match(arena, /import \{[^}]*\barenaAudio\b[^}]*\} from '\.\.\/game\/arenaAudio';/);
   assert.ok(arena.includes('arenaAudio.startArenaAmbience(crowdIntensity)'));
   assert.ok(arena.includes("arenaAudio.playArenaHorn('start')"));
   assert.ok(arena.includes('arenaAudio.setArenaAmbience(crowdIntensity)'));
   assert.ok(arena.includes('arenaAudio.stopArenaAmbience()'));
   assert.ok(arena.includes("arenaAudio.playArenaHorn(combat.phase === 'victory' ? 'victory' : 'defeat')"));
   assert.ok(arena.includes("arenaAudio.playArenaCrowd(combat.phase === 'victory' ? 'cheer' : 'gasp')"));
-  assert.ok(arena.includes('arenaAudio.playArenaVisualEvent(ev, { includeMove: true })'));
+  assert.ok(arena.includes('arenaAudio.playArenaVisualEvent(ev, { includeMove: true, actor: voiceActor ?? undefined })'));
   assert.ok(arena.includes('arenaAudio.playArenaIntervention(kind)'));
   assert.ok(arena.includes('arenaAudio.stopArenaAudio()'));
   assert.ok(arena.includes("arenaAudio.playArenaBet('stake')") === false, 'bet stake cue lives in App');
@@ -774,7 +774,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   // combo → awe only with an arena show and no fall in the same event batch.
   assert.match(
     play,
-    /if \(arenaShow && !hasDefeatEvent\) \{\s*sceneRef\.current\?\.stadium\.triggerImperatorReaction\?\.\('awe'\);\s*\}/
+    /if \(arenaShow && !hasDefeatEvent\) \{\s*sceneRef\.current\?\.stadium\.triggerImperatorReaction\?\.\('awe'\);\s*if \(voiceActor !== 'hero'\) arenaAudio\.playArenaMotif\('imperator'\);\s*\}/
   );
   const defeatStart = play.indexOf("case 'defeat':");
   assert.ok(defeatStart > 0, 'the defeat case exists');
@@ -918,7 +918,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }
   assert.match(
     eff,
-    /try \{\s*arenaAudio\.playArenaCrowd\('cheer'\);\s*arenaAudio\.playArenaCue\('war_horn'\);\s*\} catch \{/
+    /try \{\s*arenaAudio\.playArenaCrowd\('cheer'\);\s*arenaAudio\.playArenaCue\('war_horn'\);[\s\S]{0,200}?arenaAudio\.playArenaMotif\('imperator'\);\s*\} catch \{/
   );
   // App supplies a save-load epoch that changes when a saved payload replaces
   // the mounted combat, so loading a saved surge does not replay its beat.

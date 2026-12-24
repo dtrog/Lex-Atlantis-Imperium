@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-24",
   "baseline": {
-    "files": 261,
-    "registeredCases": 2635,
-    "assertCallsRaw": 25630,
-    "assertCallsLexical": 25630,
-    "logicalCases": 2686
+    "files": 262,
+    "registeredCases": 2645,
+    "assertCallsRaw": 25804,
+    "assertCallsLexical": 25804,
+    "logicalCases": 2696
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -129,6 +129,23 @@
       ],
       "logicalCaseCount": 6,
       "registeredCaseCount": 6
+    },
+    "src/game/arenaActorAudio.test.ts": {
+      "assertCallsRaw": 167,
+      "assertCallsLexical": 167,
+      "caseNames": [
+        "actor palette: every voiced cue is catalogued, recipe-complete and rendered to disk",
+        "actor voice resolver accepts explicit voices, aliases and unit shapes, never throws",
+        "four actors get distinct attack / hit / block / defeat palettes",
+        "lion roar and hound snarl/bite are distinct from ordinary attacks and hits",
+        "human voices keep layered weapon/element cues; burning oil and legacy mapping stay intact",
+        "loader is inert and marks fallback without Web Audio, never throws",
+        "loader decodes all 21 samples, marks ready, plays sample-first with clamping, and respects mute",
+        "loader degrades to partial/unavailable when files are missing or undecodable",
+        "container swap and targeted detach are StrictMode-safe"
+      ],
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
     },
     "src/game/arenaAtmosphere.test.ts": {
       "assertCallsRaw": 79,
@@ -3771,18 +3788,19 @@
       "registeredCaseCount": 5
     },
     "src/game/skinnedCastAnimation.test.ts": {
-      "assertCallsRaw": 59,
-      "assertCallsLexical": 59,
+      "assertCallsRaw": 66,
+      "assertCallsLexical": 66,
       "caseNames": [
         "all nine rigged GLBs have one skin, expected joints, weighted primitives and no baked animations",
         "a real rigged humanoid produces six clips and the mixer rotates its bones through every state",
         "the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced motion scales the mixer",
         "a real skinned humanoid holds the clamped defeat clip until its controller deliberately leaves defeat",
         "HighResCastLibrary registers one mixer per live owner and reports, prunes and disposes skeletal diagnostics",
-        "the skeletal runtime is wired to actor controllers and the live arena simulator"
+        "the skeletal runtime is wired to actor controllers and the live arena simulator",
+        "walk keeps a soft heel strike and capped swing flexion; fangs ride the head"
       ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
     },
     "src/game/skylineFacade.test.ts": {
       "assertCallsRaw": 31,

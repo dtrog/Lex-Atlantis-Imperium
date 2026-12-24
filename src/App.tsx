@@ -20,7 +20,6 @@ import { WarTableView } from './components/WarTableView';
 import { WorldDispatchInbox } from './components/WorldDispatchInbox';
 import { applyAudienceOutcome, AudienceOutcome } from './game/audienceEngine';
 import { audioEngine } from './game/audio';
-import { voiceEngine } from './game/voiceEngine';
 import {
   CENSUS_AUDIT_THRESHOLD,
   CENSUS_FINE_CAP,
@@ -653,9 +652,6 @@ export default function App() {
     const startMusic = () => {
       musicEngine.start();
       musicEngine.setMuted(muted);
-      // Prime Web Speech inside the same first gesture; a silent no-op where
-      // the host has no voices (headless/SSR) and respects the shared mute.
-      voiceEngine.unlock();
     };
     // Browsers require a user gesture before audio can begin.
     window.addEventListener('pointerdown', startMusic, { once: true });
@@ -2891,11 +2887,6 @@ export default function App() {
               audioEngine.playClick();
               const res = answerVettingInquiry(campaign, inquiryId, optionIdx);
               audioEngine.playVettingVerdict(res.accepted);
-              voiceEngine.speak(res.feedback, {
-                speaker: 'examinator',
-                priority: 'interrupt',
-                dedupeKey: `vet:verdict:${inquiryId}:${res.accepted ? 'a' : 'r'}`,
-              });
               setCampaign(res.state);
               return { accepted: res.accepted, feedback: res.feedback };
             }}
@@ -4255,11 +4246,6 @@ export default function App() {
               audioEngine.playClick();
               const result = answerVettingInquiry(campaign, inquiryId, optionIdx);
               audioEngine.playVettingVerdict(result.accepted);
-              voiceEngine.speak(result.feedback, {
-                speaker: 'examinator',
-                priority: 'interrupt',
-                dedupeKey: `vet:verdict:${inquiryId}:${result.accepted ? 'a' : 'r'}`,
-              });
               setCampaign(result.state);
               return { accepted: result.accepted, feedback: result.feedback };
             }}

@@ -514,6 +514,130 @@ def praetoria():
     return c
 
 # ---------------------------------------------------------------- matrona_consort
+def _finalise_weights(W):
+    """Clip to the four strongest influences, drop dust, normalise rows."""
+    W = np.clip(np.array(W, dtype=float, copy=True), 0., None)
+    drop = np.argsort(-W, axis=1)[:, 4:]
+    np.put_along_axis(W, drop, 0., axis=1)
+    W[W < .004] = 0.
+    return W / np.maximum(W.sum(axis=1, keepdims=True), 1e-12)
+
+
+def _matrona_repair(c):
+    """Deformation pass for the Matrona Consort (skin, trousers, stola).
+
+    Kept in the cast script so the shared, frozen kit stays untouched.
+    * Shoulder/elbow skin: arm ownership is raised to at least the surface
+      geodesic ownership measured from the wrist (torso->arm transition is
+      spread over the shoulder cap instead of cutting through the armpit),
+      then eased outward with a bounded radial lift.  This removes the
+      spine residual from the inner arm and halves the >2x edges.
+    * Crotch: thigh ownership in the narrow central gusset is relaxed toward
+      the pelvis over a wide lateral window for both bare skin and trousers.
+    * Stola: the four open wrap panels no longer ride rigidly on one thigh.
+      Follow is angular (front centre strongest, sides/back trail), grows
+      progressively from the waist, and below the knee is handed over to the
+      shin so the cloth falls vertically over a bent knee instead of
+      sticking out as a rigid triangular tent.  Hem piping uses the same law.
+    """
+    import heapq
+    S, s = c.S, c.s
+    J = JI
+    parts = {p['name']: p for p in c.parts}
+    B, TR = parts['body'], parts['trousers']
+    V, T, W0 = B['V'], B['T'], B['W'].copy()
+    n = len(V)
+    E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
+    adj = [[] for _ in range(n)]
+    for (a, b), ln in zip(E, np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)):
+        adj[a].append((b, ln)); adj[b].append((a, ln))
+
+    def geod(srcs):
+        dist = np.full(n, 1e9); pq = []
+        for q in srcs:
+            dist[q] = 0.; heapq.heappush(pq, (0., int(q)))
+        while pq:
+            dd, u = heapq.heappop(pq)
+            if dd > dist[u]:
+                continue
+            for vv, ln in adj[u]:
+                nd = dd + ln
+                if nd < dist[vv]:
+                    dist[vv] = nd; heapq.heappush(pq, (nd, vv))
+        return dist
+
+    # ---- 1. shoulder / elbow skin -------------------------------------
+    W = W0.copy()
+    for sd in 'LR':
+        dw = np.linalg.norm(V - S['wr' + sd], axis=1)
+        g = geod(np.nonzero(dw < dw.min() + .02)[0])
+        ci = [J[b + sd] for b in ('upperArm', 'foreArm', 'hand')]
+        A = W0[:, ci].sum(axis=1)
+        a = np.maximum(A, 1. - ss(g, .20, .40))
+        armfrac = np.where(A > 1e-9, a / np.maximum(A, 1e-12), 0.)
+        othfrac = np.where(A < 1. - 1e-9, (1. - a) / np.maximum(1. - A, 1e-12), 1.)
+        W = W * othfrac[:, None]
+        for k in ci:
+            W[:, k] = W0[:, k] * armfrac
+    for sd in 'LR':
+        sh, el = S['sh' + sd], S['el' + sd]
+        u = (el - sh) / np.linalg.norm(el - sh)
+        dv = V - sh; tpar = dv @ u; rv = dv - tpar[:, None] * u
+        r = np.linalg.norm(rv, axis=1)
+        ci = [J[b + sd] for b in ('upperArm', 'foreArm', 'hand')]
+        a = W[:, ci].sum(axis=1)
+        core = (1. - ss(r, .045, .140)) * (1. - ss(g, .25, .44))
+        a2 = a + (1. - a) * .16 * core
+        af = np.where(a > 1e-9, a2 / np.maximum(a, 1e-12), 0.)
+        oth = [k for k in range(W.shape[1]) if k not in ci]
+        of = np.where(a < 1. - 1e-9, (1. - a2) / np.maximum(1. - a, 1e-12), 1.)
+        W[:, oth] = W[:, oth] * of[:, None]
+        for k in ci:
+            W[:, k] = W[:, k] * af
+
+    # ---- 2. crotch gusset: skin and trousers toward pelvis -------------
+    def soften(Wx, P, f0, w0, w1, zlo, zhi, zfade, cols):
+        Wx = Wx.copy()
+        f = f0 + (1. - f0) * ss(np.abs(P[:, 0]), w0, w1)
+        z = P[:, 2]
+        vm = ss(z, zlo, zlo + zfade) * (1. - ss(z, zhi - zfade, zhi))
+        fac = 1. - (1. - f) * vm
+        rem = (1. - fac) * Wx[:, cols].sum(axis=1)
+        Wx[:, cols] *= fac[:, None]
+        Wx[:, J['pelvis']] += rem
+        return Wx
+
+    kneeZ, hips = S['kneeZ'], S['hips']
+    Wb = soften(W, V, .55, .002, .130, kneeZ + .06, hips + .06, .07, [J['thighL'], J['thighR']])
+    B['W'] = _finalise_weights(Wb)
+    VT, WT0 = TR['V'], TR['W'].copy()
+    Wt = soften(WT0, VT, .55, 0., .130, kneeZ + .05, hips + .06, .07, [J['thighL'], J['thighR'], J['shinL'], J['shinR']])
+    TR['W'] = _finalise_weights(Wt)
+
+    # ---- 3. draped stola: angular lag + shin fall below the knee --------
+    zt0 = S['waist'] + .030 * s; yc = .012
+    cf0, cf1, kfD, kfh, cb0, cb1, kbD, kbh = .90, .30, .44, .15, .46, .20, .48, .10
+    for nm in ('stolaFrontR', 'stolaFrontL', 'stolaFrontRhem', 'stolaFrontLhem', 'stolaBackR', 'stolaBackL', 'stolaBackRhem', 'stolaBackLhem'):
+        p = parts.get(nm)
+        if p is None:
+            continue
+        Vp = p['V']; x, y, z = Vp[:, 0], Vp[:, 1], Vp[:, 2]
+        th = np.arctan2(x, -(y - yc)); fr = np.cos(th)
+        front = nm.startswith('stolaFront')
+        sd = 'R' if (nm[:-3] if nm.endswith('hem') else nm).endswith('R') else 'L'
+        if front:
+            amp = cf0 + cf1 * np.maximum(fr, 0.); D, hh = kfD, kfh
+        else:
+            amp = cb0 + cb1 * np.maximum(-fr, 0.); D, hh = kbD, kbh
+        amp = np.clip(amp, 0., .98)
+        k = amp * ss(zt0 - z, .03, D)
+        fsh = 1. - ss(z, kneeZ - hh, kneeZ + hh)
+        Wc = c.weights(Vp, 'torso') * (1. - k)[:, None]
+        Wc[:, J['thigh' + sd]] += k * (1. - fsh)
+        Wc[:, J['shin' + sd]] += k * fsh
+        p['W'] = _finalise_weights(Wc)
+
+
 def matrona():
     c = Cast("matrona_consort", dict(L=(8,26,52,-20), R=(0,24,70,6)),
              dict(muscle=.90, belly=.68, bust=1.18, limb=1.10, depth=1.08, neck=1.06, stance=.088))
@@ -739,6 +863,7 @@ def matrona():
     c.prism("daggerblade", dbl, gR, ex, ax, .010 * s, "DaggerSteel", edge=.6, bone="handR")
     for q in (-1, 1):
         c.tube("daggerfuller%d" % q, [gR + ax * (tt * s) + ez * (q * .0056 * s) for tt in (.075, .108, .140, .162)], np.array([.0016, .0018, .0014, .0006]) * s, "InkRecess", "handR", 4)
+    _matrona_repair(c)
     return c
 
 

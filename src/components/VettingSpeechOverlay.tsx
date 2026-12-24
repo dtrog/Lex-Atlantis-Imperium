@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ASSET_PATHS } from '../game/data';
 import { resolveVettingInquiries } from '../game/polityEngine';
 import type { CampaignState } from '../game/types';
-import { voiceEngine } from '../game/voiceEngine';
 
 export interface VettingSpeechOverlayProps {
   campaign: CampaignState;
@@ -183,39 +182,6 @@ export const VettingSpeechOverlay: React.FC<VettingSpeechOverlayProps> = ({
     }
     hadVerdictRef.current = activeVerdict !== null;
   }, [activeVerdict]);
-
-  // Voice the Trial like a scene: Examinator reads the current question (and
-  // the duel call) exactly once per inquiry; the verdict line is spoken by the
-  // answer callback in App with interrupt priority. TTS is a no-op where the
-  // host has no voices, and the text always stays on screen.
-  useEffect(() => {
-    if (!nearAgent || activeVerdict) return;
-    if (pendingInquiry) {
-      voiceEngine.speak(pendingInquiry.question, {
-        speaker: 'examinator',
-        priority: 'high',
-        dedupeKey: `vet:q:${pendingInquiry.id}`,
-      });
-    } else if (allPassed && !campaign.vetting.duelWon) {
-      voiceEngine.speak(
-        'All four inquiries are recorded. Only the sand remains. Enter the Regula Octava duel.',
-        { speaker: 'examinator', priority: 'high', dedupeKey: 'vet:duel' },
-      );
-    }
-  }, [nearAgent, pendingId, activeVerdict, allPassed, campaign.vetting.duelWon]);
-
-  useEffect(() => {
-    if (!nearAgent && voiceEngine.getDiagnostics().currentSpeaker === 'examinator') {
-      voiceEngine.stop();
-    }
-  }, [nearAgent]);
-
-  useEffect(
-    () => () => {
-      if (voiceEngine.getDiagnostics().currentSpeaker === 'examinator') voiceEngine.stop();
-    },
-    [],
-  );
 
   const handleAnswer = (optionIndex: number) => {
     if (!pendingInquiry || activeVerdict) return;

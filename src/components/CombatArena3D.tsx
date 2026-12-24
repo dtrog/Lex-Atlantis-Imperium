@@ -127,8 +127,9 @@ import {
   arenaShowPlanOf,
   liveBookOdds,
 } from '../game/arenaShow';
-import { arenaAudio } from '../game/arenaAudio';
+import { arenaActorVoiceForUnit, arenaAudio } from '../game/arenaAudio';
 import { arenaCrowdForVerdict } from '../game/arenaAudio';
+import { arenaActorAudio } from '../game/arenaActorAudio';
 import {
   ATTACK_CLIP_DURATION_SECONDS,
   FATALITY_ATTACK_DURATION,
@@ -935,17 +936,15 @@ function resolveAttackVariant(
  * dual mortar barrels are gameplay-readable artillery, not a person.
  *
  * Immersive cast (docs/art/immersive-cast/brief.json runtime_mapping): six new
- * adult characters are cast by archetype and recorded gender. `verdictSafe`
- * is passed true by spectator bouts (the arena show), which run the Slay /
- * humiliate ceremony and need a verdict clip: those bouts keep the classic
- * verdict-capable cast so a fatality victim never loses its last_breath clip.
+ * adult characters are cast by archetype and recorded gender in every battle,
+ * including the spectator arena show (each new rig now has its own authored
+ * verdict clip, so the Slay / humiliate ceremony keeps last_breath there too).
  */
 export function skeletalModelForCombatUnit(
   unit: CombatUnit,
   campaign: CampaignState,
   isBeast: boolean,
   isTurret: boolean,
-  verdictSafe = false,
 ): HighResModelId | null {
   if (isTurret) return null;
   if (isBeast) {
@@ -958,46 +957,40 @@ export function skeletalModelForCombatUnit(
   // corrupted offspring of Eugenics practice, not a single sex: let their
   // recorded gender pick the bespoke heir art (the First Blood victim is male).
   if (/mädchen|maedchen/i.test(unit.roleTag)) return 'heir_female';
-  if (!verdictSafe) {
-    // Immersive cast runtime mapping. Pinned by tests: female citizen ->
-    // vanguard, male spouse -> citizen, slave_* -> executioner (except a male
-    // slave_* fighter, checked before the archetype rules), heirs unchanged.
-    if (unit.id.startsWith('slave_') && gender === 'male') return 'retiarius_netcaster';
-    switch (archetype) {
-      case 'murmillo':
-      case 'sentinel':
-        return gender === 'female' ? 'praetoria_sentinel' : 'murmillo_bulwark';
-      case 'retiarius':
-        return gender === 'female' ? 'speculatrix_shade' : 'retiarius_netcaster';
-      case 'barbarian_warlord':
-        return 'barbarian_warlord';
-      case 'barbarian_raider':
-        if (unit.id.startsWith('slave_')) break;
-        return gender === 'female' ? 'praetoria_sentinel' : 'barbarian_warlord';
-      case 'praetorian':
-      case 'citadel_sentinel':
-        if (gender === 'female') return 'praetoria_sentinel';
-        break;
-      case 'speculatrix':
-        return 'speculatrix_shade';
-      case 'shadow_agent':
-      case 'infiltrator':
-        if (gender !== 'male') return 'speculatrix_shade';
-        break;
-      case 'spouse':
-        return gender === 'female' ? 'matrona_consort' : 'citizen';
-      default:
-        break;
-    }
+  // Immersive cast runtime mapping. Pinned by tests: female citizen ->
+  // vanguard, male spouse -> citizen, slave_* -> executioner (except a male
+  // slave_* fighter, checked before the archetype rules), heirs unchanged.
+  if (unit.id.startsWith('slave_') && gender === 'male') return 'retiarius_netcaster';
+  switch (archetype) {
+    case 'murmillo':
+    case 'sentinel':
+      return gender === 'female' ? 'praetoria_sentinel' : 'murmillo_bulwark';
+    case 'retiarius':
+      return gender === 'female' ? 'speculatrix_shade' : 'retiarius_netcaster';
+    case 'barbarian_warlord':
+      return 'barbarian_warlord';
+    case 'barbarian_raider':
+      if (unit.id.startsWith('slave_')) break;
+      return gender === 'female' ? 'praetoria_sentinel' : 'barbarian_warlord';
+    case 'praetorian':
+    case 'citadel_sentinel':
+      if (gender === 'female') return 'praetoria_sentinel';
+      break;
+    case 'speculatrix':
+      return 'speculatrix_shade';
+    case 'shadow_agent':
+    case 'infiltrator':
+      if (gender !== 'male') return 'speculatrix_shade';
+      break;
+    case 'spouse':
+      return gender === 'female' ? 'matrona_consort' : 'citizen';
+    default:
+      break;
   }
   switch (archetype) {
     case 'imperator':
     case 'praetorian':
     case 'citadel_sentinel':
-    case 'sentinel':
-    case 'murmillo':
-    case 'retiarius':
-    case 'barbarian_warlord':
     case 'barbarian_raider':
       return 'executioner';
     case 'examinator':
@@ -1009,14 +1002,11 @@ export function skeletalModelForCombatUnit(
       return 'scribe';
     case 'shadow_agent':
     case 'infiltrator':
-    case 'speculatrix':
     case 'justiciar':
     case 'rival_hologram':
       return 'vanguard';
     case 'sovereign':
       return (gender ?? campaign.profile.gender) === 'female' ? 'vanguard' : 'citizen';
-    case 'spouse':
-      return gender === 'female' ? 'vanguard' : 'citizen';
     case 'heir':
       return gender === 'female' ? 'heir_female' : 'heir_male';
     case 'citizen':
@@ -1538,6 +1528,9 @@ function resolvePortraitForUnit(unit: CombatUnit, campaign: CampaignState): stri
   });
 }
 
+/** W2-A11Y-100 — the verdict sheet dialog is labelled by its own heading. */
+const VERDICT_SHEET_TITLE_ID = 'arena-verdict-sheet-title';
+
 export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   combat,
   campaign,
@@ -1714,6 +1707,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const verdictHeldSinceRef = useRef(-1);
   const humiliationPropsRef = useRef<THREE.Object3D[]>([]);
   const trialVerdictAutoOpenedRef = useRef<string | null>(null);
+  // W2-A11Y-100 — the verdict sheet is a keyboard dialog: focus moves into
+  // the sheet on open (auto-open or the Verdict chip), Tab / Shift+Tab are
+  // trapped inside it, Escape closes it and hands focus back to that chip.
+  const verdictSheetRef = useRef<HTMLDivElement | null>(null);
+  const verdictChipRef = useRef<HTMLButtonElement | null>(null);
+  const previousArenaOverlayRef = useRef<'bets' | 'humiliations' | 'schemes' | 'verdict' | null>(null);
 
   const arenaShow = combat.arenaShow;
   const hasArenaShow = Boolean(arenaShow);
@@ -1721,6 +1720,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   /** The real-time arena theatre: auto-open from the world's enter button, or
    * any show put into Full Screen Battle. Dense HUDs stay mounted behind HUD. */
   const arenaTheatre = Boolean(arenaShow && battleFullscreen);
+  /** The verdict sheet only exists as a dialog while the theatre is up and the
+   * verdict overlay is the open one (the outcome strip becomes that dialog). */
+  const verdictSheetOpen = arenaTheatre && arenaOverlay === 'verdict';
   /** The vetting rite reuses the show, but never pays a purse or sanctions a kill. */
   const isArenaTrial = combat.missionType === 'arena_trial';
   // Wave 8 — Action director camera. Starts armed for a real-time show that
@@ -1983,6 +1985,28 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     }
   }, [arenaShowLive, crowdIntensity]);
 
+  // Wave 2 — optional pre-rendered actor voice samples (public/audio/arena).
+  // Sample-first with procedural fallback: the loader is inert when files are
+  // missing, undecodable or Web Audio is unavailable, and every cue still
+  // synthesises through arenaAudio. The marker attributes on the container
+  // report progress (data-arena-actor-audio-loaded / -state).
+  useEffect(() => {
+    if (!arenaShowLive) return;
+    const container = containerRef.current;
+    try {
+      arenaActorAudio.attach(container);
+    } catch {
+      // Samples are an enhancement; procedural voices keep playing.
+    }
+    return () => {
+      try {
+        arenaActorAudio.detach(container);
+      } catch {
+        // ignore
+      }
+    };
+  }, [arenaShowLive]);
+
   useEffect(() => {
     if (!arenaShow) return;
     if (combat.phase !== 'victory' && combat.phase !== 'defeat') return;
@@ -2001,6 +2025,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       arenaAudio.stopArenaAmbience();
       arenaAudio.playArenaHorn(combat.phase === 'victory' ? 'victory' : 'defeat');
       arenaAudio.playArenaCrowd(combat.phase === 'victory' ? 'cheer' : 'gasp');
+      // Wave 2 — the verdict carries a leitmotif: the hero's Sovereign's Rise on
+      // victory, the Imperator's Iron Decree when the house itself falls.
+      arenaAudio.playArenaMotif(combat.phase === 'victory' ? 'hero' : 'imperator');
     } catch {
       // Sound is a nicety.
     }
@@ -2041,6 +2068,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     try {
       arenaAudio.playArenaCrowd('cheer');
       arenaAudio.playArenaCue('war_horn');
+      // Wave 2 — the Imperator's awe is answered by his motif (ducks the score).
+      arenaAudio.playArenaMotif('imperator');
     } catch {
       // Sound is a nicety.
     }
@@ -2057,6 +2086,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           arenaStartTimerRef.current = null;
         }
         arenaAudio.stopArenaAudio();
+        arenaActorAudio.dispose();
       } catch {
         // Sound is a nicety.
       }
@@ -3090,6 +3120,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         'data-arena-verdict-clip-time',
         'data-arena-ritual-level',
         'data-arena-inworld-markers',
+        'data-arena-actor-audio-loaded',
+        'data-arena-actor-audio-state',
       ]) container.removeAttribute(attr);
       // Wave 9 — the PiP camera owns no geometries/materials/textures and is
       // not in the scene graph; dropping the context reference is enough.
@@ -3326,7 +3358,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               campaign,
               isBeast,
               isTurretCombatUnit(unit),
-              Boolean(combat.spectacle),
             ),
             skeletalHologram:
               !isBeast &&
@@ -3499,8 +3530,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       const playEvent = (ev: CombatVisualEvent) => {
         // Wave 7 — one procedural cue per real-time visual event (safe no-op
         // without Web Audio); the AudioEngine mute is respected inside.
+        const voiceActor = arenaActorVoiceForUnit(unitById.get(ev.unitId));
         try {
-          arenaAudio.playArenaVisualEvent(ev, { includeMove: true });
+          arenaAudio.playArenaVisualEvent(ev, { includeMove: true, actor: voiceActor ?? undefined });
+          // Wave 2 — the hero's own combo flourish plays the Sovereign's Rise
+          // (throttled inside the engine). Wave 102 — one leitmotif per combo:
+          // the hero is not also answered with the Imperator's motif below
+          // (the Imperator's visual awe reaction still fires).
+          if (ev.kind === 'combo' && voiceActor === 'hero' && arenaShow && !hasDefeatEvent) {
+            arenaAudio.playArenaMotif('hero');
+          }
         } catch {
           // Sound is a nicety.
         }
@@ -3880,9 +3919,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               ctx.shakeStrength = Math.max(ctx.shakeStrength, 0.55);
             }
             // Wave 9 — the Imperator leans into a combo (awe) — unless the
-            // same batch already settles a fall.
+            // same batch already settles a fall. Wave 102 — a hero-owned combo
+            // already rings the Sovereign's Rise above, so the Imperator's
+            // motif answers only other units' combos: one leitmotif per combo.
             if (arenaShow && !hasDefeatEvent) {
               sceneRef.current?.stadium.triggerImperatorReaction?.('awe');
+              if (voiceActor !== 'hero') arenaAudio.playArenaMotif('imperator');
             }
             break;
           case 'buff':
@@ -5348,6 +5390,86 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     return () => window.removeEventListener('keydown', onEscape, true);
   }, [battleFullscreen, arenaOverlay]);
 
+  // W2-A11Y-100 — the verdict sheet is a real keyboard dialog. On open (the
+  // terminal auto-open or the Verdict chip) focus lands on its heading; after
+  // a slay / humiliation cinematic hides the sheet, it lands there again when
+  // the sheet comes back.
+  useEffect(() => {
+    if (!verdictSheetOpen) return;
+    const sheet = verdictSheetRef.current;
+    if (!sheet) return;
+    const heading = sheet.querySelector<HTMLElement>('[data-verdict-sheet-heading]');
+    const target = heading ?? sheet.querySelector<HTMLElement>('button:not([disabled])') ?? sheet;
+    target.focus({ preventScroll: true });
+  }, [verdictSheetOpen, Boolean(fatalityCine)]);
+
+  // W2-A11Y-100 — Tab and Shift+Tab cycle only through the verdict sheet's
+  // live controls (heading → close → enabled thumbs → receipt / conclude),
+  // never into the HUD behind the sheet. The capture listener keeps the trap
+  // alive even when a just-disabled thumb drops focus to <body>.
+  useEffect(() => {
+    if (!verdictSheetOpen) return;
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const sheet = verdictSheetRef.current;
+      if (!sheet) return;
+      const focusables = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (element) =>
+          element.tabIndex >= 0 &&
+          element.getClientRects().length > 0 &&
+          getComputedStyle(element).visibility !== 'hidden',
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const heading = sheet.querySelector<HTMLElement>('[data-verdict-sheet-heading]');
+      if (!active || !sheet.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && (active === first || active === heading)) {
+        event.preventDefault();
+        last.focus();
+        return;
+      }
+      if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onTab, true);
+    return () => window.removeEventListener('keydown', onTab, true);
+  }, [verdictSheetOpen]);
+
+  // W2-A11Y-100 — Escape (handled above) or the close button dismisses the
+  // verdict sheet; if that is where focus lived, hand it back to the Verdict
+  // chip in the gold header instead of dropping it on <body>. Choosing another
+  // header control leaves that control's own focus alone.
+  useEffect(() => {
+    const previous = previousArenaOverlayRef.current;
+    previousArenaOverlayRef.current = arenaOverlay;
+    if (previous !== 'verdict' || arenaOverlay === 'verdict') return;
+    const active = document.activeElement as HTMLElement | null;
+    const sheet = verdictSheetRef.current;
+    const focusLost =
+      !active ||
+      active === document.body ||
+      active === document.documentElement ||
+      Boolean(sheet && sheet.contains(active));
+    if (!focusLost) return;
+    const chip = verdictChipRef.current;
+    if (chip && chip.isConnected) chip.focus({ preventScroll: true });
+  }, [arenaOverlay]);
+
   // Lock page scroll while the fixed edge-to-edge battle root is up. This is
   // also what makes the CSS fallback feel like a real fullscreen mode.
   useEffect(() => {
@@ -5432,7 +5554,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     ) : null;
 
   const overlayChrome = 'px-2 py-1 rounded border text-[10px] font-mono-num uppercase disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
-  const arenaOverlayPanel = arenaTheatre && arenaOverlay ? (
+  // W2-A11Y-100 — the verdict is not a header-only panel any more: its sheet is
+  // the outcome container itself (dialog with heading, verdict, thumbs and the
+  // conclude action in one box). The other overlays keep this panel.
+  const arenaOverlayPanel = arenaTheatre && arenaOverlay && arenaOverlay !== 'verdict' ? (
     <div
       data-testid="arena-overlay-panel"
       data-kind={arenaOverlay}
@@ -6092,6 +6217,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     <button
                       type="button"
                       data-testid="arena-theatre-verdict-open"
+                      ref={verdictChipRef}
                       aria-pressed={arenaOverlay === 'verdict'}
                       onClick={() => setArenaOverlay((cur) => (cur === 'verdict' ? null : 'verdict'))}
                       className={`px-2 py-1 rounded text-[10px] font-mono-num uppercase border transition-colors ${
@@ -7582,7 +7708,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
           {/* Spectacle outcome: the verdict card, the thumbs, then one action */}
           {combat.spectacle && (combat.phase === 'victory' || combat.phase === 'defeat') && (
-            <div data-arena-theatre-outcome='true' className="px-5 pb-5 flex flex-col items-center gap-2">
+            <div data-arena-theatre-outcome='true' className="px-5 pb-5 flex flex-col items-center gap-2"
+              ref={verdictSheetRef}
+              role={verdictSheetOpen ? 'dialog' : undefined}
+              aria-modal={verdictSheetOpen ? 'true' : undefined}
+              aria-labelledby={verdictSheetOpen ? VERDICT_SHEET_TITLE_ID : undefined}
+              data-verdict-sheet={verdictSheetOpen ? 'true' : undefined}
+            >
+              {/* W2-A11Y-100 — in the clean theatre the outcome strip IS the
+                  verdict sheet: one dialog box with its own heading, close
+                  button, verdict card, thumbs and conclude action. */}
+              {verdictSheetOpen && (
+                <div className="mb-1 flex w-full items-center justify-between gap-3">
+                  <h2
+                    id={VERDICT_SHEET_TITLE_ID}
+                    data-verdict-sheet-heading='true'
+                    tabIndex={-1}
+                    className="font-display text-sm uppercase tracking-[0.25em] text-[#F5DBA0] outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[#D4A44A]"
+                  >
+                    The Verdict
+                  </h2>
+                  <button
+                    type="button"
+                    data-testid="arena-overlay-close"
+                    aria-label="Close verdict sheet"
+                    onClick={() => setArenaOverlay(null)}
+                    className="px-2 py-1 rounded border border-[#342C26] text-[#C6BAA6] hover:border-[#6B573C] text-xs"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
               {isArenaTrial ? (
                 <div
                   data-testid="spectacle-verdict"

@@ -1,0 +1,1270 @@
+{
+ "schema": "lex-atlantis/immersive-cast-wave2-royals/1",
+ "task": "t16 (tree-4af99d69286ccfbf, tasks=wave2-player,wave2-imperator)",
+ "title": "Wave-2 player heroes (sovereign_male, sovereign_female) and Imperator — rigged high-res skeletal characters with authored verdict clips",
+ "generatedBy": "scripts/blender/immersive_cast_wave2_royals.py",
+ "build": {
+  "blender": "5.3.1",
+  "mode": "headless: Blender -b --factory-startup --python scripts/blender/immersive_cast_wave2_royals.py -- [ids...] [--no-preview] [--no-deform]",
+  "rebuildCommand": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/immersive_cast_wave2_royals.py",
+  "verdictRebuild": "Blender -b --factory-startup -noaudio -P scripts/blender/arena_lastbreath_clips.py && node scripts/asset-provenance.mjs",
+  "axis": "glTF Y-up, character faces -Y in Blender (front -Y), ground origin at feet y=0, heights in metres"
+ },
+ "generator": {
+  "path": "scripts/blender/immersive_cast_wave2_royals.py",
+  "bytes": 65337,
+  "md5": "8fcee4458e3f0ffd645d1b8de88b1dfe",
+  "sha256": "bbaeccba206c7e942b16375f779a25bbd1b868d0e8fc3c31c4e4a07daf5ab2ae"
+ },
+ "frozenSixCastKitUntouched": true,
+ "materialsNote": "Materials are created by the shared scripts/blender/immersive_cast_kit.py with only a local wrapper in the wave-2 script that adds a Principled Emission Color texture for the AetherGlyph slot (icw2_aether_glyphs_512.png); emission strength is a constant on each emissive slot.",
+ "textures": {
+  "manifest": "docs/blender/immersive_cast_wave2_manifest.json",
+  "manifestBytes": 21651,
+  "md5": "b5759408692954c1f9143116642e87e6",
+  "sha256": "5b9a90d0f83df9f6a5ae30aa9a4bd78bd9b7429d0e9974227f6cd56c5ae47f0f",
+  "generator": "scripts/gimp/immersive_cast_wave2.py",
+  "note": "Wave-2 skins produced by gimp-artist-ds (t14) under public/textures/immersive-cast/wave2/; six-cast maps under public/textures/immersive-cast/ reused for skin, leather and bronze. Embedded at 512 px JPEG inside each GLB (wave2 file names lack _1024 suffix on normal maps, so normals are matched by the script's own loader)."
+ },
+ "characters": {
+  "sovereign_male": {
+   "id": "sovereign_male",
+   "label": "Sovereign of the Dawn (male player hero)",
+   "purpose": {
+    "sovereign_male": "Player-character male hero. Distinct adult male (32) silhouette with charcoal laurel-brocade coat, gilded sash, oxblood-lined cloak, bronze winged circlet, upright rune longsword.",
+    "sovereign_female": "Player-character female hero (vanguard variant). Adult female (29) silhouette with fitted ink-coat barathea bodice, soot-brocade capelet and cuffs, braided crown updo, winged bronze diadem, curved rune sabre.",
+    "imperator": "Emperor. Adult male (52) ruler with gilded feather cuirass, golden laurel wreath, silver imperial beard, oxblood velvet sash / cloak / pteruges, aether rune-wheel sceptre and orb."
+   },
+   "rigged": {
+    "path": "public/models/rigged/sovereign_male_rigged.glb",
+    "bytes": 1299124,
+    "md5": "3328928a0777af8118f21f69a875a696",
+    "sha256": "3703655f6b565cacd2a4415807b30a3b22d2ac0b9d486b00ae9e20cb06a0d3fe",
+    "triangles": 17712,
+    "vertices": 15855,
+    "primitives": 11,
+    "meshes": 1,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "materialSlots": [
+     "MAT-W2SOVM-Skin",
+     "MAT-W2SOVM-Hair",
+     "MAT-W2SOVM-SootBrocade",
+     "MAT-W2SOVM-OxbloodLining",
+     "MAT-W2SOVM-BootLeather",
+     "MAT-W2SOVM-Bronze",
+     "MAT-W2SOVM-BrassEdge",
+     "MAT-W2SOVM-HonedSteel",
+     "MAT-W2SOVM-DawnHolo",
+     "MAT-W2SOVM-GiltSilk",
+     "MAT-W2SOVM-InkRecess"
+    ],
+    "materialSlotCount": 11,
+    "embeddedImages": [
+     {
+      "name": "ic_skin_hatch",
+      "mime": "image/jpeg",
+      "bytes": 38967
+     },
+     {
+      "name": "icw2_sovereign_soot_brocade_normal",
+      "mime": "image/jpeg",
+      "bytes": 58865
+     },
+     {
+      "name": "icw2_sovereign_soot_brocade",
+      "mime": "image/jpeg",
+      "bytes": 27475
+     },
+     {
+      "name": "ic_umber_leather_normal",
+      "mime": "image/jpeg",
+      "bytes": 59698
+     },
+     {
+      "name": "ic_umber_leather",
+      "mime": "image/jpeg",
+      "bytes": 51194
+     },
+     {
+      "name": "ic_bronze_filigree_normal",
+      "mime": "image/jpeg",
+      "bytes": 60809
+     },
+     {
+      "name": "ic_bronze_filigree",
+      "mime": "image/jpeg",
+      "bytes": 51089
+     }
+    ],
+    "embeddedImageCount": 7,
+    "embeddedTextureBytes": 348097,
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "jointCount": 19,
+    "weights": {
+     "max_influences": 3,
+     "unweighted": 0,
+     "worst_sum_error": 8.568167686462402e-8,
+     "second_set": false,
+     "source_vertices": 9213,
+     "blended_vertices": 2929
+    },
+    "bboxMin": [
+     -0.4183,
+     0,
+     -0.3847
+    ],
+    "bboxMax": [
+     0.3857,
+     1.9493,
+     0.4903
+    ],
+    "bboxHeightM": 1.9493,
+    "badNormals": 0,
+    "degenerateTriangles": 0,
+    "unreferencedVertices": 0,
+    "uvPrimitives": 11,
+    "normalsAgainstFace": 3,
+    "checks": {
+     "1 mesh and 1 skin": true,
+     "19 joints": true,
+     "at least 11 primitives": true,
+     "every slot exported": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin": true
+    },
+    "failures": [],
+    "hashMatchesAudit": true
+   },
+   "unrigged": {
+    "path": "public/models/sovereign_male.glb",
+    "bytes": 973916,
+    "md5": "5970c7b0b23155a866b3d306738a1af8",
+    "sha256": "f14350b347979ea5844c93d4d2368da2881db46d52e2c95f08c9e3a02a7ac52d",
+    "triangles": 17712,
+    "vertices": 15855,
+    "primitives": 11,
+    "skins": 0,
+    "meshes": 1
+   },
+   "preview": {
+    "path": "docs/visuals/character_sovereign_male_preview.png",
+    "bytes": 3097043,
+    "md5": "8d605f8d41761ed5ed06a7b1387e30a4",
+    "sha256": "767ff55ad8de2cc43759350f553047e7fe6f963c2632e5d819ef31040af02e50",
+    "layout": "1860x1760 sheet, 6 Cycles renders: front, side, back / face close-up, stride-and-guard bend, deep-bend deformation"
+   },
+   "verdictClips": {
+    "path": "public/models/verdict/arena_lastbreath_sovereign_male.glb",
+    "bytes": 56592,
+    "md5": "6b653969c8b3d93dec534396e97a51e8",
+    "sha256": "d2fe1b41f3fe56a0f5f476c2bdcc246a88a01772fa3c3e9d62e6e08f10867cf1",
+    "sourceRig": {
+     "path": "public/models/rigged/sovereign_male_rigged.glb",
+     "sha256": "3703655f6b565cacd2a4415807b30a3b22d2ac0b9d486b00ae9e20cb06a0d3fe"
+    },
+    "clips": [
+     {
+      "name": "verdict_last_breath",
+      "seconds": 1.6,
+      "frames": 49,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     },
+     {
+      "name": "verdict_shame_writhe",
+      "seconds": 1.7,
+      "frames": 52,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     }
+    ]
+   },
+   "deformation": {
+    "stride and guard": {
+     "edges": 29686,
+     "p99_stretch": 1.209,
+     "max_stretch": 1.847,
+     "min_ratio": 0.177,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 2
+    },
+    "deep bend": {
+     "edges": 29686,
+     "p99_stretch": 1.362,
+     "max_stretch": 2.037,
+     "min_ratio": 0.195,
+     "edges_over_2x": {
+      "thighL/BrassEdge": 5
+     },
+     "triangles_under_10pct_area": 2
+    }
+   },
+   "parts": {
+    "body": 316,
+    "head": 1698,
+    "eye1iris": 80,
+    "eye1lid": 36,
+    "eye1brow": 44,
+    "eye-1iris": 80,
+    "eye-1lid": 36,
+    "eye-1brow": 44,
+    "mouthline": 46,
+    "hair": 540,
+    "circlet": 280,
+    "circletrim0.008": 224,
+    "circletrim-0.008": 224,
+    "circletbezel": 144,
+    "circletstone": 80,
+    "circletwing0.6": 60,
+    "circletwing-0.6": 60,
+    "footL": 300,
+    "soleL": 40,
+    "bootshaftL": 250,
+    "bootcuffL": 192,
+    "bootrimL": 128,
+    "ankstrapL": 112,
+    "ankbuckleL": 44,
+    "footR": 300,
+    "soleR": 40,
+    "bootshaftR": 250,
+    "bootcuffR": 192,
+    "bootrimR": 128,
+    "ankstrapR": 112,
+    "ankbuckleR": 44,
+    "coat": 1150,
+    "sleeveL": 400,
+    "shouldercapL": 340,
+    "capringL": 128,
+    "capstudL-1": 36,
+    "capstudL1": 36,
+    "cuffL": 192,
+    "cuffrimL": 128,
+    "bracerL": 192,
+    "bracerstudL-0.030": 36,
+    "bracerstudL0.030": 36,
+    "sleeveR": 400,
+    "shouldercapR": 340,
+    "capringR": 128,
+    "capstudR-1": 36,
+    "capstudR1": 36,
+    "cuffR": 192,
+    "cuffrimR": 128,
+    "bracerR": 192,
+    "bracerstudR-0.030": 36,
+    "bracerstudR0.030": 36,
+    "sash": 312,
+    "sashcord-0.036": 176,
+    "sashcord0.036": 176,
+    "belt": 288,
+    "buckle": 160,
+    "bucklegem": 80,
+    "bucklerivet0": 36,
+    "bucklerivet1": 36,
+    "bucklerivet2": 36,
+    "bucklerivet3": 36,
+    "bucklerivet4": 36,
+    "bucklerivet5": 36,
+    "bucklerivet6": 36,
+    "bucklerivet7": 36,
+    "baldric": 288,
+    "baldricstud2": 36,
+    "baldricstud6": 36,
+    "baldricstud10": 36,
+    "baldricstud14": 36,
+    "baldricstud18": 36,
+    "baldricring": 160,
+    "cloak": 392,
+    "cloakhem": 86,
+    "cloakedge0": 106,
+    "cloakedge8": 106,
+    "cloakfold2": 84,
+    "cloakfold6": 84,
+    "fibula-1": 128,
+    "fibulagem-1": 64,
+    "fibula1": 128,
+    "fibulagem1": 64,
+    "chaingold": 126,
+    "coatTailFrontR": 284,
+    "coatTailFrontRhem": 76,
+    "coatTailFrontRedgeR0": 68,
+    "coatTailFrontL": 284,
+    "coatTailFrontLhem": 76,
+    "coatTailFrontLedgeL0": 68,
+    "coatTailBackR": 284,
+    "coatTailBackRhem": 76,
+    "coatTailBackRedgeR0": 68,
+    "coatTailBackL": 284,
+    "coatTailBackLhem": 76,
+    "coatTailBackLedgeL0": 68,
+    "coatLipR": 76,
+    "coatLipL": 76,
+    "handR": 470,
+    "grip": 104,
+    "gripwire-0.058": 64,
+    "gripwire-0.032": 64,
+    "gripwire-0.006": 64,
+    "gripwire0.020": 64,
+    "gripwire0.046": 64,
+    "pommel": 100,
+    "pommelgem": 64,
+    "guard": 44,
+    "quillon-1": 64,
+    "guardstud-1": 36,
+    "quillon1": 64,
+    "guardstud1": 36,
+    "blade": 90,
+    "fuller": 44,
+    "runeglow-1": 52,
+    "runeglow1": 52,
+    "handL": 430,
+    "signet": 80
+   },
+   "uvScale": {
+    "MAT-W2SOVM-Skin": [
+     0.83,
+     1.02,
+     1.53
+    ],
+    "MAT-W2SOVM-SootBrocade": [
+     0.85,
+     1.02,
+     1.18
+    ],
+    "MAT-W2SOVM-BootLeather": [
+     0.84,
+     1,
+     1.14
+    ],
+    "MAT-W2SOVM-Bronze": [
+     0.94,
+     1.02,
+     1.35
+    ]
+   },
+   "edgeDefects": {
+    "boundaryEdges": {
+     "head": 0,
+     "hair": 0,
+     "bootshaftL": 0,
+     "bootshaftR": 0,
+     "shouldercapR": 0,
+     "handR": 0,
+     "handL": 0
+    },
+    "nonManifoldSharedBy3Plus": {
+     "head": 4,
+     "hair": 1,
+     "bootshaftL": 1,
+     "bootshaftR": 3,
+     "shouldercapR": 1,
+     "handR": 3,
+     "handL": 2
+    }
+   },
+   "doubledFacesRemoved": {},
+   "hiddenTrianglesRemoved": {
+    "body": 2384
+   }
+  },
+  "sovereign_female": {
+   "id": "sovereign_female",
+   "label": "Sovereign of the Hearth (female player hero / vanguard)",
+   "purpose": {
+    "sovereign_male": "Player-character male hero. Distinct adult male (32) silhouette with charcoal laurel-brocade coat, gilded sash, oxblood-lined cloak, bronze winged circlet, upright rune longsword.",
+    "sovereign_female": "Player-character female hero (vanguard variant). Adult female (29) silhouette with fitted ink-coat barathea bodice, soot-brocade capelet and cuffs, braided crown updo, winged bronze diadem, curved rune sabre.",
+    "imperator": "Emperor. Adult male (52) ruler with gilded feather cuirass, golden laurel wreath, silver imperial beard, oxblood velvet sash / cloak / pteruges, aether rune-wheel sceptre and orb."
+   },
+   "rigged": {
+    "path": "public/models/rigged/sovereign_female_rigged.glb",
+    "bytes": 1314900,
+    "md5": "d1d4fdf21672f5a8f6d8ffc1f1f4fce5",
+    "sha256": "a64f50d2d217e14b55ea421b856c65036c4f8ea577cfe99fe1d6c28f76b9e9a1",
+    "triangles": 16635,
+    "vertices": 14821,
+    "primitives": 11,
+    "meshes": 1,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "materialSlots": [
+     "MAT-W2SOVF-Skin",
+     "MAT-W2SOVF-Hair",
+     "MAT-W2SOVF-InkCoat",
+     "MAT-W2SOVF-SootBrocade",
+     "MAT-W2SOVF-InkTwill",
+     "MAT-W2SOVF-BootLeather",
+     "MAT-W2SOVF-Bronze",
+     "MAT-W2SOVF-BrassEdge",
+     "MAT-W2SOVF-HonedSteel",
+     "MAT-W2SOVF-DawnHolo",
+     "MAT-W2SOVF-InkRecess"
+    ],
+    "materialSlotCount": 11,
+    "embeddedImages": [
+     {
+      "name": "ic_skin_hatch",
+      "mime": "image/jpeg",
+      "bytes": 38967
+     },
+     {
+      "name": "icw2_sovereign_ink_coat_normal",
+      "mime": "image/jpeg",
+      "bytes": 45107
+     },
+     {
+      "name": "icw2_sovereign_ink_coat",
+      "mime": "image/jpeg",
+      "bytes": 33786
+     },
+     {
+      "name": "icw2_sovereign_soot_brocade_normal",
+      "mime": "image/jpeg",
+      "bytes": 34426
+     },
+     {
+      "name": "icw2_sovereign_soot_brocade",
+      "mime": "image/jpeg",
+      "bytes": 27475
+     },
+     {
+      "name": "ic_ink_twill",
+      "mime": "image/jpeg",
+      "bytes": 50726
+     },
+     {
+      "name": "ic_umber_leather_normal",
+      "mime": "image/jpeg",
+      "bytes": 45029
+     },
+     {
+      "name": "ic_umber_leather",
+      "mime": "image/jpeg",
+      "bytes": 51194
+     },
+     {
+      "name": "ic_bronze_filigree_normal",
+      "mime": "image/jpeg",
+      "bytes": 45859
+     },
+     {
+      "name": "ic_bronze_filigree",
+      "mime": "image/jpeg",
+      "bytes": 51089
+     }
+    ],
+    "embeddedImageCount": 10,
+    "embeddedTextureBytes": 423658,
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "jointCount": 19,
+    "weights": {
+     "max_influences": 3,
+     "unweighted": 0,
+     "worst_sum_error": 8.940696716308594e-8,
+     "second_set": false,
+     "source_vertices": 8521,
+     "blended_vertices": 3090
+    },
+    "bboxMin": [
+     -0.3433,
+     0,
+     -0.2488
+    ],
+    "bboxMax": [
+     0.3156,
+     1.8389,
+     0.4384
+    ],
+    "bboxHeightM": 1.8389,
+    "badNormals": 0,
+    "degenerateTriangles": 0,
+    "unreferencedVertices": 0,
+    "uvPrimitives": 11,
+    "normalsAgainstFace": 1,
+    "checks": {
+     "1 mesh and 1 skin": true,
+     "19 joints": true,
+     "at least 11 primitives": true,
+     "every slot exported": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin": true
+    },
+    "failures": [],
+    "hashMatchesAudit": true
+   },
+   "unrigged": {
+    "path": "public/models/sovereign_female.glb",
+    "bytes": 1010356,
+    "md5": "de509999b6e71191365c25f293b15145",
+    "sha256": "79bd0523909d707703a0fe3c2c75f473e6f3b069e764ff1d214ef233a1f4e047",
+    "triangles": 16635,
+    "vertices": 14821,
+    "primitives": 11,
+    "skins": 0,
+    "meshes": 1
+   },
+   "preview": {
+    "path": "docs/visuals/character_sovereign_female_preview.png",
+    "bytes": 3093300,
+    "md5": "1c6e279cf175d41bef2bbc60a4e4a243",
+    "sha256": "8538379fe6c7f0bc82b277b14610fde17f4831187a77a8096aea2f7ade36454a",
+    "layout": "1860x1760 sheet, 6 Cycles renders: front, side, back / face close-up, stride-and-guard bend, deep-bend deformation"
+   },
+   "verdictClips": {
+    "path": "public/models/verdict/arena_lastbreath_sovereign_female.glb",
+    "bytes": 56936,
+    "md5": "48ae18f076e728f536a4c25e5c7e5a5f",
+    "sha256": "356131476cbcf849db76589c93cf07346a71c46753507a55e888326d2297784e",
+    "sourceRig": {
+     "path": "public/models/rigged/sovereign_female_rigged.glb",
+     "sha256": "a64f50d2d217e14b55ea421b856c65036c4f8ea577cfe99fe1d6c28f76b9e9a1"
+    },
+    "clips": [
+     {
+      "name": "verdict_last_breath",
+      "seconds": 1.6,
+      "frames": 49,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     },
+     {
+      "name": "verdict_shame_writhe",
+      "seconds": 1.7,
+      "frames": 52,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     }
+    ]
+   },
+   "deformation": {
+    "stride and guard": {
+     "edges": 27849,
+     "p99_stretch": 1.258,
+     "max_stretch": 2.122,
+     "min_ratio": 0.234,
+     "edges_over_2x": {
+      "thighR/InkTwill": 2
+     },
+     "triangles_under_10pct_area": 0
+    },
+    "deep bend": {
+     "edges": 27849,
+     "p99_stretch": 1.434,
+     "max_stretch": 2.055,
+     "min_ratio": 0.177,
+     "edges_over_2x": {
+      "thighL/BrassEdge": 6,
+      "thighL/InkCoat": 6
+     },
+     "triangles_under_10pct_area": 3
+    }
+   },
+   "parts": {
+    "body": 173,
+    "head": 1700,
+    "eye1iris": 80,
+    "eye1lid": 36,
+    "eye1brow": 44,
+    "eye-1iris": 80,
+    "eye-1lid": 36,
+    "eye-1brow": 44,
+    "mouthline": 46,
+    "hair": 600,
+    "braid0": 208,
+    "braid3": 208,
+    "bun": 100,
+    "hairpin": 36,
+    "hairpinstud": 64,
+    "diadem": 212,
+    "diadembezel": 112,
+    "diademstone": 80,
+    "diademwing-1": 40,
+    "diademwing1": 40,
+    "footL": 280,
+    "soleL": 40,
+    "bootshaftL": 250,
+    "bootcuffL": 192,
+    "bootrimL": 128,
+    "ankstrapL": 112,
+    "ankgemL": 64,
+    "footR": 280,
+    "soleR": 40,
+    "bootshaftR": 250,
+    "bootcuffR": 192,
+    "bootrimR": 128,
+    "ankstrapR": 112,
+    "ankgemR": 64,
+    "trousers": 760,
+    "bodice": 1300,
+    "collar": 216,
+    "collarrim": 144,
+    "sleeveL": 400,
+    "epauleL": 192,
+    "epaulerimL": 128,
+    "cuffL": 192,
+    "cuffrimL": 128,
+    "bracerL": 192,
+    "bracerstudL-0.029": 36,
+    "bracerstudL0.029": 36,
+    "sleeveR": 398,
+    "epauleR": 192,
+    "epaulerimR": 128,
+    "cuffR": 192,
+    "cuffrimR": 128,
+    "bracerR": 192,
+    "bracerstudR-0.029": 36,
+    "bracerstudR0.029": 36,
+    "sash": 288,
+    "sashstud2": 36,
+    "sashstud6": 36,
+    "sashstud10": 36,
+    "sashstud14": 36,
+    "sashstud18": 36,
+    "girdle": 288,
+    "girdledge-0.030": 192,
+    "girdledge0.030": 192,
+    "buckle": 144,
+    "bucklegem": 80,
+    "girdlestud0": 36,
+    "girdlestud1": 36,
+    "girdlestud2": 36,
+    "girdlestud3": 36,
+    "girdlestud4": 36,
+    "girdlestud5": 36,
+    "capelet": 164,
+    "capelethem": 66,
+    "capeletrib0": 44,
+    "capeletrib6": 44,
+    "capeletrib3": 44,
+    "coatTailFrontR": 252,
+    "coatTailFrontRhem": 76,
+    "coatTailFrontRedgeR0": 60,
+    "coatTailFrontL": 252,
+    "coatTailFrontLhem": 76,
+    "coatTailFrontLedgeL0": 60,
+    "coatTailBackR": 252,
+    "coatTailBackRhem": 76,
+    "coatTailBackRedgeR0": 60,
+    "coatTailBackL": 252,
+    "coatTailBackLhem": 76,
+    "coatTailBackLedgeL0": 60,
+    "handR": 440,
+    "grip": 92,
+    "gripwire-0.052": 64,
+    "gripwire-0.026": 64,
+    "gripwire0.000": 64,
+    "gripwire0.026": 64,
+    "gripwire0.048": 64,
+    "pommel": 100,
+    "pommelgem": 64,
+    "guard": 44,
+    "quillon-1": 64,
+    "guardstud-1": 36,
+    "quillon1": 64,
+    "guardstud1": 36,
+    "knuckle": 66,
+    "blade": 102,
+    "runeglow-1": 68,
+    "runeglow1": 68,
+    "handL": 400,
+    "signet": 80
+   },
+   "uvScale": {
+    "MAT-W2SOVF-Skin": [
+     0.83,
+     1.03,
+     1.53
+    ],
+    "MAT-W2SOVF-InkCoat": [
+     0.69,
+     1,
+     1.35
+    ],
+    "MAT-W2SOVF-SootBrocade": [
+     0.86,
+     1,
+     1.15
+    ],
+    "MAT-W2SOVF-InkTwill": [
+     0.97,
+     1.11,
+     1.4
+    ],
+    "MAT-W2SOVF-BootLeather": [
+     0.93,
+     1.06,
+     1.35
+    ],
+    "MAT-W2SOVF-Bronze": [
+     0.95,
+     1.03,
+     1.35
+    ]
+   },
+   "edgeDefects": {
+    "boundaryEdges": {
+     "body": 0,
+     "head": 0,
+     "hair": 0,
+     "bootshaftR": 0,
+     "trousers": 0,
+     "sleeveL": 0,
+     "handR": 0,
+     "handL": 0
+    },
+    "nonManifoldSharedBy3Plus": {
+     "body": 1,
+     "head": 5,
+     "hair": 2,
+     "bootshaftR": 4,
+     "trousers": 1,
+     "sleeveL": 1,
+     "handR": 4,
+     "handL": 2
+    }
+   },
+   "doubledFacesRemoved": {},
+   "hiddenTrianglesRemoved": {
+    "body": 2327
+   }
+  },
+  "imperator": {
+   "id": "imperator",
+   "label": "Imperator (emperor)",
+   "purpose": {
+    "sovereign_male": "Player-character male hero. Distinct adult male (32) silhouette with charcoal laurel-brocade coat, gilded sash, oxblood-lined cloak, bronze winged circlet, upright rune longsword.",
+    "sovereign_female": "Player-character female hero (vanguard variant). Adult female (29) silhouette with fitted ink-coat barathea bodice, soot-brocade capelet and cuffs, braided crown updo, winged bronze diadem, curved rune sabre.",
+    "imperator": "Emperor. Adult male (52) ruler with gilded feather cuirass, golden laurel wreath, silver imperial beard, oxblood velvet sash / cloak / pteruges, aether rune-wheel sceptre and orb."
+   },
+   "rigged": {
+    "path": "public/models/rigged/imperator_rigged.glb",
+    "bytes": 1402996,
+    "md5": "413a67a34b38f261a4c8b2c609fe9898",
+    "sha256": "6d958a8077c7c60ba6d86f65ebf6d92514826a0c6185b317909cb07b625a82ae",
+    "triangles": 17848,
+    "vertices": 17496,
+    "primitives": 11,
+    "meshes": 1,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "materialSlots": [
+     "MAT-W2IMP-Skin",
+     "MAT-W2IMP-Hair",
+     "MAT-W2IMP-Pearl",
+     "MAT-W2IMP-GildedBronze",
+     "MAT-W2IMP-OxbloodVelvet",
+     "MAT-W2IMP-RegalLeather",
+     "MAT-W2IMP-BrassEdge",
+     "MAT-W2IMP-Ebony",
+     "MAT-W2IMP-AetherGlyph",
+     "MAT-W2IMP-AetherCore",
+     "MAT-W2IMP-InkRecess"
+    ],
+    "materialSlotCount": 11,
+    "embeddedImages": [
+     {
+      "name": "ic_skin_hatch",
+      "mime": "image/jpeg",
+      "bytes": 38967
+     },
+     {
+      "name": "icw2_imperator_gilded_bronze_normal",
+      "mime": "image/jpeg",
+      "bytes": 57152
+     },
+     {
+      "name": "icw2_imperator_gilded_bronze",
+      "mime": "image/jpeg",
+      "bytes": 50802
+     },
+     {
+      "name": "icw2_imperator_oxblood_velvet_normal",
+      "mime": "image/jpeg",
+      "bytes": 56742
+     },
+     {
+      "name": "icw2_imperator_oxblood_velvet",
+      "mime": "image/jpeg",
+      "bytes": 18774
+     },
+     {
+      "name": "ic_umber_leather_normal",
+      "mime": "image/jpeg",
+      "bytes": 59698
+     },
+     {
+      "name": "ic_umber_leather",
+      "mime": "image/jpeg",
+      "bytes": 51194
+     },
+     {
+      "name": "icw2_aether_glyphs_512",
+      "mime": "image/png",
+      "bytes": 32100
+     }
+    ],
+    "embeddedImageCount": 8,
+    "embeddedTextureBytes": 365429,
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "jointCount": 19,
+    "weights": {
+     "max_influences": 4,
+     "unweighted": 0,
+     "worst_sum_error": 1.1734664440155029e-7,
+     "second_set": false,
+     "source_vertices": 9302,
+     "blended_vertices": 2462
+    },
+    "bboxMin": [
+     -0.4738,
+     0,
+     -0.4207
+    ],
+    "bboxMax": [
+     0.4097,
+     2.0091,
+     0.4064
+    ],
+    "bboxHeightM": 2.0091,
+    "badNormals": 0,
+    "degenerateTriangles": 0,
+    "unreferencedVertices": 0,
+    "uvPrimitives": 11,
+    "normalsAgainstFace": 5,
+    "checks": {
+     "1 mesh and 1 skin": true,
+     "19 joints": true,
+     "at least 11 primitives": true,
+     "every slot exported": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin": true
+    },
+    "failures": [],
+    "hashMatchesAudit": true
+   },
+   "unrigged": {
+    "path": "public/models/imperator.glb",
+    "bytes": 1044812,
+    "md5": "0a65806e61a72b28411399ef032fb5a0",
+    "sha256": "90ff6fab9835a45399ba945f56c3121d894f64445dc1d0959f7c7b1742d6fd82",
+    "triangles": 17848,
+    "vertices": 17496,
+    "primitives": 11,
+    "skins": 0,
+    "meshes": 1
+   },
+   "preview": {
+    "path": "docs/visuals/character_imperator_preview.png",
+    "bytes": 3408618,
+    "md5": "623bc67908c36b34fbbd67cb7db178a4",
+    "sha256": "586e461bd82feda4a6d4ade7c24f087457100209c024af9a4f8a4b858dc7a735",
+    "layout": "1860x1760 sheet, 6 Cycles renders: front, side, back / face close-up, stride-and-guard bend, deep-bend deformation"
+   },
+   "verdictClips": {
+    "path": "public/models/verdict/arena_lastbreath_imperator.glb",
+    "bytes": 56928,
+    "md5": "2e8c6d349b78413c4646acdccbbc0d34",
+    "sha256": "0c71c6bda0321dae6c16dc61dcde1222c657dba8ed1ce1ba13b2800c1b6285a7",
+    "sourceRig": {
+     "path": "public/models/rigged/imperator_rigged.glb",
+     "sha256": "6d958a8077c7c60ba6d86f65ebf6d92514826a0c6185b317909cb07b625a82ae"
+    },
+    "clips": [
+     {
+      "name": "verdict_last_breath",
+      "seconds": 1.6,
+      "frames": 49,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     },
+     {
+      "name": "verdict_shame_writhe",
+      "seconds": 1.7,
+      "frames": 52,
+      "fps": 30,
+      "tracks": 19,
+      "contactSeconds": 0.45
+     }
+    ]
+   },
+   "deformation": {
+    "stride and guard": {
+     "edges": 31333,
+     "p99_stretch": 1.17,
+     "max_stretch": 1.795,
+     "min_ratio": 0.529,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0
+    },
+    "deep bend": {
+     "edges": 31333,
+     "p99_stretch": 1.24,
+     "max_stretch": 1.752,
+     "min_ratio": 0.15,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 1
+    }
+   },
+   "parts": {
+    "body": 1800,
+    "head": 1500,
+    "eye1white": 120,
+    "eye1iris": 80,
+    "eye1lid": 36,
+    "eye1brow": 44,
+    "eye-1white": 120,
+    "eye-1iris": 80,
+    "eye-1lid": 36,
+    "eye-1brow": 44,
+    "mouthline": 46,
+    "hair": 340,
+    "beard": 290,
+    "moustache-1": 44,
+    "moustache1": 44,
+    "laurelstem-1": 100,
+    "laurel-12-55": 36,
+    "laurel-12+55": 36,
+    "laurel-14-55": 36,
+    "laurel-14+55": 36,
+    "laurel-16-55": 36,
+    "laurel-16+55": 36,
+    "laurel-18-55": 36,
+    "laurel-18+55": 36,
+    "laurel-110-55": 36,
+    "laurel-110+55": 36,
+    "laurelberry-1": 36,
+    "laurelstem1": 100,
+    "laurel12-55": 36,
+    "laurel12+55": 36,
+    "laurel14-55": 36,
+    "laurel14+55": 36,
+    "laurel16-55": 36,
+    "laurel16+55": 36,
+    "laurel18-55": 36,
+    "laurel18+55": 36,
+    "laurel110-55": 36,
+    "laurel110+55": 36,
+    "laurelberry1": 36,
+    "cuirass": 1020,
+    "necktrim": 160,
+    "cuirasshem": 160,
+    "chestglyph": 118,
+    "chestring": 144,
+    "chesthub": 36,
+    "sash": 264,
+    "sashborder-1": 176,
+    "sashborder1": 176,
+    "sashbrooch": 96,
+    "sashgem": 36,
+    "pauldronL": 192,
+    "pauldroncrownL": 96,
+    "pauldronrimL": 96,
+    "pauldronstudL-2": 36,
+    "pauldronstudL0": 36,
+    "pauldronstudL2": 36,
+    "armillaL": 96,
+    "armillarimL": 96,
+    "pauldronR": 192,
+    "pauldroncrownR": 96,
+    "pauldronrimR": 96,
+    "pauldronstudR-2": 36,
+    "pauldronstudR0": 36,
+    "pauldronstudR2": 36,
+    "armillaR": 96,
+    "armillarimR": 96,
+    "pteruges0": 44,
+    "pteruges1": 44,
+    "pteruges2": 44,
+    "pteruges3": 44,
+    "pteruges4": 44,
+    "pteruges5": 44,
+    "pteruges6": 44,
+    "pteruges7": 44,
+    "pteruges8": 44,
+    "pteruges9": 44,
+    "pteruges10": 44,
+    "pteruges11": 44,
+    "pteruges12": 44,
+    "pteruges13": 44,
+    "cincture": 264,
+    "cincturetrim-0.034": 160,
+    "cincturetrim0.034": 160,
+    "buckle": 160,
+    "bucklegem": 48,
+    "bucklerivet0": 36,
+    "bucklerivet1": 36,
+    "bucklerivet2": 36,
+    "bucklerivet3": 36,
+    "bucklerivet4": 36,
+    "bucklerivet5": 36,
+    "bucklerivet6": 36,
+    "bucklerivet7": 36,
+    "bucklerivet8": 36,
+    "bucklerivet9": 36,
+    "pterweight0": 20,
+    "pterweight1": 20,
+    "pterweight2": 20,
+    "pterweight3": 20,
+    "pterweight4": 20,
+    "pterweight5": 20,
+    "pterweight6": 20,
+    "pterweight7": 20,
+    "pterweight8": 20,
+    "pterweight9": 20,
+    "pterweight10": 20,
+    "pterweight11": 20,
+    "pterweight12": 20,
+    "pterweight13": 20,
+    "greaveL": 176,
+    "greavetrimL-0.132": 108,
+    "greavetrimL+0.132": 108,
+    "greavridgeL": 60,
+    "kneebossL": 64,
+    "kneegemL": 36,
+    "greaveR": 176,
+    "greavetrimR-0.132": 108,
+    "greavetrimR+0.132": 108,
+    "greavridgeR": 60,
+    "kneebossR": 64,
+    "kneegemR": 36,
+    "footL": 230,
+    "soleL": 40,
+    "sandstrapL0": 36,
+    "sandstrapL1": 36,
+    "ankletL": 96,
+    "footR": 230,
+    "soleR": 40,
+    "sandstrapR0": 36,
+    "sandstrapR1": 36,
+    "ankletR": 96,
+    "cloak": 316,
+    "cloakhem": 60,
+    "cloakedge0": 76,
+    "cloakedge7": 76,
+    "cloakfold2": 76,
+    "cloakfold4": 76,
+    "cloakfold6": 76,
+    "fibula-1": 96,
+    "fibulagm-1": 36,
+    "fibula1": 96,
+    "fibulagm1": 36,
+    "chaingold": 84,
+    "handR": 470,
+    "haft": 152,
+    "haftwrap": 92,
+    "haftring-0.122": 96,
+    "haftring-0.004": 96,
+    "haftring0.116": 96,
+    "butt": 64,
+    "buttgem": 36,
+    "finialcollar": 144,
+    "sceptreward": 94,
+    "sceptrewardb": 94,
+    "wheelrim": 176,
+    "wheelrimb": 176,
+    "wheelray0": 20,
+    "wheelray1": 20,
+    "wheelray2": 20,
+    "wheelray3": 20,
+    "wheelray4": 20,
+    "wheelray5": 20,
+    "wheelray6": 20,
+    "wheelray7": 20,
+    "wheelray8": 20,
+    "wheelray9": 20,
+    "wheelhub": 48,
+    "wheelhubb": 48,
+    "wheelhorn-1": 76,
+    "wheelhorngem-1": 36,
+    "wheelhorn1": 76,
+    "wheelhorngem1": 36,
+    "handL": 440,
+    "orb": 168,
+    "orbring1": 144,
+    "orbring2": 144,
+    "orbfinial": 64,
+    "orbcrown": 80
+   },
+   "uvScale": {
+    "MAT-W2IMP-Skin": [
+     0.81,
+     1.05,
+     1.31
+    ],
+    "MAT-W2IMP-GildedBronze": [
+     0.88,
+     1,
+     1.11
+    ],
+    "MAT-W2IMP-OxbloodVelvet": [
+     0.87,
+     1.01,
+     1.15
+    ],
+    "MAT-W2IMP-RegalLeather": [
+     0.95,
+     1,
+     1.06
+    ]
+   },
+   "edgeDefects": {
+    "boundaryEdges": {
+     "body": 0,
+     "head": 0,
+     "hair": 0,
+     "chestglyph": 0,
+     "footR": 0,
+     "handR": 0,
+     "sceptreward": 0,
+     "sceptrewardb": 0,
+     "handL": 0
+    },
+    "nonManifoldSharedBy3Plus": {
+     "body": 5,
+     "head": 6,
+     "hair": 4,
+     "chestglyph": 2,
+     "footR": 1,
+     "handR": 1,
+     "sceptreward": 2,
+     "sceptrewardb": 2,
+     "handL": 7
+    }
+   },
+   "doubledFacesRemoved": {},
+   "hiddenTrianglesRemoved": {}
+  }
+ },
+ "verdictClips": {
+  "generator": {
+   "path": "scripts/blender/arena_lastbreath_clips.py",
+   "bytes": 38101,
+   "md5": "48c52de82613d6142affbd699e00728f",
+   "sha256": "dd1b14549e4ccc681aad9f5fbb3745c476927b6d66a0ab3d24e26e6bf493a2fd"
+  },
+  "manifest": {
+   "path": "docs/blender/arena_lastbreath_manifest.json",
+   "bytes": 16801,
+   "md5": "2390452af7f54eadfa87cb84fe7b1431",
+   "sha256": "5b22ff72af61e246610a290ef69c501d29445fb09c45c7a59357539b9439d67c"
+  },
+  "rigCount": 14,
+  "totals": {
+   "files": 14,
+   "bytes": 794244,
+   "tris": 0,
+   "textures": 0,
+   "meshes": 0,
+   "materials": 0
+  },
+  "addedRigs": [
+   "sovereign_male",
+   "sovereign_female",
+   "imperator"
+  ],
+  "note": "RIGS appended with the three wave-2 rigs and MAX_TOTAL_BYTES raised 11→14 per-file caps. The generator rewrites all 14 armature-only verdict GLBs (2 clips each, 19 tracks)."
+ },
+ "knownLimitations": [
+  "Stylised procedural (signed-distance sculpt + polygon decimation) characters, not photoreal scans.",
+  "sovereign_female: deep-bend extreme pose still has 12 edges over 2x stretch on the coat hem braid / skirt (thighL/BrassEdge 6, thighL/InkCoat 6) and stride has 2 on trousers (thighR/InkTwill); p99.234/0.177 min_ratio with 0/3 tiny triangles. Accepted as minor cloth stretch at the hem.",
+  "sovereign_male: deep-bend extreme pose has 5 edges over 2x on the coat hem braid (thighL/BrassEdge); no other edge >2x.",
+  "imperator: no edge over 2x in either test pose; 1 triangle under 10% area in deep bend (knee/greave crease).",
+  "Edge audit: every part has boundary=0 (closed); a few sculpted parts have edges shared by 3+ faces from surface-nets decimation (reported per part under edgeDefects); degenerate triangles 0, bad normals 0, unreferenced vertices 0, unweighted vertices 0, worst weight-sum error < 1.2e-7.",
+  "Wave-2 maps are embedded for slots declaring base_color_texture or emissive_texture; normal maps auto-match *_normal_512.jpg; metallic/roughness stay scalar constants per the texture manifest.",
+  "docs/blender/arena_lastbreath_manifest.json was regenerated to 14 rigs; docs/blender/immersive_cast_offspring_manifest.json (owned by the offspring task) recorded the previous 11-rig manifest hash and needs its verdict_clips manifest digest refreshed by its owner. scripts/asset-provenance.mjs reported 3 mismatches at the time of writing: that stale digest, plus two pre-existing ones unrelated to this task (immersive_cast_beast_manifest.json generatorSha256 for scripts/blender/living_cast_beasts.py; living_cast_manifest.json sovereign_hound path owned by another task)."
+ ]
+}

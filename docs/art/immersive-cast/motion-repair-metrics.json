@@ -1,0 +1,983 @@
+{
+ "task": "t11 \u2014 Repair motion: gait crouch, hound/lion flexion, hound jaw; motion evidence for new cast",
+ "attempt_id": "30da1061-54e8-425f-ba00-06605df179c9",
+ "date": "2025-12-24",
+ "tree": "tree-4af99d69286ccfbf",
+ "acceptance": {
+  "humanoidKneeAtHeelStrike_maxDeg_over12rigs": 9,
+  "target": "<= 10",
+  "humanoidKneePeak_maxDeg": 60,
+  "targetPeak": "55-65",
+  "quadrupedHindLegPeak_maxDeg": 73.5,
+  "targetQuad": "<= 75",
+  "quadrupedBeforeMaxDeg": 100.9,
+  "fangWeightedToHead": true,
+  "sheet": "docs/visuals/immersive-cast-motion-sheet.png 1850x3200 \u00b7 16 labelled rows \u00b7 6 new humanoids + lion + hound \u00b7 walk 8 + attack 8"
+ },
+ "humanoidWalk": {
+  "civic_citizen": {
+   "before": {
+    "contactDeg": [
+     23.5,
+     23.5
+    ],
+    "loadingDeg": [
+     29.1,
+     29.1
+    ],
+    "midStanceDeg": [
+     26.9,
+     26.9
+    ],
+    "toeOffDeg": [
+     56.1,
+     56.1
+    ],
+    "peakDeg": 66.1,
+    "minDeg": 9,
+    "peakAt": 0.722,
+    "slipTotal_m": 0.012,
+    "pelvisDeltaMin_m": -0.038,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     9,
+     9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     50.3,
+     50.3
+    ],
+    "peakDeg": 60,
+    "minDeg": 9,
+    "peakAt": 0.731,
+    "slipTotal_m": 0.01,
+    "pelvisDeltaMin_m": -0.023,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "madchen_vanguard": {
+   "before": {
+    "contactDeg": [
+     14.3,
+     14.3
+    ],
+    "loadingDeg": [
+     24.2,
+     24.2
+    ],
+    "midStanceDeg": [
+     24.8,
+     24.8
+    ],
+    "toeOffDeg": [
+     53.9,
+     53.9
+    ],
+    "peakDeg": 63.7,
+    "minDeg": 8.9,
+    "peakAt": 0.722,
+    "slipTotal_m": 0.014,
+    "pelvisDeltaMin_m": -0.038,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     50.8,
+     50.8
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.732,
+    "slipTotal_m": 0.014,
+    "pelvisDeltaMin_m": -0.031,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "executioner_carnifex_imperii": {
+   "before": {
+    "contactDeg": [
+     19.3,
+     16.4
+    ],
+    "loadingDeg": [
+     26.9,
+     25.4
+    ],
+    "midStanceDeg": [
+     25.4,
+     25.2
+    ],
+    "toeOffDeg": [
+     52.8,
+     53.8
+    ],
+    "peakDeg": 63.5,
+    "minDeg": 8.9,
+    "peakAt": 0.722,
+    "slipTotal_m": 0.016,
+    "pelvisDeltaMin_m": -0.042,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     49,
+     49.3
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.738,
+    "slipTotal_m": 0.015,
+    "pelvisDeltaMin_m": -0.032,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "heir_female": {
+   "before": {
+    "contactDeg": [
+     14.3,
+     14.3
+    ],
+    "loadingDeg": [
+     24.2,
+     24.2
+    ],
+    "midStanceDeg": [
+     24.8,
+     24.8
+    ],
+    "toeOffDeg": [
+     53.9,
+     53.9
+    ],
+    "peakDeg": 63.7,
+    "minDeg": 8.9,
+    "peakAt": 0.722,
+    "slipTotal_m": 0.014,
+    "pelvisDeltaMin_m": -0.039,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     50.9,
+     50.9
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.738,
+    "slipTotal_m": 0.014,
+    "pelvisDeltaMin_m": -0.031,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "heir_male": {
+   "before": {
+    "contactDeg": [
+     23.5,
+     23.5
+    ],
+    "loadingDeg": [
+     29.1,
+     29.1
+    ],
+    "midStanceDeg": [
+     26.9,
+     26.9
+    ],
+    "toeOffDeg": [
+     56.1,
+     56.1
+    ],
+    "peakDeg": 66.1,
+    "minDeg": 9,
+    "peakAt": 0.722,
+    "slipTotal_m": 0.012,
+    "pelvisDeltaMin_m": -0.038,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     9,
+     9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     50.3,
+     50.3
+    ],
+    "peakDeg": 60,
+    "minDeg": 9,
+    "peakAt": 0.735,
+    "slipTotal_m": 0.01,
+    "pelvisDeltaMin_m": -0.023,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "psychiatrist_medicus_mentis": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     24,
+     24
+    ],
+    "midStanceDeg": [
+     25.2,
+     25.2
+    ],
+    "toeOffDeg": [
+     46.6,
+     46.7
+    ],
+    "peakDeg": 58.2,
+    "minDeg": 8.9,
+    "peakAt": 0.75,
+    "slipTotal_m": 0.024,
+    "pelvisDeltaMin_m": -0.039,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     44.2,
+     44.2
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.738,
+    "slipTotal_m": 0.024,
+    "pelvisDeltaMin_m": -0.032,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "murmillo_bulwark": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     28.2,
+     28.2
+    ],
+    "midStanceDeg": [
+     26.6,
+     26.6
+    ],
+    "toeOffDeg": [
+     29.1,
+     29.1
+    ],
+    "peakDeg": 50.4,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.042,
+    "pelvisDeltaMin_m": -0.041,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     22.7,
+     22.7
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.742,
+    "slipTotal_m": 0.04,
+    "pelvisDeltaMin_m": -0.026,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "retiarius_netcaster": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     27.7,
+     27.7
+    ],
+    "midStanceDeg": [
+     26.8,
+     26.8
+    ],
+    "toeOffDeg": [
+     24.5,
+     24.5
+    ],
+    "peakDeg": 49.2,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.048,
+    "pelvisDeltaMin_m": -0.043,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     18.1,
+     18.1
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.74,
+    "slipTotal_m": 0.046,
+    "pelvisDeltaMin_m": -0.031,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "barbarian_warlord": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     28.3,
+     28.3
+    ],
+    "midStanceDeg": [
+     27,
+     27
+    ],
+    "toeOffDeg": [
+     28.2,
+     28.2
+    ],
+    "peakDeg": 50.1,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.046,
+    "pelvisDeltaMin_m": -0.045,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     21.5,
+     21.5
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.739,
+    "slipTotal_m": 0.044,
+    "pelvisDeltaMin_m": -0.029,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "speculatrix_shade": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     27.3,
+     27.3
+    ],
+    "midStanceDeg": [
+     25.9,
+     25.9
+    ],
+    "toeOffDeg": [
+     23.9,
+     23.9
+    ],
+    "peakDeg": 49.4,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.046,
+    "pelvisDeltaMin_m": -0.042,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     17.6,
+     17.6
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.725,
+    "slipTotal_m": 0.046,
+    "pelvisDeltaMin_m": -0.03,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "praetoria_sentinel": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     27.7,
+     27.7
+    ],
+    "midStanceDeg": [
+     26.5,
+     26.5
+    ],
+    "toeOffDeg": [
+     24.9,
+     24.9
+    ],
+    "peakDeg": 49.3,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.048,
+    "pelvisDeltaMin_m": -0.045,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     18.5,
+     18.5
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.732,
+    "slipTotal_m": 0.048,
+    "pelvisDeltaMin_m": -0.032,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  },
+  "matrona_consort": {
+   "before": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     27.6,
+     27.6
+    ],
+    "midStanceDeg": [
+     25.4,
+     25.4
+    ],
+    "toeOffDeg": [
+     29.1,
+     29.1
+    ],
+    "peakDeg": 50.7,
+    "minDeg": 8.9,
+    "peakAt": 0.778,
+    "slipTotal_m": 0.038,
+    "pelvisDeltaMin_m": -0.037,
+    "leanAtContactDeg": 6.1,
+    "leanMeanDeg": 5.4
+   },
+   "after": {
+    "contactDeg": [
+     8.9,
+     8.9
+    ],
+    "loadingDeg": [
+     18.5,
+     18.5
+    ],
+    "midStanceDeg": [
+     11,
+     11
+    ],
+    "toeOffDeg": [
+     23.1,
+     23.1
+    ],
+    "peakDeg": 60,
+    "minDeg": 8.9,
+    "peakAt": 0.743,
+    "slipTotal_m": 0.036,
+    "pelvisDeltaMin_m": -0.025,
+    "leanAtContactDeg": 4.1,
+    "leanMeanDeg": 3.4
+   }
+  }
+ },
+ "quadrupedTrot": {
+  "sovereign_hound_highres": {
+   "before": {
+    "fore": {
+     "contactDeg": 9.4,
+     "loadingDeg": 39.1,
+     "midStanceDeg": 55,
+     "toeOffDeg": 71.9,
+     "peakDeg": 98.7,
+     "peakAt": 0.667,
+     "minDeg": 9.4,
+     "slipTotal_m": 0.008,
+     "stancePenetration_m": 0.002
+    },
+    "hind": {
+     "contactDeg": 36.6,
+     "loadingDeg": 50.1,
+     "midStanceDeg": 38.7,
+     "toeOffDeg": 78.8,
+     "peakDeg": 100.9,
+     "peakAt": 0.222,
+     "minDeg": 32,
+     "slipTotal_m": 0.01,
+     "stancePenetration_m": 0
+    }
+   },
+   "after": {
+    "fore": {
+     "contactDeg": 10.5,
+     "loadingDeg": 14.9,
+     "midStanceDeg": 42.6,
+     "toeOffDeg": 67,
+     "peakDeg": 72.6,
+     "peakAt": 0.472,
+     "minDeg": 9.4,
+     "slipTotal_m": 0.01,
+     "stancePenetration_m": 0
+    },
+    "hind": {
+     "contactDeg": 36.6,
+     "loadingDeg": 24.1,
+     "midStanceDeg": 26.5,
+     "toeOffDeg": 69.2,
+     "peakDeg": 73.5,
+     "peakAt": 0,
+     "minDeg": 18.7,
+     "slipTotal_m": 0.013,
+     "stancePenetration_m": 0
+    }
+   },
+   "beforePelvisDeltaMin_m": -0.049,
+   "afterPelvisDeltaMin_m": -0.043
+  },
+  "arena_lion_highres": {
+   "before": {
+    "fore": {
+     "contactDeg": 9.8,
+     "loadingDeg": 41.5,
+     "midStanceDeg": 55.5,
+     "toeOffDeg": 67.6,
+     "peakDeg": 97.2,
+     "peakAt": 0.694,
+     "minDeg": 9.8,
+     "slipTotal_m": 0.008,
+     "stancePenetration_m": 0.001
+    },
+    "hind": {
+     "contactDeg": 37,
+     "loadingDeg": 50.8,
+     "midStanceDeg": 38.5,
+     "toeOffDeg": 75,
+     "peakDeg": 100.9,
+     "peakAt": 0.222,
+     "minDeg": 30.3,
+     "slipTotal_m": 0.009,
+     "stancePenetration_m": 0
+    }
+   },
+   "after": {
+    "fore": {
+     "contactDeg": 10.8,
+     "loadingDeg": 14.9,
+     "midStanceDeg": 43.1,
+     "toeOffDeg": 61.5,
+     "peakDeg": 69,
+     "peakAt": 0.472,
+     "minDeg": 9.8,
+     "slipTotal_m": 0.01,
+     "stancePenetration_m": 0.001
+    },
+    "hind": {
+     "contactDeg": 35.5,
+     "loadingDeg": 21.7,
+     "midStanceDeg": 26.5,
+     "toeOffDeg": 63.6,
+     "peakDeg": 70.1,
+     "peakAt": 0.972,
+     "minDeg": 17,
+     "slipTotal_m": 0.013,
+     "stancePenetration_m": 0
+    }
+   },
+   "beforePelvisDeltaMin_m": -0.052,
+   "afterPelvisDeltaMin_m": -0.046
+  }
+ },
+ "bite": {
+  "before": {
+   "headPitchDeltaDeg": [
+    -8.0,
+    3.7
+   ],
+   "neckPitchDeltaDeg": [
+    -25.2,
+    12.5
+   ],
+   "headJawAngleDeg": {
+    "rest": 51.2,
+    "max": 86.7
+   }
+  },
+  "after": {
+   "headPitchDeltaDeg": [
+    -5.7,
+    2.7
+   ],
+   "neckPitchDeltaDeg": [
+    -14.9,
+    7.4
+   ],
+   "headJawAngleDeg": {
+    "rest": 51.2,
+    "max": 70.6
+   }
+  },
+  "clamp": "quadrupedAttackPose bite: spine 0.10\u21920.06*drive, neck 0.34\u21920.20*neck, head -0.30\u2192-0.16*neck, jaw 0.62\u21920.34*jaw (radians)",
+  "note": "probe /private/tmp/t11_bite_probe2.mts: world-space pitch from bone +Y axis; head-jaw angle between head and jaw bone +Y axes"
+ },
+ "fangWeights": {
+  "before": "hound Fang 152 verts -> spine:152 (MAT-LC-Hound-Fang); hound Nose spine:164 + jaw:92 + head:142; lion Lion-Fang 76 -> spine; lion Nose spine:266",
+  "after": "hound Fang -> head:152; hound Nose head:306 jaw:92; lion Fang -> head:76; lion Nose head:572",
+  "rootCause": "scripts/blender/rig_highres_cast.py assign_quad keyword list lacked fang/pupil/gape -> fell through to spine; GLBs patched in place (JOINTS_0/WEIGHTS_0) and generator keyword list fixed (fang,pupil,gape)",
+  "files": [
+   "public/models/rigged/sovereign_hound_highres_rigged.glb",
+   "public/models/rigged/arena_lion_highres_rigged.glb",
+   "scripts/blender/rig_highres_cast.py"
+  ]
+ },
+ "repoHarnessAfter": {
+  "murmillo_bulwark": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.04,
+   "attackPeaks": {
+    "slash": 0.497,
+    "thrust": 0.475,
+    "slam": 0.615,
+    "cast": 0.618,
+    "overhead": 0.555,
+    "cleave": 0.545,
+    "combo": 0.338,
+    "salute": 0.42
+   }
+  },
+  "retiarius_netcaster": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.046,
+   "attackPeaks": {
+    "slash": 0.492,
+    "thrust": 0.47,
+    "slam": 0.613,
+    "cast": 0.6,
+    "overhead": 0.552,
+    "cleave": 0.542,
+    "combo": 0.33,
+    "salute": 0.42
+   }
+  },
+  "barbarian_warlord": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.044,
+   "attackPeaks": {
+    "slash": 0.497,
+    "thrust": 0.477,
+    "slam": 0.615,
+    "cast": 0.62,
+    "overhead": 0.555,
+    "cleave": 0.547,
+    "combo": 0.338,
+    "salute": 0.42
+   }
+  },
+  "speculatrix_shade": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.046,
+   "attackPeaks": {
+    "slash": 0.49,
+    "thrust": 0.468,
+    "slam": 0.613,
+    "cast": 0.595,
+    "overhead": 0.552,
+    "cleave": 0.542,
+    "combo": 0.328,
+    "salute": 0.42
+   }
+  },
+  "praetoria_sentinel": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.048,
+   "attackPeaks": {
+    "slash": 0.492,
+    "thrust": 0.472,
+    "slam": 0.615,
+    "cast": 0.605,
+    "overhead": 0.552,
+    "cleave": 0.545,
+    "combo": 0.333,
+    "salute": 0.42
+   }
+  },
+  "matrona_consort": {
+   "contactDeg": [
+    8.9,
+    8.9
+   ],
+   "peakDeg": 60,
+   "slipTotal_m": 0.036,
+   "attackPeaks": {
+    "slash": 0.492,
+    "thrust": 0.465,
+    "slam": 0.615,
+    "cast": 0.595,
+    "overhead": 0.552,
+    "cleave": 0.542,
+    "combo": 0.33,
+    "salute": 0.42
+   }
+  },
+  "sovereign_hound_highres": {
+   "contactDeg": [
+    10.5,
+    10.5,
+    36.6,
+    36.6
+   ],
+   "peakDeg": 73.5,
+   "slipTotal_m": 0.046,
+   "attackPeaks": {
+    "claw": 0.53,
+    "bite": 0.5
+   }
+  },
+  "arena_lion_highres": {
+   "contactDeg": [
+    10.8,
+    10.8,
+    35.5,
+    35.5
+   ],
+   "peakDeg": 70.1,
+   "slipTotal_m": 0.046,
+   "attackPeaks": {
+    "claw": 0.53,
+    "bite": 0.5
+   }
+  }
+ },
+ "artifacts": {
+  "src/components/world3d/skinnedCastAnimation.ts": {
+   "bytes": 61499,
+   "md5": "6762f41c0a529ad9b68e0b839c6f2e27"
+  },
+  "src/game/skinnedCastAnimation.test.ts": {
+   "bytes": 18115,
+   "md5": "4843973af6bb82b3546dd7710f979afa"
+  },
+  "scripts/blender/rig_highres_cast.py": {
+   "bytes": 13389,
+   "md5": "c275b3c4a43d24e377593866544819eb"
+  },
+  "public/models/rigged/sovereign_hound_highres_rigged.glb": {
+   "bytes": 497644,
+   "md5": "7202df17cc62bc1dbb7d539fa47ba8be"
+  },
+  "public/models/rigged/arena_lion_highres_rigged.glb": {
+   "bytes": 455060,
+   "md5": "dc4da0f4f6af0966a92850cd370f9cd8"
+  },
+  "docs/visuals/immersive-cast-motion-sheet.png": {
+   "bytes": 1492492,
+   "md5": "bed92ee2a28f1bcf74201ae9d19dc639"
+  },
+  "scripts/animation/immersive_cast_motion_sheet.mts": {
+   "bytes": 7374,
+   "md5": "33b88b4362b04a47dadce2838184056b"
+  },
+  "scripts/animation/immersive_cast_motion_sheet_labels.py": {
+   "bytes": 2179,
+   "md5": "a59770d6172dc5ea20b3304ed765a932"
+  },
+  "scripts/animation/immersive_cast_motion_sheet_spec.json": {
+   "bytes": 2063,
+   "md5": "79ffc22f6d60ecf02261a7330ff2faa9"
+  },
+  "scripts/animation/immersive_cast_motion_metrics.mts": {
+   "bytes": 7893,
+   "md5": "e79c9991a4c503e29075f11114797094"
+  }
+ },
+ "commands": [
+  "./node_modules/.bin/tsx --test src/game/skinnedCastAnimation.test.ts  -> 7 pass",
+  "./node_modules/.bin/tsx --test src/game/scene3dAnimation.test.ts src/game/verdictClips.test.ts src/game/combatAnimation.test.ts -> 13/10/10 pass",
+  "./node_modules/.bin/tsc --noEmit -> exit 0",
+  "./node_modules/.bin/tsx scripts/animation/immersive_cast_motion_sheet.mts && python3 scripts/animation/immersive_cast_motion_sheet_labels.py -> docs/visuals/immersive-cast-motion-sheet.png",
+  "./node_modules/.bin/tsx scripts/animation/immersive_cast_motion_metrics.mts [ids] [out] -> /tmp/immersive_cast_motion_metrics.json"
+ ],
+ "notes": [
+  "before values for new humanoids and beasts measured from HEAD source copy /private/tmp/t11_before.ts with same harness; old 6 from /private/tmp/t11_m2_before_old.json",
+  "stance penetration on new humanoid rigs (0.051-0.069 m) and lateral slip existed before and were not changed (sole-point estimate from foot bone rest offset)",
+  "attack clips verified: humanoid slash, lion claw, hound bite peaks shown in repoHarnessAfter attackPeaks"
+ ]
+}

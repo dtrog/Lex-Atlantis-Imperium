@@ -468,6 +468,51 @@ function clampIntValue(value: unknown, min: number, max: number, fallback: numbe
   return Math.max(min, Math.min(max, Math.round(numeric)));
 }
 
+/**
+ * Documented bounds for LLM-authored numbers (min, max, fallback). They mirror
+ * the schema lines in the `/api/expand-doctrine` and `/api/audience` prompts and
+ * the client-side guards in `CouncilView.tsx`. Model JSON is untrusted input:
+ * a single unbounded delta would otherwise flow straight into campaign arithmetic.
+ */
+type NumericBound = readonly [min: number, max: number, fallback: number];
+const DOCTRINE_PAYLOAD_BOUNDS: Record<string, NumericBound> = {
+  dinariiCost: [110, 220, 150],
+  oppositionDelta: [-25, -10, -15],
+  regulationDelta: [-25, -10, -15],
+  dominanceDelta: [6, 14, 9],
+  ethicalDebtDelta: [-2, 4, 1],
+};
+const MISSION_PAYLOAD_BOUNDS: Record<string, NumericBound> = {
+  bonusDinarii: [90, 220, 150],
+};
+const AUDIENCE_LAW_PAYLOAD_BOUNDS: Record<string, NumericBound> = {
+  dinariiCost: [90, 200, 120],
+  dominanceDelta: [4, 12, 8],
+  oppositionDelta: [-18, -6, -12],
+  regulationDelta: [-18, -6, -12],
+};
+const AUDIENCE_MISSION_PAYLOAD_BOUNDS: Record<string, NumericBound> = {
+  bonusDinarii: [100, 220, 150],
+};
+
+/**
+ * Clamp every bounded numeric key present on a model-authored payload, keeping
+ * all other keys verbatim. Non-numeric, NaN and missing values fall back to
+ * the schema default; finite out-of-range values are pinned to the nearest bound.
+ */
+function clampPayloadNumbers(
+  payload: Record<string, unknown>,
+  bounds: Record<string, NumericBound>
+): Record<string, unknown> {
+  const clamped: Record<string, unknown> = { ...payload };
+  for (const key of Object.keys(bounds)) {
+    if (!(key in clamped)) continue;
+    const [min, max, fallback] = bounds[key];
+    clamped[key] = clampIntValue(clamped[key], min, max, fallback);
+  }
+  return clamped;
+}
+
 function parseJsonObject(text: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(text);
   if (!isPlainObject(parsed)) {
@@ -1189,9 +1234,15 @@ async function startServer() {
         prompt,
       });
 
+      // Model-authored doctrine/mission numbers are clamped to the schema
+      // bounds above before they reach the client's campaign arithmetic.
+      const clampedData = clampPayloadNumbers(
+        outcome.result,
+        mode === 'mission' ? MISSION_PAYLOAD_BOUNDS : DOCTRINE_PAYLOAD_BOUNDS
+      );
       return res.json({
         kind: mode,
-        data: outcome.result,
+        data: clampedData,
         provider: outcome.providerUsed,
         model: outcome.modelUsed,
         failoverUsed: outcome.failoverUsed,
@@ -2462,9 +2513,11 @@ Citizen Petition: "${String(petition).slice(0, 500) || 'Requesting sovereign cou
         dominanceDelta: clampIntValue(parsed.dominanceDelta, -5, 8, 3),
         dinariiDelta: clampIntValue(parsed.dinariiDelta, -40, 120, 40),
         ethicalDelta: clampIntValue(parsed.ethicalDelta, -10, 10, 0),
-        proposedLaw: isPlainObject(parsed.proposedLaw) ? parsed.proposedLaw : null,
+        proposedLaw: isPlainObject(parsed.proposedLaw)
+          ? clampPayloadNumbers(parsed.proposedLaw, AUDIENCE_LAW_PAYLOAD_BOUNDS)
+          : null,
         commissionedMission: isPlainObject(parsed.commissionedMission)
-          ? parsed.commissionedMission
+          ? clampPayloadNumbers(parsed.commissionedMission, AUDIENCE_MISSION_PAYLOAD_BOUNDS)
           : null,
         provider: outcome.providerLabel,
         model: outcome.modelUsed,

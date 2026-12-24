@@ -1,15 +1,15 @@
 {
   "schema": "lex-atlantis.arena-lastbreath-clips.v1",
   "generator": "scripts/blender/arena_lastbreath_clips.py",
-  "generatorSha256": "079b3ecd6440093ece90261a477a8fff02f9e9e4fe1650626ada6be3ce9b21b9",
+  "generatorSha256": "dd1b14549e4ccc681aad9f5fbb3745c476927b6d66a0ab3d24e26e6bf493a2fd",
   "blender": "5.3.1",
   "rebuild": "Blender -b --factory-startup -noaudio -P scripts/blender/arena_lastbreath_clips.py && node scripts/asset-provenance.mjs",
   "fps": 30,
   "contactSeconds": 0.45,
-  "rigCount": 5,
+  "rigCount": 14,
   "totals": {
-    "files": 5,
-    "bytes": 284488,
+    "files": 14,
+    "bytes": 794244,
     "tris": 0,
     "textures": 0,
     "meshes": 0,
@@ -141,11 +141,11 @@
     },
     {
       "path": "public/models/verdict/arena_lastbreath_heir_female.glb",
-      "bytes": 56904,
-      "sha256": "4efe6ab95410a1106f55e78dae23a68b84431aa5ca2b264922fcca35896234d9",
+      "bytes": 56692,
+      "sha256": "3b916b549dd45492c5a708a85e3d9ae080001191e0557c974cf7063e3afd9516",
       "sourceRig": {
         "path": "public/models/rigged/heir_female_rigged.glb",
-        "sha256": "c1e604be748cff913b7b9c819a1fe0e7e8904a8e1a246ac26317c55fa067b370"
+        "sha256": "d0d801625c1d48c1e7b190bf694040459c7c7c2974e038c78edf44b8fbe97464"
       },
       "clips": [
         {
@@ -182,11 +182,380 @@
     },
     {
       "path": "public/models/verdict/arena_lastbreath_heir_male.glb",
-      "bytes": 57048,
-      "sha256": "0c4560523105026724e4ccd7d6ae1ae912cf5505cc2dea741aeab7fc9cb28b7d",
+      "bytes": 56792,
+      "sha256": "7179e0d28a8159547e0cc6add841ebb630a8b43667b900164ac63a1813b19d16",
       "sourceRig": {
         "path": "public/models/rigged/heir_male_rigged.glb",
-        "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
+        "sha256": "e4e7651a220e653efff41363732b22e0b66b3072fcb9e94ab31391d975d85feb"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_murmillo_bulwark.glb",
+      "bytes": 56620,
+      "sha256": "f627a077ddc93cef59c11093f2f7ce9b4a1dc2602c6641052b6006a1d1013053",
+      "sourceRig": {
+        "path": "public/models/rigged/murmillo_bulwark_rigged.glb",
+        "sha256": "f4f3ebf08f99b2628c008ec39b9ee3849176dad07f9fbbdcffbcfba002885646"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_retiarius_netcaster.glb",
+      "bytes": 56848,
+      "sha256": "98b1882312a7703021427b1c4871e233ecfac107e57bf2060aa6d07bb75345af",
+      "sourceRig": {
+        "path": "public/models/rigged/retiarius_netcaster_rigged.glb",
+        "sha256": "43f159ae41420243d6989ee7f1120f9021297545b5556b70f4b4e93e6bd57fd8"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_barbarian_warlord.glb",
+      "bytes": 56608,
+      "sha256": "5eb9a83e30f4f51ad7c0fcfe100823732a2f630ad8384456559a9b0069855d58",
+      "sourceRig": {
+        "path": "public/models/rigged/barbarian_warlord_rigged.glb",
+        "sha256": "8e2e9b54ab07be3d945a9172b384e783b5eec347f7cee35e60c63b38de6bafa1"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_speculatrix_shade.glb",
+      "bytes": 56640,
+      "sha256": "4df06d9034c288037e1d7772d27f1217989bfc20ee6934e0505cbd636442dd48",
+      "sourceRig": {
+        "path": "public/models/rigged/speculatrix_shade_rigged.glb",
+        "sha256": "9262670c8a9cab20044e148d221af9a95ea886d466d5985ab20950277ed12c0c"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_praetoria_sentinel.glb",
+      "bytes": 56632,
+      "sha256": "412b33cd5905510eea87f087521e359d20b46957ea41d07a47de5a98a7176faf",
+      "sourceRig": {
+        "path": "public/models/rigged/praetoria_sentinel_rigged.glb",
+        "sha256": "bd45a1aae7abf1069793a9e4613dfd33bd9f381c8ffafe29febe872faaff6dba"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_matrona_consort.glb",
+      "bytes": 56420,
+      "sha256": "c676c971964dfcf4e95c5c175277fd6bd349a89dca8d5adda6eb2e5920dd9dfe",
+      "sourceRig": {
+        "path": "public/models/rigged/matrona_consort_rigged.glb",
+        "sha256": "a74cd2d638229b922f0e4cd7c9b3a25e9eb783299ef21d2c1549b2e4afd82267"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_sovereign_male.glb",
+      "bytes": 56592,
+      "sha256": "d2fe1b41f3fe56a0f5f476c2bdcc246a88a01772fa3c3e9d62e6e08f10867cf1",
+      "sourceRig": {
+        "path": "public/models/rigged/sovereign_male_rigged.glb",
+        "sha256": "3703655f6b565cacd2a4415807b30a3b22d2ac0b9d486b00ae9e20cb06a0d3fe"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_sovereign_female.glb",
+      "bytes": 56936,
+      "sha256": "356131476cbcf849db76589c93cf07346a71c46753507a55e888326d2297784e",
+      "sourceRig": {
+        "path": "public/models/rigged/sovereign_female_rigged.glb",
+        "sha256": "a64f50d2d217e14b55ea421b856c65036c4f8ea577cfe99fe1d6c28f76b9e9a1"
+      },
+      "clips": [
+        {
+          "name": "verdict_last_breath",
+          "seconds": 1.6,
+          "frames": 49,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
+        },
+        {
+          "name": "verdict_shame_writhe",
+          "seconds": 1.7,
+          "frames": 52,
+          "fps": 30,
+          "tracks": 19,
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
+        }
+      ],
+      "tris": 0,
+      "textures": []
+    },
+    {
+      "path": "public/models/verdict/arena_lastbreath_imperator.glb",
+      "bytes": 56928,
+      "sha256": "0c71c6bda0321dae6c16dc61dcde1222c657dba8ed1ce1ba13b2800c1b6285a7",
+      "sourceRig": {
+        "path": "public/models/rigged/imperator_rigged.glb",
+        "sha256": "6d958a8077c7c60ba6d86f65ebf6d92514826a0c6185b317909cb07b625a82ae"
       },
       "clips": [
         {

@@ -8,8 +8,11 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BattleSummary, type BattleRoleReveal } from '../components/BattleSummary';
 import { civicRoleDuties, performCivicRoleDuty } from './civicRoleEngine';
-import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
+import { advanceArenaShow, startArenaShow } from './arenaShow';
+import { createCombatEncounter } from './combatEngine';
+import { answerVettingInquiry, checkOfficeEligibility, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
 import { getGuidedNextStep } from './progressionGuide';
+import { spectacleVerdict } from './spectacleInterventions';
 import { createInitialCampaign } from './strategyEngine';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -114,19 +117,46 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const app = await read('App.tsx');
   const overlay = await read('components/VettingSpeechOverlay.tsx');
   const world = await read('components/ImperiumWorld3DView.tsx');
-  assert.ok(app.includes('voiceEngine.unlock()'), 'the first gesture primes speech');
-  assert.ok(app.includes("speaker: 'examinator'"), 'the verdict is spoken as Examinator');
-  assert.ok(overlay.includes('voiceEngine.speak(pendingInquiry.question'), 'the current question is voiced');
-  assert.ok(overlay.includes('All four inquiries are recorded. Only the sand remains.'), 'the duel call is voiced');
-  assert.ok(world.includes('data-testid="world3d-voice-dossier"'), 'the dossier exposes one explicit Speak button');
-  assert.ok(world.includes('voiceSpeakerForEntity(selectedEntity.id)'), 'the dossier casts by entity');
+  assert.equal(app.includes('voiceEngine'), false, 'the first gesture no longer primes speech');
+  assert.equal(app.includes("speaker: 'examinator'"), false, 'the verdict is no longer spoken as Examinator');
+  assert.equal(overlay.includes('voiceEngine'), false, 'the current question is no longer voiced');
+  assert.ok(overlay.includes('All four inquiries are recorded. Only the sand remains.'), 'the duel call stays on screen, unvoiced');
+  assert.equal(world.includes('data-testid="world3d-voice-dossier"'), false, 'the dossier exposes no Speak button');
+  assert.equal(world.includes('voiceSpeakerForEntity(selectedEntity.id)'), false, 'the dossier no longer casts by entity');
+}],
+  ['Wave 102 — a spared Trial of the Thumb still seals Civis Atlantis at 20 Dominance', () => {
+  const fresh = createInitialCampaign(PROFILE);
+  let campaign = fresh;
+  for (const inq of fresh.vetting.inquiries ?? VETTING_INQUIRIES) {
+    const idx = inq.options.findIndex((option) => option.isAligned);
+    campaign = answerVettingInquiry(campaign, inq.id, idx).state;
+  }
+  let combat = startArenaShow(createCombatEncounter(campaign.nations[0], 'arena_trial', campaign), campaign);
+  let elapsedMs = 0;
+  while (!combat.arenaShow?.finished && elapsedMs < 25_000) {
+    const tick = advanceArenaShow(campaign, combat, 100);
+    campaign = tick.campaign;
+    combat = tick.combat;
+    elapsedMs += 100;
+  }
+  assert.equal(combat.arenaShow?.finished, true, 'the real trial terminates');
+  const verdict = spectacleVerdict(campaign, combat, 'spare');
+  assert.equal(verdict.ok, true, verdict.message);
+  assert.equal(verdict.campaign.dominance, 16, 'the spare costs 2 Dominance on the sand');
+  const sealed = completeVettingDuel(verdict.campaign);
+  assert.equal(sealed.vetting.completed, true);
+  assert.equal(sealed.dominance, 20, 'the seal floor restores the spared Civis to 20 Dominance, not the old 18');
+  assert.equal(sealed.currentOfficeId, 'civis');
+  assert.ok(sealed.unlockedOfficeIds.includes('civis'));
+  assert.equal(checkOfficeEligibility(sealed, 'civis').eligible, true, 'the restored Civis can hold the office');
+  assert.equal(sealed.dinarii, verdict.campaign.dinarii + 120, 'the seal still pays its 120 DA');
 }],
 ];
 
 
 
 
-test('worldFirstOnboarding.test.ts — 4 cases', async () => {
+test('worldFirstOnboarding.test.ts — 5 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

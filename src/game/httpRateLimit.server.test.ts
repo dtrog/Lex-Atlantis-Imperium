@@ -1,6 +1,7 @@
 // @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import http from 'node:http';
 import net from 'node:net';
 import type { Readable } from 'node:stream';
 import test from 'node:test';
@@ -129,6 +130,82 @@ function rawHttpRequest(port: number, requestLine: string, body = ''): Promise<R
   });
 }
 
+/**
+ * Loopback-only OpenAI-compatible stub for the LLM payload-clamp case. Each
+ * request pops the next canned assistant message; the real server still runs
+ * its own failover, extraction, clamping and response serialization.
+ */
+async function startStubProvider(
+  responses: Array<Record<string, unknown>>
+): Promise<{ baseUrl: string; calls: () => number; close: () => Promise<void> }> {
+  let calls = 0;
+  const queue = [...responses];
+  const stub = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      calls += 1;
+      const payload = queue.shift() ?? {};
+      res.writeHead(200, { 'content-type': 'application/json', connection: 'close' });
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
+    });
+  });
+  await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
+  const address = stub.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  assert.ok(port > 0, 'stub provider bound to an ephemeral loopback port');
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    calls: () => calls,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        stub.close((err) => (err ? reject(err) : resolve()));
+        stub.closeAllConnections();
+      }),
+  };
+}
+
+function doctrineProbe(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    clauseCode: '§99.1 Lex Clamp',
+    title: 'Probe Doctrine',
+    latinPrinciple: 'Modus omnia servat.',
+    description: 'Clamp probe doctrine.',
+    dinariiCost: 150,
+    oppositionDelta: -15,
+    regulationDelta: -15,
+    dominanceDelta: 9,
+    ethicalDebtDelta: 1,
+    ...overrides,
+  };
+}
+
+function missionProbe(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    title: 'Probe Mission',
+    targetNationId: 'europa',
+    missionType: 'siege',
+    markusBriefing: 'Strike cleanly.',
+    tacticalObjective: 'Clamp probe objective.',
+    bonusDinarii: 150,
+    historicalPrecedent: 'Probe precedent.',
+    ...overrides,
+  };
+}
+
+function lawProbe(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    clauseCode: '§99.2 Lex Ligata',
+    title: 'Probe Law',
+    latinPrinciple: 'Lex ligat.',
+    description: 'Clamp probe law.',
+    dinariiCost: 120,
+    dominanceDelta: 8,
+    oppositionDelta: -12,
+    regulationDelta: -12,
+    ...overrides,
+  };
+}
+
 // Both real-server cases keep their original 90s per-case watchdog; the aggregate
 // registration owns the sum of both boot budgets (2 × 90s + margin).
 const CASES: Array<[caseName: string, run: () => void | Promise<void>, timeoutMs?: number]> = [
@@ -214,9 +291,168 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>, timeoutMs
     await stopServer(child);
   }
   }, 90000],
+  ['L1: the real server clamps LLM-authored doctrine, mission and audience numbers to schema bounds', async () => {
+  const stub = await startStubProvider([
+    // 0 — doctrine, upper-bound probes (100000 / 999999)
+    doctrineProbe({ dinariiCost: 100000, oppositionDelta: 999999, regulationDelta: -100000, dominanceDelta: 100000, ethicalDebtDelta: 999999 }),
+    // 1 — doctrine, lower-bound probes (-100000 / 100000)
+    doctrineProbe({ dinariiCost: -100000, oppositionDelta: -100000, regulationDelta: 100000, dominanceDelta: -100000, ethicalDebtDelta: -100000 }),
+    // 2 — doctrine, non-numeric values fall back instead of poisoning arithmetic
+    doctrineProbe({ dinariiCost: 'not-a-number', oppositionDelta: null, regulationDelta: '', dominanceDelta: {}, ethicalDebtDelta: [] }),
+    // 3 — mission, upper-bound probe
+    missionProbe({ bonusDinarii: 999999 }),
+    // 4 — mission, lower-bound probe
+    missionProbe({ bonusDinarii: -100000 }),
+    // 5 — mission, non-numeric fallback
+    missionProbe({ bonusDinarii: 'free money' }),
+    // 6 — audience, upper/lower/nested probes
+    {
+      verdict: 'GRANTED',
+      speech: 'The Throne answers the clamp probe.',
+      decreeSummary: 'Probe decree.',
+      dominanceDelta: 999999,
+      dinariiDelta: -100000,
+      ethicalDelta: 100000,
+      proposedLaw: lawProbe({ dinariiCost: 999999, dominanceDelta: -100000, oppositionDelta: -100000, regulationDelta: 100000 }),
+      commissionedMission: missionProbe({ bonusDinarii: 999999 }),
+    },
+    // 7 — audience, opposite-side probes
+    {
+      verdict: 'CONDITIONAL',
+      speech: 'The Throne answers again.',
+      decreeSummary: 'Probe decree two.',
+      dominanceDelta: -100000,
+      dinariiDelta: 100000,
+      ethicalDelta: -100000,
+      proposedLaw: lawProbe({ dinariiCost: -100000, dominanceDelta: 100000, oppositionDelta: 999999, regulationDelta: -100000 }),
+      commissionedMission: missionProbe({ bonusDinarii: -100000 }),
+    },
+    // 8 — audience, non-numeric fallbacks
+    {
+      verdict: 'DENIED',
+      speech: 'The Throne denies the malformed probe.',
+      decreeSummary: 'Probe decree three.',
+      dominanceDelta: 'x',
+      dinariiDelta: null,
+      ethicalDelta: undefined,
+      proposedLaw: lawProbe({ dinariiCost: 'x', dominanceDelta: 'x', oppositionDelta: 'x', regulationDelta: 'x' }),
+      commissionedMission: missionProbe({ bonusDinarii: 'x' }),
+    },
+  ]);
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: '0',
+      HOST: '127.0.0.1',
+      DISABLE_HMR: 'true',
+      DEFAULT_LLM_PROVIDER: 'custom_openai',
+      DEFAULT_LLM_MODEL: 'stub-model',
+      CUSTOM_OPENAI_BASE_URL: stub.baseUrl,
+      CUSTOM_OPENAI_API_KEY: 'local-stub-key',
+      CUSTOM_OPENAI_MODEL: 'stub-model',
+      GEMINI_API_KEY: '',
+      OPENAI_API_KEY: '',
+      OPENROUTER_API_KEY: '',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    const port = await waitForPort(child);
+    const base = `http://127.0.0.1:${port}`;
+    const post = async (route: string, body: unknown) => {
+      const res = await fetch(`${base}${route}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      return { status: res.status, json };
+    };
+
+    const dHigh = await post('/api/expand-doctrine', { kind: 'doctrine', themePrompt: 'upper probe' });
+    assert.equal(dHigh.status, 200, `doctrine upper probe status: ${JSON.stringify(dHigh.json).slice(0, 200)}`);
+    assert.equal(dHigh.json.kind, 'doctrine');
+    assert.equal(dHigh.json.data.clauseCode, '§99.1 Lex Clamp', 'non-numeric doctrine fields pass through verbatim');
+    assert.equal(dHigh.json.data.dinariiCost, 220, 'doctrine dinariiCost upper bound');
+    assert.equal(dHigh.json.data.oppositionDelta, -10, 'doctrine oppositionDelta upper bound');
+    assert.equal(dHigh.json.data.regulationDelta, -25, 'doctrine regulationDelta lower bound');
+    assert.equal(dHigh.json.data.dominanceDelta, 14, 'doctrine dominanceDelta upper bound');
+    assert.equal(dHigh.json.data.ethicalDebtDelta, 4, 'doctrine ethicalDebtDelta upper bound');
+
+    const dLow = await post('/api/expand-doctrine', { kind: 'doctrine', themePrompt: 'lower probe' });
+    assert.equal(dLow.status, 200, `doctrine lower probe status: ${JSON.stringify(dLow.json).slice(0, 200)}`);
+    assert.equal(dLow.json.data.dinariiCost, 110, 'doctrine dinariiCost lower bound');
+    assert.equal(dLow.json.data.oppositionDelta, -25, 'doctrine oppositionDelta lower bound');
+    assert.equal(dLow.json.data.regulationDelta, -10, 'doctrine regulationDelta upper bound');
+    assert.equal(dLow.json.data.dominanceDelta, 6, 'doctrine dominanceDelta lower bound');
+    assert.equal(dLow.json.data.ethicalDebtDelta, -2, 'doctrine ethicalDebtDelta lower bound');
+
+    const dInvalid = await post('/api/expand-doctrine', { kind: 'doctrine', themePrompt: 'fallback probe' });
+    assert.equal(dInvalid.status, 200, `doctrine fallback probe status: ${JSON.stringify(dInvalid.json).slice(0, 200)}`);
+    assert.equal(dInvalid.json.data.dinariiCost, 150, 'doctrine dinariiCost non-numeric fallback');
+    assert.equal(dInvalid.json.data.oppositionDelta, -15, 'doctrine oppositionDelta non-numeric fallback');
+    assert.equal(dInvalid.json.data.regulationDelta, -15, 'doctrine regulationDelta non-numeric fallback');
+    assert.equal(dInvalid.json.data.dominanceDelta, 9, 'doctrine dominanceDelta non-numeric fallback');
+    assert.equal(dInvalid.json.data.ethicalDebtDelta, 1, 'doctrine ethicalDebtDelta non-numeric fallback');
+
+    const mHigh = await post('/api/expand-doctrine', { kind: 'mission', themePrompt: 'upper probe' });
+    assert.equal(mHigh.status, 200, `mission upper probe status: ${JSON.stringify(mHigh.json).slice(0, 200)}`);
+    assert.equal(mHigh.json.kind, 'mission');
+    assert.equal(mHigh.json.data.bonusDinarii, 220, 'mission bonusDinarii upper bound');
+    assert.equal(mHigh.json.data.title, 'Probe Mission', 'non-numeric mission fields pass through verbatim');
+
+    const mLow = await post('/api/expand-doctrine', { kind: 'mission', themePrompt: 'lower probe' });
+    assert.equal(mLow.status, 200, `mission lower probe status: ${JSON.stringify(mLow.json).slice(0, 200)}`);
+    assert.equal(mLow.json.data.bonusDinarii, 90, 'mission bonusDinarii lower bound');
+
+    const mInvalid = await post('/api/expand-doctrine', { kind: 'mission', themePrompt: 'fallback probe' });
+    assert.equal(mInvalid.status, 200, `mission fallback probe status: ${JSON.stringify(mInvalid.json).slice(0, 200)}`);
+    assert.equal(mInvalid.json.data.bonusDinarii, 150, 'mission bonusDinarii non-numeric fallback');
+
+    const aHigh = await post('/api/audience', { authorityId: 'imperator', agenda: 'law_change', petition: 'probe' });
+    assert.equal(aHigh.status, 200, `audience upper probe status: ${JSON.stringify(aHigh.json).slice(0, 200)}`);
+    assert.equal(aHigh.json.dominanceDelta, 8, 'audience dominanceDelta upper bound');
+    assert.equal(aHigh.json.dinariiDelta, -40, 'audience dinariiDelta lower bound');
+    assert.equal(aHigh.json.ethicalDelta, 10, 'audience ethicalDelta upper bound');
+    assert.equal(aHigh.json.proposedLaw.dinariiCost, 200, 'audience law dinariiCost upper bound');
+    assert.equal(aHigh.json.proposedLaw.dominanceDelta, 4, 'audience law dominanceDelta lower bound');
+    assert.equal(aHigh.json.proposedLaw.oppositionDelta, -18, 'audience law oppositionDelta lower bound');
+    assert.equal(aHigh.json.proposedLaw.regulationDelta, -6, 'audience law regulationDelta upper bound');
+    assert.equal(aHigh.json.proposedLaw.title, 'Probe Law', 'non-numeric law fields pass through verbatim');
+    assert.equal(aHigh.json.commissionedMission.bonusDinarii, 220, 'audience mission bonusDinarii upper bound');
+    assert.equal(aHigh.json.commissionedMission.title, 'Probe Mission', 'non-numeric mission fields pass through verbatim');
+
+    const aLow = await post('/api/audience', { authorityId: 'imperator', agenda: 'request_mission', petition: 'probe' });
+    assert.equal(aLow.status, 200, `audience lower probe status: ${JSON.stringify(aLow.json).slice(0, 200)}`);
+    assert.equal(aLow.json.dominanceDelta, -5, 'audience dominanceDelta lower bound');
+    assert.equal(aLow.json.dinariiDelta, 120, 'audience dinariiDelta upper bound');
+    assert.equal(aLow.json.ethicalDelta, -10, 'audience ethicalDelta lower bound');
+    assert.equal(aLow.json.proposedLaw.dinariiCost, 90, 'audience law dinariiCost lower bound');
+    assert.equal(aLow.json.proposedLaw.dominanceDelta, 12, 'audience law dominanceDelta upper bound');
+    assert.equal(aLow.json.proposedLaw.oppositionDelta, -6, 'audience law oppositionDelta upper bound');
+    assert.equal(aLow.json.proposedLaw.regulationDelta, -18, 'audience law regulationDelta lower bound');
+    assert.equal(aLow.json.commissionedMission.bonusDinarii, 100, 'audience mission bonusDinarii lower bound');
+
+    const aInvalid = await post('/api/audience', { authorityId: 'imperator', agenda: 'law_change', petition: 'probe' });
+    assert.equal(aInvalid.status, 200, `audience fallback probe status: ${JSON.stringify(aInvalid.json).slice(0, 200)}`);
+    assert.equal(aInvalid.json.dominanceDelta, 3, 'audience dominanceDelta non-numeric fallback');
+    assert.equal(aInvalid.json.dinariiDelta, 40, 'audience dinariiDelta non-numeric fallback');
+    assert.equal(aInvalid.json.ethicalDelta, 0, 'audience ethicalDelta non-numeric fallback');
+    assert.equal(aInvalid.json.proposedLaw.dinariiCost, 120, 'audience law dinariiCost fallback');
+    assert.equal(aInvalid.json.proposedLaw.dominanceDelta, 8, 'audience law dominanceDelta fallback');
+    assert.equal(aInvalid.json.proposedLaw.oppositionDelta, -12, 'audience law oppositionDelta fallback');
+    assert.equal(aInvalid.json.proposedLaw.regulationDelta, -12, 'audience law regulationDelta fallback');
+    assert.equal(aInvalid.json.commissionedMission.bonusDinarii, 150, 'audience mission bonusDinarii fallback');
+    assert.equal(stub.calls(), 9, 'every probe was answered by the local stub provider');
+  } finally {
+    await stopServer(child);
+    await stub.close();
+  }
+  }, 90000],
 ];
 
-test('src/game/httpRateLimit.server.test.ts — 2 cases', { timeout: 210000 }, async () => {
+test('src/game/httpRateLimit.server.test.ts — 3 cases', { timeout: 300000 }, async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run, timeoutMs] of CASES) {
     let timer: ReturnType<typeof setTimeout> | undefined;

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { AppDriver, sleep } from './app-driver.mjs';
 import { openWorldTravel } from './world-travel.mjs';
 import { decodePng } from './png-diff.mjs';
+import { installCinematicRecorder, stopCinematicRecorder, readCinematic, waitCinematic, waitRiseFrame, castFrameBetween, waitCastFrameBetween, describeTransitions } from './arena-cinematic-wait.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const shot = (name) => path.join(HERE, '..', '..', 'docs', 'screenshots', name);
 function cropDiff(bufA, bufB, [x, y, w, h], threshold = 24) {
@@ -48,10 +49,10 @@ let phase = 'boot';
 const castFrames = { list: [] };
 driver.cdp.on('Page.screencastFrame', (p) => {
   castFrames.list.push({ at: Date.now(), ts: p.metadata?.timestamp ?? null, png: Buffer.from(p.data, 'base64') });
-  if (castFrames.list.length > 90) castFrames.list.shift();
+  if (castFrames.list.length > 150) castFrames.list.shift();
   driver.cdp.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {});
 });
-const snap = () => driver.cdp.evaluate(() => {
+const snapPage = () => {
   const root = document.querySelector('[data-testid="combat-arena-3d"]');
   const host = root?.querySelector('canvas')?.parentElement;
   const a = (el, k) => el?.getAttribute(k) ?? null;
@@ -142,7 +143,8 @@ const snap = () => driver.cdp.evaluate(() => {
     headerShown: shown(root?.querySelector('[data-arena-theatre-header="true"]')), railShown: shown(q('arena-fighter-rail')),
     stage: boxOf(q('arena-stage')), rootScroll: root ? { top:Math.round(root.scrollTop), height:Math.round(root.scrollHeight), client:Math.round(root.clientHeight) } : null, viewport:[innerWidth,innerHeight],
   };
-});
+};
+const snap = () => driver.cdp.evaluate(snapPage);
 const signedFavour = (value) => (Number(value) >= 0 ? '+' + Number(value) : String(Number(value)));
 /**
  * Wave 96 — the three thumbs must all carry their numeric price visibly before
@@ -273,38 +275,28 @@ try {
   console.log('VERDICT MEMORY OPEN', JSON.stringify({ chantBanner: opened.chantBanner, hum: opened.memory.hum }));
   const gradeBefore = Number(opened.grade);
   assert.ok(Number.isFinite(gradeBefore) && gradeBefore >= 0 && gradeBefore <= 100, 'the verdict carries the pre-choice spectacle score');
-  await driver.cdp.evaluate(() => {
-    window.__shameMonitor = { rise: null, contact: null, peak: 0, samples: 0, lowY: null, trace: [] };
-    const tick = () => {
-      const rec = window.__shameMonitor;
-      if (!rec) return;
-      const root = document.querySelector('[data-testid="combat-arena-3d"]');
-      const host = root?.querySelector('canvas')?.parentElement;
-      const clip = host?.getAttribute('data-arena-verdict-clip');
-      const state = host?.getAttribute('data-arena-verdict-clip-state');
-      const y = Number(host?.getAttribute('data-arena-verdict-head-y') ?? 'NaN');
-      const baseline = Number(host?.getAttribute('data-arena-verdict-head-baseline') ?? 'NaN');
-      const stage = root?.getAttribute('data-arena-humiliation');
-      rec.samples += 1;
-      if (clip === 'shame_writhe' && state === 'playing' && Number.isFinite(y) && Number.isFinite(baseline)) {
-        rec.peak = Math.max(rec.peak, y - baseline);
-        if (!rec.rise && y - baseline >= 0.25) rec.rise = { wall: Date.now(), clip, state, y, baseline, stage, rect: host.getAttribute('data-arena-verdict-victim-rect') };
-      }
-      if (rec.rise && !rec.contact && stage === 'strike') rec.contact = { wall: Date.now(), y: Number.isFinite(y) ? y : null };
-      if (rec.contact && Number.isFinite(y) && (rec.lowY === null || y < rec.lowY)) rec.lowY = y;
-      rec.trace.push({ t: Date.now(), y: Number.isFinite(y) ? Math.round(y * 1000) / 1000 : null, c: clip || null, s: state || null, f: stage || null });
-      if (rec.trace.length > 1500) rec.trace.shift();
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  // Wave 100 (W2-E2E-STABILITY-99): the verdict cinematic runs on the page's
+  // rAF clock. The page samples every frame from before the click (stage
+  // transitions, wind-up sample, rise, contact, low point, painted-word strike
+  // sample, settled strike camera, completed beat list); Node asserts on those
+  // recorded samples instead of re-reading the DOM after its own PNG work. The
+  // old __shameMonitor only recorded the rise/contact; it never recorded what
+  // the strike or the settled camera actually showed, and its Node-side waits
+  // (line 341's baseline, the 6500 ms strike poll) judged the host's speed.
+  await installCinematicRecorder(driver, snapPage, {
+    stageAttr: 'data-arena-humiliation', clip: 'shame_writhe', wordTestId: 'arena-humiliation-word', reaction: 'laugh', waveKind: 'laugh',
+    beats: 'riser,prop,laugh,razz,fall',
   });
   await driver.cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 1440, maxHeight: 900 });
   const humiliateAt = Date.now();
   await driver.clickSelector('[data-testid="spectacle-verdict-humiliate"]');
   phase = 'humiliation wind-up';
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-humiliation') === 'wind-up', 4000, 20, 'Humiliation wind-up never started');
-  const wind = await snap();
-  console.log('HUMILIATION WIND-UP', JSON.stringify({stage:wind.stage, windup:wind.windupText, props:wind.propsAttr, ritual:wind.ritual, scroll:wind.rootScroll}));
+  await waitCinematic(driver, 'wind', 4000, 'Humiliation wind-up never reached its painted state (data-arena-ritual-level 0)');
+  const windRec = await readCinematic(driver);
+  console.log('HUMILIATION STAGE TRANSITIONS', describeTransitions(windRec, humiliateAt));
+  assert.ok(windRec.wind && windRec.wind.snap, 'the in-page sampler recorded the wind-up sample');
+  const wind = windRec.wind.snap;
+  console.log('HUMILIATION WIND-UP', JSON.stringify({stage:wind.stage, windup:wind.windupText, props:wind.propsAttr, ritual:wind.ritual, scroll:wind.rootScroll, headY:wind.headY, headBaseline:wind.headBaseline, transitions:describeTransitions(windRec, humiliateAt)}));
   assert.equal(wind.fatality, 'none', 'choosing Humiliation must not start the FATALITY cinematic');
   assert.equal(wind.reaction, 'none', 'the tiers answer at the contact beat, not at the wind-up');
   assert.ok(wind.fallen && wind.fallen.split(',').every((s) => s === 'defeat'), 'every fallen mockery subject stays in its collapsed defeat pose at wind-up, got ' + wind.fallen);
@@ -321,8 +313,15 @@ try {
   assert.ok(windCam.radius <= 8.6, 'the wind-up lens stays on the sand (radius ≤ 8.6 m), got ' + windCam.radius);
   assert.ok(windCam.clearanceDeg >= 14, 'the wind-up frame clears the horizon by ≥ 14°, got ' + windCam.clearanceDeg);
   phase = 'shame writhe verdict clip';
-  const baselineHeadY = wind.headY;
-  assert.ok(Number.isFinite(baselineHeadY) && baselineHeadY > 0, 'the wind-up snapshot records a mocked head world Y, got ' + wind.headY);
+  // Wave 100 (W2-E2E-STABILITY-99): the rise is measured from the baseline the
+  // product records before the clip can lift anything
+  // (data-arena-verdict-head-baseline, snapshotted at wind-up). wind.headY is the
+  // head's *current* Y at the wind-up sample and may already be lifted by the
+  // clip's first frames (V99-01 saw 0.852 / 0.914 / 1.147 against 0.84); the old
+  // line 341 compared the rise to it and line 342 demanded the recorded baseline
+  // equal it within 0.02.
+  assert.ok(Number.isFinite(wind.headY) && wind.headY > 0, 'the wind-up snapshot records a mocked head world Y, got ' + wind.headY);
+  assert.ok(Number.isFinite(wind.headBaseline) && wind.headBaseline > 0, 'the wind-up snapshot records the verdict head baseline (data-arena-verdict-head-baseline), got ' + wind.headBaseline);
   // Wave 96: the wind-up baseline comes from the same screencast as the rise frame —
   // the last frame whose capture time is inside the wind-up, before the rise tick. The
   // old baseline (a Page.captureScreenshot requested here) blocked the sparse
@@ -330,16 +329,33 @@ try {
   // outlasted the clip) and made the rise-frame assertion flake. The screenshot is
   // only taken after the show, so the frames flow uninterrupted.
   const windAt = Date.now();
-  await driver.waitFor(() => Boolean(window.__shameMonitor && window.__shameMonitor.rise), 12000, 10, 'a mocked head never rose 0.25 m on the shame_writhe clip');
-  const monitor = await driver.cdp.evaluate(() => JSON.parse(JSON.stringify(window.__shameMonitor)));
-  console.log('SHAME WRITHE MONITOR', JSON.stringify({ rise: monitor.rise, contact: monitor.contact, peak: monitor.peak, samples: monitor.samples, riseMs: monitor.rise ? monitor.rise.wall - humiliateAt : null }));
+  await waitCinematic(driver, 'rise', 12000, 'a mocked head never rose 0.25 m on the shame_writhe clip', 10);
+  const monitor = await readCinematic(driver);
+  console.log('SHAME WRITHE MONITOR', JSON.stringify({ rise: monitor.rise, contact: monitor.contact, peak: monitor.peak, samples: monitor.samples, riseMs: monitor.rise ? monitor.rise.wall - humiliateAt : null, transitions: describeTransitions(monitor, humiliateAt) }));
   const riseInfo = monitor.rise;
+  // Loaded-host safety net for the rise still. The in-page rAF sampler just
+  // recorded the rise tick; if the newest captured frame predates that tick by
+  // more than 400 ms (or none exists) the screencast has stalled and the
+  // compositor may skip the whole 300-450 ms rise window (hostile run: frames
+  // at 16 ms, then nothing until 3049 ms). Only in that stalled case, ask the
+  // browser for a still right at the rise tick and keep the request in flight
+  // while the screencast is awaited. A screencast frame inside the window or
+  // its ±450 ms tolerance is always preferred; the fallback is used only when
+  // that pick is empty, and RISE FRAME logs which source the still came from.
+  // The rise state itself is asserted from the sampler's recorded sample.
+  const newestCastMs = castFrames.list.reduce((m, f) => (f.ts !== null && f.ts * 1000 > m ? f.ts * 1000 : m), 0);
+  const castStalled = newestCastMs === 0 || newestCastMs < riseInfo.wall - 400;
+  const safetyAt = Date.now();
+  const safetyCapture = castStalled
+    ? driver.cdp.captureScreenshot().then((png) => ({ png, at: Date.now() })).catch((err) => ({ err: String((err && err.message) || err), at: Date.now() }))
+    : Promise.resolve({ skipped: true });
   assert.ok(riseInfo, 'the in-page rAF monitor recorded the shame_writhe rise');
   assert.equal(riseInfo.clip, 'shame_writhe', 'the verdict reaction clip is named on the arena');
   assert.equal(riseInfo.state, 'playing', 'the shame_writhe clip is live, not held or idle, on the rise frame');
   assert.equal(riseInfo.stage, 'wind-up', 'the rise is measured inside the wind-up, before contact');
-  assert.ok(riseInfo.y - wind.headY >= 0.25, 'the mocked head sits at least 0.25 m above its wind-up baseline: ' + JSON.stringify({ wind: wind.headY, rise: riseInfo.y }));
-  assert.ok(Number.isFinite(riseInfo.baseline) && Math.abs(riseInfo.baseline - wind.headY) <= 0.02, 'the reported baseline matches the wind-up head Y, got ' + riseInfo.baseline + ' vs ' + wind.headY);
+  assert.ok(Number.isFinite(riseInfo.baseline) && riseInfo.baseline > 0, 'the rise frame reports the recorded head baseline, got ' + riseInfo.baseline);
+  assert.ok(riseInfo.y - riseInfo.baseline >= 0.25, 'the mocked head sits at least 0.25 m above its recorded wind-up baseline: ' + JSON.stringify({ baseline: riseInfo.baseline, rise: riseInfo.y }));
+  assert.ok(Math.abs(riseInfo.baseline - wind.headBaseline) <= 0.02, 'the baseline reported on the rise frame is the one recorded at wind-up, got ' + riseInfo.baseline + ' vs ' + wind.headBaseline);
   // The wind-up baseline: the last screencast frame captured inside the wind-up and
   // strictly before the rise tick (so it can never be the same frame as the rise one).
   let windFrame = null;
@@ -357,41 +373,46 @@ try {
   // Frames arrive 100-400 ms after they were captured and metadata.timestamp is the
   // capture time (epoch seconds) on the same clock as Date.now(). The rise frame is the
   // first frame whose capture time is at/after the rAF rise tick and before contact.
-  let riseFrame = null;
   const riseWindowEnd = monitor.contact ? monitor.contact.wall : humiliateAt + 3000;
-  const tsT0 = Date.now();
-  while (Date.now() - tsT0 < 3000) {
-    riseFrame = castFrames.list.find((f) => f.ts !== null && f.ts * 1000 >= riseInfo.wall && f.ts * 1000 <= riseWindowEnd);
-    if (riseFrame) break;
-    await sleep(20);
+  // Wave 100 (W2-E2E-STABILITY-99): the rise state is judged by the in-page rAF
+  // sample; under host load the screencast may skip the brief rise window, so the
+  // still comes from that window when present, else the nearest frame within ±450 ms.
+  const risePick = await waitRiseFrame(castFrames, riseInfo.wall, riseWindowEnd, { toleranceMs: 450, timeoutMs: 3000 });
+  let riseFrame = risePick.frame;
+  let riseSource = 'screencast';
+  if (!riseFrame) {
+    const safety = await safetyCapture;
+    if (safety.png) { riseFrame = { at: safety.at, ts: null, png: safety.png }; riseSource = 'capture-at-rise'; }
+    else if (!safety.skipped) console.log('RISE SAFETY CAPTURE FAILED', JSON.stringify(safety));
   }
-  assert.ok(riseFrame, 'the screencast delivered a frame whose capture time falls inside the rise window');
-  console.log('RISE FRAME', JSON.stringify({ at: riseFrame.at - humiliateAt, ts: Math.round(riseFrame.ts * 1000 - humiliateAt), bytes: riseFrame.png.length, contactAt: monitor.contact ? monitor.contact.wall - humiliateAt : null, riseWall: Math.round(riseInfo.wall - humiliateAt) }));
+  assert.ok(riseFrame, 'the screencast delivered a frame at the rise (inside the rise window, or within 450 ms of it on a loaded host), or the stall-triggered capture at the rise tick returned a still' + JSON.stringify(castFrames.list.map((f) => (f.ts === null ? null : Math.round(f.ts * 1000 - humiliateAt)))));
+  console.log('RISE FRAME', JSON.stringify({ source: riseSource, at: riseFrame.at - humiliateAt, ts: riseFrame.ts === null ? null : Math.round(riseFrame.ts * 1000 - humiliateAt), safetyAt: safetyAt - humiliateAt, castStalled, bytes: riseFrame.png.length, contactAt: monitor.contact ? monitor.contact.wall - humiliateAt : null, riseWall: Math.round(riseInfo.wall - humiliateAt), inWindow: risePick.inWindow, offsetMs: risePick.offsetMs === null ? null : Math.round(risePick.offsetMs) }));
   const risePng = riseFrame.png;
   await writeFile(shot('arena-shame-writhe-live.png'), risePng);
-  await driver.cdp.send('Page.stopScreencast');
+  // The screencast keeps running through the strike and the settle: the
+  // strike-live and strike-settled stills are picked from it by compositor
+  // capture time below. No PNG decode or captureScreenshot sits between the rise
+  // and the strike any more (V99-02).
   const rise = { clip: riseInfo.clip, clipState: riseInfo.state, headY: riseInfo.y, humiliation: riseInfo.stage, victimRect: riseInfo.rect, headBaseline: riseInfo.baseline };
   const rect = (rise.victimRect || '').split(',').map(Number);
   assert.equal(rect.length, 4, 'the arena reports a victim screen box for the crop check: ' + rise.victimRect);
   let crop = null;
   phase = 'humiliation strike';
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-humiliation') === 'strike', 6500, 20, 'Humiliation strike never started');
-  await sleep(350);
-  const flat = await snap();
-  const late = await driver.cdp.evaluate(() => ({ lowY: window.__shameMonitor.lowY }));
-  console.log('SHAME WRITHE LATE FALL', JSON.stringify({ clip: flat.clip, clipState: flat.clipState, headY: flat.headY, baseline: wind.headY, delta: flat.headY - wind.headY, lowY: late.lowY, lowDelta: late.lowY === null ? null : late.lowY - wind.headY }));
-  assert.ok(late.lowY !== null && late.lowY < wind.headY, 'the mocked head falls below its wind-up baseline after contact: low ' + late.lowY + ' vs ' + wind.headY);
-  await driver.waitFor(() => {
-    const root = document.querySelector('[data-testid="combat-arena-3d"]');
-    const host = root?.querySelector('canvas')?.parentElement;
-    const parts = (host?.getAttribute('data-arena-crowd-wave') || '').split(':');
-    const w = document.querySelector('[data-testid="arena-humiliation-word"]');
-    const crowdMoves = root?.getAttribute('data-arena-verdict-reaction') === 'laugh' && parts[0] === 'laugh' && Number(parts[2]) > 0 && Number(parts[3]) > 0;
-    return crowdMoves && Boolean(w) && Number(getComputedStyle(w).opacity) >= 0.8;
-  }, 2500, 20, 'the laughing crowd never moved while the HUMILIATION word was bright');
-  const strike = await snap();
+  // "Humiliation strike never started" is decided by the sampler's recorded
+  // stage transition from the product's own data-arena-humiliation attribute,
+  // not by a Node poll that could arrive after wind-up → strike → none ran.
+  await waitCinematic(driver, 'strikeStage', 6500, 'Humiliation strike never started');
+  await waitCinematic(driver, 'strike', 2500, 'the laughing crowd never moved while the HUMILIATION word was bright');
+  const strikeRec = await readCinematic(driver);
+  console.log('HUMILIATION STAGE TRANSITIONS', describeTransitions(strikeRec, humiliateAt));
+  const strikeStageTransition = strikeRec.transitions.find((t) => t.stage === 'strike');
+  assert.ok(strikeStageTransition, 'the sampler recorded the wind-up → strike transition');
+  const strikeAt = strikeStageTransition.wall - humiliateAt;
+  assert.ok(strikeAt >= 600, 'the strike waits for the overhead clip contact (~722ms), got ' + strikeAt + 'ms');
+  assert.ok(strikeRec.strike && strikeRec.strike.snap, 'the in-page sampler recorded the painted-HUMILIATION strike sample');
+  const strike = strikeRec.strike.snap;
   const propIds = (strike.propsAttr || '').split(',').map((id) => id.trim()).filter(Boolean);
-  console.log('HUMILIATION STRIKE', JSON.stringify({word:strike.wordText, move:strike.moveText, duel:strike.duelText, props:strike.propsAttr, propsText:strike.propsText, crowd:strike.crowdText, grade:strike.grade, wordBox:strike.wordBox, opacity:strike.wordOpacity, stage:strike.stage, scroll:strike.rootScroll}));
+  console.log('HUMILIATION STRIKE', JSON.stringify({word:strike.wordText, move:strike.moveText, duel:strike.duelText, props:strike.propsAttr, propsText:strike.propsText, crowd:strike.crowdText, grade:strike.grade, wordBox:strike.wordBox, opacity:strike.wordOpacity, stage:strike.stage, scroll:strike.rootScroll, strikeAt}));
   assert.equal(strike.fatality, 'none', 'the strike is Humiliation, not a fatal blow');
   assert.equal(strike.humiliation, 'strike');
   assert.equal(strike.reaction, 'laugh', 'the tiers answer a humiliation with a laugh at the strike');
@@ -403,10 +424,17 @@ try {
   assert.equal(strike.wordText, 'HUMILIATION', 'the big title reads HUMILIATION, not FATALITY');
   assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the mockery title must be a large screen-filling word');
   assert.ok(strike.wordOpacity >= 0.8, 'the title is painted, not hidden under the capture');
+  // The fall is read from the sampler's recorded low point after contact; the
+  // baseline is the recorded one, never wind.headY.
+  await waitCinematic(driver, 'fall', 6000, 'the mocked head never fell below its recorded wind-up baseline after contact');
+  const fallenRec = await readCinematic(driver);
+  console.log('SHAME WRITHE LATE FALL', JSON.stringify({ contactAt: fallenRec.contact ? fallenRec.contact.wall - humiliateAt : null, lowY: fallenRec.lowY, baseline: fallenRec.rise.baseline, lowDelta: fallenRec.lowY === null ? null : fallenRec.lowY - fallenRec.rise.baseline, peak: fallenRec.peak }));
+  assert.ok(fallenRec.lowY !== null && fallenRec.lowY < fallenRec.rise.baseline, 'the mocked head falls below its recorded wind-up baseline after contact: low ' + fallenRec.lowY + ' vs ' + fallenRec.rise.baseline);
   // Wave 96 (W2-AUDIO-16) — the mockery's beat list ends at the slide fall:
-  // no sting, no apex/hush/clatter, and the bed was never stopped for it.
+  // no sting, no apex/hush/clatter, and the bed was never stopped for it. The
+  // sampler records the frame where the full list is on the host.
   phase = 'humiliation audio beat list';
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"] canvas')?.parentElement?.getAttribute('data-arena-audio-beats') === 'riser,prop,laugh,razz,fall', 4000, 20, 'the mockery score never completed its beat list');
+  await waitCinematic(driver, 'beats', 4000, 'the mockery score never completed its beat list');
   const audioStrike = await snap();
   console.log('HUMILIATION AUDIO BEATS', JSON.stringify({ beats: audioStrike.audioBeats }));
   assert.equal(audioStrike.audioBeats, 'riser,prop,laugh,razz,fall', 'the humiliation scores riser → prop → laugh → razz → fall with no sting');
@@ -420,8 +448,8 @@ try {
   assert.equal(hornSites.length, 1, 'only the start horn may sound: the terminal fanfare is withheld for a Humiliate verdict — ' + JSON.stringify(hornSites));
   assert.ok((strike.moveText || '').length > 3, 'a prop-specific move title names the humiliation');
   assert.match(strike.duelText || '', / humbles /i, 'the duel caption names attacker and mocked opponent');
-  assert.ok(propIds.length === 3, 'all three fallen arena opponents get one prop each, got ' + JSON.stringify(propIds));
-  assert.equal(new Set(propIds).size, propIds.length, 'random props are dealt without replacement for this three-opponent card');
+  assert.ok(propIds.length === 5, 'all five fallen arena opponents get one prop each, got ' + JSON.stringify(propIds));
+  assert.equal(new Set(propIds).size, propIds.length, 'random props are dealt without replacement for this five-opponent card');
   for (const id of propIds) assert.ok(ALLOWED_PROPS.has(id), 'only the approved Humiliation props are rigged, got ' + id);
   assert.ok(strike.propsText && strike.propsText.length > 12, 'the prop names are shown on the strike overlay');
   assert.ok((strike.crowdText || '').includes('roars with laughter'), 'the mocking crowd line is shown on the strike overlay');
@@ -430,13 +458,14 @@ try {
   assert.equal(strike.headerShown, false, 'no HUD returns under the title');
   assert.equal(strike.stage.height >= 700, true, 'no black-band shrink during Humiliation');
   assert.equal(strike.rootScroll.height, strike.rootScroll.client, 'no scroll in the middle of Humiliation');
-  await writeFile(shot('arena-humiliation-strike-live.png'), await driver.cdp.captureScreenshot());
   phase = 'humiliation strike camera settle';
-  await driver.waitFor(() => { const raw = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-camera]')?.getAttribute('data-arena-verdict-camera') || ''; try { return JSON.parse(raw).stage === 'strike'; } catch { return false; } }, 9000, 25, 'verdict camera never settled on the strike shot');
   // The mockery keeps the already fallen bodies in defeat: no upright hit clip
-  // is layered over them. Confirm that hold survives the strike and the camera settle.
-  await driver.waitFor(() => { const states = document.querySelector('[data-testid="combat-arena-3d"] [data-arena-verdict-fallen]')?.getAttribute('data-arena-verdict-fallen') || ''; return states.length > 0 && states.split(',').every((s) => s === 'defeat'); }, 5000, 40, 'a mocked victim left the defeated hold after the strike');
-  const settledSnap = await snap();
+  // is layered over them. The sampler's settled sample needs the strike camera
+  // AND every fallen actor held in defeat on the same frame.
+  await waitCinematic(driver, 'settled', 9000, 'verdict camera never settled on the strike shot');
+  const settleRec = await readCinematic(driver);
+  assert.ok(settleRec.settled && settleRec.settled.snap, 'the in-page sampler recorded the settled strike-camera sample');
+  const settledSnap = settleRec.settled.snap;
   const settledCam = JSON.parse(settledSnap.camera || 'null');
   const settledFallen = (settledSnap.fallen || '').split(',').filter(Boolean);
   console.log('VERDICT CAMERA STRIKE', JSON.stringify(settledCam));
@@ -446,9 +475,36 @@ try {
   assert.ok(settledCam.radius <= 8.6, 'the strike lens stays on the sand (radius ≤ 8.6 m), got ' + settledCam.radius);
   assert.ok(settledCam.clearanceDeg >= 4, 'the strike frame still clears the horizon by ≥ 4°, got ' + settledCam.clearanceDeg);
   assert.ok(settledCam.fov <= windCam.fov, 'the strike tightens or holds the lens, never widens it');
-  await writeFile(shot('arena-humiliation-strike-settled-live.png'), await driver.cdp.captureScreenshot());
+  // "strike live" and "settled" are picked only after the restore, once the
+  // screencast had time to deliver what it captured. "strike live" is the
+  // earliest frame captured after the complete beat list was on the host and
+  // before the restore (before the camera push-in whenever the screencast
+  // delivered such a frame — the brief beat-list → push-in window can be
+  // skipped under load, and the earliest strike frame still shows
+  // HUMILIATION with the laugh and the pushed-in camera under way). "settled"
+  // is the first frame captured while the strike camera and the defeat hold are
+  // on the host. Compositor capture time, not Node wake-up time, decides.
   phase = 'humiliation restore';
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-humiliation') === 'none', 10000, 80, 'Humiliation never restored to the verdict');
+  await waitCinematic(driver, 'restored', 10000, 'Humiliation never restored to the verdict');
+  const restRec = await readCinematic(driver);
+  const restoredTransition = restRec.transitions.filter((t) => t.stage === 'none').pop();
+  assert.ok(restoredTransition, 'the sampler recorded the stage transition back to none');
+  console.log('HUMILIATION STAGE TRANSITIONS', describeTransitions(restRec, humiliateAt));
+  console.log('CAST FRAMES', JSON.stringify(castFrames.list.map((f) => Math.round(f.ts * 1000 - humiliateAt)).filter((t) => t >= 0)));
+  await waitCastFrameBetween(castFrames, settleRec.beatsDone.wall, restoredTransition.wall, 3000, 'the screencast delivered no frame between the completed beat list and the restore');
+  const strikePng = castFrameBetween(castFrames, settleRec.beatsDone.wall, restoredTransition.wall);
+  assert.ok(strikePng, 'the screencast delivered no frame between the completed beat list and the restore');
+  console.log('STRIKE FRAME', JSON.stringify({ ts: Math.round(strikePng.ts * 1000 - humiliateAt), beatsAt: settleRec.beatsDone.wall - humiliateAt, settledAt: settleRec.settled.wall - humiliateAt, beforePushIn: Math.round(strikePng.ts * 1000) < settleRec.settled.wall, bytes: strikePng.png.length }));
+  await writeFile(shot('arena-humiliation-strike-live.png'), strikePng.png);
+  await waitCastFrameBetween(castFrames, settleRec.settled.wall, restoredTransition.wall, 3000, 'the screencast delivered no frame while the strike camera was settled');
+  const settledPng = castFrameBetween(castFrames, settleRec.settled.wall, restoredTransition.wall);
+  assert.ok(settledPng, 'the screencast delivered no frame while the strike camera was settled');
+  console.log('SETTLED FRAME', JSON.stringify({ ts: Math.round(settledPng.ts * 1000 - humiliateAt), settledAt: settleRec.settled.wall - humiliateAt, restoredAt: restoredTransition.wall - humiliateAt, bytes: settledPng.png.length }));
+  await driver.cdp.send('Page.stopScreencast');
+  await writeFile(shot('arena-humiliation-strike-settled-live.png'), settledPng.png);
+  // Release the ~150 full-page PNG frames (up to ~240 MB) held for the first
+  // cinematic before the four remaining bouts and their fresh-browser handoffs.
+  castFrames.list.length = 0;
   await sleep(350);
   const restored = await snap();
   console.log('RESTORED', JSON.stringify({overlay:restored.overlay, verdict:restored.verdict, receipt:restored.receipt, gradeBefore, gradeAfter:restored.grade, stage:restored.stage, ritual:restored.ritual}));
@@ -494,9 +550,13 @@ try {
   await writeFile(shot('arena-humiliation-restored-live.png'), await driver.cdp.captureScreenshot());
   // The wind-up screencast frame (captured before the lift) is the baseline image.
   await writeFile(shot('arena-humiliation-windup-live.png'), windShot);
+  // Deferred PNG work (V99-02): the crop diff runs after the cinematic is over,
+  // so it can no longer starve the show's clock.
   crop = cropDiff(windShot, risePng, rect, 24);
   console.log('SHAME WRITHE CROP', JSON.stringify({ rect, ...crop }));
   assert.ok(crop.ratio >= 0.02, 'the fixed victim crop changed at least 2 % of pixels (>24/255) between the wind-up baseline and the rise: ' + JSON.stringify(crop));
+  // The sampler is only needed for bout 1; bouts 2–5 keep their own receipt path.
+  await stopCinematicRecorder(driver);
   await driver.clearErrorsAndAssertClean('arena humiliation');
 
   // ── Wave 96 (W2-PSY-91A): the mob remembers across bouts ───────────────────
@@ -723,5 +783,5 @@ try {
     await driver.clearErrorsAndAssertClean('arena verdict memory bout 5');
   }
   console.log('VERDICT MEMORY BOUTS', JSON.stringify(memoryBouts));
-  console.log(JSON.stringify({ ok:true, screenshots:['arena-humiliation-windup-live.png','arena-shame-writhe-live.png','arena-humiliation-strike-live.png','arena-humiliation-strike-settled-live.png','arena-humiliation-restored-live.png'], verdictClip:{name:rise.clip,state:rise.clipState,baselineY:wind.headY,riseY:rise.headY,crop}, camera:{windup:windCam,strike:settledCam}, fallen:{windup:wind.fallen,settled:settledSnap.fallen}, props:propIds, grade:{before:gradeBefore,after:Number(restored.grade)}, title:strike.wordText, stage:strike.stage, crowd:{reaction:strike.reaction, wave:strike.crowdWave}, memory:{chant:opened.chantBanner.chant, opened:opened.memory.hum, receipt:restored.memory.receipt, bouts:memoryBouts} }));
+  console.log(JSON.stringify({ ok:true, screenshots:['arena-humiliation-windup-live.png','arena-shame-writhe-live.png','arena-humiliation-strike-live.png','arena-humiliation-strike-settled-live.png','arena-humiliation-restored-live.png'], verdictClip:{name:rise.clip,state:rise.clipState,baselineY:wind.headBaseline,windHeadY:wind.headY,riseY:rise.headY,crop,transitions:describeTransitions(restRec, humiliateAt)}, camera:{windup:windCam,strike:settledCam}, fallen:{windup:wind.fallen,settled:settledSnap.fallen}, props:propIds, grade:{before:gradeBefore,after:Number(restored.grade)}, title:strike.wordText, stage:strike.stage, crowd:{reaction:strike.reaction, wave:strike.crowdWave}, memory:{chant:opened.chantBanner.chant, opened:opened.memory.hum, receipt:restored.memory.receipt, bouts:memoryBouts} }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

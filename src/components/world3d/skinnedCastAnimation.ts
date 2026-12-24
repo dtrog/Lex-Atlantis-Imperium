@@ -204,6 +204,13 @@ interface FootGoal {
   yaw?: number;
   /** Airborne paw: never pulls the body down to keep it in reach. */
   free?: boolean;
+  /** Desired knee flexion (radians) for this sample; the solver bends the leg
+   * to it instead of letting rig proportions decide the angle. */
+  bend?: number;
+  /** Swing sample: its ankle height is solved for the bend target. */
+  swing?: boolean;
+  /** 0..1 weight of the bend target during swing (blends out of the lift path). */
+  blend?: number;
 }
 type LegSlot = 'L' | 'R' | 'frontL' | 'frontR' | 'rearL' | 'rearR';
 /** Joint angles plus the hip offset and foot goals the leg solver plants. */
@@ -229,13 +236,27 @@ function arm(pose: Pose, side: 'L' | 'R', raise: number, spread: number, bend: n
 
 /** One planted-and-swinging foot. Phase 0 is touchdown; the sole travels back
  * at constant speed through stance, so it does not skate. */
-function stepFoot(phase: number, reach: number, duty: number, height: number, roll: readonly (readonly [number, number])[]): FootGoal {
+function stepFoot(phase: number, reach: number, duty: number, height: number, roll: readonly (readonly [number, number])[], bend?: readonly (readonly [number, number])[], stanceBend = 0.5): FootGoal {
   const q = phase - Math.floor(phase);
   const pitch = flow(q, roll);
-  if (q < duty) return { z: STANCE_BIAS + reach * (1 - (2 * q) / duty), pitch };
+  const knee = bend ? flow(q, bend) : undefined;
+  if (q < duty) {
+    // Only the leading half of stance (the leg that landed at the start of its
+    // half cycle) drives the pelvis height to its knee target; the trailing leg
+    // of double support is free to fold as the geometry demands.
+    return { z: STANCE_BIAS + reach * (1 - (2 * q) / duty), pitch, bend: q < stanceBend ? knee : undefined };
+  }
   const u = (q - duty) / (1 - duty);
   const slope = (-2 * reach * (1 - duty)) / duty;
-  return { z: STANCE_BIAS + hermite(u, -reach, reach, slope, slope), lift: height * Math.sin(Math.PI * u) ** 2, pitch };
+  const t = Math.min(1, u / 0.3);
+  return {
+    z: STANCE_BIAS + hermite(u, -reach, reach, slope, slope),
+    lift: height * Math.sin(Math.PI * u) ** 2,
+    pitch,
+    bend: knee,
+    swing: knee !== undefined,
+    blend: t * t * (3 - 2 * t),
+  };
 }
 
 /** Stance is centred behind the hip: heel lands close, toe leaves far back. */
@@ -247,6 +268,18 @@ const TROT_DUTY = 0.54;
 /** Heel strike, foot flat, heel rise, toe-off, clearance, toe up again. */
 const WALK_ROLL = [[0, -0.24], [0.10, 0], [0.36, 0], [0.60, 0.54], [0.66, 0.56], [0.82, 0.05], [0.94, -0.24], [1, -0.24]] as const;
 const PAW_ROLL = [[0, 0], [0.34, 0], [0.54, 0.24], [0.70, 0.34], [0.92, 0], [1, 0]] as const;
+/** Trot knee flexion in radians over one leg phase: short stance fold at
+ * contact, extension under the body, then one clean swing fold (peak 66°). */
+const TROT_KNEE = [
+  [0, 0.105], [0.1, 0.279], [0.2, 0.419], [0.3, 0.524], [0.4, 0.628], [0.5, 0.489], [0.54, 0.454], [0.6, 0.768], [0.68, 1.082], [0.76, 1.152], [0.84, 0.977], [0.92, 0.698], [1, 0.279],
+] as const;
+/** Walking knee flexion in radians over one leg phase: soft heel strike,
+ * loading fold, extension through mid stance, fold again into swing. */
+const WALK_KNEE = [
+  [0, 0.140], [0.06, 0.279], [0.12, 0.349], [0.18, 0.279], [0.26, 0.175], [0.36, 0.157],
+  [0.44, 0.244], [0.5, 0.384], [0.56, 0.559], [0.6, 0.698], [0.66, 0.908], [0.72, 1.047],
+  [0.78, 1.047], [0.84, 0.838], [0.9, 0.489], [0.95, 0.244], [1, 0.140],
+] as const;
 
 type Beats = readonly number[];
 interface Strike {
@@ -400,20 +433,22 @@ function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAtt
     const c = Math.cos(a);
     const trunk = Math.cos(a - 0.25);
     const swing = Math.cos(a - 0.05 * TAU);
-    add(pose, 'pelvis', 0.030, -0.100 * c, 0.050 * Math.sin(a));
-    add(pose, 'spine', 0.045, 0.100 * trunk, -0.040 * Math.sin(a));
-    add(pose, 'chest', 0.020 + 0.012 * Math.cos(2 * a), 0.110 * trunk, -0.015 * Math.sin(a));
-    add(pose, 'neck', -0.040, -0.050 * trunk, 0);
-    add(pose, 'head', -0.045 - 0.014 * Math.cos(2 * a - 0.5), -0.060 * trunk, 0.005 * Math.sin(a));
+    add(pose, 'pelvis', 0.022, -0.100 * c, 0.050 * Math.sin(a));
+    add(pose, 'spine', 0.026, 0.100 * trunk, -0.040 * Math.sin(a));
+    add(pose, 'chest', 0.012 + 0.012 * Math.cos(2 * a), 0.110 * trunk, -0.015 * Math.sin(a));
+    add(pose, 'neck', -0.024, -0.050 * trunk, 0);
+    add(pose, 'head', -0.030 - 0.014 * Math.cos(2 * a - 0.5), -0.060 * trunk, 0.005 * Math.sin(a));
     arm(pose, 'L', 0.05 - 0.42 * swing, 0.02, 0.26 - 0.16 * Math.cos(a - 0.09 * TAU));
     arm(pose, 'R', 0.04 + 0.28 * swing, 0.02, 0.24 + 0.11 * Math.cos(a - 0.09 * TAU));
     add(pose, 'handL', 0.07 * Math.sin(a - 0.4), 0, 0);
     add(pose, 'handR', -0.05 * Math.sin(a - 0.4), 0, 0);
     add(pose, 'cape', 0.12 + 0.05 * Math.cos(2 * a - 0.9), 0.050 * trunk, 0.030 * Math.sin(a - 0.4));
     hip[0] = 0.028 * Math.sin(a - 0.15);
-    hip[1] = -0.030 - 0.022 * Math.cos(2 * (a - 0.12 * TAU));
-    feet.L = stepFoot(p, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL);
-    feet.R = stepFoot(p + 0.5, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL);
+    // Pelvis height comes from the knee targets (resolveMotion), not a baked
+    // bob: rigs with different thigh/shin ratios then hold the same angles.
+    hip[1] = 0;
+    feet.L = stepFoot(p, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL, WALK_KNEE);
+    feet.R = stepFoot(p + 0.5, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL, WALK_KNEE);
     return motion;
   }
   if (clip === 'block') {
@@ -491,10 +526,12 @@ function quadrupedAttackPose(variant: SkeletalAttackVariant, p: number): Motion 
     const neck = flow(p, [[0, 0], [0.30, -0.55], [contact, 1], [0.70, 0.55], [1, 0]]);
     const jaw = flow(p, [[0, 0], [0.38, 1], [contact, -0.12], [0.72, 0], [1, 0]]);
     const shake = bell(p, contact, 0.86) * Math.sin((p - contact) * 32);
-    add(pose, 'spine', 0.10 * drive, 0, 0.05 * shake);
-    add(pose, 'neck', 0.34 * neck, 0.18 * shake, 0);
-    add(pose, 'head', -0.30 * neck, 0.26 * shake, 0.14 * shake);
-    add(pose, 'jaw', 0.62 * jaw, 0, 0);
+    // Clamped lunge: the neck dips into the bite instead of folding the head
+    // into the chest, and the jaw gape stays a snarl (<=20 deg), never a hinge.
+    add(pose, 'spine', 0.06 * drive, 0, 0.042 * shake);
+    add(pose, 'neck', 0.20 * neck, 0.14 * shake, 0);
+    add(pose, 'head', -0.16 * neck, 0.20 * shake, 0.12 * shake);
+    add(pose, 'jaw', 0.34 * jaw, 0, 0);
     add(pose, 'tail1', -0.22 * drive, 0.16 * drive, 0);
     add(pose, 'tail2', 0, 0.16 * drive, 0);
     hip[1] = flow(p, [[0, 0], [0.26, -0.16], [contact, -0.06], [0.70, -0.10], [1, 0]]);
@@ -566,11 +603,12 @@ function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: Skeleta
     add(pose, 'tail1', 0.05 + 0.04 * bob, 0.16 * Math.sin(a + 0.7), 0.05 * s);
     add(pose, 'tail2', 0.04 * Math.cos(2 * a - 2.2), 0.22 * Math.sin(a + 0.2), 0.04 * s);
     add(pose, 'tail3', 0.05 * Math.cos(2 * a - 3), 0.28 * Math.sin(a - 0.4), 0.04 * s);
-    hip[1] = -0.055 - 0.026 * bob;
-    feet.frontL = stepFoot(p, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL);
-    feet.frontR = stepFoot(p + 0.5, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL);
-    feet.rearR = stepFoot(p + 0.03, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL);
-    feet.rearL = stepFoot(p + 0.53, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL);
+    // Pelvis height now comes from the knee targets below (not a fixed low hip).
+    hip[1] = 0;
+    feet.frontL = stepFoot(p, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL, TROT_KNEE, TROT_DUTY);
+    feet.frontR = stepFoot(p + 0.5, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL, TROT_KNEE, TROT_DUTY);
+    feet.rearR = stepFoot(p + 0.03, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL, TROT_KNEE, TROT_DUTY);
+    feet.rearL = stepFoot(p + 0.53, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL, TROT_KNEE, TROT_DUTY);
     return motion;
   }
   if (clip === 'block') {
@@ -752,9 +790,37 @@ function resolveMotion(motion: Motion, rest: Map<string, BoneRest>, legs: Leg[],
   hip.fromArray(motion.hip).multiplyScalar(plans.reduce((sum, plan) => sum + plan.length, 0) / plans.length);
   // Sink the body rather than let a straight leg drag its foot off the mark.
   for (const { goal, socket, ankle, length } of plans) {
-    if (goal.free) continue;
+    if (goal.free || goal.swing) continue;
     const flat = Math.hypot(ankle.x - socket.x - hip.x, ankle.z - socket.z - hip.z);
     hip.y = Math.min(hip.y, ankle.y - socket.y + Math.sqrt(Math.max(0, (0.997 * length) ** 2 - flat ** 2)));
+  }
+  // Knee targets: a planted leg asks for the pelvis height that puts its knee at
+  // the authored flexion (law of cosines on its own thigh/shin lengths), so the
+  // angle is the same on every rig instead of following its proportions.
+  for (const { goal, upper, lower, socket, ankle } of plans) {
+    const bend = goal.bend;
+    if (goal.free || goal.swing || bend === undefined) continue;
+    const a = upper.length();
+    const b = lower.length();
+    const reach = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(bend));
+    const flat = Math.hypot(ankle.x - socket.x - hip.x, ankle.z - socket.z - hip.z);
+    hip.y = Math.min(hip.y, ankle.y - socket.y + Math.sqrt(Math.max(0, reach * reach - flat * flat)));
+  }
+  // A swinging leg is in the air: its ankle height is solved for the knee
+  // target, blended in from the flexion the lifted foot already had so the
+  // toe-off handover stays continuous.
+  for (const { goal, upper, lower, socket, ankle } of plans) {
+    const bend = goal.bend;
+    if (!goal.swing || bend === undefined) continue;
+    const a = upper.length();
+    const b = lower.length();
+    const flat = Math.hypot(ankle.x - socket.x - hip.x, ankle.z - socket.z - hip.z);
+    const lifted = Math.sqrt(flat * flat + (ankle.y - socket.y - hip.y) ** 2);
+    const clamp = THREE.MathUtils.clamp(lifted, Math.abs(a - b) * 1.05, 0.997 * (a + b));
+    const natural = Math.PI - Math.acos(THREE.MathUtils.clamp((a * a + b * b - clamp * clamp) / (2 * a * b), -1, 1));
+    const want = natural + (bend - natural) * (goal.blend ?? 1);
+    const reach = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(want));
+    ankle.y = socket.y + hip.y - Math.sqrt(Math.max(0, reach * reach - flat * flat));
   }
   for (const { leg, goal, upper, lower, length, body, socket, ankle, pitch } of plans) {
     const sole = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, goal.yaw ?? 0);

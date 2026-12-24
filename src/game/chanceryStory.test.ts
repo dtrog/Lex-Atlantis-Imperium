@@ -630,14 +630,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(world.includes('CHANCERY_SITE.x + CHANCERY_SCRIBE_OFFSET.x'));
   assert.ok(world.includes('CHANCERY_SITE.z + CHANCERY_SCRIBE_OFFSET.z'));
 
-  // Voice mapping: Markus keeps the markus casting; the hall and The Margin are narrator.
-  const voiceFn = world.slice(
-    world.indexOf('function voiceSpeakerForEntity'),
-    world.indexOf('function isDistrictLabel'),
-  );
-  assert.ok(voiceFn.includes("if (id === 'entity_chancery_markus') return 'markus';"));
-  assert.ok(voiceFn.includes("if (id === 'entity_chancery' || id === 'entity_chancery_scribe') return 'narrator';"));
-  assert.ok(world.includes('voiceSpeakerForEntity(selectedEntity.id)'), 'dossier Speak still casts by entity');
+  // TTS is unwired: the dossier no longer casts its Speak button to any voice.
+  assert.equal(world.includes('voiceSpeakerForEntity'), false, 'dossier voice casting removed');
+  assert.equal(world.includes('world3d-voice-dossier'), false, 'dossier Speak button removed');
+  assert.equal(world.includes('voiceEngine'), false, 'world view no longer imports or calls the TTS engine');
 
   // Label LOD: the district plate is a district label; the actors stay close-up.
   const districtFn = world.slice(world.indexOf('function isDistrictLabel'), world.indexOf('function isVenueLabel'));

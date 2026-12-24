@@ -18,7 +18,11 @@ import {
 } from '../components/world3d/skinnedCastAnimation';
 
 const ROOT = process.cwd();
-const HUMANOIDS = ['citizen', 'vanguard', 'executioner', 'heir_female', 'heir_male'] as const;
+const HUMANOIDS = [
+  'citizen', 'vanguard', 'executioner', 'heir_female', 'heir_male',
+  'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord',
+  'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort',
+] as const;
 const VERDICT_NAMES: VerdictClipName[] = ['last_breath', 'shame_writhe'];
 const HUMAN_BONES = ['cape','chest','footL','footR','foreArmL','foreArmR','handL','handR','head','neck','pelvis','root','shinL','shinR','spine','thighL','thighR','upperArmL','upperArmR'].sort();
 const PEAK_BONES = ['chest', 'head', 'upperArmR'] as const;
@@ -50,9 +54,10 @@ function toArrayBuffer(data: Buffer): ArrayBuffer {
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
 }
 
-/** The executioner's rigged GLB embeds one image; GLTFLoader would need a
- * browser image decoder for it. Pose comparison only needs the bones, so strip
- * textures from the JSON chunk in memory (same binary buffer, same skin). */
+/** The executioner's and the six immersive-cast rigged GLBs embed images;
+ * GLTFLoader would need a browser image decoder for them. Pose comparison only
+ * needs the bones, so strip textures from the JSON chunk in memory (same
+ * binary buffer, same skin). */
 function withoutTextures(data: Buffer): Buffer {
   const jsonLength = data.readUInt32LE(12);
   const json = JSON.parse(data.subarray(20, 20 + jsonLength).toString('utf8')) as {
@@ -92,7 +97,7 @@ async function loadVerdict(id: (typeof HUMANOIDS)[number]): Promise<GLTF> {
 
 async function loadRigged(id: (typeof HUMANOIDS)[number]): Promise<THREE.Object3D> {
   const data = readPublic(HIGH_RES_CAST_MODELS[id].url);
-  const gltf = await parseGlb(toArrayBuffer(id === 'executioner' ? withoutTextures(data) : data));
+  const gltf = await parseGlb(toArrayBuffer(withoutTextures(data)));
   return gltf.scene;
 }
 
@@ -141,8 +146,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(entry!.sha256, sha, id + ': manifest sha256 match disk');
     assert.equal(entry!.clips?.length, 2, id + ': manifest lists both clips');
   }
-  assert.ok(total <= 600 * 1024, `five verdict files total ${total} B is over 600 KB`);
-  assert.equal(manifest.totals?.files, 5);
+  assert.ok(total <= 11 * 120 * 1024, `eleven verdict files total ${total} B is over 1,320 KB`);
+  assert.equal(manifest.totals?.files, 11);
   assert.equal(manifest.totals?.bytes, total);
   assert.equal(manifest.totals?.tris, 0);
   assert.equal(manifest.totals?.meshes, 0);

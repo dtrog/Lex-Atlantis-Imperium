@@ -1232,7 +1232,9 @@ function finalizeCitizenshipIfReady(campaign: CampaignState): CampaignState {
     currentOfficeId: campaign.currentOfficeId === 'aspirans' ? 'civis' : campaign.currentOfficeId,
     unlockedOfficeIds: nextUnlocked,
     dinarii: campaign.dinarii + 120,
-    dominance: Math.min(100, campaign.dominance + 2),
+    // Wave 102 (A1): the spare path takes −2 Dominance on the sand; the seal's
+    // +2 is a floor of 20, so mercy can never leave a fresh Civis under it.
+    dominance: Math.max(20, Math.min(100, campaign.dominance + 2)),
     skillPoints: campaign.skillPoints + 1,
     vetting: {
       ...campaign.vetting,

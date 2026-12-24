@@ -1,0 +1,566 @@
+{
+  "schema": "lex-atlantis/immersive-cast-wave2-textures/1",
+  "generator": "scripts/gimp/immersive_cast_wave2.py",
+  "generatorSha256": "acdc9af90693623fc15704b162ae14a48e95c91147cc3b35e543bf844c3ecd07",
+  "tool": "GIMP 3.2.8 batch Python-Fu (procedural maps; no provider image generation)",
+  "rebuildCommand": "/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_wave2.py').read())\" --quit",
+  "sourceProvider": "procedural fixed-seed Python in generator (no network, no image-generation credits)",
+  "frozen": {
+    "basePx": 1024,
+    "normalPx": 512,
+    "emissivePx": 512,
+    "baseCapBytes": 900000,
+    "normalCapBytes": 360000,
+    "emissiveCapBytes": 300000,
+    "jpegQuality": 0.88,
+    "jpegSubsampling": "4:4:4",
+    "jpegProgressive": false,
+    "orientation": "top-left UV origin; tiling periodic; 1 texture unit = one assembled repeat",
+    "normalConvention": "tangent-space +X right +Y up (GIMP green-up as authored; flip green if consumer uses DirectX)"
+  },
+  "notes": [
+    "Wave 2 PBR skins for the real-time show, authored procedurally after provider image credits were exhausted.",
+    "Each base is 1024 px JPEG; each entry with normal has a 512 px tangent-space JPEG derived from its authored relief.",
+    "The single PNG is a sparse cyan emissive accent on black; use only on HoloCyan / codex-cyan emissive slots, never as base colour.",
+    "Designed for Principled BSDF: wire baseColor to Base Color, normal to Normal Map. Metallic and roughness stay at the material's existing constants (metals: gilded bronze; cloth/fur/leather: dielectric).",
+    "Palette matches the rigged actors' glTF factors: heir_female TealCourtSilk/IvoryLinen, vanguard CoatInkWool, executioner OxbloodCloth/EagleBronze, lion Fur/Mane, hound Coat/Leather, heir_male teal Charcoal.",
+    "Player sovereign covers both rigs: vanguard (female hero, ink coat) and citizen (male hero, soot brocade), matching runtime gender selection.",
+    "Materials were kept rich but restrained: large tonal laurel motifs, quiet dark barathea, embossed featherwork, directional layered fur. No damask all-over repeats, quilt grids or plaid noise.",
+    "Wiring note: named materialSlots/alternateSlots are targets for the existing cast kit; the textures are inert until a material node consumes them."
+  ],
+  "counts": {
+    "total": 23,
+    "baseColor": 11,
+    "normal": 11,
+    "emissive": 1
+  },
+  "files": [
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_maedchen_teal_silk_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "heir_female",
+        "maedchen"
+      ],
+      "model": "public/models/rigged/heir_female_rigged.glb",
+      "materialSlot": "MAT-HFE-TealCourtSilk",
+      "alternateSlots": [
+        "MAT-HFE-TealShadow"
+      ],
+      "description": "Court silk wreath jacquard, teal/aqua",
+      "notes": "Tone-on-tone woven laurel wreaths; embossed normal; no metallic tint. Pairs with crimson sash and ivory brocade.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 126750,
+      "sha256": "5099a7cbfd80964c71c126efb4ee0822bdb19a3de2a369cc06cdc9e87378bd28",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_maedchen_teal_silk_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "heir_female",
+        "maedchen"
+      ],
+      "model": "public/models/rigged/heir_female_rigged.glb",
+      "materialSlot": "MAT-HFE-TealCourtSilk",
+      "alternateSlots": [
+        "MAT-HFE-TealShadow"
+      ],
+      "description": "Court silk wreath jacquard, teal/aqua \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 79888,
+      "sha256": "7f1480652e545e3b8f045e967f41c09513ee8538b29c611deed84fc04abee0a8",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.5,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_maedchen_teal_silk_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_maedchen_ivory_brocade_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "heir_female",
+        "maedchen"
+      ],
+      "model": "public/models/rigged/heir_female_rigged.glb",
+      "materialSlot": "MAT-HFE-IvoryLinen",
+      "alternateSlots": [
+        "MAT-HFE-CrimsonSash"
+      ],
+      "description": "Ivory laurel-sprig brocade",
+      "notes": "Warm ivory slubbed grounds with sparse half-drop sprigs; soft embossed weave normal. Alternate use: sash if tinted.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 113498,
+      "sha256": "d5cb0bee0a347136ad8db0965fc1772a0061468e0f55fd71394750756d5fb4d0",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_maedchen_ivory_brocade_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "heir_female",
+        "maedchen"
+      ],
+      "model": "public/models/rigged/heir_female_rigged.glb",
+      "materialSlot": "MAT-HFE-IvoryLinen",
+      "alternateSlots": [
+        "MAT-HFE-CrimsonSash"
+      ],
+      "description": "Ivory laurel-sprig brocade \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 43981,
+      "sha256": "243fc69cbeed2e154a2a631fda1b49499cfe5ad7100538e349f7ec605ef1094c",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.3,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_maedchen_ivory_brocade_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_sovereign_ink_coat_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "vanguard",
+        "player_female"
+      ],
+      "model": "public/models/rigged/madchen_vanguard_rigged.glb",
+      "materialSlot": "MAT-MA-VGD-CoatInkWool",
+      "alternateSlots": [
+        "MAT-MA-VGD-CoatLining",
+        "MAT-MA-VGD-TrouserCharcoal"
+      ],
+      "description": "Obsidian barathea coat",
+      "notes": "Near-black ink herringbone broken twill, cool indigo sheen, sparse gold pin-flecks. Deliberately quiet; not a printed motif.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 115766,
+      "sha256": "59bd802a60b33f49fe2473a644b9fdde2f7fbe0c44767eb2855a3ae639178f8b",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_sovereign_ink_coat_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "vanguard",
+        "player_female"
+      ],
+      "model": "public/models/rigged/madchen_vanguard_rigged.glb",
+      "materialSlot": "MAT-MA-VGD-CoatInkWool",
+      "alternateSlots": [
+        "MAT-MA-VGD-CoatLining",
+        "MAT-MA-VGD-TrouserCharcoal"
+      ],
+      "description": "Obsidian barathea coat \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 145199,
+      "sha256": "85e6699664b7a4e85dba86af3a4d45a74120cbcf1e56a3f519128c25dc8614f4",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 0.75,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_sovereign_ink_coat_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_sovereign_soot_brocade_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "citizen",
+        "player_male",
+        "heir_male"
+      ],
+      "model": "public/models/rigged/civic_citizen_rigged.glb",
+      "materialSlot": "MAT-CH-CTZ-Charcoal",
+      "alternateSlots": [
+        "MAT-CH-CTZ-CharcoalDark",
+        "MAT-CH-CTZ-CharcoalWorn"
+      ],
+      "description": "Soot twill with antique bronze sprigs",
+      "notes": "Male sovereign regalia on the civic citizen rig: charcoal diagonal twill with muted bronze laurel sprigs. Also fits heir_male Charcoal slots.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 93647,
+      "sha256": "9a342a6e2698a3b9fa792a3f3ac4cedebb90b20444cba5c0e935c9c12ce6efb1",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_sovereign_soot_brocade_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "citizen",
+        "player_male",
+        "heir_male"
+      ],
+      "model": "public/models/rigged/civic_citizen_rigged.glb",
+      "materialSlot": "MAT-CH-CTZ-Charcoal",
+      "alternateSlots": [
+        "MAT-CH-CTZ-CharcoalDark",
+        "MAT-CH-CTZ-CharcoalWorn"
+      ],
+      "description": "Soot twill with antique bronze sprigs \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 92219,
+      "sha256": "19d8bc67072ba1ac270fccf102805c3662777a9bc86dd6aa405375a38d71ed41",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.4,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_sovereign_soot_brocade_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_imperator_oxblood_velvet_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "imperator"
+      ],
+      "model": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "materialSlot": "MAT-EX-CNF-OxbloodCloth",
+      "alternateSlots": [
+        "MAT-EX-CNF-OxbloodHaftWrap",
+        "MAT-EX-CNF-OxbloodDeep"
+      ],
+      "description": "Oxblood crushed-velvet wreath jacquard",
+      "notes": "Deep wine pile with soft drape sheen and raised laurel wreaths. Not felt; roughness should stay velvet-matte.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 56081,
+      "sha256": "c97cf10728230491257dcd44548c2001e8d78d835010cba30b29d10e9df76180",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_imperator_oxblood_velvet_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "imperator"
+      ],
+      "model": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "materialSlot": "MAT-EX-CNF-OxbloodCloth",
+      "alternateSlots": [
+        "MAT-EX-CNF-OxbloodHaftWrap",
+        "MAT-EX-CNF-OxbloodDeep"
+      ],
+      "description": "Oxblood crushed-velvet wreath jacquard \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 74412,
+      "sha256": "9d2cc5dde42ac86fb6faf67da975ed3423e349dd9d60d8c725831ac043933f25",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.4,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_imperator_oxblood_velvet_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_imperator_gilded_bronze_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "imperator"
+      ],
+      "model": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "materialSlot": "MAT-EX-CNF-EagleBronze",
+      "alternateSlots": [
+        "MAT-EX-CNF-BrassMask",
+        "MAT-EX-CNF-BrassPatina",
+        "MAT-EX-CNF-BrassBright",
+        "MAT-EX-CNF-BrassDark"
+      ],
+      "description": "Gilded bronze overlapping eagle feathers",
+      "notes": "Overlapping relief feathers with rubbed gilding and verdigris confined to valleys/blooms; metallic bronze stays via Principled metallic constant.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 422480,
+      "sha256": "f4cbbc8f2ab0cbbd71f71e85f3948916500ccbf629555650f77eb897d1371d44",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_imperator_gilded_bronze_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "imperator"
+      ],
+      "model": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "materialSlot": "MAT-EX-CNF-EagleBronze",
+      "alternateSlots": [
+        "MAT-EX-CNF-BrassMask",
+        "MAT-EX-CNF-BrassPatina",
+        "MAT-EX-CNF-BrassBright",
+        "MAT-EX-CNF-BrassDark"
+      ],
+      "description": "Gilded bronze overlapping eagle feathers \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 137358,
+      "sha256": "942575d3a814e21c4aa4adf619dd9f1c386a8d4f7ae2214dc8af4172e8604394",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.7,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_imperator_gilded_bronze_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_lion_tawny_coat_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "lion"
+      ],
+      "model": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Lion-Fur",
+      "alternateSlots": [
+        "MAT-LC-Lion-FurLight",
+        "MAT-LC-Lion-Belly"
+      ],
+      "description": "Tawny lion coat fur",
+      "notes": "Layered short curved fibres in soft whorls over warm russet underfur; no vertical woodgrain. Fur normal for Principled Normal Map.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 281097,
+      "sha256": "cefd956deda55ba353219e76ea2a9f298362ac5166c0398509da996048176f93",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_lion_tawny_coat_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "lion"
+      ],
+      "model": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Lion-Fur",
+      "alternateSlots": [
+        "MAT-LC-Lion-FurLight",
+        "MAT-LC-Lion-Belly"
+      ],
+      "description": "Tawny lion coat fur \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 81702,
+      "sha256": "e76d269abdd28225b689cbae8af2ef09064ead979cb5e50d221b0d25a6674e2c",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 6.0,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_lion_tawny_coat_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_lion_russet_mane_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "lion"
+      ],
+      "model": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Lion-Mane",
+      "alternateSlots": [
+        "MAT-LC-Lion-ManeGold"
+      ],
+      "description": "Shaggy copper-russet mane",
+      "notes": "Long swirling tapered locks with golden-copper edge glints; rough, warm, matte. No metallic tint.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 353874,
+      "sha256": "f3f4762eedffdfaae131389a3537c6ec4a4609957b71da55f836bd15e18ff41d",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_lion_russet_mane_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "lion"
+      ],
+      "model": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Lion-Mane",
+      "alternateSlots": [
+        "MAT-LC-Lion-ManeGold"
+      ],
+      "description": "Shaggy copper-russet mane \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 69857,
+      "sha256": "51e8190b3c0a6bbcc34fbb237289f7376212f99fc437ced8f84123812cf26b5a",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 7.0,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_lion_russet_mane_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "hound"
+      ],
+      "model": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Hound-Coat",
+      "alternateSlots": [
+        "MAT-LC-Hound-CoatLight",
+        "MAT-LC-Hound-Belly"
+      ],
+      "description": "Obsidian blue-black hound coat",
+      "notes": "Sleek cool slate fur with long flowing waves, faint warm brindle in the undercoat; not vertical woodgrain.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 212293,
+      "sha256": "3cc9cf9c24e8f44132eb1a05f7ab2cc262b02530b74145a6952fac7cdf33fbdd",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "hound"
+      ],
+      "model": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Hound-Coat",
+      "alternateSlots": [
+        "MAT-LC-Hound-CoatLight",
+        "MAT-LC-Hound-Belly"
+      ],
+      "description": "Obsidian blue-black hound coat \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 58905,
+      "sha256": "ebd7e94d4b332bc9bfa1b0720998336bf04ad8c4ec021c81b56ca6bb9b7c5640",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 12.0,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_hound_obsidian_coat_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "hound"
+      ],
+      "model": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Hound-Leather",
+      "alternateSlots": [
+        "MAT-LC-Hound-Crimson"
+      ],
+      "description": "Garnet harness leather",
+      "notes": "Deep variegated wine hide, soft creases, worn warm edges and two short runs of waxed-flax saddle stitching. Matte leather roughness.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 143984,
+      "sha256": "5976ea45c46d50256f0131d7aa0c7d83d9e8506ac0b2393f31d08b6c4e8a5887",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "hound"
+      ],
+      "model": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "materialSlot": "MAT-LC-Hound-Leather",
+      "alternateSlots": [
+        "MAT-LC-Hound-Crimson"
+      ],
+      "description": "Garnet harness leather \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 149271,
+      "sha256": "abf4c7c3430b76099763559d8225af440326ccde5b688dc15f190f168f11273a",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.2,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_hound_garnet_harness_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_heir_male_teal_jacquard_1024.jpg",
+      "role": "baseColor",
+      "actors": [
+        "heir_male"
+      ],
+      "model": "public/models/rigged/heir_male_rigged.glb",
+      "materialSlot": "MAT-CH-CTZ-Charcoal",
+      "alternateSlots": [
+        "MAT-CH-CTZ-CharcoalWorn",
+        "MAT-CH-CTZ-CharcoalDark"
+      ],
+      "description": "Heir male deep-teal tailcoat jacquard",
+      "notes": "Deep teal chevron suiting under half-drop laurel sprigs; subtle old-gold thread glint at sprig joints.",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 99352,
+      "sha256": "ed39412727c408152cea1d850969320f7632c21eaae09ee83a7bd62569bba5f1",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 900000
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_heir_male_teal_jacquard_normal_512.jpg",
+      "role": "normal",
+      "actors": [
+        "heir_male"
+      ],
+      "model": "public/models/rigged/heir_male_rigged.glb",
+      "materialSlot": "MAT-CH-CTZ-Charcoal",
+      "alternateSlots": [
+        "MAT-CH-CTZ-CharcoalWorn",
+        "MAT-CH-CTZ-CharcoalDark"
+      ],
+      "description": "Heir male deep-teal tailcoat jacquard \u2014 tangent-space normal",
+      "width": 512,
+      "height": 512,
+      "bytes": 111933,
+      "sha256": "33c8d78ad85e16c36f84fb4086496e8d4e024cb83d5120f3b0f7efac05c00ad0",
+      "generator": "GIMP file-jpeg-export",
+      "quality": 0.88,
+      "cap": 360000,
+      "strength": 1.6,
+      "derivedFrom": "public/textures/immersive-cast/wave2/icw2_heir_male_teal_jacquard_1024.jpg"
+    },
+    {
+      "path": "public/textures/immersive-cast/wave2/icw2_aether_glyphs_512.png",
+      "role": "emissive",
+      "actors": [
+        "heir_female",
+        "heir_male",
+        "vanguard",
+        "maedchen"
+      ],
+      "model": "shared accent (heir female/male codex; vanguard holo)",
+      "materialSlot": "MAT-HFE-MaleCodexCyan",
+      "alternateSlots": [
+        "MAT-MA-VGD-HoloCyan",
+        "MAT-MA-VGD-HoloCyanDim",
+        "MAT-MA-VGD-HoloCyanBright"
+      ],
+      "description": "Cyan aether rune ring on black; sparse emissive accent only",
+      "notes": "RGB on pure black (#000000); additive or emissive-slot use only, never a baseColor. 512 px to keep it light.",
+      "width": 512,
+      "height": 512,
+      "bytes": 32100,
+      "sha256": "3dab3a723d83cac6f64e135913a5e454bd8be1cca6a911c346dbee1befdf0712",
+      "generator": "GIMP file-png-export",
+      "compression": 9,
+      "cap": 300000
+    }
+  ]
+}

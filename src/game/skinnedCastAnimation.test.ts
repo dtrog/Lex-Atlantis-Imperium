@@ -27,7 +27,29 @@ function glbJson(data: Buffer): GlbJson {
 
 function loadGlb(path: string): Promise<GLTF> {
   const data = readFileSync(join(ROOT, 'public', path));
-  const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+  // Rigged GLBs may embed a texture atlas; Node has no DOM Image, so drop the
+  // texture references and parse skin, geometry and weights only.
+  const jsonLength = data.readUInt32LE(12);
+  const json = JSON.parse(data.subarray(20, 20 + jsonLength).toString('utf8').trim());
+  const strip = (node: unknown) => {
+    if (Array.isArray(node)) node.forEach(strip);
+    else if (node && typeof node === 'object') {
+      for (const key of Object.keys(node as Record<string, unknown>)) {
+        const value = (node as Record<string, unknown>)[key];
+        if (/Texture$/.test(key) && value && typeof value === 'object' && 'index' in value) delete (node as Record<string, unknown>)[key];
+        else strip(value);
+      }
+    }
+  };
+  strip(json);
+  delete json.images; delete json.textures; delete json.samplers;
+  const jsonChunk = Buffer.from(JSON.stringify(json), 'utf8');
+  const padded = Buffer.concat([jsonChunk, Buffer.alloc((4 - (jsonChunk.length % 4)) % 4, 0x20)]);
+  const header = Buffer.from(data.subarray(0, 20));
+  header.writeUInt32LE(padded.length, 12);
+  header.writeUInt32LE(data.length - jsonLength + padded.length, 8);
+  const rebuilt = Buffer.concat([header, padded, data.subarray(20 + jsonLength)]);
+  const bytes = rebuilt.buffer.slice(rebuilt.byteOffset, rebuilt.byteOffset + rebuilt.byteLength) as ArrayBuffer;
   return new Promise((resolve, reject) => {
     new GLTFLoader().parse(bytes, '', (gltf) => resolve(gltf), (err) => reject(err));
   });
@@ -195,6 +217,81 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const rig = readFileSync(join(ROOT, 'src/components/scene3d/actorAnimator.ts'), 'utf8');
   assert.ok(rig.includes('root.userData.actorAnimController = this'));
 }],
+  ['walk keeps a soft heel strike and capped swing flexion; fangs ride the head', async () => {
+  const flexDeg = (root: THREE.Object3D, upper: string, lower: string, foot: string) => {
+    const a = root.getObjectByName(upper)!.getWorldPosition(new THREE.Vector3());
+    const b = root.getObjectByName(lower)!.getWorldPosition(new THREE.Vector3());
+    const c = root.getObjectByName(foot)!.getWorldPosition(new THREE.Vector3());
+    return THREE.MathUtils.radToDeg(b.clone().sub(a).angleTo(c.sub(b)));
+  };
+  const sampleMove = (root: THREE.Object3D, kind: SkeletalKind) => {
+    const built = buildSkinnedCastClips(root, kind);
+    assert.ok(built);
+    const mixer = new THREE.AnimationMixer(root);
+    const clip = built.clips.move;
+    return (p: number) => {
+      mixer.stopAllAction();
+      const action = mixer.clipAction(clip);
+      action.loop = THREE.LoopOnce; action.clampWhenFinished = true;
+      action.reset().play(); action.time = p * clip.duration * 0.999999; mixer.update(0);
+      root.updateMatrixWorld(true);
+    };
+  };
+  // humanoids: every rig must reach the same authored knee angles
+  for (const id of ['citizen', 'murmillo_bulwark', 'praetoria_sentinel'] as const) {
+    const gltf = await loadGlb(HIGH_RES_CAST_MODELS[id].url);
+    const measure = sampleMove(gltf.scene, 'humanoid');
+    let peak = 0;
+    for (let i = 0; i <= 36; i += 1) {
+      measure(i / 36);
+      for (const side of ['L', 'R']) peak = Math.max(peak, flexDeg(gltf.scene, 'thigh' + side, 'shin' + side, 'foot' + side));
+    }
+    // the two legs are half a cycle apart, so L strikes at p=0 and R at p=0.5
+    measure(0);
+    const contactL = flexDeg(gltf.scene, 'thighL', 'shinL', 'footL');
+    measure(0.5);
+    const contactR = flexDeg(gltf.scene, 'thighR', 'shinR', 'footR');
+    const contact = Math.max(contactL, contactR);
+    assert.ok(contact <= 10.1, id + ' heel strike knee ' + contact.toFixed(1) + ' deg must stay under 10 deg');
+    measure(0.09);
+    const loadingL = flexDeg(gltf.scene, 'thighL', 'shinL', 'footL');
+    measure(0.59);
+    const loadingR = flexDeg(gltf.scene, 'thighR', 'shinR', 'footR');
+    const loading = Math.min(loadingL, loadingR);
+    assert.ok(loading >= 14 && loading <= 21, id + ' loading knee ' + loading.toFixed(1) + ' deg should sit in 15-20 deg');
+    assert.ok(peak >= 55 && peak <= 65, id + ' swing peak ' + peak.toFixed(1) + ' deg should sit in 55-65 deg');
+  }
+  // quadrupeds: no leg folds past the 75 deg cap
+  for (const id of ['hound', 'lion'] as const) {
+    const gltf = await loadGlb(HIGH_RES_CAST_MODELS[id].url);
+    const measure = sampleMove(gltf.scene, 'quadruped');
+    let peak = 0;
+    for (let i = 0; i <= 36; i += 1) {
+      measure(i / 36);
+      for (const leg of ['foreUpperL', 'foreUpperR', 'hindUpperL', 'hindUpperR']) {
+        peak = Math.max(peak, flexDeg(gltf.scene, leg, leg.replace('Upper', 'Lower'), leg.replace('Upper', 'Paw')));
+      }
+    }
+    assert.ok(peak > 45 && peak <= 75.5, id + ' quadruped knee peak ' + peak.toFixed(1) + ' deg must stay at or under 75 deg');
+  }
+  // fangs are skinned to the head bone (IC-03): a spine-weighted fang row floats off the snout
+  for (const id of ['hound', 'lion'] as const) {
+    const gltf = await loadGlb(HIGH_RES_CAST_MODELS[id].url);
+    let fang = 0;
+    gltf.scene.traverse((item) => {
+      const mesh = item as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const material = mesh.material as THREE.Material;
+      if (!/fang/i.test(material.name)) return;
+      const skinIndex = mesh.geometry.getAttribute('skinIndex');
+      for (let i = 0; i < skinIndex.count; i += 1) {
+        assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name, 'head', id + ' fang vertex rides the head bone');
+        fang += 1;
+      }
+    });
+    assert.ok(fang > 0, id + ' fang material is skinned');
+  }
+}],
 ];
 
 
@@ -202,7 +299,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('skinnedCastAnimation.test.ts — 6 cases', async () => {
+test('skinnedCastAnimation.test.ts — 7 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

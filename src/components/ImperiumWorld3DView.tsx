@@ -5,7 +5,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { audioEngine } from '../game/audio';
 import { arenaTrialPending } from '../game/arenaTrial';
-import { voiceEngine } from '../game/voiceEngine';
 import { examinatorSting, nextZoneCue, worldZoneFor, type WorldZoneId } from '../game/worldAudio';
 import { AI_COMPANIONS, ASSET_PATHS } from '../game/data';
 import {
@@ -503,22 +502,6 @@ const ASYLUM_ISLE_POS: [number, number] = [21.5, 2.0];
 const MARBLE_POS: [number, number] = [4.0, 11.8];
 const LIBITINARIUS_POS: [number, number] = [5.2, 12.45];
 const MARBLE_INTERACT_RADIUS = 4.4;
-
-/** Cast the dossier's Speak button to the right voice without a per-entity config. */
-function voiceSpeakerForEntity(
-  id: string,
-): 'examinator' | 'markus' | 'medicus' | 'veteran' | 'libitinarius' | 'narrator' {
-  if (id === 'entity_examinator') return 'examinator';
-  if (id === 'entity_markus') return 'markus';
-  if (id === 'entity_medicus_animi' || id === 'entity_asylum') return 'medicus';
-  if (id === 'entity_veteran_citizen') return 'veteran';
-  if (id === 'entity_libitinarius' || id === 'entity_marble') return 'libitinarius';
-  if (id === 'entity_nocturne' || id === 'entity_nocturne_tapster') return 'narrator';
-  if (id === 'entity_chancery_markus') return 'markus';
-  if (id === 'entity_chancery' || id === 'entity_chancery_scribe') return 'narrator';
-  if (id === 'entity_sanctuary_aetheris' || id === 'entity_flamen_aetheris') return 'narrator';
-  return 'narrator';
-}
 
 /** District/venue labels stay visible at any distance; actor labels are close-up only. */
 function isDistrictLabel(title: string): boolean {
@@ -9589,25 +9572,6 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                     <h3 className="font-display text-base font-bold text-[#F5DBA0]">
                       {selectedEntity.name}
                     </h3>
-                    <button
-                      type="button"
-                      data-testid="world3d-voice-dossier"
-                      onClick={() => {
-                        const speaker = voiceSpeakerForEntity(selectedEntity.id);
-                        voiceEngine.speak(
-                          `${selectedEntity.name}. ${selectedEntity.description}`,
-                          {
-                            speaker,
-                            priority: 'normal',
-                            dedupeKey: `dossier:${selectedEntity.id}:${campaign.cycle}`,
-                          },
-                        );
-                      }}
-                      className="shrink-0 px-2 py-1 rounded border border-[#3B322B] bg-[#17141C] hover:border-[#D4A44A] text-[10px] font-mono-num uppercase tracking-wider text-[#C6BAA6]"
-                      aria-label={`Speak dossier: ${selectedEntity.name}`}
-                    >
-                      ♪ Speak
-                    </button>
                   </div>
                   <div className="text-xs text-[#7CE0C9] font-mono-num">{selectedEntity.subtitle}</div>
                 </div>

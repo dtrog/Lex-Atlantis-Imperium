@@ -1,0 +1,554 @@
+{
+  "schema": "immersive-cast-review/1",
+  "task": "t8 [review] — Review the finished cast in game",
+  "tree": "tree-4af99d69286ccfbf",
+  "reviewer": "art-director-ds",
+  "attempt_id": "0cb2aadd-9bf9-404f-847e-7396b4d79461",
+  "reviewed_at": "2026-12-24T08:20:00+01:00",
+  "scope": "Art review of the six immersive-cast characters, the reworked materials and effects, and the rebuilt real-time arena show state after t10. No asset or code was edited by this review; this JSON is the only file written.",
+  "verdict": "needs_revision",
+  "overall": "needs_revision",
+  "one_line": "The six characters, reworked maps and verdict wiring are strong and verified; realistic motion (human gait, quadruped knees, hound jaw) and default real-time-show coverage still block a clean pass.",
+  "summary": [
+    "Character art: six clearly adult, clearly distinct silhouettes; male/female variety is apparent (heavy murmillo, wiry retiarius, giant elder barbarian; lithe hooded speculatrix, tall veteran praetoria, mature draped matrona). All six preview sheets were viewed; every model reads as a strong black shape with its own props and palette. Five of six pass as delivered; matrona_consort needs revision for deformation.",
+    "Materials: the reworked maps are visible on the models and are a large improvement (plain fibre felt, herringbone wool, pebbled leather, riveted steel, woven linen with Greek-key band). No wrap seam was visible on any half-shifted tile. Patterns repeat visibly (wool chevrons, bronze grid, twill diamonds) but read as intended weave/ornament, not as noise. The skin map is the weakest: its vertical hatch reads as fibrous/woodgrain streaks in close-ups, though all six faces remain readable.",
+    "Effects: slash and blood mist are clearly improved and rich, not busy. Dust is better than the old cartoon cloud but is now a soft blurred smear, which departs from the brief's carved-contour, hard-edge look. Low severity, non-blocking.",
+    "Real-time arena show (rebuilt state): the show now visibly uses new rigs — the new murmillo is the verdict victim in wind-up, rise and strike screenshots and stands in the show cluster; the new retiarius fights in the arena duel screenshot; the e2e run logged roster citizen,murmillo_bulwark,hound,retiarius_netcaster,lion and a playing last_breath clip on the murmillo. Coverage is still partial: only 2 of the 6 new rigs are in the default show, both male; barbarian_warlord, speculatrix_shade, praetoria_sentinel and matrona_consort are crowd seats / other battles only. In the show screenshot the cast overlaps into one dim cluster where only the murmillo's back is clearly identifiable.",
+    "Motion: nobody has viewed the six new rigs moving and the supplied pose sheet does not contain them. It contains one existing gold-pauldron humanoid (rows 1–3) and the hound (rows 4–5) only, unlabeled side views. That is not enough to pass 'realistic walking and fighting'. On the evidence available: the human stride reads bent-kneed with a persistent forward lean; the lead knee is 14–24° at heel strike against the brief's ~5°; the hound's hind legs fold ~100° into a low crouched tuck; and in the hound's second row the teeth detach from the snout. These are blocking for the motion deliverable."
+  ],
+  "real_time_show": {
+    "uses_new_models": "yes, partially (murmillo_bulwark and retiarius_netcaster in the default show; the other four are spectators/other battles only)",
+    "new_rigs_seen_in_default_show": [
+      "murmillo_bulwark",
+      "retiarius_netcaster"
+    ],
+    "new_rigs_absent_from_default_show": [
+      "barbarian_warlord",
+      "speculatrix_shade",
+      "praetoria_sentinel",
+      "matrona_consort"
+    ],
+    "evidence": [
+      "docs/screenshots/immersive-cast-arena-show-live.png — full-screen 'House Card — The Sand Decides' real-time show. Sand cluster: new murmillo in the foreground-left seen from behind (black helmet with cyan visor slot, oxblood kilt, cream shin wrap, sandal), existing gold-armoured Sentinel-IV, dark blue hound, a second mostly hidden humanoid under the −3 damage tag (retiarius; trunk concealed), and the lion centre-right. Warm dim amber light mutes material detail; only the murmillo is clearly identifiable among the new six; the models overlap heavily and no walking/attack pose of a new rig is captured (idle/standing).",
+      "docs/screenshots/immersive-cast-fatality-windup-live.png — new murmillo as victim tilting backward ~40°; dark oxblood curved rectangular shield with boss facing camera covers the torso; sword upright behind it; white linen shin wraps and sandal protrude; blood decals on sand.",
+      "docs/screenshots/immersive-cast-fatality-strike-live.png — title 'IMPERIAL JUDGMENT / MORS / VALERIUS CORVUS EXECUTES MURMILLO ARENA CHAMPION'; executioner crouched left, new murmillo collapsed at right behind the same shield; white slash arc and ring on sand; no mesh tearing seen.",
+      "docs/screenshots/immersive-cast-fatality-rise-live.png — new murmillo rising at right behind his curved oxblood shield in front of the torso, head lowered behind the rim showing two cyan visor glow slots, bare right shoulder/arm, white shin wraps and sandals; clear, dramatic, recognisably the new murmillo. Direct in-game proof the new rig is used in the verdict ceremony.",
+      "docs/screenshots/immersive-cast-arena-duel-live.png (byte-identical to docs/screenshots/arena-skeletal-duel-live.png, sha256 4e36e7d4bc818f6f00977244f69119eabc8f0da66c88972d0542930e61b1a9de) — arena centre: new murmillo (red crest, curved shield, oxblood skirt, white shin wrap) facing new retiarius (bare torso, galerus, net with teal beads, trident, herringbone skirt, white wraps) with the lion between and cyan slash arcs; the world dialogue popup covers part of the crowd. Crowd line-up includes barbarian_warlord, murmillo, praetoria, matrona, retiarius at about 50–80 px tall (silhouettes/colours readable, textures not judgeable).",
+      "docs/screenshots/immersive-cast-arena-crowd-live.png — brighter crowd line-up of the same world view (pre-t10, still valid for crowd seats): barbarian, murmillo, matrona, praetoria, retiarius identifiable as spectators. docs/screenshots/immersive-cast-battle-live.png and immersive-cast-retinue-live.png are old-state/too small: battle is a tactical grid with tiny units and retinue is a world overview; not re-run on the rebuilt bundle.",
+      "Runtime log /private/tmp/t10-fatality2.log (green run, exit 0, ok:true): ARENA SKINNED SHOW eligible 9, applied 9, models citizen,murmillo_bulwark,hound,retiarius_netcaster,lion, meshes 137, animators 9, bones 20, moving 9, states idle 7 / block 1 / hit 1; LAST BREATH MONITOR clip last_breath state playing, riseY 1.119 from baseline 0.85, peak 0.516, 41 samples; LAST BREATH LATE FALL headY 0.756; FATALITY AUDIO BEATS riser,contact,apex,hush,fall,clatter,sting.",
+      "Runtime log /private/tmp/t10-skeletal-arena.log (exit 0): ok:true, animators 50, bones 20, arenaSkinnedMeshes 189, phases lion_pounce, finisher_defeat, recover_respawn, idle_stance, approach_move, murmillo_slash, retiarius_thrust; actors: murmillo [idle,attack,move,hit], retiarius [hit,defeat,move,idle,attack], lion [attack,idle,move]. The new rigs are therefore being animated in the show; no still shows their walk or attack frames.",
+      "Later retry /private/tmp/t10-fatality3.log exited 1: LivenessError chrome exited (code=0, signal=null) — CDP Input.dispatchMouseEvent (#55) aborted while in flight, before gameplay. Not an assertion failure, but the fatality e2e was not repeatably green under host load at that moment."
+    ]
+  },
+  "characters": [
+    {
+      "id": "murmillo_bulwark",
+      "label": "Murmillo Bulwark",
+      "gender": "male",
+      "age": 38,
+      "verdict": "pass",
+      "blocking_defects": [],
+      "silhouette": "PASS — heavy wide block: broad-brimmed blackened-steel dome with brass star band and terracotta fin crest, tall grille visor, big curved rectangular oxblood shield covering the left side, gladius, oxblood pteruges skirt. Reads instantly as a heavyweight gladiator; distinct from every other member.",
+      "face": "Face is hidden by the grille by design; skin visible behind bars, lower face/nose read; seven cyan visor segments read as a signature but brighter/bigger than the brief's 'thin cyan sight line'.",
+      "materials": "Blackened steel reads as riveted plate with subtle bronze band; oxblood felt reads as plain fibre with broad nap and only faint lighter scrollwork (the busy rosettes are gone); linen shin wrap crisp, bronze greave/belt rich, leather strap good. Skin hatch streaky on chest at close range.",
+      "deformation": "Clean: 0 edges >2x in both diagnostic poses (was 44/89); p99 1.232/1.316; max 1.87/1.959; 1/3 triangles under 10% area. Visually no tears; in deep bend the raised thigh clips behind the skirt strips and the shield is huge but coherent.",
+      "in_game": "Most visible new rig in the default show: back view in arena-show-live.png and hero of the verdict wind-up/rise/strike screenshots. Reads clearly; warm lighting mutes material detail but the cyan visor, oxblood shield and linen wraps are recognisable.",
+      "notes": [
+        "Cyan sight line is a row of seven bright LED-like bars instead of one thin slit; asks for slightly less emissive area (low, non-blocking)."
+      ],
+      "manifest": {
+        "rigged_bytes": 1434308,
+        "rigged_md5": "2230e1f5087e6b4d0730e851b32699ff",
+        "unrigged_bytes": 1084244,
+        "unrigged_md5": "4f18ca58f41f5abc925246923bf7eef8",
+        "triangles": 17275,
+        "vertices": 17078,
+        "primitives": 12,
+        "material_slots": 12,
+        "parts": 151,
+        "embedded_textures": 8,
+        "embedded_texture_bytes": 420626,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 8.94e-8,
+        "blended_vertices": 3074,
+        "source_vertices": 9003,
+        "edges_over_2x_stride": 0,
+        "edges_over_2x_deep_bend": 0,
+        "p99_stride": 1.232,
+        "p99_deep_bend": 1.316,
+        "normals_against_face": 0,
+        "preview_md5": "bce0681e2a151559032118da00c311ac"
+      }
+    },
+    {
+      "id": "retiarius_netcaster",
+      "label": "Retiarius Netcaster",
+      "gender": "male",
+      "age": 26,
+      "verdict": "pass",
+      "blocking_defects": [],
+      "silhouette": "PASS — narrow, bare-headed, lean and wiry: tall flared gold galerus on the left shoulder, long trident, hanging cord net weighted with teal beads and gold tips, bronze belt, dark herringbone subligaculum, linen arm and ankle wraps, bare feet, wave tattoo inlay. Clearly the light fast archetype next to the murmillo.",
+      "face": "Adult male, stubble dots, heavy brows, dark cropped hair; stylised and toy-like (long egg-shaped head, large eye whites, no visible ears) as the manifest itself discloses. Recognisable adult man, not a child; weakest of the three male faces for naturalism.",
+      "materials": "Herringbone wool is bold but reads as dark cloth; galerus filigree reads as aged bronze; linen wraps show the woven slub map well; umber leather strap good; leather/normal details survive. Skin streaks visible on bare torso at close range.",
+      "deformation": "Clean: 0 edges >2x both poses (was 40/62); p99 1.202/1.353; max 1.82/1.928. Visually no tears; galerus sits slightly off the deltoid in the deep bend and the tucked thigh emerges in front of the skirt. 10 tiny hair fringe triangles flagged normals_against_face (2.7e-5 m2 of 0.116 m2), not visible.",
+      "in_game": "Fights the new murmillo in arena-duel-live.png: bare torso, gold shoulder guard, net with teal beads, trident, herringbone skirt readable at arena scale. In arena-show-live.png he is mostly hidden under the −3 tag/lion, so the duel shot is his best in-game evidence.",
+      "notes": [],
+      "manifest": {
+        "rigged_bytes": 1413060,
+        "rigged_md5": "ef7b7ef9036335334f9a55864e427f69",
+        "unrigged_bytes": 1072272,
+        "unrigged_md5": "fa4eb7fac5ef6c3b3a5c0c7c6fca4779",
+        "triangles": 17491,
+        "vertices": 16596,
+        "primitives": 13,
+        "material_slots": 13,
+        "parts": 144,
+        "embedded_textures": 8,
+        "embedded_texture_bytes": 422019,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 8.94e-8,
+        "blended_vertices": 3339,
+        "source_vertices": 9011,
+        "edges_over_2x_stride": 0,
+        "edges_over_2x_deep_bend": 0,
+        "p99_stride": 1.202,
+        "p99_deep_bend": 1.353,
+        "normals_against_face": 10,
+        "preview_md5": "74c62a825f309ff5bed058799230534d"
+      }
+    },
+    {
+      "id": "barbarian_warlord",
+      "label": "Barbarian Warlord",
+      "gender": "male",
+      "age": 57,
+      "verdict": "pass",
+      "blocking_defects": [],
+      "silhouette": "PASS — the biggest, broadest triangle: huge dark shaggy fur mantle, wide shoulders, white swept hair and braided beard, red belt, layered umber hide kilt over herringbone trousers, fur-cuffed boots, bearded axe and round shield. Unmistakably a giant ageing warlord.",
+      "face": "Clearest character face of the men: weathered carved planes, heavy white brows, black woad eye stripe, moustache and braided beard. Reads as an old man. Hair and beard are smooth cream-coloured forms without strand texture at close range (carved look).",
+      "materials": "Fur map now reads as dense dark shaggy fleece, not scribbles; hide kilt shows soft crease/pebble leather, no quilted diamonds or stud grid; herringbone wool visible on trousers; steel axe head and rim honed; fur reads rich, not busy.",
+      "deformation": "Clean: 0 edges >2x stride; 1 elbow skin edge 2.058x in deep bend (was 54/99); p99 1.219/1.403. Visually fine in deep bend; kilt panels part around the raised thigh. 68 triangles flagged normals_against_face (24 HairGrey + 44 BearFur decimation slivers, <0.4% of their area), not visible in the preview.",
+      "in_game": "Crowd seat only in the default show: visible in arena-duel-live.png / arena-crowd-live.png at left with white hair, dark fur mantle, round shield, red belt, umber boots, readable even at ~60 px. Not cast in the default real-time show card (see IC-05).",
+      "notes": [
+        "Smooth, untextured cream hair/beard caps (low, non-blocking).",
+        "Not in default real-time show roster (covered by IC-05)."
+      ],
+      "manifest": {
+        "rigged_bytes": 1492020,
+        "rigged_md5": "6c3211b4ade99cbb9a7639c7d5fbe32f",
+        "unrigged_bytes": 1120568,
+        "unrigged_md5": "9d5d81c572b38ac488d1a275d175d59f",
+        "triangles": 17501,
+        "vertices": 18136,
+        "primitives": 13,
+        "material_slots": 13,
+        "parts": 198,
+        "embedded_textures": 9,
+        "embedded_texture_bytes": 420840,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 1.043e-7,
+        "blended_vertices": 3605,
+        "source_vertices": 9067,
+        "edges_over_2x_stride": 0,
+        "edges_over_2x_deep_bend": 1,
+        "p99_stride": 1.219,
+        "p99_deep_bend": 1.403,
+        "normals_against_face": 68,
+        "preview_md5": "c807709e9801415e834051efc879aff1"
+      }
+    },
+    {
+      "id": "speculatrix_shade",
+      "label": "Speculatrix Shade",
+      "gender": "female",
+      "age": 31,
+      "verdict": "pass",
+      "blocking_defects": [],
+      "silhouette": "PASS — slim lithe figure under a sharp peaked herringbone hood with split coat tails and small curved blades; asymmetric fitted ink-twill jacket, leather thigh harness with three glowing violet vials, tall soft brown boots with black/gold knee plates, short split cloak with crimson piping. Reads clearly as a quick female duelist.",
+      "face": "Adult woman, ochre/tan skin, dark brows and eyes, painted lips, single cyan monocle over the character's LEFT eye with a lens glint and a tiny brass fitting at the temple. Stylised, slightly elfin; female read unambiguous.",
+      "materials": "Herringbone wool on hood/jacket is the boldest repeat on the cast but reads as a deliberate chevron weave and gives her a distinct texture identity; ink-twill diamonds are faint blue-grey dots, subtle; leather boots read pebbled and soft; gold buckles and studs pick out edges. Rich, not busy.",
+      "deformation": "Good: 1 stride edge just over 2x (upperArmR/InkTwill 2.019), 0 in deep bend; p99 1.276/1.441. Visually no tears. The short cloak behaves as a stiff wing in both diagnostic poses (it flares at a fixed angle rather than draping), as does the hood collar.",
+      "in_game": "Not clearly identifiable in any captured in-game screenshot; cast only as a spectator/other battles, not in the default show card (IC-05).",
+      "notes": [
+        "Short cloak reads as a stiff wing in diagnostic poses (low, non-blocking).",
+        "Not in default real-time show roster (covered by IC-05)."
+      ],
+      "manifest": {
+        "rigged_bytes": 1327256,
+        "rigged_md5": "ce8b531b22e1b37621b05d56680e2d36",
+        "unrigged_bytes": 1015508,
+        "unrigged_md5": "dfe4e76c196e2287e91e7caa20ff2413",
+        "triangles": 16443,
+        "vertices": 15144,
+        "primitives": 13,
+        "material_slots": 13,
+        "parts": 106,
+        "embedded_textures": 8,
+        "embedded_texture_bytes": 417751,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 9.64e-8,
+        "blended_vertices": 3184,
+        "source_vertices": 8391,
+        "edges_over_2x_stride": 1,
+        "edges_over_2x_deep_bend": 0,
+        "p99_stride": 1.276,
+        "p99_deep_bend": 1.441,
+        "normals_against_face": 0,
+        "preview_md5": "e3532915dca2afd8a2df473967bf43d2"
+      }
+    },
+    {
+      "id": "praetoria_sentinel",
+      "label": "Praetoria Sentinel",
+      "gender": "female",
+      "age": 43,
+      "verdict": "pass",
+      "blocking_defects": [],
+      "silhouette": "PASS — upright column: wide terracotta transverse fan crest with dark radial grooves on a blackened-steel open-faced helmet with brass rim and cheek guards, round gold filigree shield with boss, brass filigree cuirass that keeps a straight military neckline (no breast cups), linen-and-leather pteruges, long oxblood cloak, black greaves with brass trim, sandals. The tall female guard reads at a glance.",
+      "face": "The weakest female read: blocky square jaw, thick neck, small dark eyes in helmet shadow, thin mouth; reads stern and weathered but somewhat androgynous/masculine; the left-cheek scar is not legible at preview scale. Still acceptable as the brief's tall broad-shouldered veteran athlete; recommend a small face-read pass.",
+      "materials": "Blackened steel helmet/greaves now show riveted plate with subtle patina, excellent. BrassScale cuirass and shield are almost uniformly bright gold filigree: opulent and rich, but brighter than the brief's 'civic gold is warmth, not glitter' rule. Crest is flat matte terracotta/coral with dark grooves — reads a little like cast resin next to the metal. Cloak's oxblood felt reads as rich plain cloth.",
+      "deformation": "Clean: 0 edges >2x both poses; p99 1.199/1.301; max 1.809/1.732. Visually no tearing; the long cloak hangs as a stiff red plank at the side in the stride pose and flares into stiff jagged panels in the deep bend; no cloth drape.",
+      "in_game": "Crowd seat / other battles only; identifiable in arena-duel-live.png at centre-right by the round gold shield and red cloak at ~65 px. Not in default show card (IC-05).",
+      "notes": [
+        "Face/jaw reads androgynous; scar not legible (low).",
+        "Cuirass and shield are almost all bright gold, against the gold-as-warmth rule (low).",
+        "Cloak stiff in diagnostic poses (low)."
+      ],
+      "manifest": {
+        "rigged_bytes": 1400436,
+        "rigged_md5": "423f707e19031a6596ebfac56bf2d3be",
+        "unrigged_bytes": 1041912,
+        "unrigged_md5": "cf21d0f3dd9d9c027ae49b331287b65b",
+        "triangles": 17861,
+        "vertices": 17488,
+        "primitives": 13,
+        "material_slots": 13,
+        "parts": 159,
+        "embedded_textures": 7,
+        "embedded_texture_bytes": 360953,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 8.94e-8,
+        "blended_vertices": 3340,
+        "source_vertices": 9393,
+        "edges_over_2x_stride": 0,
+        "edges_over_2x_deep_bend": 0,
+        "p99_stride": 1.199,
+        "p99_deep_bend": 1.301,
+        "normals_against_face": 0,
+        "preview_md5": "3e8d3404a64485fe1dec7668b72d4c0f"
+      }
+    },
+    {
+      "id": "matrona_consort",
+      "label": "Matrona Consort",
+      "gender": "female",
+      "age": 54,
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "IC-06"
+      ],
+      "silhouette": "PASS — draped ivory-linen bell silhouette with a high braided silver crown and gold diadem, mature face with white brows and smile lines, basalt herringbone palla across the torso with gold brooch and pointed tail, broad oxblood sash, brass collar and bracelets, scroll case and ceremonial dagger, closed shoes. Standing, she is the most regal and immediately readable mature woman of the six.",
+      "face": "Reads as an older dignified woman: white brows, smile lines, full cheek and jaw, thin painted lips, dark eyes. Silver hair and bun render very pale and smooth — like white ceramic/towel wraps, with no strand texture — and the skin hatch reads like aged carved stone at close-up. Still clearly adult and female.",
+      "materials": "The linen stola is the best fabric read on the cast: woven slub with terracotta Greek-key bands crisp and well placed; herringbone palla reads rich; brass pectoral collar is crisp; umber shoes read soft.",
+      "deformation": "FAIL. In the stride-and-guard pose 31 skin/cloth edges stretch beyond 2x (upperArmR/Skin 23, foreArmR/Skin 8, thighR/InkTrousers 6, spine/Skin 5, thighR/Skin 3, pelvis/Skin 2, thighL/Skin 1), max stretch 3.531, p99 1.317. In the deep bend 33 edges exceed 2x (upperArmR/Skin 20, spine/Skin 8, chest/Skin 3, upperArmL/Skin 2), max 3.418, p99 1.487, 8 triangles under 10% area. The other five rigs have 0–1 edges over 2x. Visually the bell skirt splits into two stiff triangular tents in the stride pose and forms a hard paper-like crease in the deep bend; arm/shoulder skin shows no obvious open tear at sheet scale but the numbers flag the right shoulder/upper arm as the worst weighted region.",
+      "in_game": "Crowd seat only in the default show; clearly identifiable in arena-duel-live.png right of centre as the white stola with silver bun and gold breastplate, at ~70 px. Not in default show card (IC-05).",
+      "notes": [
+        "Silver hair/bun are smooth very pale forms; skin hatch stone-like at close range (low).",
+        "Skirt stiffness and arm-skin stretch are the blocking part of IC-06."
+      ],
+      "manifest": {
+        "rigged_bytes": 1332216,
+        "rigged_md5": "c13b9b6004971f7dfbc82fb95230ccbb",
+        "unrigged_bytes": 1000748,
+        "unrigged_md5": "3a11d46e8ba05d4553cf60845c865e4b",
+        "triangles": 17890,
+        "vertices": 16112,
+        "primitives": 15,
+        "material_slots": 15,
+        "parts": 84,
+        "embedded_textures": 7,
+        "embedded_texture_bytes": 361873,
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_weight_sum_error": 1.155e-7,
+        "blended_vertices": 3182,
+        "source_vertices": 9079,
+        "edges_over_2x_stride": 31,
+        "edges_over_2x_deep_bend": 33,
+        "p99_stride": 1.317,
+        "p99_deep_bend": 1.487,
+        "max_stretch_stride": 3.531,
+        "max_stretch_deep_bend": 3.418,
+        "triangles_under_10pct_deep_bend": 8,
+        "normals_against_face": 0,
+        "preview_md5": "ff035027b17190c421ec483d826c9037"
+      }
+    }
+  ],
+  "defects": [
+    {
+      "rank": 1,
+      "id": "IC-01",
+      "severity": "high",
+      "blocking": true,
+      "owner": "animator (t5)",
+      "file": "src/components/world3d/skinnedCastAnimation.ts",
+      "lines": "walks ~398–420; two-bone leg IK ~689–760; strideSpeed ~882",
+      "title": "Human gait misses the brief's knee target and reads crouched",
+      "finding": "The brief specifies 'Knee: about 5 degrees at contact, 15-20 in loading, 55-65 at peak swing' (docs/art/immersive-cast/brief.json:1510). The delivered human walk was measured with the lead knee still bent 14–24° at heel strike (captain's measurement after t5) and the pose sheet rows 1–3 show a persistent forward-leaning, bent-knee shuffle with short steps and a low pelvis rather than an upright weight-bearing stride. Peak flexion (66.1/63.7/63.5°) is within the brief's 55–65° band, so the excess is concentrated in stance, not swing.",
+      "evidence": [
+        "docs/art/immersive-cast/brief.json:1510",
+        "artifacts/immersive-cast-motion/motion_sheet.png rows 1–3 (humanoid walk and attacks; bent-knee stances, forward lean)",
+        "t5 report: humanoids civic_citizen 66.1°, madchen_vanguard 63.7°, executioner 63.5°; lead-knee-at-contact 14–24° reported by captain"
+      ],
+      "fix": "Raise the pelvis/leg IK targets during stance so the lead leg is near straight at contact (knee 5–10°), flex into 15–20° in loading and 55–65° at peak swing; reduce the forward lean of the chest/hip track; then measure knee angle at contact for all six new humanoids and the five existing rigs, and re-render labeled walk rows."
+    },
+    {
+      "rank": 2,
+      "id": "IC-02",
+      "severity": "high",
+      "blocking": true,
+      "owner": "animator (t5)",
+      "file": "src/components/world3d/skinnedCastAnimation.ts",
+      "lines": "quadruped leg definitions ~689–760",
+      "title": "Hound (and by report lion) hind legs fold ~100° into a crouched tuck; lion gait never shown",
+      "finding": "The brief's gait guidance is 55–65° peak knee swing; the hounds and lions were retuned to 100.9° maximum flexion by measurement. In the pose sheet the hound's rear legs fold until the hock sits just above the ground and the lower leg points back almost horizontally, reading as a crouched spider-like sneak rather than a digitigrade trot. No lion frame exists in the sheet, so the lion cannot be judged visually at all.",
+      "evidence": [
+        "artifacts/immersive-cast-motion/motion_sheet.png rows 4–5 (hound): hind leg tucked with hock near ground, paws bunched under the hip; front legs cross in the attack row",
+        "t5 report: sovereign_hound_highres and arena_lion_highres max knee flexion 100.9°; planted-foot slip 0.064/0.061 m"
+      ],
+      "fix": "Cap quadruped hind-leg flexion around 65–75° in gait, keep the hock high with anatomical digitigrade fold, and lift the pelvis/IK targets so the stance leg extends. Render lion and hound rows (walk + attack) from the rebuilt state and view them before signing off."
+    },
+    {
+      "rank": 3,
+      "id": "IC-03",
+      "severity": "high",
+      "blocking": true,
+      "owner": "animator (t5)",
+      "file": "src/components/world3d/skinnedCastAnimation.ts",
+      "title": "Hound attack deforms the head so teeth detach from the mouth",
+      "finding": "In the hound's second (attack) row, frame 8 shows the white fang row floating clear of the open muzzle to the right of the head while the lower jaw sits as a separate capsule below the snout; frame 6 folds the head down into the chest. Whatever the cause (head rotation or jaw channel), the delivered clip breaks the mouth attachment visually.",
+      "evidence": [
+        "artifacts/immersive-cast-motion/motion_sheet.png row 5, frames 6 and 8 (zoomed crops /tmp/t8crops/hound_r5_f6.png and hound_r5_f8.png; white fangs detached at upper right of frame 8)"
+      ],
+      "fix": "Clamp head pitch/yaw and jaw opening during the bite/claw clip so the muzzle keeps its rest offsets; parent the fang geometry rigidly to the head or jaw bone; re-render the hound attack frames and confirm teeth stay on the snout."
+    },
+    {
+      "rank": 4,
+      "id": "IC-04",
+      "severity": "high",
+      "blocking": true,
+      "owner": "animator (t5) + captain for evidence",
+      "file": "artifacts/immersive-cast-motion/motion_sheet.png",
+      "title": "No visual motion evidence for the six new rigs or the lion",
+      "finding": "The supplied pose sheet (40 tiles) contains only one existing gold-pauldron humanoid rig (rows 1–3: walk, strike, low attack stances) and the existing hound (rows 4–5). It has no labels, no clip names, is side-view only, and no tile shows any of the six new GLBs or the lion. t5's metrics were measured only on five existing rigs. The arena log confirms the new murmillo/retiarius are being animated in the show (idle/attack/move/hit), but no frame proves their walk or attack poses hold up. 'Realistic walking and fighting' for the six cannot be passed on numbers from other rigs alone.",
+      "evidence": [
+        "artifacts/immersive-cast-motion/motion_sheet.png (rows 1–3 = existing armoured humanoid, rows 4–5 = hound; script /private/tmp/sheet.py has no labels)",
+        "t5 report: metrics on civic_citizen, madchen_vanguard, executioner_carnifex_imperii, sovereign_hound_highres, arena_lion_highres only",
+        "/private/tmp/t10-skeletal-arena.log actors murmillo [idle,attack,move,hit], retiarius [hit,defeat,move,idle,attack], lion [attack,idle,move]"
+      ],
+      "fix": "Render a labeled pose sheet from the final GLBs covering all six new rigs (walk contact/passing/swing, an attack wind-up/contact/follow-through, verdict last_breath) plus lion and hound; view it and record the knee angle at contact per rig. List that sheet under artifacts/ and for human review."
+    },
+    {
+      "rank": 5,
+      "id": "IC-05",
+      "severity": "medium",
+      "blocking": true,
+      "owner": "integrator (t10 follow-up)",
+      "file": "src/components/CombatArena3D.tsx",
+      "lines": "show roster ~3325 call site; mapping skeletalModelForCombatUnit 942–1005; tests/e2e/arena-fatality.mjs roster assertion",
+      "title": "Default real-time show uses only 2 of 6 new rigs, both male, and the stage cluster is hard to read",
+      "finding": "With verdictSafe removed, the default real-time show roster is citizen, murmillo_bulwark, hound, retiarius_netcaster, lion. Only the new murmillo and retiarius appear; barbarian_warlord, speculatrix_shade, praetoria_sentinel and matrona_consort never appear in the default show (crowd seats/other battles only), so none of the three new female rigs is in the show. In immersive-cast-arena-show-live.png the fighters overlap in one dim amber cluster; only the murmillo's back is clearly identifiable and the retiarius is hidden under the −3 tag. The user said the real-time show is the most important place for the new models; the rebuilt state is real progress but covers a third of the cast.",
+      "evidence": [
+        "docs/screenshots/immersive-cast-arena-show-live.png",
+        "/private/tmp/t10-fatality2.log roster citizen,murmillo_bulwark,hound,retiarius_netcaster,lion",
+        "src/components/CombatArena3D.tsx:942–1005 mapping already routes sentinel/praetorian/barbarian/speculatrix/spouse archetypes"
+      ],
+      "fix": "Seed the default show card/bout with at least the barbarian_warlord (barbarian_raider) and one new female archetype (praetorian/citadel_sentinel → praetoria_sentinel, or speculatrix → speculatrix_shade; spouse → matrona_consort), e.g. vary the show lineup by bout while keeping the 5-actor budget, and update the arena-fatality roster expectation. Stagger opening positions / shoot the show frame when at least three new silhouettes are separated and readable. Re-run the fatality e2e after the roster change."
+    },
+    {
+      "rank": 6,
+      "id": "IC-06",
+      "severity": "medium",
+      "blocking": true,
+      "owner": "character artist (t4)",
+      "file": "scripts/blender/immersive_cast_female.py",
+      "title": "matrona_consort: arm/shoulder skin stretches up to 3.5x and the bell skirt is a stiff paper tent in motion poses",
+      "finding": "Manifest deformation audit: stride-and-guard 31 edges over 2x (upperArmR/Skin 23, foreArmR/Skin 8, thighR/InkTrousers 6, spine/Skin 5, thighR/Skin 3, pelvis/Skin 2, thighL/Skin 1), max 3.531; deep bend 33 edges over 2x (upperArmR/Skin 20, spine/Skin 8, chest/Skin 3, upperArmL/Skin 2), max 3.418, 8 triangles under 10% area. Every other rig has 0–1 edges over 2x. Preview tiles show the stola splitting into two triangular tents in stride and a hard crease in deep bend (the arms show no open tear at tile scale, but the stretch is concentrated at the dagger arm's shoulder).",
+      "evidence": [
+        "docs/blender/immersive_cast_female_manifest.json characters[2].deformation",
+        "docs/visuals/character_matrona_consort_preview.png bent1/bent2 tiles"
+      ],
+      "fix": "Rebalance weights so upperArmR/foreArmR skin blends over shoulder and elbow (target 0 edges >2x, max <= ~2.0 like the other five), give the stola skirt additional follow weights along its side splits (or bend-friendly bone chain) so it folds instead of staying planar, then regenerate and re-audit both diagnostic poses."
+    },
+    {
+      "rank": 7,
+      "id": "IC-07",
+      "severity": "low",
+      "blocking": false,
+      "owner": "texture artist (t9)",
+      "file": "scripts/gimp/immersive_cast_textures.py",
+      "title": "Skin map reads as vertical woodgrain/fibrous streaks in close-ups",
+      "finding": "ic_skin_hatch is the weakest reworked tile: at 512 px it is a pale stucco field of fine vertical strokes; on retiarius/barbarian/matrona close-ups at 620×880 the cheeks, shoulders and chest show parallel vertical streaking that reads like bark or animal pelt rather than skin. Faces remain readable and the material tint carries most of the skin colour. Non-blocking.",
+      "evidence": [
+        "artifacts/immersive-cast-textures/materials_before_after.png (skin tile, row 4 col 5)",
+        "/tmp/t8crops/face_retiarius_netcaster.png, face_barbarian_warlord.png, face_matrona_consort.png (not repo files; from the preview sheets)"
+      ],
+      "fix": "Lower the contrast/length of the vertical hatch strokes, break them into shorter soft pore clusters and add finer non-directional mottling; check on a face close-up under warm arena light."
+    },
+    {
+      "rank": 8,
+      "id": "IC-08",
+      "severity": "low",
+      "blocking": false,
+      "owner": "texture/VFX artist (t9)",
+      "file": "scripts/gimp/immersive_cast_textures.py",
+      "title": "Dust sprite is now a soft blurred smudge; brief asked for carved contour strokes and a ragged edge",
+      "finding": "The new dust (bottom-left of effects_before_after.png) replaced the cartoon scalloped cloud with a wispy horizontal beige puff. It is much more natural, but it is soft and low-contrast with no carved contour strokes or ragged alpha edge, and the brief's common rule says 'Hard woodcut edges, no blurry glow' (brief.json:1458) and 'Lumpy dust puff with carved contour strokes and ragged alpha edge' (brief.json:1473). At peak opacity 0.45 it may read as a blurry smudge on footfalls. Slash and blood mist meet the brief and are good.",
+      "evidence": [
+        "artifacts/immersive-cast-textures/effects_before_after.png bottom row",
+        "docs/art/immersive-cast/brief.json:1458,1473"
+      ],
+      "fix": "Keep the soft wispy body but add a ragged torn outer edge and 2–4 dry-brush contour strokes in the densest lumps (and a few sharp specks), restoring the woodcut read."
+    },
+    {
+      "rank": 9,
+      "id": "IC-09",
+      "severity": "low",
+      "blocking": false,
+      "owner": "character artist (t4)",
+      "file": "scripts/blender/immersive_cast_female.py",
+      "title": "praetoria_sentinel: face reads androgynous, scar not legible; cuirass and shield all bright gold",
+      "finding": "In the face tile and in-game she reads as a stern veteran but the square jaw, thick neck and tiny shadowed eyes make the 43-year-old woman easy to read as a man; the cheek scar is not visible at preview scale. The cuirass and round shield are almost fully bright yellow-gold filigree, pushing against the brief's rule that civic gold is warmth and bright brass is for edges; the terracotta crest reads flat/coral-resin. Silhouette and military costume still pass as a strong female guard.",
+      "evidence": [
+        "docs/visuals/character_praetoria_sentinel_preview.png face tile",
+        "docs/art/immersive-cast/brief.json:42"
+      ],
+      "fix": "Optional face-read pass: soften the jaw angle/neck width slightly, lift eye readability under the helmet rim, deepen the scar line. Tone the cuirass/shield base a shade toward aged bronze and keep bright brass on rims/buckles."
+    },
+    {
+      "rank": 10,
+      "id": "IC-10",
+      "severity": "low",
+      "blocking": false,
+      "owner": "character artist (t3)",
+      "file": "scripts/blender/immersive_cast_male.py",
+      "title": "murmillo_bulwark: cyan visor is seven bright bars rather than one thin sight line",
+      "finding": "The visor glow is a row of seven large turquoise segments spanning the grille, brighter than the brief's 'cyan used sparingly: one visor slit' (brief.json:44). Reads well as a signature at game distance; only emissive area and purity are off-style.",
+      "evidence": [
+        "docs/visuals/character_murmillo_bulwark_preview.png face tile; in-game arena-show-live.png"
+      ],
+      "fix": "Narrow the glow to a slimmer continuous slit or reduce bar height/intensity slightly."
+    },
+    {
+      "rank": 11,
+      "id": "IC-11",
+      "severity": "low",
+      "blocking": false,
+      "owner": "character artists (t3/t4)",
+      "file": "scripts/blender/immersive_cast_female.py",
+      "title": "Smooth untextured hair/beard caps and stiff cloak/skirt wings in diagnostic poses",
+      "finding": "Barbarian hair/beard and matrona's silver hair/bun are smooth pale untextured blobs at close range (the brief gives them no base texture slot, so this is a modelling note); speculatrix's short cloak, praetoria's long cloak and matrona's skirt behave as stiff planar wings in bent poses. None of these tears or floats in the views checked.",
+      "evidence": [
+        "preview face/bent tiles for barbarian_warlord, matrona_consort, speculatrix_shade, praetoria_sentinel"
+      ],
+      "fix": "Optional polish: add a few carved strand ridges/breaks to hair and beard masses; add one follow bone and slight fold bow to the cloaks and stola skirt so they drape."
+    },
+    {
+      "rank": 12,
+      "id": "IC-12",
+      "severity": "info",
+      "blocking": false,
+      "owner": "texture artist (t9)",
+      "file": "scripts/gimp/immersive_cast_textures.py",
+      "title": "Pattern repetition reads as intended weave/ornament, not as noise",
+      "finding": "Visibly repeating units: basalt wool's bold herringbone columns (~7 per tile) on the hood/jacket/palla; the bronze filigree square rosette grid on praetoria's cuirass and shield; faint blue-grey twill diamonds on the speculatrix jacket; 3×3 riveted plate grid on blackened steel. On the preview sheets these read as deliberate fabric and ornament; no half-shift wrap seam was visible on any tile. Recorded as observation, not a required change.",
+      "evidence": [
+        "artifacts/immersive-cast-textures/materials_before_after.png rows 2 and 4"
+      ],
+      "fix": "No action required; if desired, vary UV scale per part so the wool chevrons do not align identically on hood and sleeves."
+    }
+  ],
+  "manifests": {
+    "checked_by_reviewer": true,
+    "characters": "docs/blender/immersive_cast_male_manifest.json + immersive_cast_female_manifest.json: all six characters' checks are true 14/14, failures []. For each: rigged and unrigged GLB bytes/md5/sha256 on disk match the manifest; parsed GLB triangles/vertices/primitives/material slot names match; 1 mesh, 1 skin, 19 joints, 0 animations, 0 cameras, 0 lights; preview PNG bytes/md5/sha256 match; dist/models/rigged/*.glb md5 equals public copy.",
+    "scripts": "scripts/blender/immersive_cast_kit.py, immersive_cast_male.py, immersive_cast_female.py sizes/md5/sha256 match manifest entries (kit sha256 5962fc9284938e908e4c0255484b88c50d480ae2151590976be025398f2aff51).",
+    "doc_note": "Manifest generated_utc strings are older (06:36/06:38Z) than final files (07:22–07:35 local); content matches final files. Not blocking.",
+    "textures": "docs/blender/immersive_cast_textures_manifest.json: generator scripts/gimp/immersive_cast_textures.py sha256 bcb89376b0f10f92bb4e2dc74d34250f9b68c3603020e350d963334b23bf23fc matches; 25/25 files byte+sha256 match (public/textures/immersive-cast/ic_*.jpg|png and public/textures/immersive-vfx/vfx_*.png).",
+    "embedded_maps": "JPEGs embedded in the final GLBs decode to pixels correlating r>=0.995 with the reworked public maps (skin 0.996, felt 1.000, bronze 1.000, twill 0.996, linen 0.999, umber leather 0.999, blackened steel 0.996, wool 0.995, fur 0.995; normals 1.000), confirming the reworked maps are in the delivered exports.",
+    "verdict_clips": "docs/blender/arena_lastbreath_manifest.json: rigCount 11, totals files 11 / bytes 624,256 / tris 0 / textures 0 / meshes 0 / materials 0, fps 30, contactSeconds 0.45; generatorSha256 6a9ead51ceec7100e12e6c672d9a673cbabb66a8613b41d37aa96683a69ae0a6 equals sha256 of scripts/blender/arena_lastbreath_clips.py. All 11 file entries bytes+sha256 match disk. Each GLB: 0 meshes, 20 nodes, 0 skins, 0 images, 2 animations verdict_last_breath + verdict_shame_writhe with 57 channels each. New six: murmillo_bulwark 56,620 B; retiarius_netcaster 56,848 B; barbarian_warlord 56,608 B; speculatrix_shade 56,640 B; praetoria_sentinel 56,632 B; matrona_consort 56,420 B (old five 56,808–57,048 B).",
+    "verdict_wiring": "grep verdictSafe in src/, tests/, scripts/ = 0 hits. src/components/world3d/livingCast.ts:64–69 sets verdictUrl '/models/verdict/arena_lastbreath_<id>.glb' for all six; HIGH_RES_CAST_DESIRED_HEIGHTS lines 79–88 (1.94/1.80/2.02/1.7511/1.9805/1.7208); HighResModelId has 15 ids. src/components/CombatArena3D.tsx:942 skeletalModelForCombatUnit(unit, campaign, isBeast, isTurret) — no verdictSafe; single call site line 3325."
+  },
+  "gates": {
+    "independently_rerun_by_reviewer": [
+      {
+        "command": "npm run lint",
+        "exit": 0,
+        "result": "tsc --noEmit clean"
+      },
+      {
+        "command": "./node_modules/.bin/tsx --test src/game/verdictClips.test.ts",
+        "exit": 0,
+        "result": "verdictClips.test.ts — 10 cases pass, 0 fail (file took 1.0 s)"
+      },
+      {
+        "command": "npm test",
+        "exit": 0,
+        "result": "tests 261, pass 261, fail 0, cancelled 0, skipped 0; duration 41.16 s"
+      },
+      {
+        "command": "npm run test:parity",
+        "exit": 0,
+        "result": "PARITY OK — files=261 raw=25630/25630 lexical=25630/25630 nameChecks=2686 missingFiles=0 extraFiles=0 problems=0 (json summary ok:true)"
+      },
+      {
+        "command": "npm run asset:check",
+        "exit": 0,
+        "result": "16 manifests · 139 artifacts · 0 mismatches; generator pins 10/10 verified; 14 missing-provenance warnings and 4 advisories, all non-fatal and not about cast integrity (immersive-cast male/female manifests only lack a rebuild-recipe pin)"
+      }
+    ],
+    "integrator_reported_and_logs_seen": [
+      "npm run build exit 0 on the rebuilt bundle (not re-run by reviewer)",
+      "arena-fatality E2E exit 0, ok:true on the rebuilt bundle (/private/tmp/t10-fatality2.log): roster citizen,murmillo_bulwark,hound,retiarius_netcaster,lion, 137 meshes, 20 bones, head 0.85 → 1.119 → 0.756, 7 screenshots",
+      "skeletal arena run exit 0 (/private/tmp/t10-skeletal-arena.log): 50 animators, 189 skinned meshes, 7 phases, ok:true",
+      "highres-cast-arena and skeletal-battle were NOT re-run on the rebuilt bundle",
+      "a later fatality retry failed before gameplay with a Chrome CDP abort (t10-fatality3.log, exit 1) — liveness error, not an assertion failure; stability under host load remains a risk"
+    ],
+    "note": "A mid-work integrator parity log (/private/tmp/t10-gates.log) showed PARITY FAILED on a case-name mismatch in verdictClips.test.ts; the reviewer's rerun on the landed state is PARITY OK (problems=0)."
+  },
+  "unverified": [
+    "Motion of the six new rigs and of the lion was not visually verified by anyone: the pose sheet shows only one existing gold-pauldron humanoid and the hound. Numeric motion metrics come from five existing rigs, not the six new GLBs.",
+    "Audio and music: never auditioned by a human. Numbers only (0 clipped samples in all offline renders; peak combat music −17.9 → −17.4 dBFS, fight+music −10.1 → −9.9 dBFS; up to 67 simultaneous sources in fight+music).",
+    "In-game material quality on the new six could only be judged from the studio previews and the texture tiles; in the arena screenshot the figures are 50–80 px tall and dim, so weave/grain detail is not judgeable there.",
+    "speculatrix_shade is not clearly identifiable in any captured in-game screenshot.",
+    "No still captures a new rig walking or mid-attack in the real-time show (both show/duel screenshots catch idle/standing or the lion's pounce); the skeletal-arena run log shows the clips playing.",
+    "highres-cast-arena and skeletal-battle e2e were not re-run after the t10 rebuild; phone cold preload / memory / frame rate not measured.",
+    "Normal and roughness maps were not inspected as separate channel images; only base-colour tiles and the lit previews were viewed, and embedded-pixel correlation was checked numerically.",
+    "Temporary crops under /tmp/t8crops are reviewer artefacts, not deliverables."
+  ],
+  "for_human_viewing": [
+    "docs/visuals/character_murmillo_bulwark_preview.png",
+    "docs/visuals/character_retiarius_netcaster_preview.png",
+    "docs/visuals/character_barbarian_warlord_preview.png",
+    "docs/visuals/character_speculatrix_shade_preview.png",
+    "docs/visuals/character_praetoria_sentinel_preview.png",
+    "docs/visuals/character_matrona_consort_preview.png",
+    "docs/screenshots/immersive-cast-arena-show-live.png",
+    "docs/screenshots/immersive-cast-arena-duel-live.png",
+    "docs/screenshots/immersive-cast-fatality-windup-live.png",
+    "docs/screenshots/immersive-cast-fatality-rise-live.png",
+    "docs/screenshots/immersive-cast-fatality-strike-live.png",
+    "docs/screenshots/immersive-cast-arena-crowd-live.png",
+    "artifacts/immersive-cast-motion/motion_sheet.png — look at row 4 (hound walk: hind leg folded under the hip) and row 5 frame 8 (white fangs floating clear of the snout); rows 1–3 humanoid walk/attack.",
+    "artifacts/immersive-cast-textures/effects_before_after.png — bottom-left dust is soft/blurred; bottom-middle slash and bottom-right blood mist are good.",
+    "artifacts/immersive-cast-textures/materials_before_after.png — rows 2 and 4 are the new maps; check the skin tile (row 4, col 5) and the repeating wool/bronze/twill patterns."
+  ],
+  "files_written": [
+    "docs/art/immersive-cast/review.json"
+  ]
+}

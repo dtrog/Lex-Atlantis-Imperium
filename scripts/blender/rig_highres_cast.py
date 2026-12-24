@@ -132,7 +132,7 @@ def assign_quad(model,n,c):
         if any(k in t for k in ("paw","cuff","claw","toe")): return "hindPaw"+sdq
         return "hindUpper"+sdq
     if "lowerjaw" in t or t.endswith("jaw") or "chin" in t: return "jaw"
-    if any(k in t for k in ("skull","muzzle","nose","brow","eye","ear","face","mane","head","frill")):
+    if any(k in t for k in ("skull","muzzle","nose","brow","eye","ear","face","mane","head","frill","fang","pupil","gape")):
         # cheek ruff / mane belongs to the head so it travels with snarls
         return "head"
     if "neck" in t or "collar" in t: return "neck"

@@ -91,13 +91,13 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(src, /onFocusAgent\?: \(\) => void;/);
   assert.match(src, /export const VettingSpeechOverlay: React\.FC<VettingSpeechOverlayProps>/);
 
-  // Import allowlist: React, the read helper, CampaignState, the 2D portrait
-  // map, and the additive TTS voice layer (text always stays on screen).
+  // Import allowlist: React, the read helper, CampaignState and the 2D portrait
+  // map. The overlay is silent: no TTS voice layer is imported.
   const imports = [...src.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
   assert.deepEqual(
     [...new Set(imports)].sort(),
-    ['../game/data', '../game/polityEngine', '../game/types', '../game/voiceEngine', 'react'],
-    'imports stay inside the frozen allowlist (no App, world view, or mutation helpers)'
+    ['../game/data', '../game/polityEngine', '../game/types', 'react'],
+    'imports stay inside the frozen allowlist (no App, world view, TTS, or mutation helpers)'
   );
 
   const engineImport = src.match(/import \{([^}]+)\} from '\.\.\/game\/polityEngine';/);

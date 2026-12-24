@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """arena_lastbreath_clips.py - W2-LAST-BREATH-01 "The Last Breath" verdict clip family.
 
-Generates five ARMATURE-ONLY GLBs (two hand-keyed clips each, zero meshes,
-zero triangles, zero textures) for the five humanoid high-res rigs:
+Generates fourteen ARMATURE-ONLY GLBs (two hand-keyed clips each, zero meshes,
+zero triangles, zero textures) for the fourteen humanoid high-res rigs:
 
   public/models/verdict/arena_lastbreath_{citizen,vanguard,carnifex,heir_female,heir_male}.glb
+  public/models/verdict/arena_lastbreath_{murmillo_bulwark,retiarius_netcaster,barbarian_warlord,speculatrix_shade,praetoria_sentinel,matrona_consort}.glb
+  public/models/verdict/arena_lastbreath_{sovereign_male,sovereign_female,imperator}.glb
 
 Clips (30 fps):
   verdict_last_breath   1.60 s / 49 samples / contact at 0.45 s   (slay / fatality)
   verdict_shame_writhe  1.70 s / 52 samples / contact at 0.45 s   (humiliate)
 
-Each clip is authored per rig (rest limb directions differ between the five
+Each clip is authored per rig (rest limb directions differ between the fourteen
 rigs) from a shared delta pose table applied on top of the procedural held
 `defeat` end pose (humanPose('defeat', 1), src/components/world3d/skinnedCastAnimation.ts).
 First and last sample equal that defeat end pose exactly, so the clip can be
@@ -48,7 +50,8 @@ GENERATOR_REL = "scripts/blender/arena_lastbreath_clips.py"
 FPS = 30
 CONTACT_SECONDS = 0.45
 MAX_BYTES_PER_FILE = 120 * 1024
-MAX_TOTAL_BYTES = 600 * 1024
+# 14 rigs x 120 KB per-file cap (the family grew from 5 to 11 to 14 humanoids).
+MAX_TOTAL_BYTES = 14 * MAX_BYTES_PER_FILE
 SCHEMA = "lex-atlantis.arena-lastbreath-clips.v1"
 
 # Cape channel: the cape hangs from the chest.  Its rotation is NOT an additive
@@ -68,9 +71,22 @@ RIGS = [
     ("carnifex", "executioner_carnifex_imperii"),
     ("heir_female", "heir_female"),
     ("heir_male", "heir_male"),
+    # Immersive cast (three male, three female adults). Same 19-bone humanoid
+    # names, different rest poses: each verdict clip is authored from its own rig.
+    ("murmillo_bulwark", "murmillo_bulwark"),
+    ("retiarius_netcaster", "retiarius_netcaster"),
+    ("barbarian_warlord", "barbarian_warlord"),
+    ("speculatrix_shade", "speculatrix_shade"),
+    ("praetoria_sentinel", "praetoria_sentinel"),
+    ("matrona_consort", "matrona_consort"),
+    # Wave-2 player and sovereign rigs (sovereign_male, sovereign_female) and the
+    # Imperator. Same 19-bone humanoid naming and hierarchy; each authored per rig.
+    ("sovereign_male", "sovereign_male"),
+    ("sovereign_female", "sovereign_female"),
+    ("imperator", "imperator"),
 ]
 
-# 19 bones, same names on all five humanoid rigs (glTF node names).
+# 19 bones, same names on all fourteen humanoid rigs (glTF node names).
 BONE_NAMES = [
     "root", "pelvis", "spine", "chest", "neck", "head", "cape",
     "upperArmL", "foreArmL", "handL", "upperArmR", "foreArmR", "handR",
@@ -796,7 +812,7 @@ def main():
         files.append(generate_rig(slug, source))
     total = sum(f["bytes"] for f in files)
     if total > MAX_TOTAL_BYTES:
-        raise RuntimeError("five clips total %d bytes > %d" % (total, MAX_TOTAL_BYTES))
+        raise RuntimeError("verdict clip family total %d bytes > %d" % (total, MAX_TOTAL_BYTES))
     manifest = manifest_from(files)
     with open(MANIFEST, "w") as handle:
         json.dump(manifest, handle, indent=2)

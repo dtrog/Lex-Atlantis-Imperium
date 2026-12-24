@@ -43,7 +43,7 @@ export interface HighResCastModelMeta {
   url: string;
   label: string;
   sourceUrl: string;
-  /** Companion Blender-authored verdict clip GLB — five humanoid rigs only. */
+  /** Companion Blender-authored verdict clip GLB — the eleven humanoid rigs. */
   verdictUrl?: string;
 }
 
@@ -58,15 +58,15 @@ export const HIGH_RES_CAST_MODELS: Record<HighResModelId, HighResCastModelMeta> 
   heir_female: { url: '/models/rigged/heir_female_rigged.glb', sourceUrl: '/models/heir_female.glb', label: 'Imperial Heir · Daughter', verdictUrl: '/models/verdict/arena_lastbreath_heir_female.glb' },
   heir_male: { url: '/models/rigged/heir_male_rigged.glb', sourceUrl: '/models/heir_male.glb', label: 'Imperial Heir · Son', verdictUrl: '/models/verdict/arena_lastbreath_heir_male.glb' },
   // Immersive cast (docs/art/immersive-cast/brief.json): three male and three
-  // female adult characters. They carry no verdict clip of their own — the
-  // arena show therefore keeps the verdict-capable cast (see
-  // skeletalModelForCombatUnit's `verdictSafe` flag in CombatArena3D).
-  murmillo_bulwark: { url: '/models/rigged/murmillo_bulwark_rigged.glb', sourceUrl: '/models/murmillo_bulwark.glb', label: 'Murmillo Bulwark' },
-  retiarius_netcaster: { url: '/models/rigged/retiarius_netcaster_rigged.glb', sourceUrl: '/models/retiarius_netcaster.glb', label: 'Retiarius Netcaster' },
-  barbarian_warlord: { url: '/models/rigged/barbarian_warlord_rigged.glb', sourceUrl: '/models/barbarian_warlord.glb', label: 'Barbarian Warlord' },
-  speculatrix_shade: { url: '/models/rigged/speculatrix_shade_rigged.glb', sourceUrl: '/models/speculatrix_shade.glb', label: 'Speculatrix Shade' },
-  praetoria_sentinel: { url: '/models/rigged/praetoria_sentinel_rigged.glb', sourceUrl: '/models/praetoria_sentinel.glb', label: 'Praetoria Sentinel' },
-  matrona_consort: { url: '/models/rigged/matrona_consort_rigged.glb', sourceUrl: '/models/matrona_consort.glb', label: 'Matrona Consort' },
+  // female adult characters. Each has its own armature-only verdict companion
+  // GLB authored from that rig's rest pose, so the arena show and ordinary
+  // battles share the same new-cast mapping.
+  murmillo_bulwark: { url: '/models/rigged/murmillo_bulwark_rigged.glb', sourceUrl: '/models/murmillo_bulwark.glb', label: 'Murmillo Bulwark', verdictUrl: '/models/verdict/arena_lastbreath_murmillo_bulwark.glb' },
+  retiarius_netcaster: { url: '/models/rigged/retiarius_netcaster_rigged.glb', sourceUrl: '/models/retiarius_netcaster.glb', label: 'Retiarius Netcaster', verdictUrl: '/models/verdict/arena_lastbreath_retiarius_netcaster.glb' },
+  barbarian_warlord: { url: '/models/rigged/barbarian_warlord_rigged.glb', sourceUrl: '/models/barbarian_warlord.glb', label: 'Barbarian Warlord', verdictUrl: '/models/verdict/arena_lastbreath_barbarian_warlord.glb' },
+  speculatrix_shade: { url: '/models/rigged/speculatrix_shade_rigged.glb', sourceUrl: '/models/speculatrix_shade.glb', label: 'Speculatrix Shade', verdictUrl: '/models/verdict/arena_lastbreath_speculatrix_shade.glb' },
+  praetoria_sentinel: { url: '/models/rigged/praetoria_sentinel_rigged.glb', sourceUrl: '/models/praetoria_sentinel.glb', label: 'Praetoria Sentinel', verdictUrl: '/models/verdict/arena_lastbreath_praetoria_sentinel.glb' },
+  matrona_consort: { url: '/models/rigged/matrona_consort_rigged.glb', sourceUrl: '/models/matrona_consort.glb', label: 'Matrona Consort', verdictUrl: '/models/verdict/arena_lastbreath_matrona_consort.glb' },
 };
 
 /**

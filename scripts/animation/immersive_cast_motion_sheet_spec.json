@@ -1,0 +1,90 @@
+{
+  "rows": [
+    {
+      "id": "murmillo_bulwark",
+      "clip": "move",
+      "label": "murmillo_bulwark walk"
+    },
+    {
+      "id": "murmillo_bulwark",
+      "clip": "attack:slash",
+      "label": "murmillo_bulwark attack slash"
+    },
+    {
+      "id": "retiarius_netcaster",
+      "clip": "move",
+      "label": "retiarius_netcaster walk"
+    },
+    {
+      "id": "retiarius_netcaster",
+      "clip": "attack:slash",
+      "label": "retiarius_netcaster attack slash"
+    },
+    {
+      "id": "barbarian_warlord",
+      "clip": "move",
+      "label": "barbarian_warlord walk"
+    },
+    {
+      "id": "barbarian_warlord",
+      "clip": "attack:slash",
+      "label": "barbarian_warlord attack slash"
+    },
+    {
+      "id": "speculatrix_shade",
+      "clip": "move",
+      "label": "speculatrix_shade walk"
+    },
+    {
+      "id": "speculatrix_shade",
+      "clip": "attack:slash",
+      "label": "speculatrix_shade attack slash"
+    },
+    {
+      "id": "praetoria_sentinel",
+      "clip": "move",
+      "label": "praetoria_sentinel walk"
+    },
+    {
+      "id": "praetoria_sentinel",
+      "clip": "attack:slash",
+      "label": "praetoria_sentinel attack slash"
+    },
+    {
+      "id": "matrona_consort",
+      "clip": "move",
+      "label": "matrona_consort walk"
+    },
+    {
+      "id": "matrona_consort",
+      "clip": "attack:slash",
+      "label": "matrona_consort attack slash"
+    },
+    {
+      "id": "arena_lion_highres",
+      "clip": "move",
+      "label": "arena_lion_highres walk"
+    },
+    {
+      "id": "arena_lion_highres",
+      "clip": "attack:claw",
+      "label": "arena_lion_highres attack claw"
+    },
+    {
+      "id": "sovereign_hound_highres",
+      "clip": "move",
+      "label": "sovereign_hound_highres walk"
+    },
+    {
+      "id": "sovereign_hound_highres",
+      "clip": "attack:bite",
+      "label": "sovereign_hound_highres attack bite"
+    }
+  ],
+  "outRaw": "/tmp/immersive_cast_motion_sheet.bin",
+  "outMeta": "/tmp/immersive_cast_motion_sheet.json",
+  "tile": 190,
+  "label": 330,
+  "header": 96,
+  "gap": 4
+}

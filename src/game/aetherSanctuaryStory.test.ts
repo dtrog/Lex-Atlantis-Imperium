@@ -354,9 +354,11 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(aetherCam, /pos: \[[-\d., ]+\]/);
   assert.match(aetherCam, /target: \[[-\d., ]+\]/);
   assert.ok(world.includes("aether: 'entity_flamen_aetheris',"), 'jumpToLandmark maps aether to the Flamen');
-  assert.ok(world.includes('voiceSpeakerForEntity'), 'voice mapping still exists');
-  assert.ok(
+  assert.equal(world.includes('voiceSpeakerForEntity'), false, 'voice mapping removed with TTS');
+  assert.equal(
     world.includes("if (id === 'entity_sanctuary_aetheris' || id === 'entity_flamen_aetheris') return 'narrator';"),
+    false,
+    'no dossier voice casting remains for the sanctuary actors',
   );
 
   // Entities.

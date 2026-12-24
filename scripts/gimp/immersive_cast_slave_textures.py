@@ -1,0 +1,1507 @@
+"""Immersive cast — adult complexion skin library (GIMP 3.2 batch Python-Fu).
+
+Fixed-seed procedural skin atlas for four adult complexions. No network, no clock,
+no image-provider credits. Each of alabaster / olive / umber / bronze is one
+1024 px albedo atlas + matching 512 px tangent normal and roughness atlases:
+
+  public/textures/immersive-cast/slaves/ic_slave_<tone>_skin_1024.jpg
+  public/textures/immersive-cast/slaves/ic_slave_<tone>_normal_512.jpg
+  public/textures/immersive-cast/slaves/ic_slave_<tone>_rough_512.jpg
+
+ATLAS LAYOUT (same pixel rectangles in all three maps; origin top-left):
+  row 0   [general_skin 512x256, wrap-repeat]  [cheek_nose 512x256]
+  row 1   [underjaw_neck] [wrist_forearm] [shoulders 512x256]
+  row 2   [joints_elbow_knee] [lower_abdomen] [hip_stretch] [navel]
+  row 3   [areola_nipple] [vulva_labia] [lips] [scar_brand]
+Every single-cell zone is 256 x 256. The exact rectangles / normalised UVs are
+written to the manifest (atlas.regions) for the Blender builder.
+
+Run from the repo root:
+  /Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm \
+    --batch-interpreter=python-fu-eval \
+    -b "exec(open('scripts/gimp/immersive_cast_slave_textures.py').read())" --quit
+"""
+import hashlib
+import json
+import math
+import os
+import random
+import time
+
+ROOT = os.getcwd()
+OUT = "public/textures/immersive-cast/slaves/"
+SCRIPT = "scripts/gimp/immersive_cast_slave_textures.py"
+MANIFEST = "docs/blender/immersive_cast_slave_textures_manifest.json"
+N = 1024
+HN = 512
+TAU = math.pi * 2
+BASE_CAP = 900000
+NORMAL_CAP = 360000
+ROUGH_CAP = 300000
+NORMAL_GAIN = 0.85   # applied to per-tone authored strength after percent normalisation
+FMT3 = "R'G'B' u8"
+
+TONES = ["alabaster", "olive", "umber", "bronze"]
+
+# Atlas regions in pixels. general_skin is the only repeat-tiling region; every
+# other rectangle is a self-contained detail swatch to be UV-mapped onto its zone.
+REGIONS = [
+    dict(id="general_skin", x=0, y=0, w=512, h=256, repeat=True,
+         use="Seamless repeat base skin for limbs, torso, shoulders and neck; flat skin with pores and vellus."),
+    dict(id="cheek_nose", x=512, y=0, w=512, h=256, repeat=False,
+         use="Front-of-face swatch: soft malar blush, nasal bridge highlight, clustered freckles / moles."),
+    dict(id="underjaw_neck", x=0, y=256, w=256, h=256, repeat=False,
+         use="Under-jaw and throat: cool cast shadow and faint branching veins."),
+    dict(id="wrist_forearm", x=256, y=256, w=256, h=256, repeat=False,
+         use="Inner wrist / forearm: faint veins and one soft wrist crease."),
+    dict(id="shoulders", x=512, y=256, w=512, h=256, repeat=False,
+         use="Both shoulders and clavicles: soft sun warmth, freckle/mole clusters, fine vellus."),
+    dict(id="joints_elbow_knee", x=0, y=512, w=256, h=256, repeat=False,
+         use="Elbow or knee cap: darker joint pigment, concentric fine creases, rougher bend."),
+    dict(id="lower_abdomen", x=256, y=512, w=256, h=256, repeat=False,
+         use="Lower abdomen: faint pale silvery stretch marks and downward vellus."),
+    dict(id="hip_stretch", x=512, y=512, w=256, h=256, repeat=False,
+         use="Hip / flank: curved faint stretch marks, soft warm blush and satin sheen."),
+    dict(id="navel", x=768, y=512, w=256, h=256, repeat=False,
+         use="Umbilicus: pigmented halo, recessed shadowed funnel and raised soft rim."),
+    dict(id="areola_nipple", x=0, y=768, w=256, h=256, repeat=False,
+         use="Nipple/areola pigmentation band: soft-edged pigmented disc, Montgomery glands, raised papilla."),
+    dict(id="vulva_labia", x=256, y=768, w=256, h=256, repeat=False,
+         use="Labia/vulva pigment band: outer labial swellings, soft central cleft, deeper mucosal line."),
+    dict(id="lips", x=512, y=768, w=256, h=256, repeat=False,
+         use="Lips: vermilion bow and fuller lower lip, fine vertical lip lines, satin highlight."),
+    dict(id="scar_brand", x=768, y=768, w=256, h=256, repeat=False,
+         use="Optional marks: healed diagonal scar upper-left and small raised XII brand lower-right; choose one or neither."),
+]
+
+# Tone palettes in sRGB bytes. shadow/mid/high drive the dermal ground; accent
+# pigments are mixed at photographic strength, never painted as hard decals.
+TONE_DATA = {
+    "alabaster": dict(
+        seed="ic-slave-alabaster-v1", label="Cool porcelain ivory",
+        shadow=(207, 186, 176), mid=(230, 216, 204), high=(244, 232, 221),
+        blush=(226, 174, 168), blush_a=.40, sheen_gain=.045, dermis=(-2.5, 2.0, 5.0),
+        pore=(.086, .85), rough=.50, normal=1.55,
+        mole=(104, 76, 61), mole_dark=(83, 58, 46), freckle=(186, 148, 125),
+        vein=(146, 172, 193), vein_a=.95,
+        areola=(175, 126, 114), areola_dark=(135, 88, 82), areola_edge=(211, 175, 163), areola_hi=(206, 168, 152),
+        labia=(178, 128, 118), labia_dark=(137, 87, 81), mucosa=(196, 148, 138),
+        lip=(183, 116, 115), lip_dark=(147, 83, 88), lip_hi=(222, 165, 158), lip_edge=(193, 137, 130),
+        joint=(202, 164, 160), joint_a=.50, navel=(193, 151, 136), navel_deep=(112, 75, 68),
+        stretch=(251, 235, 229), stretch_a=.62, scar=(249, 228, 219), scar_rim=(193, 143, 138), brand=(148, 102, 94),
+        hair_hi=(248, 236, 222), hair_lo=(196, 172, 158), hair_hi_a=.54, hair_lo_a=.37,
+        freckles=9, moles=17,
+    ),
+    "olive": dict(
+        seed="ic-slave-olive-v1", label="Warm Mediterranean olive",
+        shadow=(128, 103, 77), mid=(168, 142, 109), high=(197, 169, 132),
+        blush=(174, 111, 87), blush_a=.40, sheen_gain=.055, dermis=(4.0, 2.5, -3.5),
+        pore=(.090, .86), rough=.47, normal=1.65,
+        mole=(70, 46, 31), mole_dark=(54, 35, 24), freckle=(119, 85, 59),
+        vein=(122, 140, 129), vein_a=.42,
+        areola=(120, 82, 62), areola_dark=(85, 55, 42), areola_edge=(150, 114, 86), areola_hi=(171, 131, 100),
+        labia=(116, 75, 58), labia_dark=(82, 51, 40), mucosa=(151, 104, 84),
+        lip=(148, 90, 78), lip_dark=(115, 63, 58), lip_hi=(176, 115, 99), lip_edge=(159, 104, 88),
+        joint=(134, 105, 78), joint_a=.42, navel=(131, 99, 72), navel_deep=(72, 45, 32),
+        stretch=(199, 172, 138), stretch_a=.50, scar=(204, 170, 137), scar_rim=(126, 93, 68), brand=(104, 67, 50),
+        hair_hi=(214, 181, 139), hair_lo=(105, 78, 55), hair_hi_a=.50, hair_lo_a=.38,
+        freckles=26, moles=15,
+    ),
+    "umber": dict(
+        seed="ic-slave-umber-v1", label="Deep warm brown umber",
+        shadow=(74, 51, 37), mid=(110, 78, 58), high=(144, 106, 78),
+        blush=(134, 81, 62), blush_a=.36, sheen_gain=.135, dermis=(5.0, 1.5, -2.5),
+        pore=(.086, .82), rough=.39, normal=1.75,
+        mole=(45, 28, 19), mole_dark=(34, 21, 15), freckle=(76, 52, 37),
+        vein=(96, 69, 59), vein_a=.20,
+        areola=(74, 46, 35), areola_dark=(47, 28, 21), areola_edge=(106, 72, 53), areola_hi=(120, 83, 61),
+        labia=(69, 42, 32), labia_dark=(43, 25, 19), mucosa=(108, 68, 52),
+        lip=(97, 54, 45), lip_dark=(69, 35, 32), lip_hi=(128, 79, 62), lip_edge=(112, 69, 54),
+        joint=(77, 51, 38), joint_a=.62, navel=(71, 45, 33), navel_deep=(36, 21, 15),
+        stretch=(166, 124, 95), stretch_a=.50, scar=(166, 125, 97), scar_rim=(68, 43, 31), brand=(54, 32, 23),
+        hair_hi=(163, 123, 92), hair_lo=(61, 40, 28), hair_hi_a=.52, hair_lo_a=.40,
+        freckles=8, moles=13,
+    ),
+    "bronze": dict(
+        seed="ic-slave-bronze-v1", label="Sun-warmed amber bronze",
+        shadow=(151, 97, 58), mid=(190, 131, 82), high=(224, 170, 113),
+        blush=(196, 112, 78), blush_a=.40, sheen_gain=.075, dermis=(6.0, 2.0, -4.0),
+        pore=(.090, .86), rough=.45, normal=1.65,
+        mole=(96, 57, 33), mole_dark=(73, 42, 25), freckle=(130, 76, 43),
+        vein=(138, 99, 76), vein_a=.25,
+        areola=(134, 85, 54), areola_dark=(100, 59, 37), areola_edge=(171, 118, 78), areola_hi=(192, 142, 99),
+        labia=(126, 75, 48), labia_dark=(98, 55, 36), mucosa=(177, 114, 78),
+        lip=(163, 92, 69), lip_dark=(129, 66, 54), lip_hi=(197, 128, 96), lip_edge=(177, 108, 82),
+        joint=(157, 104, 66), joint_a=.40, navel=(145, 96, 60), navel_deep=(88, 49, 31),
+        stretch=(228, 183, 136), stretch_a=.47, scar=(234, 191, 147), scar_rim=(137, 82, 50), brand=(122, 72, 45),
+        hair_hi=(244, 195, 137), hair_lo=(118, 76, 47), hair_hi_a=.52, hair_lo_a=.38,
+        freckles=96, moles=14,
+    ),
+}
+
+
+def clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+
+def clamp8(v):
+    return 0 if v < 0 else 255 if v > 255 else int(v + .5)
+
+
+def sstep(lo, hi, v):
+    t = clamp((v - lo) / (hi - lo), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def mix3(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
+def ramp3(t, lo, mid, hi):
+    t = clamp(t, 0.0, 1.0)
+    if t < .5:
+        return mix3(lo, mid, t * 2)
+    return mix3(mid, hi, (t - .5) * 2)
+
+
+def plane(rng, k, octaves, w, h):
+    """Periodic fractal value noise, square cells, integer lattice periods in x and y."""
+    out = [0.0] * (w * h)
+    amp, tot = 1.0, 0.0
+    kx = max(1, int(round(k * w / 256.0)))
+    ky = max(1, int(round(k * h / 256.0)))
+    for _ in range(octaves):
+        vals = [[rng.random() for _ in range(kx)] for _ in range(ky)]
+        ax = []
+        for x in range(w):
+            f = x * kx / w
+            j = int(f)
+            u = f - j
+            ax.append((j % kx, (j + 1) % kx, u * u * (3 - 2 * u)))
+        ay = []
+        for y in range(h):
+            f = y * ky / h
+            j = int(f)
+            u = f - j
+            ay.append((j % ky, (j + 1) % ky, u * u * (3 - 2 * u)))
+        for y in range(h):
+            j0, j1, wy = ay[y]
+            r0, r1 = vals[j0], vals[j1]
+            row = y * w
+            for x in range(w):
+                i0, i1, ux = ax[x]
+                a = r0[i0] + (r0[i1] - r0[i0]) * ux
+                b = r1[i0] + (r1[i1] - r1[i0]) * ux
+                out[row + x] += amp * (a + (b - a) * wy)
+        tot += amp
+        amp *= .5
+        kx *= 2
+        ky *= 2
+    return [v / tot for v in out]
+
+
+def make_base(tn, w, h, rng):
+    """Dermal ground: tonal drift, capillary mottling, pores, micro-relief, roughness."""
+    n = w * h
+    broad = plane(rng, 4, 3, w, h)
+    mid = plane(rng, 10, 3, w, h)
+    hue = plane(rng, 7, 3, w, h)
+    fine = plane(rng, 50, 2, w, h)
+    pores = plane(rng, 104, 2, w, h)
+    micro = plane(rng, 205, 1, w, h)
+    sheen = plane(rng, 7, 3, w, h)
+    R, G, B, H, RG = ([0.0] * n for _ in range(5))
+    sh, md, hi = tn["shadow"], tn["mid"], tn["high"]
+    dr, dg, db = tn["dermis"]
+    pg, pscale = tn["pore"]
+    rough0 = tn["rough"]
+    sg = tn["sheen_gain"]
+    for i in range(n):
+        b = broad[i] - .5
+        m = mid[i] - .5
+        f = fine[i] - .5
+        t = .5 + .58 * b + .46 * m + .24 * f
+        r, g, bl = ramp3(t, sh, md, hi)
+        # capillary colour drift (not just luminance): warmer/cooler islands
+        hw = (hue[i] - .5) * 1.4
+        r += dr * hw
+        g += dg * hw
+        bl += db * hw
+        # sparse tiny pore pits from the fine pore field
+        pit = 1 - sstep(.235, .375, pores[i])
+        pit2 = sstep(.66, .86, micro[i])
+        dark = 1.0 - pg * pit - .012 * pit2
+        # soft satin sheen lift on micro ridges (stronger on umber/bronze)
+        sm = sstep(.50, .74, sheen[i] + .12 * f)
+        sat = sg * (.55 + .45 * sm) + .012 * pit2
+        r = r * dark + (hi[0] - r * dark) * sat
+        g = g * dark + (hi[1] - g * dark) * sat
+        bl = bl * dark + (hi[2] - bl * dark) * sat
+        R[i], G[i], B[i] = r, g, bl
+        # relief in arbitrary units; height512() percent-normalises at export
+        H[i] = .58 * f + .26 * b + .16 * m + .06 * (micro[i] - .5) - pscale * pit
+        RG[i] = clamp(rough0 + .105 * m + .085 * (fine[i] - .5) + .16 * pit
+                      - .10 * sg * sm + .035 * (micro[i] - .5), .16, .86)
+    return R, G, B, H, RG, dict(broad=broad, mid=mid, hue=hue, fine=fine, pores=pores, micro=micro, sheen=sheen)
+
+
+def spot(R, G, B, H, RG, w, h, x, y, r, color, opacity, soft=.55, raise_=0.0, rd=0.0):
+    x0, x1 = max(0, int(x - r - 1)), min(w, int(x + r + 2))
+    y0, y1 = max(0, int(y - r - 1)), min(h, int(y + r + 2))
+    for yy in range(y0, y1):
+        for xx in range(x0, x1):
+            d = math.hypot(xx + .5 - x, yy + .5 - y) / r
+            if d >= 1.0:
+                continue
+            a = opacity * (1 - sstep(1.0 - soft, 1.0, d))
+            i = yy * w + xx
+            R[i] += (color[0] - R[i]) * a
+            G[i] += (color[1] - G[i]) * a
+            B[i] += (color[2] - B[i]) * a
+            H[i] += raise_ * a
+            RG[i] += rd * a
+
+
+def add_vellus(R, G, B, H, RG, w, h, rng, tn, flow, count, lrange=(10, 26), wrange=(.5, .95),
+               curl=.34, jitter=.30, light_frac=.58, wrap=True, light_a=None, dark_a=None, hpush=.30, agg=.78):
+    """Stamp thousands of fine short tapered vellus hairs following a local flow field."""
+    signed = [0.0] * (w * h)
+    for _ in range(count):
+        x = rng.random() * w
+        y = rng.random() * h
+        ang = flow(x / w, y / h) + rng.gauss(0, jitter)
+        L = rng.uniform(*lrange)
+        wd = rng.uniform(*wrange)
+        curv = rng.gauss(0, curl)
+        sign = 1.0 if rng.random() < light_frac else -1.0
+        amp = rng.uniform(.40, 1.0)
+        steps = max(5, int(L))
+        for q in range(steps):
+            t = q / steps
+            ang += curv / steps
+            x += math.cos(ang)
+            y += math.sin(ang)
+            env = math.sin(math.pi * (t * .96 + .02)) ** .58
+            half = wd * (.28 + .72 * env)
+            nx, ny = -math.sin(ang), math.cos(ang)
+            reach = int(half * 1.6) + 1
+            core = amp * env
+            for d in range(-reach, reach + 1):
+                prof = math.exp(-(d / (half * .80 + .15)) ** 2)
+                if prof < .07:
+                    continue
+                px = int(x + nx * d)
+                py = int(y + ny * d)
+                if wrap:
+                    px %= w
+                    py %= h
+                elif px < 0 or px >= w or py < 0 or py >= h:
+                    continue
+                signed[py * w + px] += sign * core * prof
+    hh, hl = tn["hair_hi"], tn["hair_lo"]
+    ha = tn["hair_hi_a"] if light_a is None else light_a
+    da = tn["hair_lo_a"] if dark_a is None else dark_a
+    for i in range(w * h):
+        v = math.tanh(signed[i] * agg)
+        if v > 0:
+            a = ha * v
+            R[i] += (hh[0] - R[i]) * a
+            G[i] += (hh[1] - G[i]) * a
+            B[i] += (hh[2] - B[i]) * a
+            H[i] += hpush * v
+            RG[i] += .012 * v
+        elif v < 0:
+            a = da * (-v)
+            R[i] += (hl[0] - R[i]) * a
+            G[i] += (hl[1] - G[i]) * a
+            B[i] += (hl[2] - B[i]) * a
+            H[i] += -.06 * v
+            RG[i] += .018 * (-v)
+
+
+def flow_general(u, v):
+    return (-.10 + .52 * math.sin(TAU * (v * .95 + .22 * math.sin(TAU * u)))
+            + .30 * math.sin(TAU * (u * .85 - v * .25 + .14))
+            + .22 * math.cos(TAU * (v * 1.9 + u * .35)))
+
+
+def flow_face(u, v):
+    # vellus leans down and outward from the nasal bridge
+    du = (u - .5) * 1.7
+    return 1.05 + .75 * math.atan2(du, .55) / 1.5708 + .18 * math.sin(TAU * (v * 1.4 + u * .7))
+
+
+def flow_down(u, v):
+    return 1.15 + .38 * math.sin(TAU * (u * 1.1 + v * .35)) + .18 * math.cos(TAU * (u * 2.4 - v * .6))
+
+
+def flow_shoulders(u, v):
+    return (.28 * math.sin(TAU * (v * 1.15 + .15 * math.sin(TAU * u)))
+            + .34 * math.sin(TAU * (u * .72 + v * .45 + .1)) + .08)
+
+
+def flow_hip(u, v):
+    return (.25 + .62 * math.sin(TAU * (v * .85 + .22 * u)) + .24 * math.cos(TAU * (u * 1.2 - v * .3)))
+
+
+def flow_navel(u, v):
+    # whorl of very fine hairs around the umbilicus
+    dx, dy = (u - .5) * (2 / 3), v - .52
+    return math.atan2(dx, dy) + .25 * math.sin(TAU * (u + v))
+
+
+def flow_vulva(u, v):
+    return 1.2 + .6 * math.sin(TAU * (v * .75 + .15 * math.sin(TAU * u))) + .22 * math.sin(TAU * (u * .9 - v * .2))
+
+
+# ------------------------------------------------------------------ pigment mark plans
+FRECKLE_PLAN = {
+    "alabaster": {"cheek_nose": 5, "shoulders": 4},
+    "olive": {"cheek_nose": 14, "shoulders": 12},
+    "umber": {"cheek_nose": 5, "shoulders": 3},
+    "bronze": {"cheek_nose": 36, "shoulders": 60},
+}
+MOLE_PLAN = {
+    "alabaster": {"cheek_nose": 7, "shoulders": 6, "underjaw_neck": 2, "wrist_forearm": 2},
+    "olive": {"cheek_nose": 6, "shoulders": 5, "underjaw_neck": 2, "wrist_forearm": 2},
+    "umber": {"cheek_nose": 5, "shoulders": 4, "underjaw_neck": 2, "wrist_forearm": 2},
+    "bronze": {"cheek_nose": 6, "shoulders": 5, "underjaw_neck": 1, "wrist_forearm": 2},
+}
+
+
+def draw_vein(R, G, B, H, RG, w, h, x, y, ang, length, width, color, alpha,
+              bend=0.0, wig=.26, waves=4.6, phase=.0, hum=.04, rd=-.015):
+    path = []
+    steps = max(8, int(length))
+    for q in range(steps):
+        t = q / steps
+        a = ang + bend * t + wig * math.sin(phase + t * waves)
+        x += math.cos(a)
+        y += math.sin(a)
+        env = math.sin(math.pi * t) ** .52
+        wd = max(.32, width * (.30 + .70 * env))
+        reach = int(wd * 2.4) + 1
+        ca, sa = math.cos(a), math.sin(a)
+        for d in range(-reach, reach + 1):
+            prof = math.exp(-(d / (wd * .9 + .22)) ** 2)
+            if prof < .035:
+                continue
+            px = int(x - sa * d)
+            py = int(y + ca * d)
+            if px < 0 or px >= w or py < 0 or py >= h:
+                continue
+            i = py * w + px
+            aa = alpha * prof * (.45 + .55 * env)
+            R[i] += (color[0] - R[i]) * aa
+            G[i] += (color[1] - G[i]) * aa
+            B[i] += (color[2] - B[i]) * aa
+            H[i] += hum * prof * env
+            RG[i] += rd * prof * env
+        path.append((x, y, a, t))
+    return path
+
+
+def draw_stria(R, G, B, H, RG, w, h, x, y, ang, length, width, color, alpha,
+               bend=.25, wig=.16, waves=5.0, phase=.0, hum=-.12, rd=.012):
+    """One soft, wavy, tapered stretch mark."""
+    steps = max(8, int(length))
+    for q in range(steps):
+        t = q / steps
+        a = ang + bend * t + wig * math.sin(phase + t * waves)
+        x += math.cos(a)
+        y += math.sin(a)
+        env = math.sin(math.pi * t) ** .58
+        half = max(.28, width * .5 * (.22 + .78 * env))
+        reach = int(half * 2.25) + 1
+        ca, sa = math.cos(a), math.sin(a)
+        for d in range(reach * -1, reach + 1):
+            prof = math.exp(-(d / (half * .9 + .17)) ** 2)
+            if prof < .035:
+                continue
+            px = int(x - sa * d)
+            py = int(y + ca * d)
+            if px < 0 or px >= w or py < 0 or py >= h:
+                continue
+            i = py * w + px
+            aa = alpha * prof * env
+            R[i] += (color[0] - R[i]) * aa
+            G[i] += (color[1] - G[i]) * aa
+            B[i] += (color[2] - B[i]) * aa
+            H[i] += hum * aa
+            RG[i] += rd * aa
+
+
+def freckle_cloud(R, G, B, H, RG, w, h, rng, tn, count, centers):
+    fac = {"alabaster": .42, "olive": .62, "umber": .45, "bronze": 1.0}[tn["name"]]
+    base = tn["freckle"]
+    for _ in range(count):
+        cx, cy, sx, sy = centers[rng.randrange(len(centers))]
+        x = rng.gauss(cx, sx)
+        y = rng.gauss(cy, sy)
+        if not (8 < x < w - 8 and 8 < y < h - 8):
+            continue
+        r = .55 + 1.35 * rng.random() ** 2.0
+        op = rng.uniform(.20, .46) * fac
+        tint = rng.uniform(-14, 12)
+        col = (base[0] + tint, base[1] + tint * .72, base[2] + tint * .5)
+        spot(R, G, B, H, RG, w, h, x, y, r, col, op, soft=.88, raise_=-.025, rd=.012)
+        # irregular cardinal smear makes the freckle less like a perfect dot
+        if rng.random() < .72:
+            aa = rng.random() * TAU
+            spot(R, G, B, H, RG, w, h, x + math.cos(aa) * r * .55, y + math.sin(aa) * r * .55,
+                 r * rng.uniform(.45, .75), col, op * .72, soft=.9, raise_=-.015, rd=.008)
+
+
+def mole_cloud(R, G, B, H, RG, w, h, rng, tn, count, centers):
+    for j in range(count):
+        cx, cy, sx, sy = centers[j % len(centers)]
+        x = clamp(rng.gauss(cx, sx), 10, w - 10)
+        y = clamp(rng.gauss(cy, sy), 10, h - 10)
+        r = 1.25 + 2.7 * rng.random() ** 2.3
+        op = rng.uniform(.58, .82)
+        col = mix3(tn["mole"], tn["mole_dark"], rng.random() * .55)
+        # soft under-halo, then the darker body, then a pin-point warm centre
+        spot(R, G, B, H, RG, w, h, x, y, r * 1.7, col, op * .12, soft=.95, raise_=0.0)
+        spot(R, G, B, H, RG, w, h, x, y, r, col, op, soft=.58, raise_=.085 + .035 * r, rd=.015)
+        if r > 2.0:
+            spot(R, G, B, H, RG, w, h, x - r * .18, y - r * .2, r * .42, tn["mole_dark"],
+                 op * .45, soft=.9, raise_=.045, rd=0.0)
+
+
+# ------------------------------------------------------------------ ROW 0 : seamless general skin
+def paint_general(tn):
+    w, h = 512, 256
+    rng = random.Random(tn["seed"] + "-general")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_general, 5200, lrange=(9, 25), wrange=(.45, .90),
+               curl=.36, jitter=.30, hpush=.26)
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 0 : front face swatch (cheek / nose)
+def paint_cheek_nose(tn):
+    w, h = 512, 256
+    rng = random.Random(tn["seed"] + "-cheek-nose")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    cheekmask = [0.0] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # soft malar flush, with one side a little warmer than the other
+            ml = 1 - sstep(.05, 1.06, math.sqrt(((x - 96) / 86.0) ** 2 + ((y - 152) / 62.0) ** 2))
+            mr = 1 - sstep(.05, 1.06, math.sqrt(((x - 418) / 86.0) ** 2 + ((y - 150) / 62.0) ** 2)) * .86
+            cm = max(ml, mr) * (.62 + .38 * sstep(.28, .72, mid[i]))
+            cheekmask[i] = max(ml, mr)
+            if cm > .004:
+                a = tn["blush_a"] * cm
+                R[i] += (tn["blush"][0] - R[i]) * a
+                G[i] += (tn["blush"][1] - G[i]) * a
+                B[i] += (tn["blush"][2] - B[i]) * a
+            # nose bridge: a gentle light plane, and shade down each side
+            gn = math.exp(-(((x - 256) / 27.0) ** 2 + ((y - 147) / 68.0) ** 2))
+            if gn > .01:
+                R[i] += (tn["high"][0] - R[i]) * .12 * gn
+                G[i] += (tn["high"][1] - G[i]) * .12 * gn
+                B[i] += (tn["high"][2] - B[i]) * .12 * gn
+                H[i] += .16 * gn
+                RG[i] -= .035 * gn
+            for sx in (-33, 33):
+                gs = math.exp(-(((x - 256 - sx) / 13.0) ** 2 + ((y - 168) / 52.0) ** 2))
+                if gs > .01:
+                    a = .11 * gs
+                    R[i] += (tn["shadow"][0] - R[i]) * a
+                    G[i] += (tn["shadow"][1] - G[i]) * a
+                    B[i] += (tn["shadow"][2] - B[i]) * a
+                    H[i] -= .06 * gs
+            # nostril wings: soft shadowed hollows either side of the columella
+            for nx in (236, 276):
+                q = math.sqrt(((x - nx) / 12.0) ** 2 + ((y - 199) / 6.5) ** 2)
+                a = (1 - sstep(.25, 1.05, q)) * .25
+                if a > 0.002:
+                    dk = mix3(tn["shadow"], (54, 32, 28) if tn["name"] != "alabaster" else (150, 108, 108), .42)
+                    R[i] += (dk[0] - R[i]) * a
+                    G[i] += (dk[1] - G[i]) * a
+                    B[i] += (dk[2] - B[i]) * a
+                    H[i] -= .34 * a
+                    RG[i] += .08 * a
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_face, 3000, lrange=(9, 22), wrange=(.42, .85),
+               curl=.32, jitter=.26, hpush=.24, light_a=tn["hair_hi_a"] * .85)
+    freckle_cloud(R, G, B, H, RG, w, h, rng, tn, FRECKLE_PLAN[tn["name"]]["cheek_nose"],
+                  [(256, 143, 46, 25), (245, 112, 38, 20), (178, 128, 42, 24), (330, 125, 42, 24)])
+    mole_cloud(R, G, B, H, RG, w, h, rng, tn, MOLE_PLAN[tn["name"]]["cheek_nose"],
+               [(138, 165, 32, 24), (360, 122, 30, 22), (418, 176, 30, 18)])
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 1 : under-jaw / throat
+def paint_underjaw(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-underjaw")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # cast shadow right under the mandible, cooler than the neck itself
+            sh = (1 - sstep(4, 108, y + 16 * math.sin(TAU * (x / w) + .5))) * (.62 + .38 * mid[i])
+            if sh > .004:
+                cool = mix3(tn["shadow"], tn["vein"], .16 if tn["name"] == "alabaster" else .05)
+                a = .30 * sh
+                R[i] += (cool[0] - R[i]) * a
+                G[i] += (cool[1] - G[i]) * a
+                B[i] += (cool[2] - B[i]) * a
+            # two very soft tendon light planes
+            for tx in (82, 176):
+                tg = math.exp(-(((x - tx) / 21.0) ** 2 + ((y - 168) / 74.0) ** 2))
+                R[i] += (tn["high"][0] - R[i]) * .055 * tg
+                G[i] += (tn["high"][1] - G[i]) * .055 * tg
+                B[i] += (tn["high"][2] - B[i]) * .055 * tg
+                H[i] += .06 * tg
+    v = tn["vein"]
+    va = tn["vein_a"]
+    p1 = draw_vein(R, G, B, H, RG, w, h, 68, 22, 1.10, 196, 3.0, v, .30 * va, bend=.28, wig=.22, phase=.4)
+    draw_vein(R, G, B, H, RG, w, h, *p1[62][:2], p1[62][2] - .75, 86, 1.65, v, .125 * va, bend=-.25, wig=.20, phase=1.6)
+    p2 = draw_vein(R, G, B, H, RG, w, h, 164, 12, 1.36, 176, 2.5, v, .24 * va, bend=-.30, wig=.20, phase=2.2)
+    draw_vein(R, G, B, H, RG, w, h, *p2[48][:2], p2[48][2] + .55, 72, 1.35, v, .10 * va, bend=.2, wig=.22, phase=.2)
+    draw_vein(R, G, B, H, RG, w, h, 30, 130, .78, 100, 1.35, v, .085 * va, bend=.1, wig=.20, phase=3.0)
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_down, 1900, lrange=(10, 25), wrange=(.42, .82),
+               curl=.34, jitter=.30, wrap=False, hpush=.25)
+    mole_cloud(R, G, B, H, RG, w, h, rng, tn, MOLE_PLAN[tn["name"]]["underjaw_neck"],
+               [(96, 132, 40, 34), (180, 195, 34, 26)])
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 1 : inner wrist / forearm
+def paint_wrist(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-wrist")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # faint warm flush low on the wrist
+            bm = 1 - sstep(.05, 1.05, math.sqrt(((x - 154) / 86.0) ** 2 + ((y - 188) / 50.0) ** 2))
+            bm *= (.55 + .45 * mid[i])
+            if bm > .004:
+                a = tn["blush_a"] * .34 * bm
+                R[i] += (tn["blush"][0] - R[i]) * a
+                G[i] += (tn["blush"][1] - G[i]) * a
+                B[i] += (tn["blush"][2] - B[i]) * a
+            # long soft highlight along the tendon side of the forearm
+            g = math.exp(-(((x - 106) / 21.0) ** 2 + ((y - 122) / 90.0) ** 2))
+            R[i] += (tn["high"][0] - R[i]) * .055 * g
+            G[i] += (tn["high"][1] - G[i]) * .055 * g
+            B[i] += (tn["high"][2] - B[i]) * .055 * g
+            H[i] += .055 * g
+    v = tn["vein"]
+    va = tn["vein_a"]
+    p1 = draw_vein(R, G, B, H, RG, w, h, 42, 244, -1.04, 214, 2.7, v, .30 * va, bend=.26, wig=.17, phase=.7)
+    draw_vein(R, G, B, H, RG, w, h, *p1[92][:2], p1[92][2] + .62, 80, 1.45, v, .12 * va, bend=.12, wig=.16, phase=1.9)
+    p2 = draw_vein(R, G, B, H, RG, w, h, 98, 250, -1.17, 182, 2.1, v, .23 * va, bend=.06, wig=.18, phase=2.6)
+    draw_vein(R, G, B, H, RG, w, h, *p2[64][:2], p2[64][2] - .58, 68, 1.25, v, .09 * va, bend=-.1, wig=.18, phase=.3)
+    # two soft transverse wrist creases, short and broken like real flexure lines
+    crease = mix3(tn["shadow"], tn["vein"], .18)
+    for k, (sx, sy, ang, ln, ph) in enumerate(((52, 147, .30, 134, .3), (76, 174, .22, 108, 2.1))):
+        draw_stria(R, G, B, H, RG, w, h, sx, sy, ang, ln, 2.6, crease,
+                   .20 if k == 0 else .14, bend=-.08, wig=.055, waves=6.0, phase=ph, hum=-.22, rd=.03)
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, lambda u, v: -1.0 + .30 * math.sin(TAU * (u * .9 + v * .45)) + .14 * math.sin(TAU * (v * 1.5 + .1)),
+               1800, lrange=(10, 24), wrange=(.42, .82), curl=.30, jitter=.28, wrap=False, hpush=.24)
+    mole_cloud(R, G, B, H, RG, w, h, rng, tn, MOLE_PLAN[tn["name"]]["wrist_forearm"],
+               [(88, 112, 29, 30), (170, 190, 32, 24)])
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 1 : both shoulders / clavicles
+def paint_shoulders(tn):
+    w, h = 512, 256
+    rng = random.Random(tn["seed"] + "-shoulders")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # sun-warmed caps over each rounded shoulder
+            for cx, cy, rx, ry, st in ((96, 108, 112, 84, 1.0), (414, 106, 112, 84, .90)):
+                q = math.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2)
+                gm = (1 - sstep(.05, 1.04, q)) * st * (.58 + .42 * mid[i])
+                if gm > .004:
+                    a = tn["blush_a"] * .36 * gm
+                    R[i] += (tn["blush"][0] - R[i]) * a
+                    G[i] += (tn["blush"][1] - G[i]) * a
+                    B[i] += (tn["blush"][2] - B[i]) * a
+                    # satin lift on the crown of the mound
+                    hl = math.exp(-(((x - cx) / 66.0) ** 2 + ((y - cy + 14) / 44.0) ** 2))
+                    R[i] += (tn["high"][0] - R[i]) * .10 * hl
+                    G[i] += (tn["high"][1] - G[i]) * .10 * hl
+                    B[i] += (tn["high"][2] - B[i]) * .10 * hl
+                    H[i] += .12 * gm
+                    RG[i] -= .04 * gm
+            # suprasternal hollow (soft, never an outline)
+            shd = math.exp(-(((x - 256) / 35.0) ** 2 + ((y - 180) / 52.0) ** 2))
+            if shd > .01:
+                a = .10 * shd
+                R[i] += (tn["shadow"][0] - R[i]) * a
+                G[i] += (tn["shadow"][1] - G[i]) * a
+                B[i] += (tn["shadow"][2] - B[i]) * a
+                H[i] -= .10 * shd
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_shoulders, 3300, lrange=(10, 26), wrange=(.46, .9),
+               curl=.33, jitter=.28, wrap=False, hpush=.25)
+    freckle_cloud(R, G, B, H, RG, w, h, rng, tn, FRECKLE_PLAN[tn["name"]]["shoulders"],
+                  [(112, 106, 62, 30), (408, 106, 62, 30), (256, 130, 104, 30)])
+    mole_cloud(R, G, B, H, RG, w, h, rng, tn, MOLE_PLAN[tn["name"]]["shoulders"],
+               [(118, 124, 46, 26), (402, 98, 42, 26), (278, 146, 70, 24)])
+    return R, G, B, H, RG
+
+
+
+# ------------------------------------------------------------------ ROW 2 : elbow / knee joint pad
+def paint_joints(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-joints")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    jc = tn["joint"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # pigment gathers over the extensor pad; feather-edge, slightly blotchy
+            q = math.sqrt(((x - 128) / 102.0) ** 2 + ((y - 137) / 88.0) ** 2)
+            m = (1 - sstep(.20, 1.03, q)) * (.70 + .30 * sstep(.26, .74, mid[i]))
+            if m > .004:
+                a = tn["joint_a"] * m
+                R[i] += (jc[0] - R[i]) * a
+                G[i] += (jc[1] - G[i]) * a
+                B[i] += (jc[2] - B[i]) * a
+                RG[i] += .045 * m
+            # the pad has a soft convex swell
+            sw = math.exp(-(((x - 128) / 82.0) ** 2 + ((y - 136) / 66.0) ** 2))
+            H[i] += .30 * sw
+            # five meandering compression folds, longest across the middle
+            for k in range(5):
+                ky = 137 + (k - 2) * 13.5
+                dy = y - (ky + (3.5 + .7 * abs(k - 2)) * math.sin(TAU * x / 168.0 + k * 1.17 + .4))
+                ext = 86.0 - abs(k - 2) * 11.0
+                ex = (x - 128) / ext
+                if abs(ex) < 1.0:
+                    env = (1 - ex * ex) ** .62
+                    wd = 1.9 + .45 * math.sin(k * 2.1 + x * .031) ** 2
+                    prof = math.exp(-(dy / wd) ** 2) * env
+                    if prof > .012:
+                        a = .36 * prof
+                        R[i] += (tn["shadow"][0] * .72 - R[i]) * a
+                        G[i] += (tn["shadow"][1] * .72 - G[i]) * a
+                        B[i] += (tn["shadow"][2] * .72 - B[i]) * a
+                        H[i] -= .58 * prof
+                        RG[i] += .035 * prof
+            # faint dry highlight riding the top of each fold
+            for k in range(4):
+                hy = 137 + (k - 1.5) * 13.5 - 5.0
+                dy = y - (hy + 3.5 * math.sin(TAU * x / 168.0 + k * 1.3))
+                ex = (x - 128) / 82.0
+                if abs(ex) < 1.0:
+                    prof = math.exp(-(dy / 4.4) ** 2) * (1 - ex * ex) ** .7
+                    R[i] += (tn["high"][0] - R[i]) * .11 * prof
+                    G[i] += (tn["high"][1] - G[i]) * .11 * prof
+                    B[i] += (tn["high"][2] - B[i]) * .11 * prof
+    add_vellus(R, G, B, H, RG, w, h, rng, tn,
+               lambda u, v: .18 + .54 * math.sin(TAU * (v * .92 + .20 * math.sin(TAU * u)))
+               + .20 * math.sin(TAU * (u * 1.05 - v * .3)), 1850, lrange=(9, 23), wrange=(.42, .82),
+               curl=.34, jitter=.30, wrap=False, hpush=.24, light_a=tn["hair_hi_a"] * .78, dark_a=tn["hair_lo_a"] * .78)
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 2 : lower abdomen (stretch marks)
+def paint_lower_abdomen(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-abdomen")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # low warm flush of the hypogastrium, very restrained
+            q = math.sqrt(((x - 128) / 112.0) ** 2 + ((y - 185) / 86.0) ** 2)
+            gm = (1 - sstep(.05, 1.05, q)) * (.60 + .40 * mid[i])
+            if gm > .004:
+                a = tn["blush_a"] * .30 * gm
+                R[i] += (tn["blush"][0] - R[i]) * a
+                G[i] += (tn["blush"][1] - G[i]) * a
+                B[i] += (tn["blush"][2] - B[i]) * a
+                RG[i] -= .035 * gm
+    # silvery striae: two unequal fans at the flanks, one short set low on the midline
+    for side in (-1, 1):
+        nm = 8 if side < 0 else 7
+        for k in range(nm):
+            x0 = 128 + side * (20 + 86 * rng.random() ** .85)
+            y0 = rng.uniform(138, 235)
+            ln = rng.uniform(34, 82)
+            ang = -1.38 + rng.uniform(-.22, .22) + side * .025
+            wd = rng.uniform(2.2, 4.9)
+            al = tn["stretch_a"] * rng.uniform(.52, 1.0)
+            draw_stria(R, G, B, H, RG, w, h, x0, y0, ang, ln, wd, tn["stretch"], al,
+                       bend=rng.uniform(-.30, .30), wig=rng.uniform(.06, .17), waves=rng.uniform(3.4, 5.6),
+                       phase=rng.random() * TAU, hum=-.16, rd=.016)
+    for k in range(4):
+        x0 = rng.uniform(102, 154)
+        y0 = rng.uniform(218, 244)
+        draw_stria(R, G, B, H, RG, w, h, x0, y0, -1.57 + rng.uniform(-.12, .12), rng.uniform(24, 46),
+                   rng.uniform(2.0, 3.7), tn["stretch"], tn["stretch_a"] * rng.uniform(.50, .86),
+                   bend=rng.uniform(-.2, .2), wig=rng.uniform(.05, .12), waves=4.2, phase=rng.random() * TAU,
+                   hum=-.12, rd=.014)
+    add_vellus(R, G, B, H, RG, w, h, rng, tn,
+               lambda u, v: 1.57 + .42 * (u - .5) + .15 * math.sin(TAU * (v * 1.4 + u * .3)),
+               1950, lrange=(9, 23), wrange=(.42, .82), curl=.32, jitter=.27, wrap=False, hpush=.24,
+               light_a=tn["hair_hi_a"] * .80, dark_a=tn["hair_lo_a"] * .80)
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 2 : hip / flank (stretch marks)
+def paint_hip(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-hip")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            # soft rounded hip warmth, full across the flank
+            gm = math.exp(-(((x - 140) / 112.0) ** 2 + ((y - 142) / 98.0) ** 2))
+            gm *= (.58 + .42 * mid[i])
+            if gm > .006:
+                a = tn["blush_a"] * .36 * gm
+                R[i] += (tn["blush"][0] - R[i]) * a
+                G[i] += (tn["blush"][1] - G[i]) * a
+                B[i] += (tn["blush"][2] - B[i]) * a
+                RG[i] -= .04 * gm
+            # satin light skimming the upper-left curve of the hip
+            hl = math.exp(-(((x - 86) / 56.0) ** 2 + ((y - 90) / 50.0) ** 2))
+            R[i] += (tn["high"][0] - R[i]) * .11 * hl
+            G[i] += (tn["high"][1] - G[i]) * .11 * hl
+            B[i] += (tn["high"][2] - B[i]) * .11 * hl
+            H[i] += .10 * hl
+            RG[i] -= .04 * hl
+    # curved striae fanning over the hip, following its contour
+    for k in range(13):
+        x0 = rng.uniform(22, 166)
+        y0 = rng.uniform(146, 242)
+        ang = rng.uniform(-.94, -.28)
+        ln = rng.uniform(36, 88)
+        wd = rng.uniform(2.2, 5.1)
+        draw_stria(R, G, B, H, RG, w, h, x0, y0, ang, ln, wd, tn["stretch"],
+                   tn["stretch_a"] * rng.uniform(.48, 1.0), bend=rng.uniform(-.42, .36),
+                   wig=rng.uniform(.08, .20), waves=rng.uniform(3.4, 5.6), phase=rng.random() * TAU,
+                   hum=-.16, rd=.016)
+    for k in range(4):
+        x0 = rng.uniform(144, 212)
+        y0 = rng.uniform(184, 230)
+        draw_stria(R, G, B, H, RG, w, h, x0, y0, rng.uniform(-.55, -.12), rng.uniform(24, 48),
+                   rng.uniform(1.9, 3.5), tn["stretch"], tn["stretch_a"] * rng.uniform(.45, .78),
+                   bend=rng.uniform(-.25, .25), wig=rng.uniform(.06, .14), waves=4.2, phase=rng.random() * TAU,
+                   hum=-.11, rd=.012)
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_hip, 1950, lrange=(10, 24), wrange=(.42, .84),
+               curl=.32, jitter=.28, wrap=False, hpush=.25, light_a=tn["hair_hi_a"] * .82,
+               dark_a=tn["hair_lo_a"] * .82)
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 2 : navel (pigmented halo + recessed funnel)
+def paint_navel(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-navel")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    cx, cy = 128.0, 130.0
+    ncol = tn["navel"]
+    deep = tn["navel_deep"]
+    deeper = mix3(deep, tn["shadow"], .45)
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            dx, dy = x + .5 - cx, y + .5 - cy
+            ang = math.atan2(dy / 1.20, dx)
+            rr = math.sqrt(dx * dx + (dy / 1.20) ** 2)
+            # broad irregular peri-umbilical pigment ring
+            wob = 1 + .045 * math.sin(3 * ang + .6) + .075 * (mid[i] - .5) * 2
+            rho = rr / 49.5 * wob
+            halo = 1 - sstep(.50, 1.06, rho)
+            if halo > .003:
+                hm = halo * (.64 + .36 * sstep(.24, .74, mid[i]))
+                a = .48 * hm
+                R[i] += (ncol[0] - R[i]) * a
+                G[i] += (ncol[1] - G[i]) * a
+                B[i] += (ncol[2] - B[i]) * a
+                RG[i] += .025 * hm
+            # soft raised rim just outside the funnel (light on upper-left)
+            rq = math.sqrt((dx / 27.0) ** 2 + ((dy + 1) / 33.0) ** 2)
+            rim = math.exp(-((rq - 1.02) / .16) ** 2)
+            lit = .50 + .50 * max(0.0, (-dx * .55 - dy * .84) / (math.sqrt(dx * dx + dy * dy) + 1e-6))
+            R[i] += (tn["high"][0] - R[i]) * .19 * rim * lit
+            G[i] += (tn["high"][1] - G[i]) * .19 * rim * lit
+            B[i] += (tn["high"][2] - B[i]) * .19 * rim * lit
+            H[i] += .20 * rim * lit
+            # recessed funnel (vertical oval), noisy puckered edge
+            wob2 = 1 + .055 * math.sin(4 * ang + 1.1) + .10 * (mid[i] - .5)
+            rrin = math.sqrt((dx / 15.5) ** 2 + ((dy + 1.0) / 19.5) ** 2) * wob2
+            depth = 1 - sstep(.38, 1.16, rrin)
+            if depth > .003:
+                a = .80 * depth
+                R[i] += (deep[0] - R[i]) * a
+                G[i] += (deep[1] - G[i]) * a
+                B[i] += (deep[2] - B[i]) * a
+                H[i] -= 1.02 * depth
+                RG[i] += .075 * depth
+                # soft bounce light on the right-hand wall of the funnel
+                wall = sstep(1.5, 10.5, dx) * sstep(.20, .62, rrin) * (1 - sstep(.82, 1.12, rrin))
+                if wall > .004:
+                    tgt = mix3(deep, ncol, .58)
+                    a2 = .36 * wall * depth
+                    R[i] += (tgt[0] - R[i]) * a2
+                    G[i] += (tgt[1] - G[i]) * a2
+                    B[i] += (tgt[2] - B[i]) * a2
+                    H[i] += .12 * a2
+            # tight dark umbilical slit in the floor of the funnel
+            slit = math.exp(-((dx / 3.1) ** 2 + ((dy - .5) / 8.0) ** 2))
+            if slit > .004:
+                a = .58 * slit
+                R[i] += (deeper[0] - R[i]) * a
+                G[i] += (deeper[1] - G[i]) * a
+                B[i] += (deeper[2] - B[i]) * a
+                H[i] -= .42 * slit
+                RG[i] += .04 * slit
+            # soft concentric skin folds around the rim (no sunburst spokes)
+            pk = math.sin(rr * .92 + 1.8 * math.sin(ang * 3.0 + .5) + 5.2 * (mid[i] - .5)) * sstep(17, 23, rr) * (1 - sstep(31, 43, rr))
+            if abs(pk) > .01:
+                fac = 1 + .024 * pk * (.60 + .40 * mid[i])
+                R[i] *= fac
+                G[i] *= fac
+                B[i] *= fac
+                H[i] += .040 * pk
+    # a few very fine vellus hairs turning around the rim
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_navel, 780, lrange=(8, 19), wrange=(.4, .78),
+               curl=.30, jitter=.32, wrap=False, hpush=.2, light_a=tn["hair_hi_a"] * .78,
+               dark_a=tn["hair_lo_a"] * .78)
+    return R, G, B, H, RG
+
+
+
+# ------------------------------------------------------------------ ROW 3 : areola / nipple
+def paint_areola(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-areola")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    cx, cy, R0 = 128.0, 129.0, 62.0
+    are, dark, edge, hi = tn["areola"], tn["areola_dark"], tn["areola_edge"], tn["areola_hi"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            dx, dy = x + .5 - cx, y + .5 - cy
+            ang = math.atan2(dy, dx)
+            r = math.sqrt(dx * dx + (dy / 1.035) ** 2)
+            wob = 1 + .030 * math.sin(3 * ang + .8) + .070 * (mid[i] - .5) * 2 + .014 * math.sin(7 * ang + 2.0)
+            rho = r / R0 * wob
+            disc = 1 - sstep(.855, 1.045, rho)
+            if disc > .002:
+                # pigmentation: deeper at the centre-mid, feathering lighter at the rim
+                tgt = mix3(are, edge, .46 * sstep(.58, .99, rho))
+                tgt = mix3(tgt, dark, .15 * sstep(.30, .78, 1 - (.5 + (mid[i] - .5))))
+                tgt = mix3(tgt, hi, .15 * sstep(.46, .80, mid[i]))
+                a = .91 * disc
+                R[i] += (tgt[0] - R[i]) * a
+                G[i] += (tgt[1] - G[i]) * a
+                B[i] += (tgt[2] - B[i]) * a
+                RG[i] -= .052 * disc
+                # supple, irregularly warped areolar wrinkles (very low contrast)
+                rid = math.cos(ang * 29 + 2.8 * math.sin(rho * 5.0 + .35) + 1.5 * math.sin(ang * 2.0 + rho * 3.1)) * sstep(.26, .42, rho) * (1 - sstep(.76, .94, rho))
+                sh = 1.0 + .024 * rid * disc * (.48 + .52 * mid[i])
+                R[i] *= sh
+                G[i] *= sh
+                B[i] *= sh
+                H[i] += .024 * rid * disc
+                RG[i] += .010 * rid * disc
+            # papilla: softly raised dome, deeper pigmentation, warm sheen upper-left
+            wobp = 1 + .028 * math.sin(2 * ang + .5) + .055 * (mid[i] - .5)
+            rp = math.sqrt((dx / 21.0) ** 2 + (dy / 23.6) ** 2) * wobp
+            if rp < 1.16:
+                pap = 1 - sstep(.72, 1.10, rp)
+                dome = math.sqrt(max(0.0, 1 - (min(1.0, rp / 1.14)) ** 2))
+                if pap > .003:
+                    tgt = mix3(are, dark, .88)
+                    tgt = mix3(tgt, hi, .22 * sstep(.2, .8, rp))
+                    a = .80 * pap
+                    R[i] += (tgt[0] - R[i]) * a
+                    G[i] += (tgt[1] - G[i]) * a
+                    B[i] += (tgt[2] - B[i]) * a
+                    # lower-right occlusion on the dome flank
+                    fl = max(0.0, (dx * .48 + dy * .88) / (math.sqrt(dx * dx + dy * dy) + 1e-6))
+                    sh = sstep(.25, 1.08, rp) * fl
+                    a2 = .26 * sh * pap
+                    R[i] += (dark[0] * .72 - R[i]) * a2
+                    G[i] += (dark[1] * .72 - G[i]) * a2
+                    B[i] += (dark[2] * .72 - B[i]) * a2
+                    # wet highlight wrapping the upper-left of the apex
+                    hl = math.exp(-(((dx + 6.0) / 6.4) ** 2 + ((dy + 7.0) / 8.0) ** 2))
+                    a3 = .64 * hl * pap
+                    R[i] += (hi[0] + 18 - R[i]) * a3
+                    G[i] += (hi[1] + 16 - G[i]) * a3
+                    B[i] += (hi[2] + 14 - B[i]) * a3
+                    H[i] += 1.08 * dome
+                    RG[i] -= .10 * pap
+                    # tiny central dimple / crease at the apex
+                    dim = math.exp(-((dx / 1.9) ** 2 + ((dy - .6) / 3.7) ** 2))
+                    a4 = .40 * dim * pap
+                    R[i] += (dark[0] * .80 - R[i]) * a4
+                    G[i] += (dark[1] * .80 - G[i]) * a4
+                    B[i] += (dark[2] * .80 - B[i]) * a4
+                    H[i] -= .18 * dim * pap
+                # soft pigment gathering in the crease where the papilla meets the areola
+                rr_ = math.exp(-((rp - 1.13) / .105) ** 2)
+                if rr_ > .01:
+                    a5 = .19 * rr_ * disc
+                    R[i] += (dark[0] - R[i]) * a5
+                    G[i] += (dark[1] - G[i]) * a5
+                    B[i] += (dark[2] - B[i]) * a5
+                    H[i] -= .07 * rr_
+    # Montgomery glands: sparse small bumps in the mid-outer areola
+    for k in range(11):
+        aa = k * 2.39996 + rng.uniform(-.16, .16)
+        rr = rng.uniform(.50, .84) * R0
+        gx = cx + math.cos(aa) * rr
+        gy = cy + math.sin(aa) * rr * 1.035
+        rad = rng.uniform(2.0, 3.6)
+        col = mix3(hi, are, .40)
+        spot(R, G, B, H, RG, w, h, gx, gy, rad * 1.75, mix3(are, dark, .45), .20, soft=.9, raise_=-.01, rd=.02)
+        spot(R, G, B, H, RG, w, h, gx, gy, rad, col, .65, soft=.65, raise_=.31, rd=-.025)
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 3 : vulva / labia
+def paint_vulva(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-vulva")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_vulva, 1500, lrange=(9, 22), wrange=(.40, .80),
+               curl=.34, jitter=.30, wrap=False, hpush=.22, light_a=tn["hair_hi_a"] * .72, dark_a=tn["hair_lo_a"] * .72)
+    lab, dark, muc = tn["labia"], tn["labia_dark"], tn["mucosa"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            dy = y + .5 - 130.0
+            v = dy / 86.0
+            if abs(v) >= 1.0:
+                continue
+            # the whole pudendal curve leans gently; the two sides differ slightly
+            xc = 128.0 + 4.2 * math.sin(dy * .047 + .4) + 1.6 * math.sin((y + .5) * .14)
+            dx = x + .5 - xc
+            swellv = max(0.0, 1 - abs(v) ** 2.35)
+            hw = 48.5 * swellv ** .55 * (1.0 - .055 * sstep(0.0, 35.0, dx))
+            if hw <= 2.0:
+                continue
+            q = abs(dx) / hw
+            labmask = (1 - sstep(.58, 1.018, q)) * swellv ** .16
+            if labmask <= .002:
+                continue
+            # paired labia majora swellings (left slightly fuller), pigment gathering toward the cut edge
+            ridgeL = math.exp(-((dx + 16.0) / 20.0) ** 2)
+            ridgeR = .92 * math.exp(-((dx - 17.0) / 19.0) ** 2)
+            swell = (ridgeL + ridgeR) * swellv ** .28
+            mm = .60 + .40 * sstep(.24, .74, mid[i])
+            pig = labmask * mm
+            rim = sstep(.58, .98, q)
+            tgt = mix3(lab, dark, .20 * rim)
+            a = .64 * pig
+            R[i] += (tgt[0] - R[i]) * a
+            G[i] += (tgt[1] - G[i]) * a
+            B[i] += (tgt[2] - B[i]) * a
+            H[i] += .34 * swell
+            RG[i] -= .030 * swell
+            # supple longitudinal rugae on the outer lips: broad, irregular, never a lattice
+            fmask = sstep(9.5, 20.0, abs(dx)) * labmask * (1 - sstep(.60, .96, abs(v)))
+            if fmask > .004:
+                wr = math.sin(dx * .70 + 1.9 * math.sin(dy * .061 + dx * .026) + .9)
+                wr2 = math.sin(dx * .39 - dy * .17 + 2.1 * math.sin(dy * .043 + .3) + .2)
+                fm = (.60 * wr + .40 * wr2) * fmask * (.56 + .44 * mid[i])
+                fac = 1.0 + .030 * fm
+                R[i] *= fac
+                G[i] *= fac
+                B[i] *= fac
+                H[i] += .036 * fm
+                RG[i] += .008 * fm
+            # inner mucosal folds hugging the cleft: warmer, softer, asymmetric
+            vm = swellv ** .32
+            cen = 8.7 + .9 * math.sin(dy * .085 + .4) - .7 * sstep(0, 8, dx)
+            inner = math.exp(-((abs(dx) - cen) / 4.9) ** 2) * vm
+            if inner > .006:
+                tgt = mix3(muc, lab, .24 * sstep(.55, .95, abs(v)))
+                a = .52 * inner * (.74 + .26 * mid[i])
+                R[i] += (tgt[0] - R[i]) * a
+                G[i] += (tgt[1] - G[i]) * a
+                B[i] += (tgt[2] - B[i]) * a
+                H[i] += .18 * inner
+                RG[i] -= .080 * inner
+                hl = math.exp(-((abs(dx) - cen - 1.9) / 1.7) ** 2) * vm * sstep(112, 140, y + .5) * (1 - sstep(168, 198, y + .5))
+                R[i] += (tn["lip_hi"][0] - R[i]) * .17 * hl
+                G[i] += (tn["lip_hi"][1] - G[i]) * .17 * hl
+                B[i] += (tn["lip_hi"][2] - B[i]) * .17 * hl
+                H[i] += .035 * hl
+            # pudendal cleft: soft, slightly wandering darker groove between the folds
+            cw = 3.4 + 2.2 * swellv
+            dg = dx - 1.7 * math.sin(dy * .09 + .3) * swellv
+            groove = math.exp(-(dg / cw) ** 2) * (1 - sstep(.80, 1.0, abs(v)))
+            if groove > .004:
+                a = .69 * groove * (.82 + .18 * mid[i])
+                tgt = mix3(dark, (30, 16, 14) if tn["name"] not in ("alabaster",) else (112, 70, 70), .25)
+                R[i] += (tgt[0] - R[i]) * a
+                G[i] += (tgt[1] - G[i]) * a
+                B[i] += (tgt[2] - B[i]) * a
+                H[i] -= .60 * groove
+                RG[i] -= .045 * groove
+            # clitoral hood / prepuce: soft raised teardrop at the top of the cleft
+            hood = math.exp(-((dx / 11.0) ** 2 + ((y + .5 - 93.0) / 17.5) ** 2))
+            if hood > .006:
+                tgt = mix3(tn["lip"], lab, .44)
+                a = .32 * hood
+                R[i] += (tgt[0] - R[i]) * a
+                G[i] += (tgt[1] - G[i]) * a
+                B[i] += (tgt[2] - B[i]) * a
+                H[i] += .40 * hood
+                RG[i] -= .055 * hood
+                hc = math.exp(-((dx / 1.65) ** 2 + ((y + .5 - 89.0) / 10.5) ** 2))
+                a2 = .36 * hc
+                R[i] += (dark[0] - R[i]) * a2
+                G[i] += (dark[1] - G[i]) * a2
+                B[i] += (dark[2] - B[i]) * a2
+                H[i] -= .15 * hc
+            # very soft, irregular micro-creases along the inner swellings; no cross-hatch mesh
+            wrm = math.sin(dy * .67 + 2.3 * math.sin(dx * .075 + .7) + 1.2 * math.sin(dy * .041)) * sstep(3.5, 10.0, abs(dx)) * (1 - sstep(21.0, 30.0, abs(dx)))
+            if abs(wrm) > .02:
+                fmask2 = vm * labmask * (.45 + .55 * mid[i])
+                fac = 1.0 + .013 * wrm * fmask2
+                R[i] *= fac
+                G[i] *= fac
+                B[i] *= fac
+                H[i] += .016 * wrm * fmask2
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ ROW 3 : lips (Cupid's bow, fuller lower lip)
+def paint_lips(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-lips")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    lip, lipd, liph, lipe = tn["lip"], tn["lip_dark"], tn["lip_hi"], tn["lip_edge"]
+    for y in range(h):
+        yy = y + .5
+        for x in range(w):
+            i = y * w + x
+            t = (x + .5 - 128.0) / 86.0
+            at = abs(t)
+            if at >= 1.02:
+                continue
+            ym = 134.0 + 2.6 * at ** 1.7
+            shape = max(0.0, 1.0 - at ** 1.24)
+            # natural asymmetry: thickness breathes slightly with the underlying micro-relief
+            wobu = .88 + .24 * mid[i]
+            wobstruct = .90 + .20 * sstep(.30, .70, mid[i] + .25 * math.sin(x * .11 + y * .07))
+            tu = 23.6 * shape * (1 - .19 * math.exp(-(t / .17) ** 2)) * (1 + .09 * math.exp(-((at - .31) / .14) ** 2)) * wobu
+            tl = 31.5 * max(0.0, 1.0 - at ** 1.80) ** .84 * wobstruct
+            endfade = 1 - sstep(.89, 1.01, at)
+            top = ym - tu
+            bot = ym + tl
+            du = yy - top
+            dl = bot - yy
+            # feathered, soft-depth masks (about 6-7 px); no hard vector outline
+            mu = sstep(-2.0, 5.2, du) * (1 - sstep(-1.2, 1.8, yy - ym)) * endfade
+            ml = sstep(-2.2, 2.2, yy - ym) * sstep(-2.0, 5.6, dl) * endfade
+            mu = max(0.0, mu) * (.66 + .34 * shape)
+            ml = max(0.0, ml) * (.60 + .40 * shape)
+            sw = mu + ml
+            if sw <= .004:
+                continue
+            col_u = col_l = None
+            if mu > .002:
+                dep = clamp(du / max(tu, 1e-6), 0.0, 1.0)
+                col_u = mix3(lipe, lip, sstep(.0, .34, dep))
+                col_u = mix3(col_u, lipd, .20 * sstep(.56, 1.0, dep))
+                hlu = math.exp(-((t / .42) ** 2 + ((yy - (ym - tu * .52)) / (tu * .30 + 1.2)) ** 2))
+                col_u = mix3(col_u, liph, .23 * hlu)
+            if ml > .002:
+                dep = clamp(dl / max(tl, 1e-6), 0.0, 1.0)
+                col_l = lip
+                col_l = mix3(col_l, lipe, .26 * (1 - sstep(.0, .24, dep)))
+                hll = math.exp(-((t / .55) ** 2 + ((yy - (ym + tl * .44)) / (tl * .27 + 1.2)) ** 2))
+                col_l = mix3(col_l, liph, .60 * hll)
+            if col_u is None:
+                tgt = col_l
+            elif col_l is None:
+                tgt = col_u
+            else:
+                wu = mu / sw
+                wl = ml / sw
+                tgt = (col_u[0] * wu + col_l[0] * wl, col_u[1] * wu + col_l[1] * wl, col_u[2] * wu + col_l[2] * wl)
+            lm = min(1.0, sw)
+            # fine vertical lip grooves: waisted, irregular, low contrast
+            ph = TAU * (x + 2.2 * math.sin(y * .092 + x * .021)) / 6.3 + 1.5 * math.sin(TAU * y / 59.0 + .3)
+            groove = (.5 + .5 * math.cos(ph)) ** 3
+            g = groove * lm * (.36 + .64 * math.exp(-(t / .70) ** 2)) * (.66 + .34 * mid[i])
+            fac = 1.0 - .062 * g
+            tgt = (tgt[0] * fac, tgt[1] * fac, tgt[2] * fac)
+            # soft dark mouth line where the lips meet, tucked away at both corners
+            line = math.exp(-((yy - ym) / 1.8) ** 2) * endfade * (.72 + .28 * mid[i]) * (1 - sstep(.88, 1.0, at))
+            tgt = mix3(tgt, lipd, .36 * line)
+            a = .885 * lm + .035 * line
+            R[i] += (tgt[0] - R[i]) * a
+            G[i] += (tgt[1] - G[i]) * a
+            B[i] += (tgt[2] - B[i]) * a
+            H[i] += (.24 * mu + .32 * ml) - .060 * g - .27 * line
+            RG[i] -= .085 * lm + .02 * g
+            # soft satin sheen across the fullest part of the lower lip
+            sp = math.exp(-((t / .30) ** 2 + ((yy - (ym + tl * .43 + .4)) / (tl * .20 + 1.3)) ** 2))
+            R[i] += 20.0 * sp * .50
+            G[i] += 16.0 * sp * .50
+            B[i] += 12.0 * sp * .50
+            RG[i] -= .085 * sp
+    return R, G, B, H, RG
+
+
+
+# ------------------------------------------------------------------ ROW 3 : scar + brand option
+def paint_scar_brand(tn):
+    w = h = 256
+    rng = random.Random(tn["seed"] + "-scar")
+    R, G, B, H, RG, F = make_base(tn, w, h, rng)
+    mid = F["mid"]
+    add_vellus(R, G, B, H, RG, w, h, rng, tn, flow_general, 1350, lrange=(9, 22), wrange=(.40, .80),
+               curl=.34, jitter=.30, wrap=False, hpush=.24, light_a=tn["hair_hi_a"] * .78,
+               dark_a=tn["hair_lo_a"] * .78)
+    scar, rim = tn["scar"], tn["scar_rim"]
+    # healed diagonal scar: pale raised core, thin hyperpigmented shoulder
+    x0, x1 = 40, 196
+    for y in range(46, 164):
+        for x in range(x0, x1 + 1):
+            i = y * w + x
+            t = (x - 44.0) / 150.0
+            if t <= 0 or t >= 1:
+                continue
+            env = math.sin(math.pi * t) ** .50
+            cy = 76.0 + (x - 44.0) * .322 + 4.8 * math.sin(math.pi * t)
+            d = abs(y + .5 - cy)
+            a_r = .30 * math.exp(-(d / (6.8 * env + .8)) ** 2) * env
+            a_c = .81 * math.exp(-(d / (2.45 * env + .40)) ** 2) * env
+            R[i] += (rim[0] - R[i]) * a_r
+            G[i] += (rim[1] - G[i]) * a_r
+            B[i] += (rim[2] - B[i]) * a_r
+            R[i] += (scar[0] - R[i]) * a_c
+            G[i] += (scar[1] - G[i]) * a_c
+            B[i] += (scar[2] - B[i]) * a_c
+            # fine cross-hatch of old interrupted sutures
+            for f in (.16, .30, .44, .58, .72, .85):
+                cx_ = 44.0 + f * 150.0
+                dx_ = x - cx_
+                if abs(dx_) < 2.2:
+                    tt = f
+                    cy_ = 76.0 + (cx_ - 44.0) * .322 + 4.8 * math.sin(math.pi * tt)
+                    da = dx_ / (1.0 + .3 * env)
+                    a_s = .32 * math.exp(-((da / 1.45) ** 2 + (d / 5.4) ** 2)) * math.exp(-abs(dx_) / 1.4)
+                    R[i] += (rim[0] - R[i]) * a_s
+                    G[i] += (rim[1] - G[i]) * a_s
+                    B[i] += (rim[2] - B[i]) * a_s
+            H[i] += .24 * a_c + .045 * a_r
+            RG[i] -= .065 * a_c
+    # antique serifed XII brand, raised and hyperpigmented (lower-right, optional)
+    brand = tn["brand"]
+    halo = mix3(brand, rim, .45)
+    def stroke(x0_, y0_, x1_, y1_, th, col, al, lift):
+        # rasterise a round-capped stroke with soft edges
+        pad = th * 2.2 + 2
+        lx, ly = x1_ - x0_, y1_ - y0_
+        ll = lx * lx + ly * ly + 1e-9
+        for yy in range(max(0, int(min(y0_, y1_) - pad)), min(h, int(max(y0_, y1_) + pad) + 1)):
+            for xx in range(max(0, int(min(x0_, x1_) - pad)), min(w, int(max(x0_, x1_) + pad) + 1)):
+                tt = clamp(((xx + .5 - x0_) * lx + (yy + .5 - y0_) * ly) / ll, 0.0, 1.0)
+                d = math.hypot(xx + .5 - (x0_ + tt * lx), yy + .5 - (y0_ + tt * ly))
+                if d >= th * 2.1:
+                    continue
+                aa = al * (1 - sstep(th * .55, th * 1.95, d))
+                i = yy * w + xx
+                R[i] += (col[0] - R[i]) * aa
+                G[i] += (col[1] - G[i]) * aa
+                B[i] += (col[2] - B[i]) * aa
+                H[i] += lift * aa
+                RG[i] += .02 * aa
+    bx, by = 137.0, 162.0
+    shafts = [
+        ((bx, by), (bx + 23.0, by + 37.0)), ((bx + 23.0, by), (bx, by + 37.0)),
+        ((bx + 34.0, by), (bx + 34.0, by + 37.0)), ((bx + 44.0, by), (bx + 44.0, by + 37.0)),
+        ((bx + 28.5, by), (bx + 39.5, by)), ((bx + 28.5, by + 37.0), (bx + 39.5, by + 37.0)),
+        ((bx + 38.5, by), (bx + 49.5, by)), ((bx + 38.5, by + 37.0), (bx + 49.5, by + 37.0)),
+        ((bx, by), (bx + 4.6, by - 1.8)), ((bx + 23.0, by), (bx + 18.4, by - 1.8)),
+        ((bx, by + 37.0), (bx + 4.6, by + 38.8)), ((bx + 23.0, by + 37.0), (bx + 18.4, by + 38.8)),
+    ]
+    for p0, p1 in shafts:
+        stroke(p0[0], p0[1], p1[0], p1[1], 3.3, halo, .18, .08)
+    for p0, p1 in shafts:
+        stroke(p0[0], p0[1], p1[0], p1[1], 1.95, brand, .54, .36)
+    # two secondary satellite keloid dots from the hot-iron brand
+    for dx_, dy_, r_ in ((bx - 9.0, by + 50.0, 1.6), (bx + 54.0, by + 45.0, 1.3)):
+        spot(R, G, B, H, RG, w, h, dx_, dy_, r_, brand, .46, soft=.62, raise_=.22, rd=-.02)
+    return R, G, B, H, RG
+
+
+
+# ================================================================== ATLAS ASSEMBLY + EXPORT
+PAINTERS = {
+    "general_skin": paint_general, "cheek_nose": paint_cheek_nose, "underjaw_neck": paint_underjaw,
+    "wrist_forearm": paint_wrist, "shoulders": paint_shoulders, "joints_elbow_knee": paint_joints,
+    "lower_abdomen": paint_lower_abdomen, "hip_stretch": paint_hip, "navel": paint_navel,
+    "areola_nipple": paint_areola, "vulva_labia": paint_vulva, "lips": paint_lips, "scar_brand": paint_scar_brand,
+}
+
+
+def assemble(tone):
+    """Paint all 13 zones for one complexion and stamp them into 1024 px albedo / height / roughness planes."""
+    tn = dict(TONE_DATA[tone])
+    tn["name"] = tone
+    style = bytearray(N * N * 3)
+    HF = [0.0] * (N * N)
+    RF = [0.0] * (N * N)
+    zones = {}
+    for reg in REGIONS:
+        rid = reg["id"]
+        R, G, B, H, RG = PAINTERS[rid](tn)
+        w, h = reg["w"], reg["h"]
+        assert len(R) == w * h and len(H) == w * h and len(RG) == w * h, rid
+        x0, y0 = reg["x"], reg["y"]
+        hs = sorted(H)
+        zones[rid] = dict(h_p02=hs[int(.02 * len(hs))], h_p50=hs[len(hs) // 2], h_p98=hs[int(.98 * len(hs))],
+                          rg_min=min(RG), rg_max=max(RG))
+        for yy in range(h):
+            orow = (y0 + yy) * N + x0
+            srow = yy * w
+            for xx in range(w):
+                i = srow + xx
+                o = orow + xx
+                o3 = o * 3
+                style[o3] = clamp8(R[i])
+                style[o3 + 1] = clamp8(G[i])
+                style[o3 + 2] = clamp8(B[i])
+                HF[o] = H[i]
+                RF[o] = RG[i]
+    return bytes(style), HF, RF, zones
+
+
+def downsample2(f):
+    out = [0.0] * (HN * HN)
+    for y in range(HN):
+        r0 = (2 * y) * N
+        r1 = r0 + N
+        orow = y * HN
+        for x in range(HN):
+            a = 2 * x
+            out[orow + x] = (f[r0 + a] + f[r0 + a + 1] + f[r1 + a] + f[r1 + a + 1]) * .25
+    return out
+
+
+def height512(hf):
+    """2x2 box downsample, then percent-normalise the whole atlas to 0..1 for the normal pass."""
+    h = downsample2(hf)
+    s = sorted(h)
+    a, b = s[int(.02 * len(s))], s[int(.98 * len(s))]
+    if b <= a:
+        raise RuntimeError("flat height atlas")
+    return [min(1.0, max(0.0, (v - a) / (b - a))) for v in h]
+
+
+def normal_bytes(h, strength, n=HN):
+    """Tangent-space (+X right, +Y up / green-up) Sobel normal from the normalised 512 relief.
+    Computed per atlas region: the repeat region wraps inside its own rectangle (so general_skin
+    tiles without a normal seam); single-use swatches clamp at their border."""
+    out = bytearray(n * n * 3)
+    for reg in REGIONS:
+        x0, y0, rw, rh = reg["x"] // 2, reg["y"] // 2, reg["w"] // 2, reg["h"] // 2
+        wrap = reg["repeat"]
+        for yy in range(rh):
+            ya = (yy - 1) % rh if wrap else max(0, yy - 1)
+            yb = (yy + 1) % rh if wrap else min(rh - 1, yy + 1)
+            u, m, d = (y0 + ya) * n, (y0 + yy) * n, (y0 + yb) * n
+            for xx in range(rw):
+                xa = (xx - 1) % rw if wrap else max(0, xx - 1)
+                xb = (xx + 1) % rw if wrap else min(rw - 1, xx + 1)
+                x = x0 + xx
+                gx = (h[u + x0 + xb] + 2 * h[m + x0 + xb] + h[d + x0 + xb] - h[u + x0 + xa] - 2 * h[m + x0 + xa] - h[d + x0 + xa]) / 4
+                gy = (h[d + x0 + xa] + 2 * h[d + x0 + xx] + h[d + x0 + xb] - h[u + x0 + xa] - 2 * h[u + x0 + xx] - h[u + x0 + xb]) / 4
+                nx, ny = -gx * strength, gy * strength
+                k = 127.5 / math.sqrt(nx * nx + ny * ny + 1)
+                o = (m + x0 + xx) * 3
+                out[o] = clamp8(127.5 + nx * k)
+                out[o + 1] = clamp8(127.5 + ny * k)
+                out[o + 2] = clamp8(127.5 + k)
+    return bytes(out)
+
+
+def rough_bytes(rg512):
+    """Greyscale roughness atlas: RG is already an absolute [0,1] roughness value."""
+    out = bytearray()
+    for v in rg512:
+        b = clamp8(clamp(v, .02, .98) * 255)
+        out += bytes((b, b, b))
+    return bytes(out)
+
+
+def luma_stats(data):
+    n = len(data) // 3
+    lsum = 0.0
+    ssum = 0.0
+    rsum = gsum = bsum = 0.0
+    for i in range(0, len(data), 3):
+        r, g, b = data[i], data[i + 1], data[i + 2]
+        rsum += r
+        gsum += g
+        bsum += b
+        lsum += .2126 * r + .7152 * g + .0722 * b
+        mx, mn = max(r, g, b), min(r, g, b)
+        ssum += 0.0 if mx == 0 else (mx - mn) / mx
+    return dict(meanLuma=round(lsum / n, 2), meanHSVSaturation=round(ssum / n, 4), meanRGB=[round(rsum / n, 2), round(gsum / n, 2), round(bsum / n, 2)])
+
+
+def rect(w, h):
+    return Gegl.Rectangle.new(0, 0, w, h)
+
+
+def save(path, w, h, data, quality=.88):
+    """Write RGB pixels into a GIMP image and export through the PDB file-jpeg-export procedure."""
+    full = os.path.join(ROOT, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    img = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
+    layer = Gimp.Layer.new(img, "map", w, h, Gimp.ImageType.RGB_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
+    img.insert_layer(layer, None, 0)
+    buf = layer.get_buffer()
+    buf.set(rect(w, h), FMT3, bytes(data))
+    buf.flush()
+    proc = Gimp.get_pdb().lookup_procedure("file-jpeg-export")
+    cfg = proc.create_config()
+    opts = {"run-mode": Gimp.RunMode.NONINTERACTIVE, "image": img, "file": Gio.File.new_for_path(full),
+            "quality": quality, "sub-sampling": "sub-sampling-1x1", "optimize": True, "progressive": False}
+    for k in ("color-profile", "exif", "xmp", "iptc", "comment", "thumbnail"):
+        opts["include-" + k] = False
+    for k, v in opts.items():
+        if cfg.find_property(k) is not None:
+            cfg.set_property(k, v)
+    res = proc.run(cfg)
+    img.delete()
+    if res.index(0) != Gimp.PDBStatusType.SUCCESS:
+        raise RuntimeError("export failed: " + path)
+
+
+def reload_rgb(path, w, h):
+    img = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(os.path.join(ROOT, path)))
+    try:
+        if (img.get_width(), img.get_height()) != (w, h):
+            raise RuntimeError("bad dimensions: %s is %sx%s expected %sx%s" % (path, img.get_width(), img.get_height(), w, h))
+        return bytes(img.get_layers()[0].get_buffer().get(rect(w, h), 1.0, FMT3, Gegl.AbyssPolicy.NONE))
+    finally:
+        img.delete()
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(os.path.join(ROOT, path), "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main():
+    t0 = time.time()
+    os.makedirs(os.path.join(ROOT, OUT), exist_ok=True)
+    files = []
+    tone_stats = {}
+    for tone in TONES:
+        tn = TONE_DATA[tone]
+        tz = time.time()
+        style, HF, RF, zones = assemble(tone)
+        h512 = height512(HF)
+        rg512 = downsample2(RF)
+        applied = round(tn["normal"] * NORMAL_GAIN, 3)
+        nb = normal_bytes(h512, applied)
+        rb = rough_bytes(rg512)
+        bpath = OUT + "ic_slave_" + tone + "_skin_1024.jpg"
+        npath = OUT + "ic_slave_" + tone + "_normal_512.jpg"
+        rpath = OUT + "ic_slave_" + tone + "_rough_512.jpg"
+        save(bpath, N, N, style, .88)
+        save(npath, HN, HN, nb, .88)
+        save(rpath, HN, HN, rb, .88)
+        db = reload_rgb(bpath, N, N)
+        dn = reload_rgb(npath, HN, HN)
+        dr = reload_rgb(rpath, HN, HN)
+        if db != style and len(db) != len(style):
+            raise RuntimeError("reload mismatch base " + tone)
+        stats = luma_stats(db)
+        lum = [.2126 * db[i] + .7152 * db[i + 1] + .0722 * db[i + 2] for i in range(0, len(db), 3)]
+        stats["minLuma"] = round(min(lum), 1)
+        stats["maxLuma"] = round(max(lum), 1)
+        stats["decodedReloadErrorMax"] = max(abs(db[i] - style[i]) for i in range(0, len(style), 97))
+        stats["normalMeanRGB"] = [round(sum(dn[c::3]) / (HN * HN), 2) for c in range(3)]
+        stats["roughnessMean"] = round(sum(dr[0::3]) / (HN * HN) / 255.0, 3)
+        stats["roughnessMin"] = round(min(dr[0::3]) / 255.0, 3)
+        stats["roughnessMax"] = round(max(dr[0::3]) / 255.0, 3)
+        stats["seconds"] = round(time.time() - tz, 1)
+        stats["label"] = tn["label"]
+        stats["normalStrengthApplied"] = applied
+        stats["zones"] = zones
+        tone_stats[tone] = stats
+        print("TONE", tone, json.dumps({k: v for k, v in stats.items() if k != "zones"}), flush=True)
+        for p, role, w_, h_, cap, desc in (
+            (bpath, "skin_albedo", N, N, BASE_CAP, tn["label"] + " skin atlas: albedo (sRGB) with micro-detail zones"),
+            (npath, "skin_normal", HN, HN, NORMAL_CAP, tn["label"] + " skin atlas: tangent-space normal derived from authored relief"),
+            (rpath, "skin_roughness", HN, HN, ROUGH_CAP, tn["label"] + " skin atlas: greyscale roughness (linear) matching albedo zones"),
+        ):
+            nbytes = os.path.getsize(os.path.join(ROOT, p))
+            if nbytes > cap:
+                raise RuntimeError("CAP_EXCEEDED %s %d > %d" % (p, nbytes, cap))
+            rec = dict(path=p, role=role, tone=tone, width=w_, height=h_, bytes=nbytes, sha256=digest(p),
+                       generator="GIMP file-jpeg-export", quality=.88, cap=cap, description=desc)
+            files.append(rec)
+            print("IC_SLAVE_OK", p, nbytes, flush=True)
+        del style, HF, RF, h512, rg512, nb, rb, db, dn, dr
+    gen_sha = digest(SCRIPT)
+    man = dict(
+        schema="lex-atlantis/immersive-cast-slave-textures/1",
+        generator=SCRIPT,
+        generatorSha256=gen_sha,
+        tool="GIMP 3.2.8 batch Python-Fu (procedural maps; no provider image generation)",
+        rebuildCommand="/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_slave_textures.py').read())\" --quit",
+        sourceProvider="procedural fixed-seed Python in generator (no network, no image-generation credits)",
+        frozen=dict(atlasPx=N, normalPx=HN, roughPx=HN, baseCapBytes=BASE_CAP, normalCapBytes=NORMAL_CAP, roughCapBytes=ROUGH_CAP,
+                    jpegQuality=.88, jpegSubsampling="4:4:4 (sub-sampling-1x1)", jpegProgressive=False,
+                    colorSpace="albedo sRGB; roughness greyscale linear; normal tangent space",
+                    orientation="top-left pixel origin; atlas UV = (x / 1024, y / 1024) with v=0 at the top row; only general_skin repeats",
+                    normalConvention="tangent-space +X right +Y up (green-up as authored; flip green for DirectX)"),
+        notes=[
+            "Adult complexion skin library for the slave ensemble: four tones (alabaster, olive, umber, bronze); each has a 1024 px albedo atlas plus 512 px normal and roughness atlases in identical layout.",
+            "Atlas layout: row 0 general_skin 512x256 (seamless repeat) + cheek_nose 512x256; row 1 underjaw_neck, wrist_forearm, shoulders 512x256; row 2 joints, lower_abdomen, hip_stretch, navel; row 3 areola_nipple, vulva_labia, lips, scar_brand. Exact rectangles and UVs in atlas.regions.",
+            "Albedo carries photographic-strength pigment, pores, vellus, moles, stretch marks, joint blush and zone pigmentation bands; nothing is a hard decal. scar_brand is an optional healed scar and small XII brand; a builder may use one, both or neither.",
+            "Designed for Principled BSDF: Base Color = albedo, Normal Map = normal, Roughness = roughness at Strength 1.0 (values are absolute, not a height mask); Metallic 0. Skin uses no emission.",
+            "genital / nipple zones are painted as flat swatches matching the body UV tiles, at adult anatomical scale and with the same palette discipline as the rest of the cast; apply only to adult characters.",
+        ],
+        atlas=dict(px=N, regions=[dict(id=r["id"], x=r["x"], y=r["y"], w=r["w"], h=r["h"], repeat=r["repeat"],
+                                    u0=round(r["x"] / N, 6), v0=round(r["y"] / N, 6), u1=round((r["x"] + r["w"]) / N, 6), v1=round((r["y"] + r["h"]) / N, 6),
+                                    use=r["use"], mirrorU=not r["repeat"]) for r in REGIONS]),
+        tones={t: {k: v for k, v in tone_stats[t].items() if k != "zones"} for t in TONES},
+        counts=dict(total=len(files), skin_albedo=len(TONES), skin_normal=len(TONES), skin_roughness=len(TONES)),
+        files=files,
+    )
+    with open(os.path.join(ROOT, MANIFEST), "w") as f:
+        json.dump(man, f, indent=2)
+        f.write("\n")
+    total = sum(r["bytes"] for r in files)
+    print("IMMERSIVE_CAST_SLAVE_OK", len(files), "files", total, "bytes", round(time.time() - t0, 1), "s", "generatorSha256", gen_sha, flush=True)
+
+
+if os.environ.get("IC_SLAVE_LIB_ONLY") != "1":
+    main()
+

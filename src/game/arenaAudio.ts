@@ -20,6 +20,7 @@
 //   arenaAudio.stopArenaAudio()
 
 import { audioEngine } from './audio';
+import { tryPlayArenaActorSample } from './arenaActorAudio';
 
 // ---------------------------------------------------------------------------
 // Cue catalog
@@ -75,7 +76,29 @@ export type ArenaSfxCue =
   | 'pacifier_squeak'
   | 'pram_creak'
   | 'jester_bells'
-  | 'raspberry_rasp';
+  | 'raspberry_rasp'
+  // Wave 2 — actor voices (hero / imperator / lion / hound) + leitmotifs
+  | 'hero_attack'
+  | 'hero_hit'
+  | 'hero_block'
+  | 'hero_last_breath'
+  | 'imperator_attack'
+  | 'imperator_hit'
+  | 'imperator_block'
+  | 'imperator_last_breath'
+  | 'lion_attack'
+  | 'lion_hit'
+  | 'lion_block'
+  | 'lion_last_breath'
+  | 'lion_roar'
+  | 'hound_attack'
+  | 'hound_hit'
+  | 'hound_block'
+  | 'hound_last_breath'
+  | 'hound_snarl'
+  | 'hound_bite'
+  | 'hero_motif'
+  | 'imperator_motif';
 
 export type ArenaHornKind = 'start' | 'victory' | 'defeat';
 export type ArenaCrowdKind = 'cheer' | 'gasp' | 'boo' | 'murmur';
@@ -154,6 +177,29 @@ export const ARENA_SFX_CUES: readonly ArenaSfxCueDefinition[] = [
   { id: 'pram_creak', label: 'Pram creak', family: 'body', durationMs: 460, gain: 0.8 },
   { id: 'jester_bells', label: 'Jester bells', family: 'body', durationMs: 560, gain: 0.8 },
   { id: 'raspberry_rasp', label: 'Raspberry rasp', family: 'body', durationMs: 400, gain: 0.8 },
+  // Wave 2 — actor voices. Enemy labels pick these through the `actor` option;
+  // without a recognised voice the generic cues above map exactly as before.
+  { id: 'hero_attack', label: 'Hero: gladius arc', family: 'weapon', durationMs: 240, gain: 0.95 },
+  { id: 'hero_hit', label: 'Hero: wound taken', family: 'impact', durationMs: 300, gain: 0.9 },
+  { id: 'hero_block', label: 'Hero: shield parry', family: 'impact', durationMs: 320, gain: 0.95 },
+  { id: 'hero_last_breath', label: "Hero's last breath", family: 'body', durationMs: 1800, gain: 0.85 },
+  { id: 'imperator_attack', label: 'Imperator: sceptre strike', family: 'weapon', durationMs: 340, gain: 1.0 },
+  { id: 'imperator_hit', label: 'Imperator: struck', family: 'impact', durationMs: 360, gain: 0.95 },
+  { id: 'imperator_block', label: 'Imperator: bronze guard', family: 'impact', durationMs: 380, gain: 1.0 },
+  { id: 'imperator_last_breath', label: "Imperator's last breath", family: 'body', durationMs: 2100, gain: 0.9 },
+  { id: 'lion_attack', label: 'Lion: claw swipe', family: 'beast', durationMs: 360, gain: 1.0 },
+  { id: 'lion_hit', label: 'Lion: wounded yelp', family: 'beast', durationMs: 420, gain: 0.95 },
+  { id: 'lion_block', label: 'Lion: recoil from guard', family: 'beast', durationMs: 460, gain: 0.95 },
+  { id: 'lion_last_breath', label: "Lion's last breath", family: 'beast', durationMs: 2100, gain: 0.9 },
+  { id: 'lion_roar', label: 'Lion: arena-filling roar', family: 'beast', durationMs: 2400, gain: 1.05 },
+  { id: 'hound_attack', label: 'Hound: lunge', family: 'beast', durationMs: 260, gain: 0.95 },
+  { id: 'hound_hit', label: 'Hound: yelp', family: 'beast', durationMs: 300, gain: 0.9 },
+  { id: 'hound_block', label: 'Hound: snapping recoil', family: 'beast', durationMs: 260, gain: 0.95 },
+  { id: 'hound_last_breath', label: "Hound's last breath", family: 'beast', durationMs: 1300, gain: 0.85 },
+  { id: 'hound_snarl', label: 'Hound: snarl', family: 'beast', durationMs: 720, gain: 1.0 },
+  { id: 'hound_bite', label: 'Hound: bite / jaw snap', family: 'beast', durationMs: 340, gain: 1.0 },
+  { id: 'hero_motif', label: "Hero motif — Sovereign's Rise", family: 'fanfare', durationMs: 2800, gain: 0.95 },
+  { id: 'imperator_motif', label: 'Imperator motif — Iron Decree', family: 'fanfare', durationMs: 2800, gain: 1.0 },
 ];
 
 /** Hard headroom bounds: overlapping cues are always capped by these. */
@@ -756,6 +802,257 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
       { filter: 'bandpass', freq: 180, q: 2, dur: 0.14, gain: 0.13, delay: 0.24 },
     ],
   },
+
+  // -------------------------------------------------------------------------
+  // Wave 2 — actor voices. Each of the four actors gets its own attack / hit /
+  // block / last-breath timbre, the lion an arena-filling roar, the hound a
+  // two-stage snarl + jaw snap, and hero / imperator their own brass motifs.
+  // -------------------------------------------------------------------------
+  hero_attack: {
+    tones: [
+      { wave: 'triangle', freq: 523.25, toFreq: 261.63, dur: 0.16, gain: 0.06 },
+      { wave: 'sine', freq: 110, toFreq: 70, dur: 0.2, gain: 0.09, delay: 0.01 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 700, toFreq: 2600, q: 1.2, dur: 0.17, gain: 0.2, attack: 0.04 },
+      { filter: 'highpass', freq: 4200, dur: 0.07, gain: 0.07, delay: 0.03 },
+    ],
+  },
+  hero_hit: {
+    tones: [
+      { wave: 'sawtooth', freq: 210, toFreq: 120, dur: 0.16, gain: 0.1, filterHz: 900 },
+      { wave: 'sine', freq: 95, toFreq: 60, dur: 0.24, gain: 0.14, delay: 0.02 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 440, toFreq: 180, q: 1, dur: 0.2, gain: 0.18 },
+      { filter: 'lowpass', freq: 800, toFreq: 300, dur: 0.16, gain: 0.12, delay: 0.05 },
+    ],
+  },
+  hero_block: {
+    tones: [
+      { wave: 'triangle', freq: 920, toFreq: 1400, dur: 0.12, gain: 0.05 },
+      { wave: 'sine', freq: 220, dur: 0.2, gain: 0.08 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 2400, q: 2.5, dur: 0.14, gain: 0.16 },
+      { filter: 'highpass', freq: 5200, dur: 0.06, gain: 0.08, delay: 0.02 },
+      { filter: 'lowpass', freq: 420, toFreq: 120, dur: 0.22, gain: 0.14, delay: 0.04 },
+    ],
+  },
+  hero_last_breath: {
+    tones: [
+      { wave: 'sine', freq: 196, toFreq: 146.83, dur: 0.92, gain: 0.1, attack: 0.08 },
+      { wave: 'triangle', freq: 392, toFreq: 293.66, dur: 0.6, gain: 0.045, delay: 0.04, attack: 0.06 },
+      { wave: 'sine', freq: 146.83, toFreq: 98, dur: 1.15, gain: 0.09, delay: 0.5, attack: 0.14 },
+      { wave: 'sawtooth', freq: 73.42, toFreq: 55, dur: 0.9, gain: 0.05, delay: 0.55, attack: 0.12, filterHz: 420 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 620, toFreq: 320, q: 1.4, dur: 1.1, gain: 0.13, attack: 0.12 },
+      { filter: 'lowpass', freq: 300, toFreq: 150, dur: 0.9, gain: 0.1, delay: 0.35, attack: 0.1 },
+    ],
+  },
+  imperator_attack: {
+    tones: [
+      { wave: 'sawtooth', freq: 98, toFreq: 62, dur: 0.3, gain: 0.14, filterHz: 600 },
+      { wave: 'sawtooth', freq: 196, toFreq: 124, dur: 0.22, gain: 0.06, delay: 0.02, filterHz: 950 },
+      { wave: 'sine', freq: 55, toFreq: 38, dur: 0.32, gain: 0.16 },
+    ],
+    noises: [
+      { filter: 'lowpass', freq: 900, toFreq: 300, dur: 0.2, gain: 0.12 },
+      { filter: 'bandpass', freq: 1800, toFreq: 700, q: 1.4, dur: 0.14, gain: 0.08, delay: 0.08 },
+    ],
+  },
+  imperator_hit: {
+    tones: [
+      { wave: 'sawtooth', freq: 140, toFreq: 90, dur: 0.25, gain: 0.12, filterHz: 700 },
+      { wave: 'sine', freq: 70, toFreq: 46, dur: 0.3, gain: 0.16 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 320, toFreq: 140, q: 0.9, dur: 0.28, gain: 0.2 },
+      { filter: 'lowpass', freq: 1000, dur: 0.1, gain: 0.09, delay: 0.1 },
+    ],
+  },
+  imperator_block: {
+    tones: [
+      { wave: 'sawtooth', freq: 155.56, dur: 0.3, gain: 0.1, filterHz: 520 },
+      { wave: 'triangle', freq: 466.16, dur: 0.24, gain: 0.05, delay: 0.01 },
+      { wave: 'sine', freq: 311.13, dur: 0.26, gain: 0.05, delay: 0.02 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 1250, q: 3, dur: 0.3, gain: 0.16 },
+      { filter: 'highpass', freq: 3800, dur: 0.08, gain: 0.08, delay: 0.01 },
+      { filter: 'lowpass', freq: 260, toFreq: 120, dur: 0.25, gain: 0.12, delay: 0.05 },
+    ],
+  },
+  imperator_last_breath: {
+    tones: [
+      { wave: 'sawtooth', freq: 82.41, toFreq: 41.2, dur: 1.5, gain: 0.13, attack: 0.05, filterHz: 420 },
+      { wave: 'sawtooth', freq: 123.47, toFreq: 61.74, dur: 1.3, gain: 0.08, delay: 0.12, attack: 0.06, filterHz: 600 },
+      { wave: 'sine', freq: 41.2, toFreq: 32.7, dur: 1.6, gain: 0.12, delay: 0.2, attack: 0.1 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 260, toFreq: 110, q: 1.2, dur: 1.2, gain: 0.12, attack: 0.15 },
+      { filter: 'lowpass', freq: 240, toFreq: 90, dur: 1.5, gain: 0.1, delay: 0.3, attack: 0.1 },
+    ],
+  },
+  lion_attack: {
+    tones: [
+      { wave: 'sawtooth', freq: 140, toFreq: 70, dur: 0.24, gain: 0.12, filterHz: 520 },
+      { wave: 'triangle', freq: 320, toFreq: 180, dur: 0.18, gain: 0.05, delay: 0.02 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 520, toFreq: 220, q: 1.1, dur: 0.26, gain: 0.2 },
+      { filter: 'highpass', freq: 3000, dur: 0.14, gain: 0.12 },
+      { filter: 'lowpass', freq: 700, toFreq: 250, dur: 0.2, gain: 0.12, delay: 0.06 },
+    ],
+  },
+  lion_hit: {
+    tones: [
+      { wave: 'sawtooth', freq: 380, toFreq: 210, dur: 0.22, gain: 0.1, filterHz: 950 },
+      { wave: 'square', freq: 190, toFreq: 120, dur: 0.26, gain: 0.07, delay: 0.03, filterHz: 800 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 1100, toFreq: 600, q: 1.6, dur: 0.3, gain: 0.16 },
+      { filter: 'lowpass', freq: 600, dur: 0.22, gain: 0.1 },
+    ],
+  },
+  lion_block: {
+    tones: [
+      { wave: 'sawtooth', freq: 180, toFreq: 110, dur: 0.3, gain: 0.11, filterHz: 600 },
+      { wave: 'square', freq: 90, toFreq: 70, dur: 0.34, gain: 0.08, filterHz: 450 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 480, toFreq: 300, q: 1.3, dur: 0.3, gain: 0.16, attack: 0.05 },
+      { filter: 'lowpass', freq: 360, toFreq: 160, dur: 0.3, gain: 0.12, delay: 0.08 },
+      { filter: 'highpass', freq: 2500, dur: 0.08, gain: 0.07, delay: 0.02 },
+    ],
+  },
+  lion_last_breath: {
+    tones: [
+      { wave: 'sawtooth', freq: 96, toFreq: 58, dur: 1.4, gain: 0.13, attack: 0.1, filterHz: 420 },
+      { wave: 'sawtooth', freq: 147, toFreq: 86, dur: 1.2, gain: 0.07, delay: 0.2, attack: 0.08, filterHz: 600 },
+      { wave: 'sine', freq: 52, toFreq: 36, dur: 1.5, gain: 0.12, delay: 0.15, attack: 0.1 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 360, toFreq: 180, q: 1.2, dur: 1.5, gain: 0.16, attack: 0.18 },
+      { filter: 'lowpass', freq: 300, toFreq: 140, dur: 1.2, gain: 0.1, delay: 0.3 },
+    ],
+  },
+  lion_roar: {
+    tones: [
+      { wave: 'sawtooth', freq: 96, toFreq: 66, dur: 1.7, gain: 0.13, attack: 0.12, filterHz: 620 },
+      { wave: 'sawtooth', freq: 144, toFreq: 96, dur: 1.5, gain: 0.09, delay: 0.15, attack: 0.1, filterHz: 950 },
+      { wave: 'square', freq: 110, toFreq: 74, dur: 1.4, gain: 0.06, delay: 0.1, attack: 0.12, filterHz: 720 },
+      { wave: 'sine', freq: 48, toFreq: 34, dur: 1.8, gain: 0.14, delay: 0.05, attack: 0.12 },
+      { wave: 'triangle', freq: 210, toFreq: 148, dur: 0.5, gain: 0.05, delay: 0.02, attack: 0.05 },
+      { wave: 'sawtooth', freq: 62, toFreq: 44, dur: 1.9, gain: 0.1, delay: 0.25, attack: 0.15, filterHz: 400 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 380, toFreq: 260, q: 0.8, dur: 1.6, gain: 0.24, attack: 0.16 },
+      { filter: 'bandpass', freq: 820, toFreq: 520, q: 1.4, dur: 1.2, gain: 0.14, delay: 0.2, attack: 0.14 },
+      { filter: 'lowpass', freq: 520, toFreq: 200, dur: 1.5, gain: 0.16, delay: 0.3 },
+      { filter: 'highpass', freq: 2600, dur: 0.5, gain: 0.06, delay: 0.1, attack: 0.12 },
+    ],
+  },
+  hound_attack: {
+    tones: [
+      { wave: 'sawtooth', freq: 260, toFreq: 150, dur: 0.16, gain: 0.1, filterHz: 1100 },
+      { wave: 'square', freq: 180, toFreq: 110, dur: 0.14, gain: 0.06, delay: 0.02, filterHz: 900 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 900, toFreq: 500, q: 1.6, dur: 0.16, gain: 0.16 },
+      { filter: 'lowpass', freq: 400, toFreq: 180, dur: 0.14, gain: 0.1, delay: 0.03 },
+    ],
+  },
+  hound_hit: {
+    tones: [
+      { wave: 'triangle', freq: 760, toFreq: 420, dur: 0.16, gain: 0.09 },
+      { wave: 'sawtooth', freq: 380, toFreq: 240, dur: 0.18, gain: 0.08, delay: 0.02, filterHz: 1400 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 1500, toFreq: 900, q: 2, dur: 0.14, gain: 0.12 },
+      { filter: 'lowpass', freq: 500, dur: 0.14, gain: 0.08 },
+    ],
+  },
+  hound_block: {
+    tones: [{ wave: 'sawtooth', freq: 320, toFreq: 220, dur: 0.12, gain: 0.08, filterHz: 1300 }],
+    noises: [
+      { filter: 'bandpass', freq: 1400, q: 2.2, dur: 0.1, gain: 0.15 },
+      { filter: 'lowpass', freq: 600, toFreq: 300, dur: 0.16, gain: 0.1, delay: 0.03 },
+      { filter: 'highpass', freq: 3200, dur: 0.06, gain: 0.06, delay: 0.01 },
+    ],
+  },
+  hound_last_breath: {
+    tones: [
+      { wave: 'triangle', freq: 520, toFreq: 240, dur: 0.6, gain: 0.07, attack: 0.05 },
+      { wave: 'sine', freq: 390, toFreq: 210, dur: 0.7, gain: 0.06, delay: 0.15 },
+      { wave: 'sawtooth', freq: 180, toFreq: 90, dur: 1, gain: 0.08, attack: 0.08, filterHz: 480 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 700, toFreq: 340, q: 1.5, dur: 0.9, gain: 0.1, attack: 0.1 },
+      { filter: 'lowpass', freq: 300, toFreq: 140, dur: 0.8, gain: 0.08, delay: 0.2 },
+    ],
+  },
+  hound_snarl: {
+    tones: [
+      { wave: 'sawtooth', freq: 170, toFreq: 210, dur: 0.38, gain: 0.1, attack: 0.04, filterHz: 900 },
+      { wave: 'sawtooth', freq: 210, toFreq: 140, dur: 0.3, gain: 0.09, delay: 0.3, filterHz: 820 },
+      { wave: 'square', freq: 85, dur: 0.28, gain: 0.06, delay: 0.02, filterHz: 500 },
+    ],
+    noises: [
+      { filter: 'bandpass', freq: 540, q: 1.5, dur: 0.34, gain: 0.18, attack: 0.05 },
+      { filter: 'bandpass', freq: 1300, toFreq: 850, q: 2, dur: 0.26, gain: 0.12, delay: 0.3 },
+      { filter: 'lowpass', freq: 480, toFreq: 260, dur: 0.5, gain: 0.1 },
+    ],
+  },
+  hound_bite: {
+    tones: [
+      { wave: 'sawtooth', freq: 280, toFreq: 110, dur: 0.1, gain: 0.1, filterHz: 1300 },
+      { wave: 'square', freq: 140, toFreq: 70, dur: 0.12, gain: 0.07, delay: 0.02, filterHz: 800 },
+    ],
+    noises: [
+      { filter: 'highpass', freq: 2600, dur: 0.05, gain: 0.14 },
+      { filter: 'bandpass', freq: 1200, toFreq: 420, q: 1.2, dur: 0.18, gain: 0.2, delay: 0.04 },
+      { filter: 'lowpass', freq: 560, toFreq: 180, dur: 0.2, gain: 0.16, delay: 0.06 },
+    ],
+  },
+  // Hero motif — "Sovereign's Rise": E4 G4 A4 E5 over a low E pedal (E minor lift).
+  hero_motif: {
+    tones: [
+      { wave: 'sawtooth', freq: 329.63, dur: 0.36, gain: 0.085, attack: 0.025, filterHz: 1500 },
+      { wave: 'triangle', freq: 164.81, dur: 0.36, gain: 0.05, attack: 0.02 },
+      { wave: 'sawtooth', freq: 392, dur: 0.36, gain: 0.085, delay: 0.38, attack: 0.025, filterHz: 1600 },
+      { wave: 'triangle', freq: 196, dur: 0.36, gain: 0.05, delay: 0.38, attack: 0.02 },
+      { wave: 'sawtooth', freq: 440, dur: 0.42, gain: 0.09, delay: 0.78, attack: 0.025, filterHz: 1800 },
+      { wave: 'triangle', freq: 220, dur: 0.42, gain: 0.05, delay: 0.78, attack: 0.02 },
+      { wave: 'sawtooth', freq: 659.25, dur: 0.92, gain: 0.085, delay: 1.24, attack: 0.03, filterHz: 2200 },
+      { wave: 'triangle', freq: 329.63, dur: 0.92, gain: 0.055, delay: 1.24, attack: 0.03 },
+      { wave: 'sine', freq: 82.41, dur: 2.1, gain: 0.12, attack: 0.08 },
+      { wave: 'sine', freq: 1318.51, dur: 0.7, gain: 0.025, delay: 1.26, attack: 0.01 },
+    ],
+    noises: [
+      { filter: 'lowpass', freq: 420, toFreq: 180, dur: 0.7, gain: 0.07, delay: 1.26, attack: 0.06 },
+      { filter: 'bandpass', freq: 2400, q: 1.2, dur: 0.25, gain: 0.04, attack: 0.25 },
+    ],
+  },
+  // Imperator motif — "Iron Decree": E3 F3 E3 B2 E2 (Phrygian half-step + falling fifth).
+  imperator_motif: {
+    tones: [
+      { wave: 'sawtooth', freq: 164.81, dur: 0.3, gain: 0.095, attack: 0.03, filterHz: 900 },
+      { wave: 'square', freq: 164.81, dur: 0.3, gain: 0.035, attack: 0.03, filterHz: 800 },
+      { wave: 'sawtooth', freq: 174.61, dur: 0.3, gain: 0.095, delay: 0.34, attack: 0.025, filterHz: 1000 },
+      { wave: 'triangle', freq: 349.23, dur: 0.28, gain: 0.03, delay: 0.35, attack: 0.02 },
+      { wave: 'sawtooth', freq: 164.81, dur: 0.5, gain: 0.1, delay: 0.66, attack: 0.025, filterHz: 900 },
+      { wave: 'sawtooth', freq: 123.47, dur: 0.42, gain: 0.095, delay: 1.2, attack: 0.025, filterHz: 820 },
+      { wave: 'sawtooth', freq: 82.41, dur: 1.05, gain: 0.13, delay: 1.62, attack: 0.04, filterHz: 560 },
+      { wave: 'square', freq: 41.2, dur: 1.05, gain: 0.07, delay: 1.62, attack: 0.05, filterHz: 300 },
+      { wave: 'sine', freq: 41.2, dur: 1.2, gain: 0.08, delay: 1.6, attack: 0.08 },
+    ],
+    noises: [
+      { filter: 'lowpass', freq: 380, toFreq: 120, dur: 0.8, gain: 0.07, delay: 1.6, attack: 0.05 },
+      { filter: 'bandpass', freq: 1100, q: 1.8, dur: 0.2, gain: 0.05, delay: 0.66, attack: 0.02 },
+    ],
+  },
 };
 
 const CATALOG_BY_ID: ReadonlyMap<string, ArenaSfxCueDefinition> = new Map(
@@ -797,6 +1094,17 @@ const PRIORITY_CUES: ReadonlySet<ArenaSfxCue> = new Set<ArenaSfxCue>([
   'cast_chime',
   'brazier_swell',
   'crowd_laugh',
+  // Wave 2 — actor roars, jaw snaps, leitmotifs and every actor's last breath
+  // may claim the priority headroom so a crowded tick cannot drop them.
+  'lion_roar',
+  'hound_snarl',
+  'hound_bite',
+  'hero_motif',
+  'imperator_motif',
+  'hero_last_breath',
+  'imperator_last_breath',
+  'lion_last_breath',
+  'hound_last_breath',
 ]);
 
 const CUE_MIN_GAP_MS: Partial<Record<ArenaSfxCue, number>> = {
@@ -814,6 +1122,16 @@ const CUE_MIN_GAP_MS: Partial<Record<ArenaSfxCue, number>> = {
   coin_win: 90,
   coin_lose: 90,
   move_step: 90,
+  // Wave 2 — actor voices: motifs and roars cannot restack, snarls stay snappy.
+  hero_motif: 1200,
+  imperator_motif: 1400,
+  lion_roar: 900,
+  hound_snarl: 150,
+  hound_bite: 80,
+  hero_last_breath: 200,
+  imperator_last_breath: 200,
+  lion_last_breath: 200,
+  hound_last_breath: 200,
 };
 
 /**
@@ -836,6 +1154,21 @@ const CUE_PITCH_SPREAD: Partial<Record<ArenaSfxCue, number>> = {
   body_fall: 0.06,
   armor_clatter: 0.1,
   move_step: 0.15,
+  hero_attack: 0.05,
+  hero_hit: 0.07,
+  hero_block: 0.06,
+  imperator_attack: 0.04,
+  imperator_hit: 0.06,
+  imperator_block: 0.05,
+  lion_attack: 0.08,
+  lion_hit: 0.09,
+  lion_block: 0.08,
+  lion_roar: 0.04,
+  hound_attack: 0.1,
+  hound_hit: 0.1,
+  hound_block: 0.09,
+  hound_snarl: 0.06,
+  hound_bite: 0.08,
 };
 
 /**
@@ -855,17 +1188,105 @@ const CUE_MUSIC_DUCK: Partial<Record<ArenaSfxCue, readonly [number, number, numb
   brass_sting: [0.4, 1000, 500],
   crowd_apex: [0.55, 600, 400],
   humiliation_razz: [0.5, 700, 400],
+  // Wave 2 — the lion's roar and the two leitmotifs take the score down a step
+  // so the motif reads as music, then the adaptive bed swells back in.
+  lion_roar: [0.5, 1500, 700],
+  hero_motif: [0.42, 2500, 1000],
+  imperator_motif: [0.38, 2600, 1100],
 };
 
 // ---------------------------------------------------------------------------
 // Pure mapping helpers (never touch Web Audio, never throw)
 // ---------------------------------------------------------------------------
 
+/**
+ * Wave 2 — the four voiced actors of the arena show. The hero / imperator
+ * voices are melodic and brass-led; the lion and hound are animal voices.
+ */
+export type ArenaActorVoice = 'hero' | 'imperator' | 'lion' | 'hound';
+
+export interface ArenaActorVoiceCues {
+  readonly attack: ArenaSfxCue;
+  readonly hit: ArenaSfxCue;
+  readonly block: ArenaSfxCue;
+  readonly lastBreath: ArenaSfxCue;
+}
+
+/** One voice palette per actor: attack / hit / block / last breath. */
+export const ARENA_ACTOR_VOICE_CUES: Readonly<Record<ArenaActorVoice, ArenaActorVoiceCues>> = {
+  hero: { attack: 'hero_attack', hit: 'hero_hit', block: 'hero_block', lastBreath: 'hero_last_breath' },
+  imperator: {
+    attack: 'imperator_attack',
+    hit: 'imperator_hit',
+    block: 'imperator_block',
+    lastBreath: 'imperator_last_breath',
+  },
+  lion: { attack: 'lion_attack', hit: 'lion_hit', block: 'lion_block', lastBreath: 'lion_last_breath' },
+  hound: { attack: 'hound_attack', hit: 'hound_hit', block: 'hound_block', lastBreath: 'hound_last_breath' },
+};
+
+/**
+ * Pure actor-voice token resolver. Accepts the short voice names plus the
+ * common aliases ('player' / 'sovereign' → hero, 'wolf' → hound), is case and
+ * separator insensitive and never throws on corrupt input.
+ */
+export function arenaActorVoiceFor(value: unknown): ArenaActorVoice | null {
+  if (typeof value !== 'string') return null;
+  const token = normalizeKindToken(value);
+  if (!token) return null;
+  const bare = token.replace(/^_+|_+$/g, '');
+  if (bare === 'hero' || bare === 'player' || bare === 'sovereign' || bare === 'player_hero') return 'hero';
+  if (bare === 'imperator' || bare === 'emperor' || bare === 'imperial') return 'imperator';
+  if (bare.includes('lion') || bare.includes('panther')) return 'lion';
+  if (bare.includes('hound') || bare.includes('wolf') || bare.includes('jackal') || bare.includes('canis')) {
+    return 'hound';
+  }
+  return null;
+}
+
+/**
+ * Derive the actor voice from a CombatUnit (or ArenaActor) shape. Only the
+ * hero's own unit ('hero' id / sovereign archetype) gets the hero voice —
+ * every other human stays on the generic cue palette.
+ */
+export function arenaActorVoiceForUnit(unit: unknown): ArenaActorVoice | null {
+  try {
+    if (typeof unit === 'string') return arenaActorVoiceFor(unit);
+    if (!unit || typeof unit !== 'object') return null;
+    const source = unit as Record<string, unknown>;
+    const id = typeof source.id === 'string' ? source.id.toLowerCase() : '';
+    if (id === 'hero') return 'hero';
+    if (source.faction === 'player' && source.visualArchetype === 'sovereign') return 'hero';
+    const fields = ['visualArchetype', 'archetype', 'beastArchetype', 'skeletalModelId', 'actorVoice', 'voice'];
+    const tokens: string[] = [];
+    for (const field of fields) {
+      const v = source[field];
+      if (typeof v === 'string') tokens.push(v.toLowerCase());
+    }
+    const joined = [id, ...tokens].join(' ');
+    if (joined.includes('imperator') || joined.includes('emperor')) return 'imperator';
+    if (joined.includes('lion') || joined.includes('panther')) return 'lion';
+    if (joined.includes('hound') || joined.includes('wolf') || joined.includes('jackal') || joined.includes('canis')) {
+      return 'hound';
+    }
+    if (tokens.includes('sovereign')) return 'hero';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ArenaVisualEventOptions {
   /** Optional gain multiplier (0..2). Values outside are clamped. */
   volume?: number;
   /** Emit a footstep for 'move' events. Off by default to avoid per-tick spam. */
   includeMove?: boolean;
+  /**
+   * Wave 2 — which voiced actor is on the receiving/acting end of the event
+   * ('hero' | 'imperator' | 'lion' | 'hound'). Omitted or unrecognised keeps
+   * the original generic mapping byte-for-byte.
+   */
+  actor?: ArenaActorVoice | string | null;
 }
 
 const ATTACK_CUE_PATTERNS: ReadonlyArray<readonly [RegExp, ArenaSfxCue]> = [
@@ -960,10 +1381,42 @@ export function cueForArenaVisualEvent(event: unknown, opts?: ArenaVisualEventOp
     const fields = readArenaVisualEventFields(event);
     if (!fields) return out;
     const { kind, text, shieldDamage, isAoE, element } = fields;
+    // Wave 2 — an explicit actor voice swaps in that actor's palette. When it
+    // is absent or unknown every branch below is exactly the legacy mapping.
+    const actorVoice = arenaActorVoiceFor(
+      opts && typeof opts === 'object' ? (opts as ArenaVisualEventOptions).actor : undefined,
+    );
+    const actorCues = actorVoice ? ARENA_ACTOR_VOICE_CUES[actorVoice] : null;
+    const humanVoice = actorCues !== null && actorVoice !== 'lion' && actorVoice !== 'hound' ? actorCues : null;
 
     switch (kind) {
       case 'attack': {
         const primary = attackCueForText(text);
+        if (actorVoice === 'lion' && actorCues) {
+          // A real roar attack is the lion's own roar; every other swipe is a paw maul.
+          pushCueUnique(out, /roar|howl|bellow|shriek/.test(text) ? 'lion_roar' : actorCues.attack);
+          break;
+        }
+        if (actorVoice === 'hound' && actorCues) {
+          // Two-stage hound attack: snarl first, then the jaw/bite or a plain lunge.
+          pushCueUnique(out, 'hound_snarl');
+          pushCueUnique(out, /bite|fang|maw|\bjaw\b|\bsnap\b/.test(text) ? 'hound_bite' : actorCues.attack);
+          break;
+        }
+        const humanWeapon =
+          primary === 'swing_light' ||
+          primary === 'swing_heavy' ||
+          primary === 'trident_thrust' ||
+          primary === 'poleaxe_cleave' ||
+          primary === 'blade_clash';
+        if (humanVoice && humanWeapon) {
+          pushCueUnique(out, humanVoice.attack);
+          if ((isAoE || /power strike|\bheavy\b/.test(text)) && primary === 'swing_light') {
+            pushCueUnique(out, 'swing_heavy');
+          }
+          if (NON_PHYSICAL_ELEMENTS.has(element)) pushCueUnique(out, 'cast_chime');
+          break;
+        }
         pushCueUnique(out, primary);
         if (primary === 'swing_light' || primary === 'swing_heavy') {
           if (isAoE || /power strike|\bheavy\b/.test(text)) {
@@ -981,6 +1434,17 @@ export function cueForArenaVisualEvent(event: unknown, opts?: ArenaVisualEventOp
           pushCueUnique(out, 'brazier_swell');
           break;
         }
+        if (actorCues) {
+          // The voice belongs to the unit that was struck. A guarded hit is the
+          // actor's own block timbre plus its wound; an unguarded hit is the wound.
+          if (shieldDamage > 0) {
+            pushCueUnique(out, actorCues.block);
+            pushCueUnique(out, actorCues.hit);
+          } else {
+            pushCueUnique(out, actorCues.hit);
+          }
+          break;
+        }
         if (shieldDamage > 0) {
           pushCueUnique(out, 'shield_block');
           pushCueUnique(out, 'impact_armor');
@@ -996,13 +1460,15 @@ export function cueForArenaVisualEvent(event: unknown, opts?: ArenaVisualEventOp
         pushCueUnique(out, 'combo_boom');
         break;
       case 'defeat':
+        // Wave 2 — the actor's last breath precedes the knockout drum.
+        if (actorCues) pushCueUnique(out, actorCues.lastBreath);
         pushCueUnique(out, 'knockout_drum');
         break;
       case 'heal':
         pushCueUnique(out, 'heal_glow');
         break;
       case 'shield':
-        pushCueUnique(out, 'shield_block');
+        pushCueUnique(out, actorCues ? actorCues.block : 'shield_block');
         break;
       case 'buff':
         pushCueUnique(out, 'buff_chime');
@@ -1820,6 +2286,16 @@ function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0, weight
     recentCues.push({ cue: definition.id, atMs: clock + Math.round(startDelaySeconds * 1000), volume: volumeScale });
     if (recentCues.length > RECENT_CUES_LIMIT) recentCues = recentCues.slice(-RECENT_CUES_LIMIT);
 
+    // Wave 2 — optional pre-rendered actor voice samples (public/audio/arena).
+    // Sample-first with a guarded fallback: when the pack is absent, not yet
+    // decoded, or the environment has no Audio element this returns false and
+    // the procedural recipe below plays exactly as before.
+    if (tryPlayArenaActorSample(definition.id, volumeScale, startDelaySeconds)) {
+      const sampleDuck = CUE_MUSIC_DUCK[definition.id];
+      if (sampleDuck) audioEngine.duckMusic(sampleDuck[0], sampleDuck[1], sampleDuck[2]);
+      return true;
+    }
+
     for (const tone of recipe.tones ?? []) {
       if (!scheduleToneLayer(ctx, master, tone, startAt, scale, pitch)) break;
     }
@@ -2001,6 +2477,23 @@ export const arenaAudio = {
       // never throw into React
     }
     return cues;
+  },
+
+  /**
+   * Wave 2 — play the leitmotif belonging to a voiced actor. Only the hero
+   * ('Sovereign\'s Rise') and the imperator ('Iron Decree') own motifs; the
+   * beast voices return null. Returns the cue that was scheduled, or null when
+   * the actor has no motif / the cue was throttled or muted. Never throws.
+   */
+  playArenaMotif(voice: ArenaActorVoice | string): ArenaSfxCue | null {
+    try {
+      const resolved = arenaActorVoiceFor(voice);
+      if (resolved !== 'hero' && resolved !== 'imperator') return null;
+      const cue: ArenaSfxCue = resolved === 'hero' ? 'hero_motif' : 'imperator_motif';
+      return playCueInternal(cue) ? cue : null;
+    } catch {
+      return null;
+    }
   },
 
   /** Heroic/funereal horn stings: 'start' | 'victory' | 'defeat'. */

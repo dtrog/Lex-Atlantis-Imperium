@@ -56,6 +56,23 @@ export interface GeneratedMission {
   historicalPrecedent: string;
 }
 
+/**
+ * Both-sided guard for LLM-authored doctrine/law/mission numbers. The server
+ * clamps the same fields (server.ts DOCTRINE/MISSION/AUDIENCE_*_PAYLOAD_BOUNDS);
+ * keeping the guard here too means a direct/legacy response can never smuggle
+ * an unbounded delta or bounty into campaign arithmetic.
+ */
+function clampGeneratedInt(value: unknown, min: number, max: number, fallback: number): number {
+  const numeric =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim().length > 0
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(numeric)));
+}
+
 interface CouncilViewProps {
   campaign: CampaignState;
   extraLaws: ImperialLaw[];
@@ -283,12 +300,12 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           title: d.title || 'Imperial Synthesis Decree',
           latinPrinciple: d.latinPrinciple || 'Imperium per rationem.',
           description: d.description || 'Synthesized by the Imperial Doctrine Engine.',
-          dinariiCost: Math.max(90, Math.min(250, Number(d.dinariiCost) || 150)),
+          dinariiCost: clampGeneratedInt(d.dinariiCost, 110, 220, 150),
           effects: {
-            oppositionDelta: Math.min(-6, Number(d.oppositionDelta) || -15),
-            regulationDelta: Math.min(-6, Number(d.regulationDelta) || -15),
-            dominanceDelta: Math.max(4, Number(d.dominanceDelta) || 9),
-            ethicalDebtDelta: Number(d.ethicalDebtDelta) || 1,
+            oppositionDelta: clampGeneratedInt(d.oppositionDelta, -25, -10, -15),
+            regulationDelta: clampGeneratedInt(d.regulationDelta, -25, -10, -15),
+            dominanceDelta: clampGeneratedInt(d.dominanceDelta, 6, 14, 9),
+            ethicalDebtDelta: clampGeneratedInt(d.ethicalDebtDelta, -2, 4, 1),
             tradeMultiplierDelta: 0.12,
             tyrannyDelta: 6,
             shadowDelta: 8,
@@ -308,7 +325,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
           missionType: m.missionType === 'assassination' ? 'assassination' : 'siege',
           markusBriefing: m.markusBriefing || 'Strike cleanly and leave no signature.',
           tacticalObjective: m.tacticalObjective || 'Eliminate hostile regulatory command.',
-          bonusDinarii: Number(m.bonusDinarii) || 150,
+          bonusDinarii: clampGeneratedInt(m.bonusDinarii, 90, 220, 150),
           historicalPrecedent: m.historicalPrecedent || 'Roman Praetorian Doctrine',
         };
         onAddGeneratedMission(mission);
@@ -396,11 +413,11 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             title: String(json.proposedLaw.title || 'Imperial Audience Amendment'),
             latinPrinciple: String(json.proposedLaw.latinPrinciple || 'Ex audientia, lex.'),
             description: String(json.proposedLaw.description || fallback.decreeSummary),
-            dinariiCost: Math.max(80, Math.min(220, Number(json.proposedLaw.dinariiCost) || 120)),
+            dinariiCost: clampGeneratedInt(json.proposedLaw.dinariiCost, 90, 200, 120),
             effects: {
-              oppositionDelta: Math.min(-5, Number(json.proposedLaw.oppositionDelta) || -12),
-              regulationDelta: Math.min(-5, Number(json.proposedLaw.regulationDelta) || -12),
-              dominanceDelta: Math.max(4, Number(json.proposedLaw.dominanceDelta) || 8),
+              oppositionDelta: clampGeneratedInt(json.proposedLaw.oppositionDelta, -18, -6, -12),
+              regulationDelta: clampGeneratedInt(json.proposedLaw.regulationDelta, -18, -6, -12),
+              dominanceDelta: clampGeneratedInt(json.proposedLaw.dominanceDelta, 4, 12, 8),
               ethicalDebtDelta: selectedAuthority.id === 'manus_velium' ? 2 : 0,
               tradeMultiplierDelta: 0.1,
               tyrannyDelta: selectedAuthority.id === 'manus_velium' ? 6 : 2,
@@ -425,10 +442,7 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
             tacticalObjective: String(
               json.commissionedMission.tacticalObjective || 'Complete the imperial directive.'
             ),
-            bonusDinarii: Math.max(
-              90,
-              Math.min(240, Number(json.commissionedMission.bonusDinarii) || 150)
-            ),
+            bonusDinarii: clampGeneratedInt(json.commissionedMission.bonusDinarii, 100, 220, 150),
             historicalPrecedent: String(
               json.commissionedMission.historicalPrecedent || selectedAuthority.clauseRef
             ),
@@ -445,15 +459,9 @@ export const CouncilView: React.FC<CouncilViewProps> = ({
         speakerTitle: json.speakerTitle || selectedAuthority.latinTitle,
         speech: json.speech || fallback.speech,
         decreeSummary: json.decreeSummary || fallback.decreeSummary,
-        dominanceDelta: Number.isFinite(Number(json.dominanceDelta))
-          ? Number(json.dominanceDelta)
-          : fallback.dominanceDelta,
-        dinariiDelta: Number.isFinite(Number(json.dinariiDelta))
-          ? Number(json.dinariiDelta)
-          : fallback.dinariiDelta,
-        ethicalDelta: Number.isFinite(Number(json.ethicalDelta))
-          ? Number(json.ethicalDelta)
-          : fallback.ethicalDelta,
+        dominanceDelta: clampGeneratedInt(json.dominanceDelta, -5, 8, fallback.dominanceDelta),
+        dinariiDelta: clampGeneratedInt(json.dinariiDelta, -40, 120, fallback.dinariiDelta),
+        ethicalDelta: clampGeneratedInt(json.ethicalDelta, -10, 10, fallback.ethicalDelta),
         proposedLaw: selectedAgenda === 'law_change' ? proposedLaw : null,
         commissionedMission: selectedAgenda === 'request_mission' ? commissionedMission : null,
         provider: json.provider,

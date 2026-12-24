@@ -94,6 +94,51 @@ const assertForecast = (s, label) => {
   assert.notEqual(s.overlay, 'verdict', label + ': the verdict sheet is not open while the bout is live');
 };
 
+// W2-A11Y-100 — the open verdict sheet is a real keyboard dialog. This snapshot
+// reads its dialog semantics and which control currently owns focus.
+const snapDialog = () => driver.cdp.evaluate(() => {
+  const root = document.querySelector('[data-testid="combat-arena-3d"]');
+  const sheet = root?.querySelector('[data-verdict-sheet="true"]') ?? null;
+  const heading = sheet?.querySelector('[data-verdict-sheet-heading="true"]') ?? null;
+  const active = document.activeElement;
+  const describe = (el) => {
+    if (!el) return null;
+    return {
+      tag: el.tagName.toLowerCase(),
+      testid: el.getAttribute ? el.getAttribute('data-testid') : null,
+      heading: Boolean(el.hasAttribute && el.hasAttribute('data-verdict-sheet-heading')),
+      insideSheet: Boolean(sheet && sheet.contains(el)),
+    };
+  };
+  return {
+    overlay: root?.getAttribute('data-arena-overlay') ?? null,
+    sheet: sheet ? {
+      role: sheet.getAttribute('role'),
+      ariaModal: sheet.getAttribute('aria-modal'),
+      ariaLabelledBy: sheet.getAttribute('aria-labelledby'),
+      label: heading && sheet.getAttribute('aria-labelledby') === heading.id ? (heading.textContent || '').replace(/\s+/g, ' ').trim() : null,
+      headingTabIndex: heading ? heading.getAttribute('tabindex') : null,
+      hasCard: Boolean(sheet.querySelector('[data-testid="spectacle-verdict"]')),
+      hasThumbs: ['spare', 'slay', 'humiliate'].map((id) => Boolean(sheet.querySelector('[data-testid="spectacle-verdict-' + id + '"]'))),
+      hasConclude: Boolean(sheet.querySelector('[data-testid="combat-conclude"]')),
+      closeInsideSheet: Boolean(sheet.querySelector('[data-testid="arena-overlay-close"]')),
+    } : null,
+    active: describe(active),
+    panelCount: root ? root.querySelectorAll('[data-testid="arena-overlay-panel"]').length : 0,
+  };
+});
+
+// CDP keyTap has no modifier support; Tab / Shift+Tab go through
+// Input.dispatchKeyEvent directly (Shift modifier = 8).
+const pressTab = async (shift = false) => {
+  const base = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: shift ? 8 : 0 };
+  await driver.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+  await sleep(30);
+  await driver.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  await sleep(90);
+};
+const focusLabel = (d) => (d.active ? (d.active.heading ? 'heading' : d.active.testid || d.active.tag) : 'none');
+
 const assertGate = (s, label) => {
   assert.equal(s.gate.returnDisabled, true, label + ': the gold Return is gated until a thumb falls');
   assert.equal(s.gate.returnTitle, GATE, label + ': the gated Return carries the arena gate message');
@@ -195,6 +240,63 @@ try {
   assert.ok(opened.thumbsLive.every((t) => t.shown && !t.disabled), 'all three thumbs are live before the verdict');
   console.log('HOUSE AUTO OPEN', JSON.stringify({ overlay: opened.overlay, phase: opened.phase, chip: opened.chip, gate: opened.gate }));
 
+  phase = 'house card: the auto-opened verdict sheet is a keyboard dialog';
+  const dialogOpen = await snapDialog();
+  assert.ok(dialogOpen.sheet, 'the auto-opened verdict sheet exposes its dialog container');
+  assert.equal(dialogOpen.sheet.role, 'dialog', 'the verdict sheet has role=dialog');
+  assert.equal(dialogOpen.sheet.ariaModal, 'true', 'the verdict sheet is aria-modal=true');
+  assert.equal(dialogOpen.sheet.ariaLabelledBy, 'arena-verdict-sheet-title', 'the verdict sheet is labelled by its heading');
+  assert.equal(dialogOpen.sheet.label, 'The Verdict', 'aria-labelledby resolves to the visible heading text');
+  assert.equal(dialogOpen.sheet.headingTabIndex, '-1', 'the heading is a programmatic focus target (tabindex=-1)');
+  assert.ok(dialogOpen.sheet.hasCard && dialogOpen.sheet.hasThumbs.every(Boolean) && dialogOpen.sheet.hasConclude && dialogOpen.sheet.closeInsideSheet, 'the dialog holds the verdict card, all three thumbs, the close button and the conclude action: ' + JSON.stringify(dialogOpen.sheet));
+  assert.equal(dialogOpen.panelCount, 0, 'no separate header-only overlay panel is stacked over the verdict sheet');
+  assert.ok(dialogOpen.active && dialogOpen.active.insideSheet && dialogOpen.active.heading, 'auto-open moved focus into the sheet, onto its heading: ' + JSON.stringify(dialogOpen.active));
+  console.log('HOUSE DIALOG OPEN', JSON.stringify({ sheet: dialogOpen.sheet, active: dialogOpen.active }));
+
+  phase = 'house card: Tab cycles inside the verdict sheet and Shift+Tab wraps';
+  const tabOrder = [];
+  for (let i = 0; i < 5; i += 1) {
+    await pressTab();
+    const step = await snapDialog();
+    assert.equal(step.overlay, 'verdict', 'Tab must leave the verdict sheet open');
+    assert.ok(step.active && step.active.insideSheet, 'Tab ' + (i + 1) + ' stayed inside the verdict sheet: ' + JSON.stringify(step.active));
+    tabOrder.push(focusLabel(step));
+  }
+  assert.deepEqual(tabOrder, ['arena-overlay-close', 'spectacle-verdict-spare', 'spectacle-verdict-slay', 'spectacle-verdict-humiliate', 'arena-overlay-close'], 'Tab runs close → spare → slay → humiliate → close (the gated combat-conclude is skipped), never out into the HUD: ' + JSON.stringify(tabOrder));
+  await pressTab(true);
+  const wrappedBack = await snapDialog();
+  assert.ok(wrappedBack.active && wrappedBack.active.testid === 'spectacle-verdict-humiliate' && wrappedBack.active.insideSheet, 'Shift+Tab from the first control wraps to the last control in the sheet: ' + JSON.stringify(wrappedBack.active));
+  console.log('HOUSE DIALOG TAB TRAP', JSON.stringify({ tabOrder, shiftTabFromClose: wrappedBack.active }));
+
+  phase = 'house card: Escape closes the sheet and returns focus to the Verdict chip';
+  await driver.cdp.keyTap('Escape');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'none', 2500, 60, 'Escape did not close the verdict sheet');
+  await sleep(250);
+  const escaped = await snapDialog();
+  assert.equal(escaped.overlay, 'none', 'Escape closed the verdict sheet');
+  assert.ok(escaped.active && escaped.active.testid === 'arena-theatre-verdict-open', 'Escape returned focus to the Verdict chip: ' + JSON.stringify(escaped.active));
+  assert.equal(escaped.sheet, null, 'the dialog semantics are gone once the sheet is closed');
+  assert.equal(escaped.panelCount, 0, 'closing the sheet leaves no stray overlay panel');
+  const escapedSnap = await snap();
+  assertGate(escapedSnap, 'house card after Escape');
+  assert.ok(escapedSnap.chip && escapedSnap.chip.pressed === 'false' && /^Verdict$/i.test(escapedSnap.chip.text || ''), 'the header chip reads Verdict again after Escape: ' + JSON.stringify(escapedSnap.chip));
+  console.log('HOUSE DIALOG ESCAPE', JSON.stringify({ overlay: escaped.overlay, active: escaped.active, gate: escapedSnap.gate }));
+
+  phase = 'house card: reopening from the chip restores the dialog contract';
+  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2500, 60, 'the header chip did not reopen the verdict sheet after Escape');
+  await sleep(250);
+  const reopenedDialog = await snapDialog();
+  assert.equal(reopenedDialog.sheet?.role, 'dialog', 'reopening restores the dialog role');
+  assert.equal(reopenedDialog.sheet?.ariaModal, 'true', 'reopening restores aria-modal=true');
+  assert.equal(reopenedDialog.sheet?.ariaLabelledBy, 'arena-verdict-sheet-title', 'reopening restores the heading reference');
+  assert.equal(reopenedDialog.sheet?.label, 'The Verdict', 'reopening keeps the heading as the accessible name');
+  assert.ok(reopenedDialog.active && reopenedDialog.active.insideSheet && reopenedDialog.active.heading, 'reopening from the chip moves focus back into the sheet heading: ' + JSON.stringify(reopenedDialog.active));
+  const reopenedSnap = await snap();
+  assertGate(reopenedSnap, 'house card reopened from the chip');
+  assert.ok(reopenedSnap.thumbsLive.every((t) => t.shown && !t.disabled), 'the thumbs are still live after the keyboard reopen');
+  console.log('HOUSE DIALOG REOPENED', JSON.stringify({ sheet: reopenedDialog.sheet, active: reopenedDialog.active, gate: reopenedSnap.gate }));
+
   phase = 'house card: close by hand stays closed';
   await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'none', 2500, 60, 'clicking Close Verdict did not close the sheet');
@@ -251,7 +353,7 @@ try {
   assert.equal(continued, true, 'could not dismiss the BattleSummary');
   await driver.waitFor(() => !Array.from(document.querySelectorAll('button')).some((b) => (b.textContent || '').trim() === 'Continue' && b.getBoundingClientRect().width > 0), 6000, 60, 'the BattleSummary stayed open');
   await sleep(700);
-  houseSummary = { forecast: live.forecast, gate: opened.gate, closedStaysClosed: closed.overlay, reopened: reopened.overlay, gateUnlocked: afterThumb.gate };
+  houseSummary = { forecast: live.forecast, gate: opened.gate, closedStaysClosed: closed.overlay, reopened: reopened.overlay, gateUnlocked: afterThumb.gate, keyboard: { openFocus: focusLabel(dialogOpen), tabOrder, afterEscape: escaped.active?.testid ?? null, reopenedFocus: focusLabel(reopenedDialog), ariaLabelledBy: reopenedDialog.sheet?.ariaLabelledBy ?? null } };
   }
 
   if (only !== 'house') {
