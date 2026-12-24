@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -39,7 +40,8 @@ const ALL_WEAPONS: RigWeaponKind[] = [
 ];
 const ALL_ATTACK_VARIANTS: AttackVariant[] = ['slash', 'thrust', 'slam', 'cast'];
 
-test('rigFactory builds all 22 humanoid and 4 beast archetypes grounded at y=0 with exact joint hierarchy', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['rigFactory builds all 22 humanoid and 4 beast archetypes grounded at y=0 with exact joint hierarchy', () => {
   assert.equal(ALL_HUMANOID_ARCHETYPES.length, 22);
   assert.equal(ALL_BEAST_ARCHETYPES.length, 4);
 
@@ -116,9 +118,8 @@ test('rigFactory builds all 22 humanoid and 4 beast archetypes grounded at y=0 w
 
     rig.dispose();
   }
-});
-
-test('rigFactory supports themes, genders, weapons, shields, halos, material isolation, and idempotent dispose', () => {
+}],
+  ['rigFactory supports themes, genders, weapons, shields, halos, material isolation, and idempotent dispose', () => {
   for (const visualTheme of ALL_THEMES) {
     for (const gender of ['male', 'female'] as const) {
       const rig = buildArticulatedHumanoid({
@@ -190,9 +191,8 @@ test('rigFactory supports themes, genders, weapons, shields, halos, material iso
   assert.equal(matDisposeCount, rigA.materials.length);
   assert.equal(geoDisposeCount, seenGeos.size);
   rigB.dispose();
-});
-
-test('ActorAnimController drives distinct time-varying joint deltas across all 5 states and 4 attack variants for humanoid and beast rigs', () => {
+}],
+  ['ActorAnimController drives distinct time-varying joint deltas across all 5 states and 4 attack variants for humanoid and beast rigs', () => {
   const humanoid = buildArticulatedHumanoid({ archetype: 'sovereign' });
   const hCtrl = new ActorAnimController(humanoid);
 
@@ -296,9 +296,8 @@ test('ActorAnimController drives distinct time-varying joint deltas across all 5
 
   humanoid.dispose();
   beast.dispose();
-});
-
-test('ActorAnimController handles one-shot auto-return, dt clamping, hologram modulation, and reducedMotion', () => {
+}],
+  ['ActorAnimController handles one-shot auto-return, dt clamping, hologram modulation, and reducedMotion', () => {
   assert.equal(prefersReducedMotion(), false);
 
   const holo = buildArticulatedHumanoid({ archetype: 'rival_hologram' });
@@ -360,9 +359,8 @@ test('ActorAnimController handles one-shot auto-return, dt clamping, hologram mo
   holo.dispose();
   normalRig.dispose();
   reducedRig.dispose();
-});
-
-test('CombatVfxManager spawns, animates, caps pool, expires, and disposes all GPU resources cleanly', () => {
+}],
+  ['CombatVfxManager spawns, animates, caps pool, expires, and disposes all GPU resources cleanly', () => {
   const scene = new THREE.Scene();
   const createdTextures: THREE.DataTexture[] = [];
   let disposedTexCount = 0;
@@ -524,27 +522,8 @@ test('CombatVfxManager spawns, animates, caps pool, expires, and disposes all GP
   assert.equal(scene.children.length, 0);
 
   cappedVfx.dispose();
-});
-
-function assertAllTransformsFinite(root: THREE.Object3D, label: string): void {
-  root.traverse((obj) => {
-    for (const v of [
-      obj.position.x,
-      obj.position.y,
-      obj.position.z,
-      obj.rotation.x,
-      obj.rotation.y,
-      obj.rotation.z,
-      obj.scale.x,
-      obj.scale.y,
-      obj.scale.z,
-    ]) {
-      assert.ok(Number.isFinite(v), `${label} non-finite transform on ${obj.name}: ${v}`);
-    }
-  });
-}
-
-test('rigFactory, ActorAnimController, and CombatVfxManager guard NaN/Infinity numeric options', () => {
+}],
+  ['rigFactory, ActorAnimController, and CombatVfxManager guard NaN/Infinity numeric options', () => {
   // 1. rigFactory NaN / Infinity scale guards
   for (const badScale of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const hRig = buildArticulatedHumanoid({ archetype: 'sovereign', scale: badScale });
@@ -663,9 +642,8 @@ test('rigFactory, ActorAnimController, and CombatVfxManager guard NaN/Infinity n
   assert.equal(scene.children.length, 0);
 
   vfx.dispose();
-});
-
-test('rigFactory differentiates spouse gender/mood and heir focus/madchen rigs', () => {
+}],
+  ['rigFactory differentiates spouse gender/mood and heir focus/madchen rigs', () => {
   const spouseF = buildArticulatedHumanoid({ archetype: 'spouse', gender: 'female', mood: 'content' });
   const spouseM = buildArticulatedHumanoid({ archetype: 'spouse', gender: 'male', mood: 'vengeful' });
   assert.ok(spouseF.parts.halo);
@@ -690,9 +668,8 @@ test('rigFactory differentiates spouse gender/mood and heir focus/madchen rigs',
   assert.ok(madchen.parts.halo, 'Madchen heir should have halo');
   assert.ok(Math.abs(new THREE.Box3().setFromObject(madchen.root).min.y) < 1e-4);
   madchen.dispose();
-});
-
-test('completed defeat pose across all 26 archetypes stays visibly collapsed and grounded', () => {
+}],
+  ['completed defeat pose across all 26 archetypes stays visibly collapsed and grounded', () => {
   for (const archetype of ALL_HUMANOID_ARCHETYPES) {
     const rig = buildArticulatedHumanoid({ archetype });
     const ctrl = new ActorAnimController(rig);
@@ -740,9 +717,8 @@ test('completed defeat pose across all 26 archetypes stays visibly collapsed and
     );
     rig.dispose();
   }
-});
-
-test('a fallen victim holds the completed defeat pose through a long verdict hold', () => {
+}],
+  ['a fallen victim holds the completed defeat pose through a long verdict hold', () => {
   const rig = buildArticulatedHumanoid({ archetype: 'citizen' });
   const ctrl = new ActorAnimController(rig);
   ctrl.setState('defeat');
@@ -755,9 +731,8 @@ test('a fallen victim holds the completed defeat pose through a long verdict hol
   assert.equal(ctrl.getSnapshot().progress, 1, 'the controller stays clamped on the final fall frame');
   assert.ok(Math.abs(rig.parts.pelvis.rotation.z - heldZ) < 0.12, 'the whole verdict wind-up and strike hold the fall');
   rig.dispose();
-});
-
-test('CombatVfxManager blood pools: persistent flat decals, deterministic variation, cap 16 recycling, NaN safety and disposal', () => {
+}],
+  ['CombatVfxManager blood pools: persistent flat decals, deterministic variation, cap 16 recycling, NaN safety and disposal', () => {
   // ------------------------------------------------------------------
   // Spawn, appearance and persistence outside the timed-VFX pool.
   // ------------------------------------------------------------------
@@ -910,9 +885,8 @@ test('CombatVfxManager blood pools: persistent flat decals, deterministic variat
   capVfx.update(0.016);
   assert.equal(capVfx.getBloodPoolCount(), 0, 'spawning after dispose is ignored');
   assert.equal(capScene.children.length, 0);
-});
-
-test('W2-VERDICT-CONTACT-01: verdict VFX are a tapered crescent, a thin shockwave and soft sprites', () => {
+}],
+  ['W2-VERDICT-CONTACT-01: verdict VFX are a tapered crescent, a thin shockwave and soft sprites', () => {
   const scene = new THREE.Scene();
   const vfx = new CombatVfxManager(scene);
   vfx.spawnSlashArc({
@@ -1059,9 +1033,8 @@ test('W2-VERDICT-CONTACT-01: verdict VFX are a tapered crescent, a thin shockwav
   wave.dispose();
   expiry.dispose();
   headless.dispose();
-});
-
-test('W2-VERDICT-CONTACT-01: triggerFlinch twitches a fallen actor and a beast, then settles without reviving them', () => {
+}],
+  ['W2-VERDICT-CONTACT-01: triggerFlinch twitches a fallen actor and a beast, then settles without reviving them', () => {
   const rig = buildArticulatedHumanoid({ archetype: 'citizen' });
   const ctrl = new ActorAnimController(rig);
   ctrl.setState('defeat');
@@ -1137,9 +1110,8 @@ test('W2-VERDICT-CONTACT-01: triggerFlinch twitches a fallen actor and a beast, 
 
   rig.dispose();
   beast.dispose();
-});
-
-test('W2-VERDICT-CONTACT-01: SkinnedCastAnimator layers the contact twitch on the defeat clip without accumulation', () => {
+}],
+  ['W2-VERDICT-CONTACT-01: SkinnedCastAnimator layers the contact twitch on the defeat clip without accumulation', () => {
   const root = new THREE.Group();
   for (const name of [
     'root', 'pelvis', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'upperArmR',
@@ -1189,4 +1161,55 @@ test('W2-VERDICT-CONTACT-01: SkinnedCastAnimator layers the contact twitch on th
   assert.ok(rightArmBefore.angleTo(rightArm.quaternion) < 1e-3);
   assert.equal(animator.state, 'defeat', 'the skinned body stays in its defeat hold');
   animator.dispose();
+}],
+];
+
+
+
+
+
+function assertAllTransformsFinite(root: THREE.Object3D, label: string): void {
+  root.traverse((obj) => {
+    for (const v of [
+      obj.position.x,
+      obj.position.y,
+      obj.position.z,
+      obj.rotation.x,
+      obj.rotation.y,
+      obj.rotation.z,
+      obj.scale.x,
+      obj.scale.y,
+      obj.scale.z,
+    ]) {
+      assert.ok(Number.isFinite(v), `${label} non-finite transform on ${obj.name}: ${v}`);
+    }
+  });
+}
+
+
+
+
+
+
+
+
+
+test('scene3dAnimation.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'scene3dAnimation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

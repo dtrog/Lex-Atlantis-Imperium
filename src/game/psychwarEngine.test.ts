@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -24,14 +25,14 @@ const PROFILE = {
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 20000, energyStockpile: 5000 });
 
-test('psyche maps to escalating mental disorders', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['psyche maps to escalating mental disorders', () => {
   assert.equal(psycheDisorder(100), null);
   assert.equal(psycheDisorder(60), 'Paranoia');
   assert.equal(psycheDisorder(40), 'Paranoid delusions');
   assert.equal(psycheDisorder(20), 'Mental breakdown');
-});
-
-test('Zersetzung breaks a citizen and institutionalizes them', () => {
+}],
+  ['Zersetzung breaks a citizen and institutionalizes them', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
@@ -45,9 +46,8 @@ test('Zersetzung breaks a citizen and institutionalizes them', () => {
   assert.equal(state.autonomousAgents.some((a) => a.id === agent.id), false, 'removed from the polity');
   assert.equal(state.asylumInmates[0].disorder, 'Mental breakdown');
   assert.ok(computeBrands(state).includes('Zersetzer'));
-});
-
-test('inmates can be enslaved, tortured, or experimented upon', () => {
+}],
+  ['inmates can be enslaved, tortured, or experimented upon', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
@@ -77,9 +77,8 @@ test('inmates can be enslaved, tortured, or experimented upon', () => {
   const asPsych = experimentOnInmate({ ...state, currentOfficeId: 'psychiatrist', energyStockpile: 100 }, inmate.id);
   assert.equal(asPsych.ok, true);
   assert.ok(asPsych.state.energyStockpile > 100, 'experiment yields research energy');
-});
-
-test('an inmate cannot be tortured or experimented upon twice', () => {
+}],
+  ['an inmate cannot be tortured or experimented upon twice', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
@@ -99,9 +98,8 @@ test('an inmate cannot be tortured or experimented upon twice', () => {
   const exp2 = experimentOnInmate(exp1.state, inmate.id);
   assert.equal(exp2.ok, false, 'an experimented inmate cannot be experimented again');
   assert.equal(exp2.state.energyStockpile, exp1.state.energyStockpile, 'no repeat energy payout');
-});
-
-test('torture and experimentation are tracked independently', () => {
+}],
+  ['torture and experimentation are tracked independently', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
@@ -127,9 +125,8 @@ test('torture and experimentation are tracked independently', () => {
   const experimentAgain = experimentOnInmate(experimented.state, inmate.id);
   assert.equal(experimentAgain.ok, false);
   assert.match(experimentAgain.message, /already been experimented upon/);
-});
-
-test('Wunderwaffen can be developed and deployed', () => {
+}],
+  ['Wunderwaffen can be developed and deployed', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'imperator' };
   const weapon = WUNDERWAFFEN_CATALOG[0]; // sonnengewehr, no tech gate
@@ -147,9 +144,8 @@ test('Wunderwaffen can be developed and deployed', () => {
   const gated = WUNDERWAFFEN_CATALOG.find((w) => w.requiresTech)!;
   const denied = developWonderWeapon(state, gated.id);
   assert.equal(denied.ok, false, 'requires technology');
-});
-
-test('the Wunderwaffen catalogue is a complete, branch-tagged tech pay-off', () => {
+}],
+  ['the Wunderwaffen catalogue is a complete, branch-tagged tech pay-off', () => {
   assert.ok(WUNDERWAFFEN_CATALOG.length >= 10);
   const branches = new Set(WUNDERWAFFEN_CATALOG.map((w) => w.branch));
   for (const branch of ['solar', 'ballistic', 'bio', 'psych', 'void', 'chronal']) {
@@ -164,9 +160,8 @@ test('the Wunderwaffen catalogue is a complete, branch-tagged tech pay-off', () 
       assert.ok(WUNDERWAFFEN_CATALOG.some((w) => w.id === weapon.id));
     }
   }
-});
-
-test('late Wunderwaffen require converging tech lanes', () => {
+}],
+  ['late Wunderwaffen require converging tech lanes', () => {
   const base = createInitialCampaign(PROFILE);
   const rich: CampaignState = {
     ...base,
@@ -185,9 +180,8 @@ test('late Wunderwaffen require converging tech lanes', () => {
   };
   const allowed = developWonderWeapon(converged, 'koloss_von_atlantis');
   assert.equal(allowed.ok, true, allowed.message);
-});
-
-test('corrupted inmate records never mint NaN coin or research energy', () => {
+}],
+  ['corrupted inmate records never mint NaN coin or research energy', () => {
   const base = createInitialCampaign(PROFILE);
   const corruptInmate = {
     id: 'inmate_corrupt',
@@ -224,9 +218,8 @@ test('corrupted inmate records never mint NaN coin or research energy', () => {
   assert.equal(experimented.ok, true);
   assert.ok(Number.isFinite(experimented.state.energyStockpile), 'research energy is finite');
   assert.ok(experimented.state.energyStockpile > 100);
-});
-
-test('unknown Wunderwaffen cannot be developed or deployed', () => {
+}],
+  ['unknown Wunderwaffen cannot be developed or deployed', () => {
   const base = createInitialCampaign(PROFILE);
   const rich: CampaignState = { ...base, currentOfficeId: 'imperator', dinarii: 5000, energyStockpile: 1000 };
 
@@ -237,9 +230,8 @@ test('unknown Wunderwaffen cannot be developed or deployed', () => {
   const deployed = deployWonderWeapon(rich, 'not_a_weapon', rich.nations[0].id);
   assert.equal(deployed.ok, false);
   assert.match(deployed.message, /Unknown Wunderwaffe/);
-});
-
-test('a bio Wunderwaffe can feed the arena crowd', () => {
+}],
+  ['a bio Wunderwaffe can feed the arena crowd', () => {
   const base = createInitialCampaign(PROFILE);
   const rich: CampaignState = {
     ...base,
@@ -256,4 +248,35 @@ test('a bio Wunderwaffe can feed the arena crowd', () => {
   assert.equal(deployed.ok, true, deployed.message);
   assert.ok((deployed.state.arenaRecord?.crowdFervor ?? 0) > 30, 'flesh garden raises arena fervour');
   assert.notEqual(deployed.state.nations.find((n) => n.id === target.id)!.stance, 'subjugated');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('psychwarEngine.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'psychwarEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

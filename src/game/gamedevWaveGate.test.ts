@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -87,7 +88,8 @@ function runGate(root: string, wave: number, ...extra: string[]) {
   return { status: result.status, parsed: JSON.parse(result.stdout) };
 }
 
-test('expanded review wave fails closed when seats are missing', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['expanded review wave fails closed when seats are missing', () => {
   withRoot({ [EXPANDED_SEATS[0]]: report() }, 73, (root) => {
     const { status, parsed } = runGate(root, 73);
     assert.equal(status, 1);
@@ -96,9 +98,8 @@ test('expanded review wave fails closed when seats are missing', () => {
     assert.ok(parsed.missing.includes('11-player-kinds.md'));
     assert.ok(parsed.missing.includes('16-economist.md'));
   });
-});
-
-test('wave 74 review waves require all eighteen seats and fail closed', () => {
+}],
+  ['wave 74 review waves require all eighteen seats and fail closed', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   withRoot(files, 74, (root) => {
     const { status, parsed } = runGate(root, 74);
@@ -115,9 +116,8 @@ test('wave 74 review waves require all eighteen seats and fail closed', () => {
     assert.equal(parsed.reports.length, 18);
     assert.deepEqual(parsed.missing, []);
   });
-});
-
-test('wave 87 review waves require the 19th asset-forge seat and fail closed without it', () => {
+}],
+  ['wave 87 review waves require the 19th asset-forge seat and fail closed without it', () => {
   const eighteen = Object.fromEntries(
     EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
   );
@@ -140,9 +140,8 @@ test('wave 87 review waves require the 19th asset-forge seat and fail closed wit
     assert.deepEqual(parsed.missing, []);
     assert.ok(parsed.reports.some((item: { file: string }) => item.file === ASSET_FORGE_SEAT));
   });
-});
-
-test('wave 86 keeps its eighteen-seat roster; the 19th seat is only required from wave 87', () => {
+}],
+  ['wave 86 keeps its eighteen-seat roster; the 19th seat is only required from wave 87', () => {
   const eighteen = Object.fromEntries(
     EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
   );
@@ -153,9 +152,8 @@ test('wave 86 keeps its eighteen-seat roster; the 19th seat is only required fro
     assert.equal(parsed.reports.length, 18);
     assert.deepEqual(parsed.missing, []);
   });
-});
-
-test('wave 91 consolidates the roster back to sixteen actors and keeps waves 87–90 at nineteen', () => {
+}],
+  ['wave 91 consolidates the roster back to sixteen actors and keeps waves 87–90 at nineteen', () => {
   const sixteen = Object.fromEntries(
     CONSOLIDATED_91_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
   );
@@ -187,9 +185,8 @@ test('wave 91 consolidates the roster back to sixteen actors and keeps waves 87�
     assert.equal(parsed.missing.length, 3);
     assert.ok(parsed.missing.includes(ASSET_FORGE_SEAT));
   });
-});
-
-test('a complete sixteen-seat expanded wave passes', () => {
+}],
+  ['a complete sixteen-seat expanded wave passes', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   withRoot(files, 73, (root) => {
     const { status, parsed } = runGate(root, 73);
@@ -198,9 +195,8 @@ test('a complete sixteen-seat expanded wave passes', () => {
     assert.equal(parsed.reports.length, 16);
     assert.deepEqual(parsed.missing, []);
   });
-});
-
-test('an expanded report without a Findings section fails', () => {
+}],
+  ['an expanded report without a Findings section fails', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   files[EXPANDED_SEATS[0]] = files[EXPANDED_SEATS[0]].replace(/## Findings[\s\S]*?(?=## Wave-2 task)/, '');
   withRoot(files, 73, (root) => {
@@ -208,26 +204,23 @@ test('an expanded report without a Findings section fails', () => {
     assert.equal(status, 1);
     assert.ok(parsed.issues.some((issue: string) => issue.includes('Findings')));
   });
-});
-
-test('a synthesis alone cannot satisfy an expanded wave', () => {
+}],
+  ['a synthesis alone cannot satisfy an expanded wave', () => {
   withRoot({ '00-synthesis.md': '# Wave 73 synthesis\n\n' + 'Content. '.repeat(40) }, 73, (root) => {
     const { status, parsed } = runGate(root, 73, '--require-synthesis');
     assert.equal(status, 1);
     assert.equal(parsed.reports.length, 0);
     assert.equal(parsed.missing.length, 16);
   });
-});
-
-test('historical review waves keep their ten-seat roster', () => {
+}],
+  ['historical review waves keep their ten-seat roster', () => {
   withRoot({ '01-redteam-and-testing.md': report() }, 13, (root) => {
     const { status, parsed } = runGate(root, 13);
     assert.equal(status, 1);
     assert.equal(parsed.missing.length, 9);
   });
-});
-
-test('legacy implementation waves keep present-file validation', () => {
+}],
+  ['legacy implementation waves keep present-file validation', () => {
   const legacy = report().replace(/## Evidence inspected[\s\S]*?(?=## Wave-2 task)/, '');
   withRoot({ '02-legacy-seat.md': legacy }, 2, (root) => {
     const { status, parsed } = runGate(root, 2);
@@ -235,9 +228,8 @@ test('legacy implementation waves keep present-file validation', () => {
     assert.equal(parsed.reports.length, 1);
     assert.deepEqual(parsed.missing, []);
   });
-});
-
-test('an implementation wave declares itself and validates its present reports', () => {
+}],
+  ['an implementation wave declares itself and validates its present reports', () => {
   withRoot({ '01-fix.md': report('W2-FIXTURE-01 — A landed implementation fix') }, 20, (root) => {
     const review = runGate(root, 20);
     assert.equal(review.status, 1, 'without --implementation the expanded review roster still fails closed');
@@ -246,9 +238,8 @@ test('an implementation wave declares itself and validates its present reports',
     assert.equal(run.parsed.reports.length, 1);
     assert.deepEqual(run.parsed.missing, []);
   });
-});
-
-test('duplicate Wave-2 task titles fail in an expanded wave', () => {
+}],
+  ['duplicate Wave-2 task titles fail in an expanded wave', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   files[EXPANDED_SEATS[1]] = report('W2-FIXTURE-1 — Seat 1');
   withRoot(files, 73, (root) => {
@@ -256,4 +247,36 @@ test('duplicate Wave-2 task titles fail in an expanded wave', () => {
     assert.equal(status, 1);
     assert.ok(parsed.issues.some((issue: string) => issue.includes('duplicate Wave-2 task title')));
   });
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+test('gamedevWaveGate.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'gamedevWaveGate.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +29,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('the world card carries the stage, office, role, duty, trust, trial and moral band', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the world card carries the stage, office, role, duty, trust, trial and moral band', () => {
   const fresh = createInitialCampaign(PROFILE);
   const freshCard = buildAiContextCard(fresh);
   assert.match(freshCard, /World: Atlantis, the living 3D city/);
@@ -59,9 +61,8 @@ test('the world card carries the stage, office, role, duty, trust, trial and mor
   assert.match(card, /Active duty: /);
   assert.match(card, /Civic Quarter & Palatium/);
   assert.ok(card.length <= AI_CONTEXT_DEFAULT_MAX_CHARS, `card is ${card.length} chars`);
-});
-
-test('the world card is hard-bounded and the server clamp strips control characters', () => {
+}],
+  ['the world card is hard-bounded and the server clamp strips control characters', () => {
   const card = buildAiContextCard(createInitialCampaign(PROFILE), { maxChars: 300 });
   assert.ok(card.length <= 300, `bounded card is ${card.length}`);
   assert.ok(card.endsWith('…'), 'truncated card ends with an ellipsis');
@@ -71,9 +72,8 @@ test('the world card is hard-bounded and the server clamp strips control charact
   assert.equal(clean, `ab${'x'.repeat(AI_CONTEXT_SERVER_MAX_CHARS - 2)}`);
   assert.equal(sanitizeCampaignContext(42 as unknown), '');
   assert.equal(sanitizeCampaignContext(undefined), '');
-});
-
-test('the prompt helper appends a clamped card and is a no-op without one', () => {
+}],
+  ['the prompt helper appends a clamped card and is a no-op without one', () => {
   const base = 'You are the throne, and you answer in character.';
   assert.equal(withCampaignContext(base, ''), base);
   assert.equal(withCampaignContext(base, '   '), base);
@@ -96,9 +96,8 @@ test('the prompt helper appends a clamped card and is a no-op without one', () =
   );
   assert.ok(bounded.includes('x'.repeat(AI_CONTEXT_SERVER_MAX_CHARS)));
   assert.ok(!bounded.includes('x'.repeat(AI_CONTEXT_SERVER_MAX_CHARS + 1)));
-});
-
-test('ethical standing words cover the moral ledger from -100 to +100', () => {
+}],
+  ['ethical standing words cover the moral ledger from -100 to +100', () => {
   assert.equal(aiEthicalBand(80), 'Sanctified');
   assert.equal(aiEthicalBand(30), 'Honoured');
   assert.equal(aiEthicalBand(10), 'Upright');
@@ -107,9 +106,8 @@ test('ethical standing words cover the moral ledger from -100 to +100', () => {
   assert.equal(aiEthicalBand(-40), 'Ruthless');
   assert.equal(aiEthicalBand(-90), 'Monstrous');
   assert.equal(aiEthicalBand(Number.NaN), 'Uncertain');
-});
-
-test('the world card carries public mood, State Control, Notoriety and the newest broadcast', () => {
+}],
+  ['the world card carries public mood, State Control, Notoriety and the newest broadcast', () => {
   let campaign = { ...createInitialCampaign(PROFILE), dinarii: 5000 };
   // Wave 80: saturate with the State Control craft (memetic warfare) — white
   // truth now sways the citizenry instead of buying State Control.
@@ -125,9 +123,8 @@ test('the world card carries public mood, State Control, Notoriety and the newes
   assert.ok(card.includes('Notoriety 100'));
   assert.ok(card.includes('Last broadcast: Memetic Warfare'));
   assert.ok(card.includes('Public mood:'));
-});
-
-test('companion and Envoy send the shared world card and the server falls back in-world', async () => {
+}],
+  ['companion and Envoy send the shared world card and the server falls back in-world', async () => {
   const companion = await read('components/CompanionChatDrawer.tsx');
   const envoy = await read('components/EnvoyDrawer.tsx');
   const server = await readFile(path.join(here, '..', '..', 'server.ts'), 'utf8');
@@ -143,4 +140,30 @@ test('companion and Envoy send the shared world card and the server falls back i
   assert.ok(server.includes('sanitizeCampaignContext(campaignContext)'));
   assert.ok(server.includes("provider: 'deterministic-fallback'"));
   assert.ok(server.includes('contextCard'), 'server injects the world card into the prompt');
+}],
+];
+
+
+
+
+
+
+test('aiContext.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'aiContext.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

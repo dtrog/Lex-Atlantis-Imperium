@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 3 schema coverage: the live crowd demand on the combat state and the
  * six-bout arena ledger on the arena record. These tests exercise only the
@@ -59,7 +60,8 @@ function legacyRecord(overrides: Partial<ArenaRecord> = {}): ArenaRecord {
   };
 }
 
-test('normalizeArenaRecord backfills lastBouts for legacy and absent records', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['normalizeArenaRecord backfills lastBouts for legacy and absent records', () => {
   assert.deepEqual(normalizeArenaRecord(undefined).lastBouts, []);
   assert.deepEqual(normalizeArenaRecord(null).lastBouts, []);
   assert.deepEqual(normalizeArenaRecord({} as ArenaRecord).lastBouts, []);
@@ -79,9 +81,8 @@ test('normalizeArenaRecord backfills lastBouts for legacy and absent records', (
       []
     );
   }
-});
-
-test('normalizeArenaRecord sanitizes corrupt ledger rows and drops the unusable ones', () => {
+}],
+  ['normalizeArenaRecord sanitizes corrupt ledger rows and drops the unusable ones', () => {
   const raw = [
     bout(), // 0 keeps every value
     null,
@@ -131,9 +132,8 @@ test('normalizeArenaRecord sanitizes corrupt ledger rows and drops the unusable 
       'victory',
     ]);
   }
-});
-
-test('normalizeArenaRecord caps the ledger at six newest rows and preserves stored order', () => {
+}],
+  ['normalizeArenaRecord caps the ledger at six newest rows and preserves stored order', () => {
   const eight = Array.from({ length: 8 }, (_, index) => bout({ cycle: 8 - index }));
 
   const capped = normalizeArenaRecord({ ...legacyRecord(), lastBouts: eight }).lastBouts;
@@ -156,9 +156,8 @@ test('normalizeArenaRecord caps the ledger at six newest rows and preserves stor
     normalizeArenaRecord({ ...legacyRecord(), lastBouts: dirty }).lastBouts.map((row) => row.cycle),
     [8, 7, 6, 5, 4, 3]
   );
-});
-
-test('the ledger survives a JSON save round-trip and normalization is idempotent', () => {
+}],
+  ['the ledger survives a JSON save round-trip and normalization is idempotent', () => {
   const saved: ArenaRecord = legacyRecord({
     lastBouts: [
       bout({ cycle: 7, victory: true, grade: 'legendary', crowdDemandMet: true }),
@@ -180,9 +179,8 @@ test('the ledger survives a JSON save round-trip and normalization is idempotent
     normalizeArenaRecord(JSON.parse(JSON.stringify(corrupt))).lastBouts.map((row) => row.cycle),
     [7, 5]
   );
-});
-
-test('a CombatState carries a CrowdDemand and a CombatOutcome reports it, through JSON', () => {
+}],
+  ['a CombatState carries a CrowdDemand and a CombatOutcome reports it, through JSON', () => {
   const kinds: CrowdDemandKind[] = ['first_blood', 'butcher', 'showman', 'beast', 'swift_doom'];
   const demand: CrowdDemand = {
     id: `crowd_demand_1_${kinds[0]}`,
@@ -239,4 +237,29 @@ test('a CombatState carries a CrowdDemand and a CombatOutcome reports it, throug
   const restoredLegacy: CombatOutcome = JSON.parse(JSON.stringify(legacyOutcome));
   assert.equal(restoredLegacy.crowdDemandMet, undefined);
   assert.equal(restoredLegacy.crowdDemandBonus, undefined);
+}],
+];
+
+
+
+
+
+test('arenaWave3.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaWave3.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

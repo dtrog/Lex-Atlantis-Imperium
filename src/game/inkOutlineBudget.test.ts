@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
@@ -79,7 +80,8 @@ function attributeArray(geometry: THREE.BufferGeometry): number[] {
   return Array.from(geometry.getAttribute('position').array as ArrayLike<number>);
 }
 
-test('isInkOutlineLine recognises addInkOutline lines and flag overrides', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['isInkOutlineLine recognises addInkOutline lines and flag overrides', () => {
   const scene = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
   scene.add(mesh);
@@ -108,9 +110,8 @@ test('isInkOutlineLine recognises addInkOutline lines and flag overrides', () =>
   assert.equal(isInkOutlineLine(detached), false);
   detached.userData.inkOutline = true;
   assert.equal(isInkOutlineLine(detached), true);
-});
-
-test('collectInkOutlineLines skips dynamic roots and hidden subtrees, honours exclude, dedupes roots', () => {
+}],
+  ['collectInkOutlineLines skips dynamic roots and hidden subtrees, honours exclude, dedupes roots', () => {
   const scene = new THREE.Scene();
   const staticRoot = new THREE.Group();
   staticRoot.name = 'static';
@@ -174,9 +175,8 @@ test('collectInkOutlineLines skips dynamic roots and hidden subtrees, honours ex
   assert.equal(collectInkOutlineLines([null, false]).lines.length, 0);
   assert.equal(collectInkOutlineLines([]).lines.length, 0);
   assert.equal(collectInkOutlineLines(scene, { dynamicRoots: [null, undefined, false] }).lines.length, 4);
-});
-
-test('Ingest merges static outlines into one world-space bucket and detaches the originals', () => {
+}],
+  ['Ingest merges static outlines into one world-space bucket and detaches the originals', () => {
   const scene = new THREE.Scene();
   const staticRoot = new THREE.Group();
   staticRoot.position.set(2, 0.5, -3);
@@ -248,9 +248,8 @@ test('Ingest merges static outlines into one world-space bucket and detaches the
   assert.equal(again.buckets, 1);
   assert.equal(again.vertices, expectedWorld.length / 3);
   assert.equal(budget.mergedLines.length, 1);
-});
-
-test('Buckets split by material/renderOrder and bake positions into target-local space', () => {
+}],
+  ['Buckets split by material/renderOrder and bake positions into target-local space', () => {
   const scene = new THREE.Scene();
   const target = new THREE.Group();
   target.position.set(0, 10, 0);
@@ -306,9 +305,8 @@ test('Buckets split by material/renderOrder and bake positions into target-local
   const singleStats = single.ingest(root2);
   assert.equal(singleStats.buckets, 1);
   assert.equal(singleStats.linesMerged, 2);
-});
-
-test('Budget leaves dynamic roots and hidden outlines attached; skipInvisible:false merges hidden ones', () => {
+}],
+  ['Budget leaves dynamic roots and hidden outlines attached; skipInvisible:false merges hidden ones', () => {
   const buildScene = () => {
     const scene = new THREE.Scene();
     const staticRoot = new THREE.Group();
@@ -367,9 +365,8 @@ test('Budget leaves dynamic roots and hidden outlines attached; skipInvisible:fa
   assert.equal(third.hiddenOutline.line.parent, null);
   assert.equal(third.hiddenOutline.line.visible, false);
   assert.equal(third.dynamicOutline.line.parent, third.dynamicOutline.mesh);
-});
-
-test('shouldShowInkOutline implements hysteretic thresholds; gates and normalization agree', () => {
+}],
+  ['shouldShowInkOutline implements hysteretic thresholds; gates and normalization agree', () => {
   const t = normalizeInkOutlineLodThresholds({ hideBeyond: 30, showBelow: 22 });
   assert.deepEqual(t, { hideBeyond: 30, showBelow: 22 });
   assert.deepEqual(normalizeInkOutlineLodThresholds(), DEFAULT_INK_OUTLINE_LOD);
@@ -400,9 +397,8 @@ test('shouldShowInkOutline implements hysteretic thresholds; gates and normaliza
   assert.equal(initiallyHidden.update(25), false);
   assert.equal(initiallyHidden.update(20), true);
   assert.equal(initiallyHidden.reset(), false);
-});
-
-test('InkOutlineLodController toggles live outlines by camera distance with hysteresis and resets', () => {
+}],
+  ['InkOutlineLodController toggles live outlines by camera distance with hysteresis and resets', () => {
   const scene = new THREE.Scene();
   const near = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), inkMaterial);
   near.position.set(0, 0, 85);
@@ -464,9 +460,8 @@ test('InkOutlineLodController toggles live outlines by camera distance with hyst
   const noThresholds = new InkOutlineLodController([near]);
   assert.deepEqual(noThresholds.thresholds, DEFAULT_INK_OUTLINE_LOD);
   assert.equal(noThresholds.lineCount, 1);
-});
-
-test('InkOutlineLodController.addLines tracks async-loaded outlines once and honours current visibility', () => {
+}],
+  ['InkOutlineLodController.addLines tracks async-loaded outlines once and honours current visibility', () => {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
   camera.position.set(0, 0, 100);
   camera.updateMatrixWorld(true);
@@ -501,9 +496,8 @@ test('InkOutlineLodController.addLines tracks async-loaded outlines once and hon
   camera.updateMatrixWorld(true);
   assert.deepEqual(controller.update(camera), { visible: 2, hidden: 1, changed: 1 });
   assert.equal(hiddenAtAdd.visible, true);
-});
-
-test('ingest is incremental and idempotent; dispose removes buckets and blocks further ingest', () => {
+}],
+  ['ingest is incremental and idempotent; dispose removes buckets and blocks further ingest', () => {
   const scene = new THREE.Scene();
   const root = new THREE.Group();
   scene.add(root);
@@ -572,10 +566,39 @@ test('ingest is incremental and idempotent; dispose removes buckets and blocks f
   assert.equal(kept.line.parent, null);
   assert.equal(keptDisposed, false);
   assert.equal(keeper.stats.linesMerged, 1);
-});
+}],
+];
+
+
+
+
+
+
+
+
 
 function budgetVertexCount(...lines: THREE.LineSegments[]): number {
   let total = 0;
   for (const line of lines) total += line.geometry.getAttribute('position').count;
   return total;
 }
+
+test('inkOutlineBudget.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'inkOutlineBudget.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +20,8 @@ function fileNameOf(webPath: string): string {
   return webPath.slice(webPath.lastIndexOf('/') + 1);
 }
 
-test('the artwork catalogue covers every ASSET_PATHS plate exactly once', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the artwork catalogue covers every ASSET_PATHS plate exactly once', () => {
   const assetKeys = Object.keys(ASSET_PATHS);
   assert.equal(assetKeys.length, 97, 'expected the documented 97-plate archive');
   assert.equal(ARTWORK_PLATES.length, assetKeys.length, 'catalogue must list every plate');
@@ -30,9 +32,8 @@ test('the artwork catalogue covers every ASSET_PATHS plate exactly once', () => 
     assert.ok(plate, `catalogue is missing plate ${key}`);
     assert.equal(plate.image, ASSET_PATHS[key as keyof typeof ASSET_PATHS]);
   }
-});
-
-test('every catalogued plate maps to a real non-empty .jpg in src/assets/images', () => {
+}],
+  ['every catalogued plate maps to a real non-empty .jpg in src/assets/images', () => {
   const files = fs.readdirSync(IMAGES_DIR).filter((f) => f.toLowerCase().endsWith('.jpg'));
   assert.equal(files.length, 97, 'src/assets/images should hold exactly the 97 catalogued plates');
   for (const plate of ARTWORK_PLATES) {
@@ -41,9 +42,8 @@ test('every catalogued plate maps to a real non-empty .jpg in src/assets/images'
     assert.ok(fs.existsSync(full), `missing artwork file for ${plate.key}: ${fileName}`);
     assert.ok(fs.statSync(full).size > 10_000, `artwork file too small: ${fileName}`);
   }
-});
-
-test('every category is valid and populated, and plate numbers/ids are unique', () => {
+}],
+  ['every category is valid and populated, and plate numbers/ids are unique', () => {
   const categoryIds = new Set(ARTWORK_CATEGORIES.map((c) => c.id));
   assert.ok(categoryIds.size >= 8, 'expected the archive to be grouped into multiple categories');
   for (const category of ARTWORK_CATEGORIES) {
@@ -61,9 +61,8 @@ test('every category is valid and populated, and plate numbers/ids are unique', 
   }
   const romanNumbers = ARTWORK_PLATES.map((p) => p.plate);
   assert.equal(new Set(romanNumbers).size, romanNumbers.length, 'duplicate archival plate numbers');
-});
-
-test('the catalogue matches docs/artwork-gallery.md plate-for-plate', () => {
+}],
+  ['the catalogue matches docs/artwork-gallery.md plate-for-plate', () => {
   const lines = fs.readFileSync(GALLERY_DOC, 'utf8').replace(/\r\n/g, '\n').split('\n');
   const documented = new Map<string, { title: string; category: string }>();
   let category = '';
@@ -87,9 +86,8 @@ test('the catalogue matches docs/artwork-gallery.md plate-for-plate', () => {
     assert.ok(entry, `plate ${plate.key} is missing from docs/artwork-gallery.md`);
     assert.equal(plate.title, entry.title, `title drift for ${fileNameOf(plate.image)} — regenerate the catalogue`);
   }
-});
-
-test('every plate ships a lightweight gallery thumbnail', () => {
+}],
+  ['every plate ships a lightweight gallery thumbnail', () => {
   const thumbsDir = path.join(IMAGES_DIR, 'thumbs');
   for (const plate of ARTWORK_PLATES) {
     const fileName = fileNameOf(plate.image);
@@ -106,9 +104,8 @@ test('every plate ships a lightweight gallery thumbnail', () => {
     97,
     'thumbnail folder should mirror the 97-plate archive'
   );
-});
-
-test('catalogue lookup helpers resolve plates and filter by category', () => {
+}],
+  ['catalogue lookup helpers resolve plates and filter by category', () => {
   const plate = getArtworkPlate('loreSwarmConsensus');
   assert.equal(plate.title, 'The BFT Collegium');
   assert.equal(getArtworkPlates('all').length, ARTWORK_PLATES.length);
@@ -118,13 +115,39 @@ test('catalogue lookup helpers resolve plates and filter by category', () => {
   assert.ok(civic.every((p) => p.category === 'civic'));
 
   assert.throws(() => getArtworkPlate('not_a_plate'), /Unknown artwork plate/);
-});
-
-test('the in-game Illustrated Atlas is driven by the catalogue rather than a hardcoded list', () => {
+}],
+  ['the in-game Illustrated Atlas is driven by the catalogue rather than a hardcoded list', () => {
   const source = fs.readFileSync(
     path.join(REPO_ROOT, 'src', 'components', 'ImperiumWorld3DView.tsx'),
     'utf8'
   );
   assert.match(source, /ARTWORK_PLATES/, 'Atlas must import the canonical plate catalogue');
   assert.doesNotMatch(source, /GALLERY_PLATES/, 'no hardcoded duplicate gallery list should remain');
+}],
+];
+
+
+
+
+
+
+
+test('artworkCatalog.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'artworkCatalog.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

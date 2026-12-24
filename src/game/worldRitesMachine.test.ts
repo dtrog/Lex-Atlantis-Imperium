@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -36,7 +37,8 @@ const sameKeys = (state: WorldRitesMachineState): WorldRitesMachineEvent => ({
 // idle → armed → confirm
 // ---------------------------------------------------------------------------
 
-test('idle → armed → confirm: the matching confirm resets to idle and requests focus', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['idle → armed → confirm: the matching confirm resets to idle and requests focus', () => {
   const idle = initial();
   assert.equal(idle.armed, null);
   assert.equal(idle.focus, null);
@@ -72,9 +74,8 @@ test('idle → armed → confirm: the matching confirm resets to idle and reques
   assert.equal(afterSync.armed, null);
   assert.deepEqual(afterSync.focus, { rite: 'sentence', nonce: 1 });
   assert.equal(afterSync.sentenceKey, null);
-});
-
-test('only Sentence and Whisper arm — Gutter is one click and an empty key is ignored', () => {
+}],
+  ['only Sentence and Whisper arm — Gutter is one click and an empty key is ignored', () => {
   const idle = initial();
   assert.equal(isConfirmRite('sentence'), true);
   assert.equal(isConfirmRite('whisper'), true);
@@ -97,13 +98,8 @@ test('only Sentence and Whisper arm — Gutter is one click and an empty key is 
   const switched = reduce(whisper, { type: 'arm', rite: 'sentence', key: 'p1' });
   assert.deepEqual(switched.armed, { rite: 'sentence', key: 'p1' });
   assert.equal(switched.focus, null);
-});
-
-// ---------------------------------------------------------------------------
-// cancel / Escape
-// ---------------------------------------------------------------------------
-
-test('cancel disarms, requests focus for the armed rite, and is a no-op while idle', () => {
+}],
+  ['cancel disarms, requests focus for the armed rite, and is a no-op while idle', () => {
   const idle = initial();
   assert.equal(reduce(idle, { type: 'cancel' }), idle, 'cancel while idle changes nothing');
 
@@ -116,9 +112,8 @@ test('cancel disarms, requests focus for the armed rite, and is a no-op while id
   const whisperArmed = reduce(idle, { type: 'arm', rite: 'whisper', key: 'r1:78' });
   const whisperCancelled = reduce(whisperArmed, { type: 'cancel' });
   assert.deepEqual(whisperCancelled.focus, { rite: 'whisper', nonce: 1 });
-});
-
-test('Escape disarms only when armed; every request bumps the nonce so the same control refocuses', () => {
+}],
+  ['Escape disarms only when armed; every request bumps the nonce so the same control refocuses', () => {
   const idle = initial();
   assert.equal(reduce(idle, { type: 'escape' }), idle, 'Escape while idle is inert');
   assert.equal(idle.focus, null);
@@ -144,13 +139,8 @@ test('Escape disarms only when armed; every request bumps the nonce so the same 
 
   // Escape after cancel already disarmed: inert.
   assert.equal(reduce(second, { type: 'escape' }), second);
-});
-
-// ---------------------------------------------------------------------------
-// selection change / campaign-key change
-// ---------------------------------------------------------------------------
-
-test('a selection change auto-disarms an armed confirm and returns focus to the action control', () => {
+}],
+  ['a selection change auto-disarms an armed confirm and returns focus to the action control', () => {
   const armed = reduce(initial(), { type: 'arm', rite: 'sentence', key: 'p1' });
   const moved = reduce(armed, {
     type: 'sync',
@@ -174,9 +164,8 @@ test('a selection change auto-disarms an armed confirm and returns focus to the 
   assert.equal(idleMove.armed, null);
   assert.equal(idleMove.focus, null);
   assert.equal(idleMove.selectionKey, 'entity_brokers_scale');
-});
-
-test('a changed subject / rival-influence key auto-disarms the armed rite and requests focus', () => {
+}],
+  ['a changed subject / rival-influence key auto-disarms the armed rite and requests focus', () => {
   // Sentence: the captive changed.
   const sentenceArmed = reduce(initial(), { type: 'arm', rite: 'sentence', key: 'p1' });
   const subjectMoved = reduce(sentenceArmed, {
@@ -230,9 +219,8 @@ test('a changed subject / rival-influence key auto-disarms the armed rite and re
   });
   assert.deepEqual(whisperOtherRiteMoved.armed, { rite: 'whisper', key: 'r1:78' });
   assert.equal(whisperOtherRiteMoved.focus, null);
-});
-
-test('a campaign move that leaves the armed key intact keeps the confirm; an unchanged sync is free', () => {
+}],
+  ['a campaign move that leaves the armed key intact keeps the confirm; an unchanged sync is free', () => {
   const armed = reduce(initial(), { type: 'arm', rite: 'whisper', key: 'r1:78' });
   // Same keys (e.g. an unrelated campaign field changed): the reducer bails out
   // with the same state object so React performs no work.
@@ -263,9 +251,8 @@ test('a campaign move that leaves the armed key intact keeps the confirm; an unc
   assert.equal(tracking.armed, null);
   assert.equal(tracking.focus, null);
   assert.equal(tracking.sentenceKey, 'p2');
-});
-
-test('after an auto-disarm the old key coming back does not silently re-arm', () => {
+}],
+  ['after an auto-disarm the old key coming back does not silently re-arm', () => {
   let state = reduce(initial(), { type: 'arm', rite: 'sentence', key: 'p1' });
   state = reduce(state, {
     type: 'sync',
@@ -289,13 +276,8 @@ test('after an auto-disarm the old key coming back does not silently re-arm', ()
     rite: 'sentence',
     key: 'p1',
   });
-});
-
-// ---------------------------------------------------------------------------
-// Focus helper ids
-// ---------------------------------------------------------------------------
-
-test('focus helpers name the action control (and the heading fallback) with the panel uid convention', () => {
+}],
+  ['focus helpers name the action control (and the heading fallback) with the panel uid convention', () => {
   assert.equal(riteActionControlId('u1', 'sentence'), 'u1-sentence-action');
   assert.equal(riteActionControlId('u1', 'whisper'), 'u1-whisper-action');
   assert.equal(riteActionControlId('u1', 'gutter'), 'u1-gutter-action');
@@ -328,4 +310,45 @@ test('focus helpers name the action control (and the heading fallback) with the 
     { kind: 'article', id: 'u1-sentence-title' },
     { kind: 'article', id: 'u1-gutter-title' },
   ]);
+}],
+];
+
+
+// ---------------------------------------------------------------------------
+// cancel / Escape
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// selection change / campaign-key change
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Focus helper ids
+// ---------------------------------------------------------------------------
+
+
+test('worldRitesMachine.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldRitesMachine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

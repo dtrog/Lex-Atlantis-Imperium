@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -43,7 +44,8 @@ function makeCitizenCampaign(): CampaignState {
   };
 }
 
-test('getUrgentAgendaItems prioritizes critical crises before medium items and omits untendable remains', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['getUrgentAgendaItems prioritizes critical crises before medium items and omits untendable remains', () => {
   const campaign: CampaignState = {
     ...makeCitizenCampaign(),
     skillPoints: 2,
@@ -88,9 +90,8 @@ test('getUrgentAgendaItems prioritizes critical crises before medium items and o
     dinarii: 400,
   });
   assert.ok(eligibleForOffice.some((i) => i.action === 'office'), 'eligible office appears in agenda');
-});
-
-test('shouldShowFinancePanel is false when solvent and true on debt, debtCrisis, or low DA', () => {
+}],
+  ['shouldShowFinancePanel is false when solvent and true on debt, debtCrisis, or low DA', () => {
   const solvent = makeCitizenCampaign();
   assert.equal(shouldShowFinancePanel(solvent), false);
   assert.equal(shouldShowFinancePanel({ ...solvent, personalDebt: 50 }), true);
@@ -98,9 +99,8 @@ test('shouldShowFinancePanel is false when solvent and true on debt, debtCrisis,
   assert.equal(shouldShowFinancePanel({ ...solvent, debtCrisis: true }), true);
   assert.equal(shouldShowFinancePanel({ ...solvent, dinarii: 149 }), true);
   assert.equal(shouldShowFinancePanel({ ...solvent, dinarii: 150 }), false);
-});
-
-test('getDomusTabsForPlayer hides Servitude and Doctrine until relevant', () => {
+}],
+  ['getDomusTabsForPlayer hides Servitude and Doctrine until relevant', () => {
   const early = makeCitizenCampaign();
   assert.deepEqual(
     getDomusTabsForPlayer(early).map((t) => t.id),
@@ -140,9 +140,8 @@ test('getDomusTabsForPlayer hides Servitude and Doctrine until relevant', () => 
     getDomusTabsForPlayer(eugenicist).map((t) => t.id),
     ['family', 'servitude', 'doctrine']
   );
-});
-
-test('getCouncilLawsTabs shows mandates only when > 0 and dictates only for Imperator', () => {
+}],
+  ['getCouncilLawsTabs shows mandates only when > 0 and dictates only for Imperator', () => {
   const civis = makeCitizenCampaign();
   assert.deepEqual(
     getCouncilLawsTabs(civis, 0).map((t) => t.id),
@@ -163,5 +162,29 @@ test('getCouncilLawsTabs shows mandates only when > 0 and dictates only for Impe
   assert.deepEqual(
     getCouncilLawsTabs(imperator, 2).map((t) => t.id),
     ['draft', 'mandates', 'dictates']
+  );
+}],
+];
+
+
+
+
+test('playerRelevance.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'playerRelevance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

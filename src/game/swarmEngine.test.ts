@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCombatEncounter, triggerSwarmOverwatch } from './combatEngine';
@@ -25,7 +26,8 @@ const TEST_PROFILE = {
   sigilId: 'aquila' as const,
 };
 
-test('Initial campaign seeds 3 Multi-Agent Swarms, specializations, @mention graph, and handoffs', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Initial campaign seeds 3 Multi-Agent Swarms, specializations, @mention graph, and handoffs', () => {
   const state = createInitialCampaign(TEST_PROFILE);
   assert.equal(state.swarms?.length, 3);
   assert.ok(state.autonomousAgents.every((a) => Boolean(a.specialization)));
@@ -42,9 +44,8 @@ test('Initial campaign seeds 3 Multi-Agent Swarms, specializations, @mention gra
   assert.equal(accepted.ok, true);
   const afterGrip = accepted.state.nations.find((n) => n.id === 'europa')!.regulatoryGrip;
   assert.ok(afterGrip < beforeGrip, 'Statutory writ handoff should reduce target regulatory grip');
-});
-
-test('Swarm simulation advances multi-stage operations, emits @mentions, and Defensive Watch counters crises', () => {
+}],
+  ['Swarm simulation advances multi-stage operations, emits @mentions, and Defensive Watch counters crises', () => {
   let state = createInitialCampaign(TEST_PROFILE);
 
   // Inject an unresolved geopolitical crisis in Europa (where TF-UMBRA is stationed on defensive_watch)
@@ -79,9 +80,8 @@ test('Swarm simulation advances multi-stage operations, emits @mentions, and Def
   const crisisAfter = state.activeNewsEvents.find((e) => e.id === 'news_eu_test');
   assert.equal(crisisAfter?.resolved, true, 'Defensive Watch swarm should autonomously neutralize crisis');
   assert.ok((state.swarmComms?.length ?? 0) > 5);
-});
-
-test('Custom Swarm charter, @mention directive parsing, and Multi-LLM deliberation normalization work cleanly', () => {
+}],
+  ['Custom Swarm charter, @mention directive parsing, and Multi-LLM deliberation normalization work cleanly', () => {
   let state = createInitialCampaign(TEST_PROFILE);
   state = { ...state, currentOfficeId: 'imperator' };
   const pickedIds = state.autonomousAgents.slice(0, 4).map((a) => a.id);
@@ -138,9 +138,8 @@ test('Custom Swarm charter, @mention directive parsing, and Multi-LLM deliberati
   });
 
   assert.ok(state.activeHandoffs?.some((h) => h.artifactKind === 'recon_vector' && h.targetId === 'eurasia'));
-});
-
-test('Generalized BFT Consensus detects Byzantine equivocation under §5.3 Witness Chain and heals via audit', () => {
+}],
+  ['Generalized BFT Consensus detects Byzantine equivocation under §5.3 Witness Chain and heals via audit', () => {
   let state = createInitialCampaign(TEST_PROFILE);
 
   // Compromise one agent's loyalty (< 52) to trigger Byzantine equivocation
@@ -171,9 +170,8 @@ test('Generalized BFT Consensus detects Byzantine equivocation under §5.3 Witne
     clauseRef: '§5.3',
   });
   assert.ok(auditRes.state.autonomousAgents[0].loyalty >= 60);
-});
-
-test('Tactical Combat deploys Swarm Strike Retinue, executes Swarm Overwatch, and self-heals broken Swarm refs', () => {
+}],
+  ['Tactical Combat deploys Swarm Strike Retinue, executes Swarm Overwatch, and self-heals broken Swarm refs', () => {
   const state = createInitialCampaign(TEST_PROFILE);
   const nation = state.nations[0];
   const umbraId = state.swarms![0].id;
@@ -214,15 +212,13 @@ test('Tactical Combat deploys Swarm Strike Retinue, executes Swarm Overwatch, an
   assert.ok(diags.some((d) => d.id === 'anom_swarm_roster'));
   const repaired = repairCampaignAnomalies(corrupted);
   assert.equal(repaired.state.swarms![0].leadAgentId, 'agent_vespera');
-});
-
-test('computeSwarmCohesion with no matching members returns neutral, not NaN', () => {
+}],
+  ['computeSwarmCohesion with no matching members returns neutral, not NaN', () => {
   const result = computeSwarmCohesion(['ghost_agent_1'], []);
   assert.equal(result.cohesion, 50);
   assert.equal(result.multiplier, 1.0);
-});
-
-test('computeSwarmCohesion survives NaN loyalty/affinity from a corrupt save', () => {
+}],
+  ['computeSwarmCohesion survives NaN loyalty/affinity from a corrupt save', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const agent = {
     ...base.autonomousAgents[0],
@@ -233,9 +229,8 @@ test('computeSwarmCohesion survives NaN loyalty/affinity from a corrupt save', (
   assert.ok(Number.isFinite(result.cohesion), 'cohesion stays finite');
   assert.ok(Number.isFinite(result.multiplier), 'multiplier stays finite');
   assert.ok(result.multiplier >= 1 && result.multiplier <= 1.65);
-});
-
-test('an empty Swarm roster holds a live deliberation without manufacturing assent', () => {
+}],
+  ['an empty Swarm roster holds a live deliberation without manufacturing assent', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const swarm = base.swarms![0];
   // Corrupt-save shape: Swarms survive while every agent has been lost.
@@ -282,15 +277,13 @@ test('an empty Swarm roster holds a live deliberation without manufacturing asse
     'every dispatch has a sender'
   );
   assert.ok(Number.isFinite(next.activeHandoffs![0].potencyBonus), 'NaN potency falls back to a finite bonus');
-});
-
-test('advancing a Swarm simulation with no agents holds operations instead of crashing', () => {
+}],
+  ['advancing a Swarm simulation with no agents holds operations instead of crashing', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const campaign: CampaignState = { ...base, autonomousAgents: [] };
   assert.equal(stepSwarmSimulation(campaign), campaign, 'no agents means no stage execution');
-});
-
-test('BFT consensus with an empty roster is rejected, never ratified by a 0 >= 0 quorum', () => {
+}],
+  ['BFT consensus with an empty roster is rejected, never ratified by a 0 >= 0 quorum', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const campaign: CampaignState = { ...base, autonomousAgents: [] };
   const result = runBftConsensus(campaign, {
@@ -303,9 +296,8 @@ test('BFT consensus with an empty roster is rejected, never ratified by a 0 >= 0
   assert.equal(result.session.faultToleranceF, 0, 'fault tolerance is never negative');
   assert.equal(result.session.status, 'rejected');
   assert.match(result.session.outcomeSummary, /Unavailable/);
-});
-
-test('live swarm deliberations are fail-closed on the BFT quorum verdict', () => {
+}],
+  ['live swarm deliberations are fail-closed on the BFT quorum verdict', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const swarm = base.swarms![0];
   // Clear the seeded operation so the launch/hold distinction is observable.
@@ -337,4 +329,35 @@ test('live swarm deliberations are fail-closed on the BFT quorum verdict', () =>
     bftSummary: { approvals: 4, totalVoters: 4, passed: true },
   });
   assert.ok(launched.swarms!.find((s) => s.id === swarm.id)!.activeOperation);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('swarmEngine.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'swarmEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,9 +1,11 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { HEIR_WARDROBE_STYLES, heirWardrobeStyleAt } from '../components/world3d/heirWardrobe';
 
-test('the heir wardrobe has eight complete, distinct sibling looks', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the heir wardrobe has eight complete, distinct sibling looks', () => {
   assert.equal(HEIR_WARDROBE_STYLES.length, 8);
   assert.equal(new Set(HEIR_WARDROBE_STYLES.map((style) => style.id)).size, 8);
   assert.equal(new Set(HEIR_WARDROBE_STYLES.map((style) => style.coat)).size, 8);
@@ -13,18 +15,16 @@ test('the heir wardrobe has eight complete, distinct sibling looks', () => {
     }
     assert.ok(style.title.length > 2 && style.weaponName.length > 4);
   }
-});
-
-test('the first five siblings receive five different palettes and five different weapon types', () => {
+}],
+  ['the first five siblings receive five different palettes and five different weapon types', () => {
   const five = [0, 1, 2, 3, 4].map(heirWardrobeStyleAt);
   assert.deepEqual(five.map((style) => style.id), ['tidebound', 'emberbloom', 'jadewarden', 'nocturne', 'sundown']);
   assert.equal(new Set(five.map((style) => style.weapon)).size, 5);
   assert.equal(heirWardrobeStyleAt(8).id, 'tidebound', 'style indices wrap for larger households');
   assert.equal(heirWardrobeStyleAt(-1).id, 'emberbloom', 'negative indices resolve safely instead of returning undefined');
   assert.equal(heirWardrobeStyleAt(Number.NaN).id, 'tidebound');
-});
-
-test('wardrobe colours and the weapon are applied to the high-res clone and bound to handR', async () => {
+}],
+  ['wardrobe colours and the weapon are applied to the high-res clone and bound to handR', async () => {
   const wardrobe = await readFile(new URL('../components/world3d/heirWardrobe.ts', import.meta.url), 'utf8');
   assert.match(wardrobe, /hand\.attach\(weapon\)/);
   assert.match(wardrobe, /getObjectByName\('handR'\)/);
@@ -39,4 +39,27 @@ test('wardrobe colours and the weapon are applied to the high-res clone and boun
   assert.match(world, /data-highres-heir-wardrobes/);
   assert.match(world, /data-highres-heir-weapons/);
   assert.match(world, /heirBoutique && typeof rig\.root\.userData\.heirWardrobeIndex === 'number'/);
+}],
+];
+
+
+
+test('heirWardrobe.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'heirWardrobe.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

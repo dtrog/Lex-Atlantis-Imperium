@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -19,16 +20,16 @@ const base = (over: Partial<CampaignState> = {}): CampaignState => ({
   ...over,
 });
 
-test('domusPets lists only tamed companions; wild beasts stay in the pens', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['domusPets lists only tamed companions; wild beasts stay in the pens', () => {
   const campaign = base();
   const names = domusPets(campaign).map((p) => p.id);
   assert.ok(names.includes('beast_molossian_hound'));
   assert.ok(!names.includes('beast_caspian_panther'));
   assert.equal(domusPet(campaign, 'beast_molossian_hound')?.name, 'Brutus (Molossian War Hound)');
   assert.equal(domusPet(campaign, 'beast_caspian_panther'), undefined);
-});
-
-test('servePetAlcohol spends a tavern stock, raises loyalty and refuses an empty cellar', () => {
+}],
+  ['servePetAlcohol spends a tavern stock, raises loyalty and refuses an empty cellar', () => {
   const campaign = base();
   const hound = domusPet(campaign, 'beast_molossian_hound')!;
   const stock = campaign.tavernState!.stock;
@@ -50,9 +51,8 @@ test('servePetAlcohol spends a tavern stock, raises loyalty and refuses an empty
   const noPet = servePetAlcohol(campaign, 'beast_completely_made_up');
   assert.equal(noPet.ok, false);
   assert.match(noPet.message, /not part of the household/);
-});
-
-test('dosePet spends vice stock, records the dose and applies the substance effect', () => {
+}],
+  ['dosePet spends vice stock, records the dose and applies the substance effect', () => {
   const campaign = base();
   const hound = domusPet(campaign, 'beast_molossian_hound')!;
   const somaBefore = campaign.viceState!.substances.soma.stock;
@@ -79,9 +79,8 @@ test('dosePet spends vice stock, records the dose and applies the substance effe
   assert.equal(dust.state.viceState!.substances.dust.stock, dustBefore - 1);
   assert.equal(domusPet(dust.state, hound.id)!.stats.attack, hound.stats.attack + 1);
   assert.equal(domusPet(dust.state, hound.id)!.loyalty, Math.max(0, hound.loyalty - 3));
-});
-
-test('dosePet refuses missing stock, missing vice den and untamed beasts without mutating', () => {
+}],
+  ['dosePet refuses missing stock, missing vice den and untamed beasts without mutating', () => {
   const campaign = base();
   const hound = domusPet(campaign, 'beast_molossian_hound')!;
   const empty = base({
@@ -98,9 +97,8 @@ test('dosePet refuses missing stock, missing vice den and untamed beasts without
   const wild = dosePet(campaign, 'beast_caspian_panther', 'soma');
   assert.equal(wild.ok, false);
   assert.match(wild.message, /not part of the household/);
-});
-
-test('the Domus hub exposes the pet card, serve and per-substance dose buttons', () => {
+}],
+  ['the Domus hub exposes the pet card, serve and per-substance dose buttons', () => {
   const ui = readFileSync(new URL('../components/HouseholdHubPanel.tsx', import.meta.url), 'utf8');
   assert.ok(ui.includes('data-testid="domus-pets"'));
   assert.ok(ui.includes('data-testid={`domus-pet-${pet.id}`}'));
@@ -109,9 +107,8 @@ test('the Domus hub exposes the pet card, serve and per-substance dose buttons',
   assert.ok(ui.includes('domusPets(campaign)'));
   assert.ok(ui.includes('servePetAlcohol(campaign, pet.id)'));
   assert.ok(ui.includes('dosePet(campaign, pet.id, id)'));
-});
-
-test('lastPetDose and dosePet survive a non-array dosed from a hand-edited state', () => {
+}],
+  ['lastPetDose and dosePet survive a non-array dosed from a hand-edited state', () => {
   const campaign = base();
   const hound = domusPet(campaign, 'beast_molossian_hound')!;
   const raw = {
@@ -128,4 +125,30 @@ test('lastPetDose and dosePet survive a non-array dosed from a hand-edited state
   assert.equal(res.ok, true);
   assert.deepEqual(res.state.pets[0].dosed, [{ substance: 'soma', cycle: state.cycle }]);
   assert.equal(lastPetDose(res.state.pets[0]!), `Soma · cycle ${state.cycle}`);
+}],
+];
+
+
+
+
+
+
+test('domusPets.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'domusPets.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

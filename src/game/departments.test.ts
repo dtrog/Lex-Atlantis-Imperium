@@ -1,8 +1,10 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COUNCIL_CHARACTERS, IMPERIAL_DEPARTMENTS } from './departments';
 
-test('the department registry is non-empty, uniquely identified, and fully populated', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the department registry is non-empty, uniquely identified, and fully populated', () => {
   assert.ok(IMPERIAL_DEPARTMENTS.length > 0);
 
   const ids = IMPERIAL_DEPARTMENTS.map((dept) => dept.id);
@@ -17,9 +19,8 @@ test('the department registry is non-empty, uniquely identified, and fully popul
     assert.ok(dept.headCharacter.length > 0, `${dept.id}: headCharacter must be non-empty`);
     assert.ok(dept.headTitle.length > 0, `${dept.id}: headTitle must be non-empty`);
   }
-});
-
-test('the council character registry is non-empty, uniquely identified, and fully populated', () => {
+}],
+  ['the council character registry is non-empty, uniquely identified, and fully populated', () => {
   assert.ok(COUNCIL_CHARACTERS.length > 0);
 
   const ids = COUNCIL_CHARACTERS.map((character) => character.id);
@@ -36,16 +37,14 @@ test('the council character registry is non-empty, uniquely identified, and full
     assert.ok(character.temperament.length > 0, `${character.id}: temperament must be non-empty`);
     assert.ok(character.clauseRef.length > 0, `${character.id}: clauseRef must be non-empty`);
   }
-});
-
-test('department ids use the snake_case convention and cite doctrine', () => {
+}],
+  ['department ids use the snake_case convention and cite doctrine', () => {
   for (const dept of IMPERIAL_DEPARTMENTS) {
     assert.match(dept.id, /^[a-z][a-z0-9_]*$/, `${dept.id}: expected snake_case`);
     assert.match(dept.clauseRef, /[§A-Z]/, `${dept.id}: clauseRef should cite a doctrine reference`);
   }
-});
-
-test('the shadow and security organs are present with their canon leaders', () => {
+}],
+  ['the shadow and security organs are present with their canon leaders', () => {
   const manus = IMPERIAL_DEPARTMENTS.find((dept) => dept.id === 'manus_velium');
   assert.ok(manus, 'Manus Velium must exist');
   assert.equal(manus!.headCharacter, 'Markus Vellus');
@@ -57,14 +56,12 @@ test('the shadow and security organs are present with their canon leaders', () =
   const ams = IMPERIAL_DEPARTMENTS.find((dept) => dept.id === 'ams');
   assert.ok(ams, 'Atlantis Monetary System must exist');
   assert.match(ams!.mandate, /5% §A\.7 semantic tax/);
-});
-
-test('each department has exactly one distinct presiding character entry', () => {
+}],
+  ['each department has exactly one distinct presiding character entry', () => {
   const heads = IMPERIAL_DEPARTMENTS.map((dept) => dept.headCharacter);
   assert.equal(new Set(heads).size, heads.length, 'each office is held by a distinct character');
-});
-
-test('the ethics and the sealed-oracle seats are represented in the council', () => {
+}],
+  ['the ethics and the sealed-oracle seats are represented in the council', () => {
   const justiciar = COUNCIL_CHARACTERS.find((character) => character.id === 'justiciar');
   assert.ok(justiciar, 'Justiciar-VII must sit on the Council of Ethics');
   assert.match(justiciar!.temperament, /Codex Morum/);
@@ -72,4 +69,30 @@ test('the ethics and the sealed-oracle seats are represented in the council', ()
   const genitrix = COUNCIL_CHARACTERS.find((character) => character.id === 'genitrix');
   assert.ok(genitrix, 'Atlantis Genitrix must exist');
   assert.equal(genitrix!.seat, 'Sealed Oracle');
+}],
+];
+
+
+
+
+
+
+test('departments.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'departments.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

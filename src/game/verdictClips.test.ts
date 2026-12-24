@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HIGH_RES_CAST_MODELS, prepareVerdictClips } from '../components/world3d/livingCast';
+import { contactSeconds } from './arenaFinisher';
 import {
   VERDICT_CLIP_DURATIONS,
   VERDICT_CLIP_SOURCES,
@@ -109,7 +111,8 @@ function quaternionAt(track: THREE.KeyframeTrack, index: number): THREE.Quaterni
   return new THREE.Quaternion().fromArray(values, offset).normalize();
 }
 
-test('The Last Breath: five armature-only verdict GLBs, within budget, manifest records the real bytes and sha256', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['The Last Breath: five armature-only verdict GLBs, within budget, manifest records the real bytes and sha256', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, MANIFEST), 'utf8')) as {
     files?: { path: string; bytes: number; sha256: string; clips?: { name: string; seconds: number; frames: number; fps: number; tracks: number }[] }[];
     totals?: { files: number; bytes: number; tris: number; textures: number; meshes: number; materials: number };
@@ -146,9 +149,8 @@ test('The Last Breath: five armature-only verdict GLBs, within budget, manifest 
   for (const id of ['scribe', 'psychiatrist', 'hound', 'lion'] as const) {
     assert.equal(HIGH_RES_CAST_MODELS[id].verdictUrl, undefined, id + ': no verdict clip (low-res / quadruped keep defeat)');
   }
-});
-
-test('GLTFLoader parses both verdict clips per rig: exact names, durations, ≥16 quaternion tracks that target real bones', async () => {
+}],
+  ['GLTFLoader parses both verdict clips per rig: exact names, durations, ≥16 quaternion tracks that target real bones', async () => {
   for (const id of HUMANOIDS) {
     const gltf = await loadVerdict(id);
     assert.equal(gltf.animations.length, 2, id + ': two animations');
@@ -163,9 +165,8 @@ test('GLTFLoader parses both verdict clips per rig: exact names, durations, ≥1
       for (const target of targets) assert.ok(HUMAN_BONES.includes(target), `${id}: ${source} targets unknown bone ${target}`);
     }
   }
-});
-
-test('every verdict clip starts and ends on its rig\'s procedural defeat end pose and rises ≥0.25 rad during 0.15–0.80 s', async () => {
+}],
+  ['every verdict clip starts and ends on its rig\'s procedural defeat end pose and rises ≥0.25 rad during 0.15–0.80 s', async () => {
   for (const id of HUMANOIDS) {
     const rig = await loadRigged(id);
     const clips = buildSkinnedCastClips(rig, 'humanoid');
@@ -200,9 +201,8 @@ test('every verdict clip starts and ends on its rig\'s procedural defeat end pos
       }
     }
   }
-});
-
-test('prepareVerdictClips accepts the shipped citizen assets and rejects a wrong-duration or wrong-pose copy', async () => {
+}],
+  ['prepareVerdictClips accepts the shipped citizen assets and rejects a wrong-duration or wrong-pose copy', async () => {
   const rig = await loadRigged('citizen');
   const clips = buildSkinnedCastClips(rig, 'humanoid');
   assert.ok(clips);
@@ -223,9 +223,8 @@ test('prepareVerdictClips accepts the shipped citizen assets and rejects a wrong
     return new THREE.AnimationClip(clip.name, clip.duration, tracks);
   });
   assert.throws(() => prepareVerdictClips(wrongPose, rig, clips!), /defeat pose/);
-});
-
-test('a live mixer plays last_breath over the held defeat: the head rises >= 0.25 m around 0.45 s and settles back', async () => {
+}],
+  ['a live mixer plays last_breath over the held defeat: the head rises >= 0.25 m around 0.45 s and settles back', async () => {
   const rig = await loadRigged('citizen');
   const built = buildSkinnedCastClips(rig, 'humanoid');
   assert.ok(built);
@@ -256,9 +255,8 @@ test('a live mixer plays last_breath over the held defeat: the head rises >= 0.2
   for (let i = 0; i < 10; i += 1) animator.update(0.05, false);
   assert.equal(animator.state, 'defeat', 'the controller still owns the held defeat state');
   animator.dispose();
-});
-
-test('the arena wires verdict clips to the three verdict gates with a fallback attribute', () => {
+}],
+  ['the arena wires verdict clips to the three verdict gates with a fallback attribute', () => {
   const fight = readFileSync(join(ROOT, 'src/components/CombatArena3D.tsx'), 'utf8');
   for (const token of [
     'data-arena-verdict-clip',
@@ -275,4 +273,145 @@ test('the arena wires verdict clips to the three verdict gates with a fallback a
   ]) assert.ok(cast.includes(token), token);
   const clips = readFileSync(join(ROOT, 'src/components/world3d/skinnedCastAnimation.ts'), 'utf8');
   for (const token of ['verdictClips?: Partial<Record<VerdictClipName, THREE.AnimationClip>>', 'playVerdictClip(name: VerdictClipName)', 'releaseVerdictClip(): void']) assert.ok(clips.includes(token), token);
+}],
+  ['probe getters follow the live mixer: verdict clip time/state, running flag and a clean release', async () => {
+  const rig = await loadRigged('citizen');
+  const built = buildSkinnedCastClips(rig, 'humanoid');
+  assert.ok(built);
+  built.verdictClips = prepareVerdictClips((await loadVerdict('citizen')).animations, rig, built);
+  const controller = { value: 'defeat' };
+  const animator = new SkinnedCastAnimator(rig, built, { getState: () => controller.value }, 0);
+  assert.equal(animator.isRunning, false, 'the mixer has not run before its first update');
+  assert.equal(animator.mixerTime, 0);
+  assert.equal(animator.verdictClipTime, 0);
+  assert.equal(animator.verdictState, 'idle');
+  for (let i = 0; i < 10; i += 1) animator.update(0.05, false);
+  assert.equal(animator.isRunning, true);
+  assert.ok(animator.mixerTime >= 0.49, 'mixer time is the real mixer clock');
+  assert.equal(animator.playVerdictClip('last_breath'), true);
+  const samples: number[] = [];
+  for (let i = 0; i < 8; i += 1) {
+    assert.ok(animator.update(0.05, false) > 0.0001, 'the verdict clip really poses bones');
+    samples.push(animator.verdictClipTime);
+  }
+  assert.ok(Math.abs(samples[7] - 0.4) <= 0.06, `clip time tracked the mixer (got ${samples[7]})`);
+  for (let i = 1; i < samples.length; i += 1) assert.ok(samples[i] > samples[i - 1], 'clip time advances monotonically');
+  const mid = animator.describe();
+  assert.equal(mid.verdict, 'last_breath');
+  assert.equal(mid.verdictState, 'playing');
+  assert.equal(mid.verdictTime, animator.verdictClipTime);
+  assert.ok(Math.abs(mid.verdictDuration - VERDICT_CLIP_DURATIONS.last_breath) <= 1e-6, 'verdict duration is the clip duration');
+  assert.equal(mid.mixerTime, animator.mixerTime);
+  assert.equal(mid.isRunning, true);
+  assert.equal(animator.playVerdictClip('shame_writhe'), false, 'a second verdict clip cannot replace the live one');
+  assert.equal(animator.verdictClipName, 'last_breath');
+  for (let i = 0; i < 40; i += 1) animator.update(0.05, false);
+  assert.equal(animator.verdictState, 'held');
+  assert.ok(Math.abs(animator.verdictClipTime - VERDICT_CLIP_DURATIONS.last_breath) <= 0.02);
+  const held = animator.describe();
+  assert.equal(held.verdictState, 'held');
+  assert.equal(held.verdictTime, animator.verdictClipTime);
+  animator.releaseVerdictClip();
+  assert.equal(animator.verdictClipName, null);
+  assert.equal(animator.verdictClipTime, 0);
+  assert.equal(animator.verdictState, 'idle');
+  const released = animator.describe();
+  assert.equal(released.verdict, null);
+  assert.equal(released.verdictState, 'idle');
+  assert.equal(released.verdictTime, 0);
+  // A second animator that never played a verdict sees none of the first one's time.
+  const otherRig = await loadRigged('citizen');
+  const otherBuilt = buildSkinnedCastClips(otherRig, 'humanoid');
+  assert.ok(otherBuilt);
+  otherBuilt.verdictClips = built.verdictClips;
+  const other = new SkinnedCastAnimator(otherRig, otherBuilt, { getState: () => 'idle' }, 0);
+  for (let i = 0; i < 5; i += 1) other.update(0.05, false);
+  assert.equal(other.verdictClipTime, 0);
+  assert.equal(other.verdictClipName, null);
+  assert.equal(other.verdictState, 'idle');
+  assert.equal(other.describe().verdict, null);
+  other.dispose();
+  animator.dispose();
+  assert.equal(animator.isRunning, false);
+}],
+  ['the animator probe reports attack variant, duration and the authored contact key from the live snapshot', async () => {
+  const rig = await loadRigged('executioner');
+  const built = buildSkinnedCastClips(rig, 'humanoid');
+  assert.ok(built);
+  const snap: { state: string; attackVariant?: string; stateTime: number; stateDuration: number; progress: number } = {
+    state: 'attack', attackVariant: 'overhead', stateTime: 0.24, stateDuration: 1.2, progress: 0.2,
+  };
+  const animator = new SkinnedCastAnimator(rig, built, { getState: () => snap.state, getSnapshot: () => ({ ...snap }) }, 0);
+  assert.ok(animator.update(0.05, false) > 0.0001);
+  const probe = animator.describe();
+  assert.equal(probe.state, 'attack');
+  assert.equal(probe.variant, 'overhead');
+  assert.equal(probe.stateDuration, 1.2);
+  assert.equal(probe.progress, 0.2);
+  assert.ok(probe.contactTime !== null);
+  assert.equal(probe.contactTime, contactSeconds('overhead', 1.2, 'humanoid'));
+  assert.ok(Math.abs(probe.contactTime - 0.672) < 1e-9, 'overhead contact key lands 0.672 s into the 1.2 s strike');
+  assert.ok(probe.step > 0.0001, 'a real joint delta is reported');
+  snap.state = 'idle';
+  animator.update(0.05, false);
+  const rest = animator.describe();
+  assert.equal(rest.variant, null);
+  assert.equal(rest.contactTime, null);
+  animator.dispose();
+}],
+  ['reduced-motion verdict replay: both verdict clips reach held in wall-clock clip duration at 1x speed', async () => {
+  for (const name of ['last_breath', 'shame_writhe'] as const) {
+    const rig = await loadRigged('citizen');
+    const built = buildSkinnedCastClips(rig, 'humanoid');
+    assert.ok(built);
+    built.verdictClips = prepareVerdictClips((await loadVerdict('citizen')).animations, rig, built);
+    const animator = new SkinnedCastAnimator(rig, built, { getState: () => 'defeat' }, 0);
+    for (let i = 0; i < 40; i += 1) animator.update(0.05, true);
+    assert.equal(animator.playVerdictClip(name), true);
+    const head = rig.getObjectByName('head')!;
+    const start = head.quaternion.clone();
+    let frames = 0;
+    let rose = false;
+    while (animator.verdictState === 'playing' && frames < 80) {
+      animator.update(0.05, true, 0.05);
+      frames += 1;
+      if (head.quaternion.angleTo(start) > 0.08) rose = true;
+    }
+    assert.ok(rose, name + ' really animates the rig under reduced motion');
+    assert.equal(animator.verdictState, 'held', name + ' reaches its held state');
+    const wall = frames * 0.05;
+    const duration = VERDICT_CLIP_DURATIONS[name];
+    assert.ok(wall >= duration - 0.051 && wall <= duration + 0.051, `${name}: held after ${wall.toFixed(2)} s wall clock, clip ${duration} s`);
+    assert.ok(Math.abs(animator.verdictClipTime - duration) <= 0.051, name + ' clip time ends on the clip duration');
+    animator.dispose();
+  }
+}],
+];
+
+
+
+
+
+
+
+
+
+test('verdictClips.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'verdictClips.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

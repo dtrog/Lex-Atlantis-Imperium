@@ -676,6 +676,27 @@ The eight distant skyline shells no longer read as flat `0x10121d` voids: every 
 
 Wave-89 gate, before → after (final run; ±~250 px run to run from the animated water). The Wave-87 report’s absolute crop (262,484)–(1419,1189) predates Wave 88’s first-frame layout move: the 3D canvas is now 1147×720 at (261,204), so the gate is re-read on that canvas bbox with the identical six relative boxes. near-black (luma<30 & max−min<20) 81,504 → **13,239** (≤40,000); bright luma>120 1,328 → **8,505** (≥4,000); six-box mean luma 31.5 → **54.2** (≥42); whole-canvas mean luma 43.34 → **47.67** (≤51.6). `data-world-draw-calls` 2492 → 2492 (+0), triangles 1,002,393 unchanged, textures 1512 → 1513. For the record, the literal old crop no longer covers the towers and reads 46,129 → 45,505 near-black, 9,624 → 9,631 bright, six-box mean 49.5 → 49.6, 42.5 → 42.96 mean — its near-black failure pre-dates this pass.
 
+### Wave 96 — the finisher score
+
+The wind-up to the verdict now has its own score, and the arena a twelve-voice finisher palette. `ARENA_SFX_CUES` grew **37 → 49**; the twelve new cues (family · duration · gain, read from the catalogue in `src/game/arenaAudio.ts`) are:
+
+| cue | family | ms | gain |
+|---|---|---:|---:|
+| `swing_riser` | weapon | 380 | 0.60 |
+| `crowd_apex` | crowd | 900 | 1.00 |
+| `crowd_hush` | crowd | 700 | 0.50 |
+| `body_fall` | body | 560 | 0.95 |
+| `armor_clatter` | impact | 400 | 0.75 |
+| `brass_sting` | fanfare | 1300 | 0.85 |
+| `humiliation_razz` | fanfare | 1300 | 0.85 |
+| `chicken_honk` | body | 360 | 0.80 |
+| `pacifier_squeak` | body | 280 | 0.80 |
+| `pram_creak` | body | 460 | 0.80 |
+| `jester_bells` | body | 560 | 0.80 |
+| `raspberry_rasp` | body | 400 | 0.80 |
+
+`playArenaCue(cue, { volume?, delayMs? })` takes a bounded per-call volume and an audio-clock delay (`ctx.currentTime + max(5, delayMs) / 1000`, so the finisher's off-beats are scheduled ahead of the beat rather than fired late by a timer); the voice budget keeps its `priorityCueHeadroom` (4) for `PRIORITY_CUES`, which now also holds the finisher's riser, apex, hush, fall, clatter, sting, razz, impact, blade, poleaxe, trident, swing, bite, drum, chime and brazier voices plus `crowd_laugh`; `getArenaAudioDiagnostics().recentCues` is a bounded ring holding only the last 16 scheduled cues. The beat timeline is `finisherSoundTimeline(style, kind, propId?)` in `src/game/arenaFinisher.ts` (a humiliation's contact stack is now just `crowd_laugh`), the six-prop map is `humiliationPropSound(propId)` in `src/game/arenaHumiliation.ts`, and `CombatArena3D.tsx` gates the terminal effect: the victory fanfare is withheld while a spectacle verdict is pending, only a `spare` plays horn + cheer, and `data-arena-audio-beats` on the canvas host reports the beats that fired.
+
 ## VII. Verification and provenance
 
 ```bash
@@ -716,7 +737,7 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/texture-pass.mjs
 - **`city-story-truth.mjs`** (Wave 16) — boots a Magistrate save and reads the header, the palace dossier (`Hostile War: 3` with all three hostile powers), a hostile and a neutral rival dossier and the villa (`Domus Corvus`); captures `world-war-footing-live.png`; then boots a Citizen save and confirms the same clean header, the War Table absent from the nav and 44 pickables.
 - **`onboarding-codex-handoff.mjs`** (Wave 17) — Domus save: the next-step strip reads **Send her to the Atlantis Mädchen**, its **Open Her Heir Card** CTA lands Polity → House & Lineage with the heir's **Atlantis Mädchen** button inside the viewport (waiting for the smooth scroll, not just the hub); Citizen save: with the top milestones cleared, the milestone buttons are **Enter the Civic Quarter** and **Open Civic Instruments**, neither click opens the Tech Tree (`tech-tree-modal` stays absent), and the guide/dossier evidence is captured as `onboarding-domus-guide-live.png` and `onboarding-domus-cta-landing-live.png`.
 - **macOS BTM note (Wave 5).** macOS 27's Background Task Management kills a non-foreground headless Chrome about 30 s after launch (`is not allowed to run non-foreground`). The civic E2E was split into `civic-role-open-world.mjs` (~20 s) and `marble-remains.mjs` (~16 s) so each finishes well inside that deadline; do not run more than two of these Chrome instances concurrently. This is an OS scheduling limit, not an app or CDP bug.
-- **Audio coverage.** The new cues and ambience are procedural Web Audio guarded for non-browser runs; no unit test asserts their synthesis (the music/audio tests were not changed in this pass), so the audio is documented from the source and not claimed as test-proven.
+- **Audio coverage.** The finisher cues and ambience are procedural Web Audio guarded for non-browser runs, and the synthesis path is unit-tested with a fake AudioContext: `src/game/arenaAudio.test.ts` (28 cases) asserts that `playArenaCue('crowd_hush', { volume: 0.5, delayMs: 240 })` schedules its first oscillator at `startedAt = 10.245` s on a 10 s audio clock, that `delayMs` is clamped and `volume` stays bounded, that `recentCues` is a 16-entry ring of scheduled cues only, and that the voice budget recovers once scheduled sources end; `src/game/arenaFinisher.test.ts` (17 cases) and `src/game/arenaHumiliation.test.ts` (4 cases) pin the beat timeline and the six-prop map. In the browser, `tests/e2e/arena-fatality.mjs` and `tests/e2e/arena-humiliation.mjs` read `data-arena-audio-beats` at the strike and a `createOscillator` spy records each distinct `playArenaHorn` call site (one — the start horn — for both verdicts; the terminal fanfare is withheld).
 - **Character art:** the source of truth is `docs/blender/civic_characters_manifest.json`; its `generatorSha256` matches `scripts/blender/civic_characters.py`, and its GLB/preview SHA-256 fields are checked into the manifest. The previews are in `docs/visuals/character_*_preview.png`; the GLBs in `public/models/`.
 - **Screenshots.** There is no still of the transient battle transition; each focused E2E writes its own capture (`docs/screenshots/*.png`) and the `docs.test.ts` image checks keep them documented and unique per guide.
 

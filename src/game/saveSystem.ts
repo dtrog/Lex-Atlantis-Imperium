@@ -9,6 +9,7 @@ import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeArenaWounds } from './arenaWounds';
 import { normalizeArenaTrialLedger } from './arenaTrial';
+import { normalizeVerdictHistory } from './verdictMemory';
 import { normalizeArenaCareers } from './arenaHonour';
 import { normalizeArenaRivals } from './arenaFoes';
 import { normalizeArenaTraining } from './arenaTraining';
@@ -719,6 +720,12 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
               : 'Acquaintance',
             owedFavors: finiteNumber(relationship.owedFavors, 0),
             lastInteraction: stringOr(relationship.lastInteraction, ''),
+            // Optional coercion stamp: old saves have none (coercion allowed),
+            // and a corrupt non-finite value is dropped the same way.
+            ...(typeof relationship.lastCoercedCycle === 'number' &&
+            Number.isFinite(relationship.lastCoercedCycle)
+              ? { lastCoercedCycle: relationship.lastCoercedCycle }
+              : {}),
           },
         };
       }),
@@ -980,7 +987,19 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
             missedCycles: finiteNumber(entry.missedCycles, 0),
           }))
       : [],
-  interrogation: (value) => nullableRecord(value),
+  interrogation: (value) => {
+    const record = nullableRecord(value);
+    if (!record) return record;
+    // Wave 94: a resolved interrogation may carry its closing cycle. Old saved
+    // resolved records lack it (and corrupt values are dropped), so they load
+    // unchanged and become eligible for a fresh interrogation immediately.
+    if (typeof record.resolvedCycle === 'number' && Number.isFinite(record.resolvedCycle)) {
+      return record;
+    }
+    const cleaned = { ...record };
+    delete cleaned.resolvedCycle;
+    return cleaned;
+  },
   accusations: (value) =>
     objectArray<Accusation>(value)
       .filter((a) => isRawRecord(a) && typeof a.id === 'string' && typeof a.targetId === 'string')
@@ -1180,6 +1199,9 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   arenaTraining: (value, raw) => normalizeArenaTraining(value, raw),
   arenaFallen: (value) => normalizeArenaFallen(value),
   arenaRecord: (value) => normalizeArenaRecord(isRawRecord(value) ? (value as unknown as ArenaRecord) : null),
+  // Wave 96 (W2-PSY-91A): the last three verdicts, defensively read; a legacy
+  // save with no history becomes an empty list (no satiety yet).
+  arenaVerdictHistory: (value) => normalizeVerdictHistory(value),
   // Wave 6: the season engine owns the total, idempotent repair of its state.
   arenaSeason: (value) => normalizeArenaSeason(value),
   imperatorArenaDemand: (value) => {

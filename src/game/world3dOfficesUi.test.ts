@@ -1,10 +1,12 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and office metadata', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and office metadata', async () => {
   const world = await read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes("import { OFFICE_PRACTICE_IDS, officePracticeView } from '../game/officePractices';"));
   assert.ok(world.includes("| 'offices';"), 'the landmark union has offices');
@@ -70,9 +72,8 @@ test('the 3D Imperium has five Doctrinal Office pavilions, a landmark camera and
   assert.ok(world.includes('jumpToLandmark(\'offices\');'));
   assert.ok(world.includes('setSelectedEntityId(`entity_office_${officeId}`);'));
   assert.ok(world.includes('· Your office'));
-});
-
-test('office pavilions animate their sigil crests and the dossier shows the office crest', async () => {
+}],
+  ['office pavilions animate their sigil crests and the dossier shows the office crest', async () => {
   const world = await read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes("import { OFFICE_CRESTS } from '../game/officeCrests';"), 'world imports the wave 22 crests');
 
@@ -115,9 +116,8 @@ test('office pavilions animate their sigil crests and the dossier shows the offi
   const dossierCrest = world.slice(Math.max(0, dossierCrestStart - 400), dossierCrestStart + 400);
   assert.ok(dossierCrest.includes('src={crest}'), 'dossier crest uses the resolved crest path');
   assert.ok(dossierCrest.includes('aria-hidden="true"'));
-});
-
-test('office dossiers open the Arena Office Practica tab through App', async () => {
+}],
+  ['office dossiers open the Arena Office Practica tab through App', async () => {
   const world = await read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes('onOpenOfficePractica?: () => void;'));
   assert.ok(world.includes('if (act.kind === \'office_practice\') {'));
@@ -132,4 +132,27 @@ test('office dossiers open the Arena Office Practica tab through App', async () 
   assert.ok(handler.includes('setGuidePolityTab(null);'));
   assert.ok(handler.includes("window.setTimeout(() => setGuidePolityTab('arena'), 0);"));
   assert.ok(handler.includes("setTheater('polity');"));
+}],
+];
+
+
+
+test('world3dOfficesUi.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'world3dOfficesUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

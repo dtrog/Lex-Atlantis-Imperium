@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -42,7 +43,8 @@ const withNews = (): CampaignState => {
   return { ...state, activeNewsEvents: [newsEvent()] };
 };
 
-test('Markus Vellus and the Imperator assess a threat and recommend laws + a mission', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Markus Vellus and the Imperator assess a threat and recommend laws + a mission', () => {
   const state = withNews();
   const counsel = counselOnThreat(state, 'news_test');
   assert.ok(counsel, 'counsel produced');
@@ -50,9 +52,8 @@ test('Markus Vellus and the Imperator assess a threat and recommend laws + a mis
   assert.ok(counsel!.recommendedLaws.length > 0, 'laws recommended');
   assert.ok(counsel!.strategicPlan.length >= 3, 'a detailed strategic plan');
   assert.ok(counsel!.missionTitle, 'a mission is proposed');
-});
-
-test('the councils enact laws under Markus Vellus guidance', () => {
+}],
+  ['the councils enact laws under Markus Vellus guidance', () => {
   let state = withNews();
   const lawId = 'lex_ultima';
   assert.equal(state.imperialDictates.includes(lawId), false);
@@ -61,16 +62,14 @@ test('the councils enact laws under Markus Vellus guidance', () => {
   // idempotent
   const again = councilEnactsLaw(state, lawId);
   assert.equal(again.imperialDictates.filter((l) => l === lawId).length, 1);
-});
-
-test('unknown law ids cannot be minted by council enactment', () => {
+}],
+  ['unknown law ids cannot be minted by council enactment', () => {
   const state = withNews();
   const after = councilEnactsLaw(state, 'not_a_real_statute');
   assert.equal(after, state, 'unknown statute is ignored');
   assert.equal(after.imperialDictates.includes('not_a_real_statute' as never), false);
-});
-
-test('every law counsel recommends is a real, enactable statute', () => {
+}],
+  ['every law counsel recommends is a real, enactable statute', () => {
   const base = createInitialCampaign(PROFILE);
   const events: GeopoliticalNewsEvent[] = [
     newsEvent({ id: 'news_law', category: 'AI Regulation', targetNationId: 'europa' }),
@@ -90,9 +89,8 @@ test('every law counsel recommends is a real, enactable statute', () => {
       assert.ok(enacted.imperialDictates.includes(lawId), `"${lawId}" must be enactable`);
     }
   }
-});
-
-test('a pre-existing deterministic mission id blocks a duplicate even on a legacy unresolved event', () => {
+}],
+  ['a pre-existing deterministic mission id blocks a duplicate even on a legacy unresolved event', () => {
   const state = withNews();
   const legacyMission: StandingMission = {
     id: 'threat_news_test_law',
@@ -119,9 +117,8 @@ test('a pre-existing deterministic mission id blocks a duplicate even on a legac
     false,
     'the unresolved event is left for its existing mandate'
   );
-});
-
-test('unknown approaches are rejected and threat missions are idempotent', () => {
+}],
+  ['unknown approaches are rejected and threat missions are idempotent', () => {
   const state = withNews();
   const bad = proposeThreatMission(state, 'news_test', 'bogus' as never);
   assert.equal(bad, state, 'unknown approach never throws or mutates');
@@ -132,9 +129,8 @@ test('unknown approaches are rejected and threat missions are idempotent', () =>
   const twice = proposeThreatMission(once, 'news_test', 'law');
   assert.equal(twice, once, 'a resolved threat or duplicate proposal is a no-op');
   assert.equal(twice.standingMissions.filter((m) => m.id === 'threat_news_test_law').length, 1);
-});
-
-test('proposing a threat mission resolves the news and creates a standing mission', () => {
+}],
+  ['proposing a threat mission resolves the news and creates a standing mission', () => {
   let state = withNews();
   const before = state.standingMissions.length;
   state = proposeThreatMission(state, 'news_test', 'law');
@@ -146,4 +142,31 @@ test('proposing a threat mission resolves the news and creates a standing missio
   const resolvedEvent = state.activeNewsEvents.find((e) => e.id === 'news_test')!;
   assert.equal(resolvedEvent.resolved, true, 'the news threat is resolved');
   assert.equal(resolvedEvent.linkedMission?.id, mission.id);
+}],
+];
+
+
+
+
+
+
+
+test('strategicCounselEngine.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'strategicCounselEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

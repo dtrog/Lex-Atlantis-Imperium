@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -83,7 +84,8 @@ function playLudiBout(campaign: CampaignState, verdict: SpectacleVerdict, round:
   return applyCombatOutcome(ready, outcome);
 }
 
-test('the Ludi selects an explicitly male Unterkind and never promotes a female child into First Blood', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Ludi selects an explicitly male Unterkind and never promotes a female child into First Blood', () => {
   const female = { ...maleUnterkind('unterkind_female'), gender: 'female' as const };
   const male = maleUnterkind('unterkind_male');
   assert.deepEqual(madchenFirstBloodOpponent(fresh({ unterkind: [female, male] })), {
@@ -102,9 +104,8 @@ test('the Ludi selects an explicitly male Unterkind and never promotes a female 
   const branded = sentenceUnfitToOrphanage(preserved);
   assert.equal(branded.ok, true);
   assert.deepEqual(branded.state.unterkind?.map((u) => u.gender), ['female', 'male'], 'eugenics brands a child without changing her or his sex');
-});
-
-test('six wins seal the four bloods only with alternating slay and humiliation behind the bloodlust thresholds', () => {
+}],
+  ['six wins seal the four bloods only with alternating slay and humiliation behind the bloodlust thresholds', () => {
   const id = 'heir_blade';
   const sequence: SpectacleVerdict[] = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'];
   const expectedCompleted = [1, 2, 2, 3, 3, 4];
@@ -142,9 +143,8 @@ test('six wins seal the four bloods only with alternating slay and humiliation b
   maxed = state.dynasty.heirs[0];
   assert.equal(maxed.madchen?.graduated, true);
   assert.equal(maxed.madchen?.trainingCycles, 4);
-});
-
-test('real combat settlements wire slay and humiliation verdicts into the four bloods and graduate her on the sixth', () => {
+}],
+  ['real combat settlements wire slay and humiliation verdicts into the four bloods and graduate her on the sixth', () => {
   let state = fresh();
   const sequence: SpectacleVerdict[] = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'];
   const expected = [1, 2, 2, 3, 3, 4];
@@ -160,15 +160,13 @@ test('real combat settlements wire slay and humiliation verdicts into the four b
   assert.equal(madchenBloodRiteRecord(elite).humiliations, 3);
   assert.equal(madchenBloodRiteRecord(elite).fatalities, 3);
   assert.equal(madchenBloodRites(elite).every((mission) => mission.completed), true);
-});
-
-test('a pre-rites graduate stays Elite and is not sent back down the blood ladder', () => {
+}],
+  ['a pre-rites graduate stays Elite and is not sent back down the blood ladder', () => {
   const legacy = fresh({ dynasty: { ...fresh().dynasty, heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: true } })] } });
   assert.equal(madchenBloodRiteRecord(legacy.dynasty.heirs[0]).completed, 4);
   assert.equal(nextMadchenBloodRite(legacy.dynasty.heirs[0]), null);
-});
-
-test('a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite', () => {
+}],
+  ['a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite', () => {
   const female = { ...maleUnterkind('blood_female'), gender: 'female' as const };
   const start = fresh({ unterkind: [female] });
   const state = createCombatEncounter(start.nations[0], 'gladiator_games', start, {
@@ -190,16 +188,8 @@ test('a win over a female Unterkind feeds bloodlust but cannot open First Blood 
   assert.match(after.markusBriefing, /First Blood still awaits/i);
   const falseStart = recordMadchenArenaVictory(start, 'heir_blade', { firstBloodEligible: false });
   assert.equal(falseStart.dynasty.heirs[0].madchen?.firstBloodCycle, undefined);
-});
-
-// ── W2-MADCHEN-FIRSTBLOOD-01 — the First Blood card only ever launches a real Mädchen ──
-
-function withoutMadchen(overrides: Partial<DynastyHeir> = {}): DynastyHeir {
-  const { madchen: _enrolment, ...rest } = heir(overrides);
-  return rest as DynastyHeir;
-}
-
-test('W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting', () => {
+}],
+  ['W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting', () => {
   const base = fresh();
   const roster: CampaignState = {
     ...base,
@@ -227,9 +217,8 @@ test('W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody i
   assert.equal(ok.ok, true);
   assert.equal(ok.heirId, 'heir_blade');
   assert.equal(madchenFirstBloodOpponent(enrolled).name, 'Unterkind Orphan');
-});
-
-test('W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains', () => {
+}],
+  ['W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains', () => {
   const base = fresh();
   const elite = heir({
     id: 'heir_elite',
@@ -282,9 +271,8 @@ test('W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advance
     dynasty: { ...camp.dynasty, heirs: [elite, { ...elite, id: 'heir_elite_two', name: 'Antonia Vex' }] },
   };
   assert.equal(resolveFirstBloodLaunch(eliteFirst).heirId, 'heir_elite');
-});
-
-test('W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built', () => {
+}],
+  ['W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built', () => {
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 
@@ -323,7 +311,22 @@ test('W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names t
   assert.equal(opponent.name, 'Branded Child ludi_male');
   assert.equal(opponent.gender, 'male');
   assert.equal(opponent.fromRoster, true);
-});
+}],
+];
+
+
+
+
+
+// ── W2-MADCHEN-FIRSTBLOOD-01 — the First Blood card only ever launches a real Mädchen ──
+
+function withoutMadchen(overrides: Partial<DynastyHeir> = {}): DynastyHeir {
+  const { madchen: _enrolment, ...rest } = heir(overrides);
+  return rest as DynastyHeir;
+}
+
+
+
 
 function instrumentCard(source: string, testId: string): string {
   const at = source.indexOf(`data-testid="${testId}"`);
@@ -333,3 +336,23 @@ function instrumentCard(source: string, testId: string): string {
   assert.ok(start >= 0 && end > at, `the ${testId} card opening tag is readable`);
   return source.slice(start, end);
 }
+
+test('madchenBloodRites.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'madchenBloodRites.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
 
-test("the Eugenecist's operating theatre runs four visible beats with a named fallen and progeny", async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ["the Eugenecist's operating theatre runs four visible beats with a named fallen and progeny", async () => {
   const comp = await read('components/EugenicsExperiment3D.tsx');
 
   assert.ok(comp.includes('const PHASE_AT = { charge: 2.4, fallen: 5.0, born: 7.6 } as const;'), 'phase timings');
@@ -43,9 +45,8 @@ test("the Eugenecist's operating theatre runs four visible beats with a named fa
   assert.ok(comp.includes("from '../game/audio'"), 'imports the audio engine');
   assert.ok(comp.includes('audioEngine.playEugenicsBeat(phase as EugenicsBeat)'), 'plays one cue per stage');
   assert.ok(comp.includes('if (cuedRef.current === phase) return;'), 'never fires per frame');
-});
-
-test('App opens the operating theatre for both the sentient hybrid and the beast cross-breed', async () => {
+}],
+  ['App opens the operating theatre for both the sentient hybrid and the beast cross-breed', async () => {
   const app = await read('App.tsx');
   assert.ok(app.includes("import { EugenicsExperiment3D, type EugenicsCinematicScene } from './components/EugenicsExperiment3D';"));
   assert.ok(app.includes('const [eugenicsCinematic, setEugenicsCinematic] = useState<EugenicsCinematicScene | null>(null);'));
@@ -78,9 +79,8 @@ test('App opens the operating theatre for both the sentient hybrid and the beast
 
   assert.ok(app.includes('{eugenicsCinematic && ('));
   assert.ok(app.includes('<EugenicsExperiment3D {...eugenicsCinematic} onClose={() => { setEugenicsCinematic(null); flushDeedQueue(); }} />'));
-});
-
-test('the eugenics E2E covers slave, heir and beast × beast, captures the fallen and progeny, and checks persistence', async () => {
+}],
+  ['the eugenics E2E covers slave, heir and beast × beast, captures the fallen and progeny, and checks persistence', async () => {
   const e2e = await read('../tests/e2e/eugenics-cinematic.mjs');
   assert.ok(e2e.includes("'Hybrid w/ Slave'"));
   assert.ok(e2e.includes("'Hybrid w/ Heir'"));
@@ -98,9 +98,8 @@ test('the eugenics E2E covers slave, heir and beast × beast, captures the falle
   assert.ok(e2e.includes('took what remained'), 'the E2E expects the past-tense memorial line');
   assert.ok(e2e.includes('slave_e2e_aelia'));
   assert.ok(e2e.includes('heir_e2e_caius'));
-});
-
-test('the fallen beat drapes the Blender-built oxblood shroud GLB over the slab, with a flat fallback', async () => {
+}],
+  ['the fallen beat drapes the Blender-built oxblood shroud GLB over the slab, with a flat fallback', async () => {
   const comp = await read('components/EugenicsExperiment3D.tsx');
   assert.ok(comp.includes("'/models/eugenics_shroud.glb'"), 'loads the generated shroud GLB');
   assert.ok(comp.includes("data-eugenics-shroud-loaded"), 'exposes the shroud load flag for the E2E');
@@ -132,4 +131,28 @@ test('the fallen beat drapes the Blender-built oxblood shroud GLB over the slab,
 
   const e2e = await read('../tests/e2e/eugenics-cinematic.mjs');
   assert.ok(e2e.includes('data-eugenics-shroud-loaded'), 'the E2E waits for the draped shroud load flag');
+}],
+];
+
+
+
+
+test('eugenicsCinematic.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'eugenicsCinematic.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * World/core guide-domain parity checks and the shared value-free source-pin table
  * (Wave 92 split of `docParityRegistry.test.ts`, W2-PROGRAMMER-91-01).
@@ -1318,7 +1319,7 @@ const PURE_PINS: Record<string, PureCheck> = {
     ['src/game/types.ts', /arenaSeason\?: ArenaSeasonState/, 'the persisted arenaSeason field is optional'],
   ],
   'arena-real-time-strike-timing': [
-    ['src/game/arenaShow.ts', /now \+ \(isRanged \? 360 : 220\) \+ \(special \? 70 : 0\)/, 'wind-ups'], ['src/game/arenaShow.ts', /specialEvery: isCaster \? 3 : 4/, 'power-strike cadence'],
+    ['src/game/arenaShow.ts', /now \+ contactMsForShowStyle\(style, isBeastUnit\(unit\) \? 'quadruped' : 'humanoid'\)/, 'contact-key wind-ups'], ['src/game/arenaShow.ts', /specialEvery: isCaster \? 3 : 4/, 'power-strike cadence'],
     ['src/game/arenaShow.ts', /\(special \? 1\.5 : 1\) \*/, 'power-strike damage multiplier'], ['src/game/arenaShow.ts', /\(special \? 1\.35 : 1\)/, 'power-strike cooldown multiplier'],
     ['src/game/arenaShow.ts', /stunnedMs = Math\.max\([^\n]*1200\)/, 'Superconduct stuns 1200 ms'], ['src/game/arenaShow.ts', /const OVERLOAD_SPLASH_DAMAGE = 8/, 'Overload splashes 8 damage'],
     ['src/game/arenaShow.ts', /const OVERLOAD_SPLASH_RADIUS = 0\.9/, 'Overload splash radius 0.9'],
@@ -1848,11 +1849,15 @@ function runPureCheck(doc: string, check: PureCheck): void {
 assert.equal(new Set(DOC_PARITY_REGISTRY.map((entry) => entry.id)).size, DOC_PARITY_REGISTRY.length, 'docParityRegistry ids are unique');
 
 // World/core rows plus every value-free source-pin row, in registry order.
-for (const entry of DOC_PARITY_REGISTRY) {
-  const pure = PURE_PINS[entry.id];
-  const check = ENGINE_CHECKS[entry.id];
-  if (!pure && !check) continue;
-  test(`doc parity: ${entry.id}`, () => {
+const parityCase = (caseName: string): [caseName: string, run: () => void] => {
+  const entryId = caseName.slice('doc parity: '.length);
+  const entry = DOC_PARITY_REGISTRY.find((candidate) => candidate.id === entryId);
+  if (!entry) throw new Error(`registry entry ${entryId} is not in the world/core guide domain`);
+  const pure = PURE_PINS[entryId];
+  const check = ENGINE_CHECKS[entryId];
+  if (!pure && !check) throw new Error(`registry entry ${entryId} is not owned by the world/core guide domain`);
+
+  return [caseName, () => {
     const doc = source(entry.doc);
     for (const pattern of entry.patterns ?? []) {
       assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
@@ -1866,5 +1871,100 @@ for (const entry of DOC_PARITY_REGISTRY) {
     }
     assert.ok(check, `registry entry ${entry.id} has an engine check`);
     check!(doc);
+  }];
+};
+
+// One literal table row per world/core guide row owned by this file, in registry order.
+const CASES: Array<[caseName: string, run: () => void]> = [
+  parityCase('doc parity: office-dossier-matrix'),
+  parityCase('doc parity: office-operations-definition'),
+  parityCase('doc parity: combat-cover-flanking'),
+  parityCase('doc parity: arena-skill-point-cadence'),
+  parityCase('doc parity: slave-appraisal-rounding'),
+  parityCase('doc parity: pragmatic-tithe-rate'),
+  parityCase('doc parity: divus-cost-ladder'),
+  parityCase('doc parity: tribute-and-garrison-upkeep'),
+  parityCase('doc parity: chronicle-taxonomy'),
+  parityCase('doc parity: beast-interrogation-debt'),
+  parityCase('doc parity: swarm-agenda-alias-and-cap'),
+  parityCase('doc parity: peststurm-arena-fervor'),
+  parityCase('doc parity: cloned-beast-resale-cap'),
+  parityCase('doc parity: markus-chancery-due'),
+  parityCase('doc parity: census-tributum-and-classes'),
+  parityCase('doc parity: census-office-class-gates'),
+  parityCase('doc parity: damnatio-cost-and-exposure'),
+  parityCase('doc parity: http-admission-limits'),
+  parityCase('doc parity: living-world-container-limits'),
+  parityCase('doc parity: living-world-stage-gates'),
+  parityCase('doc parity: alliance-offer-costs'),
+  parityCase('doc parity: ludus-magni-laurels'),
+  parityCase('doc parity: ludus-magni-board-hooks'),
+  parityCase('doc parity: ludus-magni-save-safety'),
+  parityCase('doc parity: arena-real-time-strike-timing'),
+  parityCase('doc parity: arena-fight-plan-ui'),
+  parityCase('doc parity: arena-director-camera'),
+  parityCase('doc parity: arena-blood-pool'),
+  parityCase('doc parity: arena-crowd-atmosphere'),
+  parityCase('doc parity: arena-imperial-inset'),
+  parityCase('doc parity: arena-mob-momentum-ui'),
+  parityCase('doc parity: arena-callings-boon-wiring'),
+  parityCase('doc parity: slave-identity-allocation-and-dedupe'),
+  parityCase('doc parity: office-practica-cross-links'),
+  parityCase('doc parity: world3d-office-dossier-wiring'),
+  parityCase('doc parity: wave-17-cross-links'),
+  parityCase('doc parity: wave-18-cross-links'),
+  parityCase('doc parity: undertaker-bleed-cap'),
+  parityCase('doc parity: enslavement-psych-state'),
+  parityCase('doc parity: wave-19-cross-links'),
+  parityCase('doc parity: slave-grain-yield'),
+  parityCase('doc parity: slave-grain-market'),
+  parityCase('doc parity: slave-grain-ui-wiring'),
+  parityCase('doc parity: wave-20-cross-links'),
+  parityCase('doc parity: slave-ration-policy'),
+  parityCase('doc parity: slave-discipline-idempotence'),
+  parityCase('doc parity: slave-roster-food-detail'),
+  parityCase('doc parity: wave-21-cross-links'),
+  parityCase('doc parity: eugenics-gene-vat-wave22'),
+  parityCase('doc parity: torture-aether-coil-wave24'),
+  parityCase('doc parity: envoy-letter-tones'),
+  parityCase('doc parity: arena-iteration-4-fallen-and-training'),
+  parityCase('doc parity: wave-26-cross-links'),
+  parityCase('doc parity: wave-29-cross-links'),
+  parityCase('doc parity: arena-laurel-shower'),
+  parityCase('doc parity: arena-wave32-demand-brackets'),
+  parityCase('doc parity: arena-crowd-arms'),
+  parityCase('doc parity: wave-34-cross-links'),
+  parityCase('doc parity: arena-race-careers'),
+  parityCase('doc parity: wave-38-cross-links'),
+  parityCase('doc parity: constitutional-core-intercessio'),
+  parityCase('doc parity: constitutional-core-quorum'),
+  parityCase('doc parity: constitutional-core-provocatio'),
+  parityCase('doc parity: corridor-ledger'),
+  parityCase('doc parity: arena-cursus-championship'),
+  parityCase('doc parity: arena-stewards-inquiry'),
+  parityCase('doc parity: arena-wave43-strains-humiliations'),
+  parityCase('doc parity: arena-menagerie-keep-it-simple'),
+  parityCase('doc parity: war-table-pair-standing'),
+  parityCase('doc parity: arena-autofocus'),
+  parityCase('doc parity: living-world-favor-called'),
+];
+
+test('docParityWorld.test.ts — 71 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
   });
-}
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'docParityWorld.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

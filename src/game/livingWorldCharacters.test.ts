@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -209,7 +210,8 @@ function contented(source: CampaignState): CampaignState {
   };
 }
 
-test('W-3: characters may petition at citizen; the arena waits for magistrate', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W-3: characters may petition at citizen; the arena waits for magistrate', () => {
   const quiet = campaign();
   assert.equal(planCharacterDispatch({ campaign: quiet, seq: 1, stage: 'vetting' }), null);
 
@@ -243,9 +245,8 @@ test('W-3: characters may petition at citizen; the arena waits for magistrate', 
   const atMagistrate = planCharacterDispatch({ campaign: roaring, seq: 9, stage: 'magistrate' });
   assert.ok(atMagistrate);
   assert.equal(atMagistrate.kind, 'arena_challenge');
-});
-
-test('C1 draws its petition kind from the agent archetype', () => {
+}],
+  ['C1 draws its petition kind from the agent archetype', () => {
   const expected: Record<string, string> = {
     sycophant: 'stipend',
     reformist: 'patronage',
@@ -286,9 +287,8 @@ test('C1 draws its petition kind from the agent archetype', () => {
   });
   assert.ok(withRival && withRival.kind === 'npc_petition');
   assert.ok(withRival.participants.some((entry) => entry.role === 'third_party'));
-});
-
-test('C1 affordability gates the grant and each answer moves what the guide says', () => {
+}],
+  ['C1 affordability gates the grant and each answer moves what the guide says', () => {
   const campaignWith = campaign();
   const dispatch = planCharacterDispatch({ campaign: campaignWith, seq: 1, stage: 'citizen' });
   assert.ok(dispatch && dispatch.kind === 'npc_petition');
@@ -348,9 +348,8 @@ test('C1 affordability gates the grant and each answer moves what the guide says
   assert.equal(exploited?.relationship.affinity, 0);
   assert.equal(exploit.state.dominance, campaignWith.dominance + 2);
   assert.equal(exploit.state.alignment.shadow, campaignWith.alignment.shadow + 4);
-});
-
-test('C1 does not pester the same citizen for three cycles', () => {
+}],
+  ['C1 does not pester the same citizen for three cycles', () => {
   const one = campaign({ autonomousAgents: [makeAgent('ag1', 'Aulus Blandus')] });
   const dispatch = planCharacterDispatch({ campaign: one, seq: 1, stage: 'citizen' });
   assert.ok(dispatch);
@@ -374,13 +373,8 @@ test('C1 does not pester the same citizen for three cycles', () => {
     }),
     'the cooldown expires'
   );
-});
-
-// ---------------------------------------------------------------------------
-// C3 — npc_scandal
-// ---------------------------------------------------------------------------
-
-test('C3 is citizen-gated, needs two living agents and a restless pair', () => {
+}],
+  ['C3 is citizen-gated, needs two living agents and a restless pair', () => {
   const one = campaign({ autonomousAgents: [makeAgent('ag1', 'Aulus Blandus')] });
   assert.equal(planCharacterDispatch({ campaign: one, seq: 1, stage: 'vetting' }), null);
   assert.equal(
@@ -417,9 +411,8 @@ test('C3 is citizen-gated, needs two living agents and a restless pair', () => {
     planCharacterDispatch({ campaign: world, seq: 12, stage: 'citizen' }),
     scandal
   );
-});
-
-test('C3 names two distinct living citizens and a 20–60 severity', () => {
+}],
+  ['C3 names two distinct living citizens and a 20–60 severity', () => {
   const ids = new Set(campaign().autonomousAgents.map((agent) => agent.id));
   for (let cycle = 5; cycle < 15; cycle += 1) {
     for (let seq = 1; seq <= 8; seq += 1) {
@@ -450,9 +443,8 @@ test('C3 names two distinct living citizens and a 20–60 severity', () => {
       );
     }
   }
-});
-
-test('C3 expose, blackmail and suppress apply the documented deltas exactly once', () => {
+}],
+  ['C3 expose, blackmail and suppress apply the documented deltas exactly once', () => {
   const world = blockPetitions(campaign());
   const scandal = planCharacterDispatch({ campaign: world, seq: 14, stage: 'citizen' });
   assert.ok(scandal && scandal.kind === 'npc_scandal');
@@ -535,9 +527,8 @@ test('C3 expose, blackmail and suppress apply the documented deltas exactly once
   assert.equal(suppress.state.ethicalScore, clamp(world.ethicalScore - 2, -100, 100));
   assert.equal(suppress.state.oppositionPower, clamp(world.oppositionPower + 2));
   assert.equal(suppress.state.dinarii, world.dinarii, 'suppression is free');
-});
-
-test('C3 fails cleanly and lapses safely when a participant disappears', () => {
+}],
+  ['C3 fails cleanly and lapses safely when a participant disappears', () => {
   const world = blockPetitions(campaign());
   const scandal = planCharacterDispatch({ campaign: world, seq: 16, stage: 'citizen' });
   assert.ok(scandal && scandal.kind === 'npc_scandal');
@@ -591,9 +582,8 @@ test('C3 fails cleanly and lapses safely when a participant disappears', () => {
     clamp(world.autonomousAgents.find((agent) => agent.id === agentId)!.loyalty - 2)
   );
   assert.equal(orphanedLapse.dinarii, world.dinarii);
-});
-
-test('C2 seeding is deterministic, idempotent and hostile by construction', () => {
+}],
+  ['C2 seeding is deterministic, idempotent and hostile by construction', () => {
   const seeded = seedCharacterBonds(campaign());
   const bonds = ensureLivingWorld(seeded).bonds;
   assert.ok(bonds.length >= 2 && bonds.length <= 3, `${bonds.length} seeded bonds`);
@@ -610,9 +600,8 @@ test('C2 seeding is deterministic, idempotent and hostile by construction', () =
   }
   // No agents, no bonds.
   assert.deepEqual(ensureLivingWorld(seedCharacterBonds(campaign({ autonomousAgents: [] }))).bonds, []);
-});
-
-test('W-9: back_a shifts both citizens and poisons the bond by exactly 15', () => {
+}],
+  ['W-9: back_a shifts both citizens and poisons the bond by exactly 15', () => {
   const world = blockScandals(blockPetitions(seedCharacterBonds(campaign())));
   const rivalry = planCharacterDispatch({ campaign: world, seq: 10, stage: 'citizen' });
   assert.ok(rivalry, 'a feud is planned');
@@ -662,9 +651,8 @@ test('W-9: back_a shifts both citizens and poisons the bond by exactly 15', () =
     before(aId).loyalty + 4
   );
   assert.equal(mediate.state.ethicalScore, world.ethicalScore + 3);
-});
-
-test('W-9/W-8: a vanished agent lapses the dispatch without a throw', () => {
+}],
+  ['W-9/W-8: a vanished agent lapses the dispatch without a throw', () => {
   const world = blockScandals(blockPetitions(seedCharacterBonds(campaign())));
   const rivalry = planCharacterDispatch({ campaign: world, seq: 10, stage: 'citizen' });
   assert.ok(rivalry && rivalry.kind === 'npc_rivalry');
@@ -690,9 +678,8 @@ test('W-9/W-8: a vanished agent lapses the dispatch without a throw', () => {
   );
   assert.ok(bondBefore);
   assert.equal(bond?.value, bondBefore.value - 8, 'the lapse still sours the bond once');
-});
-
-test('W-8: C6 accept returns exactly one launch, settles once and expires to the refuse tier', () => {
+}],
+  ['W-8: C6 accept returns exactly one launch, settles once and expires to the refuse tier', () => {
   const world = contented(blockPetitions(campaign()));
   const challenge = planCharacterDispatch({ campaign: world, seq: 20, stage: 'magistrate' });
   assert.ok(challenge && challenge.kind === 'arena_challenge');
@@ -760,9 +747,8 @@ test('W-8: C6 accept returns exactly one launch, settles once and expires to the
     lapsedState.relations.length,
     'the penalty is not replayed'
   );
-});
-
-test('C6 refuse and appoint_champion are priced and applied', () => {
+}],
+  ['C6 refuse and appoint_champion are priced and applied', () => {
   const world = contented(blockPetitions(campaign()));
   const challenge = planCharacterDispatch({ campaign: world, seq: 20, stage: 'magistrate' });
   assert.ok(challenge && challenge.kind === 'arena_challenge');
@@ -795,9 +781,8 @@ test('C6 refuse and appoint_champion are priced and applied', () => {
   assert.equal(appoint.state.arenaRecord?.crowdFervor, 65);
   assert.equal(appoint.state.dominance, world.dominance + 1);
   assert.equal(appoint.launch, undefined, 'appointing a champion launches nothing');
-});
-
-test('the character lapse templates cover every kind and pay no free win', () => {
+}],
+  ['the character lapse templates cover every kind and pay no free win', () => {
   assert.equal(CHARACTER_DISPATCH_LOGIC.npc_petition.agent?.loyalty, -3);
   assert.deepEqual(
     CHARACTER_DISPATCH_LOGIC.npc_scandal.agents?.map((agent) => agent.loyalty),
@@ -807,7 +792,25 @@ test('the character lapse templates cover every kind and pay no free win', () =>
   assert.equal(CHARACTER_DISPATCH_LOGIC.npc_rivalry.bond?.delta, -8);
   assert.equal(CHARACTER_DISPATCH_LOGIC.arena_challenge.arena?.crowdFervor, -10);
   assert.equal(CHARACTER_DISPATCH_LOGIC.arena_challenge.player?.imperialSuspicion, 4);
-});
+}],
+];
+
+
+
+
+// ---------------------------------------------------------------------------
+// C3 — npc_scandal
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
 
 function allowed(value: number): number {
   return Math.min(100, Math.max(0, value));
@@ -816,3 +819,23 @@ function allowed(value: number): number {
 function clamp(value: number, min = 0, max = 100): number {
   return Math.min(max, Math.max(min, value));
 }
+
+test('livingWorldCharacters.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldCharacters.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

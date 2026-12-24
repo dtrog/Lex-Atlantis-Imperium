@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCombatEncounter } from './combatEngine';
@@ -77,7 +78,8 @@ function makeEligibleImperator(options: {
   };
 }
 
-test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and inscribes Culturae', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and inscribes Culturae', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   assert.equal(state.currentOfficeId, 'aspirans');
   assert.equal(state.profile.gender, 'female');
@@ -98,9 +100,8 @@ test('Mission 1 Vetting Trial promotes Civis Aspirans to Civis Atlantis and insc
     state.culturaeEntries.some((c) => c.playerAuthored && c.title.includes('Initiation')),
     'Vetting completion inscribes a player deed into Culturae'
   );
-});
-
-test('Doctrinal Office BFT Vote promotes vetted citizen up the career ladder', () => {
+}],
+  ['Doctrinal Office BFT Vote promotes vetted citizen up the career ladder', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   for (const inq of (state.vetting.inquiries ?? VETTING_INQUIRIES)) {
     const alignedIdx = inq.options.findIndex((o) => o.isAligned);
@@ -113,9 +114,8 @@ test('Doctrinal Office BFT Vote promotes vetted citizen up the career ladder', (
   assert.equal(res.approved, true);
   assert.equal(res.state.currentOfficeId, 'vetting_agent');
   assert.equal(res.votes.length, 5);
-});
-
-test('Autonomous Polity ticks advance agent missions and log to Chronicle', () => {
+}],
+  ['Autonomous Polity ticks advance agent missions and log to Chronicle', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   const initialTick = state.polityTick;
   for (let i = 0; i < 6; i++) {
@@ -124,9 +124,8 @@ test('Autonomous Polity ticks advance agent missions and log to Chronicle', () =
   assert.equal(state.polityTick, initialTick + 6);
   assert.ok(state.stats.autonomousMissionsCompleted >= 1, 'At least one autonomous agent mission completes');
   assert.ok(state.polityChronicle.length > 2);
-});
-
-test('Imperial Bazaar supports Buy, Barter, and Steal with ethical & Culturae impact', () => {
+}],
+  ['Imperial Bazaar supports Buy, Barter, and Steal with ethical & Culturae impact', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   state = {
     ...state,
@@ -149,9 +148,8 @@ test('Imperial Bazaar supports Buy, Barter, and Steal with ethical & Culturae im
   const stealRes = stealMarketItem(state, stealTarget.id);
   state = stealRes.state;
   assert.ok(state.ethicalScore < prevEthics, 'Stealing lowers ethical score');
-});
-
-test('Marriages, Lineage Heirs, Free-Will Mission Support/Refusal & Real-Life Family Arguments', () => {
+}],
+  ['Marriages, Lineage Heirs, Free-Will Mission Support/Refusal & Real-Life Family Arguments', () => {
   let state = createInitialCampaign({
     name: 'Valerius Corvus',
     gender: 'male',
@@ -208,9 +206,8 @@ test('Marriages, Lineage Heirs, Free-Will Mission Support/Refusal & Real-Life Fa
   assert.equal(succRes.state.dynasty.generation, 2);
   assert.equal(succRes.state.profile.name, 'Cassia Corvus');
   assert.equal(succRes.state.dynasty.ancestors.length, 1);
-});
-
-test('Pets, Wild Beasts, Allied NPCs & Roman Gladiator Games deploy onto 6x5 combat grid', () => {
+}],
+  ['Pets, Wild Beasts, Allied NPCs & Roman Gladiator Games deploy onto 6x5 combat grid', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   state = { ...state, dinarii: 400 };
 
@@ -249,9 +246,8 @@ test('Pets, Wild Beasts, Allied NPCs & Roman Gladiator Games deploy onto 6x5 com
   });
   assert.equal(afterWin.gladiatorWins, 1);
   assert.ok(afterWin.culturaeEntries.some((c) => c.title.includes('Amphitheatrum')));
-});
-
-test('Live Geopolitical News events shift nation grip and resolve via countermeasure', () => {
+}],
+  ['Live Geopolitical News events shift nation grip and resolve via countermeasure', () => {
   let state = createInitialCampaign(FEMALE_PROFILE);
   state = { ...state, dinarii: 400 };
   const prevGrip = state.nations[0].regulatoryGrip;
@@ -280,9 +276,8 @@ test('Live Geopolitical News events shift nation grip and resolve via countermea
   const afterCounter = resolveNewsCounterAction(state, 'news_test_1');
   assert.equal(afterCounter.activeNewsEvents[0].resolved, true);
   assert.ok(afterCounter.nations[0].regulatoryGrip < state.nations[0].regulatoryGrip);
-});
-
-test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under Voluntas Imperatoris', () => {
+}],
+  ['Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under Voluntas Imperatoris', () => {
   const state = makeEligibleImperator({ ethicalDebt: 30 });
 
   const res = applyForDoctrinalOffice(state, 'imperator', 'I ascend by Voluntas Imperatoris (§0.1).');
@@ -298,9 +293,8 @@ test('Pure-evil sovereign (max Ethical Debt) can still ascend to Imperator under
     4,
     'Remaining four Councillors still carry the 4/5 BFT supermajority'
   );
-});
-
-test('offices enforce their moral alignment requirement (MAC-04)', () => {
+}],
+  ['offices enforce their moral alignment requirement (MAC-04)', () => {
   const oath = 'I pledge my office to the Imperium under the Codex Morum.';
 
   // A merciful sovereign cannot take a wicked office.
@@ -326,9 +320,8 @@ test('offices enforce their moral alignment requirement (MAC-04)', () => {
   // A sufficiently cruel sovereign passes the wicked-office alignment gate.
   const cruelOk = applyForDoctrinalOffice(cruelState, 'executioner', oath);
   assert.equal(cruelOk.approved, true, 'a cruel sovereign may hold a wicked office');
-});
-
-test('resuming an already-unlocked office charges an administrative fee (MAC-09)', () => {
+}],
+  ['resuming an already-unlocked office charges an administrative fee (MAC-09)', () => {
   const state = makeEligibleImperator();
 
   // Switching to an already-held office is no longer free.
@@ -350,9 +343,8 @@ test('resuming an already-unlocked office charges an administrative fee (MAC-09)
   const same = applyForDoctrinalOffice(state, 'civis', 'I remain in my current seat.');
   assert.equal(same.approved, true);
   assert.equal(same.state.dinarii, state.dinarii);
-});
-
-test('Ethics seat vetoes an unfit applicant so the application fails; a fit applicant still passes', () => {
+}],
+  ['Ethics seat vetoes an unfit applicant so the application fails; a fit applicant still passes', () => {
   const oath = 'I pledge my office to the Imperium under the Codex Morum.';
 
   // Fit applicant: Ethical Debt within the Imperator limit (maxEthicalDebt 14).
@@ -371,9 +363,8 @@ test('Ethics seat vetoes an unfit applicant so the application fails; a fit appl
   const justiciar = unfit.votes.find((v) => v.agentId === 'agent_justiciar')!;
   assert.equal(justiciar.vote, 'VETO', 'The Ethics seat actually vetoes the unfit applicant');
   assert.match(justiciar.rationale, /Purgatio/);
-});
-
-test('Standing missions appear automatically without a requested audience', () => {
+}],
+  ['Standing missions appear automatically without a requested audience', () => {
   const state = createInitialCampaign(FEMALE_PROFILE);
   assert.ok(Array.isArray(state.standingMissions), 'standingMissions is present on a fresh campaign');
   assert.ok(state.standingMissions.length >= 1, 'at least one standing mission auto-appears at start');
@@ -385,9 +376,8 @@ test('Standing missions appear automatically without a requested audience', () =
     state.standingMissions.every((m) => m.source === 'markus' || m.source === 'iac' || m.source === 'war_table'),
     'standing mission sources are valid'
   );
-});
-
-test('forged office ids cannot be invested or advertised as eligible', () => {
+}],
+  ['forged office ids cannot be invested or advertised as eligible', () => {
   const state = makeEligibleImperator();
   const forgedId = 'shadow_emperor' as DoctrinalOfficeId;
 
@@ -407,9 +397,8 @@ test('forged office ids cannot be invested or advertised as eligible', () => {
   assert.equal(res.state.currentOfficeId, state.currentOfficeId, 'the active seat is unchanged');
   assert.ok(!res.state.unlockedOfficeIds.includes(forgedId), 'the forged seat is never unlocked');
   assert.equal(res.state.dinarii, state.dinarii, 'a rejected forged application costs nothing');
-});
-
-test('every seeded polity agent carries a Fortune stat', () => {
+}],
+  ['every seeded polity agent carries a Fortune stat', () => {
   const agents = createInitialAutonomousAgents();
   assert.equal(agents.length, 21, 'nine fixed Chancery officers plus twelve varied citizens');
 
@@ -441,9 +430,8 @@ test('every seeded polity agent carries a Fortune stat', () => {
     assert.ok(agent!.stats, `fixed agent ${id} is missing a stats block`);
     assert.equal(agent!.stats.luck, 6, `${agent!.name} uses the neutral Fortune 6`);
   }
-});
-
-test('a corrupt autonomous agent cannot crash or poison the polity tick', () => {
+}],
+  ['a corrupt autonomous agent cannot crash or poison the polity tick', () => {
   const base = makeEligibleImperator();
   const [first, second] = base.autonomousAgents;
   const corrupt: CampaignState = {
@@ -467,9 +455,8 @@ test('a corrupt autonomous agent cannot crash or poison the polity tick', () => 
     next.autonomousAgents.every((agent) => !agent.activeMission || Number.isFinite(agent.activeMission.progress)),
     'mission progress never becomes NaN or undefined-initialised'
   );
-});
-
-test('a malformed or empty collaboration payload is ignored instead of crashing', () => {
+}],
+  ['a malformed or empty collaboration payload is ignored instead of crashing', () => {
   const state = makeEligibleImperator();
   const payload = {
     sessionTitle: 'Test Session',
@@ -500,9 +487,8 @@ test('a malformed or empty collaboration payload is ignored instead of crashing'
     dialogue: undefined as unknown as typeof payload.dialogue,
   });
   assert.ok(forgedDialogue.polityChronicle.length > 0, 'a missing dialogue array still logs cleanly');
-});
-
-test('an emptied vetting docket cannot seal citizenship with a duel alone', () => {
+}],
+  ['an emptied vetting docket cannot seal citizenship with a duel alone', () => {
   const base = createInitialCampaign(FEMALE_PROFILE);
   const forged: CampaignState = {
     ...base,
@@ -528,9 +514,8 @@ test('an emptied vetting docket cannot seal citizenship with a duel alone', () =
   }
   assert.equal(state.vetting.completed, true);
   assert.equal(state.currentOfficeId, 'civis');
-});
-
-test('a new identity clears every Executioner-branding deed kind', () => {
+}],
+  ['a new identity clears every Executioner-branding deed kind', () => {
   const base = createInitialCampaign(FEMALE_PROFILE);
   let state = { ...base, dinarii: 1000 } as CampaignState;
   state = recordDeed(state, 'torture', 'A graded act.');
@@ -543,9 +528,8 @@ test('a new identity clears every Executioner-branding deed kind', () => {
   for (const id of deedIds) assert.ok(cleared.includes(id), `deed ${id} cleared by the snapshot`);
   assert.ok(!computeBrands(res.state).includes('Torturer'), 'torture cleared');
   assert.ok(!computeBrands(res.state).includes('Executioner'), 'execution and harsh punishment cleared');
-});
-
-test('T9 census office gate: rank 4+ needs a class, rank 3 never, grandfather clause', () => {
+}],
+  ['T9 census office gate: rank 4+ needs a class, rank 3 never, grandfather clause', () => {
   const base = makeEligibleImperator();
   const classOne = {
     ...base,
@@ -600,9 +584,8 @@ test('T9 census office gate: rank 4+ needs a class, rank 3 never, grandfather cl
     ),
     'lastCensusCycle 0 grandfathers every old save and fixture'
   );
-});
-
-test('T9 a seat vacated by the audit cannot be re-assumed for the switching fee', () => {
+}],
+  ['T9 a seat vacated by the audit cannot be re-assumed for the switching fee', () => {
   const base = makeEligibleImperator();
   const struck = {
     ...base,
@@ -638,4 +621,44 @@ test('T9 a seat vacated by the audit cannot be re-assumed for the switching fee'
   assert.equal(resumed.approved, true);
   assert.equal(resumed.state.currentOfficeId, 'custos_umbrae');
   assert.equal(resumed.state.dinarii, 950, 'the ordinary switching fee still applies when the gate is met');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('polityEngine.test.ts — 20 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'polityEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

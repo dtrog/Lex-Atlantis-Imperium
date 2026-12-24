@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -123,7 +124,8 @@ async function waitFor(predicate: () => boolean, timeoutMs = 500): Promise<void>
 // Pure tables and helpers
 // ---------------------------------------------------------------------------
 
-test('casting table covers the eight named voices with sane Web Speech ranges', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['casting table covers the eight named voices with sane Web Speech ranges', () => {
   assert.deepEqual([...VOICE_SPEAKERS], [
     'examinator',
     'markus',
@@ -156,9 +158,8 @@ test('casting table covers the eight named voices with sane Web Speech ranges', 
   assert.equal(VOICE_DEFAULT_SPEAKER, 'narrator');
   assert.equal(getVoiceCasting('Examinator-III').id, 'examinator');
   assert.equal(getVoiceCasting('not-a-character').id, 'narrator');
-});
-
-test('character aliases normalize to castings; crowd is not a TTS speaker', () => {
+}],
+  ['character aliases normalize to castings; crowd is not a TTS speaker', () => {
   const expected: Array<[unknown, VoiceSpeaker]> = [
     ['Examinator-III', 'examinator'],
     ['the vetting agent', 'examinator'],
@@ -190,9 +191,8 @@ test('character aliases normalize to castings; crowd is not a TTS speaker', () =
   assert.ok(VOICE_PRIORITY.low < VOICE_PRIORITY.normal);
   assert.ok(VOICE_PRIORITY.normal < VOICE_PRIORITY.high);
   assert.ok(VOICE_PRIORITY.high < VOICE_PRIORITY.interrupt);
-});
-
-test('pickVoice prefers the first installed hint plus the casting language', () => {
+}],
+  ['pickVoice prefers the first installed hint plus the casting language', () => {
   const pick = (id: VoiceSpeaker): string | null => pickVoice(SAMPLE_VOICES, VOICE_CASTINGS[id])?.name ?? null;
   assert.equal(pick('examinator'), 'Daniel');
   assert.equal(pick('markus'), 'Daniel');
@@ -204,9 +204,8 @@ test('pickVoice prefers the first installed hint plus the casting language', () 
   // veteran prefers Microsoft David when it is the first hint; Daniel wins on exact language here.
   assert.equal(pick('veteran'), 'Daniel');
   assert.equal(pickVoice(SAMPLE_VOICES, VOICE_CASTINGS.examinator)?.lang, 'en-GB');
-});
-
-test('pickVoice falls back to the language group, then the first voice, and null on empty', () => {
+}],
+  ['pickVoice falls back to the language group, then the first voice, and null on empty', () => {
   const examinator = VOICE_CASTINGS.examinator;
   assert.equal(pickVoice([], examinator), null);
   assert.equal(pickVoice(null, examinator), null);
@@ -236,9 +235,8 @@ test('pickVoice falls back to the language group, then the first voice, and null
     { name: 'Plain English', lang: 'en-GB' },
   ];
   assert.equal(pickVoice(decoyNoHint, examinator)?.name, 'Plain English');
-});
-
-test('sanitizeVoiceText strips markup, collapses whitespace and caps at a boundary', () => {
+}],
+  ['sanitizeVoiceText strips markup, collapses whitespace and caps at a boundary', () => {
   assert.equal(sanitizeVoiceText(null), '');
   assert.equal(sanitizeVoiceText(42), '');
   assert.equal(sanitizeVoiceText('   '), '');
@@ -252,9 +250,8 @@ test('sanitizeVoiceText strips markup, collapses whitespace and caps at a bounda
   assert.ok(!capped.includes('  '));
   // Non-finite caps fall back to the default limit instead of throwing.
   assert.equal(sanitizeVoiceText('short', Number.NaN), 'short');
-});
-
-test('splitVoiceText packs sentences under the limit, respects quotes and hard-splits giant runs', () => {
+}],
+  ['splitVoiceText packs sentences under the limit, respects quotes and hard-splits giant runs', () => {
   assert.deepEqual(splitVoiceText(''), []);
   assert.deepEqual(splitVoiceText('   '), []);
   assert.deepEqual(splitVoiceText(null), []);
@@ -271,9 +268,8 @@ test('splitVoiceText packs sentences under the limit, respects quotes and hard-s
     assert.ok(chunk.length > 0 && chunk.length <= 80, `chunk length ${chunk.length}`);
   }
   assert.equal(chunks.join(' '), long.replace(/\s+/g, ' ').trim(), 'splitting is lossless');
-});
-
-test('estimateSpeechMs is bounded and scales with length and rate', () => {
+}],
+  ['estimateSpeechMs is bounded and scales with length and rate', () => {
   assert.ok(estimateSpeechMs('short', 1) >= 700);
   assert.ok(estimateSpeechMs('short', 1) <= 30_000);
   assert.ok(estimateSpeechMs('x'.repeat(1200), 1) <= 30_000);
@@ -281,13 +277,8 @@ test('estimateSpeechMs is bounded and scales with length and rate', () => {
   assert.ok(estimateSpeechMs('x'.repeat(200), 1) > estimateSpeechMs('x'.repeat(20), 1));
   assert.equal(estimateSpeechMs(null), estimateSpeechMs(''));
   assert.ok(Number.isFinite(estimateSpeechMs('x'.repeat(100), Number.NaN)));
-});
-
-// ---------------------------------------------------------------------------
-// Browser speech path (fake window.speechSynthesis)
-// ---------------------------------------------------------------------------
-
-test('speak casts the selected character: rate, pitch, volume, language and chosen voice', () => {
+}],
+  ['speak casts the selected character: rate, pitch, volume, language and chosen voice', () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector();
@@ -325,9 +316,8 @@ test('speak casts the selected character: rate, pitch, volume, language and chos
     director.stop();
     restore();
   }
-});
-
-test('queue speaks FIFO, lets high priority jump ahead, and interrupt cancels current + queue', async () => {
+}],
+  ['queue speaks FIFO, lets high priority jump ahead, and interrupt cancels current + queue', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector();
@@ -367,9 +357,8 @@ test('queue speaks FIFO, lets high priority jump ahead, and interrupt cancels cu
     director.stop();
     restore();
   }
-});
-
-test('dedupe skips a line already speaking or queued; dedupeKey overrides the text', async () => {
+}],
+  ['dedupe skips a line already speaking or queued; dedupeKey overrides the text', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector();
@@ -390,9 +379,8 @@ test('dedupe skips a line already speaking or queued; dedupeKey overrides the te
     director.stop();
     restore();
   }
-});
-
-test('a full queue rejects low priority lines and evicts its lowest priority for a higher one', async () => {
+}],
+  ['a full queue rejects low priority lines and evicts its lowest priority for a higher one', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector({ maxQueue: 2 });
@@ -418,9 +406,8 @@ test('a full queue rejects low priority lines and evicts its lowest priority for
     director.stop();
     restore();
   }
-});
-
-test('long text is split into sentence-sized utterances; onStart/onEnd fire once for the line', async () => {
+}],
+  ['long text is split into sentence-sized utterances; onStart/onEnd fire once for the line', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector({ segmentChars: 80 });
@@ -460,9 +447,8 @@ test('long text is split into sentence-sized utterances; onStart/onEnd fire once
     director.stop();
     restore();
   }
-});
-
-test('a browser synthesis error skips the line, records the error and advances the queue', async () => {
+}],
+  ['a browser synthesis error skips the line, records the error and advances the queue', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector();
@@ -481,9 +467,8 @@ test('a browser synthesis error skips the line, records the error and advances t
     director.stop();
     restore();
   }
-});
-
-test('zero installed voices: speak still attempts the browser default; the watchdog advances a silent browser', async () => {
+}],
+  ['zero installed voices: speak still attempts the browser default; the watchdog advances a silent browser', async () => {
   const synth = new FakeSynth([]);
   const restore = installWindow(synth);
   const director = new VoiceDirector({ watchdogMs: 15 });
@@ -502,9 +487,8 @@ test('zero installed voices: speak still attempts the browser default; the watch
     director.stop();
     restore();
   }
-});
-
-test('audioEngine mute cancels active speech, refuses new lines, and unmute restores speaking', () => {
+}],
+  ['audioEngine mute cancels active speech, refuses new lines, and unmute restores speaking', () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   try {
@@ -529,9 +513,8 @@ test('audioEngine mute cancels active speech, refuses new lines, and unmute rest
     audioEngine.setMuted(false);
     restore();
   }
-});
-
-test('unlock() primes the browser with a silent utterance inside a gesture; diagnostics report state', () => {
+}],
+  ['unlock() primes the browser with a silent utterance inside a gesture; diagnostics report state', () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   const director = new VoiceDirector();
@@ -558,13 +541,8 @@ test('unlock() primes the browser with a silent utterance inside a gesture; diag
     director.stop();
     restore();
   }
-});
-
-// ---------------------------------------------------------------------------
-// Feature detection / graceful no-op
-// ---------------------------------------------------------------------------
-
-test('no window, no speechSynthesis and no constructor are all safe no-ops', () => {
+}],
+  ['no window, no speechSynthesis and no constructor are all safe no-ops', () => {
   const scope = globalThis as unknown as { window?: unknown };
   const hadWindow = Object.prototype.hasOwnProperty.call(scope, 'window');
   const prior = scope.window;
@@ -621,13 +599,8 @@ test('no window, no speechSynthesis and no constructor are all safe no-ops', () 
     else delete scope.window;
     audioEngine.setMuted(false);
   }
-});
-
-// ---------------------------------------------------------------------------
-// Optional server-TTS adapter hook (no network in this module)
-// ---------------------------------------------------------------------------
-
-test('server adapter: used when browser speech is unavailable, plays the clip and records diagnostics', async () => {
+}],
+  ['server adapter: used when browser speech is unavailable, plays the clip and records diagnostics', async () => {
   const scope = globalThis as unknown as { window?: unknown };
   const hadWindow = Object.prototype.hasOwnProperty.call(scope, 'window');
   const prior = scope.window;
@@ -681,9 +654,8 @@ test('server adapter: used when browser speech is unavailable, plays the clip an
     else delete scope.window;
     audioEngine.setMuted(false);
   }
-});
-
-test('server adapter: browser remains the default path; server failure falls back to browser speech', async () => {
+}],
+  ['server adapter: browser remains the default path; server failure falls back to browser speech', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   let serverCalls = 0;
@@ -715,9 +687,8 @@ test('server adapter: browser remains the default path; server failure falls bac
     director.stop();
     restore();
   }
-});
-
-test('a slow server adapter times out to browser speech; a late clip is ignored', async () => {
+}],
+  ['a slow server adapter times out to browser speech; a late clip is ignored', async () => {
   const synth = new FakeSynth();
   const restore = installWindow(synth);
   let resolveClip: (clip: { audioUrl: string } | null) => void = () => {};
@@ -757,4 +728,56 @@ test('a slow server adapter times out to browser speech; a late clip is ignored'
     director.stop();
     restore();
   }
+}],
+];
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Browser speech path (fake window.speechSynthesis)
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Feature detection / graceful no-op
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// Optional server-TTS adapter hook (no network in this module)
+// ---------------------------------------------------------------------------
+
+
+
+
+test('voiceEngine.test.ts — 20 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'voiceEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

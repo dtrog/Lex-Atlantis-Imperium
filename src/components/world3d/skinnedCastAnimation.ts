@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {
+  attackContactFraction,
+  contactSeconds,
+} from '../../game/arenaFinisher';
 
 /** Procedural skeletal clips authored against the rigs exported by
  * scripts/blender/rig_highres_cast.py. The source meshes are rigidly skinned
@@ -38,18 +42,40 @@ export const VERDICT_CLIP_DURATIONS: Record<VerdictClipName, number> = {
 };
 export type VerdictClipState = 'idle' | 'playing' | 'held';
 
-/** Contact fractions mirror actorAnimator's authored clips. Verdicts stretch
- * these same poses over 1.2 seconds, so their variant must participate in the
- * lead calculation as well as in clip selection. */
+/** Read-only snapshot of one live animator, sampled from the AnimationMixer
+ * itself (not from intent flags) for the Wave-95 animation-truth probe. */
+export interface SkinnedAnimatorProbe {
+  state: SkeletalClipName;
+  /** Attack variant played this frame; null outside an attack. */
+  variant: SkeletalAttackVariant | null;
+  stateTime: number;
+  stateDuration: number;
+  progress: number;
+  /** Seconds from swing start to the authored contact key for this attack. */
+  contactTime: number | null;
+  /** Last sampled joint delta (radians) returned by update(). */
+  step: number;
+  verdict: VerdictClipName | null;
+  verdictState: VerdictClipState;
+  verdictTime: number;
+  verdictDuration: number;
+  /** AnimationMixer clock: strictly increasing while the mixer runs. */
+  mixerTime: number;
+  isRunning: boolean;
+}
+
+/** Contact fractions come from the authored attack clip key tables
+ * (`arenaFinisher.ts` → actorAnimator.ts): the skeleton peaks when the
+ * procedural rig peaks. Verdicts stretch these same poses over 1.2 seconds,
+ * so their variant participates in the lead calculation through the same
+ * single source as the live show's attack→hit schedule. */
 export const SKELETAL_ATTACK_PEAK_FRACTION: Record<SkeletalKind, Record<SkeletalAttackVariant, number>> = {
-  humanoid: {
-    slash: 0.50, thrust: 0.48, slam: 0.62, cast: 0.62, overhead: 0.56,
-    cleave: 0.55, claw: 0.50, bite: 0.50, combo: 0.34, salute: 0.42,
-  },
-  quadruped: {
-    slash: 0.52, thrust: 0.52, slam: 0.52, cast: 0.52, overhead: 0.52,
-    cleave: 0.52, claw: 0.52, bite: 0.50, combo: 0.52, salute: 0.52,
-  },
+  humanoid: Object.fromEntries(
+    SKELETAL_ATTACK_VARIANTS.map((variant) => [variant, attackContactFraction(variant, 'humanoid')]),
+  ) as Record<SkeletalAttackVariant, number>,
+  quadruped: Object.fromEntries(
+    SKELETAL_ATTACK_VARIANTS.map((variant) => [variant, attackContactFraction(variant, 'quadruped')]),
+  ) as Record<SkeletalAttackVariant, number>,
 };
 
 function isAttackVariant(value: string | undefined): value is SkeletalAttackVariant {
@@ -67,7 +93,7 @@ export function skeletalAttackLeadSeconds(
   variant: SkeletalAttackVariant = kind === 'humanoid' ? 'slash' : 'claw',
   duration = SKELETAL_CLIP_DURATIONS.attack,
 ): number {
-  return duration * SKELETAL_ATTACK_PEAK_FRACTION[kind][variant];
+  return contactSeconds(variant, duration, kind);
 }
 
 const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
@@ -575,6 +601,11 @@ export class SkinnedCastAnimator {
   private current: SkeletalClipName = 'idle';
   private currentAction = 'idle';
   private disposed = false;
+  private lastStep = 0;
+  private lastAttackVariant: SkeletalAttackVariant | null = null;
+  private lastStateTime = 0;
+  private lastStateDuration = 0;
+  private lastStateProgress = 0;
 
   constructor(
     private readonly cloneRoot: THREE.Object3D,
@@ -635,10 +666,40 @@ export class SkinnedCastAnimator {
   get trackCount(): number { return this.clipSet.trackCount; }
   get hasVerdictClips(): boolean { return VERDICT_CLIP_NAMES.some((name) => Boolean(this.verdictActions[name])); }
   get verdictClipName(): VerdictClipName | null { return this.verdictName; }
+  /** Playback time of the active verdict clip, read straight from its action. */
+  get verdictClipTime(): number { return this.verdictAction ? this.verdictAction.time : 0; }
+  get verdictClipDuration(): number { return this.verdictAction ? this.verdictAction.getClip().duration : 0; }
+  /** AnimationMixer clock and running flag — diagnostics only. */
+  get mixerTime(): number { return this.mixer.time; }
+  get isRunning(): boolean { return !this.disposed && this.mixer.time > 0 && this.mixer.timeScale > 0; }
+  get attackVariant(): SkeletalAttackVariant | null {
+    return this.current === 'attack' ? this.lastAttackVariant : null;
+  }
   get verdictState(): VerdictClipState {
     if (!this.verdictName || !this.verdictAction) return 'idle';
     const duration = this.verdictAction.getClip().duration;
     return this.verdictAction.time >= duration - 1e-4 ? 'held' : 'playing';
+  }
+
+  /** JSON-safe probe of what the mixer is actually doing this frame. */
+  describe(): SkinnedAnimatorProbe {
+    const variant = this.attackVariant;
+    const kind: SkeletalKind = this.clipSet.kind === 'quadruped' ? 'quadruped' : 'humanoid';
+    return {
+      state: this.current,
+      variant,
+      stateTime: this.lastStateTime,
+      stateDuration: this.lastStateDuration,
+      progress: this.lastStateProgress,
+      contactTime: variant ? contactSeconds(variant, this.lastStateDuration, kind) : null,
+      step: this.lastStep,
+      verdict: this.verdictName,
+      verdictState: this.verdictState,
+      verdictTime: this.verdictClipTime,
+      verdictDuration: this.verdictClipDuration,
+      mixerTime: this.mixer.time,
+      isRunning: this.isRunning,
+    };
   }
 
   /** World Y of the sample bone (head for humanoids) — live diagnostics. */
@@ -718,6 +779,14 @@ export class SkinnedCastAnimator {
     const next = (SKELETAL_CLIP_NAMES as string[]).includes(raw) ? (raw as SkeletalClipName) : 'idle';
     const variant = next === 'attack' ? resolvedAttackVariant(this.clipSet.kind, snapshot?.attackVariant) : undefined;
     const actionName = variant ? 'attack_' + variant : next;
+    this.lastAttackVariant = variant ?? null;
+    this.lastStateTime = snapshot && Number.isFinite(snapshot.stateTime) ? snapshot.stateTime : 0;
+    this.lastStateDuration = snapshot && Number.isFinite(snapshot.stateDuration)
+      ? Math.max(0.05, snapshot.stateDuration)
+      : SKELETAL_CLIP_DURATIONS[next];
+    this.lastStateProgress = snapshot && Number.isFinite(snapshot.progress)
+      ? THREE.MathUtils.clamp(snapshot.progress, 0, 1)
+      : 0;
     const verdictActive = this.verdictName !== null;
     if (!verdictActive && (next !== this.current || actionName !== this.currentAction)) this.transition(next, actionName);
     if (variant && snapshot) {
@@ -762,9 +831,13 @@ export class SkinnedCastAnimator {
         entry.bone.quaternion.multiply(this.flinchQuat);
       }
     }
-    if (!this.sampleBone) return 0;
+    if (!this.sampleBone) {
+      this.lastStep = 0;
+      return 0;
+    }
     const delta = this.sampleBone.quaternion.angleTo(this.lastSample);
     this.lastSample.copy(this.sampleBone.quaternion);
+    this.lastStep = delta;
     return delta;
   }
 

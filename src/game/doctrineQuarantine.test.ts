@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -30,7 +31,8 @@ const POWER_ENGINES = [
   'worldArchitect.ts',
 ];
 
-test('§0.10: no power engine imports the Codex Morum (./morality)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['§0.10: no power engine imports the Codex Morum (./morality)', () => {
   for (const file of POWER_ENGINES) {
     const source = readFileSync(join(process.cwd(), 'src/game', file), 'utf8');
     assert.ok(
@@ -38,4 +40,25 @@ test('§0.10: no power engine imports the Codex Morum (./morality)', () => {
       `${file} must not import ./morality — use ./moralCompass for chargen or ./doctrineStance for conduct (§0.10)`
     );
   }
+}],
+];
+
+test('doctrineQuarantine.test.ts — 1 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'doctrineQuarantine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

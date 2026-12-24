@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AudienceFallbackCampaign } from './audienceEngine';
@@ -17,7 +18,8 @@ const PROFILE = {
   traitIds: ['ascetic_jurist' as const, 'silver_tongued' as const],
 };
 
-test('Formal Audiences with Imperator and Councils resolve ambitions, law changes, and missions cleanly', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Formal Audiences with Imperator and Councils resolve ambitions, law changes, and missions cleanly', () => {
   assert.equal(AUDIENCE_AUTHORITIES.length, 5);
   let state = createInitialCampaign(PROFILE);
   const prevDominance = state.dominance;
@@ -60,9 +62,8 @@ test('Formal Audiences with Imperator and Councils resolve ambitions, law change
   );
   assert.ok(missionAud.commissionedMission, 'Mission audience grants a playable commission');
   assert.equal(missionAud.commissionedMission?.missionType, 'assassination');
-});
-
-test('one petition per cycle: a second audience in the same cycle mints nothing', () => {
+}],
+  ['one petition per cycle: a second audience in the same cycle mints nothing', () => {
   let state = createInitialCampaign(PROFILE);
   const heard = buildFallbackAudienceOutcome(
     state,
@@ -92,9 +93,8 @@ test('one petition per cycle: a second audience in the same cycle mints nothing'
   assert.equal(refused.culturaeEntries.length, sealedLore, 'no second audience is recorded');
   assert.match(refused.markusBriefing, /already received you this cycle/i);
   assert.equal(refused.lastAudienceCycle, state.cycle, 'the stamp is untouched by a refusal');
-});
-
-test('the next cycle admits the next petition', () => {
+}],
+  ['the next cycle admits the next petition', () => {
   let state = createInitialCampaign(PROFILE);
   const first = buildFallbackAudienceOutcome(state, 'imperator', 'ambitions', 'Patronage, please.');
   state = applyAudienceOutcome(state, first);
@@ -108,9 +108,8 @@ test('the next cycle admits the next petition', () => {
   assert.equal(state.lastAudienceCycle, state.cycle);
   assert.ok(state.dominance > afterFirstDominance, 'the new cycle pays out again');
   assert.equal(state.culturaeEntries.length, afterFirstLore + 1, 'a second audience is recorded');
-});
-
-test('applyAudienceOutcome ignores non-finite deltas instead of poisoning campaign arithmetic', () => {
+}],
+  ['applyAudienceOutcome ignores non-finite deltas instead of poisoning campaign arithmetic', () => {
   const state = createInitialCampaign(PROFILE);
   const outcome = buildFallbackAudienceOutcome(
     state,
@@ -131,9 +130,8 @@ test('applyAudienceOutcome ignores non-finite deltas instead of poisoning campai
   assert.ok(Number.isFinite(next.dinarii));
   assert.ok(Number.isFinite(next.dominance));
   assert.ok(Number.isFinite(next.ethicalScore));
-});
-
-test('the deterministic fallback accepts a minimal server-shaped campaign and empty nation lists', () => {
+}],
+  ['the deterministic fallback accepts a minimal server-shaped campaign and empty nation lists', () => {
   const minimal: AudienceFallbackCampaign = {
     profile: { name: 'Valerius Corvus' },
     ethicalScore: 0,
@@ -154,9 +152,8 @@ test('the deterministic fallback accepts a minimal server-shaped campaign and em
   assert.ok(mission.commissionedMission, 'request_mission still commissions with no nations');
   assert.equal(typeof mission.commissionedMission!.targetNationId, 'string');
   assert.ok(mission.commissionedMission!.title.length > 0);
-});
-
-test('the audience fallback reflects the Imperator temperament back at the player', () => {
+}],
+  ['the audience fallback reflects the Imperator temperament back at the player', () => {
   const benevolent = buildFallbackAudienceOutcome(
     { ...createInitialCampaign(PROFILE), imperatorWickedness: -80 },
     'council_ethics',
@@ -172,4 +169,30 @@ test('the audience fallback reflects the Imperator temperament back at the playe
   assert.ok(benevolent.speech.includes('trust as a healer'), 'a benevolent throne is trusted');
   assert.ok(monstrous.speech.includes('fears as a monster'), 'a monstrous throne is feared');
   assert.notEqual(benevolent.speech, monstrous.speech, 'the throne voice depends on temperament');
+}],
+];
+
+
+
+
+
+
+test('audienceEngine.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'audienceEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,8 @@ const raceUnit = (over: Partial<RaceEntrant>): RaceEntrant => ({
   humiliation: 10, fatness: 10, hunger: 10, spectacleTags: [], model: 'humanoid', entrantNote: '', ...over,
 });
 
-test('female and male heirs, Mädchen and Unterkinder select the new sex-matched heir skins', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['female and male heirs, Mädchen and Unterkinder select the new sex-matched heir skins', () => {
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, gender: 'female' }, campaign, false, false), 'heir_female');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, gender: 'male' }, campaign, false, false), 'heir_male');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Atlantis Mädchen Elite Cadet', gender: 'male' }, campaign, false, false), 'heir_female', 'the Mädchen title outranks a legacy wrong gender field');
@@ -27,16 +29,14 @@ test('female and male heirs, Mädchen and Unterkinder select the new sex-matched
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Unterkind Branded Child', gender: 'male' }, campaign, false, false), 'heir_male', 'the male First Blood Unterkind gets the male heir art');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Citadel Citizen', visualArchetype: 'citizen', gender: 'female' }, campaign, false, false), 'vanguard', 'ordinary female fighters still use the established vanguard');
   assert.equal(skeletalModelForCombatUnit({ ...BASE_UNIT, roleTag: 'Consort', visualArchetype: 'spouse', gender: 'male' }, campaign, false, false), 'citizen', 'a male consort remains a citizen');
-});
-
-test('child racers take their skin from the dynasty gender map passed by the app', () => {
+}],
+  ['child racers take their skin from the dynasty gender map passed by the app', () => {
   assert.equal(skeletalModelForRaceEntrant(raceUnit({ kind: 'child', id: 'heir_probe' }), { heir_probe: 'female' }), 'heir_female');
   assert.equal(skeletalModelForRaceEntrant(raceUnit({ kind: 'child', id: 'heir_probe' }), { heir_probe: 'male' }), 'heir_male');
   assert.equal(skeletalModelForRaceEntrant(raceUnit({ kind: 'child', id: 'unmapped' }), {}), 'heir_male');
   assert.equal(skeletalModelForRaceEntrant(raceUnit({ kind: 'slave', model: 'humanoid' }), {}), 'executioner', 'adult entrants do not accidentally get heir art');
-});
-
-test('world, battle, race and retinue wiring all point at the new heir skins', () => {
+}],
+  ['world, battle, race and retinue wiring all point at the new heir skins', () => {
   const view = readFileSync(join(process.cwd(), 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(view.includes("const heirGender = heir.gender === 'female' || heir.madchen?.enrolled ? 'female' : 'male'"));
   assert.ok(view.includes("rig.root.userData.highResModel = heirGender === 'female' ? 'heir_female' : 'heir_male'"));
@@ -51,4 +51,27 @@ test('world, battle, race and retinue wiring all point at the new heir skins', (
   assert.ok(battle.includes('if (/mädchen|maedchen/i.test(unit.roleTag)) return \'heir_female\';'));
   assert.ok(!battle.includes("if (/unterkind/i.test(unit.roleTag)) return 'heir_male';"), 'no blanket Unterkind-male route may override recorded sex');
   assert.ok(battle.includes("case 'heir':\n      return gender === 'female' ? 'heir_female' : 'heir_male';"));
+}],
+];
+
+
+
+test('heirModels.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'heirModels.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

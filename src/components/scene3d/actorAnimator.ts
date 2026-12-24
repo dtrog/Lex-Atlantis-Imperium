@@ -365,7 +365,7 @@ type BeastClipId = 'claw' | 'bite';
  * at the right hand and extends along local +Y, so weapon `rotation.x` tips the
  * blade fore/aft and `rotation.z` sweeps it sideways.
  */
-const HUMANOID_ATTACK_CLIPS: Record<HumanoidClipId, AttackClip> = {
+export const HUMANOID_ATTACK_CLIPS: Record<HumanoidClipId, AttackClip> = {
   slash: {
     // Horizontal sweep: coil right/back, whip the blade across the chest.
     keys: [
@@ -854,7 +854,7 @@ const HUMANOID_ATTACK_CLIPS: Record<HumanoidClipId, AttackClip> = {
  * Beast strike clips. The rig reuses `beastLegs` order
  * `[frontLeft, frontRight, backLeft, backRight]`; forelegs are 0/1.
  */
-const BEAST_ATTACK_CLIPS: Record<BeastClipId, AttackClip> = {
+export const BEAST_ATTACK_CLIPS: Record<BeastClipId, AttackClip> = {
   claw: {
     // Rear up on the haunches, then rake both forepaws down and across.
     keys: [

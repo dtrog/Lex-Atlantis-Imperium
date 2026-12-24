@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign, hasLegislativeAuthority, petitionLaw } from './strategyEngine';
@@ -23,13 +24,13 @@ const PROFILE = {
 
 const base = (): CampaignState => createInitialCampaign(PROFILE);
 
-test('the Speculator (State Security Commission) office exists', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Speculator (State Security Commission) office exists', () => {
   const office = DOCTRINAL_OFFICES.find((o) => o.id === 'speculator');
   assert.ok(office, 'the State Security agent office is registered');
   assert.match(office!.councilBody, /Commissio Securitatis/i);
-});
-
-test('the Speculator dossier matches the State Security guide', () => {
+}],
+  ['the Speculator dossier matches the State Security guide', () => {
   const office = DOCTRINAL_OFFICES.find((o) => o.id === 'speculator')!;
   assert.equal(office.rank, 6);
   assert.equal(office.title, 'Speculator Civitatis');
@@ -43,9 +44,8 @@ test('the Speculator dossier matches the State Security guide', () => {
   assert.equal(office.alignmentRequirement, 'any');
   assert.equal(office.passiveBonus.schemeBonus, 12);
   assert.equal(office.passiveBonus.attackBonus, 3);
-});
-
-test('a successful Speculator investiture invokes the Markus takeover', () => {
+}],
+  ['a successful Speculator investiture invokes the Markus takeover', () => {
   const start = base();
   const ready: CampaignState = {
     ...start,
@@ -76,9 +76,8 @@ test('a successful Speculator investiture invokes the Markus takeover', () => {
   assert.equal(result.state.markusAttention?.takenOver, true);
   assert.equal(result.state.markusTakeover?.previousCompanionId, start.profile.companionId);
   assert.match(result.message, /Markus Vellus has taken his place/i);
-});
-
-test('holding the Speculator office tightens State Control each cycle', () => {
+}],
+  ['holding the Speculator office tightens State Control each cycle', () => {
   const b = base();
   assert.equal(isSpeculator(b), false);
   const spec: CampaignState = { ...b, currentOfficeId: 'speculator', markusBriefing: 'Existing cycle briefing.' };
@@ -87,9 +86,8 @@ test('holding the Speculator office tightens State Control each cycle', () => {
   assert.match(next.markusBriefing, /Existing cycle briefing/, 'the cycle briefing is preserved');
   assert.match(next.markusBriefing, /State Control 15%/, 'the Commission line is appended');
   assert.equal(stepStateSecurity(b), b, 'no-op without the office');
-});
-
-test('stateControlSuppression scales 0-5 with State Control and stays bounded', () => {
+}],
+  ['stateControlSuppression scales 0-5 with State Control and stays bounded', () => {
   assert.equal(stateControlSuppression(0), 0);
   assert.equal(stateControlSuppression(10), 1);
   assert.equal(stateControlSuppression(19), 1);
@@ -100,9 +98,8 @@ test('stateControlSuppression scales 0-5 with State Control and stays bounded', 
   assert.equal(stateControlSuppression(100), 5);
   assert.equal(stateControlSuppression(-50), 0, 'clamped at the floor');
   assert.equal(stateControlSuppression(999), 5, 'clamped at the ceiling');
-});
-
-test('conductSurveillanceSweep is gated to Speculator/Imperator, 25 State Control and 120 DA', () => {
+}],
+  ['conductSurveillanceSweep is gated to Speculator/Imperator, 25 State Control and 120 DA', () => {
   // A non-Speculator cannot sweep.
   const civis = { ...base(), dinarii: 5000, stateControl: 50 };
   assert.equal(conductSurveillanceSweep(civis).ok, false);
@@ -114,9 +111,8 @@ test('conductSurveillanceSweep is gated to Speculator/Imperator, 25 State Contro
   // Speculator without the purse cannot sweep.
   const poor = { ...base(), currentOfficeId: 'speculator' as const, dinarii: 50, stateControl: 50 };
   assert.equal(conductSurveillanceSweep(poor).ok, false);
-});
-
-test('conductSurveillanceSweep spends 120 DA, cools suspicion, and lowers Opposition for +2 Tyranny', () => {
+}],
+  ['conductSurveillanceSweep spends 120 DA, cools suspicion, and lowers Opposition for +2 Tyranny', () => {
   const spec: CampaignState = {
     ...base(),
     currentOfficeId: 'speculator',
@@ -133,9 +129,8 @@ test('conductSurveillanceSweep spends 120 DA, cools suspicion, and lowers Opposi
   assert.equal(res.state.alignment.tyranny, spec.alignment.tyranny + 2);
   assert.equal(res.state.stateControl, 40, 'State Control is not consumed');
   assert.match(res.state.markusBriefing, /Surveillance sweep/, 'the success is reported in the briefing');
-});
-
-test('conductSurveillanceSweep clamps suspicion and Opposition at zero, and the Imperator may sweep', () => {
+}],
+  ['conductSurveillanceSweep clamps suspicion and Opposition at zero, and the Imperator may sweep', () => {
   const atZero: CampaignState = {
     ...base(),
     currentOfficeId: 'speculator',
@@ -151,9 +146,8 @@ test('conductSurveillanceSweep clamps suspicion and Opposition at zero, and the 
 
   const imperator = { ...base(), currentOfficeId: 'imperator' as const, dinarii: 5000, stateControl: 60 };
   assert.equal(conductSurveillanceSweep(imperator).ok, true);
-});
-
-test('corrupt surveillance numbers degrade safely instead of poisoning Opposition', () => {
+}],
+  ['corrupt surveillance numbers degrade safely instead of poisoning Opposition', () => {
   // `stateControlSuppression(NaN)` previously returned NaN, which would turn
   // strategyEngine's Opposition easing into NaN for the whole campaign.
   assert.equal(stateControlSuppression(Number.NaN), 0);
@@ -178,17 +172,15 @@ test('corrupt surveillance numbers degrade safely instead of poisoning Oppositio
 
   const broke: CampaignState = { ...corrupt, dinarii: Number.NaN };
   assert.equal(conductSurveillanceSweep(broke).ok, false, 'a corrupted purse cannot pay the sweep');
-});
-
-test('forceMarkusTakeover installs Markus and records the old companion (idempotent)', () => {
+}],
+  ['forceMarkusTakeover installs Markus and records the old companion (idempotent)', () => {
   const taken = forceMarkusTakeover(base());
   assert.equal(taken.profile.companionId, 'markus');
   assert.equal(taken.markusAttention?.takenOver, true);
   assert.equal(taken.markusTakeover?.previousCompanionId, 'sentinel');
   assert.equal(forceMarkusTakeover(taken), taken, 'idempotent');
-});
-
-test('legislation: only the Legifer/Imperator draft directly; everyone else petitions', () => {
+}],
+  ['legislation: only the Legifer/Imperator draft directly; everyone else petitions', () => {
   const start: CampaignState = { ...base(), dinarii: 5000 };
   assert.equal(hasLegislativeAuthority(start), false);
   assert.equal(hasLegislativeAuthority({ ...start, currentOfficeId: 'legifer' }), true);
@@ -202,4 +194,35 @@ test('legislation: only the Legifer/Imperator draft directly; everyone else peti
   // A realm of sufficient leverage enacts the law through the petition.
   const enacted = petitionLaw({ ...start, dominance: 40 }, 'law_mimetic_incursion');
   assert.ok(enacted.enactedLawIds.includes('law_mimetic_incursion'));
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('stateSecurityEngine.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'stateSecurityEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

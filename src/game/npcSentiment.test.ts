@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -15,7 +16,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('public mood: virtue and peace earn trust; surveillance and hunger breed fear and resentment', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['public mood: virtue and peace earn trust; surveillance and hunger breed fear and resentment', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const good: CampaignState = {
     ...base,
@@ -44,17 +46,15 @@ test('public mood: virtue and peace earn trust; surveillance and hunger breed fe
   assert.ok(bm.resentment > gm.resentment, 'grievance breeds resentment');
   assert.equal(gm.dominant, 'trust');
   assert.ok(bm.dominant === 'fear' || bm.dominant === 'resentment', 'a cruel, hungry realm is feared or resented');
-});
-
-test('stateControl is now consumed: raising surveillance shifts the mood', () => {
+}],
+  ['stateControl is now consumed: raising surveillance shifts the mood', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const low = computePublicMood({ ...base, stateControl: 10 });
   const high = computePublicMood({ ...base, stateControl: 90 });
   assert.ok(high.fear > low.fear, 'surveillance raises fear');
   assert.ok(high.trust < low.trust, 'surveillance erodes trust');
-});
-
-test('publicMoodLine is silent on quiet cycles and speaks when the mood is intense', () => {
+}],
+  ['publicMoodLine is silent on quiet cycles and speaks when the mood is intense', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const quiet = publicMoodLine({
     ...base,
@@ -82,9 +82,8 @@ test('publicMoodLine is silent on quiet cycles and speaks when the mood is inten
   });
   assert.equal(typeof trustful, 'string');
   assert.ok(trustful!.includes('affection'), 'a trusted realm speaks of affection');
-});
-
-test('Wave 89 — domestic White keeps trust and eases resentment; domestic Black buys fear', () => {
+}],
+  ['Wave 89 — domestic White keeps trust and eases resentment; domestic Black buys fear', () => {
   const starter = createInitialCampaign(PROFILE);
   const before = computePublicMood(starter);
 
@@ -99,9 +98,8 @@ test('Wave 89 — domestic White keeps trust and eases resentment; domestic Blac
   const afterBlack = computePublicMood(blackRes.state);
   assert.ok(afterBlack.fear > afterWhite.fear, 'Black buys more fear than White');
   assert.ok(afterBlack.trust < afterWhite.trust, 'Black spends trust that White did not');
-});
-
-test('Wave 89 — a legacy save without propagandaBelief returns today\'s mood exactly', () => {
+}],
+  ['Wave 89 — a legacy save without propagandaBelief returns today\'s mood exactly', () => {
   const legacy = createInitialCampaign(PROFILE);
   assert.equal(legacy.propagandaBelief, undefined, 'the starter campaign carries no belief field');
   const legacyMood = computePublicMood(legacy);
@@ -121,5 +119,30 @@ test('Wave 89 — a legacy save without propagandaBelief returns today\'s mood e
     normalizeCampaign(after).propagandaBelief,
     after.propagandaBelief,
     'a belief-bearing save round-trips through normalization'
+  );
+}],
+];
+
+
+
+
+
+test('npcSentiment.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'npcSentiment.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

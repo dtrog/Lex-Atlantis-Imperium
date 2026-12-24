@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -29,7 +30,8 @@ function withSpouse(base: CampaignState): CampaignState {
   };
 }
 
-test('the tavern earns, pours and creates dependence', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the tavern earns, pours and creates dependence', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const campaign = ensureTavern({ ...base, dinarii: 1000 });
   const stock = campaign.tavernState!.stock;
@@ -46,23 +48,8 @@ test('the tavern earns, pours and creates dependence', () => {
   const treated = treatAlcoholism({ ...stepped, dinarii: 1000 }, 'spouse');
   assert.equal(treated.ok, true);
   assert.ok((treated.state.spouseState?.alcoholism ?? 0) < before);
-});
-
-const TEST_SLAVE: Slave = {
-  id: 'slave_tavern_test',
-  name: 'Dama',
-  gender: 'female',
-  origin: 'Captured',
-  capturedCycle: 1,
-  stats: { might: 4, agility: 5, intellect: 3, charisma: 4, cunning: 3, resilience: 5 },
-  working: true,
-  health: 80,
-  workRate: 40,
-  rations: 'full',
-  alcoholism: 20,
-};
-
-test('serving or treating a spouse is refused when there is no spouse, not redirected to a slave', () => {
+}],
+  ['serving or treating a spouse is refused when there is no spouse, not redirected to a slave', () => {
   const noSpouse = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000, slaves: [{ ...TEST_SLAVE }] });
 
   const served = serveDrink(noSpouse, 'spouse');
@@ -73,18 +60,16 @@ test('serving or treating a spouse is refused when there is no spouse, not redir
   assert.equal(treated.ok, false, 'treating a nonexistent spouse is refused');
   assert.equal(treated.state.dinarii, noSpouse.dinarii, 'no treatment fee is charged');
   assert.equal(treated.state.slaves[0].alcoholism, TEST_SLAVE.alcoholism, 'a slave is not treated instead');
-});
-
-test('restocking with a non-finite quantity cannot poison the treasury with NaN', () => {
+}],
+  ['restocking with a non-finite quantity cannot poison the treasury with NaN', () => {
   const campaign = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000 });
   const restocked = buyTavernStock(campaign, Number.NaN);
   assert.equal(restocked.ok, false, 'a NaN quantity is rejected');
   assert.ok(Number.isFinite(restocked.state.dinarii), 'dinarii stays finite');
   assert.equal(restocked.state.dinarii, campaign.dinarii);
   assert.equal(restocked.state.tavernState!.stock, campaign.tavernState!.stock);
-});
-
-test('the bartender can set the drink price, bounded and finite', () => {
+}],
+  ['the bartender can set the drink price, bounded and finite', () => {
   const campaign = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000 });
 
   const priced = setDrinkPrice(campaign, 20);
@@ -102,9 +87,8 @@ test('the bartender can set the drink price, bounded and finite', () => {
     assert.equal(rejected.ok, false, `price ${bad} is rejected`);
     assert.equal(rejected.state.tavernState!.pricePerDrink, campaign.tavernState!.pricePerDrink);
   }
-});
-
-test('a forged non-finite tavern price cannot poison the treasury', () => {
+}],
+  ['a forged non-finite tavern price cannot poison the treasury', () => {
   const base = ensureTavern({ ...createInitialCampaign(PROFILE), dinarii: 1000, cycle: 2 });
   const forged = {
     ...base,
@@ -116,4 +100,43 @@ test('a forged non-finite tavern price cannot poison the treasury', () => {
   assert.ok(Number.isFinite(stepped.tavernState!.revenue), 'revenue stays finite');
   assert.ok(Number.isFinite(stepped.tavernState!.stock), 'stock stays finite');
   assert.equal(stepped.tavernState!.pricePerDrink, 8, 'a corrupt price falls back to the house default');
+}],
+];
+
+const TEST_SLAVE: Slave = {
+  id: 'slave_tavern_test',
+  name: 'Dama',
+  gender: 'female',
+  origin: 'Captured',
+  capturedCycle: 1,
+  stats: { might: 4, agility: 5, intellect: 3, charisma: 4, cunning: 3, resilience: 5 },
+  working: true,
+  health: 80,
+  workRate: 40,
+  rations: 'full',
+  alcoholism: 20,
+};
+
+
+
+
+
+test('tavernEngine.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'tavernEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

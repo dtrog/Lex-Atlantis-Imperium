@@ -6,6 +6,7 @@
  * Randomness is injectable for tests; the renderer never rolls its own props.
  */
 import type { HumiliationPropId, SpectacleHumiliation } from './types';
+import type { ArenaSfxCue } from './arenaAudio';
 
 export interface HumiliationPropDef {
   id: HumiliationPropId;
@@ -76,4 +77,24 @@ export function assignHumiliationProps(
 export function humiliationPropList(entries: readonly SpectacleHumiliation[] | undefined): string {
   const list = entries ?? [];
   return list.map((entry) => `${entry.name} — ${entry.propLabel}`).join(' · ');
+}
+
+/**
+ * Wave 96 — W2-AUDIO-16: each mockery rig has its own voice in the cue
+ * catalog. Pure map (kept off HUMILIATION_PROP_DEFS so the defs stay data-only)
+ * and total: an unknown id falls back to the pacifier squeak, never throws.
+ */
+const HUMILIATION_PROP_SOUNDS: Readonly<Record<HumiliationPropId, ArenaSfxCue>> = {
+  rubber_chicken: 'chicken_honk',
+  pacifier_scepter: 'pacifier_squeak',
+  pram_of_the_fallen: 'pram_creak',
+  cap_and_bells: 'jester_bells',
+  diaper_of_shame: 'raspberry_rasp',
+};
+
+export function humiliationPropSound(propId: string): ArenaSfxCue {
+  if (typeof propId !== 'string') return 'pacifier_squeak';
+  return Object.prototype.hasOwnProperty.call(HUMILIATION_PROP_SOUNDS, propId)
+    ? HUMILIATION_PROP_SOUNDS[propId as HumiliationPropId]
+    : 'pacifier_squeak';
 }

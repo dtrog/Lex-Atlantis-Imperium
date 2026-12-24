@@ -3173,7 +3173,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="px-2.5 py-2 rounded border border-[#6E2D34] bg-[#221216] hover:border-[#F08E8E] text-left text-xs text-[#EAE1D0]"
                     >
                       <div className="font-semibold text-[#F08E8E]">Pickpocket Purse</div>
-                      <div className="text-[10px] text-[#A39887]">CUN+THF · Steal 80 DA · -16 Ethics</div>
+                      <div className="text-[10px] text-[#A39887]">CUN+THF · up to 80 DA, once per cycle · -16 Ethics</div>
                     </button>
                     <button
                       type="button"
@@ -3184,7 +3184,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="px-2.5 py-2 rounded border border-[#8C262E] bg-[#291015] hover:border-[#FF6B74] text-left text-xs text-[#EAE1D0]"
                     >
                       <div className="font-semibold text-[#FF8C94]">Ruthless Extortion</div>
-                      <div className="text-[10px] text-[#A39887]">Pure Evil · +115 DA · -24 Ethics</div>
+                      <div className="text-[10px] text-[#A39887]">Pure Evil · up to 115 DA, once per cycle · -24 Ethics</div>
                     </button>
                     {stage !== 'citizen' && (
                       <button

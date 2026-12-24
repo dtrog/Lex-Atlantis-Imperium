@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -67,7 +68,8 @@ function report(partial: Partial<ArenaFighterReport> = {}): ArenaFighterReport {
   };
 }
 
-test('the epithet catalog is complete, ordered and unique', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the epithet catalog is complete, ordered and unique', () => {
   assert.equal(ARENA_EPITHETS.length, 7);
   assert.equal(new Set(ARENA_EPITHET_IDS).size, 7);
   const priorities = ARENA_EPITHETS.map((e) => e.priority);
@@ -88,9 +90,8 @@ test('the epithet catalog is complete, ordered and unique', () => {
   assert.equal(getArenaEpithet('jester')?.label, 'the Laughing-Stock');
   assert.equal(getArenaEpithet('scarred')?.label, 'the Scarred');
   assert.equal(getArenaEpithet('blooded')?.label, 'the Blooded');
-});
-
-test('normalizeArenaCareers drops corrupt entries and repairs impossible stats', () => {
+}],
+  ['normalizeArenaCareers drops corrupt entries and repairs impossible stats', () => {
   const normalized = normalizeArenaCareers({
     [PET_KEY]: {
       fighterKey: PET_KEY,
@@ -117,9 +118,8 @@ test('normalizeArenaCareers drops corrupt entries and repairs impossible stats',
   assert.deepEqual(normalizeArenaCareers(null), {});
   assert.deepEqual(normalizeArenaCareers([]), {});
   assert.deepEqual(normalizeArenaCareers('nope'), {});
-});
-
-test('recordArenaCareers counts bouts, wins, streaks and last bout cycle', () => {
+}],
+  ['recordArenaCareers counts bouts, wins, streaks and last bout cycle', () => {
   const base = baseCampaign(5);
   assert.equal(recordArenaCareers(base, { victory: true } as never), base, 'no report, no change');
 
@@ -171,18 +171,16 @@ test('recordArenaCareers counts bouts, wins, streaks and last bout cycle', () =>
   );
   assert.equal(winWithFallen.arenaCareers?.[PET_KEY].wins, 2, 'victory while fallen is not a personal win');
   assert.equal(winWithFallen.arenaCareers?.[PET_KEY].currentStreak, 0);
-});
-
-test('one fighter is counted once per outcome even if reported twice', () => {
+}],
+  ['one fighter is counted once per outcome even if reported twice', () => {
   const next = recordArenaCareers(baseCampaign(5), {
     victory: true,
     arenaFighters: [report(), report({ unitId: 'pet_duplicate' })],
   } as never);
   assert.equal(next.arenaCareers?.[PET_KEY].bouts, 1);
   assert.equal(next.arenaCareers?.[PET_KEY].wins, 1);
-});
-
-test('career thresholds yield the right byname, with the catalog priority on ties', () => {
+}],
+  ['career thresholds yield the right byname, with the catalog priority on ties', () => {
   // Five wins: the Crowd's Own beats the Unbroken and Blooded.
   const champion = withCareer(career({ bouts: 5, wins: 5, currentStreak: 3, bestStreak: 3 }));
   assert.deepEqual(
@@ -210,9 +208,8 @@ test('career thresholds yield the right byname, with the catalog priority on tie
   // No career, no gear, no wound: no byname.
   assert.deepEqual(arenaEpithetsForFighter(baseCampaign(), PET_KEY), []);
   assert.equal(arenaTitleForFighter(baseCampaign(), PET_KEY), null);
-});
-
-test('gear and wounds change the byname — the Shamed beats the Laughing-Stock beats the Scarred', () => {
+}],
+  ['gear and wounds change the byname — the Shamed beats the Laughing-Stock beats the Scarred', () => {
   const gearCampaign = (weaponId: string, extra: Partial<CampaignState> = {}) => ({
     ...withCareer(career({ bouts: 1, wins: 1, currentStreak: 1, bestStreak: 1 }), {
       arenaArmory: [weaponId as never],
@@ -259,17 +256,15 @@ test('gear and wounds change the byname — the Shamed beats the Laughing-Stock 
     arenaEpithetsForFighter(sword, PET_KEY).map((e) => e.id),
     ['blooded']
   );
-});
-
-test('arenaTitleForUnit maps a live pet unit id and ignores the sovereign and enemies', () => {
+}],
+  ['arenaTitleForUnit maps a live pet unit id and ignores the sovereign and enemies', () => {
   const champion = withCareer(career({ bouts: 5, wins: 5, currentStreak: 5, bestStreak: 5 }));
   assert.equal(arenaTitleForUnit(champion, `pet_${PET}`)?.id, 'crowd_own');
   assert.equal(arenaTitleForUnit(champion, 'hero'), null);
   assert.equal(arenaTitleForUnit(champion, 'companion'), null);
   assert.equal(arenaTitleForUnit(champion, 'enemy_gladiator'), null);
-});
-
-test('arenaLegendBoard ranks careers by wins, streak, bouts and key with a limit', () => {
+}],
+  ['arenaLegendBoard ranks careers by wins, streak, bouts and key with a limit', () => {
   const campaign: CampaignState = {
     ...baseCampaign(5),
     arenaCareers: {
@@ -292,9 +287,8 @@ test('arenaLegendBoard ranks careers by wins, streak, bouts and key with a limit
   assert.equal(arenaLegendBoard(campaign, 2).length, 2);
   assert.deepEqual(arenaLegendBoard(baseCampaign()), []);
   assert.equal(arenaCareerFor(campaign, PET_KEY)?.wins, 5);
-});
-
-test('a settled arena victory writes the fighter career through applyCombatOutcome', () => {
+}],
+  ['a settled arena victory writes the fighter career through applyCombatOutcome', () => {
   const campaign = baseCampaign(3);
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const won = { ...combat, phase: 'victory' as const };
@@ -317,9 +311,8 @@ test('a settled arena victory writes the fighter career through applyCombatOutco
   delete legacyOutcome.arenaFighters;
   const legacy = applyCombatOutcome(baseCampaign(3), legacyOutcome as never);
   assert.equal(legacy.arenaCareers, undefined);
-});
-
-test('normalizeArenaCareers validates before capping: corrupt leading rows never evict valid careers', () => {
+}],
+  ['normalizeArenaCareers validates before capping: corrupt leading rows never evict valid careers', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < 100; i += 1) raw[`bad${i}`] = i % 2 === 0 ? null : 42;
   // Array-valued rows are corrupt records too and must not consume a cap slot.
@@ -340,4 +333,34 @@ test('normalizeArenaCareers validates before capping: corrupt leading rows never
   assert.equal(Object.keys(normalized).length, 64);
   assert.equal(normalized['slave:valid0']?.name, 'Valid 0', 'the first valid career survives corrupt leading rows');
   assert.equal(normalized['slave:valid64'], undefined, 'valid entries still cap at 64');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('arenaHonour.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaHonour.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

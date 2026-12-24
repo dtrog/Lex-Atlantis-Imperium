@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -133,7 +134,8 @@ function heirFixture(overrides: Partial<DynastyHeir> = {}): DynastyHeir {
 // Market price math
 // ---------------------------------------------------------------------------
 
-test('getEffectiveBuyPrice applies a capped barter/charisma discount and floors at 40 DA', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['getEffectiveBuyPrice applies a capped barter/charisma discount and floors at 40 DA', () => {
   const listing = listingFixture({ buyPrice: 100 });
   // bartering 5 → 10, charisma 10 → floor(12) = 12, so 22% discount → 78 DA.
   assert.equal(getEffectiveBuyPrice(listing, marketCampaign()), 78);
@@ -148,9 +150,8 @@ test('getEffectiveBuyPrice applies a capped barter/charisma discount and floors 
   // The effective price never drops below 40 DA even with a heavy discount.
   const cheap = listingFixture({ buyPrice: 50 });
   assert.equal(getEffectiveBuyPrice(cheap, maxed), 40);
-});
-
-test('getStealSuccessScore compares cunning + stealth + agility against the listing difficulty', () => {
+}],
+  ['getStealSuccessScore compares cunning + stealth + agility against the listing difficulty', () => {
   const listing = listingFixture({ stealDifficulty: 50 });
   const campaign = marketCampaign();
   const check = getStealSuccessScore(listing, campaign);
@@ -164,9 +165,8 @@ test('getStealSuccessScore compares cunning + stealth + agility against the list
     civicSkills: { ...DEFAULT_SKILLS, stealthThievery: 0 },
   });
   assert.equal(getStealSuccessScore(listing, weak).willSucceed, false);
-});
-
-test('buyMarketItem purchases cleanly, deducting the effective price and adding the item', () => {
+}],
+  ['buyMarketItem purchases cleanly, deducting the effective price and adding the item', () => {
   const listing = listingFixture({ buyPrice: 100 });
   const campaign = marketCampaign({ marketListings: [listing] });
   const price = getEffectiveBuyPrice(listing, campaign);
@@ -180,9 +180,8 @@ test('buyMarketItem purchases cleanly, deducting the effective price and adding 
   assert.equal(result.state.inventory[0].name, 'Test Gladius');
   assert.ok(result.state.inventory[0].id.startsWith('item_test_gladius_bought_'));
   assert.equal(result.state.marketListings[0].stock, 0);
-});
-
-test('buyMarketItem refuses out-of-stock and underfunded purchases without mutating state', () => {
+}],
+  ['buyMarketItem refuses out-of-stock and underfunded purchases without mutating state', () => {
   const outOfStock = marketCampaign({ marketListings: [listingFixture({ stock: 0 })] });
   const empty = buyMarketItem(outOfStock, 'mkt_test_gladius');
   assert.equal(empty.ok, false);
@@ -194,9 +193,8 @@ test('buyMarketItem refuses out-of-stock and underfunded purchases without mutat
   assert.equal(poor.ok, false);
   assert.match(poor.message, /Need .* DA to purchase/);
   assert.equal(poor.state, broke);
-});
-
-test('barterMarketItem trades resources without spending dinarii', () => {
+}],
+  ['barterMarketItem trades resources without spending dinarii', () => {
   const listing = listingFixture({ barterMaterials: { promethium: 2, sovereignGold: 1 } });
   const campaign = marketCampaign({
     marketListings: [listing],
@@ -212,9 +210,8 @@ test('barterMarketItem trades resources without spending dinarii', () => {
   assert.equal(result.state.civicSkills.bartering, campaign.civicSkills.bartering + 1);
   assert.equal(result.state.inventory.length, campaign.inventory.length + 1);
   assert.equal(result.state.marketListings[0].stock, 0);
-});
-
-test('barterMarketItem rejects empty stalls and missing materials', () => {
+}],
+  ['barterMarketItem rejects empty stalls and missing materials', () => {
   const empty = marketCampaign({ marketListings: [listingFixture({ stock: 0 })] });
   const gone = barterMarketItem(empty, 'mkt_test_gladius');
   assert.equal(gone.ok, false);
@@ -228,9 +225,8 @@ test('barterMarketItem rejects empty stalls and missing materials', () => {
   assert.equal(short.ok, false);
   assert.match(short.message, /Insufficient promethium/);
   assert.equal(short.state, poor);
-});
-
-test('stealMarketItem succeeds with a high enough score, staining ethics and the shadow axis', () => {
+}],
+  ['stealMarketItem succeeds with a high enough score, staining ethics and the shadow axis', () => {
   const listing = listingFixture({ stealDifficulty: 50 });
   const campaign = marketCampaign({ marketListings: [listing] });
 
@@ -244,9 +240,8 @@ test('stealMarketItem succeeds with a high enough score, staining ethics and the
   assert.equal(result.state.inventory.length, campaign.inventory.length + 1);
   assert.ok(result.state.inventory[0].id.startsWith('item_test_gladius_stolen_'));
   assert.equal(result.state.marketListings[0].stock, 0);
-});
-
-test('stealMarketItem is caught on a low score, fining the player and leaving stock intact', () => {
+}],
+  ['stealMarketItem is caught on a low score, fining the player and leaving stock intact', () => {
   const listing = listingFixture({ stealDifficulty: 50 });
   const campaign = marketCampaign({
     marketListings: [listing],
@@ -263,38 +258,20 @@ test('stealMarketItem is caught on a low score, fining the player and leaving st
   assert.equal(result.state.civicSkills.stealthThievery, campaign.civicSkills.stealthThievery + 1);
   assert.equal(result.state.inventory.length, campaign.inventory.length);
   assert.equal(result.state.marketListings[0].stock, 1);
-});
-
-test('stealMarketItem reports an already-emptied stall', () => {
+}],
+  ['stealMarketItem reports an already-emptied stall', () => {
   const campaign = marketCampaign({ marketListings: [listingFixture({ stock: 0 })] });
   const result = stealMarketItem(campaign, 'mkt_test_gladius');
   assert.equal(result.ok, false);
   assert.equal(result.message, 'Stall rack is already empty.');
-});
-
-// ---------------------------------------------------------------------------
-// Marriage gating
-// ---------------------------------------------------------------------------
-
-function courtshipCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
-  const agent = agentFixture();
-  return {
-    ...createInitialCampaign(PROFILE),
-    ethicalScore: 40,
-    autonomousAgents: [agent],
-    courtship: { agentId: agent.id, progress: 80, giftsGiven: 2, chatRounds: 5 },
-    ...overrides,
-  };
-}
-
-test('proposeMarriage refuses an unknown citizen', () => {
+}],
+  ['proposeMarriage refuses an unknown citizen', () => {
   const campaign = courtshipCampaign();
   const result = proposeMarriage(campaign, 'agent_unknown');
   assert.equal(result.ok, false);
   assert.equal(result.message, 'Citizen not found in the Polity.');
-});
-
-test('proposeMarriage blocks remarriage while already bound', () => {
+}],
+  ['proposeMarriage blocks remarriage while already bound', () => {
   const agent = agentFixture();
   const campaign = courtshipCampaign({
     dynasty: {
@@ -306,18 +283,16 @@ test('proposeMarriage blocks remarriage while already bound', () => {
   const result = proposeMarriage(campaign, agent.id);
   assert.equal(result.ok, false);
   assert.match(result.message, /Already bound in matrimony/);
-});
-
-test('proposeMarriage requires genuine courtship before a proposal', () => {
+}],
+  ['proposeMarriage requires genuine courtship before a proposal', () => {
   const campaign = courtshipCampaign({
     courtship: { agentId: 'agent_livia', progress: 30, giftsGiven: 1, chatRounds: 2 },
   });
   const result = proposeMarriage(campaign, 'agent_livia');
   assert.equal(result.ok, false);
   assert.match(result.message, /genuine courtship/);
-});
-
-test('proposeMarriage refuses a moral compass too opposed to the suitor', () => {
+}],
+  ['proposeMarriage refuses a moral compass too opposed to the suitor', () => {
   const campaign = courtshipCampaign({
     ethicalScore: 0,
     autonomousAgents: [agentFixture({ ethicalScore: 60 })],
@@ -325,9 +300,8 @@ test('proposeMarriage refuses a moral compass too opposed to the suitor', () => 
   const result = proposeMarriage(campaign, 'agent_livia');
   assert.equal(result.ok, false);
   assert.match(result.message, /refuses/);
-});
-
-test('proposeMarriage requires at least 45 affinity', () => {
+}],
+  ['proposeMarriage requires at least 45 affinity', () => {
   const campaign = courtshipCampaign({
     autonomousAgents: [
       agentFixture({ relationship: { affinity: 20, bondStatus: 'Acquaintance', owedFavors: 0, lastInteraction: 'Met' } }),
@@ -336,9 +310,8 @@ test('proposeMarriage requires at least 45 affinity', () => {
   const result = proposeMarriage(campaign, 'agent_livia');
   assert.equal(result.ok, false);
   assert.match(result.message, /45 Affinity/);
-});
-
-test('proposeMarriage seals the pact when courtship, alignment and affinity all pass', () => {
+}],
+  ['proposeMarriage seals the pact when courtship, alignment and affinity all pass', () => {
   const campaign = courtshipCampaign();
   const result = proposeMarriage(campaign, 'agent_livia');
   assert.ok(result.ok);
@@ -352,44 +325,20 @@ test('proposeMarriage seals the pact when courtship, alignment and affinity all 
   assert.ok(spouse);
   assert.equal(spouse.relationship.bondStatus, 'Sworn Partner');
   assert.equal(spouse.relationship.affinity, Math.min(100, 70 + 25));
-});
-
-// ---------------------------------------------------------------------------
-// Heir ascension & tutoring
-// ---------------------------------------------------------------------------
-
-function marriedCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
-  const agent = agentFixture();
-  const base = createInitialCampaign(PROFILE);
-  return {
-    ...base,
-    dinarii: 1000,
-    autonomousAgents: [agent],
-    dynasty: {
-      ...base.dynasty,
-      spouseAgentId: agent.id,
-      spouseName: agent.name,
-      marriedCycle: base.cycle,
-    },
-    ...overrides,
-  };
-}
-
-test('welcomeHeir requires an existing marriage', () => {
+}],
+  ['welcomeHeir requires an existing marriage', () => {
   const campaign = { ...createInitialCampaign(PROFILE), dinarii: 1000 };
   const result = welcomeHeir(campaign, 'Gaius', 'Martial');
   assert.equal(result.ok, false);
   assert.equal(result.message, 'You must be married to a citizen before welcoming a dynastic heir.');
-});
-
-test('welcomeHeir respects the Order of Sterilization', () => {
+}],
+  ['welcomeHeir respects the Order of Sterilization', () => {
   const campaign = marriedCampaign({ lineageLaws: ['sterilization'] });
   const result = welcomeHeir(campaign, 'Gaius', 'Martial');
   assert.equal(result.ok, false);
   assert.match(result.message, /Order of Sterilization/);
-});
-
-test('welcomeHeir requires a name and the registry endowment', () => {
+}],
+  ['welcomeHeir requires a name and the registry endowment', () => {
   const unnamed = marriedCampaign();
   assert.equal(welcomeHeir(unnamed, '   ', 'Martial').ok, false);
 
@@ -397,9 +346,8 @@ test('welcomeHeir requires a name and the registry endowment', () => {
   const poor = welcomeHeir(broke, 'Gaius', 'Martial');
   assert.equal(poor.ok, false);
   assert.match(poor.message, /Requires 50 DA/);
-});
-
-test('welcomeHeir enrolls a trimmed, generation-bumped first heir as designated', () => {
+}],
+  ['welcomeHeir enrolls a trimmed, generation-bumped first heir as designated', () => {
   const campaign = marriedCampaign();
   const result = welcomeHeir(campaign, '  Gaius  ', 'Martial');
   assert.ok(result.ok);
@@ -413,13 +361,8 @@ test('welcomeHeir enrolls a trimmed, generation-bumped first heir as designated'
   assert.equal(heir.isDesignatedHeir, true);
   assert.equal(heir.tutoringLevel, 0);
   assert.equal(heir.doctrineFocus, 'Martial');
-});
-
-function lastHeir(state: CampaignState): DynastyHeir {
-  return state.dynasty.heirs[state.dynasty.heirs.length - 1];
-}
-
-test('the Trait Standard reaches the birth: a rejected parent trait is never inherited', () => {
+}],
+  ['the Trait Standard reaches the birth: a rejected parent trait is never inherited', () => {
   // consiliarius_ethicorum → benevolent_steward; the sovereign carries silver_tongued.
   const campaign = marriedCampaign({
     autonomousAgents: [agentFixture({ role: 'consiliarius_ethicorum' })],
@@ -438,9 +381,8 @@ test('the Trait Standard reaches the birth: a rejected parent trait is never inh
     'a rejected parent trait is never inherited'
   );
   assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
-});
-
-test('the Trait Standard substitutes the first approved trait when neither parent trait is approved', () => {
+}],
+  ['the Trait Standard substitutes the first approved trait when neither parent trait is approved', () => {
   const base = marriedCampaign({
     autonomousAgents: [agentFixture({ role: 'consiliarius_ethicorum' })],
     eugenicsPolicy: {
@@ -458,9 +400,8 @@ test('the Trait Standard substitutes the first approved trait when neither paren
   const heir = lastHeir(result.state);
   assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued'], 'both rejected traits are replaced by the approved one');
   assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
-});
-
-test('the Trait Standard picks the first approved trait in policy order', () => {
+}],
+  ['the Trait Standard picks the first approved trait in policy order', () => {
   const base = marriedCampaign({
     eugenicsPolicy: {
       active: true,
@@ -480,9 +421,8 @@ test('the Trait Standard picks the first approved trait in policy order', () => 
     'the first approved trait replaces the second parent trait'
   );
   assert.equal(isHeirFit(heir, campaign.eugenicsPolicy), true);
-});
-
-test('an approved parent trait is kept beside a neutral parent trait', () => {
+}],
+  ['an approved parent trait is kept beside a neutral parent trait', () => {
   const campaign = marriedCampaign({
     eugenicsPolicy: { active: true, approvedTraits: ['silver_tongued'], rejectedTraits: [] },
   });
@@ -491,9 +431,8 @@ test('an approved parent trait is kept beside a neutral parent trait', () => {
   const heir = lastHeir(result.state);
   assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued', 'ascetic_jurist']);
   assert.equal(isHeirFit(heir, result.state.eugenicsPolicy), true);
-});
-
-test('an inactive Trait Standard leaves the parent-trait pair unchanged', () => {
+}],
+  ['an inactive Trait Standard leaves the parent-trait pair unchanged', () => {
   const campaign = marriedCampaign({
     eugenicsPolicy: {
       active: false,
@@ -507,9 +446,8 @@ test('an inactive Trait Standard leaves the parent-trait pair unchanged', () => 
     ['silver_tongued', 'ascetic_jurist'],
     'the old parent-trait pair is untouched while the standard is inactive'
   );
-});
-
-test('an active Trait Standard with no approved traits leaves the parent-trait pair unchanged', () => {
+}],
+  ['an active Trait Standard with no approved traits leaves the parent-trait pair unchanged', () => {
   const campaign = marriedCampaign({
     eugenicsPolicy: {
       active: true,
@@ -519,9 +457,8 @@ test('an active Trait Standard with no approved traits leaves the parent-trait p
   });
   const heir = lastHeir(welcomeHeir(campaign, 'Valeria Minor', 'Commerce').state);
   assert.deepEqual(heir.inheritedTraitIds, ['silver_tongued', 'ascetic_jurist']);
-});
-
-test('tutorHeir advances the focus stat, tutoring tier, and ethical standing', () => {
+}],
+  ['tutorHeir advances the focus stat, tutoring tier, and ethical standing', () => {
   const heir = heirFixture({ doctrineFocus: 'Martial', tutoringLevel: 0, stats: { ...heirFixture().stats }, potentialStats: { might: 1 } });
   const base = createInitialCampaign(PROFILE);
   const campaign: CampaignState = {
@@ -540,9 +477,8 @@ test('tutorHeir advances the focus stat, tutoring tier, and ethical standing', (
   assert.equal(tutored.tutoringLevel, 1);
   assert.equal(tutored.stats.might, 6);
   assert.equal(tutored.potentialStats.might, 3);
-});
-
-test('tutorHeir adds a guardianship bonus under successor_guardianship law', () => {
+}],
+  ['tutorHeir adds a guardianship bonus under successor_guardianship law', () => {
   const heir = heirFixture({ doctrineFocus: 'Jurisprudence', tutoringLevel: 0, potentialStats: { intellect: 1 } });
   const base = createInitialCampaign(PROFILE);
   const campaign: CampaignState = {
@@ -556,9 +492,8 @@ test('tutorHeir adds a guardianship bonus under successor_guardianship law', () 
   assert.ok(result.ok);
   assert.match(result.message, /Guardianship/);
   assert.equal(result.state.dynasty.heirs[0].potentialStats.intellect, 4); // 1 + (2 + 1)
-});
-
-test('tutorHeir rejects unknown heirs, mastered heirs, and a thin purse', () => {
+}],
+  ['tutorHeir rejects unknown heirs, mastered heirs, and a thin purse', () => {
   const base = createInitialCampaign(PROFILE);
   const heir = heirFixture({ tutoringLevel: 0 });
 
@@ -576,9 +511,8 @@ test('tutorHeir rejects unknown heirs, mastered heirs, and a thin purse', () => 
   const broke = tutorHeir({ ...base, dinarii: 10, dynasty: { ...base.dynasty, heirs: [heir] } }, heir.id);
   assert.equal(broke.ok, false);
   assert.match(broke.message, /Need 75 DA/);
-});
-
-test('an imported agent without an active mission cannot crash a civic interaction', () => {
+}],
+  ['an imported agent without an active mission cannot crash a civic interaction', () => {
   const base = createInitialCampaign(PROFILE);
   const target = base.autonomousAgents[0];
   const noMission: CampaignState = {
@@ -601,9 +535,8 @@ test('an imported agent without an active mission cannot crash a civic interacti
     undefined,
     'no phantom mission is written'
   );
-});
-
-test('an heir inherits Fortune from both bloodlines', () => {
+}],
+  ['an heir inherits Fortune from both bloodlines', () => {
   const state = marriedCampaign();
   const res = welcomeHeir(state, 'Fortuna Minor', 'Jurisprudence');
   assert.equal(res.ok, true, res.message);
@@ -620,9 +553,8 @@ test('an heir inherits Fortune from both bloodlines', () => {
   assert.equal(heir.stats.luck, expected, 'heir Fortune is the parental average, clamped 3–12');
   assert.ok(Number.isFinite(heir.stats.luck));
   assert.notEqual(heir.stats.luck, undefined, 'heirs no longer default to a flat Fortune');
-});
-
-test('only the Heres Designatus may receive the mantle once one exists', () => {
+}],
+  ['only the Heres Designatus may receive the mantle once one exists', () => {
   let state = marriedCampaign();
   state = welcomeHeir(state, 'First Born', 'Martial').state;
   state = welcomeHeir(state, 'Second Born', 'Commerce').state;
@@ -637,9 +569,8 @@ test('only the Heres Designatus may receive the mantle once one exists', () => {
   const ascended = ascendAsHeir(state, second.id);
   assert.equal(ascended.ok, true, ascended.message);
   assert.equal(ascended.state.profile.name, 'Second Born');
-});
-
-test('legacy saves with no designated heir can still ascend (no soft-lock)', () => {
+}],
+  ['legacy saves with no designated heir can still ascend (no soft-lock)', () => {
   const base = createInitialCampaign(PROFILE);
   const legacyHeir = heirFixture({ id: 'heir_legacy', name: 'Legacy Minor', isDesignatedHeir: false });
   const legacy: CampaignState = {
@@ -649,9 +580,8 @@ test('legacy saves with no designated heir can still ascend (no soft-lock)', () 
   const res = ascendAsHeir(legacy, legacyHeir.id);
   assert.equal(res.ok, true, 'a legacy lineage with no designated heir still passes the mantle');
   assert.equal(res.state.profile.name, 'Legacy Minor');
-});
-
-test('ascension carries the heir’s inherited Fortune into the new sovereign', () => {
+}],
+  ['ascension carries the heir’s inherited Fortune into the new sovereign', () => {
   const base = createInitialCampaign(PROFILE);
   const heir = heirFixture({
     id: 'heir_fortune_ascension',
@@ -676,4 +606,257 @@ test('ascension carries the heir’s inherited Fortune into the new sovereign', 
   const legacyRes = ascendAsHeir(legacy, legacyHeir.id);
   assert.equal(legacyRes.ok, true, legacyRes.message);
   assert.equal(legacyRes.state.characterStats.luck, 6, 'missing legacy Fortune reads as neutral 6');
+}],
+  ['extort draws from the victim’s purse up to 115 DA and debits the same amount', () => {
+  const thin = coercionCampaign({ dinarii: 40 });
+  const taken = interactWithCitizen(thin, 'agent_livia', 'extort');
+  assert.equal(taken.success, true);
+  assert.equal(taken.state.dinarii, thin.dinarii + 40, 'only the 40 DA actually in the purse is paid');
+  assert.equal(coercedAgentOf(taken.state).dinarii, 0);
+  assert.equal(coercedAgentOf(taken.state).relationship.lastCoercedCycle, thin.cycle);
+
+  const rich = coercionCampaign({ dinarii: 300 });
+  const capped = interactWithCitizen(rich, 'agent_livia', 'extort');
+  assert.equal(capped.success, true);
+  assert.equal(capped.state.dinarii, rich.dinarii + 115, 'the payout is capped at 115 DA');
+  assert.equal(coercedAgentOf(capped.state).dinarii, 185, 'the purse is debited by the same 115 DA');
+}],
+  ['pickpocket steals at most 80 DA from the purse and trains Stealth only on success', () => {
+  const rich = coercionCampaign({ dinarii: 300 });
+  const lifted = interactWithCitizen(rich, 'agent_livia', 'pickpocket');
+  assert.equal(lifted.success, true);
+  assert.equal(lifted.state.dinarii, rich.dinarii + 80);
+  assert.equal(coercedAgentOf(lifted.state).dinarii, 220);
+  assert.equal(lifted.state.civicSkills.stealthThievery, rich.civicSkills.stealthThievery + 1);
+  assert.equal(lifted.state.stats.theftsPulled, rich.stats.theftsPulled + 1);
+
+  const thin = coercionCampaign({ dinarii: 30 });
+  const small = interactWithCitizen(thin, 'agent_livia', 'pickpocket');
+  assert.equal(small.success, true);
+  assert.equal(small.state.dinarii, thin.dinarii + 30, 'only the 30 DA in the purse is lifted');
+  assert.equal(coercedAgentOf(small.state).dinarii, 0);
+}],
+  ['extort is once per citizen per cycle and the same-cycle refusal is a no-op', () => {
+  const campaign = coercionCampaign({ dinarii: 300 });
+  const first = interactWithCitizen(campaign, 'agent_livia', 'extort');
+  assert.equal(first.success, true);
+
+  const second = interactWithCitizen(first.state, 'agent_livia', 'extort');
+  assert.equal(second.success, false);
+  assert.match(second.summary, /already been preyed on this cycle/);
+  assert.deepEqual(second.state, first.state);
+
+  const nextCycle = interactWithCitizen(
+    { ...first.state, cycle: first.state.cycle + 1 },
+    'agent_livia',
+    'extort'
+  );
+  assert.equal(nextCycle.success, true);
+  assert.equal(nextCycle.state.dinarii, first.state.dinarii + 115);
+  assert.equal(coercedAgentOf(nextCycle.state).dinarii, 300 - 115 - 115);
+}],
+  ['pickpocket is once per citizen per cycle and the same-cycle refusal is a no-op', () => {
+  const campaign = coercionCampaign({ dinarii: 300 });
+  const first = interactWithCitizen(campaign, 'agent_livia', 'pickpocket');
+  assert.equal(first.success, true);
+
+  const second = interactWithCitizen(first.state, 'agent_livia', 'pickpocket');
+  assert.equal(second.success, false);
+  assert.match(second.summary, /already been preyed on this cycle/);
+  assert.deepEqual(second.state, first.state);
+
+  const nextCycle = interactWithCitizen(
+    { ...first.state, cycle: first.state.cycle + 1 },
+    'agent_livia',
+    'pickpocket'
+  );
+  assert.equal(nextCycle.success, true);
+  assert.equal(nextCycle.state.dinarii, first.state.dinarii + 80);
+  assert.equal(coercedAgentOf(nextCycle.state).dinarii, 300 - 80 - 80);
+}],
+  ['a dry purse refuses extort and pickpocket before ethics, debt, affinity or dinarii change', () => {
+  const campaign = coercionCampaign({ dinarii: 0 });
+  for (const action of ['extort', 'pickpocket'] as const) {
+    const res = interactWithCitizen(campaign, 'agent_livia', action);
+    assert.equal(res.success, false);
+    assert.equal(res.state, campaign);
+    assert.equal(res.state.ethicalScore, campaign.ethicalScore);
+    assert.equal(res.state.alignment.ethicalDebt, campaign.alignment.ethicalDebt);
+    assert.equal(res.state.dinarii, campaign.dinarii);
+    assert.equal(coercedAgentOf(res.state).relationship.affinity, 70);
+    assert.equal(coercedAgentOf(res.state).relationship.lastCoercedCycle, undefined);
+    assert.equal(coercedAgentOf(res.state).dinarii, 0);
+  }
+}],
+  ['the weakest default roll fails pickpocket and learns no Stealth from the failure', () => {
+  const weak = createInitialCampaign({
+    name: 'Tiro',
+    gender: 'male',
+    roleId: 'arbitrator',
+    companionId: 'sentinel',
+    sigilId: 'aquila',
+    traitIds: [],
+    statSeed: 4,
+  });
+  const power =
+    weak.characterStats.cunning * 5 +
+    weak.civicSkills.stealthThievery * 7 +
+    weak.characterStats.agility * 3;
+  assert.equal(power, 38, 'arbitrator, statSeed 4, no trait is the weakest default roll');
+
+  const target = weak.autonomousAgents[0];
+  const res = interactWithCitizen(weak, target.id, 'pickpocket');
+  assert.equal(res.success, false);
+  assert.equal(res.state.civicSkills.stealthThievery, weak.civicSkills.stealthThievery);
+  assert.equal(res.state.stats.theftsPulled, weak.stats.theftsPulled);
+  assert.equal(coercedAgentOf(res.state, target.id).dinarii, target.dinarii);
+  assert.equal(coercedAgentOf(res.state, target.id).relationship.lastCoercedCycle, weak.cycle);
+}],
+  ['pickpocket difficulty scales with the victim’s cunning and a failed attempt costs Stealth gain', () => {
+  const baseAgent = agentFixture();
+  const make = (victimCunning: number) =>
+    coercionCampaign(
+      { stats: { ...baseAgent.stats!, cunning: victimCunning } },
+      { characterStats: { ...DEFAULT_STATS } } // power 5*5 + 5*7 + 5*3 = 75
+    );
+
+  const easy = interactWithCitizen(make(2), 'agent_livia', 'pickpocket');
+  assert.equal(easy.success, true, 'cunning 2 → difficulty 72 ≤ power 75');
+
+  const hardCampaign = make(5);
+  const caught = interactWithCitizen(hardCampaign, 'agent_livia', 'pickpocket');
+  assert.equal(caught.success, false, 'cunning 5 → difficulty 90 > power 75');
+  assert.equal(caught.state.civicSkills.stealthThievery, DEFAULT_SKILLS.stealthThievery);
+  assert.equal(coercedAgentOf(caught.state).dinarii, 300, 'a caught thief lifts nothing');
+  assert.equal(caught.state.dinarii, hardCampaign.dinarii - 45, 'the caught thief pays the 45 DA fine');
+}],
+];
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Marriage gating
+// ---------------------------------------------------------------------------
+
+function courtshipCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
+  const agent = agentFixture();
+  return {
+    ...createInitialCampaign(PROFILE),
+    ethicalScore: 40,
+    autonomousAgents: [agent],
+    courtship: { agentId: agent.id, progress: 80, giftsGiven: 2, chatRounds: 5 },
+    ...overrides,
+  };
+}
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Heir ascension & tutoring
+// ---------------------------------------------------------------------------
+
+function marriedCampaign(overrides: Partial<CampaignState> = {}): CampaignState {
+  const agent = agentFixture();
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    dinarii: 1000,
+    autonomousAgents: [agent],
+    dynasty: {
+      ...base.dynasty,
+      spouseAgentId: agent.id,
+      spouseName: agent.name,
+      marriedCycle: base.cycle,
+    },
+    ...overrides,
+  };
+}
+
+
+
+
+
+function lastHeir(state: CampaignState): DynastyHeir {
+  return state.dynasty.heirs[state.dynasty.heirs.length - 1];
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Coerce & Crime economics (W2-CRIME-ECON-91)
+// ---------------------------------------------------------------------------
+
+function coercionCampaign(
+  agentOverrides: Partial<AutonomousAgent> = {},
+  overrides: Partial<CampaignState> = {}
+): CampaignState {
+  const agent = agentFixture({
+    dinarii: 300,
+    relationship: { affinity: 70, bondStatus: 'Friend', owedFavors: 0, lastInteraction: 'Courted' },
+    ...agentOverrides,
+  });
+  return {
+    ...createInitialCampaign(PROFILE),
+    cycle: 3,
+    dinarii: 500,
+    ethicalScore: 50,
+    // cunning 10 → pickpocket power 10*5 + 5*7 + 5*3 = 100 against a cunning-6
+    // victim's difficulty 60 + 6*6 = 96.
+    characterStats: { ...DEFAULT_STATS, cunning: 10 },
+    civicSkills: { ...DEFAULT_SKILLS },
+    autonomousAgents: [agent],
+    ...overrides,
+  };
+}
+
+const coercedAgentOf = (state: CampaignState, id = 'agent_livia'): AutonomousAgent =>
+  state.autonomousAgents.find((a) => a.id === id)!;
+
+
+
+
+
+
+
+
+test('lifeSimEngine.test.ts — 40 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'lifeSimEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

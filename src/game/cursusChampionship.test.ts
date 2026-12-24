@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -47,7 +48,8 @@ const act = (kind: RaceInterventionKind, opts: { prior?: RaceInterventionKind[];
     condition: opts.condition ?? 'clear',
   });
 
-test('cursus constants match the Championship tables', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['cursus constants match the Championship tables', () => {
   assert.deepEqual([...CURSUS_POINTS], [10, 6, 4, 2, 1]);
   assert.equal(CURSUS_BOND_DA, 120);
   assert.deepEqual([...CURSUS_FINAL_AWARDS], [500, 200, 75]);
@@ -67,9 +69,8 @@ test('cursus constants match the Championship tables', () => {
   assert.equal(CURSUS_HILARITY_BASE.motivate, -2);
   assert.equal(CURSUS_HAZARD_HILARITY.cannibals, 12);
   assert.equal(CURSUS_HAZARD_HILARITY.angry_spouse, 10);
-});
-
-test('points helpers handle places and out-of-range slots', () => {
+}],
+  ['points helpers handle places and out-of-range slots', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(cursusPointsForPlace), [10, 6, 4, 2, 1]);
   assert.equal(cursusPointsForPlace(0), 0);
   assert.equal(cursusPointsForPlace(6), 0);
@@ -78,9 +79,8 @@ test('points helpers handle places and out-of-range slots', () => {
   assert.equal(cursusStandingPoints([1, 0, 3]), 14);
   assert.equal(cursusStandingPoints([10, 2, 2]), 12);
   assert.equal(cursusStandingPoints([0, 0, 0]), 0);
-});
-
-test('standings rank by points, round wins, best finish, countback and key', () => {
+}],
+  ['standings rank by points, round wins, best finish, countback and key', () => {
   const row = (key: string, finishes: number[], house = false): CursusStanding => ({ key, name: key.toUpperCase(), house, finishes });
   const rankedA = rankCursusStandings([row('b', [1, 5, 0]), row('a', [2, 2, 0])]);
   assert.deepEqual(rankedA.map((r) => r.key), ['a', 'b']);
@@ -106,9 +106,8 @@ test('standings rank by points, round wins, best finish, countback and key', () 
   const snapshot = JSON.stringify(input);
   rankCursusStandings(input);
   assert.equal(JSON.stringify(input), snapshot, 'input is not mutated');
-});
-
-test('momentum start, tiers and placement swing', () => {
+}],
+  ['momentum start, tiers and placement swing', () => {
   assert.equal(cursusMomentumStart(0), 20);
   assert.equal(cursusMomentumStart(1), 22);
   assert.equal(cursusMomentumStart(5), 30);
@@ -134,9 +133,8 @@ test('momentum start, tiers and placement swing', () => {
   assert.equal(cursusPlacementSwing(4), -4);
   assert.equal(cursusPlacementSwing(5), -8);
   assert.equal(cursusPlacementSwing(0), -8);
-});
-
-test('condition card and rival draw follow the series schedule', () => {
+}],
+  ['condition card and rival draw follow the series schedule', () => {
   assert.deepEqual(cursusConditionCard(1, 0), ['mud', 'heat', 'night']);
   assert.deepEqual(cursusConditionCard(1, 1), ['heat', 'night', 'clear']);
   assert.deepEqual(cursusConditionCard(2, 1), ['night', 'clear', 'mud']);
@@ -160,9 +158,8 @@ test('condition card and rival draw follow the series schedule', () => {
   assert.equal(new Set(all).size, 12);
   assert.equal(new Set([...s2.activeRivalKeys, ...s2.reserveKeys]).size, 12);
   assert.deepEqual(cursusRivalsForSeries(4).activeRivalKeys, s1.activeRivalKeys);
-});
-
-test('rival entrants have the profile stats, tags and colours', () => {
+}],
+  ['rival entrants have the profile stats, tags and colours', () => {
   const storm = cursusRivalEntrant('rival:cursus_numidian_storm');
   assert.ok(storm);
   assert.equal(storm!.name, 'Numidian Storm');
@@ -187,9 +184,8 @@ test('rival entrants have the profile stats, tags and colours', () => {
   assert.equal(horror!.model, 'beast');
   assert.ok(horror!.spectacleTags.includes('monstrous'));
   assert.equal(cursusRivalEntrant('rival:cursus_nobody'), null);
-});
-
-test('cursusHilarityAct reproduces every worked value', () => {
+}],
+  ['cursusHilarityAct reproduces every worked value', () => {
   assert.equal(act('humiliate'), 8);
   assert.equal(act('humiliate', { prior: ['humiliate'] }), 4);
   assert.equal(act('beat', { prior: ['humiliate'] }), 7);
@@ -217,9 +213,8 @@ test('cursusHilarityAct reproduces every worked value', () => {
   assert.equal(cursusActCategory('aid'), 'mercy');
   assert.equal(cursusActCategory('dose_soma'), 'scheme');
   assert.equal(cursusActCategory('humiliate'), 'applause');
-});
-
-test('hilarity final and dividend helpers', () => {
+}],
+  ['hilarity final and dividend helpers', () => {
   assert.equal(cursusHilarityFinal(90, 60, 60), 93);
   assert.equal(cursusHilarityFinal(100, 60, 60), 100);
   assert.equal(cursusHilarityFinal(0, 30, 60), 2);
@@ -228,9 +223,8 @@ test('hilarity final and dividend helpers', () => {
   assert.equal(cursusHilarityDividend(5), 2);
   assert.equal(cursusHilarityDividend(0), 0);
   assert.equal(cursusHilarityDividend(NaN), 0);
-});
-
-test('normalizeCursusChampionship validates, clamps and is idempotent', () => {
+}],
+  ['normalizeCursusChampionship validates, clamps and is idempotent', () => {
   assert.equal(normalizeCursusChampionship('garbage'), undefined);
   assert.equal(normalizeCursusChampionship(42), undefined);
   assert.equal(normalizeCursusChampionship([]), undefined);
@@ -382,13 +376,8 @@ test('normalizeCursusChampionship validates, clamps and is idempotent', () => {
   assert.deepEqual(finalResult.seriesAwards, []);
   assert.equal(finalResult.seriesAwardTotal, 0);
   assert.equal((finalResult as unknown as Record<string, unknown>).junk, undefined);
-});
-
-// ---------------------------------------------------------------------------
-// 43a — cruelty, vice and mercy pure helpers
-// ---------------------------------------------------------------------------
-
-test('cursusSoftnessBoos scans the boo ledger by mood', () => {
+}],
+  ['cursusSoftnessBoos scans the boo ledger by mood', () => {
   assert.deepEqual(cursusSoftnessBoos([], 'pragmatic'), { count: 0, penalty: 0, perBoo: 2, threshold: 2, lastWasBoo: false });
   assert.deepEqual(cursusSoftnessBoos([], undefined), { count: 0, penalty: 0, perBoo: 2, threshold: 2, lastWasBoo: false });
   const iv = (kind: RaceInterventionKind) => ({ kind });
@@ -429,9 +418,8 @@ test('cursusSoftnessBoos scans the boo ledger by mood', () => {
 
   assert.equal(cursusSoftnessBoos(undefined as unknown as Array<{ kind: RaceInterventionKind }>, 'sadistic').count, 0);
   assert.equal(cursusSoftnessBoos([{ kind: 'bogus' as RaceInterventionKind }, iv('aid'), iv('aid')], 'pragmatic').count, 0);
-});
-
-test('cursusThroneLedger matches every worked row', () => {
+}],
+  ['cursusThroneLedger matches every worked row', () => {
   const led = (mood: 'sadistic' | 'benevolent' | 'pragmatic' | undefined, c: number, m: number, hz: number, h: number, won: boolean) =>
     cursusThroneLedger({ mood, crueltyCount: c, mercyCount: m, hazardBonus: hz, humiliation: h, playerWon: won });
   assert.equal(led('sadistic', 3, 0, 0, 60, true).delta, 75);
@@ -454,9 +442,8 @@ test('cursusThroneLedger matches every worked row', () => {
   assert.equal(junk.delta, 0);
   assert.ok(!Number.isNaN(junk.delta));
   assert.ok(typeof led('sadistic', 1, 0, 0, 5, false).line === 'string');
-});
-
-test('cursusRoundLedger audits acts, hazards and deltas', () => {
+}],
+  ['cursusRoundLedger audits acts, hazards and deltas', () => {
   const race = {
     interventions: [
       { kind: 'aid' as RaceInterventionKind, ethicsDelta: 1, suspicionDelta: 0 },
@@ -490,9 +477,8 @@ test('cursusRoundLedger audits acts, hazards and deltas', () => {
   assert.equal(missingHazards.schemeCount, 1);
   assert.equal(missingHazards.ethicsDelta, 0);
   assert.equal(missingHazards.suspicionDelta, -1);
-});
-
-test('cursusHilarityBand returns the four live bands', () => {
+}],
+  ['cursusHilarityBand returns the four live bands', () => {
   assert.equal(cursusHilarityBand(0).id, 'cold');
   assert.equal(cursusHilarityBand(24).id, 'cold');
   assert.equal(cursusHilarityBand(25).id, 'chuckling');
@@ -510,9 +496,8 @@ test('cursusHilarityBand returns the four live bands', () => {
   assert.deepEqual(cursusHilarityBand(75).index, 3);
   assert.equal(CURSUS_HILARITY_BANDS.length, 4);
   assert.deepEqual(CURSUS_HILARITY_BANDS[0], { id: 'cold', min: 0, max: 24 });
-});
-
-test('cursusCrowdReaction follows the worked six-act sequence and priority order', () => {
+}],
+  ['cursusCrowdReaction follows the worked six-act sequence and priority order', () => {
   const r = (before: number, after: number, kind: RaceInterventionKind, comedyDelta: number, casualty = false, boo = false) =>
     cursusCrowdReaction({ before, after, kind, comedyDelta, casualty, boo });
   assert.equal(r(0, 8, 'humiliate', 15).kind, 'laugh');
@@ -536,9 +521,8 @@ test('cursusCrowdReaction follows the worked six-act sequence and priority order
   for (const sample of [[0, 8], [22, 30], [30, 50], [50, 47]] as const) {
     assert.equal(r(sample[0], sample[1], 'humiliate', 5).band, cursusHilarityBand(sample[1]).id);
   }
-});
-
-test('cursusPostRaceBeat prioritises final, DNF, boo and win beats', () => {
+}],
+  ['cursusPostRaceBeat prioritises final, DNF, boo and win beats', () => {
   const base = {
     isChampionship: true,
     isFinal: false,
@@ -577,4 +561,43 @@ test('cursusPostRaceBeat prioritises final, DNF, boo and win beats', () => {
   assert.equal(cursusOverdoseHilarityBonus(true, false), 6);
   assert.equal(cursusOverdoseHilarityBonus(true, true), 12);
   assert.equal(cursusOverdoseHilarityBonus(false, true), 0);
+}],
+];
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// 43a — cruelty, vice and mercy pure helpers
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+test('cursusChampionship.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'cursusChampionship.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

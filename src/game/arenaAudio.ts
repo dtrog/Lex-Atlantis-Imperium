@@ -62,7 +62,20 @@ export type ArenaSfxCue =
   | 'buff_chime'
   | 'stun_ring'
   | 'expose_sting'
-  | 'overwatch_ping';
+  | 'overwatch_ping'
+  // Wave 96 — W2-AUDIO-16 finisher score (7 score beats + 5 mockery prop voices)
+  | 'swing_riser'
+  | 'crowd_apex'
+  | 'crowd_hush'
+  | 'body_fall'
+  | 'armor_clatter'
+  | 'brass_sting'
+  | 'humiliation_razz'
+  | 'chicken_honk'
+  | 'pacifier_squeak'
+  | 'pram_creak'
+  | 'jester_bells'
+  | 'raspberry_rasp';
 
 export type ArenaHornKind = 'start' | 'victory' | 'defeat';
 export type ArenaCrowdKind = 'cheer' | 'gasp' | 'boo' | 'murmur';
@@ -129,6 +142,18 @@ export const ARENA_SFX_CUES: readonly ArenaSfxCueDefinition[] = [
   { id: 'stun_ring', label: 'Stun ring', family: 'body', durationMs: 520, gain: 0.75 },
   { id: 'expose_sting', label: 'Expose sting', family: 'body', durationMs: 480, gain: 0.8 },
   { id: 'overwatch_ping', label: 'Overwatch ping', family: 'body', durationMs: 340, gain: 0.75 },
+  { id: 'swing_riser', label: 'Finisher swing riser', family: 'weapon', durationMs: 380, gain: 0.6 },
+  { id: 'crowd_apex', label: 'Crowd apex roar', family: 'crowd', durationMs: 900, gain: 1.0 },
+  { id: 'crowd_hush', label: 'Crowd hush (held breath)', family: 'crowd', durationMs: 700, gain: 0.5 },
+  { id: 'body_fall', label: 'Body falls to the sand', family: 'body', durationMs: 560, gain: 0.95 },
+  { id: 'armor_clatter', label: 'Armour clatter', family: 'impact', durationMs: 400, gain: 0.75 },
+  { id: 'brass_sting', label: 'Brass sting (open D)', family: 'fanfare', durationMs: 1300, gain: 0.85 },
+  { id: 'humiliation_razz', label: 'Humiliation razz', family: 'fanfare', durationMs: 1300, gain: 0.85 },
+  { id: 'chicken_honk', label: 'Rubber chicken honk', family: 'body', durationMs: 360, gain: 0.8 },
+  { id: 'pacifier_squeak', label: 'Pacifier squeak', family: 'body', durationMs: 280, gain: 0.8 },
+  { id: 'pram_creak', label: 'Pram creak', family: 'body', durationMs: 460, gain: 0.8 },
+  { id: 'jester_bells', label: 'Jester bells', family: 'body', durationMs: 560, gain: 0.8 },
+  { id: 'raspberry_rasp', label: 'Raspberry rasp', family: 'body', durationMs: 400, gain: 0.8 },
 ];
 
 /** Hard headroom bounds: overlapping cues are always capped by these. */
@@ -608,6 +633,111 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
     ],
     noises: [{ filter: 'bandpass', freq: 2200, q: 3, dur: 0.1, gain: 0.04, attack: 0.003 }],
   },
+  // -------------------------------------------------------------------------
+  // Wave 96 — W2-AUDIO-16: the finisher score. Each cue is one beat of the
+  // wind-up → contact → hush → fall → cadence line; voices stay ≤ 0.4 gain
+  // and are bounded by their duration. Do not add layers without re-doing the
+  // voice-budget sum in arenaFinisher.test.ts.
+  // -------------------------------------------------------------------------
+  swing_riser: {
+    tones: [{ wave: 'sine', freq: 180, toFreq: 420, dur: 0.3, gain: 0.03, attack: 0.18 }],
+    noises: [
+      { filter: 'bandpass', freq: 260, toFreq: 2400, q: 1.1, dur: 0.34, gain: 0.16, attack: 0.24 },
+      { filter: 'highpass', freq: 1400, dur: 0.26, gain: 0.05, delay: 0.08, attack: 0.16 },
+    ],
+  },
+  crowd_apex: {
+    tones: [{ wave: 'triangle', freq: 220, toFreq: 330, dur: 0.3, gain: 0.03, attack: 0.06 }],
+    noises: [
+      { filter: 'bandpass', freq: 800, toFreq: 1700, q: 1, dur: 0.42, gain: 0.17, attack: 0.12 },
+      { filter: 'bandpass', freq: 520, toFreq: 900, q: 0.8, dur: 0.34, gain: 0.12, delay: 0.04, attack: 0.1 },
+      { filter: 'highpass', freq: 2100, dur: 0.5, gain: 0.05, delay: 0.18, attack: 0.1 },
+      { filter: 'lowpass', freq: 180, dur: 0.8, gain: 0.08, delay: 0.22, attack: 0.05 },
+    ],
+  },
+  crowd_hush: {
+    // W2-AUDIO-16 acceptance #4 pins the first oscillator of
+    // playArenaCue('crowd_hush', { delayMs: 240 }) at ctx.currentTime + 0.245,
+    // so this tone carries no intra-cue delay (the noise layers keep theirs).
+    tones: [{ wave: 'sine', freq: 58, toFreq: 41, dur: 0.55, gain: 0.05, attack: 0.2 }],
+    noises: [
+      { filter: 'bandpass', freq: 520, toFreq: 110, q: 0.9, dur: 0.6, gain: 0.07, delay: 0.02, attack: 0.22 },
+      { filter: 'lowpass', freq: 240, toFreq: 90, dur: 0.5, gain: 0.05, attack: 0.16 },
+    ],
+  },
+  body_fall: {
+    tones: [
+      { wave: 'sine', freq: 76, toFreq: 36, dur: 0.32, gain: 0.2, attack: 0.006 },
+      { wave: 'triangle', freq: 128, toFreq: 62, dur: 0.22, gain: 0.09, delay: 0.012, attack: 0.004 },
+    ],
+    noises: [
+      { filter: 'lowpass', freq: 420, toFreq: 130, q: 0.7, dur: 0.28, gain: 0.26, attack: 0.006 },
+      { filter: 'bandpass', freq: 1500, q: 1.8, dur: 0.18, gain: 0.055, delay: 0.05, attack: 0.02 },
+    ],
+  },
+  armor_clatter: {
+    tones: [{ wave: 'triangle', freq: 760, toFreq: 520, dur: 0.07, gain: 0.045, delay: 0.02 }],
+    noises: [
+      { filter: 'bandpass', freq: 2100, q: 2.6, dur: 0.07, gain: 0.08, delay: 0.03 },
+      { filter: 'bandpass', freq: 1600, q: 2.2, dur: 0.06, gain: 0.06, delay: 0.11 },
+      { filter: 'bandpass', freq: 2700, q: 3, dur: 0.05, gain: 0.04, delay: 0.19 },
+    ],
+  },
+  brass_sting: {
+    tones: [
+      { wave: 'sawtooth', freq: 73.42, dur: 1.25, gain: 0.11, attack: 0.06, filterHz: 520 },
+      { wave: 'sawtooth', freq: 146.83, dur: 1.18, gain: 0.07, delay: 0.04, attack: 0.05, filterHz: 900 },
+      { wave: 'sawtooth', freq: 220, dur: 1.05, gain: 0.06, delay: 0.1, attack: 0.06, filterHz: 1400 },
+      { wave: 'sawtooth', freq: 293.66, dur: 0.85, gain: 0.045, delay: 0.18, attack: 0.08, filterHz: 1800 },
+      { wave: 'triangle', freq: 36.71, dur: 1.2, gain: 0.07, attack: 0.08 },
+    ],
+    noises: [{ filter: 'lowpass', freq: 280, toFreq: 150, q: 0.6, dur: 1.1, gain: 0.06, delay: 0.04, attack: 0.1 }],
+  },
+  humiliation_razz: {
+    tones: [
+      { wave: 'sawtooth', freq: 311.13, toFreq: 277.18, dur: 0.16, gain: 0.09, filterHz: 800 },
+      { wave: 'sawtooth', freq: 277.18, toFreq: 233.08, dur: 0.18, gain: 0.09, delay: 0.2, filterHz: 800 },
+      { wave: 'sawtooth', freq: 233.08, toFreq: 155.56, dur: 0.62, gain: 0.1, delay: 0.4, filterHz: 700 },
+      { wave: 'triangle', freq: 155.56, toFreq: 130.81, dur: 0.55, gain: 0.07, delay: 0.44 },
+      { wave: 'sine', freq: 880, toFreq: 1760, dur: 0.18, gain: 0.04 },
+    ],
+    noises: [{ filter: 'lowpass', freq: 600, toFreq: 200, dur: 0.5, gain: 0.05, delay: 0.42 }],
+  },
+  chicken_honk: {
+    tones: [
+      { wave: 'sawtooth', freq: 330, toFreq: 190, dur: 0.14, gain: 0.1, filterHz: 900 },
+      { wave: 'sawtooth', freq: 190, toFreq: 360, dur: 0.12, gain: 0.08, delay: 0.14 },
+    ],
+    noises: [{ filter: 'bandpass', freq: 900, q: 2, dur: 0.1, gain: 0.06, delay: 0.26 }],
+  },
+  pacifier_squeak: {
+    tones: [
+      { wave: 'sine', freq: 1250, toFreq: 1680, dur: 0.1, gain: 0.06 },
+      { wave: 'sine', freq: 1680, toFreq: 980, dur: 0.12, gain: 0.05, delay: 0.1 },
+    ],
+  },
+  pram_creak: {
+    tones: [
+      { wave: 'triangle', freq: 420, toFreq: 470, dur: 0.12, gain: 0.05 },
+      { wave: 'triangle', freq: 440, toFreq: 500, dur: 0.12, gain: 0.045, delay: 0.15 },
+      { wave: 'triangle', freq: 400, toFreq: 450, dur: 0.16, gain: 0.04, delay: 0.3 },
+    ],
+  },
+  jester_bells: {
+    tones: [
+      { wave: 'sine', freq: 1318.51, dur: 0.22, gain: 0.05 },
+      { wave: 'sine', freq: 1567.98, dur: 0.2, gain: 0.045, delay: 0.1 },
+      { wave: 'sine', freq: 2093, dur: 0.24, gain: 0.035, delay: 0.2 },
+    ],
+    noises: [{ filter: 'highpass', freq: 5200, dur: 0.1, gain: 0.03, delay: 0.02 }],
+  },
+  raspberry_rasp: {
+    noises: [
+      { filter: 'bandpass', freq: 240, toFreq: 150, q: 2.4, dur: 0.12, gain: 0.16 },
+      { filter: 'lowpass', freq: 380, dur: 0.1, gain: 0.12, delay: 0.13 },
+      { filter: 'bandpass', freq: 180, q: 2, dur: 0.14, gain: 0.13, delay: 0.24 },
+    ],
+  },
 };
 
 const CATALOG_BY_ID: ReadonlyMap<string, ArenaSfxCueDefinition> = new Map(
@@ -630,6 +760,25 @@ const PRIORITY_CUES: ReadonlySet<ArenaSfxCue> = new Set<ArenaSfxCue>([
   'intervention_unleash',
   'intervention_rally',
   'beast_roar',
+  // Wave 96 — W2-AUDIO-16: the finisher score may use the priority headroom
+  // so a loud run-in cannot budget-drop the strike, hush, fall or sting.
+  'swing_riser',
+  'crowd_apex',
+  'crowd_hush',
+  'body_fall',
+  'armor_clatter',
+  'brass_sting',
+  'humiliation_razz',
+  'impact_flesh',
+  'blade_clash',
+  'poleaxe_cleave',
+  'trident_thrust',
+  'swing_heavy',
+  'beast_bite',
+  'knockout_drum',
+  'cast_chime',
+  'brazier_swell',
+  'crowd_laugh',
 ]);
 
 const CUE_MIN_GAP_MS: Partial<Record<ArenaSfxCue, number>> = {
@@ -663,6 +812,9 @@ const CUE_MUSIC_DUCK: Partial<Record<ArenaSfxCue, readonly [number, number, numb
   crowd_boo: [0.5, 900, 600],
   crowd_murmur: [0.62, 800, 600],
   crowd_laugh: [0.55, 500, 450],
+  brass_sting: [0.4, 1000, 500],
+  crowd_apex: [0.55, 600, 400],
+  humiliation_razz: [0.5, 700, 400],
 };
 
 // ---------------------------------------------------------------------------
@@ -953,6 +1105,10 @@ const activeVoices = new Set<AudioScheduledSourceNode>();
  */
 const activeVoiceChains = new Map<AudioScheduledSourceNode, AudioNode[]>();
 let activeCueEnds: number[] = [];
+// Wave 96 — W2-AUDIO-16: bounded diagnostics ring of the last cues that were
+// actually scheduled (dropped / throttled / muted cues are not recorded).
+let recentCues: ArenaRecentCue[] = [];
+const RECENT_CUES_LIMIT = 16;
 const lastCueStartedAt = new Map<ArenaSfxCue, number>();
 
 let masterChain: { ctx: AudioContext; gain: GainNode } | null = null;
@@ -1579,7 +1735,10 @@ function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0): boole
 
     const volumeScale = clampArenaIntensity(volume === undefined ? 1 : volume, 1); // 0..1
     const scale = definition.gain * volumeScale * ARENA_AUDIO_LIMITS.layerScale;
-    const startAt = now + 0.005 + Math.min(0.5, Math.max(0, safeNumber(delaySeconds, 0)));
+    const startDelaySeconds = Math.min(0.5, Math.max(0, safeNumber(delaySeconds, 0)));
+    const startAt = now + 0.005 + startDelaySeconds;
+    recentCues.push({ cue: definition.id, atMs: clock + Math.round(startDelaySeconds * 1000), volume: volumeScale });
+    if (recentCues.length > RECENT_CUES_LIMIT) recentCues = recentCues.slice(-RECENT_CUES_LIMIT);
 
     for (const tone of recipe.tones ?? []) {
       if (!scheduleToneLayer(ctx, master, tone, startAt, scale)) break;
@@ -1627,6 +1786,14 @@ export interface ArenaAudioDiagnostics {
   readonly ambienceWanted: boolean;
   readonly ambienceIntensity: number;
   readonly contextState: string | null;
+  /** Wave 96 — last 16 cues actually scheduled (oldest first), with nowMs-domain start + volume. */
+  readonly recentCues: ArenaRecentCue[];
+}
+
+export interface ArenaRecentCue {
+  readonly cue: string;
+  readonly atMs: number;
+  readonly volume: number;
 }
 
 /**
@@ -1647,6 +1814,7 @@ export function getArenaAudioDiagnostics(): ArenaAudioDiagnostics {
     ambienceWanted,
     ambienceIntensity,
     contextState,
+    recentCues: recentCues.slice(-RECENT_CUES_LIMIT),
   };
 }
 
@@ -1718,11 +1886,19 @@ export const arenaAudio = {
     }
   },
 
-  /** Play one catalog cue by id. Unknown ids are ignored. */
-  playArenaCue(cue: ArenaSfxCue): void {
+  /**
+   * Play one catalog cue by id. Unknown ids are ignored.
+   * Wave 96: optional `{ volume, delayMs }` lets the finisher score place the
+   * contact stack relative to the strike (delayMs is clamped to 0..500 ms in
+   * playCueInternal, same as every other delayed cue).
+   */
+  playArenaCue(cue: ArenaSfxCue, opts?: { volume?: number; delayMs?: number }): void {
     try {
       if (typeof cue !== 'string') return;
-      playCueInternal(cue);
+      const volume = opts && typeof opts === 'object' ? normalizedVolume(opts.volume) : undefined;
+      const delayMs = opts && typeof opts === 'object' ? opts.delayMs : undefined;
+      const delaySeconds = typeof delayMs === 'number' && Number.isFinite(delayMs) ? delayMs / 1000 : 0;
+      playCueInternal(cue, volume, delaySeconds);
     } catch {
       // never throw into React
     }

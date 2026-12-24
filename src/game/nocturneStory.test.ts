@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -81,7 +82,8 @@ const PATROLS: Box[] = [
   { name: 'spouse walk', minX: -8.2, maxX: -6.8, minZ: 6.2, maxZ: 7.2 },
 ];
 
-test('the Nocturne site stays inside the walk mask and clear of every south-west neighbour', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Nocturne site stays inside the walk mask and clear of every south-west neighbour', () => {
   assert.deepEqual(NOCTURNE_SITE, { x: -5.7, z: 12.0, width: 3.8, depth: 2.8 });
   for (const [actual, expected] of [
     [NOCTURNE_FOOTPRINT.minX, -7.6],
@@ -125,9 +127,8 @@ test('the Nocturne site stays inside the walk mask and clear of every south-west
   for (const box of PATROLS) {
     assert.equal(overlaps(site, box), false, `Nocturne court blocks the ${box.name} patrol`);
   }
-});
-
-test('the initial campaign ledger is live: licensed tap-room, stocks, dealers and heat', () => {
+}],
+  ['the initial campaign ledger is live: licensed tap-room, stocks, dealers and heat', () => {
   const campaign = createInitialCampaign(PROFILE);
   const ledger = nocturneLedger(campaign);
 
@@ -199,9 +200,8 @@ test('the initial campaign ledger is live: licensed tap-room, stocks, dealers an
   assert.match(nocturneBlurb(campaign), /Its charter is sealed: 35 regulars drink at 8 DA a cup from a cellar of 120 and a till of 0 DA\./);
   assert.match(nocturneBlurb(campaign), /2 street dealers work the lane at heat 25; the comfort district is shut\. 12 Soma, 6 Nectar and 0 Dust sit on the vice ledger\./);
   assert.match(nocturneTapsterBlurb(campaign), /Tonight the tap-room is licensed, 35 regulars are drinking, and the cellar holds 120\./);
-});
-
-test('seeded tavern, vice and household state drives every ledger line and stat', () => {
+}],
+  ['seeded tavern, vice and household state drives every ledger line and stat', () => {
   const base = createInitialCampaign(PROFILE);
   const seeded = {
     ...base,
@@ -296,9 +296,8 @@ test('seeded tavern, vice and household state drives every ledger line and stat'
   // Spouse alcoholism 64 crosses the keeper's highest-priority quip branch.
   assert.match(tapsterLine(seeded), /Your consort has been at my counter more than you have/);
   assert.match(nocturneTapsterBlurb(seeded), /Your consort has been at my counter/);
-});
-
-test('missing and corrupt state degrades to labelled blanks, never NaN or invented stock', () => {
+}],
+  ['missing and corrupt state degrades to labelled blanks, never NaN or invented stock', () => {
   const base = createInitialCampaign(PROFILE);
   const missing = {
     ...base,
@@ -394,9 +393,8 @@ test('missing and corrupt state degrades to labelled blanks, never NaN or invent
   } as unknown as CampaignState;
   assert.equal(nocturneLedger(noSubstances).viceListed, false);
   assert.equal(nocturneLedgerLines(noSubstances)[0].text, 'Soma — no vice ledger yet');
-});
-
-test('the Tapster quip follows the live ledger, branch by branch', () => {
+}],
+  ['the Tapster quip follows the live ledger, branch by branch', () => {
   const base = createInitialCampaign(PROFILE);
   const noTavern = { ...base, tavernState: undefined } as unknown as CampaignState;
   assert.match(tapsterLine(noTavern), /No licence, no cellar, no cups/);
@@ -461,9 +459,8 @@ test('the Tapster quip follows the live ledger, branch by branch', () => {
   } as unknown as CampaignState;
   assert.doesNotMatch(tapsterLine(oneHabit), /phials/);
   assert.match(tapsterLine(oneHabit), /dust shelf is bare tonight/);
-});
-
-test('the 3D world wires the Nocturne district, entities, ledger block, landmark and LOD label', async () => {
+}],
+  ['the 3D world wires the Nocturne district, entities, ledger block, landmark and LOD label', async () => {
   const world = await readWorld();
 
   // Imports + constants from the pure module.
@@ -610,9 +607,35 @@ test('the 3D world wires the Nocturne district, entities, ledger block, landmark
   // Asset existence: the dossier plate resolves and the file is on disk.
   assert.equal(ASSET_PATHS.loreTavernViceDomus, '/src/assets/images/lore_tavern_vice_domus.jpg');
   assert.equal(existsSync(new URL('../../src/assets/images/lore_tavern_vice_domus.jpg', import.meta.url)), true);
-});
-
-test('the Nocturne landmark button carries a stable test id', async () => {
+}],
+  ['the Nocturne landmark button carries a stable test id', async () => {
   const world = await readWorld();
   assert.ok(world.includes('data-testid={`world3d-landmark-${lmId}`}'), 'landmark buttons expose a stable test id');
+}],
+];
+
+
+
+
+
+
+
+test('nocturneStory.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'nocturneStory.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

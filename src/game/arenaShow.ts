@@ -37,6 +37,19 @@ import { COMBAT_ABILITIES } from './data';
 import { WAGER_LIMITS } from './arenaWager';
 import { hashString } from './beastLabEngine';
 import { arenaWeaponForUnit } from './arenaGear';
+import { SPECTACLE_DOSE_CAP } from './spectacleInterventions';
+import { contactMsForShowStyle } from './arenaFinisher';
+
+declare module './types' {
+  /**
+   * Wave 94 (W2-CHEM-ARENA-TOLERANCE-91) — accepted doses this bout, keyed
+   * `${fighterId}::${substance}` and capped at SPECTACLE_DOSE_CAP. Optional on
+   * older runtimes: absence reads as zero doses for every fighter.
+   */
+  interface ArenaShowRuntime {
+    spectacleDoseCounts?: Record<string, number>;
+  }
+}
 
 /** Fixed simulation substep. */
 export const ARENA_SHOW_STEP_MS = 50;
@@ -790,6 +803,7 @@ export function startArenaShow(combat: CombatState, campaign: CampaignState): Co
     surgeUntilMs: 0,
     surgeCount: 0,
     handledDeaths: [],
+    spectacleDoseCounts: {},
   };
 
   return {
@@ -951,6 +965,19 @@ export function advanceArenaShow(
       if (typeof id === 'string' && !handledDeaths.includes(id)) handledDeaths.push(id);
     }
   }
+  // Wave 94 — accepted dose counts this bout, keyed `${fighterId}::${substance}`.
+  // Copied defensively from the save: finite numbers only, positive, floored
+  // and capped at SPECTACLE_DOSE_CAP. A fresh show starts from `{}`.
+  const spectacleDoseCounts: Record<string, number> = {};
+  const rawDoseCounts: unknown = source.spectacleDoseCounts;
+  if (rawDoseCounts && typeof rawDoseCounts === 'object' && !Array.isArray(rawDoseCounts)) {
+    for (const [key, value] of Object.entries(rawDoseCounts as Record<string, unknown>)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      const count = Math.min(SPECTACLE_DOSE_CAP, Math.floor(value));
+      if (count > 0) spectacleDoseCounts[key] = count;
+    }
+  }
 
   const rt: ArenaShowRuntime = {
     version: 1,
@@ -973,6 +1000,7 @@ export function advanceArenaShow(
     surgeUntilMs: Math.max(0, finiteOr(source.surgeUntilMs, 0)),
     surgeCount: Math.max(0, Math.floor(finiteOr(source.surgeCount, 0))),
     handledDeaths,
+    spectacleDoseCounts,
   };
 
   // ---- working state -----------------------------------------------------------
@@ -1525,7 +1553,12 @@ export function advanceArenaShow(
         rt.sequence = sequence;
         const strikeId = `show_strike_${sequence}`;
         const label = `${attacksMade} ${fighter.weaponLabel} ${style}${special ? ' — power strike' : ''}`;
-        const dueAtMs = now + (isRanged ? 360 : 220) + (special ? 70 : 0);
+        // Wave 95 (W2-ARENA-CONTACT-01) — the hit lands on the attacker's
+        // authored contact key, not a per-kind guess. `contactMsForShowStyle`
+        // reads the strike key from the procedural attack clip tables
+        // (actorAnimator.ts) and adds no power-strike surcharge: a special
+        // hits on the same frame of the same swing as a basic.
+        const dueAtMs = now + contactMsForShowStyle(style, isBeastUnit(unit) ? 'quadruped' : 'humanoid');
         fighter.cooldownMs = Math.max(
           1,
           Math.round(

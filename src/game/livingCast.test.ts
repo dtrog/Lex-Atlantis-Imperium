@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -67,7 +68,8 @@ function campaignFixture(): CampaignState {
   return c;
 }
 
-test('all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
   const ids = Object.keys(HIGH_RES_CAST_MODELS).sort();
   assert.deepEqual(ids, ['citizen', 'executioner', 'heir_female', 'heir_male', 'hound', 'lion', 'psychiatrist', 'scribe', 'vanguard']);
   const seen = new Set<string>();
@@ -84,9 +86,8 @@ test('all nine high-resolution cast sources exist and carry detailed glTF 2.0 ge
     assert.ok(triangles >= 12000, model.url + ' must be a high-resolution mesh (got ' + triangles + ' triangles)');
     assert.ok(data.length > 250000, model.url + ' must not be a placeholder GLB');
   }
-});
-
-test('the two new beast GLBs match the Blender manifest byte-for-byte', () => {
+}],
+  ['the two new beast GLBs match the Blender manifest byte-for-byte', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'docs/blender/living_cast_manifest.json'), 'utf8')) as {
     assets: { asset: string; glb: { path: string; bytes: number; sha256: string }; tris: number }[];
   };
@@ -99,9 +100,8 @@ test('the two new beast GLBs match the Blender manifest byte-for-byte', () => {
     assert.equal(HIGH_RES_CAST_MODELS[asset.asset.includes('lion') ? 'lion' : 'hound'].sourceUrl, '/models/' + asset.glb.path.split('/').pop());
     assert.match(HIGH_RES_CAST_MODELS[asset.asset.includes('lion') ? 'lion' : 'hound'].url, /\/models\/rigged\//);
   }
-});
-
-test('active ally, slave and pet resolve in order with their real loadout gear', () => {
+}],
+  ['active ally, slave and pet resolve in order with their real loadout gear', () => {
   const c = campaignFixture();
   const members = resolveLivingRetinue(c);
   assert.deepEqual(members.map((m) => m.kind), ['ally', 'slave', 'pet']);
@@ -114,9 +114,8 @@ test('active ally, slave and pet resolve in order with their real loadout gear',
   assert.equal(members[2].modelId, 'hound', 'the default Molossian hound uses the bespoke hound');
   assert.match(members[0].roleTag, /Battle-bound/);
   assert.equal(members.filter((m) => m.gearId).length, 3);
-})
-
-test('a tamed lion maps to the lion mesh and an untamed or unselected unit is omitted', () => {
+}],
+  ['a tamed lion maps to the lion mesh and an untamed or unselected unit is omitted', () => {
   const c = campaignFixture();
   c.activeAllySupport = null;
   c.activeSlaveId = null;
@@ -130,9 +129,8 @@ test('a tamed lion maps to the lion mesh and an untamed or unselected unit is om
   assert.equal(members[0].modelId, 'lion');
   lion.tamed = false;
   assert.equal(resolveLivingRetinue(c).length, 0);
-})
-
-test('a spouse ally and an heir ally receive their role tags and gendered high-resolution models', () => {
+}],
+  ['a spouse ally and an heir ally receive their role tags and gendered high-resolution models', () => {
   const spouse = createInitialCampaign(PROFILE);
   const spouseAgent = spouse.autonomousAgents.find((a) => a.gender === 'female') || spouse.autonomousAgents[0];
   spouse.dynasty.spouseAgentId = spouseAgent.id;
@@ -156,9 +154,8 @@ test('a spouse ally and an heir ally receive their role tags and gendered high-r
   heirCampaign.activeAllySupport = { id: 'heir_unit_son', name: 'Heir Unit Son', roleTag: 'Heir Apparent', source: 'Child', attack: 18, maxHp: 50 };
   const son = resolveLivingRetinue(heirCampaign);
   assert.equal(son[0].modelId, 'heir_male', 'a son uses the bespoke male heir model, not a generic soldier or spouse');
-})
-
-test('formation points stay at a stable lateral offset behind the hero through rotation', () => {
+}],
+  ['formation points stay at a stable lateral offset behind the hero through rotation', () => {
   const origin = retinueFormationPoint(3, -2, 0, 0);
   assert.ok(Math.abs(origin.x - (3 - 0.92)) < 1e-9);
   assert.ok(Math.abs(origin.z - (-2 - 1.45)) < 1e-9);
@@ -172,9 +169,8 @@ test('formation points stay at a stable lateral offset behind the hero through r
       assert.ok(Math.abs(distance - Math.hypot(0.92 + row * 0.52, 1.45 + row * 0.95)) < 1e-9);
     }
   }
-})
-
-test('a worn arena prop is lifted to the high-res rig scale and made visible, idempotently', () => {
+}],
+  ['a worn arena prop is lifted to the high-res rig scale and made visible, idempotently', () => {
   const root = new THREE.Group();
   root.position.set(5, 0, -3);
   const bone = new THREE.Group(); bone.position.set(0.3, 0.8, 0.1); root.add(bone);
@@ -193,9 +189,8 @@ test('a worn arena prop is lifted to the high-res rig scale and made visible, id
   const expected = root.position.clone().add(beforeWorld.clone().sub(root.position).multiplyScalar(1.85 / 1.28));
   assert.ok(afterWorld.distanceTo(expected) < 1e-6, 'lift scales the prop about the rig root, not the world origin');
   assert.equal(liftArenaGearToHighRes(root, 1.85, 1), 0, 'lifting twice is a no-op');
-})
-
-test('world wiring exposes complete high-res coverage, retinue diagnostics and visible dice', () => {
+}],
+  ['world wiring exposes complete high-res coverage, retinue diagnostics and visible dice', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(view.includes('data-highres-cast-eligible'));
   assert.ok(view.includes('data-highres-cast-applied'));
@@ -217,4 +212,32 @@ test('world wiring exposes complete high-res coverage, retinue diagnostics and v
   assert.ok(ceremony.includes('domus-luck-dice'));
   assert.ok(war.includes('war-table-luck-die'));
   assert.ok(ceremony.includes('rollToFace(roll as number, 100)'));
-})
+}],
+];
+
+
+
+
+
+
+
+
+test('livingCast.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingCast.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

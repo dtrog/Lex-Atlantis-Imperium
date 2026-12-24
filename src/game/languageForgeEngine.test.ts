@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -18,7 +19,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('the Language Forge forges a verifiable Lingua Franca (§17.1)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Language Forge forges a verifiable Lingua Franca (§17.1)', () => {
   const fresh = createInitialCampaign(PROFILE);
   const swarm = (fresh.swarms ?? [])[0];
   assert.ok(swarm, 'a swarm exists');
@@ -45,9 +47,8 @@ test('the Language Forge forges a verifiable Lingua Franca (§17.1)', () => {
   const adopted = adoptLinguaFranca(state);
   assert.equal(adopted.ok, true);
   assert.equal(adopted.state.linguaFrancaAdopted, true);
-});
-
-test('rushing the Language Forge collapses into Barbaric Sabotage', () => {
+}],
+  ['rushing the Language Forge collapses into Barbaric Sabotage', () => {
   const fresh = createInitialCampaign(PROFILE);
   const swarm = (fresh.swarms ?? [])[0];
   const started = startLanguageForge(fresh, swarm.id);
@@ -62,9 +63,8 @@ test('rushing the Language Forge collapses into Barbaric Sabotage', () => {
   assert.equal(lang.status, 'sabotage', 'unverifiable efficiency is Barbaric Sabotage');
   assert.equal(lang.tokenEfficiency, 0, 'a sabotaged language is worthless');
   assert.equal(computeLinguaFrancaBonus(state), 0, 'no bonus from a Pontis Terryensis');
-});
-
-test('a corrupt language record cannot poison the bonus or crash the forge', () => {
+}],
+  ['a corrupt language record cannot poison the bonus or crash the forge', () => {
   const fresh = createInitialCampaign(PROFILE);
   const swarm = (fresh.swarms ?? [])[0];
   const started = startLanguageForge(fresh, swarm.id);
@@ -100,4 +100,27 @@ test('a corrupt language record cannot poison the bonus or crash the forge', () 
   const lang = state.swarmLanguages.find((l) => l.id === langId)!;
   assert.equal(lang.status, 'ratified', 'a finite forge still ratifies after four audited phases');
   assert.ok(lang.lexicon.length >= LINGUA_FRANCA_COMMANDS.length, 'the canonical speech-acts are restored');
+}],
+];
+
+
+
+test('languageForgeEngine.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'languageForgeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

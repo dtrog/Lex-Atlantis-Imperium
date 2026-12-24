@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -157,7 +158,8 @@ function makeValidFixture(): string {
   return dir;
 }
 
-test('scan covers every manifest found under docs/ and reports no fatal mismatch', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['scan covers every manifest found under docs/ and reports no fatal mismatch', () => {
   const found = listManifests(ROOT);
   assert.ok(found.length >= 12, `expected the manifest families, found ${found.length}`);
   assert.ok(found.includes('docs/art/living-atmosphere-manifest.json'));
@@ -195,9 +197,8 @@ test('scan covers every manifest found under docs/ and reports no fatal mismatch
   assert.ok(superseded, 'the pre-adoption arena_sand record must be reported as superseded');
   assert.ok(superseded.supersededBy?.includes('adopted'), 'the superseding record should be the adopted record');
   assert.ok(report.advisories.every((a) => a.kind !== 'superseded-claim' || a.manifest.endsWith('texture_seams_manifest.json')));
-});
-
-test('valid manifest + files fixture passes across exports.glb, glb, files[] and assets[]', () => {
+}],
+  ['valid manifest + files fixture passes across exports.glb, glb, files[] and assets[]', () => {
   const dir = makeValidFixture();
   try {
     const { status, report } = runProvenance(dir);
@@ -225,9 +226,8 @@ test('valid manifest + files fixture passes across exports.glb, glb, files[] and
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('changing one byte makes the gate fail with a reported mismatch', () => {
+}],
+  ['changing one byte makes the gate fail with a reported mismatch', () => {
   const dir = makeValidFixture();
   try {
     const target = path.join(dir, 'public/models/fixture_export.glb');
@@ -247,9 +247,8 @@ test('changing one byte makes the gate fail with a reported mismatch', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('changing the byte length reports a bytes mismatch too', () => {
+}],
+  ['changing the byte length reports a bytes mismatch too', () => {
   const dir = makeValidFixture();
   try {
     const target = path.join(dir, 'public/models/fixture_files.glb');
@@ -263,9 +262,8 @@ test('changing the byte length reports a bytes mismatch too', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('a manifest that advertises no hashes is a missing-provenance warning, not a silent pass', () => {
+}],
+  ['a manifest that advertises no hashes is a missing-provenance warning, not a silent pass', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'lex-asset-provenance-empty-'));
   try {
     mkdirSync(path.join(dir, 'docs', 'blender'), { recursive: true });
@@ -285,9 +283,8 @@ test('a manifest that advertises no hashes is a missing-provenance warning, not 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('--strict escalates missing provenance warnings to a non-zero exit', () => {
+}],
+  ['--strict escalates missing provenance warnings to a non-zero exit', () => {
   const dir = makeValidFixture();
   try {
     writeFileSync(
@@ -299,9 +296,8 @@ test('--strict escalates missing provenance warnings to a non-zero exit', () => 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('a referenced file that does not exist is a fatal mismatch', () => {
+}],
+  ['a referenced file that does not exist is a fatal mismatch', () => {
   const dir = makeValidFixture();
   try {
     const manifestPath = path.join(dir, 'docs', 'blender', 'fixture_manifest.json');
@@ -317,4 +313,31 @@ test('a referenced file that does not exist is a fatal mismatch', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}],
+];
+
+
+
+
+
+
+
+test('assetProvenance.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'assetProvenance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

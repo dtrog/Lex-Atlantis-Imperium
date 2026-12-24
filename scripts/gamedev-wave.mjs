@@ -10,8 +10,16 @@
  * synthesis file when required. Exits 1 with a readable issue list, or 0 when
  * the wave is complete. `--root` exists so the gate can be smoke-tested against
  * a temporary fixture without touching the real wave directory.
+ *
+ * Since Wave 96 (W2-TEST-95-01) the gate also runs the unit-test parity check
+ * (`scripts/test-parity.mjs --json`) when the checker and its committed
+ * manifest exist under `--root`, and reports it under `parity`. A red parity
+ * run fails the gate. Fixture roots / historical roots without the checker or
+ * manifest skip parity (never required); `--no-parity` skips it explicitly,
+ * `--parity` requires it and fails when the checker or manifest is missing.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const CORE_SEATS = [
@@ -91,6 +99,8 @@ const root = path.resolve(readArg('--root', process.cwd()));
 const json = args.includes('--json');
 const requireSynthesis = args.includes('--require-synthesis');
 const implementation = args.includes('--implementation');
+const noParity = args.includes('--no-parity');
+const requireParity = args.includes('--parity');
 const waveDir = path.join(root, 'docs', 'gamedev-team', `wave-${wave}`);
 
 const issues = [];
@@ -98,6 +108,7 @@ const warnings = [];
 const missing = [];
 const reports = [];
 let synthesis = null;
+let parity = null;
 
 if (!Number.isInteger(wave) || wave < 1) {
   issues.push('--wave must be a positive integer');
@@ -209,16 +220,72 @@ if (!issues.length && !existsSync(waveDir)) {
   } else {
     warnings.push('00-synthesis.md is not present yet');
   }
+
+  // Unit-test parity (W2-TEST-95-01): additive, only when the tree under
+  // `root` ships both the checker and its committed manifest. The parity
+  // script resolves its own repository root from its file path, so `root`
+  // (not the gate's cwd) decides which tree is checked.
+  const parityScript = path.join(root, 'scripts', 'test-parity.mjs');
+  const parityManifest = path.join(root, 'scripts', 'test-parity-manifest.json');
+  if (!noParity && existsSync(parityScript) && existsSync(parityManifest)) {
+    const run = spawnSync(process.execPath, [parityScript, '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    let summary = null;
+    try {
+      summary = JSON.parse(run.stdout || '').summary ?? null;
+    } catch {
+      summary = null;
+    }
+    const parityOk = run.status === 0 && summary !== null && summary.ok === true;
+    parity = { ran: true, ok: parityOk, exitCode: run.status, summary };
+    if (!parityOk) {
+      const detail = summary
+        ? [
+            ...(summary.missingFiles ?? []).map((file) => `missing test file ${file}`),
+            ...(summary.extraFiles ?? []).map((file) => `unregistered test file ${file}`),
+            ...(summary.problems ?? []).flatMap((problem) =>
+              (problem.problems ?? []).map((text) => `${problem.file}: ${text}`),
+            ),
+          ]
+        : [`parity checker produced no JSON summary (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''})`];
+      const shown = detail.slice(0, 6).join('; ');
+      const rest = detail.length > 6 ? `; … ${detail.length - 6} more` : '';
+      issues.push(`parity: test-parity.mjs exited ${run.status}${detail.length ? ` — ${shown}${rest}` : ''}`);
+    }
+  } else if (!noParity && requireParity) {
+    parity = { ran: false, ok: false, reason: 'scripts/test-parity.mjs or scripts/test-parity-manifest.json is missing under root' };
+    issues.push(`parity: --parity was requested but ${parity.reason}`);
+  } else {
+    parity = {
+      ran: false,
+      ok: null,
+      reason: noParity ? 'skipped by --no-parity' : 'checker or manifest not present under root',
+    };
+  }
 }
 
 const ok = issues.length === 0;
 if (json) {
-  console.log(JSON.stringify({ wave, ok, reports, missing, issues, warnings, synthesis }, null, 2));
+  console.log(JSON.stringify({ wave, ok, reports, missing, issues, warnings, synthesis, parity }, null, 2));
 } else {
   console.log(`gamedev-wave check · wave ${wave} · ${ok ? 'PASS' : 'FAIL'}`);
   console.log(`  reports: ${reports.length} checked · missing: ${missing.length} · issues: ${issues.length}`);
   for (const report of reports) {
     console.log(`  ok  ${report.file} (${report.lines} lines)`);
+  }
+  if (parity) {
+    const p = parity.summary;
+    const label = !parity.ran ? `skipped (${parity.reason})` : parity.ok ? 'PASS' : 'FAIL';
+    console.log(
+      `  parity: ${label}${
+        p
+          ? ` · files=${p.files} raw=${p.rawAssertions}/${p.baselineRawAssertions} lexical=${p.lexicalAssertions}/${p.baselineLexicalAssertions} nameChecks=${p.nameChecks} missingFiles=${p.missingFiles.length} extraFiles=${p.extraFiles.length} problems=${p.problems.length}`
+          : ''
+      }`,
+    );
   }
   for (const issue of issues) console.log(`  !!  ${issue}`);
   for (const warning of warnings) console.log(`  ~   ${warning}`);

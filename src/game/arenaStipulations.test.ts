@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Acceptance for Ludus Magni stipulations (Wave 6 §1.1).
  *
@@ -101,7 +102,8 @@ function minimalCombat(overrides: Partial<CombatState> = {}): CombatState {
 const manhattan = (ax: number, ay: number, bx: number, by: number): number =>
   Math.abs(ax - bx) + Math.abs(ay - by);
 
-test('catalog: exactly the three contracted stipulations, labels, copy and stipends', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['catalog: exactly the three contracted stipulations, labels, copy and stipends', () => {
   assert.equal(ARENA_STIPULATIONS.length, 3);
   assert.deepEqual(
     ARENA_STIPULATIONS.map((entry) => entry.id),
@@ -135,9 +137,8 @@ test('catalog: exactly the three contracted stipulations, labels, copy and stipe
       },
     ]
   );
-});
-
-test('arenaStipulationById: every catalog entry resolves; missing and unknown ids are null', () => {
+}],
+  ['arenaStipulationById: every catalog entry resolves; missing and unknown ids are null', () => {
   for (const entry of ARENA_STIPULATIONS) {
     assert.equal(arenaStipulationById(entry.id), entry);
   }
@@ -145,9 +146,8 @@ test('arenaStipulationById: every catalog entry resolves; missing and unknown id
   assert.equal(arenaStipulationById(undefined), null);
   assert.equal(arenaStipulationById('not_a_stipulation' as ArenaStipulationId), null);
   assert.equal(arenaStipulationById('' as ArenaStipulationId), null);
-});
-
-test('arenaStipulationStipend: pays only on a win and only for a known id', () => {
+}],
+  ['arenaStipulationStipend: pays only on a win and only for a known id', () => {
   assert.equal(arenaStipulationStipend('burning_sand', true), 25);
   assert.equal(arenaStipulationStipend('beast_gate', true), 35);
   assert.equal(arenaStipulationStipend('no_quarter', true), 30);
@@ -157,9 +157,8 @@ test('arenaStipulationStipend: pays only on a win and only for a known id', () =
   assert.equal(arenaStipulationStipend(null, true), 0);
   assert.equal(arenaStipulationStipend(undefined, true), 0);
   assert.equal(arenaStipulationStipend('bogus' as ArenaStipulationId, true), 0);
-});
-
-test('burning sand: converts exactly the first three eligible stone tiles by y then x', () => {
+}],
+  ['burning sand: converts exactly the first three eligible stone tiles by y then x', () => {
   const campaign = makeCampaign();
   const encounter = makeEncounter(campaign);
   assert.equal(encounter.arenaStipulation, undefined);
@@ -196,9 +195,8 @@ test('burning sand: converts exactly the first three eligible stone tiles by y t
   // The original state was not mutated.
   assert.ok(encounter.tiles.every((t, i) => t.terrain === before[i].terrain));
   assert.equal(encounter.arenaStipulation, undefined);
-});
-
-test('burning sand: skips occupied stone, converts fewer when fewer exist, and marks an empty conversion', () => {
+}],
+  ['burning sand: skips occupied stone, converts fewer when fewer exist, and marks an empty conversion', () => {
   const board = minimalCombat({
     width: 6,
     height: 2,
@@ -240,9 +238,8 @@ test('burning sand: skips occupied stone, converts fewer when fewer exist, and m
     marked.tiles.map((t) => t.terrain),
     noStone.tiles.map((t) => t.terrain)
   );
-});
-
-test('beast gate: appends exactly one contracted wolf on the first legal free tile', () => {
+}],
+  ['beast gate: appends exactly one contracted wolf on the first legal free tile', () => {
   const campaign = makeCampaign();
   const encounter = makeEncounter(campaign);
   const occupied = new Set(encounter.units.map((u) => `${u.x},${u.y}`));
@@ -285,9 +282,8 @@ test('beast gate: appends exactly one contracted wolf on the first legal free ti
   );
   // Everything that was already on the sand is untouched.
   assert.deepEqual(next.units.slice(0, encounter.units.length), encounter.units);
-});
-
-test('beast gate: adjacency to living players is respected, dead players do not push it away', () => {
+}],
+  ['beast gate: adjacency to living players is respected, dead players do not push it away', () => {
   const board = minimalCombat({
     width: 3,
     height: 1,
@@ -313,9 +309,8 @@ test('beast gate: adjacency to living players is respected, dead players do not 
   const deadWolf = deadNext.units.find((u) => u.id === 'arena_stipulation_wolf');
   assert.ok(deadWolf);
   assert.equal(deadWolf!.x, 2);
-});
-
-test('beast gate: no legal tile still sets the marker; an existing wolf id is never duplicated', () => {
+}],
+  ['beast gate: no legal tile still sets the marker; an existing wolf id is never duplicated', () => {
   const full = minimalCombat({
     width: 2,
     height: 1,
@@ -337,9 +332,8 @@ test('beast gate: no legal tile still sets the marker; an existing wolf id is ne
   assert.equal(guarded.arenaStipulation, 'beast_gate');
   assert.equal(guarded.units.filter((u) => u.id === 'arena_stipulation_wolf').length, 1);
   assert.equal(guarded.units.length, 1);
-});
-
-test('no quarter: +2 attack to every living enemy only, with no other stat change', () => {
+}],
+  ['no quarter: +2 attack to every living enemy only, with no other stat change', () => {
   const campaign = makeCampaign();
   const encounter = makeEncounter(campaign);
   const deadEnemy = unit('enemy', {
@@ -369,9 +363,8 @@ test('no quarter: +2 attack to every living enemy only, with no other stat chang
   assert.equal(next.units.find((u) => u.id === 'dead_enemy_for_test')!.attack, 7);
   // Original units were not mutated.
   assert.deepEqual(board.units, snapshot);
-});
-
-test('marker: a second application (same or different) is an unchanged reference', () => {
+}],
+  ['marker: a second application (same or different) is an unchanged reference', () => {
   const campaign = makeCampaign();
   const encounter = makeEncounter(campaign);
 
@@ -390,9 +383,8 @@ test('marker: a second application (same or different) is an unchanged reference
   assert.equal(applyArenaStipulation(noQuarter, 'no_quarter'), noQuarter);
   assert.equal(applyArenaStipulation(noQuarter, 'beast_gate'), noQuarter);
   assert.equal(noQuarter.arenaStipulation, 'no_quarter');
-});
-
-test('non-gladiator encounters are shaped too; non-arena legacies stay inert until applied', () => {
+}],
+  ['non-gladiator encounters are shaped too; non-arena legacies stay inert until applied', () => {
   const campaign = makeCampaign();
   const siege = createCombatEncounter(campaign.nations[0], 'siege', campaign);
   assert.equal(siege.arenaStipulation, undefined);
@@ -407,9 +399,8 @@ test('non-gladiator encounters are shaped too; non-arena legacies stay inert unt
   }
   // Unmarked combats do not get stray fields from the mere presence of the module.
   assert.equal(siege.arenaStipulation, undefined);
-});
-
-test('unknown ids are inert and partial states never throw', () => {
+}],
+  ['unknown ids are inert and partial states never throw', () => {
   const campaign = makeCampaign();
   const encounter = makeEncounter(campaign);
   assert.equal(applyArenaStipulation(encounter, 'bogus' as ArenaStipulationId), encounter);
@@ -429,4 +420,36 @@ test('unknown ids are inert and partial states never throw', () => {
   const sandy = applyArenaStipulation(noTiles, 'burning_sand');
   assert.equal(sandy.arenaStipulation, 'burning_sand');
   assert.deepEqual(sandy.tiles, []);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaStipulations.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaStipulations.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

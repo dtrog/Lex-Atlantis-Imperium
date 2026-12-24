@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
@@ -69,36 +70,68 @@ async function stopServer(child: ServerChild): Promise<void> {
   }
 }
 
-test('resolveListenHost defaults to loopback when HOST is unset or blank', () => {
+// The two resolveListenHost cases are synchronous; the real-server case keeps its
+// original 90s watchdog. The aggregate budget covers the 45s boot plus that guard.
+const CASES: Array<[caseName: string, run: () => void | Promise<void>, timeoutMs?: number]> = [
+  ['resolveListenHost defaults to loopback when HOST is unset or blank', () => {
   assert.equal(DEFAULT_LISTEN_HOST, '127.0.0.1');
   assert.equal(resolveListenHost({}), '127.0.0.1');
   assert.equal(resolveListenHost({ HOST: '' }), '127.0.0.1');
   assert.equal(resolveListenHost({ HOST: '   ' }), '127.0.0.1');
-});
-
-test('resolveListenHost honors an explicit HOST override (the LAN opt-in)', () => {
+}],
+  ['resolveListenHost honors an explicit HOST override (the LAN opt-in)', () => {
   assert.equal(resolveListenHost({ HOST: '0.0.0.0' }), '0.0.0.0');
   assert.equal(resolveListenHost({ HOST: ' 192.168.1.20 ' }), '192.168.1.20');
   assert.equal(resolveListenHost({ HOST: '::1' }), '::1');
-});
+}],
+  ['the real server binds 127.0.0.1 with no HOST in its environment', async () => {
+  const env: NodeJS.ProcessEnv = { ...process.env, PORT: '0', DISABLE_HMR: 'true' };
+  delete env.HOST;
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: process.cwd(),
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    const { host, port } = await waitForListen(child);
+    assert.equal(host, '127.0.0.1', 'unset HOST must bind loopback, not all interfaces');
+    assert.ok(port > 0);
+  } finally {
+    await stopServer(child);
+  }
+  }, 90000],
+];
 
-test(
-  'the real server binds 127.0.0.1 with no HOST in its environment',
-  { timeout: 90_000 },
-  async () => {
-    const env: NodeJS.ProcessEnv = { ...process.env, PORT: '0', DISABLE_HMR: 'true' };
-    delete env.HOST;
-    const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
-      cwd: process.cwd(),
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+test('src/game/serverHost.test.ts — 3 cases', { timeout: 120000 }, async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run, timeoutMs] of CASES) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const { host, port } = await waitForListen(child);
-      assert.equal(host, '127.0.0.1', 'unset HOST must bind loopback, not all interfaces');
-      assert.ok(port > 0);
+      if (timeoutMs === undefined) {
+        await run();
+      } else {
+        // The per-case watchdog mirrors the original test(name, { timeout }, fn) guard:
+        // the aggregate registration has one outer budget so both server boots are covered.
+        await Promise.race([
+          run(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`case timed out after ${timeoutMs}ms`)), timeoutMs);
+          }),
+        ]);
+      }
+    } catch (error) {
+      failures.push({ caseName, error });
     } finally {
-      await stopServer(child);
+      if (timer !== undefined) clearTimeout(timer);
     }
-  },
-);
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'src/game/serverHost.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

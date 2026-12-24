@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -52,7 +53,8 @@ function preparedCampaign(): CampaignState {
 const STRONG_PLAN =
   'Phase one: run covert reconnaissance through a cut-out network to verify the regulator records. Phase two: leak forged evidence through a deniable proxy and a shell front. Phase three: leverage the scandal with blackmail, then sequence a law sanction and blockade as fallback. Phase four: keep a reserve legion and swarm for the strike, with an off-ramp for deniability.';
 
-test('a detailed plan scores higher than an empty one', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a detailed plan scores higher than an empty one', () => {
   const campaign = preparedCampaign();
   const event = campaign.activeNewsEvents[0];
   const strong = assessMissionPlan(campaign, event, 'blackmail', STRONG_PLAN)!;
@@ -61,9 +63,8 @@ test('a detailed plan scores higher than an empty one', () => {
   assert.ok(strong.strategy > weak.strategy);
   assert.ok(strong.insight > weak.insight);
   assert.ok(strong.planQuality > weak.planQuality);
-});
-
-test('the Imperator judges morality by temperament; Markus judges deniable competence', () => {
+}],
+  ['the Imperator judges morality by temperament; Markus judges deniable competence', () => {
   const campaign = preparedCampaign();
   const event = campaign.activeNewsEvents[0];
   const sadistic = assessMissionPlan({ ...campaign, imperatorWickedness: 90 }, event, 'blackmail', STRONG_PLAN)!;
@@ -72,9 +73,8 @@ test('the Imperator judges morality by temperament; Markus judges deniable compe
   assert.equal(benevolent.imperatorApproval, 'disapprove', 'a benevolent Imperator condemns the evil method');
   assert.equal(sadistic.markusApproval, 'approve', 'Markus likes the deniable, low-blowback plan');
   assert.ok(sadistic.machiavellian >= 60);
-});
-
-test('corrupt event numbers cannot poison the plan cost, reward or treasury', () => {
+}],
+  ['corrupt event numbers cannot poison the plan cost, reward or treasury', () => {
   const campaign = preparedCampaign();
   const event: GeopoliticalNewsEvent = {
     ...campaign.activeNewsEvents[0],
@@ -94,9 +94,8 @@ test('corrupt event numbers cannot poison the plan cost, reward or treasury', ()
   assert.equal(result.ok, true);
   assert.ok(Number.isFinite(result.state.dinarii), 'the treasury stays finite');
   assert.ok(Number.isFinite(result.report!.rewards.dinarii));
-});
-
-test('executeMissionPlan validates, resolves on success and reports both verdicts', () => {
+}],
+  ['executeMissionPlan validates, resolves on success and reports both verdicts', () => {
   const campaign = preparedCampaign();
   const event = campaign.activeNewsEvents[0];
 
@@ -122,9 +121,8 @@ test('executeMissionPlan validates, resolves on success and reports both verdict
   } else {
     assert.equal(result.state.activeNewsEvents.find((e) => e.id === event.id)?.resolved, false);
   }
-});
-
-test('Markus’s verdict reaches the ledger only after he holds the seat', () => {
+}],
+  ['Markus’s verdict reaches the ledger only after he holds the seat', () => {
   const base = preparedCampaign();
   const event = base.activeNewsEvents[0];
   const plan = 'We will follow the law carefully and transparently.';
@@ -145,5 +143,30 @@ test('Markus’s verdict reaches the ledger only after he holds the seat', () =>
     afterTakeover.state.markusDispleasure,
     Math.max(0, Math.min(100, markusApprovalDelta(assessment.markusApproval))),
     'the graded verdict moves the persisted meter'
+  );
+}],
+];
+
+
+
+
+
+test('missionPlannerEngine.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'missionPlannerEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

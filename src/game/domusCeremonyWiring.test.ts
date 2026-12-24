@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const source = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 
-test('domus ceremonies are announced from the real household handlers', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['domus ceremonies are announced from the real household handlers', () => {
   const hub = source('../components/HouseholdHubPanel.tsx');
   assert.match(hub, /announceDomusCeremony\(\{\s*kind: 'dose'/);
   // A strike is its own rite: it carries the deed the engine recorded, never the
@@ -39,9 +41,8 @@ test('domus ceremonies are announced from the real household handlers', () => {
   assert.match(app, /if \(scene\) announceDomusCeremony\(scene\);/);
   const builder = source('./domusCeremony.ts');
   assert.match(builder, /if \(input\.mode !== 'work_harder' && input\.mode !== 'eat_less'\) return null;/);
-});
-
-test('domus ceremony chamber has the four scheduled beats and stable test hooks', () => {
+}],
+  ['domus ceremony chamber has the four scheduled beats and stable test hooks', () => {
   const chamber = source('../components/DomusCeremony3D.tsx');
   assert.match(chamber, /const AT: Record<Phase, number> = \{ one: 0, two: 2\.4, three: 4\.8 \};/);
   assert.match(chamber, /const DONE_AT = 6\.6;/);
@@ -65,9 +66,8 @@ test('domus ceremony chamber has the four scheduled beats and stable test hooks'
   assert.match(chamber, /domus_ring/);
   assert.match(chamber, /data-kind=\{kind\}/);
   assert.match(chamber, /data-phase=\{phase\}/);
-});
-
-test('domus phase clock fires one score cue per beat with a re-arm guard', () => {
+}],
+  ['domus phase clock fires one score cue per beat with a re-arm guard', () => {
   const chamber = source('../components/DomusCeremony3D.tsx');
   assert.ok(chamber.includes("from '../game/audio'"), 'imports the audio engine');
   assert.ok(chamber.includes('audioEngine.playDomusCue(kind, beat)'), 'plays the beat cue');
@@ -75,9 +75,8 @@ test('domus phase clock fires one score cue per beat with a re-arm guard', () =>
   for (const beat of ['one', 'two', 'three', 'done']) {
     assert.ok(chamber.includes(`fire('${beat}')`), `beat ${beat} is fired from the clock`);
   }
-});
-
-test('Domus wagers are armed before they fire: preview, prompt, then structured outcome', () => {
+}],
+  ['Domus wagers are armed before they fire: preview, prompt, then structured outcome', () => {
   const polity = source('../components/PolityView.tsx');
   // The trigger shows the same preview the commit path calls — no passive odds.
   assert.match(polity, /const preview = previewDisciplineSpouse\(campaign\);/);
@@ -125,12 +124,36 @@ test('Domus wagers are armed before they fire: preview, prompt, then structured 
     /const res = brawlHouseholdMember\(campaign, target\);\s*apply\(res\)/,
     'a brawl must not commit straight from the click'
   );
-});
-
-test('W2-PSY-14: the chamber stages the outcome — a witness for a caught affair, an upright target for a backfired rod', () => {
+}],
+  ['W2-PSY-14: the chamber stages the outcome — a witness for a caught affair, an upright target for a backfired rod', () => {
   const stage = source('../components/DomusCeremony3D.tsx');
   assert.match(stage, /if \(outcome === 'caught'\) \{[\s\S]*?witnessFigure = new THREE\.Group\(\)/, 'a caught affair builds a witness silhouette');
   assert.match(stage, /container\.dataset\.witness = witnessFigure \? 'true' : 'false';/);
   assert.match(stage, /outcome === 'backfired' \? -0\.2 : 0\.34/, 'a backfired discipline straightens the target instead of cowing them');
   assert.match(stage, /container\.dataset\.outcomeStaging = outcome === 'caught' \? 'witness' : outcome === 'backfired' \? 'upright' : 'base';/);
+}],
+];
+
+
+
+
+
+test('domusCeremonyWiring.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'domusCeremonyWiring.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

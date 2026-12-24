@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -51,7 +52,8 @@ const campaignWith = (entries: CulturaeEntry[], cycle = 9): CampaignState => ({
   culturaeEntries: entries,
 });
 
-test('initial culturae seeds the canonical myths plus every doctrine chronicle', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['initial culturae seeds the canonical myths plus every doctrine chronicle', () => {
   const entries = createInitialCulturaeEntries();
 
   const canonicalIds = [
@@ -85,9 +87,8 @@ test('initial culturae seeds the canonical myths plus every doctrine chronicle',
     assert.ok(entry.fullLoreExplanation.length > 0);
     assert.equal(entry.playerAuthored, undefined, 'seeded entries are not player-authored');
   }
-});
-
-test('doctrine chronicles are projected faithfully from NEW_CODEX_STORIES', () => {
+}],
+  ['doctrine chronicles are projected faithfully from NEW_CODEX_STORIES', () => {
   const entries = createInitialCulturaeEntries();
   // Five expansion vignettes retell canonical profiles; their bodies are folded
   // into the canonical entry instead of seeding a duplicate chronicle.
@@ -117,17 +118,15 @@ test('doctrine chronicles are projected faithfully from NEW_CODEX_STORIES', () =
     assert.equal(entry!.latinSubtitle, 'Memoria Doctrinae · Expansio');
     assert.match(entry!.encounteredIn, /Doctrine Expansion/);
   }
-});
-
-test('two calls produce independent arrays (no shared mutation)', () => {
+}],
+  ['two calls produce independent arrays (no shared mutation)', () => {
   const first = createInitialCulturaeEntries();
   const second = createInitialCulturaeEntries();
   assert.notEqual(first, second);
   first[0].title = 'Mutated';
   assert.notEqual(second[0].title, 'Mutated');
-});
-
-test('appendCulturaeEvent prepends a player-authored entry stamped with the cycle', () => {
+}],
+  ['appendCulturaeEvent prepends a player-authored entry stamped with the cycle', () => {
   const seeds = createInitialCulturaeEntries();
   const campaign = campaignWith(seeds, 9);
   const payload = event();
@@ -149,9 +148,8 @@ test('appendCulturaeEvent prepends a player-authored entry stamped with the cycl
 
   // The previous newest entry follows the new one.
   assert.equal(result[1], seeds[0]);
-});
-
-test('appendCulturaeEvent does not mutate the campaign it was given', () => {
+}],
+  ['appendCulturaeEvent does not mutate the campaign it was given', () => {
   const seeds = createInitialCulturaeEntries();
   const campaign = campaignWith(seeds, 9);
   const snapshot = [...campaign.culturaeEntries];
@@ -161,17 +159,15 @@ test('appendCulturaeEvent does not mutate the campaign it was given', () => {
   assert.equal(campaign.culturaeEntries.length, seeds.length, 'campaign array keeps its length');
   assert.deepEqual(campaign.culturaeEntries, snapshot);
   assert.equal(campaign.cycle, 9);
-});
-
-test('appendCulturaeEvent appends to an empty chronicle', () => {
+}],
+  ['appendCulturaeEvent appends to an empty chronicle', () => {
   const result = appendCulturaeEvent(campaignWith([], 3), event());
   assert.equal(result.length, 1);
   assert.equal(result[0].cycleRecorded, 3);
   assert.equal(result[0].playerAuthored, true);
   assert.match(result[0].id, /^cult_player_\d+_0$/);
-});
-
-test('appendCulturaeEvent caps the chronicle at 32 entries, dropping the oldest', () => {
+}],
+  ['appendCulturaeEvent caps the chronicle at 32 entries, dropping the oldest', () => {
   const full = Array.from({ length: 32 }, (_, i) => mkEntry(i));
   const result = appendCulturaeEvent(campaignWith(full), event());
 
@@ -179,18 +175,16 @@ test('appendCulturaeEvent caps the chronicle at 32 entries, dropping the oldest'
   assert.equal(result[0].title, 'The Sovereign Lifts the Siege');
   assert.equal(result[31], full[30], 'oldest entry (index 31) is evicted');
   assert.ok(!result.includes(full[31]), 'the evicted entry is gone');
-});
-
-test('appendCulturaeEvent fills the final slot exactly at 31 entries', () => {
+}],
+  ['appendCulturaeEvent fills the final slot exactly at 31 entries', () => {
   const almost = Array.from({ length: 31 }, (_, i) => mkEntry(i));
   const result = appendCulturaeEvent(campaignWith(almost), event());
 
   assert.equal(result.length, 32);
   assert.equal(result[0].title, 'The Sovereign Lifts the Siege');
   assert.equal(result[32 - 1], almost[30], 'no previous entry is evicted yet');
-});
-
-test('appendCulturaeEvent pins canonical seeds and evicts player entries first', () => {
+}],
+  ['appendCulturaeEvent pins canonical seeds and evicts player entries first', () => {
   const seeds = createInitialCulturaeEntries();
   const players: CulturaeEntry[] = Array.from({ length: 32 - seeds.length }, (_, i) => ({
     ...mkEntry(i),
@@ -206,13 +200,42 @@ test('appendCulturaeEvent pins canonical seeds and evicts player entries first',
   }
   assert.ok(!result.some((e) => e.id === `player_${players.length - 1}`), 'oldest player entry is evicted');
   assert.ok(result.some((e) => e.id === 'player_0'), 'newer player entries survive');
-});
-
-test('successive appends generate distinct ids', () => {
+}],
+  ['successive appends generate distinct ids', () => {
   const base = campaignWith([mkEntry(0)], 4);
   const once = appendCulturaeEvent(base, event());
   const twice = appendCulturaeEvent({ ...base, culturaeEntries: once }, event({ title: 'Second Ballad' }));
   assert.notEqual(once[0].id, twice[0].id);
   assert.equal(twice[0].title, 'Second Ballad');
   assert.equal(twice.length, 3);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('culturaeEngine.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'culturaeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { arenaLedger, arenaLedgerEntry } from './arenaLedger';
@@ -61,7 +62,8 @@ function withRoster(campaign: CampaignState, options: { deadSlave?: boolean } = 
   };
 }
 
-test('arenaLedger returns one entry per living roster fighter in arenaTrainingOptions order', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['arenaLedger returns one entry per living roster fighter in arenaTrainingOptions order', () => {
   const campaign = withRoster(baseCampaign());
   const options = arenaTrainingOptions(campaign).map((option) => option.fighterKey);
   const ledger = arenaLedger(campaign);
@@ -72,9 +74,8 @@ test('arenaLedger returns one entry per living roster fighter in arenaTrainingOp
   );
   assert.deepEqual(options, [PET_KEY, SPOUSE_KEY, HEIR_KEY, SLAVE_KEY]);
   assert.equal(ledger.some((entry) => entry.fighterKey === DEAD_SLAVE_KEY), false, 'a dead slave is not on the roll-call');
-});
-
-test('a full entry carries career, byname boon, weapon, active wounds, level and training marker', () => {
+}],
+  ['a full entry carries career, byname boon, weapon, active wounds, level and training marker', () => {
   const roster = withRoster(baseCampaign(5));
   const campaign: CampaignState = {
     ...roster,
@@ -133,9 +134,8 @@ test('a full entry carries career, byname boon, weapon, active wounds, level and
   assert.equal(entry.career?.bouts, 6);
   assert.equal(entry.career?.bestStreak, 2);
   assert.equal(entry.career?.name, 'Brutus');
-});
-
-test('a fighter with no career has no byname, the zero boon and no weapon or wounds', () => {
+}],
+  ['a fighter with no career has no byname, the zero boon and no weapon or wounds', () => {
   const campaign = withRoster(baseCampaign(5));
   const entry = arenaLedgerEntry(campaign, HEIR_KEY);
   assert.ok(entry);
@@ -151,9 +151,8 @@ test('a fighter with no career has no byname, the zero boon and no weapon or wou
   assert.equal(entry.xp, 0);
   assert.equal(entry.nextLevelXp, 100);
   assert.equal(entry.trainedThisCycle, false);
-});
-
-test('a career with bouts: 0 reads as no career, no byname and the zero boon', () => {
+}],
+  ['a career with bouts: 0 reads as no career, no byname and the zero boon', () => {
   const roster = withRoster(baseCampaign(5));
   const campaign: CampaignState = {
     ...roster,
@@ -174,9 +173,8 @@ test('a career with bouts: 0 reads as no career, no byname and the zero boon', (
   assert.equal(entry.career, null, 'zero bouts is treated as no career');
   assert.equal(entry.title, null, 'no byname without a real career');
   assert.deepEqual(entry.boon, ARENA_BOON_ZERO);
-});
-
-test('dead slaves, missing consorts, fallen keys and unknown keys are absent from the ledger', () => {
+}],
+  ['dead slaves, missing consorts, fallen keys and unknown keys are absent from the ledger', () => {
   const roster = withRoster(baseCampaign());
   assert.equal(arenaLedgerEntry(roster, DEAD_SLAVE_KEY), null, 'dead slave absent');
 
@@ -212,9 +210,8 @@ test('dead slaves, missing consorts, fallen keys and unknown keys are absent fro
 
   assert.equal(arenaLedgerEntry(roster, 'beast:nope'), null);
   assert.equal(arenaLedgerEntry(roster, ''), null);
-});
-
-test('arenaLedger is pure: it does not mutate the campaign and repeated calls deep-equal', () => {
+}],
+  ['arenaLedger is pure: it does not mutate the campaign and repeated calls deep-equal', () => {
   const roster = withRoster(baseCampaign());
   const campaign: CampaignState = {
     ...roster,
@@ -242,4 +239,30 @@ test('arenaLedger is pure: it does not mutate the campaign and repeated calls de
   assert.equal(JSON.stringify(campaign), before, 'the input campaign is never mutated');
   assert.equal(arenaLedgerEntry(campaign, SLAVE_KEY)?.weapon?.id, 'rubber_chicken');
   assert.equal(JSON.stringify(campaign), before, 'entry lookup is pure too');
+}],
+];
+
+
+
+
+
+
+test('arenaLedger.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaLedger.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

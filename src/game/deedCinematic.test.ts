@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -25,7 +26,8 @@ function deed(partial: Partial<DeedEntry> = {}): DeedEntry {
   };
 }
 
-test('a negative deed brands the player in the Censor’s Ledger', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a negative deed brands the player in the Censor’s Ledger', () => {
   const scene = deedCinematicScene(deed(), 80);
   assert.equal(scene.kind, 'deed');
   assert.equal(scene.deedKind, 'infanticide');
@@ -40,9 +42,8 @@ test('a negative deed brands the player in the Censor’s Ledger', () => {
     ['DEED WEIGHT:40', 'NOTORIETY:+20 · 80 / 100', 'CYCLE:3']
   );
   assert.ok(copy.phases[1].line.includes('brands you "Child Killer"'));
-});
-
-test('a positive deed records a virtue with the gold palette', () => {
+}],
+  ['a positive deed records a virtue with the gold palette', () => {
   const scene = deedCinematicScene(
     deed({ kind: 'mercy', label: 'Showed mercy', epithet: 'Merciful', ethical: 20 }),
     0
@@ -56,9 +57,8 @@ test('a positive deed records a virtue with the gold palette', () => {
     copy.ledger.map((r) => `${r.label}:${r.value}`),
     ['DEED WEIGHT:20', 'NOTORIETY:+0 · 0 / 100', 'CYCLE:3']
   );
-});
-
-test('the ledger separates the deed weight from the applied penalty (heir eugenics −18 vs weight 40)', () => {
+}],
+  ['the ledger separates the deed weight from the applied penalty (heir eugenics −18 vs weight 40)', () => {
   const scene = deedCinematicScene(
     deed({ kind: 'infanticide', label: 'Consumed an heir in the splicing theatre', epithet: 'Child Killer', ethical: -18 }),
     12
@@ -68,9 +68,8 @@ test('the ledger separates the deed weight from the applied penalty (heir eugeni
     copy.ledger.map((r) => `${r.label}:${r.value}`),
     ['DEED WEIGHT:40', 'NOTORIETY:+9 · 12 / 100', 'CYCLE:3']
   );
-});
-
-test('the alcoholic household status maps into a status scene', () => {
+}],
+  ['the alcoholic household status maps into a status scene', () => {
   const scene = statusCinematicScene('alcoholic', 4, 12);
   assert.equal(scene.kind, 'status');
   assert.equal(scene.statusId, 'alcoholic');
@@ -86,18 +85,16 @@ test('the alcoholic household status maps into a status scene', () => {
     ['CYCLE:4'],
     'a status scene prints no DEED WEIGHT or NOTORIETY row (nothing records them)'
   );
-});
-
-test('W2-PSY-16 — a real deed keeps its weight and notoriety rows (the status fix never touches deeds)', () => {
+}],
+  ['W2-PSY-16 — a real deed keeps its weight and notoriety rows (the status fix never touches deeds)', () => {
   const scene = deedCinematicScene(deed({ kind: 'adultery', ethical: -12 }), 6);
   const copy = deedCinematicCopy(scene);
   assert.deepEqual(
     copy.ledger.map((r) => `${r.label}:${r.value}`),
     ['DEED WEIGHT:12', 'NOTORIETY:+6 · 6 / 100', 'CYCLE:3']
   );
-});
-
-test('announceDeedCinematic broadcasts to subscribers and clearDetaches them', () => {
+}],
+  ['announceDeedCinematic broadcasts to subscribers and clearDetaches them', () => {
   const g = globalThis as unknown as { window?: unknown };
   const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
   const previousWindow = g.window;
@@ -126,10 +123,8 @@ test('announceDeedCinematic broadcasts to subscribers and clearDetaches them', (
     if (hadWindow) g.window = previousWindow;
     else delete g.window;
   }
-});
-
-
-test('takeFreshDeeds announces each ledger id once and survives reorder, duplicates and reloads', () => {
+}],
+  ['takeFreshDeeds announces each ledger id once and survives reorder, duplicates and reloads', () => {
   const a = deed({ id: 'deed_a' });
   const b = deed({ id: 'deed_b' });
   const c = deed({ id: 'deed_c' });
@@ -138,4 +133,32 @@ test('takeFreshDeeds announces each ledger id once and survives reorder, duplica
   assert.deepEqual(takeFreshDeeds([b, a, b], seen), [], 'already shown ids never re-fire');
   assert.deepEqual(takeFreshDeeds([c, b, a], seen).map((d) => d.id), ['deed_c']);
   assert.deepEqual(takeFreshDeeds([c, b, a], new Set([a.id, b.id, c.id])), [], 'a loaded ledger is already seen');
+}],
+];
+
+
+
+
+
+
+
+
+test('deedCinematic.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'deedCinematic.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

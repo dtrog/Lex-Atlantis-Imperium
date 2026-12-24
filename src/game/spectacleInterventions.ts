@@ -16,6 +16,7 @@ import type {
   CombatLogEntry,
   CombatState,
   CombatUnit,
+  PolityChronicleEntry,
   SpectatorBout,
   SpectacleInterventionEntry,
   SpectacleInterventionKind,
@@ -28,6 +29,10 @@ import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
 import { assignHumiliationProps, humiliationProp } from './arenaHumiliation';
 import { doseDependence, initialViceState } from './viceEngine';
 import { recordArenaTrialVerdict } from './arenaTrial';
+import { recordDeed } from './deedsEngine';
+import { deriveCrowd } from './crowdMoodEngine';
+import { verdictActa } from './actaDiurna';
+import { VERDICT_HISTORY_CAP, normalizeVerdictHistory, verdictPayout } from './verdictMemory';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -72,6 +77,18 @@ export function doseCombatEffect(substance: SpectacleSubstance): DoseEffect {
   return { attack: 5, maxHp: -6, ethics: -4, addiction: 14 };
 }
 
+/**
+ * Wave 94 (W2-CHEM-ARENA-TOLERANCE-91) — the per-bout dose ladder.
+ * A fighter may take at most `SPECTACLE_DOSE_CAP` doses of one substance in a
+ * bout. Each repeat rung raises the overdose risk and halves the positive stat
+ * gain again (1 → 0.5 → 0.25), while the habit charge and the ethics/HP
+ * penalties stay at full strength. Counts live on the arena show runtime.
+ */
+export const SPECTACLE_DOSE_CAP = 3;
+export const SPECTACLE_DOSE_RISK_PER_PRIOR_DOSE = 8;
+export const SPECTACLE_DOSE_SEED_STEP = 41;
+export const SPECTACLE_DOSE_GAIN_MULTIPLIERS = [1, 0.5, 0.25] as const;
+
 function overdoseRisk(substance: SpectacleSubstance): number {
   return substance === 'dust' ? 30 : substance === 'soma' ? 18 : substance === 'nectar' ? 12 : 6;
 }
@@ -90,6 +107,62 @@ function fighterAddiction(campaign: CampaignState, kind: string, id: string): nu
     return typeof habit === 'number' && Number.isFinite(habit) ? habit : 0;
   }
   return 0; // beasts do not develop substance dependence
+}
+
+function spectacleDoseKey(fighterId: string, substance: SpectacleSubstance): string {
+  return `${fighterId}::${substance}`;
+}
+
+/**
+ * Doses of `substance` already given to `fighterId` this bout. Pure; absent
+ * count maps (legacy states, other substances, other fighters) read as 0.
+ */
+export function spectacleDoseCount(
+  combat: CombatState,
+  fighterId: string,
+  substance: SpectacleSubstance
+): number {
+  const raw = combat?.arenaShow?.spectacleDoseCounts?.[spectacleDoseKey(fighterId, substance)];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return clamp(Math.floor(raw), 0, SPECTACLE_DOSE_CAP);
+}
+
+export interface SpectacleDoseRoll {
+  seed: number;
+  /** 0..1 roll the overdose check compares against the risk percentage. */
+  roll: number;
+  /** Risk percentage: base + habit + 8 per earlier dose of the same substance. */
+  risk: number;
+  overdosed: boolean;
+}
+
+/**
+ * Pure per-dose roll. The seed carries the number of earlier doses of the same
+ * compound this bout, so a second same-turn click takes the next rung of the
+ * ladder instead of replaying the first roll. The dose cap is enforced by
+ * `spectacleDose`, not here.
+ */
+export function spectacleDoseRoll(
+  campaign: CampaignState,
+  combat: CombatState,
+  fighter: { kind: string; id: string },
+  substance: SpectacleSubstance,
+  priorDoses: number = spectacleDoseCount(combat, fighter.id, substance)
+): SpectacleDoseRoll {
+  const doses = Math.max(0, Math.floor(Number.isFinite(priorDoses) ? priorDoses : 0));
+  const risk =
+    overdoseRisk(substance) +
+    fighterAddiction(campaign, fighter.kind, fighter.id) * 0.1 +
+    doses * SPECTACLE_DOSE_RISK_PER_PRIOR_DOSE;
+  // Hash the full fighter id: two ids of equal length must not share a roll.
+  const seed =
+    campaign.cycle * 733 +
+    hashString(fighter.id) * 31 +
+    hashString(substance) * 7 +
+    combat.turn * 17 +
+    doses * SPECTACLE_DOSE_SEED_STEP;
+  const roll = roll01(seed);
+  return { seed, roll, risk, overdosed: roll * 100 < risk };
 }
 
 function mutateCombatUnit(
@@ -148,6 +221,15 @@ export function spectacleDose(
   }
   const fighterId = fighter.kind === 'madchen' ? (fighter.heirId ?? fighter.id) : fighter.id;
   if (!unit) return { campaign, combat, ok: false, message: 'Your fighter is not on the sand.' };
+  const priorDoses = spectacleDoseCount(combat, fighterId, substance);
+  if (priorDoses >= SPECTACLE_DOSE_CAP) {
+    return {
+      campaign,
+      combat,
+      ok: false,
+      message: `${fighter.name} has reached the ${substance} dose cap (${SPECTACLE_DOSE_CAP}/${SPECTACLE_DOSE_CAP} this bout) — the medics will not permit another.`,
+    };
+  }
 
   // Pay the cost: tavern stock for alcohol, vice supply for the compounds.
   let next = campaign;
@@ -180,19 +262,22 @@ export function spectacleDose(
   }
 
   const baseEffect = doseCombatEffect(substance);
-  const risk =
-    overdoseRisk(substance) + fighterAddiction(campaign, fighter.kind, fighterId) * 0.1;
-  // Hash the full fighter id: two ids of equal length must not share a roll.
-  const seed =
-    campaign.cycle * 733 +
-    hashString(fighterId) * 31 +
-    hashString(substance) * 7 +
-    combat.turn * 17;
-  const overdosed = roll01(seed) * 100 < risk;
-
-  const attackDelta = overdosed ? -6 : baseEffect.attack;
-  const hpDelta = overdosed ? -12 : baseEffect.maxHp;
-  const maxHpDelta = overdosed ? 0 : baseEffect.maxHp;
+  const { overdosed } = spectacleDoseRoll(
+    campaign,
+    combat,
+    { kind: fighter.kind, id: fighterId },
+    substance,
+    priorDoses
+  );
+  // Tolerance ladder: dose 1 is the full rung, dose 2 half, dose 3 a quarter.
+  // Only positive gains shrink; penalties and the overdose hit stay full.
+  const gainMultiplier =
+    SPECTACLE_DOSE_GAIN_MULTIPLIERS[priorDoses] ??
+    SPECTACLE_DOSE_GAIN_MULTIPLIERS[SPECTACLE_DOSE_GAIN_MULTIPLIERS.length - 1];
+  const scaledGain = (value: number) => (value > 0 ? Math.round(value * gainMultiplier) : value);
+  const attackDelta = overdosed ? -6 : scaledGain(baseEffect.attack);
+  const hpDelta = overdosed ? -12 : scaledGain(baseEffect.maxHp);
+  const maxHpDelta = overdosed ? 0 : scaledGain(baseEffect.maxHp);
 
   // The dose is not a free lunch: addiction accrues on the household entity.
   if (fighter.kind === 'spouse' && next.spouseState) {
@@ -267,10 +352,27 @@ export function spectacleDose(
   // the enemy phase has not run yet. A live arenaShow instead settles on its
   // next engine tick (the show finishes, refunds open tickets, and logs it).
   const dosedUnit = nextCombat.units.find((u) => u.id === unit.id);
-  const settledCombat: CombatState =
+  let settledCombat: CombatState =
     dosedUnit && dosedUnit.hp <= 0 && !combat.arenaShow
       ? { ...nextCombat, phase: 'defeat' }
       : nextCombat;
+  // Wave 94 — record the accepted dose on the show runtime so the ladder and
+  // the cap hold across same-turn clicks and a reload of the live show. Legacy
+  // combats without an arenaShow runtime have nowhere to keep the count and
+  // read as zero doses.
+  if (settledCombat.arenaShow) {
+    const show = settledCombat.arenaShow;
+    settledCombat = {
+      ...settledCombat,
+      arenaShow: {
+        ...show,
+        spectacleDoseCounts: {
+          ...(show.spectacleDoseCounts ?? {}),
+          [spectacleDoseKey(fighterId, substance)]: priorDoses + 1,
+        },
+      },
+    };
+  }
 
   return { campaign: next, combat: settledCombat, ok: true, message: outcomeText };
 }
@@ -780,14 +882,92 @@ export function spectacleBuyMob(
 }
 
 /**
- * The thumbs. Only at `phase === 'victory'`, once per bout, never touching
- * `combat.phase`.
+ * Wave 96 (W2-PSY-91A) — after a verdict the mob remembers: one capped
+ * verdict history (the satiety run), a deed, and one chronicle line that
+ * reaches the Acta as its newest act.
+ */
+function withVerdictMemory(
+  campaign: CampaignState,
+  memory: {
+    choice: SpectacleVerdict;
+    fallenNames: string[];
+    /** The sovereign's fighter / the hand that gave the thumb, when there is one. */
+    fighter?: string;
+    props?: Array<{ name: string; propLabel: string }>;
+    /**
+     * RT-97-01: a Mädchen-vs-Unterkind card settles its death in
+     * `applyArenaOutcomePost` (one remains entry + the "took her first kill"
+     * execution deed). That settlement is the single writer for that card, so
+     * the Thumb passes `false` here and writes no second deed of its own.
+     */
+    executionDeed?: boolean;
+  }
+): CampaignState {
+  const cycle = Math.max(0, Math.trunc(Number.isFinite(campaign.cycle) ? campaign.cycle : 0));
+  const previous = normalizeVerdictHistory(campaign.arenaVerdictHistory);
+  const lead = memory.fallenNames[0] ?? 'the fallen opponent';
+  const others = memory.fallenNames.length - 1;
+  const more = others > 0 ? ` (+${others} more)` : '';
+  const assignments = memory.props ?? [];
+  const propList = assignments.map((entry) => `${entry.name} — ${entry.propLabel}`).join(' · ');
+
+  // Wave 96 (W2-PROP-04): the Acta act is authored by the pure verdictActa
+  // helper so the verdict and its settlement share one wording.
+  const headline =
+    verdictActa(memory.choice, {
+      fighter: memory.fighter,
+      victim: lead,
+      propLabel: assignments[0]?.propLabel,
+      others,
+    }) ?? `Arena verdict — ${memory.choice}: ${lead}`;
+  const body =
+    memory.choice === 'humiliate'
+      ? `The tiers roar with laughter at ${propList || lead}. No blood is spilled; the rivals' side enters the next card shaken (−2 attack, −1 armour).`
+      : memory.choice === 'slay'
+        ? `The thumb turns down. ${lead} is finished on the sand and given to the Libitinarius.`
+        : `The thumb turns up. The mob respects mercy; ${lead} keeps their life.`;
+
+  const chronicle = Array.isArray(campaign.polityChronicle) ? campaign.polityChronicle : [];
+  const entry: PolityChronicleEntry = {
+    id: `arena_verdict_${cycle}_${chronicle.length}_${memory.choice}`,
+    cycle,
+    tick: Number.isFinite(campaign.polityTick) ? Math.max(0, Math.trunc(campaign.polityTick ?? 0)) : 0,
+    speakers: ['The Praeco', 'The Tiers'],
+    kind: 'arena',
+    headline: headline.slice(0, 140),
+    body,
+  };
+
+  let next: CampaignState = {
+    ...campaign,
+    arenaVerdictHistory: [
+      ...previous,
+      { cycle, choice: memory.choice, victimName: lead },
+    ].slice(-VERDICT_HISTORY_CAP),
+    polityChronicle: [entry, ...chronicle].slice(0, 28),
+  };
+  if (memory.choice === 'humiliate') {
+    next = recordDeed(next, 'arena_humiliation', `Humiliated ${propList || lead} before the tiers at the verdict.`);
+  } else if (memory.choice === 'slay' && memory.executionDeed !== false) {
+    next = recordDeed(next, 'execution', `${lead} was slain by the sovereign's thumb on the sand.`);
+  }
+  return next;
+}
+
+/**
+ * The thumbs. Only at `phase === 'victory'`, once per bout (for the remembered
+ * history and chronicle, not only the combat), never touching `combat.phase`.
  *
  * - `slay`: `−6` Ethical Score, `+3` Tyranny, and the body queues for the
  *   Libitinarius through the existing remains path (it changes nothing about
  *   *who* died — the sand already decided that).
  * - `spare`: `+4` Ethical Score, `−2` Dominance, and `−4` Imperial Suspicion —
  *   unless the Imperator is sadistic, in which case mercy buys no relief.
+ *
+ * Wave 96: the verdict also moves the crowd's favour by the satiety ladder
+ * (repeating humiliate/slay sates the mob) plus the pre-thumb chant (+6 for
+ * obeying it, −4 for ignoring it). `verdictPayout` resolves that arithmetic
+ * once here and stamps it on the combat; `deriveCrowd` applies exactly it.
  */
 export function spectacleVerdict(
   campaign: CampaignState,
@@ -811,6 +991,25 @@ export function spectacleVerdict(
       message: 'Trial of the Thumb is a nonlethal rite: spare the fallen or humiliate them. A death sentence belongs to a later, sanctioned arena card.',
     };
   }
+
+  // Wave 96 (W2-PSY-91A) — read the moment before the thumb falls: this
+  // combat is still un-verdict-ed, so its derived crowd is the pre-thumb
+  // crowd. With the remembered history and the live demand it decides the
+  // satiety step and the chant. The resolved payout is stamped on the combat,
+  // so the meter, the receipt and the buttons' price faces agree exactly.
+  const preCrowd = deriveCrowd({
+    combat,
+    campaign,
+    events: combat.boutEvents ?? [],
+    interventions: combat.spectacleLedger ?? [],
+    card: combat.spectatorBout,
+  });
+  const history = normalizeVerdictHistory(campaign.arenaVerdictHistory);
+  const payout = verdictPayout(choice, {
+    recentChoices: history.map((entry) => entry.choice),
+    crowd: preCrowd,
+    demand: combat.crowdDemand ?? null,
+  });
 
   if (choice === 'humiliate') {
     const fallen = combat.units
@@ -838,16 +1037,27 @@ export function spectacleVerdict(
     // lives to be laughed at, and the crowd's merriment is the greater punishment.
     const crowdLine = humiliationProp(assignments[0].propId).crowdLine;
     const outcomeText = `The thumbs turn to mockery — ${propList}. No blood is spilled; the tiers roar with laughter. “${crowdLine}” The rivals' side enters the next arena card shaken: −2 attack, −1 armour.`;
+    const remembered = withVerdictMemory(next, {
+      choice,
+      fallenNames: fallen.map((unit) => unit.name),
+      fighter: combat.spectatorBout?.fighter?.name,
+      props: assignments.map((entry) => ({ name: entry.name, propLabel: entry.propLabel })),
+    });
     const nextCombat = pushSpectacleLog(
-      { ...combat, spectacleVerdict: 'humiliate', spectacleHumiliations: assignments },
+      {
+        ...combat,
+        spectacleVerdict: 'humiliate',
+        spectacleVerdictPayout: payout,
+        spectacleHumiliations: assignments,
+      },
       outcomeText,
       'victory',
       'log_verdict'
     );
     return {
       campaign: combat.missionType === 'arena_trial'
-        ? recordArenaTrialVerdict(next, 'humiliated')
-        : next,
+        ? recordArenaTrialVerdict(remembered, 'humiliated')
+        : remembered,
       combat: nextCombat,
       ok: true,
       message: outcomeText,
@@ -865,19 +1075,35 @@ export function spectacleVerdict(
         tyranny: clamp((campaign.alignment?.tyranny ?? 0) + 3, 0, 100),
       },
     };
-    next = recordRemains(next, {
-      name,
-      kind: 'other',
-      cause: 'slain by the sovereign\u2019s thumbs on the sand',
+    // RT-97-01 — the player's Mädchen vs an Unterkind: `applyArenaOutcomePost`
+    // (strategyEngine) queues the body and records the "took her first kill"
+    // execution deed when the bout settles. It is the single writer for that
+    // card, so the Thumb only adds history + chronicle here; writing the body
+    // or an `execution` deed too would list the same dead twice. Legacy
+    // in-flight saves that already carry the thumb's remains are settled the
+    // same way the old code settled them (nothing is dropped by this branch).
+    const madchenUnterkind = combat.spectatorBout?.fighter?.kind === 'madchen';
+    if (!madchenUnterkind) {
+      next = recordRemains(next, {
+        name,
+        kind: 'other',
+        cause: 'slain by the sovereign\u2019s thumbs on the sand',
+      });
+    }
+    const remembered = withVerdictMemory(next, {
+      choice,
+      fallenNames: fallen ? [fallen.name] : [],
+      fighter: combat.spectatorBout?.fighter?.name,
+      executionDeed: !madchenUnterkind,
     });
     const outcomeText = `The thumbs turn down — ${name} is finished on the sand and given to the Libitinarius.`;
     const nextCombat = pushSpectacleLog(
-      { ...combat, spectacleVerdict: 'slay' },
+      { ...combat, spectacleVerdict: 'slay', spectacleVerdictPayout: payout },
       outcomeText,
       'warning',
       'log_verdict'
     );
-    return { campaign: next, combat: nextCombat, ok: true, message: outcomeText };
+    return { campaign: remembered, combat: nextCombat, ok: true, message: outcomeText };
   }
 
   const sadistic = getImperatorMood(campaign.imperatorWickedness) === 'sadistic';
@@ -891,16 +1117,23 @@ export function spectacleVerdict(
   const outcomeText = sadistic
     ? 'The thumbs turn up — mercy on the sand. The Imperator\u2019s lip curls, and the throne will remember it.'
     : 'The thumbs turn up — the mob respects mercy, and the court is quieter for it.';
+  const remembered = withVerdictMemory(next, {
+    choice,
+    fallenNames: combat.units
+      .filter((unit) => unit.faction === 'enemy' && unit.hp <= 0)
+      .map((unit) => unit.name),
+    fighter: combat.spectatorBout?.fighter?.name,
+  });
   const nextCombat = pushSpectacleLog(
-    { ...combat, spectacleVerdict: 'spare' },
+    { ...combat, spectacleVerdict: 'spare', spectacleVerdictPayout: payout },
     outcomeText,
     'victory',
     'log_verdict'
   );
   return {
     campaign: combat.missionType === 'arena_trial'
-      ? recordArenaTrialVerdict(next, 'spared')
-      : next,
+      ? recordArenaTrialVerdict(remembered, 'spared')
+      : remembered,
     combat: nextCombat,
     ok: true,
     message: outcomeText,

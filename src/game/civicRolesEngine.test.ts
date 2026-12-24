@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -22,15 +23,15 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('fresh campaign starts with zero bonded patrons and dividends are a no-op', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['fresh campaign starts with zero bonded patrons and dividends are a no-op', () => {
   const base = createInitialCampaign(PROFILE);
   const summary = summarizeCivicPatronage(base);
   assert.equal(summary.bondedCount, 0);
   assert.deepEqual(summary.activeDividends, []);
   assert.equal(applyBondedCitizenDividends(base), base);
-});
-
-test('bonded citizens pay passive dividends inside stepAutonomousPolity and cap at 3 per role', () => {
+}],
+  ['bonded citizens pay passive dividends inside stepAutonomousPolity and cap at 3 per role', () => {
   const base = createInitialCampaign(PROFILE);
   // Make 4 merchants Confidants — only 3 should stack (+24 DA total, not +32 DA).
   const agents = base.autonomousAgents.map((a, idx) =>
@@ -59,9 +60,8 @@ test('bonded citizens pay passive dividends inside stepAutonomousPolity and cap 
     })),
   });
   assert.ok(stepped.dinarii >= 224);
-});
-
-test('callCitizenRoleService consumes favor first, else 40 DA retainer, and blocks repeat same cycle', () => {
+}],
+  ['callCitizenRoleService consumes favor first, else 40 DA retainer, and blocks repeat same cycle', () => {
   const base = createInitialCampaign(PROFILE);
   const merchant = base.autonomousAgents[0];
   const withFavor: CampaignState = {
@@ -105,9 +105,8 @@ test('callCitizenRoleService consumes favor first, else 40 DA retainer, and bloc
   const paid = callCitizenRoleService(nextCycle, merchant.id);
   assert.equal(paid.ok, true);
   assert.equal(paid.state.dinarii, 165 - CITIZEN_SERVICE_RETAINER_DA + 65);
-});
-
-test('callCitizenRoleService handles chemist, custos_umbrae, and forged roles safely', () => {
+}],
+  ['callCitizenRoleService handles chemist, custos_umbrae, and forged roles safely', () => {
   const base = createInitialCampaign(PROFILE);
   const target = base.autonomousAgents[0];
 
@@ -144,9 +143,8 @@ test('callCitizenRoleService handles chemist, custos_umbrae, and forged roles sa
 
   // Forged role falls back cleanly to Guild Factor
   assert.equal(getCitizenRoleSpec('forged_role').role, 'civis_merchant');
-});
-
-test('describeOperativeReadiness reflects live targets accurately', () => {
+}],
+  ['describeOperativeReadiness reflects live targets accurately', () => {
   const base = createInitialCampaign(PROFILE);
   const noPrisoners: CampaignState = { ...base, prisoners: [] };
   assert.equal(describeOperativeReadiness(noPrisoners, 'interrogator').ready, false);
@@ -168,9 +166,8 @@ test('describeOperativeReadiness reflects live targets accurately', () => {
   };
   assert.equal(describeOperativeReadiness(withPrisoner, 'interrogator').ready, true);
   assert.match(describeOperativeReadiness(withPrisoner, 'interrogator').targetLabel, /1 unbroken/);
-});
-
-test('Zersetzer readiness states the next strike, its price, and the empty or short purse', () => {
+}],
+  ['Zersetzer readiness states the next strike, its price, and the empty or short purse', () => {
   const base = createInitialCampaign(PROFILE);
   const active = base.rivalFactions.find((f) => !f.disenfranchised);
   assert.ok(active, 'the starting world has an active rival');
@@ -196,9 +193,8 @@ test('Zersetzer readiness states the next strike, its price, and the empty or sh
   assert.equal(funded.techniqueName, 'Pebble Counters');
   assert.equal(funded.targetName, `${active.leaderTitle} ${active.leaderName}`);
   assert.match(funded.targetLabel, /active faction/);
-});
-
-test('Zersetzer readiness agrees with what the next cycle can actually do', () => {
+}],
+  ['Zersetzer readiness agrees with what the next cycle can actually do', () => {
   const base = createInitialCampaign(PROFILE);
   const funded = describeOperativeReadiness({ ...base, dinarii: 5000 }, 'zersetzung');
   assert.equal(funded.ready, true, 'a rich realm with an active rival can strike');
@@ -213,4 +209,31 @@ test('Zersetzer readiness agrees with what the next cycle can actually do', () =
   assert.equal(after.stats.schemesExecuted, poor.stats.schemesExecuted);
   assert.equal(after.zersetzungRecords?.length ?? 0, base.zersetzungRecords?.length ?? 0);
   assert.match(after.operatives[0].lastResult, /Requires 65 DA/);
+}],
+];
+
+
+
+
+
+
+
+test('civicRolesEngine.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicRolesEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

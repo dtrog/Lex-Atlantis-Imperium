@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -145,7 +146,8 @@ const PROTOCOLS_BY_OFFICE: Record<OfficePracticeId, Array<{ id: string; name: st
   ],
 };
 
-test('Wave 34 — next docket rotates through every office and handles cycle 0,1,2,3 (floors and negative/non-finite current cycles)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 34 — next docket rotates through every office and handles cycle 0,1,2,3 (floors and negative/non-finite current cycles)', () => {
   for (const officeId of OFFICE_PRACTICE_IDS) {
     const protocols = PROTOCOLS_BY_OFFICE[officeId];
     assert.equal(protocols.length, 3, `${officeId} has three rotating protocols`);
@@ -190,9 +192,8 @@ test('Wave 34 — next docket rotates through every office and handles cycle 0,1
     );
     assert.equal(nextDocketCycle(undefined), 1, 'a missing cycle reads as cycle 0, then next cycle 1');
   }
-});
-
-test('Wave 34 — Chemist and Eugenicist slave subjects carry actual stat metadata without changing existing detail strings', () => {
+}],
+  ['Wave 34 — Chemist and Eugenicist slave subjects carry actual stat metadata without changing existing detail strings', () => {
   const chemistStats: CharacterStats = {
     might: 9,
     agility: 4,
@@ -321,9 +322,8 @@ test('Wave 34 — Chemist and Eugenicist slave subjects carry actual stat metada
     officePracticeView(campaign, 'chemist').subjects.find((s) => s.id === 'chem')!.name,
     /^Slave chem$/
   );
-});
-
-test('Wave 34 — the current-cycle markedForPurse flag and purse payout remain on the current docket, not the next one', () => {
+}],
+  ['Wave 34 — the current-cycle markedForPurse flag and purse payout remain on the current docket, not the next one', () => {
   for (const officeId of OFFICE_PRACTICE_IDS) {
     for (const cycle of [0, 1, 2, 3]) {
       const markedId = chanceryChoiceProtocolId(officeId, cycle);
@@ -365,9 +365,8 @@ test('Wave 34 — the current-cycle markedForPurse flag and purse payout remain 
   );
   assert.ok(result.message.includes('The Chancery’s Purse: Fury Tincture was marked on this cycle’s docket.'));
   assert.ok(result.message.includes(`His clerk counts out ${CHANCERY_PURSE_DA} DA.`));
-});
-
-test('Wave 34 — Psychiatrist arena preview remains shared and unchanged', () => {
+}],
+  ['Wave 34 — Psychiatrist arena preview remains shared and unchanged', () => {
   const base = { hp: 100, attack: 20, shield: 0 };
   assert.deepEqual(previewPsychArenaStats('steady', base), {
     maxHp: 100,
@@ -387,9 +386,8 @@ test('Wave 34 — Psychiatrist arena preview remains shared and unchanged', () =
     attack: 20,
     shield: 8,
   });
-});
-
-test('Wave 34 — OfficePracticesPanel source pins the collapsed next-docket line with exact copy', async () => {
+}],
+  ['Wave 34 — OfficePracticesPanel source pins the collapsed next-docket line with exact copy', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   assert.ok(panel.includes('nextDocketCycle,'), 'the panel imports the shared next-cycle helper');
@@ -424,9 +422,8 @@ test('Wave 34 — OfficePracticesPanel source pins the collapsed next-docket lin
   assert.equal(docketBlock.includes('inPower'), false, 'the next docket is deterministic and not gated on Markus');
   assert.equal(docketBlock.includes('endingReached'), false, 'the next docket is not gated on the ending');
   assert.equal(docketBlock.includes('hidden='), false, 'the next docket is never hidden behind the collapse');
-});
-
-test('Wave 34 — OfficePracticesPanel source pins the Chemist/Eugenicist subject ledger, sanitization and placement', async () => {
+}],
+  ['Wave 34 — OfficePracticesPanel source pins the Chemist/Eugenicist subject ledger, sanitization and placement', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   // Clean optional API consumed by the panel.
@@ -489,9 +486,8 @@ test('Wave 34 — OfficePracticesPanel source pins the Chemist/Eugenicist subjec
     body.slice(0, 120).includes('hidden={!open}'),
     'the ledger’s body container still carries hidden={!open} so it stays hidden while collapsed'
   );
-});
-
-test('Wave 34 — existing markedForPurse UI, previews and aether pips are protected', async () => {
+}],
+  ['Wave 34 — existing markedForPurse UI, previews and aether pips are protected', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   // Current-cycle purse mark logic and chip are unchanged.
@@ -523,4 +519,31 @@ test('Wave 34 — existing markedForPurse UI, previews and aether pips are prote
   assert.ok(panel.includes('Array.from({ length: aetherPips }, (_, index) => ('));
   assert.ok(panel.includes("data-filled={index < filledAetherPips ? 'true' : 'false'}"));
   assert.ok(panel.includes('{aetherStock}/{aetherCap} aether · {aetherHeadroom} free · Study up to +20'));
+}],
+];
+
+
+
+
+
+
+
+test('wave34DocketLedger.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave34DocketLedger.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

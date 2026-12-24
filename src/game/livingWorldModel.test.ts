@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -145,7 +146,8 @@ function tributeDispatch(campaign: CampaignState, seq = 1): TributeDispatch {
   return dispatch;
 }
 
-test('hashString32 and roll01 are stable FNV-1a draws', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['hashString32 and roll01 are stable FNV-1a draws', () => {
   assert.equal(hashString32(''), 2166136261);
   assert.equal(hashString32('a'), 3826002220);
   assert.equal(hashString32('imperium'), 3695682523);
@@ -161,14 +163,12 @@ test('hashString32 and roll01 are stable FNV-1a draws', () => {
     const draw = roll01(seed);
     assert.ok(draw >= 0 && draw < 1, `roll01(${seed}) = ${draw}`);
   }
-});
-
-test('the composed id names the cycle, the sequence and the kind', () => {
+}],
+  ['the composed id names the cycle, the sequence and the kind', () => {
   assert.equal(worldDispatchId(3, 7, 'border_raid'), 'wd_3_7_border_raid');
   assert.equal(worldPairKey('z', 'a'), 'a|z');
-});
-
-test('W-1: stepLivingWorld is deterministic for identical campaigns', () => {
+}],
+  ['W-1: stepLivingWorld is deterministic for identical campaigns', () => {
   const input = fixture();
   const deps = makeDeps('magistrate');
   const first = stepLivingWorld(input, deps);
@@ -178,9 +178,8 @@ test('W-1: stepLivingWorld is deterministic for identical campaigns', () => {
   // And the same campaign cloned through JSON still produces the same world.
   const cloned = JSON.parse(JSON.stringify(input)) as CampaignState;
   assert.deepEqual(stepLivingWorld(cloned, deps).livingWorld, first.livingWorld);
-});
-
-test('W-2: at most one nation and one character dispatch per cycle, seq only on creation', () => {
+}],
+  ['W-2: at most one nation and one character dispatch per cycle, seq only on creation', () => {
   const deps = makeDeps('magistrate');
   const stepped = stepLivingWorld(fixture(), deps);
   const created = ensureLivingWorld(stepped).dispatches;
@@ -212,9 +211,8 @@ test('W-2: at most one nation and one character dispatch per cycle, seq only on 
     'MAX_PENDING keeps the planners quiet'
   );
   assert.equal(ensureLivingWorld(afterBusy).seq, 3);
-});
-
-test('W-2: the active list is capped at 8 and history at 20', () => {
+}],
+  ['W-2: the active list is capped at 8 and history at 20', () => {
   const deps = makeDeps('magistrate');
   let campaign = fixture({ dinarii: 5000 });
   for (let cycle = 5; cycle < 22; cycle += 1) {
@@ -226,9 +224,8 @@ test('W-2: the active list is capped at 8 and history at 20', () => {
   assert.ok(state.history.length <= WORLD_LIMITS.maxHistory);
   assert.ok(state.relations.length <= WORLD_LIMITS.maxRelations);
   assert.ok(state.bonds.length <= WORLD_LIMITS.maxBonds);
-});
-
-test('W-4: an unaffordable answer is refused with the unchanged campaign', () => {
+}],
+  ['W-4: an unaffordable answer is refused with the unchanged campaign', () => {
   const campaign = { ...fixture({ dinarii: 5 }), cycle: 5 };
   const dispatch = tributeDispatch(campaign);
   const staged = withDispatches(campaign, [dispatch]);
@@ -250,9 +247,8 @@ test('W-4: an unaffordable answer is refused with the unchanged campaign', () =>
     false
   );
   assert.equal(respondToWorldDispatch(staged, 'wd_9_9_void', 'pay', makeDeps()).ok, false);
-});
-
-test('W-5: a response applies its delta exactly once', () => {
+}],
+  ['W-5: a response applies its delta exactly once', () => {
   const campaign = fixture({ dinarii: 500 });
   const dispatch = tributeDispatch(campaign);
   const staged = withDispatches(campaign, [dispatch]);
@@ -276,9 +272,8 @@ test('W-5: a response applies its delta exactly once', () => {
   assert.equal(state.history[0].resolvedCycle, 5);
   assert.ok(state.history[0].consequenceNote && state.history[0].consequenceNote.length > 0);
   assert.equal(activeWorldDispatches(first.state).some((entry) => entry.id === dispatch.id), false);
-});
-
-test('W-7: a lapsed dispatch pays its delta once, lands in history and never touches dinarii', () => {
+}],
+  ['W-7: a lapsed dispatch pays its delta once, lands in history and never touches dinarii', () => {
   const campaign = fixture({ dinarii: 321 });
   const dispatch = tributeDispatch(campaign);
   const expired: WorldDispatch = { ...dispatch, expiresCycle: 5 };
@@ -312,9 +307,8 @@ test('W-7: a lapsed dispatch pays its delta once, lands in history and never tou
   );
   assert.equal(againRelation?.value, -5);
   assert.equal(ensureLivingWorld(again).history.length, state.history.length);
-});
-
-test('W-12: no NaN reaches the campaign, even from a corrupt response delta', () => {
+}],
+  ['W-12: no NaN reaches the campaign, even from a corrupt response delta', () => {
   const campaign = fixture({ dinarii: 500 });
   const dispatch = tributeDispatch(campaign);
   const corrupt: WorldDispatch = {
@@ -363,9 +357,8 @@ test('W-12: no NaN reaches the campaign, even from a corrupt response delta', ()
     result.state.arenaRecord?.crowdFervor ?? 0,
   ];
   for (const value of numbers) assert.ok(Number.isFinite(value), `finite: ${value}`);
-});
-
-test('W-13: the step never moves the ending and never writes the briefing', () => {
+}],
+  ['W-13: the step never moves the ending and never writes the briefing', () => {
   const campaign = fixture({
     endingReached: 'sovereign_leviathan',
     markusBriefing: 'The Chancery is watching.',
@@ -384,9 +377,8 @@ test('W-13: the step never moves the ending and never writes the briefing', () =
   );
   assert.equal(resolved.ok, true);
   assert.equal(resolved.state.endingReached, 'sovereign_leviathan');
-});
-
-test('plural effect groups apply every named record and survive the resolver', () => {
+}],
+  ['plural effect groups apply every named record and survive the resolver', () => {
   const campaign = fixture();
   const delta = withExtraEffects(
     { player: { dominance: 1 }, agent: { agentId: 'ag1', loyalty: 2 } },
@@ -410,9 +402,8 @@ test('plural effect groups apply every named record and survive the resolver', (
   assert.equal(state.bonds[0].value, -4);
   assert.equal(state.relations[0].value, 6);
   assert.deepEqual(extraEffectsOf(delta).agents, [{ agentId: 'ag2', loyalty: -3 }]);
-});
-
-test('applyWorldEffects clamps, no-ops on vanished targets and never mutates its input', () => {
+}],
+  ['applyWorldEffects clamps, no-ops on vanished targets and never mutates its input', () => {
   const campaign = fixture();
   const before = JSON.stringify(campaign.livingWorld ?? {});
   const delta: WorldEffectDelta = {
@@ -431,9 +422,8 @@ test('applyWorldEffects clamps, no-ops on vanished targets and never mutates its
   assert.equal(state.relations[0].value, 100);
   assert.equal(state.bonds[0].value, -100);
   assert.equal(applied.nations, campaign.nations, 'a vanished nation leaves the list alone');
-});
-
-test('recentWorldConsequences returns the newest consequence records', () => {
+}],
+  ['recentWorldConsequences returns the newest consequence records', () => {
   const campaign = fixture();
   const dispatch = tributeDispatch(campaign);
   const staged = withDispatches(campaign, [dispatch]);
@@ -445,9 +435,8 @@ test('recentWorldConsequences returns the newest consequence records', () => {
   assert.ok(consequences[0].consequenceNote);
   assert.deepEqual(recentWorldConsequences(resolved.state, 0), []);
   assert.deepEqual(recentWorldConsequences(createInitialCampaign(PROFILE)), []);
-});
-
-test('a launch response marks the dispatch accepted and returns exactly one launch intent', () => {
+}],
+  ['a launch response marks the dispatch accepted and returns exactly one launch intent', () => {
   const campaign = fixture();
   // Block C1 with pending petitions and C2 with contented citizens.
   const contented = campaign.autonomousAgents.map((agent) => ({
@@ -507,9 +496,8 @@ test('a launch response marks the dispatch accepted and returns exactly one laun
   );
   assert.equal(second.ok, false);
   assert.deepEqual(second.state, accept.state);
-});
-
-test('settleArenaChallenge settles exactly once and the state is unchanged afterwards', () => {
+}],
+  ['settleArenaChallenge settles exactly once and the state is unchanged afterwards', () => {
   const campaign = fixture({ dinarii: 500 });
   const contented = campaign.autonomousAgents.map((agent) => ({
     ...agent,
@@ -560,9 +548,8 @@ test('settleArenaChallenge settles exactly once and the state is unchanged after
   const settledAgain = settleArenaChallenge(settled, challenge.id, { won: true, spectacle: 72 });
   assert.equal(settledAgain, settled, 'a second settlement is a no-op');
   assert.equal(settleArenaChallenge(settled, 'no-such-challenge', { won: true, spectacle: 1 }), settled);
-});
-
-test('a legacy campaign without a living world steps safely', () => {
+}],
+  ['a legacy campaign without a living world steps safely', () => {
   const legacy = fixture();
   delete legacy.livingWorld;
   const stepped = stepLivingWorld(legacy, makeDeps('magistrate'));
@@ -573,4 +560,40 @@ test('a legacy campaign without a living world steps safely', () => {
   const result = respondToWorldDispatch(legacy, 'wd_1_1_tribute_demand', 'pay', makeDeps());
   assert.equal(result.ok, false);
   assert.equal(result.state, legacy);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('livingWorldModel.test.ts — 16 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldModel.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

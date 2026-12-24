@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -23,7 +24,8 @@ interface ScribeManifest {
   };
 }
 
-test('The Margin GLB matches its manifest, parses as a static 358-node mesh and passed audit', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['The Margin GLB matches its manifest, parses as a static 358-node mesh and passed audit', () => {
   const root = process.cwd();
   const manifest = JSON.parse(
     readFileSync(join(root, 'docs/blender/chancery_scribe_manifest.json'), 'utf8'),
@@ -81,5 +83,26 @@ test('The Margin GLB matches its manifest, parses as a static 358-node mesh and 
     character.preview.sha256,
     'preview sha256 matches manifest',
   );
-});
+}],
+];
 
+
+test('chanceryScribeAsset.test.ts — 1 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'chanceryScribeAsset.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

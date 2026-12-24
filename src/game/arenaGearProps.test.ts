@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
@@ -36,7 +37,8 @@ function meshCount(object: THREE.Object3D): number {
   return count;
 }
 
-test('every prop-bearing arena gear builds a named gear group with real meshes', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every prop-bearing arena gear builds a named gear group with real meshes', () => {
   for (const id of ARENA_GEAR_PROP_IDS) {
     const weapon = getArenaWeapon(id);
     assert.ok(weapon, `${id} exists in the arena gear table`);
@@ -55,17 +57,15 @@ test('every prop-bearing arena gear builds a named gear group with real meshes',
     });
     assert.equal(groups, 1, `${id} is not attached twice`);
   }
-});
-
-test('weapon-only arena gear is left to the weapon override, not a prop', () => {
+}],
+  ['weapon-only arena gear is left to the weapon override, not a prop', () => {
   for (const id of ['gladius', 'falx', 'beast_goad'] as const) {
     const rig = fakeRig();
     assert.equal(attachArenaGear(rig, getArenaWeapon(id)!), false, `${id} has no separate prop`);
     assert.equal(rig.root.getObjectByName(`arena_gear_${id}`), undefined);
   }
-});
-
-test('two-handed gear adds its prop to both arms', () => {
+}],
+  ['two-handed gear adds its prop to both arms', () => {
   for (const id of ['gilded_manacles', 'caestus'] as const) {
     const rig = fakeRig();
     const weapon = getArenaWeapon(id)!;
@@ -80,16 +80,14 @@ test('two-handed gear adds its prop to both arms', () => {
     });
     assert.ok(onLeft > 0 && onRight > 0, `${id} shows on both wrists (${onLeft}/${onRight})`);
   }
-});
-
-test('beast rigs also receive the prop mesh', () => {
+}],
+  ['beast rigs also receive the prop mesh', () => {
   const rig = fakeRig('beast');
   const chicken = getArenaWeapon('rubber_chicken')!;
   assert.equal(attachArenaGear(rig, chicken), true);
   assert.ok(rig.root.getObjectByName('arena_gear_rubber_chicken'));
-});
-
-test('all sixteen arena weapons are either props or weapon-kind overrides', () => {
+}],
+  ['all sixteen arena weapons are either props or weapon-kind overrides', () => {
   assert.equal(ARENA_WEAPONS.length, 16);
   const props = new Set<string>(ARENA_GEAR_PROP_IDS);
   const weaponOnly = new Set(['gladius', 'falx', 'beast_goad']);
@@ -99,4 +97,29 @@ test('all sixteen arena weapons are either props or weapon-kind overrides', () =
       `${weapon.id} has a visible treatment`
     );
   }
+}],
+];
+
+
+
+
+
+test('arenaGearProps.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaGearProps.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

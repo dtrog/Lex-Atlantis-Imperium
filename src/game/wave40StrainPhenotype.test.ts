@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 40 — Strain Phenotype on the Sand.
  *
@@ -99,7 +100,32 @@ function createdSlaveBoutStats(campaign: CampaignState, id = 's1') {
   };
 }
 
-test('strain text is normalised: legacy casing and spacing still read as their strain; junk is unrefined', () => {
+// The three strains stay separate named cases; the body runs once per protocol.
+const runProtocolCase = (protocolId: Protocol) => (): void => {
+  const campaign = readyCampaign({ slaves: [slave('s1')] });
+  const option = subjectFor(campaign);
+  const preview = previewEugenicistOutcome(option, protocolId);
+  assert.ok(preview, `preview available for ${protocolId}`);
+  assert.equal(preview.tierBefore, 0);
+  assert.equal(preview.tierAfter, 1);
+  assert.equal(preview.clearsLucid, false);
+  assert.equal(preview.capped, false);
+  assert.equal(preview.noStatGain, false);
+
+  // What the preview calls 'before' is what the unspliced slave would field.
+  assert.deepEqual(preview.arenaBefore, createdSlaveBoutStats(campaign));
+
+  const result = performOfficePractice(campaign, 'eugenicist', protocolId, 's1');
+  assert.equal(result.ok, true, result.message);
+  const after = (result.state.slaves ?? []).find((s) => s.id === 's1');
+  assert.ok(after, 'the spliced slave remains on the roster');
+
+  // The preview's 'after' must be the real created, psychology-applied unit.
+  assert.deepEqual(preview.arenaAfter, createdSlaveBoutStats(result.state));
+};
+
+const CASES: Array<[caseName: string, run: () => void]> = [
+  ['strain text is normalised: legacy casing and spacing still read as their strain; junk is unrefined', () => {
   assert.equal(normalizeSpliceStrain('Legion Strain'), 'legion');
   assert.equal(normalizeSpliceStrain('  VENATOR   strain '), 'venator');
   assert.equal(normalizeSpliceStrain('oracle'), 'oracle');
@@ -119,34 +145,11 @@ test('strain text is normalised: legacy casing and spacing still read as their s
   assert.deepEqual(venator, { strain: 'venator', armor: 2, moveRange: 4, grant: '+1 move' });
   const oracle = splicedArenaPhenotype('Oracle Strain');
   assert.deepEqual(oracle, { strain: 'oracle', armor: 2, moveRange: 3, grant: '' });
-});
-
-for (const protocolId of PROTOCOLS) {
-  test(`preview equals the created slave unit on the sand: ${protocolId}`, () => {
-    const campaign = readyCampaign({ slaves: [slave('s1')] });
-    const option = subjectFor(campaign);
-    const preview = previewEugenicistOutcome(option, protocolId);
-    assert.ok(preview, `preview available for ${protocolId}`);
-    assert.equal(preview.tierBefore, 0);
-    assert.equal(preview.tierAfter, 1);
-    assert.equal(preview.clearsLucid, false);
-    assert.equal(preview.capped, false);
-    assert.equal(preview.noStatGain, false);
-
-    // What the preview calls 'before' is what the unspliced slave would field.
-    assert.deepEqual(preview.arenaBefore, createdSlaveBoutStats(campaign));
-
-    const result = performOfficePractice(campaign, 'eugenicist', protocolId, 's1');
-    assert.equal(result.ok, true, result.message);
-    const after = (result.state.slaves ?? []).find((s) => s.id === 's1');
-    assert.ok(after, 'the spliced slave remains on the roster');
-
-    // The preview's 'after' must be the real created, psychology-applied unit.
-    assert.deepEqual(preview.arenaAfter, createdSlaveBoutStats(result.state));
-  });
-}
-
-test('baseline strain statlines are distinct and no strain strictly dominates another', () => {
+}],
+  ['preview equals the created slave unit on the sand: legion', runProtocolCase(PROTOCOLS[0])],
+  ['preview equals the created slave unit on the sand: venator', runProtocolCase(PROTOCOLS[1])],
+  ['preview equals the created slave unit on the sand: oracle', runProtocolCase(PROTOCOLS[2])],
+  ['baseline strain statlines are distinct and no strain strictly dominates another', () => {
   const campaign = readyCampaign({ slaves: [slave('s1')] });
   const option = subjectFor(campaign);
   const statlines: Record<Protocol, NonNullable<ReturnType<typeof previewEugenicistOutcome>>['arenaAfter']> = {
@@ -177,9 +180,8 @@ test('baseline strain statlines are distinct and no strain strictly dominates an
   assert.ok(statlines.venator.moveRange > statlines.legion.moveRange);
   assert.ok(statlines.oracle.shield > statlines.legion.shield);
   assert.ok(statlines.legion.attack > statlines.oracle.attack);
-});
-
-test('preview follows the slave level and wound modifiers the unit actually gets', () => {
+}],
+  ['preview follows the slave level and wound modifiers the unit actually gets', () => {
   const campaign = readyCampaign({
     slaves: [slave('s1', { combatLevel: 2, health: 80 })],
     arenaWounds: [
@@ -207,9 +209,8 @@ test('preview follows the slave level and wound modifiers the unit actually gets
   // Legion still contributes its +1 armour on top of the live modifiers.
   assert.equal(preview.arenaAfter.armor, 3);
   assert.equal(preview.arenaAfter.maxHp, 69);
-});
-
-test('legacy or unrecognised stored strain text never grants a trait the doctrine does not name', () => {
+}],
+  ['legacy or unrecognised stored strain text never grants a trait the doctrine does not name', () => {
   const junk = readyCampaign({ slaves: [slave('s1', { experimentalStrain: '  Mutt   Blood ' })] });
   const junkUnit = createdSlaveBoutStats(junk);
   assert.equal(junkUnit.armor, 2);
@@ -226,9 +227,8 @@ test('legacy or unrecognised stored strain text never grants a trait the doctrin
   assert.equal(legacyUnit.armor, 3);
   assert.equal(legacyUnit.moveRange, 3);
   assert.equal(subjectFor(legacy).experimentalStrain, '  LEGION   strain ');
-});
-
-test('preview copy reads the strain trade-off and the before/after battle line', () => {
+}],
+  ['preview copy reads the strain trade-off and the before/after battle line', () => {
   const campaign = readyCampaign({ slaves: [slave('s1')] });
   const option = subjectFor(campaign);
   const legion = previewEugenicistOutcome(option, 'legion');
@@ -250,9 +250,8 @@ test('preview copy reads the strain trade-off and the before/after battle line',
   // Pinned legacy head tokens are still present.
   assert.match(legionCopy, /health 80→70 · tier 0\/3→1\/3/);
   assert.match(oracleCopy, /health 80→74 · tier 0\/3→1\/3/);
-});
-
-test('consequence warnings: a second splice reads the strain already carried, and capped/gainless/lucid-clearing choices flag themselves', () => {
+}],
+  ['consequence warnings: a second splice reads the strain already carried, and capped/gainless/lucid-clearing choices flag themselves', () => {
   const first = readyCampaign({ slaves: [slave('s1')] });
   const result = performOfficePractice(first, 'eugenicist', 'legion', 's1');
   assert.equal(result.ok, true, result.message);
@@ -306,4 +305,25 @@ test('consequence warnings: a second splice reads the strain already carried, an
   const lucidAfter = performOfficePractice(lucid, 'eugenicist', 'legion', 's1');
   assert.equal(lucidAfter.ok, true, lucidAfter.message);
   assert.deepEqual(lucidPreview.arenaAfter, createdSlaveBoutStats(lucidAfter.state));
+}],
+];
+
+test('wave40StrainPhenotype.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave40StrainPhenotype.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +39,8 @@ function bonesOf(root: THREE.Object3D): THREE.Bone[] {
   return bones;
 }
 
-test('all nine rigged GLBs have one skin, expected joints, weighted primitives and no baked animations', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['all nine rigged GLBs have one skin, expected joints, weighted primitives and no baked animations', () => {
   for (const id of Object.keys(HIGH_RES_CAST_MODELS) as (keyof typeof HIGH_RES_CAST_MODELS)[]) {
     const model = HIGH_RES_CAST_MODELS[id];
     assert.match(model.url, /^\/models\/rigged\/[a-z0-9_]+\.glb$/);
@@ -55,9 +57,8 @@ test('all nine rigged GLBs have one skin, expected joints, weighted primitives a
       assert.ok(primitive.attributes.WEIGHTS_0 !== undefined, model.url + ': WEIGHTS_0 on every primitive');
     }
   }
-});
-
-test('a real rigged humanoid produces six clips and the mixer rotates its bones through every state', async () => {
+}],
+  ['a real rigged humanoid produces six clips and the mixer rotates its bones through every state', async () => {
   const gltf = await loadGlb(HIGH_RES_CAST_MODELS.citizen.url);
   let meshes = 0;
   gltf.scene.traverse((item) => { if ((item as THREE.SkinnedMesh).isSkinnedMesh) meshes += 1; });
@@ -112,9 +113,8 @@ test('a real rigged humanoid produces six clips and the mixer rotates its bones 
   const cleaveArm = rightRoot.getObjectByName('upperArmR')!;
   assert.ok(thrustArm.quaternion.angleTo(cleaveArm.quaternion) > 0.1, 'controller variant selects a different live bone pose');
   thrust.dispose(); cleave.dispose();
-});
-
-test('the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced motion scales the mixer', async () => {
+}],
+  ['the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced motion scales the mixer', async () => {
   const gltf = await loadGlb(HIGH_RES_CAST_MODELS.hound.url);
   const bones = bonesOf(gltf.scene).map((b) => b.name).sort();
   assert.deepEqual(bones, BEAST_BONES);
@@ -141,9 +141,8 @@ test('the quadruped rig carries a 20-bone chain and animated jaw/tail; reduced m
   assert.ok(fast.update(0.05, false) > 0.0001);
   assert.equal(fast.state, 'attack');
   fast.dispose(); slow.dispose();
-});
-
-test('a real skinned humanoid holds the clamped defeat clip until its controller deliberately leaves defeat', async () => {
+}],
+  ['a real skinned humanoid holds the clamped defeat clip until its controller deliberately leaves defeat', async () => {
   const gltf = await loadGlb(HIGH_RES_CAST_MODELS.citizen.url);
   const built = buildSkinnedCastClips(gltf.scene, 'humanoid');
   assert.ok(built, 'clips build from the exported citizen bones');
@@ -168,9 +167,8 @@ test('a real skinned humanoid holds the clamped defeat clip until its controller
   assert.equal(animator.state, 'idle', 'only the controller can release the fall');
   assert.ok(releaseStep > 0.0001, 'the explicit return to idle is animated, not a pose snap during the hold');
   animator.dispose();
-});
-
-test('HighResCastLibrary registers one mixer per live owner and reports, prunes and disposes skeletal diagnostics', async () => {
+}],
+  ['HighResCastLibrary registers one mixer per live owner and reports, prunes and disposes skeletal diagnostics', async () => {
   const gltf = await loadGlb(HIGH_RES_CAST_MODELS.citizen.url);
   const built = buildSkinnedCastClips(gltf.scene, 'humanoid');
   assert.ok(built);
@@ -190,11 +188,36 @@ test('HighResCastLibrary registers one mixer per live owner and reports, prunes 
   assert.equal(library.pruneAnimators(new Set()), 1);
   assert.equal(library.animatorCount(), 0);
   library.dispose();
-});
-
-test('the skeletal runtime is wired to actor controllers and the live arena simulator', () => {
+}],
+  ['the skeletal runtime is wired to actor controllers and the live arena simulator', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   for (const token of ['data-arena-skeletal-meshes','data-arena-skeletal-state','arenaDuelSim.step(','arenaCrowdGesture','highResCast.updateAnimations(dt, reducedMotion)','data-highres-skeletal-animators']) assert.ok(view.includes(token), token);
   const rig = readFileSync(join(ROOT, 'src/components/scene3d/actorAnimator.ts'), 'utf8');
   assert.ok(rig.includes('root.userData.actorAnimController = this'));
+}],
+];
+
+
+
+
+
+
+test('skinnedCastAnimation.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'skinnedCastAnimation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

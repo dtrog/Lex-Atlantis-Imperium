@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -112,7 +113,8 @@ function withHousehold(): CampaignState {
   };
 }
 
-test('domus ceremony copy — four distinct rites, three authored beats each', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['domus ceremony copy — four distinct rites, three authored beats each', () => {
   const copies = DOMUS_CEREMONY_KINDS.map((kind) => domusCeremonyCopy(SCENES[kind]));
   const headings = copies.map((c) => c.heading);
   assert.deepEqual(headings, ['THE INVESTITURE', 'THE TINCTURE', 'THE UNLAWFUL BED', 'HOUSEHOLD DISCIPLINE']);
@@ -126,9 +128,8 @@ test('domus ceremony copy — four distinct rites, three authored beats each', (
     assert.ok(copy.ledger.length >= 1);
     assert.ok(copy.eyebrow.startsWith('DOMUS CORVUS · '));
   }
-});
-
-test('domus ceremony copy — a caught affair is named as discovered and never says No one saw', () => {
+}],
+  ['domus ceremony copy — a caught affair is named as discovered and never says No one saw', () => {
   const copy = domusCeremonyCopy({ ...SCENES.adultery, outcome: 'caught', roll: 0.41443988191895187 });
   assert.equal(copy.title, 'A Discovered Affair');
   assert.equal(copy.secondaryValue, 'The household knows');
@@ -139,18 +140,16 @@ test('domus ceremony copy — a caught affair is named as discovered and never s
     'the ledger names the discovery',
   );
   assert.equal(copy.ledger.find((row) => row.label === 'LUCK CHECK')?.value, '42 / 100');
-});
-
-test('domus ceremony copy — a hidden affair stays unseen and carries the secret child', () => {
+}],
+  ['domus ceremony copy — a hidden affair stays unseen and carries the secret child', () => {
   const copy = domusCeremonyCopy({ ...SCENES.adultery, outcome: 'hidden', roll: 0.9881794720422477 });
   assert.equal(copy.title, 'A Secret Affair');
   assert.match(copy.phases[2].line, /No one saw/);
   assert.match(copy.phases[2].line, /child will be born in secret/);
   assert.ok(copy.ledger.some((row) => row.label === 'THE HOUSE' && row.value === 'UNSEEN'));
   assert.equal(copy.ledger.find((row) => row.label === 'LUCK CHECK')?.value, '99 / 100');
-});
-
-test('domus ceremony copy — a poisoned outcome is staged as the fatal branch and never coerced to caught', () => {
+}],
+  ['domus ceremony copy — a poisoned outcome is staged as the fatal branch and never coerced to caught', () => {
   // W2-PSY-01: the worst domestic outcome the engine returns. It must reach the
   // stage as a poisoning — not be renamed 'caught' at the last hop.
   const poisoned = domusCeremonyCopy({
@@ -195,9 +194,8 @@ test('domus ceremony copy — a poisoned outcome is staged as the fatal branch a
   // A no-roll discipline scene still never says HELD (PSY-11 regression guard).
   const noRoll = domusCeremonyCopy({ ...SCENES.discipline, outcome: 'struck', roll: undefined });
   assert.ok(!noRoll.ledger.some((row) => row.value === 'HELD'));
-});
-
-test('domus ceremony copy — backfired discipline says so; a held lesson stays a landed lesson', () => {
+}],
+  ['domus ceremony copy — backfired discipline says so; a held lesson stays a landed lesson', () => {
   const backfired = domusCeremonyCopy({ ...SCENES.discipline, outcome: 'backfired', roll: 0.14458474493585527 });
   assert.equal(backfired.title, 'The Lesson Backfires');
   assert.equal(backfired.secondaryValue, 'The lesson did not hold');
@@ -212,9 +210,8 @@ test('domus ceremony copy — backfired discipline says so; a held lesson stays 
   assert.match(held.phases[2].line, /kneels/);
   assert.ok(held.ledger.some((row) => row.label === 'DISCIPLINE' && row.value === 'HELD'));
   assert.equal(held.ledger.find((row) => row.label === 'LUCK CHECK')?.value, '46 / 100');
-});
-
-test('domus outcome builders derive caught/hidden and backfired/held from real engine messages and announce', () => {
+}],
+  ['domus outcome builders derive caught/hidden and backfired/held from real engine messages and announce', () => {
   const g = globalThis as unknown as { window?: unknown };
   const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
   const previousWindow = g.window;
@@ -274,9 +271,8 @@ test('domus outcome builders derive caught/hidden and backfired/held from real e
     if (hadWindow) g.window = previousWindow;
     else delete g.window;
   }
-});
-
-test('domus ceremony copy — a weighted roll carries its threshold in one LUCK CHECK row', () => {
+}],
+  ['domus ceremony copy — a weighted roll carries its threshold in one LUCK CHECK row', () => {
   const caught = domusCeremonyCopy({
     ...SCENES.adultery,
     outcome: 'caught',
@@ -317,9 +313,8 @@ test('domus ceremony copy — a weighted roll carries its threshold in one LUCK 
     chance: 0.5,
   });
   assert.equal(held.ledger.find((r) => r.label === 'LUCK CHECK')?.value, '46 / 100 · 50 TO BACKFIRE · HELD');
-});
-
-test('domus ceremony builders take explicit outcome and threshold, and never invent a held lesson', () => {
+}],
+  ['domus ceremony builders take explicit outcome and threshold, and never invent a held lesson', () => {
   const caught = ceremonyForAdultery({
     actorName: 'Valerius Corvus',
     targetName: 'Aelia the Bound',
@@ -376,9 +371,8 @@ test('domus ceremony builders take explicit outcome and threshold, and never inv
   });
   assert.equal(noRoll.outcome, undefined, 'no roll, no held lesson');
   assert.equal(domusCeremonyCopy(noRoll).ledger.some((r) => r.value === 'HELD'), false);
-});
-
-test('domus ceremony copy — a spouse strike prints the applied rows and never HELD', () => {
+}],
+  ['domus ceremony copy — a spouse strike prints the applied rows and never HELD', () => {
   const campaign = withHousehold();
   const res = brawlHouseholdMember(campaign, 'spouse');
   const affinityOf = (state: CampaignState) =>
@@ -406,9 +400,8 @@ test('domus ceremony copy — a spouse strike prints the applied rows and never 
   assert.doesNotMatch(JSON.stringify(copy), /HELD/);
   assert.equal(copy.ledger.some((r) => r.label === 'THE DEED'), true);
   assert.equal(copy.ledger.some((r) => r.label === 'THE BRAND'), true);
-});
-
-test('domus ceremony copy — a slave order prints WORK RATE and HEALTH from the real engine result', () => {
+}],
+  ['domus ceremony copy — a slave order prints WORK RATE and HEALTH from the real engine result', () => {
   const campaign = withHousehold();
   const slave = campaign.slaves[0];
   const after = disciplineSlave(campaign, slave.id, 'work_harder');
@@ -428,9 +421,8 @@ test('domus ceremony copy — a slave order prints WORK RATE and HEALTH from the
   assert.equal(copy.ledger.some((r) => r.label === 'LUCK CHECK'), false);
   assert.doesNotMatch(JSON.stringify(copy), /HELD/);
   assert.ok(copy.ledger.some((r) => r.label === 'THE ORDER' && r.value === 'CARRIED OUT'));
-});
-
-test('domus ceremony copy — office carries title, oath and cost', () => {
+}],
+  ['domus ceremony copy — office carries title, oath and cost', () => {
   const c = domusCeremonyCopy(SCENES.office);
   assert.equal(c.title, 'Legifer');
   assert.equal(c.primaryValue, 'Legifer');
@@ -441,9 +433,8 @@ test('domus ceremony copy — office carries title, oath and cost', () => {
   assert.equal(c.ledger[0].value, '−110 DA');
   assert.equal(c.ledger[1].value, '+2');
   assert.equal(c.ledger[2].value, '+1');
-});
-
-test('domus ceremony copy — dose, adultery and discipline name their target and instrument', () => {
+}],
+  ['domus ceremony copy — dose, adultery and discipline name their target and instrument', () => {
   const dose = domusCeremonyCopy(SCENES.dose);
   assert.equal(dose.primaryValue, 'Soma');
   assert.equal(dose.secondaryValue, 'Aelia the Bound');
@@ -460,9 +451,8 @@ test('domus ceremony copy — dose, adultery and discipline name their target an
   assert.equal(discipline.secondaryValue, 'Every ear is listening');
   assert.match(discipline.phases[0].line, /Aelia the Bound is called to the atrium/);
   assert.match(discipline.phases[2].line, /Aelia the Bound kneels/);
-});
-
-test('domus ceremony copy — default wording never leaves a blank', () => {
+}],
+  ['domus ceremony copy — default wording never leaves a blank', () => {
   const c = domusCeremonyCopy({ kind: 'office', actorName: '' });
   assert.equal(c.primaryValue, 'A Doctrinal Office');
   assert.equal(c.secondaryValue, 'The sovereign');
@@ -475,9 +465,8 @@ test('domus ceremony copy — default wording never leaves a blank', () => {
     assert.ok(copy.phases.every((p) => p.line.trim().length > 0));
     assert.ok(copy.ledger.every((row) => row.label.trim().length > 0 && row.value.trim().length > 0));
   }
-});
-
-test('domus ceremony copy — a real brawl strike names the deed ledger and never claims a held lesson', () => {
+}],
+  ['domus ceremony copy — a real brawl strike names the deed ledger and never claims a held lesson', () => {
   const campaign = withHousehold();
   for (const target of ['spouse', 'heir', 'slave'] as const) {
     const res = brawlHouseholdMember(campaign, target);
@@ -523,9 +512,8 @@ test('domus ceremony copy — a real brawl strike names the deed ledger and neve
   assert.equal(spouseDeed.epithet, 'Spouse-Beater');
   assert.equal(heirDeed.label, 'Punished beyond the sentence');
   assert.equal(heirDeed.epithet, 'Executioner');
-});
-
-test('domus ceremony copy — the real disciplineSpouse messages still map to backfired / held', () => {
+}],
+  ['domus ceremony copy — the real disciplineSpouse messages still map to backfired / held', () => {
   const base = withHousehold();
   let backfire: { message: string; roll?: number } | null = null;
   let held: { message: string; roll?: number } | null = null;
@@ -562,9 +550,8 @@ test('domus ceremony copy — the real disciplineSpouse messages still map to ba
   );
   assert.equal(landed.title, 'The Lesson');
   assert.ok(landed.ledger.some((row) => row.label === 'DISCIPLINE' && row.value === 'HELD'));
-});
-
-test('domus ceremony copy — a slave order that changes nothing never announces a held lesson', () => {
+}],
+  ['domus ceremony copy — a slave order that changes nothing never announces a held lesson', () => {
   const campaign = withHousehold();
   const slave = campaign.slaves[0];
   const maxed: CampaignState = { ...campaign, slaves: [{ ...slave, workRate: 100 }] };
@@ -623,9 +610,8 @@ test('domus ceremony copy — a slave order that changes nothing never announces
   });
   assert.ok(reducedNow, 'a real ration cut still announces');
   assert.equal(reducedNow!.outcome, 'ordered');
-});
-
-test('domus ceremony announcer is a safe no-op without a window and supports subscribers', () => {
+}],
+  ['domus ceremony announcer is a safe no-op without a window and supports subscribers', () => {
   const g = globalThis as unknown as { window?: unknown };
   const hadWindow = Object.prototype.hasOwnProperty.call(g, 'window');
   const previousWindow = g.window;
@@ -661,4 +647,41 @@ test('domus ceremony announcer is a safe no-op without a window and supports sub
     if (hadWindow) g.window = previousWindow;
     else delete g.window;
   }
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('domusCeremony.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'domusCeremony.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

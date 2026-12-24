@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -38,7 +39,8 @@ const TEST_PROFILE = {
   sigilId: 'aquila' as const,
 };
 
-test('computeStructuralSceneKey ignores volatile campaign fields and reacts to structural changes', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['computeStructuralSceneKey ignores volatile campaign fields and reacts to structural changes', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
 
@@ -91,9 +93,8 @@ test('computeStructuralSceneKey ignores volatile campaign fields and reacts to s
     ),
     keyBase,
   );
-});
-
-test('computeStructuralSceneKey ignores an influence-only rival mutation (label repaints in place)', () => {
+}],
+  ['computeStructuralSceneKey ignores an influence-only rival mutation (label repaints in place)', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
   const mutated = {
@@ -111,9 +112,8 @@ test('computeStructuralSceneKey ignores an influence-only rival mutation (label 
     computeStructuralSceneKey(mutated, 'Civis Aspirans'),
     keyBase,
   );
-});
-
-test('computeStructuralSceneKey is stable across one advanceGlobalCycle; a disenfranchised flip still changes it', () => {
+}],
+  ['computeStructuralSceneKey is stable across one advanceGlobalCycle; a disenfranchised flip still changes it', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
   const advanced = advanceGlobalCycle(base);
@@ -136,9 +136,8 @@ test('computeStructuralSceneKey is stable across one advanceGlobalCycle; a disen
     computeStructuralSceneKey(flipped, 'Civis Aspirans'),
     keyBase,
   );
-});
-
-test('resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, and citizen roles accurately', () => {
+}],
+  ['resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, and citizen roles accurately', () => {
   const themes = Object.keys(THEME_RIG_PALETTES) as VisualThemeId[];
   for (const visualTheme of themes) {
     for (const gender of ['male', 'female'] as const) {
@@ -167,9 +166,8 @@ test('resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, 
   assert.equal(resolveCitizenArchetype('civis_merchant'), 'citizen');
   assert.equal(resolveCitizenArchetype('civis_gladiator'), 'citizen');
   assert.equal(resolveCitizenArchetype('vetting_agent'), 'citizen');
-});
-
-test('computeSovereignStep enforces bounds, acropolis elevation, WASD/target locomotion, and NaN dt safety', () => {
+}],
+  ['computeSovereignStep enforces bounds, acropolis elevation, WASD/target locomotion, and NaN dt safety', () => {
   // WASD north toward Palace Acropolis
   let x = 0;
   let z = -1.5;
@@ -242,9 +240,8 @@ test('computeSovereignStep enforces bounds, acropolis elevation, WASD/target loc
   }
   assert.equal(walk.moving, false);
   assert.equal(walk.targetX, null);
-});
-
-test('walkable land mask rejects ocean corners and keeps WASD on the shore', () => {
+}],
+  ['walkable land mask rejects ocean corners and keeps WASD on the shore', () => {
   assert.equal(isWalkableWorldPoint(0, 1), true, 'main island centre');
   assert.equal(isWalkableWorldPoint(0, -16.2), true, 'Civic Quarter centre');
   assert.equal(isWalkableWorldPoint(21.5, 2), true, 'Asylum Isle centre');
@@ -272,9 +269,8 @@ test('walkable land mask rejects ocean corners and keeps WASD on the shore', () 
     shore = { x: step.x, z: step.z };
   }
   assert.ok(shore.x < 27.5, 'held D cannot reach the rectangular ocean corner');
-});
-
-test('bridge-routed click walking stays on land and reaches Asylum Isle', () => {
+}],
+  ['bridge-routed click walking stays on land and reaches Asylum Isle', () => {
   const route = routeWalkTarget(8, 9, 21.5, 2);
   assert.ok(route.length >= 2, 'a cross-water click uses at least one bridge gate');
   assert.deepEqual(route[route.length - 1], { x: 21.5, z: 2 }, 'route ends at the clicked tile');
@@ -331,9 +327,8 @@ test('bridge-routed click walking stays on land and reaches Asylum Isle', () => 
     if (step.targetX === null && step.targetZ === null) break;
   }
   assert.equal(isWalkableWorldPoint(raw.x, raw.z), true, 'raw target never teleports into water');
-});
-
-test('ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and recover with typed VFX cues', () => {
+}],
+  ['ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and recover with typed VFX cues', () => {
   const sim = new ArenaDuelSimulator();
   const seenStates = new Map<string, Set<string>>([
     ['murmillo', new Set()],
@@ -382,9 +377,8 @@ test('ArenaDuelSimulator cycles through idle, move, attack, hit, defeat, and rec
   assert.ok(clashCues.length >= 2);
   assert.equal(sim.murmillo.state, 'attack');
   assert.equal(sim.retiarius.state, 'hit');
-});
-
-test('BarbarianFrontierSimulator patrols bounded terrain without combat states', () => {
+}],
+  ['BarbarianFrontierSimulator patrols bounded terrain without combat states', () => {
   const sim = new BarbarianFrontierSimulator();
   const ambientSeen = new Set<string>();
 
@@ -400,9 +394,8 @@ test('BarbarianFrontierSimulator patrols bounded terrain without combat states',
   }
   assert.ok(ambientSeen.has('move'));
   assert.ok(ambientSeen.has('idle'));
-});
-
-test('NpcCrowdController & patrol helpers keep Curia citizens, heirs, and household hound bounded and animated', () => {
+}],
+  ['NpcCrowdController & patrol helpers keep Curia citizens, heirs, and household hound bounded and animated', () => {
   const crowd = new NpcCrowdController(7, 4);
   const citizenStates = new Set<string>();
   const houndStates = new Set<string>();
@@ -438,9 +431,8 @@ test('NpcCrowdController & patrol helpers keep Curia citizens, heirs, and househ
   assert.ok(Number.isFinite(cDirect.yaw));
   assert.equal(hDirect.state, 'attack');
   assert.ok(Number.isFinite(dDirect.x));
-});
-
-test('NpcCrowdController frame-0 seeding places citizens, spouse, heirs, and hound at valid patrol positions away from origin', () => {
+}],
+  ['NpcCrowdController frame-0 seeding places citizens, spouse, heirs, and hound at valid patrol positions away from origin', () => {
   const crowd = new NpcCrowdController(7, 4);
   crowd.update(0, 5, [true, false]);
 
@@ -463,9 +455,8 @@ test('NpcCrowdController frame-0 seeding places citizens, spouse, heirs, and hou
 
   assert.ok(Math.hypot(crowd.houndPose.x, crowd.houndPose.z) > 5, 'hound should not spawn at (0,0,0)');
   assert.ok(Number.isFinite(crowd.houndPose.yaw));
-});
-
-test('computeHeirCourtyardPose attack window matches HEIR_ATTACK_DURATION without double-triggering ActorAnimController', () => {
+}],
+  ['computeHeirCourtyardPose attack window matches HEIR_ATTACK_DURATION without double-triggering ActorAnimController', () => {
   // Measure continuous attack window length at index 0
   const dt = 0.01;
   let attackTicks = 0;
@@ -516,9 +507,8 @@ test('computeHeirCourtyardPose attack window matches HEIR_ATTACK_DURATION withou
     '7s simulation across ~6.92s cycle should trigger exactly 2 practice swings (1 per window)',
   );
   rig.dispose();
-});
-
-test('isSoftwareWebGLRendererName detects software rasterizers from gl.RENDERER or UNMASKED_RENDERER_WEBGL', () => {
+}],
+  ['isSoftwareWebGLRendererName detects software rasterizers from gl.RENDERER or UNMASKED_RENDERER_WEBGL', () => {
   assert.equal(isSoftwareWebGLRendererName('Google SwiftShader'), true);
   assert.equal(isSoftwareWebGLRendererName('llvmpipe (LLVM 15.0.7, 256 bits)'), true);
   assert.equal(isSoftwareWebGLRendererName('softpipe'), true);
@@ -528,9 +518,8 @@ test('isSoftwareWebGLRendererName detects software rasterizers from gl.RENDERER 
   assert.equal(isSoftwareWebGLRendererName('ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)'), false);
   assert.equal(isSoftwareWebGLRendererName('NVIDIA GeForce RTX 4090'), false);
   assert.equal(isSoftwareWebGLRendererName(''), false);
-});
-
-test('shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only under software WebGL', () => {
+}],
+  ['shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only under software WebGL', () => {
   // Hardware GPUs are never throttled regardless of render duration or elapsed time
   assert.equal(shouldThrottleSoftwareFrame(1000, 1000, 120, false), false);
   assert.equal(shouldThrottleSoftwareFrame(1010, 1000, 80, false), false);
@@ -554,9 +543,8 @@ test('shouldThrottleSoftwareFrame enforces post-render adaptive cooldown only un
   assert.equal(shouldThrottleSoftwareFrame(995, 1000, 20, true), true);
   assert.equal(shouldThrottleSoftwareFrame(Number.NaN, 1000, 20, true), false);
   assert.equal(shouldThrottleSoftwareFrame(1010, Number.NaN, 20, true), false);
-});
-
-test('computeSoftwareGlCooldownMs enforces minimum 80ms floor, 1.25x scaling, and 220ms cap', () => {
+}],
+  ['computeSoftwareGlCooldownMs enforces minimum 80ms floor, 1.25x scaling, and 220ms cap', () => {
   assert.equal(computeSoftwareGlCooldownMs(0), 80);
   assert.equal(computeSoftwareGlCooldownMs(-10), 80);
   assert.equal(computeSoftwareGlCooldownMs(Number.NaN), 80);
@@ -566,9 +554,8 @@ test('computeSoftwareGlCooldownMs enforces minimum 80ms floor, 1.25x scaling, an
   assert.equal(computeSoftwareGlCooldownMs(100), 125);
   assert.equal(computeSoftwareGlCooldownMs(160), 200);
   assert.equal(computeSoftwareGlCooldownMs(1500), 220);
-});
-
-test('the Domus household terrace sits in the open, faces south visitors at ease, and stays clear of the villa footprints', () => {
+}],
+  ['the Domus household terrace sits in the open, faces south visitors at ease, and stays clear of the villa footprints', () => {
   for (let index = 0; index < 4; index += 1) {
     const pose = computeHeirCourtyardPose(index, 0, false);
     const homeX = -9.05 + index * 1.02;
@@ -581,10 +568,8 @@ test('the Domus household terrace sits in the open, faces south visitors at ease
   assert.ok(spouse.x > -8.4 && spouse.x < -6.8 && spouse.z > 10.2 && spouse.z < 11.0, 'spouse patrols the open household terrace');
   const hound = computeHouseholdHoundPatrolPose(0);
   assert.ok(hound.z > 9.3, 'hound patrols the terrace rather than the villa interior');
-});
-
-
-test('five-child households stand in a wide single row under the family camera instead of dropping the fifth heir at the old four-slot cap', () => {
+}],
+  ['five-child households stand in a wide single row under the family camera instead of dropping the fifth heir at the old four-slot cap', () => {
   const crowd = new NpcCrowdController(7, 8);
   const flags = [true, false, true, false, false];
   crowd.update(2.4, 7, flags);
@@ -603,4 +588,42 @@ test('five-child households stand in a wide single row under the family camera i
   assert.ok(crowd.heirPoses[0].x < crowd.heirPoses[1].x && crowd.heirPoses[1].x < crowd.heirPoses[2].x);
   assert.ok(crowd.heirPoses[4].x < -5.5, 'the fifth child also stays in the wider camera frame');
   assert.ok(crowd.spousePose.x < -10.2, 'the matriarch stands clear to the left of the five-child fan');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('world3dSimulation.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'world3dSimulation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

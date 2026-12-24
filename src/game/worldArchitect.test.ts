@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -22,7 +23,8 @@ const PROFILE = {
   traitIds: ['ascetic_jurist' as const, 'silver_tongued' as const],
 };
 
-test('Autonomous Architect applies user-permitted rewrite with new AI agent, playable feature, relic, and lore', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Autonomous Architect applies user-permitted rewrite with new AI agent, playable feature, relic, and lore', () => {
   let state = createInitialCampaign(PROFILE);
   const initialAgentCount = state.autonomousAgents.length;
 
@@ -95,9 +97,8 @@ test('Autonomous Architect applies user-permitted rewrite with new AI agent, pla
   // Uninstall / rollback cleanly
   const rolledBack = uninstallInstalledFeature(trig.state, state.installedFeatures![0].id);
   assert.equal(rolledBack.installedFeatures?.length, 0);
-});
-
-test('the Architect sanitizer preserves all ten campaign theaters', () => {
+}],
+  ['the Architect sanitizer preserves all ten campaign theaters', () => {
   assert.equal(INITIAL_NATIONS.length, 10, 'the campaign map seeds ten theaters');
   for (const nation of INITIAL_NATIONS) {
     const proposal = normalizeArchitectProposal({
@@ -112,9 +113,8 @@ test('the Architect sanitizer preserves all ten campaign theaters', () => {
     newAgent: { name: 'Lost Envoy', targetNationId: 'not_a_theater' },
   });
   assert.equal(unknown.newAgent?.targetNationId, 'europa', 'unknown ids still fall back to Europa');
-});
-
-test('Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies cleanly', () => {
+}],
+  ['Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies cleanly', () => {
   const base = createInitialCampaign(PROFILE);
   const broken = {
     ...base,
@@ -135,9 +135,8 @@ test('Dynamic Bug-Fixing Auditor detects and repairs broken state anomalies clea
   assert.equal(repaired.state.ethicalScore, -100);
   assert.equal(repaired.state.dynasty.spouseAgentId, null);
   assert.equal(diagnoseCampaignState(repaired.state).length, 0);
-});
-
-test('corrupted installed features cannot inject NaN or spend freely on unknown effects', () => {
+}],
+  ['corrupted installed features cannot inject NaN or spend freely on unknown effects', () => {
   const base = createInitialCampaign(PROFILE);
   const corrupted: CampaignState = {
     ...base,
@@ -186,9 +185,8 @@ test('corrupted installed features cannot inject NaN or spend freely on unknown 
   assert.equal(refused.ok, false);
   assert.equal(refused.state, unknown, 'nothing is spent on an unknown effect');
   assert.equal(refused.state.dinarii, 1000);
-});
-
-test('the auditor repairs State Security, faith/apotheosis, Markus, and asylum corruption', () => {
+}],
+  ['the auditor repairs State Security, faith/apotheosis, Markus, and asylum corruption', () => {
   const base = createInitialCampaign(PROFILE);
   const corrupted: CampaignState = {
     ...base,
@@ -263,9 +261,8 @@ test('the auditor repairs State Security, faith/apotheosis, Markus, and asylum c
   assert.ok(Number.isFinite(repaired.state.asylumInmates[0].psyche));
   assert.ok(Number.isFinite(repaired.state.asylumInmates[0].criminalRecord));
   assert.equal(diagnoseCampaignState(repaired.state).length, 0, 'the repaired state is clean');
-});
-
-test('a won duel with an empty or fabricated inquiry docket never seals citizenship', () => {
+}],
+  ['a won duel with an empty or fabricated inquiry docket never seals citizenship', () => {
   const base = createInitialCampaign(PROFILE);
   const emptyDocket: CampaignState = {
     ...base,
@@ -299,9 +296,8 @@ test('a won duel with an empty or fabricated inquiry docket never seals citizens
     'a fragmented docket cannot satisfy the canonical four pillars'
   );
   assert.equal(repairCampaignAnomalies(fabricated).state.vetting.completed, false);
-});
-
-test('a fully fabricated four-pillar docket with forged ids never seals citizenship', () => {
+}],
+  ['a fully fabricated four-pillar docket with forged ids never seals citizenship', () => {
   const base = createInitialCampaign(PROFILE);
   // Four entries covering the four pillar *names* — but no canonical inquiry id.
   const forgedInquiries = VETTING_INQUIRIES.map((inquiry, index) => ({
@@ -328,9 +324,8 @@ test('a fully fabricated four-pillar docket with forged ids never seals citizens
   assert.equal(repaired.state.vetting.completed, false, 'forged ids cannot promote');
   assert.equal(repaired.state.currentOfficeId, 'aspirans');
   assert.equal(repaired.state.unlockedOfficeIds.includes('civis'), false);
-});
-
-test('a genuine, fully passed docket is still finalized by the auditor', () => {
+}],
+  ['a genuine, fully passed docket is still finalized by the auditor', () => {
   const base = createInitialCampaign(PROFILE);
   const ready: CampaignState = {
     ...base,
@@ -350,9 +345,8 @@ test('a genuine, fully passed docket is still finalized by the auditor', () => {
   assert.equal(repaired.state.vetting.completed, true);
   assert.equal(repaired.state.currentOfficeId, 'civis');
   assert.ok(repaired.state.unlockedOfficeIds.includes('civis'));
-});
-
-test('the auditor dissolves orphaned battle allies and misbehavior incidents', () => {
+}],
+  ['the auditor dissolves orphaned battle allies and misbehavior incidents', () => {
   const base = createInitialCampaign(PROFILE);
   const broken = {
     ...base,
@@ -390,4 +384,33 @@ test('the auditor dissolves orphaned battle allies and misbehavior incidents', (
   assert.equal(repaired.state.childMisbehavior, null, 'the orphaned incident dissolves');
   assert.equal(repaired.state.imperialMandate, null, 'the orphaned mandate dissolves');
   assert.equal(diagnoseCampaignState(repaired.state).length, 0);
+}],
+];
+
+
+
+
+
+
+
+
+
+test('worldArchitect.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldArchitect.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

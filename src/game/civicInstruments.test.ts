@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -32,7 +33,8 @@ function ready(overrides: Partial<CampaignState> = {}): CampaignState {
   };
 }
 
-test('scientist, diplomat and debt collector offices carry research, licensing and trade respectively', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['scientist, diplomat and debt collector offices carry research, licensing and trade respectively', () => {
   const expectations: Array<[DoctrinalOfficeId, string, string]> = [
     ['scientist', 'archivist', 'research'],
     ['archivist', 'archivist', 'research'],
@@ -52,9 +54,8 @@ test('scientist, diplomat and debt collector offices carry research, licensing a
     const role = currentCivicRole(ready({ currentOfficeId: office }));
     assert.equal(civicInstrumentForRole(role.id), null, `${office} (${role.id}) should not carry a civic instrument`);
   }
-});
-
-test('tech licences never open the tree: tier-1 roots are research-only and a researched root unlocks its tier-2 row', () => {
+}],
+  ['tech licences never open the tree: tier-1 roots are research-only and a researched root unlocks its tier-2 row', () => {
   const basic = ready({ researchedTechs: [] });
   const roots = TECHNOLOGIES.filter((tech) => !tech.requires && !(tech.requiresAll?.length));
   assert.equal(roots.length, 3, 'the three tier-1 roots exist');
@@ -95,9 +96,8 @@ test('tech licences never open the tree: tier-1 roots are research-only and a re
   assert.ok(techLicenseOptions(broke).length > 0);
   assert.ok(techLicenseOptions(broke).every((option) => option.affordable === false));
   assert.deepEqual(techLicenseOptions({ ...basic, vetting: { ...basic.vetting, completed: false } }), []);
-});
-
-test('best trade corridor is the real listOpenableTradePairs leader, priced exactly as establishTradeRoute prices it', () => {
+}],
+  ['best trade corridor is the real listOpenableTradePairs leader, priced exactly as establishTradeRoute prices it', () => {
   const base = ready();
   const pairs = listOpenableTradePairs(base);
   assert.ok(pairs.length > 0, 'baseline has openable corridors');
@@ -123,9 +123,8 @@ test('best trade corridor is the real listOpenableTradePairs leader, priced exac
   assert.equal(afterStats.openable, pairs.length - 1);
   assert.equal(afterStats.cost, 200);
   assert.ok(afterStats.active >= 1 && afterStats.net > 0);
-});
-
-test('a hostile world offers no new trade corridor, and no vetting means no instrument access', () => {
+}],
+  ['a hostile world offers no new trade corridor, and no vetting means no instrument access', () => {
   const hostile = ready();
   hostile.nations = hostile.nations.map((nation) => ({ ...nation, stance: 'hostile' as const }));
   assert.equal(bestTradeRouteOffer(hostile), null);
@@ -135,13 +134,37 @@ test('a hostile world offers no new trade corridor, and no vetting means no inst
   assert.equal(bestTradeRouteOffer(unvetted), null);
   assert.deepEqual(techLicenseOptions(unvetted), []);
   assert.equal(tradeRouteStats(unvetted).openable, 0);
-});
-
-test('research progress counts only known technologies and the full tree size', () => {
+}],
+  ['research progress counts only known technologies and the full tree size', () => {
   const base = ready();
   assert.deepEqual(researchStats(base), { researched: 0, total: TECHNOLOGIES.length });
   assert.deepEqual(researchStats({ ...base, researchedTechs: ['aether_condenser', 'ghost_tech'] }), {
     researched: 1,
     total: TECHNOLOGIES.length,
   });
+}],
+];
+
+
+
+
+
+test('civicInstruments.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicInstruments.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

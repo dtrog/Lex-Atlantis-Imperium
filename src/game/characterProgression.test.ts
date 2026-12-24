@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -23,7 +24,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('rollCharacterStats is deterministic per seed and varies the baseline', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['rollCharacterStats is deterministic per seed and varies the baseline', () => {
   const a = rollCharacterStats('arbitrator', [], 42);
   const b = rollCharacterStats('arbitrator', [], 42);
   assert.deepEqual(a.stats, b.stats, 'same seed yields identical rolls');
@@ -38,9 +40,8 @@ test('rollCharacterStats is deterministic per seed and varies the baseline', () 
     const value = a.stats[k] ?? 0; // luck is optional on CharacterStats; rolled stats always carry it
     assert.ok(value >= 3 && value <= 12, `${k} stays in the 3-12 band`);
   }
-});
-
-test('rollCharacterStats independent rolls can naturally reach 12 (including luck)', () => {
+}],
+  ['rollCharacterStats independent rolls can naturally reach 12 (including luck)', () => {
   let maxLuck = 0;
   let maxMight = 0;
   for (let seed = 1; seed <= 400; seed++) {
@@ -53,9 +54,8 @@ test('rollCharacterStats independent rolls can naturally reach 12 (including luc
   }
   assert.equal(maxLuck, 12, 'luck should naturally reach 12 across independent rolls');
   assert.equal(maxMight, 12, 'base-6 might should naturally reach 12 across independent rolls');
-});
-
-test('courtAgent requires moral alignment and builds progress via gifts and chat', () => {
+}],
+  ['courtAgent requires moral alignment and builds progress via gifts and chat', () => {
   const initial = createInitialCampaign(PROFILE);
   // Courtship unlocks at the Magistrate stage; the fixture must clear vetting
   // and hold a Rank 2 office rather than bypassing the gate.
@@ -82,9 +82,8 @@ test('courtAgent requires moral alignment and builds progress via gifts and chat
   const opposed = { ...state, ethicalScore: target.ethicalScore > 0 ? -100 : 100 };
   const rejected = courtAgent(opposed, target.id, 'chat', 'Marry me.');
   assert.equal(rejected.ok, false);
-});
-
-test('family disputes resolve by chat using Intellect + Charisma', () => {
+}],
+  ['family disputes resolve by chat using Intellect + Charisma', () => {
   let state = createInitialCampaign({
     ...PROFILE,
     roleId: 'magnate',
@@ -110,9 +109,8 @@ test('family disputes resolve by chat using Intellect + Charisma', () => {
   assert.equal(res.state.dynasty.activeArgument, null);
   const after = res.state.autonomousAgents.find((a) => a.id === spouse.id)?.relationship.affinity ?? before;
   assert.ok(after > before, 'eloquent, stat-grounded chat resolution raises affinity');
-});
-
-test('winning combat levels the character and grows a stat through experience', () => {
+}],
+  ['winning combat levels the character and grows a stat through experience', () => {
   let state = createInitialCampaign(PROFILE);
   const before = { ...state.characterStats };
   const outcome: CombatOutcome = {
@@ -138,9 +136,8 @@ test('winning combat levels the character and grows a stat through experience', 
     (Object.values(state.characterStats) as number[]).every((v) => v >= 3 && v <= 12),
     'grown stats stay in the 3-12 band'
   );
-});
-
-test('computePersuasionStrength scales with Intellect, Charisma and Persuasion', () => {
+}],
+  ['computePersuasionStrength scales with Intellect, Charisma and Persuasion', () => {
   let state = createInitialCampaign(PROFILE);
   const low = computePersuasionStrength(state);
   const boosted = {
@@ -151,9 +148,8 @@ test('computePersuasionStrength scales with Intellect, Charisma and Persuasion',
   const high = computePersuasionStrength(boosted);
   assert.ok(high > low, 'higher Intellect/Charisma/Persuasion raise persuasion strength');
   assert.ok(high >= 0 && high <= 1, 'persuasion strength stays in [0,1]');
-});
-
-test('real-world news articles seed standing missions', () => {
+}],
+  ['real-world news articles seed standing missions', () => {
   let state = createInitialCampaign(PROFILE);
   const before = state.standingMissions.length;
   const newsEvent = {
@@ -193,9 +189,8 @@ test('real-world news articles seed standing missions', () => {
   assert.equal(added!.targetNationId, 'europa');
   assert.equal(added!.missionType, 'assassination');
   assert.equal(added!.generatedCycle, state.cycle, 'news mission is stamped with the campaign cycle');
-});
-
-test('sleeper cells can be planted, activated, and commanded to sabotage/terrorize', () => {
+}],
+  ['sleeper cells can be planted, activated, and commanded to sabotage/terrorize', () => {
   let state = createInitialCampaign({ ...PROFILE, dinarii: 1000 } as never);
   state = { ...state, dinarii: 1000, currentOfficeId: 'custos_umbrae' };
 
@@ -222,9 +217,8 @@ test('sleeper cells can be planted, activated, and commanded to sabotage/terrori
   state = instructSleeperCell(state, cellId, 'terrorize');
   assert.ok(state.nations.find((n) => n.id === target.id)!.stability < afterSabotage.stability, 'terrorize hits harder than sabotage');
   assert.ok(state.alignment.ethicalDebt > debtBeforeTerror, 'terrorize accrues ethical debt');
-});
-
-test('plantSleeperCell embeds a new dormant asset in an enemy nation', () => {
+}],
+  ['plantSleeperCell embeds a new dormant asset in an enemy nation', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, dinarii: 1000, currentOfficeId: 'custos_umbrae' };
   const target = state.nations.find((n) => n.stance === 'hostile')!;
@@ -236,9 +230,8 @@ test('plantSleeperCell embeds a new dormant asset in an enemy nation', () => {
   assert.equal(planted.status, 'dormant');
   assert.equal(planted.targetId, target.id);
   assert.equal(planted.targetKind, 'nation');
-});
-
-test('spy missions gather intelligence then blackmail enemy politicians', () => {
+}],
+  ['spy missions gather intelligence then blackmail enemy politicians', () => {
   let state = createInitialCampaign(PROFILE);
   // Max spy craft to guarantee success.
   state = {
@@ -264,9 +257,8 @@ test('spy missions gather intelligence then blackmail enemy politicians', () => 
   const blackmail = executeSpyMission(intel.state, 'europa', 'blackmail');
   assert.equal(blackmail.success, true);
   assert.ok(blackmail.state.dinarii > intel.state.dinarii, 'blackmail earns leverage payouts');
-});
-
-test('five-year plans advance via investment and complete into strategic rewards', () => {
+}],
+  ['five-year plans advance via investment and complete into strategic rewards', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, resources: { ...state.resources, promethium: 25, aetherCores: 25 } };
 
@@ -293,9 +285,8 @@ test('five-year plans advance via investment and complete into strategic rewards
     cycled.fiveYearPlans.every((p) => p.progress >= 4 || p.completed),
     'plans auto-advance each cycle'
   );
-});
-
-test('autonomous agents and heirs carry gender and stats', () => {
+}],
+  ['autonomous agents and heirs carry gender and stats', () => {
   const state = createInitialCampaign(PROFILE);
   assert.ok(state.autonomousAgents.every((a) => a.gender === 'male' || a.gender === 'female'));
   assert.ok(state.autonomousAgents.every((a) => a.stats && a.stats.intellect >= 3 && a.stats.might >= 3));
@@ -307,9 +298,8 @@ test('autonomous agents and heirs carry gender and stats', () => {
   const heir = heirRes.state.dynasty.heirs[0];
   assert.ok(heir.gender === 'male' || heir.gender === 'female');
   assert.ok(heir.stats && heir.stats.intellect >= 3 && heir.stats.charisma >= 3, 'heirs carry full stats');
-});
-
-test('welcomeHeir inherits Fortune as the clamped rounded parental average, defaulting to 6', () => {
+}],
+  ['welcomeHeir inherits Fortune as the clamped rounded parental average, defaulting to 6', () => {
   const base = createInitialCampaign(PROFILE);
   const spouse = base.autonomousAgents[0];
   assert.ok(spouse, 'a seeded citizen can serve as the spouse');
@@ -329,9 +319,8 @@ test('welcomeHeir inherits Fortune as the clamped rounded parental average, defa
   const legacy = welcomeHeir(wed(undefined, undefined), 'Fortuna Minor', 'Jurisprudence');
   assert.equal(legacy.ok, true, legacy.message);
   assert.equal(legacy.state.dynasty.heirs[0].stats.luck, 6, 'legacy saves default both bloodlines to neutral 6');
-});
-
-test('ascendAsHeir carries the heir’s inherited Fortune into the new sovereign', () => {
+}],
+  ['ascendAsHeir carries the heir’s inherited Fortune into the new sovereign', () => {
   const base = createInitialCampaign(PROFILE);
   const spouse = base.autonomousAgents[0];
   assert.ok(spouse, 'a seeded citizen can serve as the spouse');
@@ -359,9 +348,8 @@ test('ascendAsHeir carries the heir’s inherited Fortune into the new sovereign
   const legacy = ascendAsHeir(withFortune(undefined), heir.id);
   assert.equal(legacy.ok, true, legacy.message);
   assert.equal(legacy.state.characterStats.luck, 6, 'a legacy heir without Luck falls back to neutral 6');
-});
-
-test('only the Imperator dictates lineage laws, and the dynasty obeys', () => {
+}],
+  ['only the Imperator dictates lineage laws, and the dynasty obeys', () => {
   const nonImperator = dictateLineageLaw(createInitialCampaign(PROFILE), 'sterilization');
   assert.equal(nonImperator.lineageLaws.includes('sterilization'), false, 'non-Imperator cannot dictate');
 
@@ -382,9 +370,8 @@ test('only the Imperator dictates lineage laws, and the dynasty obeys', () => {
   state = repealLineageLaw(state, 'sterilization');
   const allowed = welcomeHeir(state, 'Cassia Corvus', 'Jurisprudence');
   assert.equal(allowed.ok, true, 'repealing the law restores heir-bearing');
-});
-
-test('the Imperator dictates laws from every Volumen and the empire reconfigures', () => {
+}],
+  ['the Imperator dictates laws from every Volumen and the empire reconfigures', () => {
   const base = createInitialCampaign(PROFILE);
   // Non-Imperator cannot dictate.
   const denied = applyImperialDictate(base, 'lex_ultima');
@@ -420,9 +407,8 @@ test('the Imperator dictates laws from every Volumen and the empire reconfigures
   state = repealImperialDictate(state, 'sterilization');
   assert.equal(state.imperialDictates.includes('sterilization'), false);
   assert.equal(state.lineageLaws.includes('sterilization'), false);
-});
-
-test('anti-Imperial acts trigger doctrinal interrogation and family-shared punishment', () => {
+}],
+  ['anti-Imperial acts trigger doctrinal interrogation and family-shared punishment', () => {
   let state = createInitialCampaign(PROFILE);
   const spouse = state.autonomousAgents[0];
   state = {
@@ -469,9 +455,8 @@ test('anti-Imperial acts trigger doctrinal interrogation and family-shared punis
   assert.equal(confessed.imperialSuspicion, 0);
   assert.ok(confessed.alignment.ethicalDebt < clean.alignment.ethicalDebt || confessed.alignment.ethicalDebt <= clean.alignment.ethicalDebt);
   assert.equal(confessed.interrogation!.resolved, true);
-});
-
-test('player can falsely accuse citizens and family, punishing them by exile or the beasts', () => {
+}],
+  ['player can falsely accuse citizens and family, punishing them by exile or the beasts', () => {
   let state = createInitialCampaign(PROFILE);
   const agent = state.autonomousAgents[0];
   const heir = {
@@ -502,9 +487,8 @@ test('player can falsely accuse citizens and family, punishing them by exile or 
   assert.equal(state.dynasty.heirs.length, heirCountBefore - 1, 'beast punishment removes the heir');
   assert.ok(state.culturaeEntries.some((c) => c.title.includes('Damnatio ad Bestias')), 'beast punishment is recorded in Culturae');
   assert.ok(state.accusations.every((a) => a.status !== 'pending'), 'all accusations resolved');
-});
-
-test('slaver character raids for captives; slaves are freed by the Imperator or marriage', () => {
+}],
+  ['slaver character raids for captives; slaves are freed by the Imperator or marriage', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const slaver = state.autonomousAgents.find((a) => a.role === 'manciparius');
@@ -541,9 +525,8 @@ test('slaver character raids for captives; slaves are freed by the Imperator or 
   state = marrySlave(state, bride.id);
   assert.equal(state.slaves.some((s) => s.id === bride.id), false);
   assert.equal(state.dynasty.spouseName, bride.name, 'the slave becomes the spouse');
-});
-
-test('destroying the Barbarian Conventions is a total-war goal advanced by conquest', () => {
+}],
+  ['destroying the Barbarian Conventions is a total-war goal advanced by conquest', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, currentOfficeId: 'imperator' };
   assert.equal(state.barbarianConventionsProgress, 0);
@@ -566,9 +549,8 @@ test('destroying the Barbarian Conventions is a total-war goal advanced by conqu
   assert.ok(state.dominance >= 12, 'destroying the conventions grants dominance');
   assert.ok(state.culturaeEntries.some((c) => c.title.includes('Fall of the Barbarian Conventions')), 'the fall is recorded');
   assert.match(state.markusBriefing, /no war crimes/i);
-});
-
-test('NPC allies decide their own actions in combat', () => {
+}],
+  ['NPC allies decide their own actions in combat', () => {
   const state = createInitialCampaign(PROFILE);
   const nation = state.nations[0];
   const encounter = createCombatEncounter(nation, 'siege', state);
@@ -581,9 +563,8 @@ test('NPC allies decide their own actions in combat', () => {
     acted.hasMoved || after.logs.length > beforeLogs,
     'the npc acts autonomously (moves or attacks)'
   );
-});
-
-test('companion bond sours into exile, or heals and rebinds', () => {
+}],
+  ['companion bond sours into exile, or heals and rebinds', () => {
   let state = createInitialCampaign(PROFILE);
   assert.equal(state.companionBond.discontent, 0);
 
@@ -609,9 +590,8 @@ test('companion bond sours into exile, or heals and rebinds', () => {
   assert.equal(state.companionEnded, false);
   assert.equal(state.companionBond.discontent, 0);
   assert.equal(state.profile.companionId, 'sentinel');
-});
-
-test('child misbehavior invites an imperial mandate — reason, bargain, or obey (even harsher)', () => {
+}],
+  ['child misbehavior invites an imperial mandate — reason, bargain, or obey (even harsher)', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, dynasty: { ...state.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' } };
   const welcomed = welcomeHeir(state, 'Marcus Minor', 'Martial');
@@ -645,9 +625,8 @@ test('child misbehavior invites an imperial mandate — reason, bargain, or obey
   assert.ok(harsh.dominance >= state.dominance, 'harsh obedience proves loyalty');
   assert.ok(harsh.ethicalScore < state.ethicalScore, 'but it stains the soul');
   assert.ok(harsh.alignment.tyranny > state.alignment.tyranny, 'and feeds tyranny');
-});
-
-test('children misbehave on their own — character and parenting decide, not a button', () => {
+}],
+  ['children misbehave on their own — character and parenting decide, not a button', () => {
   const hashId = (id: string) => {
     let h = 0;
     for (let i = 0; i < id.length; i += 1) {
@@ -733,9 +712,8 @@ test('children misbehave on their own — character and parenting decide, not a 
   // One live incident at a time — no new misbehavior while one is pending.
   const pending = stepChildMisbehavior(troubledHouse);
   assert.equal(stepChildMisbehavior(pending).childMisbehavior!.childId, 'heir_test_bad');
-});
-
-test('as Imperator, no one dictates — the player decrees, forgives, or punishes alone', () => {
+}],
+  ['as Imperator, no one dictates — the player decrees, forgives, or punishes alone', () => {
   let state = createInitialCampaign(PROFILE);
   state = {
     ...state,
@@ -768,9 +746,8 @@ test('as Imperator, no one dictates — the player decrees, forgives, or punishe
   assert.equal(forgiven.childMisbehavior, null);
   assert.equal(forgiven.ethicalScore, mis.ethicalScore + 4, 'mercy becomes the sovereign');
   assert.equal(forgiven.dynasty.heirs[0].autonomyMood, 'Harmonious', 'forgiveness harmonizes the child');
-});
-
-test('a mandate dissolves when the condemned child no longer exists', () => {
+}],
+  ['a mandate dissolves when the condemned child no longer exists', () => {
   let state = createInitialCampaign(PROFILE);
   state = { ...state, dynasty: { ...state.dynasty, spouseAgentId: 'agent_test', spouseName: 'Livia Test' } };
   const welcomed = welcomeHeir(state, 'Gaius Minor', 'Martial').state;
@@ -783,4 +760,50 @@ test('a mandate dissolves when the condemned child no longer exists', () => {
   assert.equal(resolved.childMisbehavior, null, 'the incident dissolves');
   assert.equal(resolved.imperialMandate, null, 'the mandate dissolves');
   assert.match(resolved.markusBriefing, /dissolves/);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('characterProgression.test.ts — 26 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'characterProgression.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

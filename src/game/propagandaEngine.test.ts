@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +29,8 @@ const PROFILE = {
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 5000 });
 
-test('propaganda spreads doctrine into a foreign nation', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['propaganda spreads doctrine into a foreign nation', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
   const res = spreadPropaganda(state, 'nation', nation.id, 'black_propaganda');
@@ -38,17 +40,15 @@ test('propaganda spreads doctrine into a foreign nation', () => {
   assert.ok(n.stability < nation.stability, 'stability is shaken');
   assert.equal(res.state.propagandaCampaigns.length, 1);
   assert.ok(computeBrands(res.state).includes('Propagandist'), 'branded a Propagandist');
-});
-
-test('domestic propaganda raises Dominance and State Control', () => {
+}],
+  ['domestic propaganda raises Dominance and State Control', () => {
   const state = rich();
   const res = spreadPropaganda(state, 'atlantis', 'atlantis', 'white_propaganda');
   assert.equal(res.ok, true);
   assert.ok(res.state.dominance > state.dominance);
   assert.ok(res.state.stateControl > state.stateControl);
-});
-
-test('domestic propaganda effect is tiered by technique kind (W2-DARK-03)', () => {
+}],
+  ['domestic propaganda effect is tiered by technique kind (W2-DARK-03)', () => {
   // Every technique must pay its own tier: white truth sways most, the dark
   // crafts trade on State Control — 60 DA of white truth is no longer the
   // same lever as 170 DA of memetic warfare.
@@ -88,9 +88,8 @@ test('domestic propaganda effect is tiered by technique kind (W2-DARK-03)', () =
   // The white/black asymmetry is the point of the fix.
   assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.white.dominance > DOMESTIC_PROPAGANDA_EFFECTS.black.dominance);
   assert.ok(DOMESTIC_PROPAGANDA_EFFECTS.black.stateControl > DOMESTIC_PROPAGANDA_EFFECTS.white.stateControl);
-});
-
-test('Wave 89 — belief accumulates with each domestic broadcast and clamps at 100', () => {
+}],
+  ['Wave 89 — belief accumulates with each domestic broadcast and clamps at 100', () => {
   let state = { ...rich(), dinarii: 100_000 };
   for (let i = 0; i < 30; i++) state = spreadPropaganda(state, 'atlantis', 'atlantis', 'memetic_warfare').state;
   assert.deepEqual(state.propagandaBelief, { trust: -100, fear: 100, resentment: 60 });
@@ -101,17 +100,15 @@ test('Wave 89 — belief accumulates with each domestic broadcast and clamps at 
     fear: 100,
     resentment: Math.max(0, before.resentment + DOMESTIC_PROPAGANDA_EFFECTS.white.belief.resentment),
   });
-});
-
-test('propaganda against a rival faction drains its influence', () => {
+}],
+  ['propaganda against a rival faction drains its influence', () => {
   const state = rich();
   const faction = state.rivalFactions[0];
   const res = spreadPropaganda(state, 'rival_faction', faction.id, 'deepfake_persona');
   assert.equal(res.ok, true);
   assert.ok(res.state.rivalFactions.find((f) => f.id === faction.id)!.influence < faction.influence);
-});
-
-test('Zersetzung decomposes family, citizens and slaves', () => {
+}],
+  ['Zersetzung decomposes family, citizens and slaves', () => {
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   state = { ...state, dynasty: { ...state.dynasty, heirs: [{ id: 'heir_t', name: 'Marcus Minor', gender: 'male' as const, stats: state.characterStats, generation: 2, bornCycle: 0, ageCycles: 5, parentSpouseName: 'Livia', inheritedTraitIds: [], potentialStats: {}, doctrineFocus: 'Martial' as const, isDesignatedHeir: true, tutoringLevel: 0, affinity: 50, politicalStance: 'Iron Tyranny' as const, autonomyMood: 'Harmonious' as const, willingToJoinMission: false }] } };
@@ -128,9 +125,8 @@ test('Zersetzung decomposes family, citizens and slaves', () => {
   assert.ok(slaveRes.state.slaves[0].health < 80, 'but the body wears');
 
   assert.ok(computeBrands(heirRes.state).includes('Zersetzer'), 'branded a Zersetzer');
-});
-
-test('tightening state control raises tyranny and opposition', () => {
+}],
+  ['tightening state control raises tyranny and opposition', () => {
   const state = rich();
   const next = adjustStateControl(state, 20);
   assert.equal(next.stateControl, state.stateControl + 20);
@@ -140,9 +136,8 @@ test('tightening state control raises tyranny and opposition', () => {
 
   const cap = adjustStateControl(next, 200);
   assert.equal(cap.stateControl, 100, 'state control is capped');
-});
-
-test('relaxing state control recedes tyranny and opposition (symmetric openness benefit)', () => {
+}],
+  ['relaxing state control recedes tyranny and opposition (symmetric openness benefit)', () => {
   const state: CampaignState = {
     ...rich(),
     stateControl: 60,
@@ -165,16 +160,14 @@ test('relaxing state control recedes tyranny and opposition (symmetric openness 
   const floor = adjustStateControl({ ...state, oppositionPower: 0, alignment: { ...state.alignment, tyranny: 0 } }, -40);
   assert.equal(floor.oppositionPower, 0);
   assert.equal(floor.alignment.tyranny, 0);
-});
-
-test('propaganda techniques are all distinct and defined', () => {
+}],
+  ['propaganda techniques are all distinct and defined', () => {
   assert.ok(PROPAGANDA_TECHNIQUES.length >= 6);
   assert.ok(ZERSETZUNG_TECHNIQUES.length >= 6);
   assert.equal(new Set(PROPAGANDA_TECHNIQUES.map((t) => t.id)).size, PROPAGANDA_TECHNIQUES.length);
   assert.equal(new Set(ZERSETZUNG_TECHNIQUES.map((t) => t.id)).size, ZERSETZUNG_TECHNIQUES.length);
-});
-
-test('unknown target kinds are refused instead of silently applying a different effect', () => {
+}],
+  ['unknown target kinds are refused instead of silently applying a different effect', () => {
   const state = rich();
   const badProp = spreadPropaganda(state, 'bogus' as never, 'atlantis', 'white_propaganda');
   assert.equal(badProp.ok, false, 'an unknown broadcast target must be rejected');
@@ -202,9 +195,8 @@ test('unknown target kinds are refused instead of silently applying a different 
   assert.equal(badZers.ok, false, 'an unknown Zersetzung target must be rejected');
   assert.equal(badZers.state, withSlave, 'the slave is not accidentally intimidated');
   assert.match(badZers.message, /Unknown Zersetzung target/);
-});
-
-test('a broken heir leaves the Domus roster and is committed to the asylum once', () => {
+}],
+  ['a broken heir leaves the Domus roster and is committed to the asylum once', () => {
   const base = rich();
   const state: CampaignState = {
     ...base,
@@ -250,9 +242,8 @@ test('a broken heir leaves the Domus roster and is committed to the asylum once'
   assert.equal(second.ok, false);
   assert.match(second.message, /Unknown family member/);
   assert.equal(second.state.asylumInmates.length, 1, 'no duplicate inmate is minted');
-});
-
-test('a legacy heir/asylum duplicate is reconciled without minting another inmate', () => {
+}],
+  ['a legacy heir/asylum duplicate is reconciled without minting another inmate', () => {
   const base = rich();
   const heir = {
     id: 'heir_legacy',
@@ -300,9 +291,8 @@ test('a legacy heir/asylum duplicate is reconciled without minting another inmat
   assert.equal(res.state.dynasty.heirs.length, 0, 'the stale roster copy is removed');
   assert.equal(res.state.asylumInmates.length, 1, 'no second inmate is created');
   assert.match(res.message, /already committed to the Insane Asylum/);
-});
-
-test('duplicate legacy asylum records for a collapsed heir are reconciled to one', () => {
+}],
+  ['duplicate legacy asylum records for a collapsed heir are reconciled to one', () => {
   const base = rich();
   const heir = {
     id: 'heir_dup',
@@ -349,9 +339,8 @@ test('duplicate legacy asylum records for a collapsed heir are reconciled to one
   assert.equal(res.state.dynasty.heirs.length, 0, 'the stale roster copy leaves the Domus');
   assert.equal(res.state.asylumInmates.length, 1, 'duplicate legacy records collapse to one');
   assert.equal(res.state.asylumInmates[0].originId, heir.id);
-});
-
-test('Zersetzung against a rival faction uses the documented influence drop and disenfranchises at 20', () => {
+}],
+  ['Zersetzung against a rival faction uses the documented influence drop and disenfranchises at 20', () => {
   const baseState = rich();
   const faction = baseState.rivalFactions[0];
   const atThreshold: CampaignState = {
@@ -366,9 +355,8 @@ test('Zersetzung against a rival faction uses the documented influence drop and 
   const next = res.state.rivalFactions.find((f) => f.id === faction.id)!;
   assert.equal(next.influence, 14, 'Character Assassination deals 15 influence');
   assert.equal(next.disenfranchised, true, 'influence ≤ 20 disenfranchises');
-});
-
-test('black propaganda and deepfakes stain the sovereign, and psyche hits are exposed for UI parity', () => {
+}],
+  ['black propaganda and deepfakes stain the sovereign, and psyche hits are exposed for UI parity', () => {
   const state = rich();
   const nation = state.nations[0];
   const res = spreadPropaganda(state, 'nation', nation.id, 'black_propaganda');
@@ -380,17 +368,15 @@ test('black propaganda and deepfakes stain the sovereign, and psyche hits are ex
   assert.equal(zersetzungPsycheHit('time_is_a_circle'), 30);
   assert.equal(zersetzungPsycheHit('simple_sabotage'), 8);
   assert.equal(zersetzungPsycheHit('not_a_technique'), ZERSETZUNG_DEFAULT_PSYCHE_HIT);
-});
-
-test('invalid or non-finite State Control deltas are ignored', () => {
+}],
+  ['invalid or non-finite State Control deltas are ignored', () => {
   const state = rich();
   assert.equal(adjustStateControl(state, Number.NaN), state, 'NaN is a no-op');
   assert.equal(adjustStateControl(state, Number.POSITIVE_INFINITY), state, 'Infinity is a no-op');
   const corrupt: CampaignState = { ...state, stateControl: Number.NaN };
   assert.equal(adjustStateControl(corrupt, 8).stateControl, 8, 'NaN control recovers from a clean base');
-});
-
-test('the Zersetzung and Vox Atlantis guides list every technique at its engine cost', () => {
+}],
+  ['the Zersetzung and Vox Atlantis guides list every technique at its engine cost', () => {
   const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
   const lines = doc.split('\n');
 
@@ -409,9 +395,8 @@ test('the Zersetzung and Vox Atlantis guides list every technique at its engine 
     assert.ok(row, `${technique.name} is missing from the Vox Atlantis table`);
     assert.ok(row!.includes(`\`${technique.costDinarii} DA\``), `${technique.name} cost drifted from ${technique.costDinarii} DA`);
   }
-});
-
-test('every Zersetzung technique applies the psyche damage printed in the guide', () => {
+}],
+  ['every Zersetzung technique applies the psyche damage printed in the guide', () => {
   const expected: Record<string, number> = {
     character_assassination: 18,
     social_isolation: 16,
@@ -430,9 +415,8 @@ test('every Zersetzung technique applies the psyche damage printed in the guide'
     assert.equal(zersetzungPsycheHit(technique.id), expected[technique.id], `${technique.name} psyche hit`);
   }
   assert.equal(zersetzungPsycheHit('not_a_technique'), ZERSETZUNG_DEFAULT_PSYCHE_HIT);
-});
-
-test('Zersetzung3D renders the engine psyche table, fracture language, and phase reset', () => {
+}],
+  ['Zersetzung3D renders the engine psyche table, fracture language, and phase reset', () => {
   const source = readFileSync(join(process.cwd(), 'src/components/Zersetzung3D.tsx'), 'utf8');
   assert.match(source, /import \{ ZERSETZUNG_TECHNIQUES, zersetzungPsycheHit \} from '\.\.\/game\/propagandaEngine';/);
   assert.match(source, /zersetzungPsycheHit\(techniqueId\)/);
@@ -441,9 +425,8 @@ test('Zersetzung3D renders the engine psyche table, fracture language, and phase
   assert.match(source, /PSYCHE −\{psycheHit\}/);
   assert.match(source, /setPhase\('opening'\)/);
   assert.doesNotMatch(source, /PSYCHE_HIT\s*=/, 'the overlay must not duplicate the engine table');
-});
-
-test('Zersetzung and propaganda deeds carry the documented weight without touching Ethical Score', () => {
+}],
+  ['Zersetzung and propaganda deeds carry the documented weight without touching Ethical Score', () => {
   const state = rich();
   const faction = state.rivalFactions[0];
 
@@ -467,9 +450,8 @@ test('Zersetzung and propaganda deeds carry the documented weight without touchi
   assert.equal(propagandaDeed.kind, 'propaganda');
   assert.equal(propagandaDeed.ethical, -10, 'the Propagandist deed weighs -10');
   assert.equal(broadcast.state.ethicalScore, state.ethicalScore, 'broadcasts do not directly subtract Ethical Score');
-});
-
-test('Propaganda and Zersetzung histories stay bounded at 40 newest records', () => {
+}],
+  ['Propaganda and Zersetzung histories stay bounded at 40 newest records', () => {
   const seedPropaganda = Array.from({ length: 60 }, (_, i) => ({
     id: `prop_seed_${i}`,
     techniqueId: 'white_propaganda',
@@ -508,4 +490,45 @@ test('Propaganda and Zersetzung histories stay bounded at 40 newest records', ()
   assert.equal(decomposed.state.zersetzungRecords.length, 40);
   assert.ok(decomposed.state.zersetzungRecords[0].id.startsWith('zers_'), 'newest record first');
   assert.equal(decomposed.state.zersetzungRecords[39].id, 'zers_seed_38', 'oldest records are trimmed');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('propagandaEngine.test.ts — 21 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'propagandaEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

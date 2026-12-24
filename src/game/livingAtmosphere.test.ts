@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -54,7 +55,8 @@ function imageSize(data: Buffer, mime: ArtAsset['mime']): { width: number; heigh
   throw new Error('No JPEG SOF segment found');
 }
 
-test('living atmosphere declares three unique marker pairs and atlas URLs', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['living atmosphere declares three unique marker pairs and atlas URLs', () => {
   assert.deepEqual(Object.keys(LIVING_ATMOSPHERE_TEXTURES).sort(), ['aquila', 'sky', 'water']);
   const seen = new Set<string>();
   for (const { url, attr, fallbackAttr } of Object.values(LIVING_ATMOSPHERE_TEXTURES)) {
@@ -68,9 +70,8 @@ test('living atmosphere declares three unique marker pairs and atlas URLs', () =
     seen.add(attr);
     seen.add(fallbackAttr);
   }
-});
-
-test('GIMP-polished living-atmosphere art is present, signed, sized and hash-pinned', () => {
+}],
+  ['GIMP-polished living-atmosphere art is present, signed, sized and hash-pinned', () => {
   assert.equal(manifest().assets.length, 3);
   for (const entry of manifest().assets) {
     assert.equal(entry.file, `public${LIVING_ATMOSPHERE_TEXTURES[entry.key as keyof typeof LIVING_ATMOSPHERE_TEXTURES].url}`);
@@ -89,9 +90,8 @@ test('GIMP-polished living-atmosphere art is present, signed, sized and hash-pin
     assert.equal(texture.attr, entry.loadedMarker);
     assert.equal(texture.fallbackAttr, entry.fallbackMarker);
   }
-});
-
-test('world mounts, animates, and disposes the atmosphere while theater mode owns Escape', () => {
+}],
+  ['world mounts, animates, and disposes the atmosphere while theater mode owns Escape', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(view.includes('createLivingAtmosphere(scene, {'), 'world mounts the living atmosphere');
   assert.ok(view.includes('livingAtmosphere.update(dt, camera, reducedMotion);'), 'world advances the atmosphere');
@@ -102,4 +102,27 @@ test('world mounts, animates, and disposes the atmosphere while theater mode own
   const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
   assert.ok(css.includes(".world-view-root[data-immersive='true']"));
   assert.ok(css.includes("height: 100dvh;"));
+}],
+];
+
+
+
+test('livingAtmosphere.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingAtmosphere.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

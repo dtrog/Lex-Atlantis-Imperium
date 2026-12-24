@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -84,7 +85,8 @@ function countChildren(root: THREE.Object3D): number {
   return n;
 }
 
-test('ARENA_CAMERA_ANCHORS exports the Wave 10 camera contract', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['ARENA_CAMERA_ANCHORS exports the Wave 10 camera contract', () => {
   assert.deepEqual(ARENA_CAMERA_ANCHORS, {
     imperator: { position: [0, 8.6, -3.6], target: [0, 7.25, -14.0], fov: 36 },
     crowd: { position: [-11.5, 10.2, 7.0], target: [0.5, 4.8, -6.0], fov: 58 },
@@ -101,9 +103,8 @@ test('ARENA_CAMERA_ANCHORS exports the Wave 10 camera contract', () => {
     true,
     'reaction beat stays inside the spec window',
   );
-});
-
-test('the Imperial box holds a visible Imperator and two Praetorian guards facing the sand', () => {
+}],
+  ['the Imperial box holds a visible Imperator and two Praetorian guards facing the sand', () => {
   const { scene, arena } = build({ imperatorPresent: true, crowdFervor: 0.6 });
 
   const imperator = requireObject(arena.root, IMPERATOR_OBJECT_NAME);
@@ -194,9 +195,8 @@ test('the Imperial box holds a visible Imperator and two Praetorian guards facin
   assert.equal(lights.filter((l) => l instanceof THREE.SpotLight).length, 1);
   assert.equal(requireObject(arena.root, 'arena_box_spot'), lights.find((l) => l instanceof THREE.SpotLight));
   arena.dispose();
-});
-
-test('the closer Imperator shot fills the frame in the centre with no occluding set piece', () => {
+}],
+  ['the closer Imperator shot fills the frame in the centre with no occluding set piece', () => {
   const { arena } = build({ imperatorPresent: true });
   arena.root.updateMatrixWorld(true);
   const anchor = ARENA_CAMERA_ANCHORS.imperator;
@@ -400,9 +400,8 @@ test('the closer Imperator shot fills the frame in the centre with no occluding 
   }
   assert.ok(visibleCrowd >= 60, `the far crowd remains in the closer shot (${visibleCrowd} visible instance points)`);
   arena.dispose();
-});
-
-test('the box spotlight uses the brighter present baseline, dims when absent, and keeps 3 lights', () => {
+}],
+  ['the box spotlight uses the brighter present baseline, dims when absent, and keeps 3 lights', () => {
   assert.equal(BOX_SPOT_PRESENT_INTENSITY, 165);
   assert.equal(BOX_SPOT_ABSENT_INTENSITY, 42);
   assert.equal(BOX_SPOT_REACTION_PULSE, 85);
@@ -448,9 +447,8 @@ test('the box spotlight uses the brighter present baseline, dims when absent, an
   );
   assert.equal(collectLights(absent.scene).length, 3, 'no new lights on the absent path');
   absent.arena.dispose();
-});
-
-test('imperator and guards idle-animate through the shared animator without per-frame allocations', () => {
+}],
+  ['imperator and guards idle-animate through the shared animator without per-frame allocations', () => {
   const { arena } = build();
   const imperator = requireObject(arena.root, IMPERATOR_OBJECT_NAME);
   const arm = requireObject(imperator, 'right_arm');
@@ -475,9 +473,8 @@ test('imperator and guards idle-animate through the shared animator without per-
   assert.equal(countChildren(arena.root), startChildren, 'idle adds no objects');
   assert.equal((holo as THREE.Mesh).geometry, startHoloGeometry, 'no per-frame geometry churn');
   arena.dispose();
-});
-
-test('triggerImperatorReaction plays bounded, distinct beats and returns to idle', () => {
+}],
+  ['triggerImperatorReaction plays bounded, distinct beats and returns to idle', () => {
   const { arena } = build({ imperatorPresent: true });
   const imperator = requireObject(arena.root, IMPERATOR_OBJECT_NAME);
   const arm = requireObject(imperator, 'right_arm');
@@ -587,9 +584,8 @@ test('triggerImperatorReaction plays bounded, distinct beats and returns to idle
   arena.triggerVictoryPulse();
   assert.equal(countChildren(arena.root), childrenAfterDispose, 'post-dispose triggers add nothing');
   assert.equal(allFinite(arena.root), true);
-});
-
-test('low-fidelity build keeps the court present and reactions safe', () => {
+}],
+  ['low-fidelity build keeps the court present and reactions safe', () => {
   const { scene, arena } = build({ lowFidelity: true, reducedMotion: true });
   const imperator = requireObject(arena.root, IMPERATOR_OBJECT_NAME);
   const guards = PRAETORIAN_OBJECT_NAMES.map((name) => requireObject(arena.root, name));
@@ -617,9 +613,8 @@ test('low-fidelity build keeps the court present and reactions safe', () => {
   assert.equal(scene.children.length, 0);
   arena.triggerImperatorReaction('awe');
   assert.doesNotThrow(() => arena.update(0.016, 1));
-});
-
-test('disposing the arena releases the Imperial court geometries and materials exactly once', () => {
+}],
+  ['disposing the arena releases the Imperial court geometries and materials exactly once', () => {
   const { scene, arena } = build({ imperatorPresent: true });
   const rigs = [
     requireObject(arena.root, IMPERATOR_OBJECT_NAME),
@@ -679,4 +674,32 @@ test('disposing the arena releases the Imperial court geometries and materials e
   arena.triggerImperatorReaction('rage');
   arena.update(0.016, 2);
   assert.equal(scene.children.length, 0);
+}],
+];
+
+
+
+
+
+
+
+
+test('arenaImperator.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaImperator.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

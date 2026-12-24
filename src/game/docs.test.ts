@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -14,7 +15,8 @@ function getAllDocPaths(root: string): string[] {
 }
 
 /** Every docs/*.md file must appear in the master directory. */
-test('DOCUMENTATION.md directory lists every guide in docs/', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['DOCUMENTATION.md directory lists every guide in docs/', () => {
   const root = process.cwd();
   const docsDir = join(root, 'docs');
   const masterPath = join(root, 'DOCUMENTATION.md');
@@ -30,20 +32,16 @@ test('DOCUMENTATION.md directory lists every guide in docs/', () => {
       `${ref} is missing from DOCUMENTATION.md's guide directory`
     );
   }
-});
-
-/** No docs/*.md reference in DOCUMENTATION.md may point at a file that doesn't exist. */
-test('DOCUMENTATION.md references only existing guide files', () => {
+}],
+  ['DOCUMENTATION.md references only existing guide files', () => {
   const root = process.cwd();
   const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
   const refs = master.match(/docs\/[a-z0-9-]+\.md/g) ?? [];
   for (const ref of refs) {
     assert.ok(existsSync(join(root, ref)), `${ref} is referenced but does not exist`);
   }
-});
-
-/** Every exposed document has one clear title and valid guide links. */
-test('all exposed documentation has one H1 and valid internal guide links', () => {
+}],
+  ['all exposed documentation has one H1 and valid internal guide links', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
   assert.ok(docPaths.length > 0, 'expected exposed documentation');
@@ -60,10 +58,8 @@ test('all exposed documentation has one H1 and valid internal guide links', () =
       assert.ok(existsSync(join(root, ref)), `${rel} links to missing doc "${ref}"`);
     }
   }
-});
-
-/** Local artwork is optional, but every embedded path must exist and be unique. */
-test('documentation artwork links are valid and unique within each document', () => {
+}],
+  ['documentation artwork links are valid and unique within each document', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
   const imgRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
@@ -88,10 +84,8 @@ test('documentation artwork links are valid and unique within each document', ()
       seenInDoc.add(resolved);
     }
   }
-});
-
-/** Every image asset in src/assets/images/ is non-empty and catalogued in docs/artwork-gallery.md. */
-test('every artwork asset in src/assets/images/ is non-empty and embedded in docs/artwork-gallery.md', () => {
+}],
+  ['every artwork asset in src/assets/images/ is non-empty and embedded in docs/artwork-gallery.md', () => {
   const root = process.cwd();
   const imgDir = join(root, 'src/assets/images');
   const gallery = readFileSync(join(root, 'docs/artwork-gallery.md'), 'utf8');
@@ -106,10 +100,8 @@ test('every artwork asset in src/assets/images/ is non-empty and embedded in doc
       `artwork asset src/assets/images/${file} is missing from docs/artwork-gallery.md`
     );
   }
-});
-
-/** Single upfront satire framing in DOCUMENTATION.md; zero repeated disclaimers or self-links inside docs/. */
-test('docs/ files stay in Markus Vellus voice with zero repeated disclaimers or self-links', () => {
+}],
+  ['docs/ files stay in Markus Vellus voice with zero repeated disclaimers or self-links', () => {
   const root = process.cwd();
   const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
   assert.ok(
@@ -137,10 +129,8 @@ test('docs/ files stay in Markus Vellus voice with zero repeated disclaimers or 
       assert.ok(!line.includes(file), `docs/${file} has a self-link in See also: ${line}`);
     }
   }
-});
-
-/** Zero retired non-AP combat components/dispatches or §2.10 doctrine heresy in exposed docs. */
-test('exposed docs contain zero retired non-AP combat modes or Markus subordination heresy', () => {
+}],
+  ['exposed docs contain zero retired non-AP combat modes or Markus subordination heresy', () => {
   const root = process.cwd();
   const docPaths = getAllDocPaths(root);
   const forbiddenLegacyRefs = [
@@ -178,10 +168,8 @@ test('exposed docs contain zero retired non-AP combat modes or Markus subordinat
       );
     }
   }
-});
-
-/** Ampersands inside Mermaid node labels must not split a node into two. */
-test('DocMarkdown keeps `&` inside Mermaid node labels intact', () => {
+}],
+  ['DocMarkdown keeps `&` inside Mermaid node labels intact', () => {
   const html = renderMarkdownToHtml(
     ['```mermaid', 'flowchart LR', 'A[Petra & Judea] --> B[Nova Roma]', '```'].join('\n')
   );
@@ -189,10 +177,8 @@ test('DocMarkdown keeps `&` inside Mermaid node labels intact', () => {
   assert.match(html, /Nova Roma/);
   // The old behavior split on `&`, leaving a stray `Judea` node with no label.
   assert.doesNotMatch(html, />Judea</);
-});
-
-/** Documented server AI plumbing must stay wired (ten theaters, Luck band, canonical votes, refusal gate). */
-test('server.ts keeps the documented ten-theater, Luck-band and structured-refusal contracts', () => {
+}],
+  ['server.ts keeps the documented ten-theater, Luck-band and structured-refusal contracts', () => {
   const serverSrc = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
   // All ten theaters come from the campaign's initial world, not a hardcoded six.
   assert.match(serverSrc, /const VALID_NATION_IDS = INITIAL_NATIONS\.map\(\(nation\) => nation\.id\)/);
@@ -212,10 +198,8 @@ test('server.ts keeps the documented ten-theater, Luck-band and structured-refus
   // JSON-requesting turns (family chat) use the structured refusal gate.
   assert.match(serverSrc, /const isRefusal = params\.refusalPredicate \?\? detectRefusal/);
   assert.match(serverSrc, /refusalPredicate: detectStructuredRefusal/);
-});
-
-/** DocMarkdown must never inject <span class="doc-clause"> or formatting tags inside <img> attributes. */
-test('DocMarkdown renders images with §-clauses in alt cleanly without corrupting HTML attributes', () => {
+}],
+  ['DocMarkdown renders images with §-clauses in alt cleanly without corrupting HTML attributes', () => {
   const html = renderMarkdownToHtml(
     '![Examinator (§9999.9999)](../src/assets/images/portrait_examinator.jpg)'
   );
@@ -234,11 +218,8 @@ test('DocMarkdown renders images with §-clauses in alt cleanly without corrupti
     html,
     /<figcaption class="doc-figcaption">Examinator \(<span class="doc-clause">§9999\.9999<\/span>\)<\/figcaption>/
   );
-});
-
-/** Numeric parity for duplicated canonical constants (single-owner contract, §IV):
- *  a rebalance that updates only the owner doc must fail here, not ship stale copies. */
-test('canonical mechanic tuples stay numerically identical across their documented copies', () => {
+}],
+  ['canonical mechanic tuples stay numerically identical across their documented copies', () => {
   const root = process.cwd();
   const read = (p: string) => readFileSync(join(root, p), 'utf8');
   const norm = (s: string) => s.replace(/−/g, '-').replace(/,/g, '').replace(/`/g, '');
@@ -279,10 +260,8 @@ test('canonical mechanic tuples stay numerically identical across their document
   for (const doc of ['docs/gameplay-complete-guide.md', 'docs/lore-doctrine-and-culture.md']) {
     assert.ok(norm(read(doc)).includes('0.4'), `${doc} lost the 0.4/DA tithe rate`);
   }
-});
-
-/** Round-2 additions: guard the aether-decay attribution and beast origin/pricing parity. */
-test('aether decay attribution and beast origin pricing stay single-sourced', () => {
+}],
+  ['aether decay attribution and beast origin pricing stay single-sourced', () => {
   const root = process.cwd();
   const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
@@ -301,10 +280,8 @@ test('aether decay attribution and beast origin pricing stay single-sourced', ()
   assert.match(pricing, /Caspian Panther/i);
   const petGroup = pricing.slice(pricing.indexOf('house pets'), pricing.indexOf('wild classics'));
   assert.ok(!/Caspian Panther/i.test(petGroup), 'the Panther must not be classified as a house pet');
-});
-
-/** Round-3 additions: renderer contracts and the audit-path parity tuples. */
-test('DocMarkdown renders nested emphasis and rejects display-math source in exposed docs', () => {
+}],
+  ['DocMarkdown renders nested emphasis and rejects display-math source in exposed docs', () => {
   const html = renderMarkdownToHtml('**§1.8 (*Disciplina*)**');
   assert.ok(html.includes('<strong>'), 'bold span must render');
   assert.ok(!html.includes('**'), 'literal ** must not leak from nested emphasis');
@@ -318,10 +295,8 @@ test('DocMarkdown renders nested emphasis and rejects display-math source in exp
     assert.ok(!text.includes('$$'), `${file} contains display-math source the in-game renderer cannot display`);
     assert.ok(!/\\text\{/.test(text), `${file} contains LaTeX the in-game renderer cannot display`);
   }
-});
-
-/** Triple-asterisk emphasis must not interleave its closing tags across passes. */
-test('DocMarkdown nests triple-asterisk emphasis without leaking delimiters', () => {
+}],
+  ['DocMarkdown nests triple-asterisk emphasis without leaking delimiters', () => {
   const triple = renderMarkdownToHtml('***Scholium Culturae Atlantidis***');
   assert.ok(
     triple.includes('<strong><em>Scholium Culturae Atlantidis</em></strong>'),
@@ -333,9 +308,8 @@ test('DocMarkdown nests triple-asterisk emphasis without leaking delimiters', ()
   assert.ok(shared.includes('<em>Lex Ultima</em>'), 'inner italics must render');
   assert.ok(shared.includes('<strong>') && shared.includes('</strong>'), 'bold span must render');
   assert.ok(!shared.includes('</strong></em>'), 'shared-close emphasis must not interleave');
-});
-
-test('audit-path payouts and raid accruals stay in parity with the engine', () => {
+}],
+  ['audit-path payouts and raid accruals stay in parity with the engine', () => {
   const root = process.cwd();
   const engine = readFileSync(join(root, 'src/game/strategyEngine.ts'), 'utf8');
   const zersetzung = readFileSync(join(root, 'docs/zersetzung-and-propaganda.md'), 'utf8');
@@ -353,16 +327,8 @@ test('audit-path payouts and raid accruals stay in parity with the engine', () =
   const gameplay = readFileSync(join(root, 'docs/gameplay-complete-guide.md'), 'utf8');
   assert.match(gameplay, /The 22-Office Dossier Matrix/, 'office matrix section present');
   assert.match(gameplay, /`imperator`\) \| 7 \| custos_umbrae \| 72 \| 4 \| 4 \| 260 \| 14/, 'imperator dossier parity');
-});
-
-/**
- * Iteration 4 (Wave 87): the master index must carry the arena/save fixes as
- * one bullet directly above the peer stream's Wave 86, and that bullet must
- * point at the canonical guide and the mechanics it documents. (The peer's
- * Wave 86 already held that number when Iteration 4 landed, so Wave 87 is the
- * agreed numbering; see docs/reviews/improvement-sprint-4/impl-docs.md.)
- */
-test('Wave 87 records the Iteration 4 arena/save fixes above Wave 86', () => {
+}],
+  ['Wave 87 records the Iteration 4 arena/save fixes above Wave 86', () => {
   const root = process.cwd();
   const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
   const start = master.indexOf('- **Wave 87 — Iteration 4:');
@@ -393,4 +359,61 @@ test('Wave 87 records the Iteration 4 arena/save fixes above Wave 86', () => {
   assert.ok(!master.includes('trainArenaFighter` oldest-cycle eviction at the cap'), 'the master no longer repeats the superseded eviction rule');
   assert.ok(!guide.includes('evicts the entry with the oldest cycle'), 'the guide no longer states the superseded eviction rule');
   assert.ok(!guide.includes('hazard maulings and overdose collapses remove a racer from that race only'), 'the guide no longer says hazard deaths stay off the roster');
+}],
+];
+
+/** No docs/*.md reference in DOCUMENTATION.md may point at a file that doesn't exist. */
+
+/** Every exposed document has one clear title and valid guide links. */
+
+/** Local artwork is optional, but every embedded path must exist and be unique. */
+
+/** Every image asset in src/assets/images/ is non-empty and catalogued in docs/artwork-gallery.md. */
+
+/** Single upfront satire framing in DOCUMENTATION.md; zero repeated disclaimers or self-links inside docs/. */
+
+/** Zero retired non-AP combat components/dispatches or §2.10 doctrine heresy in exposed docs. */
+
+/** Ampersands inside Mermaid node labels must not split a node into two. */
+
+/** Documented server AI plumbing must stay wired (ten theaters, Luck band, canonical votes, refusal gate). */
+
+/** DocMarkdown must never inject <span class="doc-clause"> or formatting tags inside <img> attributes. */
+
+/** Numeric parity for duplicated canonical constants (single-owner contract, §IV):
+ *  a rebalance that updates only the owner doc must fail here, not ship stale copies. */
+
+/** Round-2 additions: guard the aether-decay attribution and beast origin/pricing parity. */
+
+/** Round-3 additions: renderer contracts and the audit-path parity tuples. */
+
+/** Triple-asterisk emphasis must not interleave its closing tags across passes. */
+
+
+/**
+ * Iteration 4 (Wave 87): the master index must carry the arena/save fixes as
+ * one bullet directly above the peer stream's Wave 86, and that bullet must
+ * point at the canonical guide and the mechanics it documents. (The peer's
+ * Wave 86 already held that number when Iteration 4 landed, so Wave 87 is the
+ * agreed numbering; see docs/reviews/improvement-sprint-4/impl-docs.md.)
+ */
+
+test('docs.test.ts — 16 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'docs.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -71,7 +72,8 @@ function combatWith(units: CombatUnit[]): CombatState {
   };
 }
 
-test('challengerChampionOf picks the strongest living enemy and ignores the dead', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['challengerChampionOf picks the strongest living enemy and ignores the dead', () => {
   const combat = combatWith([
     unit({ id: 'p1', faction: 'player', attack: 30 }),
     unit({ id: 'e1', faction: 'enemy', hp: 30, maxHp: 30, attack: 8, armor: 2 }),
@@ -81,9 +83,8 @@ test('challengerChampionOf picks the strongest living enemy and ignores the dead
   assert.equal(challengerChampionOf(combat)?.id, 'e2');
   assert.equal(challengerChampionOf(combatWith([])), null);
   assert.equal(challengerChampionOf(null), null);
-});
-
-test('brandChallengerChampion renames and boosts the strongest enemy exactly once', () => {
+}],
+  ['brandChallengerChampion renames and boosts the strongest enemy exactly once', () => {
   const combat = combatWith([
     unit({ id: 'p1', faction: 'player' }),
     unit({ id: 'e1', faction: 'enemy', hp: 30, maxHp: 30, attack: 8, armor: 2 }),
@@ -104,9 +105,8 @@ test('brandChallengerChampion renames and boosts the strongest enemy exactly onc
 
   const again = brandChallengerChampion(branded, 'Someone Else');
   assert.equal(again, branded, 'branding is idempotent');
-});
-
-test('brandChallengerChampion is a safe no-op without a name or a living enemy', () => {
+}],
+  ['brandChallengerChampion is a safe no-op without a name or a living enemy', () => {
   const combat = combatWith([unit({ id: 'p1', faction: 'player' })]);
   assert.equal(brandChallengerChampion(combat, 'Champion'), combat);
   const withEnemy = combatWith([
@@ -114,9 +114,8 @@ test('brandChallengerChampion is a safe no-op without a name or a living enemy',
   ]);
   assert.equal(brandChallengerChampion(withEnemy, '   '), withEnemy);
   assert.equal(brandChallengerChampion(withEnemy, 'Champion').units[0].name, 'Champion');
-});
-
-test('challengeStakeEffect covers purse, crowd favour and honour, win and loss', () => {
+}],
+  ['challengeStakeEffect covers purse, crowd favour and honour, win and loss', () => {
   const expected: Record<ChallengeStakes, [ReturnType<typeof challengeStakeEffect>, ReturnType<typeof challengeStakeEffect>]> = {
     purse: [
       { dinarii: 150, fervor: 0, dominance: 0 },
@@ -139,7 +138,37 @@ test('challengeStakeEffect covers purse, crowd favour and honour, win and loss',
   assert.equal(challengeTargetLabel('spouse'), 'your consort');
   assert.equal(challengeTargetLabel('player'), 'the sovereign');
   assert.match(challengeStakeLabel('purse'), /150 DA/);
-});
+}],
+  ['settleArenaChallenge adds the stake swing to the base win and loss effects', () => {
+  for (const stakes of ['purse', 'crowd_favour', 'honour'] as ChallengeStakes[]) {
+    const base = campaignWithAcceptedChallenge(stakes);
+    const stakeWin = challengeStakeEffect(stakes, true);
+    const won = settleArenaChallenge(base, 'wd_test_challenge', { won: true, spectacle: 80 });
+    assert.equal(won.dominance, 50 + 2 + stakeWin.dominance, `${stakes} win dominance`);
+    assert.equal(won.dinarii, 500 + stakeWin.dinarii, `${stakes} win dinarii`);
+    assert.equal(won.arenaRecord?.crowdFervor, 40 + 6 + stakeWin.fervor, `${stakes} win fervor`);
+    assert.equal(won.arenaRecord?.crowdFervor, won.arenaRecord?.crowdFervor, 'finite fervor');
+    // Settlement applies exactly once.
+    const again = settleArenaChallenge(won, 'wd_test_challenge', { won: true, spectacle: 80 });
+    assert.equal(again, won);
+
+    const baseLoss = campaignWithAcceptedChallenge(stakes);
+    const stakeLoss = challengeStakeEffect(stakes, false);
+    const lost = settleArenaChallenge(baseLoss, 'wd_test_challenge', { won: false, spectacle: 30 });
+    assert.equal(lost.dominance, 50 - 2 + stakeLoss.dominance, `${stakes} loss dominance`);
+    assert.equal(lost.dinarii, 500 + stakeLoss.dinarii, `${stakes} loss dinarii`);
+    assert.equal(lost.arenaRecord?.crowdFervor, 40 - 4 + stakeLoss.fervor, `${stakes} loss fervor`);
+  }
+}],
+  ['a purse stake loss can never drive dinarii below zero', () => {
+  const base = { ...campaignWithAcceptedChallenge('purse'), dinarii: 10 };
+  const lost = settleArenaChallenge(base, 'wd_test_challenge', { won: false, spectacle: 30 });
+  assert.equal(lost.dinarii, 0);
+}],
+];
+
+
+
 
 function campaignWithAcceptedChallenge(stakes: ChallengeStakes): CampaignState {
   const base = createInitialCampaign(PROFILE);
@@ -205,30 +234,24 @@ function campaignWithAcceptedChallenge(stakes: ChallengeStakes): CampaignState {
   };
 }
 
-test('settleArenaChallenge adds the stake swing to the base win and loss effects', () => {
-  for (const stakes of ['purse', 'crowd_favour', 'honour'] as ChallengeStakes[]) {
-    const base = campaignWithAcceptedChallenge(stakes);
-    const stakeWin = challengeStakeEffect(stakes, true);
-    const won = settleArenaChallenge(base, 'wd_test_challenge', { won: true, spectacle: 80 });
-    assert.equal(won.dominance, 50 + 2 + stakeWin.dominance, `${stakes} win dominance`);
-    assert.equal(won.dinarii, 500 + stakeWin.dinarii, `${stakes} win dinarii`);
-    assert.equal(won.arenaRecord?.crowdFervor, 40 + 6 + stakeWin.fervor, `${stakes} win fervor`);
-    assert.equal(won.arenaRecord?.crowdFervor, won.arenaRecord?.crowdFervor, 'finite fervor');
-    // Settlement applies exactly once.
-    const again = settleArenaChallenge(won, 'wd_test_challenge', { won: true, spectacle: 80 });
-    assert.equal(again, won);
 
-    const baseLoss = campaignWithAcceptedChallenge(stakes);
-    const stakeLoss = challengeStakeEffect(stakes, false);
-    const lost = settleArenaChallenge(baseLoss, 'wd_test_challenge', { won: false, spectacle: 30 });
-    assert.equal(lost.dominance, 50 - 2 + stakeLoss.dominance, `${stakes} loss dominance`);
-    assert.equal(lost.dinarii, 500 + stakeLoss.dinarii, `${stakes} loss dinarii`);
-    assert.equal(lost.arenaRecord?.crowdFervor, 40 - 4 + stakeLoss.fervor, `${stakes} loss fervor`);
+
+test('championCourt.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
   }
-});
-
-test('a purse stake loss can never drive dinarii below zero', () => {
-  const base = { ...campaignWithAcceptedChallenge('purse'), dinarii: 10 };
-  const lost = settleArenaChallenge(base, 'wd_test_challenge', { won: false, spectacle: 30 });
-  assert.equal(lost.dinarii, 0);
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'championCourt.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

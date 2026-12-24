@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Balance & pacing locks for the economy and the Dominance win meter.
  *
@@ -62,7 +63,8 @@ const idle = (cycles: number, from: CampaignState = fresh()): CampaignState => {
 
 /* ------------------------------- Dominance -------------------------------- */
 
-test('idle time cannot carry Dominance to apotheosis: 12 quiet cycles stay far from 100', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['idle time cannot carry Dominance to apotheosis: 12 quiet cycles stay far from 100', () => {
   const start = fresh();
   assert.equal(start.dominance, 18);
 
@@ -87,9 +89,8 @@ test('idle time cannot carry Dominance to apotheosis: 12 quiet cycles stay far f
     idleDominanceAllowance(60) < idleDominanceAllowance(20),
     'idle momentum tapers as Dominance rises'
   );
-});
-
-test('player deeds still cross the idle line — the cap only binds autonomous drift', () => {
+}],
+  ['player deeds still cross the idle line — the cap only binds autonomous drift', () => {
   const aboveLine: CampaignState = { ...fresh(), dominance: 90, currentOfficeId: 'imperator' as never };
 
   const dictated = applyImperialDictate(aboveLine, 'voluntas_imperatoris');
@@ -97,11 +98,8 @@ test('player deeds still cross the idle line — the cap only binds autonomous d
 
   const idled = advanceGlobalCycle(aboveLine);
   assert.ok(idled.dominance <= 90, 'an idle cycle at 90 may not mint Dominance');
-});
-
-/* --------------------------------- Economy -------------------------------- */
-
-test('the imperial fiscus no longer compounds out of control in a dozen idle cycles', () => {
+}],
+  ['the imperial fiscus no longer compounds out of control in a dozen idle cycles', () => {
   const start = fresh();
   assert.equal(start.imperialTreasury, 2000);
 
@@ -128,9 +126,8 @@ test('the imperial fiscus no longer compounds out of control in a dozen idle cyc
     nations: start.nations.map((n, i) => (i === 0 ? { ...n, stance: 'subjugated' as const } : n)),
   };
   assert.ok(imperialUpkeep(occupied, 100) > baseBill, 'each occupation garrison is billed');
-});
-
-test('trade corridors saturate and pay upkeep: a maxed network cannot print 6,000 DA/cycle', () => {
+}],
+  ['trade corridors saturate and pay upkeep: a maxed network cannot print 6,000 DA/cycle', () => {
   // A single corridor at fleet size 1 vs. the 45th lane of a full monopoly.
   const firstLane = computeRouteEconomics(138, 1);
   const lastLane = computeRouteEconomics(138, 45);
@@ -165,11 +162,8 @@ test('trade corridors saturate and pay upkeep: a maxed network cannot print 6,00
   assert.ok(routeIncome < 1_200, `maxed corridors now clear ${routeIncome} DA/cycle, not ~6,000`);
   assert.ok(cycled.dinarii - before < 2_000, `a full network cycle gained ${cycled.dinarii - before} DA`);
   assert.ok(cycled.tradeRoutes.every((route) => route.netYield >= 0), 'no corridor ever becomes a money pit');
-});
-
-/* ------------------------- Exploit loops are closed ------------------------ */
-
-test('dictate → repeal cannot mint Dominance: repeals claw it back and cost silver', () => {
+}],
+  ['dictate → repeal cannot mint Dominance: repeals claw it back and cost silver', () => {
   const start: CampaignState = { ...fresh(), currentOfficeId: 'imperator' as never, dinarii: 2_000 };
 
   const dictated = applyImperialDictate(start, 'voluntas_imperatoris');
@@ -206,9 +200,8 @@ test('dictate → repeal cannot mint Dominance: repeals claw it back and cost si
   const broke: CampaignState = { ...start, dinarii: DICTATE_REPEAL_COST - 1 };
   const refused = repealImperialDictate(applyImperialDictate(broke, 'voluntas_imperatoris'), 'voluntas_imperatoris');
   assert.equal(refused.imperialDictates.includes('voluntas_imperatoris'), true, 'repeal refused without funds');
-});
-
-test('sleeper cells are finite assets: activation costs DA and every operation burns cover', () => {
+}],
+  ['sleeper cells are finite assets: activation costs DA and every operation burns cover', () => {
   let state: CampaignState = {
     ...fresh(),
     dinarii: 2_000,
@@ -241,11 +234,8 @@ test('sleeper cells are finite assets: activation costs DA and every operation b
   const burned = activateSleeperCell(state, cellId);
   assert.equal(burned.sleeperCells.find((c) => c.id === cellId)?.status, 'dormant', 'a burned cell refuses recall');
   assert.match(burned.markusBriefing, /burned/i);
-});
-
-/* ---------------------------- Aether hoarding ----------------------------- */
-
-test('Aether above a 500 stockpile decays by 5% of the excess per cycle', () => {
+}],
+  ['Aether above a 500 stockpile decays by 5% of the excess per cycle', () => {
   assert.equal(AETHER_HOARDING_THRESHOLD, 500);
   assert.equal(AETHER_HOARDING_DECAY_RATE, 0.05);
 
@@ -291,24 +281,8 @@ test('Aether above a 500 stockpile decays by 5% of the excess per cycle', () => 
     500,
     'a full but legal reserve is untouched'
   );
-});
-
-/* ------------------------------ Raid fatigue ------------------------------ */
-
-const withPriorRaids = (priorRaids: number): CampaignState => ({
-  ...fresh(),
-  deeds: Array.from({ length: priorRaids }, (_, i) => ({
-    id: `deed_raid_${i}`,
-    kind: 'slave_raid' as const,
-    label: 'Led a slave raid',
-    epithet: 'Slaver',
-    ethical: -25,
-    cycle: 1,
-    note: 'raid-fatigue test',
-  })),
-});
-
-test('raid fatigue escalates the price of each raid but the escalation is capped', () => {
+}],
+  ['raid fatigue escalates the price of each raid but the escalation is capped', () => {
   assert.equal(SLAVE_RAID_BASE_COST, 40);
   assert.equal(SLAVE_RAID_FATIGUE_STEP, 20);
   assert.equal(SLAVE_RAID_FATIGUE_CAP, 200);
@@ -323,9 +297,8 @@ test('raid fatigue escalates the price of each raid but the escalation is capped
     previous = cost;
   }
   assert.equal(previous, SLAVE_RAID_FATIGUE_CAP, 'the escalation saturates at the cap');
-});
-
-test('conductSlaveRaid charges the escalating cost; a raid loop cannot run away', () => {
+}],
+  ['conductSlaveRaid charges the escalating cost; a raid loop cannot run away', () => {
   let state: CampaignState = { ...fresh(), dinarii: 10_000, imperatorWickedness: 0 };
   const target = state.nations.find((n) => n.stance === 'hostile');
   assert.ok(target, 'a hostile raid target exists');
@@ -352,4 +325,54 @@ test('conductSlaveRaid charges the escalating cost; a raid loop cannot run away'
     'each raid costs at least as much as the one before'
   );
   assert.ok(state.slaves.length >= 15, 'raids still capture slaves — the cap bounds cost, not the action');
+}],
+];
+
+
+/* --------------------------------- Economy -------------------------------- */
+
+
+
+/* ------------------------- Exploit loops are closed ------------------------ */
+
+
+
+/* ---------------------------- Aether hoarding ----------------------------- */
+
+
+/* ------------------------------ Raid fatigue ------------------------------ */
+
+const withPriorRaids = (priorRaids: number): CampaignState => ({
+  ...fresh(),
+  deeds: Array.from({ length: priorRaids }, (_, i) => ({
+    id: `deed_raid_${i}`,
+    kind: 'slave_raid' as const,
+    label: 'Led a slave raid',
+    epithet: 'Slaver',
+    ethical: -25,
+    cycle: 1,
+    note: 'raid-fatigue test',
+  })),
+});
+
+
+
+test('balanceTuning.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'balanceTuning.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * The mob has a mood — crowd meter fold, verdict bands and intervention lifts.
  *
@@ -85,7 +86,8 @@ function crowdOf(partial: Partial<BoutCrowd>): BoutCrowd {
   };
 }
 
-test('INITIAL_CROWD is the documented neutral bowl', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['INITIAL_CROWD is the documented neutral bowl', () => {
   assert.deepEqual({ ...INITIAL_CROWD }, {
     fervor: 35,
     boredom: 0,
@@ -93,9 +95,8 @@ test('INITIAL_CROWD is the documented neutral bowl', () => {
     peakFervor: 35,
     verdict: 'watchful',
   });
-});
-
-test('createCrowd seeds fervor and boredom from the arena record and the card', () => {
+}],
+  ['createCrowd seeds fervor and boredom from the arena record and the card', () => {
   const campaign = {
     ...makeCampaign(),
     arenaRecord: {
@@ -122,9 +123,8 @@ test('createCrowd seeds fervor and boredom from the arena record and the card', 
   });
   assert.equal(farce.fervor, 25, 'missing record reads as zero fervor');
   assert.equal(farce.boredom, 6, 'the rooster farce opens half-tired');
-});
-
-test('deriveCrowd is exactly one stepCrowd fold at every event prefix (A-4)', () => {
+}],
+  ['deriveCrowd is exactly one stepCrowd fold at every event prefix (A-4)', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const events = [
@@ -144,9 +144,8 @@ test('deriveCrowd is exactly one stepCrowd fold at every event prefix (A-4)', ()
     incremental = stepCrowd(incremental, events[n - 1], { card: CARD });
     assert.deepEqual(derived, incremental, `prefix ${n} equals the incremental fold`);
   }
-});
-
-test('the three meters stay in [0,100], peakFervor leads fervor, and stadiumFervor is in [0,1] (A-4)', () => {
+}],
+  ['the three meters stay in [0,100], peakFervor leads fervor, and stadiumFervor is in [0,1] (A-4)', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const events = [
@@ -165,9 +164,8 @@ test('the three meters stay in [0,100], peakFervor leads fervor, and stadiumFerv
   assert.ok(crowd.peakFervor >= crowd.fervor, 'peakFervor is a high-water mark');
   const stadium = stadiumFervor(crowd);
   assert.ok(stadium >= 0 && stadium <= 1, 'stadiumFervor maps into 0..1');
-});
-
-test('contrition drains the meter but never below zero', () => {
+}],
+  ['contrition drains the meter but never below zero', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const events = Array.from({ length: 50 }, () => ev(1, 'move', { toX: 1, toY: 1 }));
@@ -175,9 +173,8 @@ test('contrition drains the meter but never below zero', () => {
   assert.equal(crowd.fervor, 0, 'fervor floors at 0');
   assert.equal(crowd.boredom, 100, 'boredom caps at 100');
   assert.equal(crowdVerdict(crowd).id, 'bored');
-});
-
-test('verdict bands match the documented boundaries (A-5)', () => {
+}],
+  ['verdict bands match the documented boundaries (A-5)', () => {
   assert.equal(crowdVerdict(crowdOf({ fervor: 75, bloodlust: 50 })).id, 'baying');
   assert.equal(crowdVerdict(crowdOf({ fervor: 75, bloodlust: 49 })).id, 'roaring', 'bloodlust gates baying');
   assert.equal(crowdVerdict(crowdOf({ fervor: 74, bloodlust: 60 })).id, 'roaring', '74 is not baying');
@@ -197,9 +194,8 @@ test('verdict bands match the documented boundaries (A-5)', () => {
     assert.equal(verdict.id, crowdVerdict(crowdOf({ verdict: id })).id);
     assert.ok(verdict.label.length > 0 && verdict.line.length > 0, `${id} has a label and a line`);
   }
-});
-
-test('a loosed beast and a bought mob lift the meter, other verbs do not', () => {
+}],
+  ['a loosed beast and a bought mob lift the meter, other verbs do not', () => {
   const base = crowdOf({ fervor: 40, boredom: 20, bloodlust: 10, peakFervor: 40 });
   const beast = crowdAfterIntervention(base, 'unleash_beast');
   assert.deepEqual(
@@ -215,9 +211,8 @@ test('a loosed beast and a bought mob lift the meter, other verbs do not', () =>
     [base.fervor, base.boredom, base.bloodlust, base.peakFervor],
     'dosing owns no crowd line'
   );
-});
-
-test('the recorded thumbs move the meter: slay heats it, spare cools it', () => {
+}],
+  ['the recorded thumbs move the meter: slay heats it, spare cools it', () => {
   const campaign = {
     ...makeCampaign(),
     arenaRecord: { tournamentsHeld: 1, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 60, crowdBoredom: 20 },
@@ -233,9 +228,8 @@ test('the recorded thumbs move the meter: slay heats it, spare cools it', () => 
   assert.ok(humiliate.fervor > slay.fervor, 'mockery heats the tiers more than drawing blood');
   assert.ok(humiliate.bloodlust < slay.bloodlust, 'the laughing crowd wants pageantry, not another kill');
   assert.equal(slay.peakFervor, Math.max(neutral.peakFervor, slay.fervor));
-});
-
-test('a corrupt event never throws and never poisons the meter', () => {
+}],
+  ['a corrupt event never throws and never poisons the meter', () => {
   const base = crowdOf({});
   const corrupt = [
     ev(1, 'hit', { damage: Number.NaN }),
@@ -254,10 +248,39 @@ test('a corrupt event never throws and never poisons the meter', () => {
     assert.ok(Number.isFinite(meter), 'the meter stays finite');
     assert.ok(meter >= 0 && meter <= 100);
   }
-});
-
-test('stadiumFervor follows the documented 0.25 + 0.75 × (0.6·fervor + 0.4·bloodlust) mapping', () => {
+}],
+  ['stadiumFervor follows the documented 0.25 + 0.75 × (0.6·fervor + 0.4·bloodlust) mapping', () => {
   assert.equal(stadiumFervor(crowdOf({ fervor: 0, bloodlust: 0 })), 0.25);
   assert.equal(stadiumFervor(crowdOf({ fervor: 100, bloodlust: 100 })), 1);
   assert.ok(Math.abs(stadiumFervor(crowdOf({ fervor: 50, bloodlust: 50 })) - 0.625) < 1e-9);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('crowdMoodEngine.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'crowdMoodEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

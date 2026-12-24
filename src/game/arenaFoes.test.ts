@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -68,7 +69,8 @@ function foe(partial: Partial<{ fighterKey: string; unitId: string; name: string
   };
 }
 
-test('rival keys are stable slugs and the title catalog is unique and ordered', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['rival keys are stable slugs and the title catalog is unique and ordered', () => {
   assert.equal(arenaRivalKeyForName(MURMILLO), MURMILLO_KEY);
   assert.equal(arenaRivalKeyForName(RETIARIUS), 'foe:retiarius-trident-master');
   assert.equal(arenaRivalKeyForName(LION), LION_KEY);
@@ -89,9 +91,8 @@ test('rival keys are stable slugs and the title catalog is unique and ordered', 
   assert.deepEqual(ARENA_RIVAL_BOONS.unfallen, { attack: 0, maxHp: 4 });
   assert.deepEqual(ARENA_RIVAL_BOONS.blooded, { attack: 1, maxHp: 0 });
   assert.deepEqual(ARENA_RIVAL_BOONS.fallen, { attack: 0, maxHp: 0 });
-});
-
-test('normalizeArenaRivals drops corrupt entries and repairs counter math', () => {
+}],
+  ['normalizeArenaRivals drops corrupt entries and repairs counter math', () => {
   const normalized = normalizeArenaRivals({
     [MURMILLO_KEY]: {
       foeKey: MURMILLO_KEY,
@@ -118,9 +119,8 @@ test('normalizeArenaRivals drops corrupt entries and repairs counter math', () =
   assert.deepEqual(normalizeArenaRivals(null), {});
   assert.deepEqual(normalizeArenaRivals([]), {});
   assert.deepEqual(normalizeArenaRivals('nope'), {});
-});
-
-test('recordArenaRivals counts bouts, wins, losses and streaks per named champion', () => {
+}],
+  ['recordArenaRivals counts bouts, wins, losses and streaks per named champion', () => {
   const base = baseCampaign(5);
   assert.equal(recordArenaRivals(base, { victory: true } as never), base, 'no foes, no change');
 
@@ -189,9 +189,8 @@ test('recordArenaRivals counts bouts, wins, losses and streaks per named champio
   } as never);
   assert.equal(deduped.arenaRivals?.[MURMILLO_KEY].bouts, 1);
   assert.equal(deduped.arenaRivals?.[MURMILLO_KEY].losses, 1);
-});
-
-test('rival bynames follow their thresholds and priority, with matching boons', () => {
+}],
+  ['rival bynames follow their thresholds and priority, with matching boons', () => {
   const t = (partial: Partial<ArenaRivalRecord>) => arenaRivalTitleForName(withRival(rival(partial)), MURMILLO);
 
   assert.equal(t({ bouts: 5, wins: 5, bestStreak: 5 })?.id, 'scourge');
@@ -224,9 +223,8 @@ test('rival bynames follow their thresholds and priority, with matching boons', 
   assert.deepEqual(arenaRivalBoonForName(fallen, MURMILLO), ARENA_RIVAL_BOON_ZERO);
   assert.deepEqual(arenaRivalBoonForName(baseCampaign(), 'Unknown Foe'), ARENA_RIVAL_BOON_ZERO);
   assert.equal(arenaRivalTitleForName(fallen, 'Unknown Foe'), null);
-});
-
-test('arenaRivalBoard ranks recorded rivals by wins, best streak, bouts and key', () => {
+}],
+  ['arenaRivalBoard ranks recorded rivals by wins, best streak, bouts and key', () => {
   const campaign: CampaignState = {
     ...baseCampaign(),
     arenaRivals: {
@@ -253,9 +251,8 @@ test('arenaRivalBoard ranks recorded rivals by wins, best streak, bouts and key'
   assert.equal(board[2].title?.id, 'fallen');
   assert.equal(arenaRivalBoard(campaign, 2).length, 2);
   assert.deepEqual(arenaRivalBoard(baseCampaign()), []);
-});
-
-test('rival bynames apply their boon to the enemy units of the next arena encounter', () => {
+}],
+  ['rival bynames apply their boon to the enemy units of the next arena encounter', () => {
   const plain = baseCampaign();
   const plainCombat = createCombatEncounter(plain.nations[0], 'gladiator_games', plain);
   const plainEnemies = new Map(
@@ -300,9 +297,8 @@ test('rival bynames apply their boon to the enemy units of the next arena encoun
     plainMurmillo.attack,
     'the catalog is rebuilt fresh each encounter — boons never leak'
   );
-});
-
-test('the settled arena outcome reports its foes and records a beaten rival', () => {
+}],
+  ['the settled arena outcome reports its foes and records a beaten rival', () => {
   const campaign = baseCampaign(3);
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const living = buildCombatOutcome({ ...combat, phase: 'victory' as const }, campaign);
@@ -336,9 +332,8 @@ test('the settled arena outcome reports its foes and records a beaten rival', ()
   delete legacy.arenaFoes;
   const legacySettled = applyCombatOutcome(baseCampaign(3), legacy as never);
   assert.equal(legacySettled.arenaRivals, undefined);
-});
-
-test('normalizeArenaRivals validates before capping: corrupt leading rows never evict valid rivals', () => {
+}],
+  ['normalizeArenaRivals validates before capping: corrupt leading rows never evict valid rivals', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < 100; i += 1) raw[`bad${i}`] = i % 2 === 0 ? null : 42;
   // Array-valued rows are corrupt records too and must not consume a cap slot.
@@ -360,4 +355,32 @@ test('normalizeArenaRivals validates before capping: corrupt leading rows never 
   assert.equal(Object.keys(normalized).length, 64);
   assert.equal(normalized['foe:valid-0']?.name, 'Rival 0', 'the first valid rival survives corrupt leading rows');
   assert.equal(normalized['foe:valid-64'], undefined, 'valid entries still cap at 64');
+}],
+];
+
+
+
+
+
+
+
+
+test('arenaFoes.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaFoes.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

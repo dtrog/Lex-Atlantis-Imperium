@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -89,7 +90,8 @@ function withStances(
 
 /* ---------------------------------- Data ---------------------------------- */
 
-test('six chokepoints carry the full 22-nation transit payload', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['six chokepoints carry the full 22-nation transit payload', () => {
   assert.deepEqual(
     CORRIDOR_DEFS.map((def) => def.id),
     ['gibraltar', 'bosphorus', 'suez', 'hormuz', 'malacca', 'panama']
@@ -109,9 +111,8 @@ test('six chokepoints carry the full 22-nation transit payload', () => {
   assert.deepEqual(corridorIdsForNation('china'), ['suez', 'hormuz', 'malacca']);
   assert.equal(createInitialCorridors().length, 6);
   assert.ok(createInitialCorridors().every((entry) => entry.closedBy === null));
-});
-
-test('a lane transits the intersection of its endpoints; no intersection is overland', () => {
+}],
+  ['a lane transits the intersection of its endpoints; no intersection is overland', () => {
   assert.deepEqual(routeCorridorIds('europa', 'north_atlantic'), ['gibraltar']);
   assert.deepEqual(routeCorridorIds('china', 'india'), ['suez', 'hormuz', 'malacca']);
   assert.deepEqual(routeCorridorIds('mediterranean', 'southern_dominion'), []);
@@ -126,11 +127,8 @@ test('a lane transits the intersection of its endpoints; no intersection is over
   // Unknown nation ids share no chokepoint → treated as overland, never crash.
   assert.deepEqual(routeCorridorIds('atlantis', 'europa'), []);
   assert.equal(isOverlandRoute('atlantis', 'europa'), true);
-});
-
-/* ------------------------------ Normalization ------------------------------ */
-
-test('normalizeCorridors backfills six open chokepoints for legacy saves', () => {
+}],
+  ['normalizeCorridors backfills six open chokepoints for legacy saves', () => {
   for (const raw of [undefined, null, 'garbage', 42, {}, []]) {
     const normalized = normalizeCorridors(raw);
     assert.equal(normalized.length, 6);
@@ -140,9 +138,8 @@ test('normalizeCorridors backfills six open chokepoints for legacy saves', () =>
     );
     assert.ok(normalized.every((entry) => entry.closedBy === null));
   }
-});
-
-test('normalizeCorridors keeps valid closures and repairs malformed ones', () => {
+}],
+  ['normalizeCorridors keeps valid closures and repairs malformed ones', () => {
   const valid = closedCorridor('suez', 'china', 5);
   const normalized = normalizeCorridors([
     valid,
@@ -163,9 +160,8 @@ test('normalizeCorridors keeps valid closures and repairs malformed ones', () =>
     assert.equal(entry?.closedAtCycle, null);
     assert.equal(entry?.reopensAtCycle, null);
   }
-});
-
-test('saveSystem normalizeCampaign backfills corridors for a legacy campaign', () => {
+}],
+  ['saveSystem normalizeCampaign backfills corridors for a legacy campaign', () => {
   const legacy: Record<string, unknown> = { ...base() };
   delete legacy.corridors;
   const loaded = normalizeCampaign(legacy as unknown as CampaignState);
@@ -184,11 +180,8 @@ test('saveSystem normalizeCampaign backfills corridors for a legacy campaign', (
     withJunk.corridors?.find((entry) => entry.id === 'malacca')?.closedBy,
     'china'
   );
-});
-
-/* ---------------------------------- Step ---------------------------------- */
-
-test('no hostile naval power means no closure and the same state reference', () => {
+}],
+  ['no hostile naval power means no closure and the same state reference', () => {
   const allNeutral = withStances(
     base(),
     Object.fromEntries(base().nations.map((nation) => [nation.id, { stance: 'neutral' as const }]))
@@ -202,9 +195,8 @@ test('no hostile naval power means no closure and the same state reference', () 
     china: { stance: 'hostile', garrisonPower: NAVAL_GARRISON_MIN - 1 },
   });
   assert.equal(stepCorridors(weakHostile), weakHostile);
-});
-
-test('hostile naval powers close at most one corridor per cycle, only ones they transit', () => {
+}],
+  ['hostile naval powers close at most one corridor per cycle, only ones they transit', () => {
   let campaign = base();
   let closures = 0;
   let sawStacked = false;
@@ -240,17 +232,15 @@ test('hostile naval powers close at most one corridor per cycle, only ones they 
   }
   assert.ok(closures >= 3, `a year of cycles produces closures (got ${closures})`);
   assert.ok(sawStacked, 'closures stack to multiple live fronts');
-});
-
-test('stepCorridors is deterministic for the same cycle and state', () => {
+}],
+  ['stepCorridors is deterministic for the same cycle and state', () => {
   const campaign = { ...base(), cycle: 3 };
   const first = stepCorridors(campaign);
   const second = stepCorridors({ ...base(), cycle: 3 });
   assert.deepEqual(first.corridors, second.corridors);
   assert.ok(CORRIDOR_CLOSURE_CHANCE > 0 && CORRIDOR_CLOSURE_CHANCE < 1);
-});
-
-test('a closure lasts three cycles and then lifts', () => {
+}],
+  ['a closure lasts three cycles and then lifts', () => {
   let campaign = base();
   let closedAt: number | null = null;
   let target: CorridorState | null = null;
@@ -289,9 +279,8 @@ test('a closure lasts three cycles and then lifts', () => {
     null,
     'a corridor whose closer no longer projects hostile sea power reopens'
   );
-});
-
-test('allying the closer lifts its closure without waiting for the term', () => {
+}],
+  ['allying the closer lifts its closure without waiting for the term', () => {
   const start = base();
   const closed: CampaignState = {
     ...start,
@@ -311,11 +300,8 @@ test('allying the closer lifts its closure without waiting for the term', () => 
     eurasia: { stance: 'neutral' },
   }));
   assert.equal(lifted.corridors?.find((entry) => entry.id === 'suez')?.closedBy ?? null, null);
-});
-
-/* ------------------------------ Route economy ------------------------------ */
-
-test('a closed chokepoint severs only the sea lanes that transit it', () => {
+}],
+  ['a closed chokepoint severs only the sea lanes that transit it', () => {
   const start = base();
   const hostilePacific = withStances(start, { pacific: { stance: 'hostile' } });
   const campaign: CampaignState = {
@@ -359,9 +345,8 @@ test('a closed chokepoint severs only the sea lanes that transit it', () => {
     ((northAtlantic.tradeValue + southern.tradeValue) / 2.2) * mult
   );
   assert.ok(expectedSeaGross > expectedOverlandGross, 'sea lanes out-earn the overland penalty');
-});
-
-test('establishTradeRoute prices an overland lane at −35% from the start', () => {
+}],
+  ['establishTradeRoute prices an overland lane at −35% from the start', () => {
   const start = base();
   const citizen: CampaignState = {
     ...start,
@@ -401,11 +386,8 @@ test('establishTradeRoute prices an overland lane at −35% from the start', () 
     seaOpened.tradeRoutes.length
   ).gross;
   assert.equal(seaLane?.grossYield, expectedSeaGross);
-});
-
-/* ------------------------------- Cycle wiring ------------------------------- */
-
-test('advanceGlobalCycle steps the ledger, severs transiting lanes and announces the closure', () => {
+}],
+  ['advanceGlobalCycle steps the ledger, severs transiting lanes and announces the closure', () => {
   // From the seeded default campaign, cycle 7 closes the Suez Canal (China).
   const start = base();
   const campaign: CampaignState = {
@@ -441,9 +423,8 @@ test('advanceGlobalCycle steps the ledger, severs transiting lanes and announces
     'closed corridors appear among the threat causes'
   );
   assert.ok(corridorThreatBonus(next) >= CORRIDOR_THREAT_PER_CLOSURE, 'the live closure adds threat');
-});
-
-test('closures feed the imperial threat clock at +6 each, capped only by live closures', () => {
+}],
+  ['closures feed the imperial threat clock at +6 each, capped only by live closures', () => {
   const start = base();
   // A calm, high-dominance realm so the threat score starts well below its cap.
   const open: CampaignState = {
@@ -484,9 +465,8 @@ test('closures feed the imperial threat clock at +6 each, capped only by live cl
   const expired: CampaignState = { ...twoClosed, cycle: 2 + CORRIDOR_CLOSURE_CYCLES };
   assert.equal(corridorThreatBonus(expired), 0);
   assert.equal(assessImperialThreat(expired).score, openThreat.score);
-});
-
-test('corridorClosureNotice is empty with no fresh closure and names the fresh one', () => {
+}],
+  ['corridorClosureNotice is empty with no fresh closure and names the fresh one', () => {
   const start = base();
   assert.equal(corridorClosureNotice(start), '');
   const withClosure: CampaignState = {
@@ -503,9 +483,8 @@ test('corridorClosureNotice is empty with no fresh closure and names the fresh o
   assert.match(notice, /3 cycles/);
   // A later cycle does not re-announce an old closure.
   assert.equal(corridorClosureNotice({ ...withClosure, cycle: 3 }), '');
-});
-
-test('effectiveClosures ignores closures whose closer was subjugated or disarmed', () => {
+}],
+  ['effectiveClosures ignores closures whose closer was subjugated or disarmed', () => {
   const start = base();
   const closed: CampaignState = {
     ...start,
@@ -520,11 +499,8 @@ test('effectiveClosures ignores closures whose closer was subjugated or disarmed
     closedCorridorCount(withStances(closed, { europa: { garrisonPower: NAVAL_GARRISON_MIN - 1 } })),
     0
   );
-});
-
-/* ------------------------------ Review finding F4 ------------------------------ */
-
-test('F4: a dispatch set_trade_route answer cannot reopen a lane through a closed corridor', () => {
+}],
+  ['F4: a dispatch set_trade_route answer cannot reopen a lane through a closed corridor', () => {
   const start = base();
   const hostilePacific = withStances(start, { pacific: { stance: 'hostile' } });
   const campaign: CampaignState = {
@@ -586,5 +562,52 @@ test('F4: a dispatch set_trade_route answer cannot reopen a lane through a close
   assert.equal(
     closed.tradeRoutes.find((candidate) => candidate.id === 'r_malacca')?.active,
     false
+  );
+}],
+];
+
+
+/* ------------------------------ Normalization ------------------------------ */
+
+
+
+
+/* ---------------------------------- Step ---------------------------------- */
+
+
+
+
+
+
+/* ------------------------------ Route economy ------------------------------ */
+
+
+
+/* ------------------------------- Cycle wiring ------------------------------- */
+
+
+
+
+
+/* ------------------------------ Review finding F4 ------------------------------ */
+
+
+test('corridorLedger.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'corridorLedger.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

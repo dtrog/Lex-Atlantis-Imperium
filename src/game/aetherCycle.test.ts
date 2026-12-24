@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { projectAetherCycle } from './aetherCycle';
@@ -43,7 +44,8 @@ const lab = {
   purity: 80,
 };
 
-test('aether projection reports gain, upkeep, net, capacity and brownout', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['aether projection reports gain, upkeep, net, capacity and brownout', () => {
   const idle = projectAetherCycle(peaceful({ energyStockpile: 60 }));
   assert.deepEqual(
     { gain: idle.gain, upkeep: idle.upkeep.total, net: idle.net, capacity: idle.capacity },
@@ -69,9 +71,8 @@ test('aether projection reports gain, upkeep, net, capacity and brownout', () =>
   assert.equal(brownout.deficit, true);
   assert.equal(brownout.unpaidUpkeep, 1);
   assert.equal(brownout.projectedStock, 0);
-});
-
-test('aether projection respects the storage cap and hoard decay', () => {
+}],
+  ['aether projection respects the storage cap and hoard decay', () => {
   const capped = projectAetherCycle(peaceful({ energyStockpile: 299, powerPlants: [plant(220)] }));
   assert.equal(capped.gain, 44);
   assert.equal(capped.deficit, false);
@@ -86,9 +87,8 @@ test('aether projection respects the storage cap and hoard decay', () => {
   const hoardWithGrid = projectAetherCycle(peaceful({ energyStockpile: 1000, powerPlants: [plant(220)] }));
   assert.equal(hoardWithGrid.gain, 44);
   assert.equal(hoardWithGrid.projectedStock, 299, 'an accruing cycle clamps the legacy hoard to capacity first');
-});
-
-test('advanceGlobalCycle charges facility upkeep after accrual (silent cycle)', () => {
+}],
+  ['advanceGlobalCycle charges facility upkeep after accrual (silent cycle)', () => {
   const noGrid = advanceGlobalCycle(peaceful({ energyStockpile: 100 }));
   assert.equal(noGrid.energyStockpile, 100, 'no facilities and no output changes nothing');
 
@@ -118,13 +118,36 @@ test('advanceGlobalCycle charges facility upkeep after accrual (silent cycle)', 
 
   const brownout = advanceGlobalCycle(peaceful({ energyStockpile: 1, drugLabs: [lab] }));
   assert.equal(brownout.energyStockpile, 0, 'a grid that cannot pay floors at zero');
-});
-
-test('the projection matches the engine for a silent cycle', () => {
+}],
+  ['the projection matches the engine for a silent cycle', () => {
   const state = peaceful({ energyStockpile: 60, powerPlants: [plant(85)], drugLabs: [lab] });
   const projection = projectAetherCycle(state);
   assert.equal(advanceGlobalCycle(state).energyStockpile, projection.projectedStock);
   assert.equal(projection.capacity, 300);
   assert.equal(projection.hoardDecay, 0);
   assert.equal(AETHER_HOARDING_THRESHOLD, 500);
+}],
+];
+
+
+
+
+test('aetherCycle.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'aetherCycle.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -103,7 +104,8 @@ const combatWith = (units: Array<Partial<CombatState['units'][number]> & { id: s
     spectatorBout: spectatorFighterId ? { fighter: { id: spectatorFighterId } } : undefined,
   }) as unknown as CombatState;
 
-test('five office practica expose their own targets, protocols, costs and office gate', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['five office practica expose their own targets, protocols, costs and office gate', () => {
   assert.deepEqual(OFFICE_PRACTICE_IDS, [
     'eugenicist',
     'chemist',
@@ -169,9 +171,8 @@ test('five office practica expose their own targets, protocols, costs and office
   const libitinarius = officePracticeView(base, 'libitinarius');
   assert.deepEqual(libitinarius.subjects.map((s) => s.id), ['r1']);
   assert.equal(libitinarius.protocols[0].available, true);
-});
-
-test('a practice requires holding its office (or the Imperium), its costs, a subject and a fresh cycle', () => {
+}],
+  ['a practice requires holding its office (or the Imperium), its costs, a subject and a fresh cycle', () => {
   const base = readyCampaign({
     currentOfficeId: 'eugenicist',
     slaves: [slave('s1', { geneticTier: 1 })],
@@ -228,9 +229,8 @@ test('a practice requires holding its office (or the Imperium), its costs, a sub
   const nextCycle = officePracticeView({ ...locked, cycle: base.cycle + 1 }, 'eugenicist');
   assert.equal(nextCycle.usedThisCycle, false);
   assert.equal(nextCycle.protocols[0].available, true);
-});
-
-test('Eugenicist protocols create tiered experimental creatures with protocol stats and a cycle lock', () => {
+}],
+  ['Eugenicist protocols create tiered experimental creatures with protocol stats and a cycle lock', () => {
   const base = readyCampaign({
     currentOfficeId: 'eugenicist',
     slaves: [slave('s1', { geneticTier: 1 }), slave('s2', { geneticTier: 0, name: 'Other Slave' })],
@@ -305,9 +305,8 @@ test('Eugenicist protocols create tiered experimental creatures with protocol st
   assert.equal(maxed.stats.resilience, 12);
   assert.equal(maxed.health, 1, 'health never drops below 1 under the protocol');
   assert.equal(capped.state.officePractices?.lastCycle?.eugenicist, capped.state.cycle);
-});
-
-test('Eugenicist strains own their arena condition: Lucid never carries into Legion or Venator', () => {
+}],
+  ['Eugenicist strains own their arena condition: Lucid never carries into Legion or Venator', () => {
   const base = readyCampaign({
     currentOfficeId: 'eugenicist',
     slaves: [slave('s1', { geneticTier: 0 })],
@@ -337,9 +336,8 @@ test('Eugenicist strains own their arena condition: Lucid never carries into Leg
     'legacy'
   );
   assert.equal(legacy.state.slaves[0].psychState, 'steady');
-});
-
-test('Chemist compounds set psych states, use lastDraught and bump stats for the first two doses only', () => {
+}],
+  ['Chemist compounds set psych states, use lastDraught and bump stats for the first two doses only', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('s1'), slave('s2', { name: 'Other Slave' })],
@@ -425,9 +423,8 @@ test('Chemist compounds set psych states, use lastDraught and bump stats for the
   assert.equal(third.state.slaves[0].lastDraught, 'Fury Tincture');
   assert.match(third.message, /attributes are set/);
   assert.match(third.message, /the draught only shifts the arena condition now/);
-});
-
-test('Chemist can dose any prisoner for 15 energy, setting only their psych state', () => {
+}],
+  ['Chemist can dose any prisoner for 15 energy, setting only their psych state', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('s1')],
@@ -470,9 +467,8 @@ test('Chemist can dose any prisoner for 15 energy, setting only their psych stat
   assert.equal(affected.units[0].attack, 23);
   assert.equal(affected.units[0].maxHp, 90);
   assert.equal(affected.units[0].hp, 80);
-});
-
-test('Psychiatrist protocols reshape psyche, criminal record and psych state', () => {
+}],
+  ['Psychiatrist protocols reshape psyche, criminal record and psych state', () => {
   const base = readyCampaign({
     currentOfficeId: 'psychiatrist',
     asylumInmates: [inmate('i1'), inmate('i2', { psyche: 33 }), inmate('enslaved', { enslaved: true })],
@@ -546,9 +542,8 @@ test('Psychiatrist protocols reshape psyche, criminal record and psych state', (
   const enslaved = performOfficePractice(base, 'psychiatrist', 'catharsis', 'enslaved');
   assert.equal(enslaved.ok, false, 'enslaved inmates are not eligible patients for the practice');
   assert.ok(!officePracticeView(base, 'psychiatrist').subjects.some((s) => s.id === 'enslaved'));
-});
-
-test('Executioner sentences execute the chosen prisoner and apply their distinct civic outcomes', () => {
+}],
+  ['Executioner sentences execute the chosen prisoner and apply their distinct civic outcomes', () => {
   const seed = readyCampaign();
   const nation = seed.nations[0];
   const doomed = (id: string, overrides: Partial<Prisoner> = {}): Prisoner =>
@@ -658,9 +653,8 @@ test('Executioner sentences execute the chosen prisoner and apply their distinct
     'executioner'
   );
   assert.equal(brokenView.subjects[0].detail, 'war captive · intel 100 · broken');
-});
-
-test('Libitinarius rites consume the chosen remains with distinct rewards', () => {
+}],
+  ['Libitinarius rites consume the chosen remains with distinct rewards', () => {
   const base = readyCampaign({
     currentOfficeId: 'libitinarius',
     remains: [remains('r1'), remains('r2', { name: 'Remains Two' })],
@@ -792,9 +786,8 @@ test('Libitinarius rites consume the chosen remains with distinct rewards', () =
   const noRemains = performOfficePractice({ ...base, remains: [] }, 'libitinarius', 'pyre', 'r1');
   assert.equal(noRemains.ok, false);
   assert.equal(noRemains.message, 'No remains await the rites.');
-});
-
-test('a finished office practice returns an unchanged state and cannot be repeated in the cycle', () => {
+}],
+  ['a finished office practice returns an unchanged state and cannot be repeated in the cycle', () => {
   const base = readyCampaign({
     currentOfficeId: 'eugenicist',
     slaves: [slave('s1', { geneticTier: 1 })],
@@ -814,9 +807,8 @@ test('a finished office practice returns an unchanged state and cannot be repeat
   assert.equal(base.slaves[0].geneticTier, 1);
   assert.equal(base.dinarii, 1000);
   assert.equal(base.officePractices?.lastCycle, undefined);
-});
-
-test('office practice state and subject fields survive save normalization; corrupt office locks are dropped', () => {
+}],
+  ['office practice state and subject fields survive save normalization; corrupt office locks are dropped', () => {
   assert.deepEqual(normalizeOfficePractices(undefined), {});
   assert.deepEqual(normalizeOfficePractices({ lastCycle: { bogus: 4, chemist: Number.NaN, psychiatrist: '5', executioner: -3, libitinarius: 2.9 } }), {
     lastCycle: { executioner: 0, libitinarius: 2 },
@@ -885,9 +877,8 @@ test('office practice state and subject fields survive save normalization; corru
 
   const legacy = normalizeCampaign({ ...base, officePractices: { lastCycle: { bogus: 9 } } } as unknown as CampaignState);
   assert.deepEqual(legacy.officePractices, {});
-});
-
-test('psych states alter only the matching living player unit and never mutate the encounter', () => {
+}],
+  ['psych states alter only the matching living player unit and never mutate the encounter', () => {
   const unit = (
     id: string,
     overrides: Partial<CombatState['units'][number]> = {}
@@ -979,9 +970,8 @@ test('psych states alter only the matching living player unit and never mutate t
   assert.equal(psychStateLabel('lucid'), 'Lucid — +10% attack, +4 shield');
   assert.equal(psychStateLabel('serene'), 'Serene — +8 shield');
   assert.equal(psychStateLabel('bogus'), 'Steady — no arena effect');
-});
-
-test('Wave 88 — a Chemist draught charges the shared dependence ledger, even at the dose cap', () => {
+}],
+  ['Wave 88 — a Chemist draught charges the shared dependence ledger, even at the dose cap', () => {
   assert.ok(
     CHEMIST_DOSE_DEPENDENCE >= 10 && CHEMIST_DOSE_DEPENDENCE <= 14,
     'the shared Chemist draught constant sits in the Cursus 10–14 band'
@@ -1064,5 +1054,38 @@ test('Wave 88 — a Chemist draught charges the shared dependence ledger, even a
       `Addiction ${CHEMIST_DOSE_DEPENDENCE}`
     ),
     'the captive detail shows the dependence'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('officePractices.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'officePractices.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

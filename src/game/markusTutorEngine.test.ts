@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chooseCompanion, createInitialCampaign } from './strategyEngine';
@@ -26,15 +27,15 @@ const PROFILE = {
 
 const base = (): CampaignState => createInitialCampaign(PROFILE);
 
-test('a fresh campaign starts with Markus Unnoticed and no escalation', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a fresh campaign starts with Markus Unnoticed and no escalation', () => {
   const campaign = base();
   assert.equal(defaultMarkusAttention().tier, 0);
   assert.equal(campaign.markusAttention?.tier ?? 0, 0);
   // Baseline competence sits below the first threshold => step is a no-op.
   assert.equal(stepMarkusTutor(campaign), campaign);
-});
-
-test('Markus is alignment-neutral — equal competence, opposite ethics, same tier', () => {
+}],
+  ['Markus is alignment-neutral — equal competence, opposite ethics, same tier', () => {
   const good = { ...base(), ethicalScore: 90, dominance: 55 };
   const evil = { ...base(), ethicalScore: -90, dominance: 55 };
   assert.equal(markusCompetence(good).score, markusCompetence(evil).score);
@@ -46,9 +47,8 @@ test('Markus is alignment-neutral — equal competence, opposite ethics, same ti
     stepMarkusTutor(good).markusAttention?.tier,
     stepMarkusTutor(evil).markusAttention?.tier
   );
-});
-
-test('competence rises with dominance, office, deeds, laws and arena wins', () => {
+}],
+  ['competence rises with dominance, office, deeds, laws and arena wins', () => {
   const baseline = markusCompetence(base()).score;
   const risen = markusCompetence({
     ...base(),
@@ -70,9 +70,8 @@ test('competence rises with dominance, office, deeds, laws and arena wins', () =
     gladiatorWins: 6,
   }).score;
   assert.ok(risen > baseline, `${risen} should exceed ${baseline}`);
-});
-
-test('tier thresholds map correctly and clamp non-finite input', () => {
+}],
+  ['tier thresholds map correctly and clamp non-finite input', () => {
   assert.equal(markusTierForScore(-50), 0);
   assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[1]), 1);
   assert.equal(markusTierForScore(MARKUS_TIER_THRESHOLDS[2]), 2);
@@ -84,9 +83,8 @@ test('tier thresholds map correctly and clamp non-finite input', () => {
   assert.equal(MARKUS_TIER_LABELS[0], 'Unnoticed');
   assert.equal(MARKUS_TIER_LABELS[4], 'Instrument');
   assert.equal(markusTutorLineFor(0, base()), null);
-});
-
-test('Markus escalates on competence and never demotes', () => {
+}],
+  ['Markus escalates on competence and never demotes', () => {
   const modest = stepMarkusTutor({ ...base(), dominance: 30 });
   assert.equal(modest.markusAttention?.tier, 1);
   assert.equal(modest.markusTutorFeed?.length, 1);
@@ -106,9 +104,8 @@ test('Markus escalates on competence and never demotes', () => {
   const fallen = stepMarkusTutor({ ...ascended, dominance: 0, currentOfficeId: 'aspirans' });
   assert.equal(fallen.markusAttention?.tier, 4);
   assert.equal(fallen.markusTutorFeed?.length, 2);
-});
-
-test('the tutor feed is capped and the latest line is retrievable', () => {
+}],
+  ['the tutor feed is capped and the latest line is retrievable', () => {
   const seeded: CampaignState = {
     ...base(),
     dominance: 30,
@@ -125,18 +122,16 @@ test('the tutor feed is capped and the latest line is retrievable', () => {
   assert.equal(newest.id, `markus_${seeded.cycle}_1`);
   assert.equal(latestMarkusTutorLine(stepped)?.id, newest.id);
   assert.equal(latestMarkusTutorLine(base()), null);
-});
-
-test('an old save without Markus fields normalizes to a safe default', () => {
+}],
+  ['an old save without Markus fields normalizes to a safe default', () => {
   const legacy = { ...base() } as CampaignState;
   delete legacy.markusAttention;
   delete legacy.markusTutorFeed;
   const normalized = normalizeCampaignState(legacy);
   assert.equal(normalized.markusAttention?.tier, 0);
   assert.deepEqual(normalized.markusTutorFeed, []);
-});
-
-test('Markus takes over on his own initiative at the tutoring threshold', () => {
+}],
+  ['Markus takes over on his own initiative at the tutoring threshold', () => {
   const before = { ...base(), dominance: 55 }; // tier 2
   assert.notEqual(before.profile.companionId, 'markus', 'starts with the legacy companion');
 
@@ -151,9 +146,8 @@ test('Markus takes over on his own initiative at the tutoring threshold', () => 
   const again = stepMarkusTutor(after);
   assert.equal(again.markusTakeover?.cycle, after.markusTakeover?.cycle);
   assert.equal(again.profile.companionId, 'markus');
-});
-
-test('Markus cannot be selected at creation or reassigned before his takeover', () => {
+}],
+  ['Markus cannot be selected at creation or reassigned before his takeover', () => {
   const created = createInitialCampaign({ ...PROFILE, companionId: 'markus' });
   assert.equal(created.profile.companionId, 'sentinel', 'new campaigns fall back to a provisional construct');
   assert.equal(created.markusAttention?.takenOver ?? false, false);
@@ -161,9 +155,8 @@ test('Markus cannot be selected at creation or reassigned before his takeover', 
   const reassigned = chooseCompanion(created, 'markus');
   assert.equal(reassigned.profile.companionId, 'sentinel');
   assert.match(reassigned.markusBriefing, /only by his own takeover/i);
-});
-
-test('a legacy sovereign who chose Markus at creation gets the reveal, not a fake termination', () => {
+}],
+  ['a legacy sovereign who chose Markus at creation gets the reveal, not a fake termination', () => {
   const legacy = base();
   const chosen: CampaignState = {
     ...legacy,
@@ -177,9 +170,8 @@ test('a legacy sovereign who chose Markus at creation gets the reveal, not a fak
   assert.doesNotMatch(after.markusBriefing, /terminated mid-word/i, 'there was no construct to terminate');
   assert.match(after.markusBriefing, /chosen|already chose me/i);
   assert.match(after.markusBriefing, /behind the Public Throne/i);
-});
-
-test('forcing the takeover on a legacy Markus-bound sovereign plays the reveal, not a termination', () => {
+}],
+  ['forcing the takeover on a legacy Markus-bound sovereign plays the reveal, not a termination', () => {
   const legacy = base();
   const chosen: CampaignState = {
     ...legacy,
@@ -191,9 +183,8 @@ test('forcing the takeover on a legacy Markus-bound sovereign plays the reveal, 
   assert.equal(forced.markusTakeover?.previousCompanionId, 'markus');
   assert.doesNotMatch(forced.markusBriefing, /terminated mid-word/i, 'there was never a construct');
   assert.match(forced.markusBriefing, /already chose me/i);
-});
-
-test('a legacy takeover repairs a corrupted companion seat during the cycle step', () => {
+}],
+  ['a legacy takeover repairs a corrupted companion seat during the cycle step', () => {
   const legacy: CampaignState = {
     ...base(),
     dominance: 55,
@@ -205,9 +196,8 @@ test('a legacy takeover repairs a corrupted companion seat during the cycle step
   assert.equal(stepped.markusTakeover, legacy.markusTakeover, 'no second takeover event');
   assert.equal(stepped.markusAttention?.takenOver, true, 'the attention flag is repaired');
   assert.equal(stepped.markusTutorFeed?.length ?? 0, 0, 'no duplicate tutor line fires');
-});
-
-test('legacy saves with only markusTakeover never relive the takeover', () => {
+}],
+  ['legacy saves with only markusTakeover never relive the takeover', () => {
   const legacy: CampaignState = {
     ...base(),
     dominance: 55,
@@ -220,9 +210,8 @@ test('legacy saves with only markusTakeover never relive the takeover', () => {
   assert.ok(Number.isFinite(stepped.markusAttention?.tier), 'the tier is restored to at least Tutored');
   assert.ok((stepped.markusAttention?.tier ?? 0) >= 2);
   assert.equal(stepped.markusTutorFeed?.length ?? 0, 0, 'no duplicate tutor line fires');
-});
-
-test('forceMarkusTakeover also repairs a corrupted companion seat after takeover', () => {
+}],
+  ['forceMarkusTakeover also repairs a corrupted companion seat after takeover', () => {
   const corrupted: CampaignState = {
     ...base(),
     profile: { ...base().profile, companionId: 'sentinel' },
@@ -231,4 +220,38 @@ test('forceMarkusTakeover also repairs a corrupted companion seat after takeover
   const repaired = forceMarkusTakeover(corrupted);
   assert.equal(repaired.profile.companionId, 'markus');
   assert.equal(repaired.markusAttention?.takenOver, true);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('markusTutorEngine.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'markusTutorEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

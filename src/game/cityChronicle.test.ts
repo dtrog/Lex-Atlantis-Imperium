@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -38,7 +39,8 @@ const withStances = (
 const readSource = (relative: string) =>
   readFile(new URL(relative, import.meta.url), 'utf8');
 
-test('cityWarFooting reads the same Hostile War stance as the War Table', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['cityWarFooting reads the same Hostile War stance as the War Table', () => {
   const campaign = fresh();
   const hostile = campaign.nations.filter((nation) => nation.stance === 'hostile');
   assert.ok(hostile.length >= 3, 'a fresh campaign starts with three hostile powers');
@@ -53,9 +55,8 @@ test('cityWarFooting reads the same Hostile War stance as the War Table', () => 
     footing.line,
     `${hostile.length} powers stand in Hostile War: ${hostile.map((nation) => nation.name).join(', ')}.`
   );
-});
-
-test('cityWarFooting covers zero, one and three hostile powers in campaign order without mutating', () => {
+}],
+  ['cityWarFooting covers zero, one and three hostile powers in campaign order without mutating', () => {
   const base = fresh();
   const zero = withStances(base, {
     europa: 'neutral',
@@ -86,9 +87,8 @@ test('cityWarFooting covers zero, one and three hostile powers in campaign order
   assert.deepEqual(three.names, ordered);
   assert.equal(new Set(three.names).size, three.names.length);
   assert.ok(three.names.every((name) => three.line.includes(name)));
-});
-
-test('ranks other stances below Hostile War and keeps the alliance/subjugation states separate', () => {
+}],
+  ['ranks other stances below Hostile War and keeps the alliance/subjugation states separate', () => {
   const base = fresh();
   for (const stance of ['allied', 'neutral', 'subjugated'] as NationStance[]) {
     const campaign = withStances(base, {
@@ -98,9 +98,8 @@ test('ranks other stances below Hostile War and keeps the alliance/subjugation s
     });
     assert.equal(cityWarFooting(campaign).count, 0, `${stance} must not count as Hostile War`);
   }
-});
-
-test('rivalLegationLine names a hostile base power and keeps the regulatory sentence otherwise', () => {
+}],
+  ['rivalLegationLine names a hostile base power and keeps the regulatory sentence otherwise', () => {
   const campaign = fresh();
   const rival = campaign.rivalFactions.find((entry) => entry.id === 'geneva_coalition');
   assert.ok(rival, 'geneva_coalition rival exists on the initial campaign');
@@ -126,9 +125,8 @@ test('rivalLegationLine names a hostile base power and keeps the regulatory sent
     REGULATORY_LEGATION_LINE,
     'a rival whose base nation is not hostile keeps the regulatory line'
   );
-});
-
-test('houseShortName strips one prefix and never leaves the house nameless', () => {
+}],
+  ['houseShortName strips one prefix and never leaves the house nameless', () => {
   assert.equal(houseShortName('Domus Corvus'), 'Corvus');
   assert.equal(houseShortName('House Julia'), 'Julia');
   assert.equal(houseShortName('domus severa'), 'severa');
@@ -137,9 +135,8 @@ test('houseShortName strips one prefix and never leaves the house nameless', () 
   assert.equal(houseShortName('   '), 'Atlantis');
   assert.equal(houseShortName('Domus '), 'Atlantis');
   assert.equal(houseShortName('Corvus'), 'Corvus');
-});
-
-test('cityMoodLine speaks for the default, one-broadcast and saturated city', () => {
+}],
+  ['cityMoodLine speaks for the default, one-broadcast and saturated city', () => {
   const base = fresh();
   const quiet = cityMoodLine(base);
   assert.match(quiet, /trust \d+ · fear \d+ · resentment \d+/);
@@ -172,9 +169,8 @@ test('cityMoodLine speaks for the default, one-broadcast and saturated city', ()
   assert.match(satLine, /The streets are quiet in the way that costs money/);
   assert.doesNotMatch(satLine, /trust \d+ · fear \d+ · resentment \d+/);
   assert.notEqual(satLine, oneLine);
-});
-
-test('source guard: the city admits the war and the house is said once', async () => {
+}],
+  ['source guard: the city admits the war and the house is said once', async () => {
   const world = await readSource('../../src/components/ImperiumWorld3DView.tsx');
   const guide = await readSource('../../src/game/progressionGuide.ts');
   for (const [name, source] of [
@@ -205,11 +201,38 @@ test('source guard: the city admits the war and the house is said once', async (
     assert.ok(!world.includes(bad), `house name must not be doubled: ${bad}`);
   }
   assert.match(guide, /War Table once you hold a magistrate's chair/);
-});
-
-test('Wave 83 — the Codex legacy panel reads the same live city temper (PK-07)', async () => {
+}],
+  ['Wave 83 — the Codex legacy panel reads the same live city temper (PK-07)', async () => {
   const codex = await readSource('../../src/components/CodexView.tsx');
   assert.ok(codex.includes("import { cityMoodLine } from '../game/cityChronicle';"));
   assert.ok(codex.includes('{cityMoodLine(campaign)}'));
   assert.ok(codex.includes('data-testid="codex-city-mood"'));
+}],
+];
+
+
+
+
+
+
+
+
+test('cityChronicle.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'cityChronicle.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

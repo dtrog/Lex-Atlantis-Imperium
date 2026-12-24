@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -140,7 +141,8 @@ function planFavorOfKind(
   throw new Error(`no ${favorKind} favour ask found in 40 seeds`);
 }
 
-test('only agents with favours owing can call a favour', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['only agents with favours owing can call a favour', () => {
   const base = campaign();
   const none = planCharacterDispatch({ campaign: base, seq: 1, stage: 'citizen' });
   assert.ok(none === null || none.kind !== 'favor_called', 'no favours -> no favor_called');
@@ -155,9 +157,8 @@ test('only agents with favours owing can call a favour', () => {
     dispatch.responses.map((response) => response.id),
     ['honour', 'buy_out', 'refuse']
   );
-});
-
-test('honour spends exactly one favour, pays the stipend and moves affinity and loyalty', () => {
+}],
+  ['honour spends exactly one favour, pays the stipend and moves affinity and loyalty', () => {
   const owing = withFavors(campaign(), 'ag2', 2);
   const dispatch = planFavor(owing);
   assert.equal(dispatch.payload.favorKind, 'stipend');
@@ -176,9 +177,8 @@ test('honour spends exactly one favour, pays the stipend and moves affinity and 
   assert.equal(agent.relationship.owedFavors, 1, 'exactly one favour spent');
   assert.equal(agent.relationship.affinity, 20 + 15, 'affinity +15');
   assert.equal(agent.loyalty, 48 + 8, 'loyalty +8');
-});
-
-test('buy out clears one favour for coin and adds shadow', () => {
+}],
+  ['buy out clears one favour for coin and adds shadow', () => {
   const owing = withFavors(campaign(), 'ag2', 2);
   const dispatch = planFavor(owing);
   const amount = dispatch.payload.amountDinarii;
@@ -199,9 +199,8 @@ test('buy out clears one favour for coin and adds shadow', () => {
     'shadow +2'
   );
   assert.equal(agent.loyalty, 48, 'loyalty unchanged by a buy-out');
-});
-
-test('refuse leaves the favour standing and costs only goodwill', () => {
+}],
+  ['refuse leaves the favour standing and costs only goodwill', () => {
   const owing = withFavors(campaign(), 'ag2', 2);
   const dispatch = planFavor(owing);
   const result = respondToWorldDispatch(
@@ -216,9 +215,8 @@ test('refuse leaves the favour standing and costs only goodwill', () => {
   assert.equal(agent.relationship.owedFavors, 2, 'the favour stays');
   assert.equal(agent.relationship.affinity, 20 - 10, 'affinity −10');
   assert.equal(agent.loyalty, 48 - 5, 'loyalty −5');
-});
-
-test('a release_prisoner ask frees the named prisoner and pays ethics', () => {
+}],
+  ['a release_prisoner ask frees the named prisoner and pays ethics', () => {
   const base = withFavors(campaign(), 'ag1', 1);
   const withPrisoner: CampaignState = {
     ...base,
@@ -251,9 +249,8 @@ test('a release_prisoner ask frees the named prisoner and pays ethics', () => {
   const agent = result.state.autonomousAgents.find((entry) => entry.id === 'ag1')!;
   assert.equal(agent.relationship.owedFavors, 0, 'the favour is spent');
   assert.equal(agent.relationship.affinity, 20 + 15, 'affinity +15');
-});
-
-test('a lapsed favour costs no treasury and leaves the favour standing', () => {
+}],
+  ['a lapsed favour costs no treasury and leaves the favour standing', () => {
   const owing = withFavors(campaign(), 'ag3', 1);
   const dispatch = planFavor(owing);
   const due: CampaignState = { ...staged(owing, dispatch), cycle: dispatch.expiresCycle };
@@ -264,9 +261,8 @@ test('a lapsed favour costs no treasury and leaves the favour standing', () => {
   assert.equal(stepped.dinarii, owing.dinarii, 'silence costs no treasury');
   const agent = stepped.autonomousAgents.find((entry) => entry.id === 'ag3')!;
   assert.equal(agent.relationship.owedFavors, 1, 'the favour is still owed');
-});
-
-test('an honoured favour cannot be called again within three cycles', () => {
+}],
+  ['an honoured favour cannot be called again within three cycles', () => {
   const owing = withFavors(campaign(), 'ag2', 2);
   const dispatch = planFavor(owing);
   const answered = respondToWorldDispatch(
@@ -278,9 +274,8 @@ test('an honoured favour cannot be called again within three cycles', () => {
   assert.equal(answered.ok, true, answered.message);
   const next = planCharacterDispatch({ campaign: answered.state, seq: 2, stage: 'citizen' });
   assert.ok(next === null || next.kind !== 'favor_called', 'cooldown blocks a second call');
-});
-
-test('a malformed favor_called payload is dropped, a valid one survives normalization', () => {
+}],
+  ['a malformed favor_called payload is dropped, a valid one survives normalization', () => {
   const owing = withFavors(campaign(), 'ag2', 1);
   const dispatch = planFavor(owing);
   const badKind = {
@@ -302,4 +297,32 @@ test('a malformed favor_called payload is dropped, a valid one survives normaliz
   const payload = state.dispatches[0].payload;
   assert.equal(payload.agentId, 'ag2');
   assert.equal(payload.favorKind, 'stipend');
+}],
+];
+
+
+
+
+
+
+
+
+test('livingWorldFavor.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldFavor.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

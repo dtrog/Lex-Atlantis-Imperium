@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Iteration 4 (RF-1) — fallen house fighters on regular arena cards.
  *
@@ -109,7 +110,8 @@ function cardOutcome(
   );
 }
 
-test('RF-1: a fallen pet on a regular gladiator_games victory leaves the roster and keeps its Wall snapshot', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['RF-1: a fallen pet on a regular gladiator_games victory leaves the roster and keeps its Wall snapshot', () => {
   const campaign = petFallCampaign();
   const petName = campaign.pets.find((p) => p.id === PET)!.name;
   const outcome = cardOutcome(campaign, [PET_UNIT], true);
@@ -157,9 +159,8 @@ test('RF-1: a fallen pet on a regular gladiator_games victory leaves the roster 
   assert.equal(namedBodies.length, 1, 'exactly one remains record for the pet');
   assert.equal(namedBodies[0].cause, 'slain on the sand');
   assert.equal(namedBodies[0].kind, 'other');
-});
-
-test('RF-1: a fallen active slave on a regular gladiator_games victory leaves the roster and queues one body', () => {
+}],
+  ['RF-1: a fallen active slave on a regular gladiator_games victory leaves the roster and queues one body', () => {
   const campaign = slaveRosterCampaign();
   const outcome = cardOutcome(campaign, [SLAVE_UNIT], true);
   const report = outcome.arenaFighters?.find((r) => r.fighterKey === SLAVE_KEY);
@@ -176,9 +177,8 @@ test('RF-1: a fallen active slave on a regular gladiator_games victory leaves th
   );
   assert.equal(bodies.length, 1, 'exactly one slave remains record');
   assert.equal(bodies[0].name, 'Gannicus');
-});
-
-test('RF-1: a fallen pet on a regular gladiator_games defeat is removed as well', () => {
+}],
+  ['RF-1: a fallen pet on a regular gladiator_games defeat is removed as well', () => {
   const campaign = petFallCampaign();
   const petName = campaign.pets.find((p) => p.id === PET)!.name;
   const outcome = cardOutcome(campaign, [PET_UNIT], false);
@@ -195,9 +195,8 @@ test('RF-1: a fallen pet on a regular gladiator_games defeat is removed as well'
     (next.remains ?? []).filter((r) => r.name === petName && r.cause === 'slain on the sand').length,
     1
   );
-});
-
-test('RF-1 controls: a standing pet keeps its slot and unknown/ally/foe/malformed keys are no-ops', () => {
+}],
+  ['RF-1 controls: a standing pet keeps its slot and unknown/ally/foe/malformed keys are no-ops', () => {
   const campaign = petFallCampaign();
   const petName = campaign.pets.find((p) => p.id === PET)!.name;
   const outcome = cardOutcome(campaign, [], true);
@@ -214,9 +213,8 @@ test('RF-1 controls: a standing pet keeps its slot and unknown/ally/foe/malforme
   assert.equal(strategyEngine.removeFallenHouseFighter(campaign, 'ally:x'), campaign);
   assert.equal(strategyEngine.removeFallenHouseFighter(campaign, 'foe:1'), campaign);
   assert.equal(strategyEngine.removeFallenHouseFighter(campaign, 'garbage'), campaign);
-});
-
-test('RF-1 idempotence: a repeated removal returns the same reference and spectator cards queue one body', () => {
+}],
+  ['RF-1 idempotence: a repeated removal returns the same reference and spectator cards queue one body', () => {
   const campaign = petFallCampaign();
   const petName = campaign.pets.find((p) => p.id === PET)!.name;
   const once = strategyEngine.removeFallenHouseFighter(campaign, PET_KEY);
@@ -248,5 +246,30 @@ test('RF-1 idempotence: a repeated removal returns the same reference and specta
     (settled.remains ?? []).filter((r) => r.cause === 'slain on the sand').length,
     0,
     'the settlement loop did not add a duplicate body'
+  );
+}],
+];
+
+
+
+
+
+test('arenaRetinueDeath.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaRetinueDeath.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

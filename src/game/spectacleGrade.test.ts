@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * The Verdict — grade bands, the graded purse, fame/fervor deltas and the
  * Imperator's read on the card.
@@ -83,7 +84,8 @@ function input(combat: CombatState, campaign: CampaignState, events: CombatVisua
   return { combat, campaign, events, interventions: [], card: combat.spectatorBout };
 }
 
-test('grade bands match the doc table at every boundary (A-6)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['grade bands match the doc table at every boundary (A-6)', () => {
   const cases: Array<[number, string, string, number]> = [
     [0, 'damnatio', 'DAMNATIO', 1.0],
     [39, 'damnatio', 'DAMNATIO', 1.0],
@@ -107,9 +109,8 @@ test('grade bands match the doc table at every boundary (A-6)', () => {
   assert.equal(gradeForSpectacle(-20).grade, 'damnatio', 'negative values clamp');
   assert.equal(gradeForSpectacle(400).grade, 'legendary', 'overshoot clamps');
   assert.equal(gradeForSpectacle(Number.NaN).grade, 'damnatio', 'NaN reads as zero');
-});
-
-test('SPECTACLE_GRADES is a contiguous, monotonic table', () => {
+}],
+  ['SPECTACLE_GRADES is a contiguous, monotonic table', () => {
   assert.equal(SPECTACLE_GRADES.length, 5);
   assert.deepEqual(
     SPECTACLE_GRADES.map((band) => band.id),
@@ -123,9 +124,8 @@ test('SPECTACLE_GRADES is a contiguous, monotonic table', () => {
     assert.equal(band.min, i === 0 ? 0 : SPECTACLE_GRADES[i - 1].max + 1, `${band.id} starts where the last ended`);
     if (i === SPECTACLE_GRADES.length - 1) assert.equal(band.max, 100);
   }
-});
-
-test('a victory with 0 combos still grades at least the 30 spectacle floor (A-7)', () => {
+}],
+  ['a victory with 0 combos still grades at least the 30 spectacle floor (A-7)', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign, { turn: 4, combosTriggered: 0, enemiesDefeated: 0 });
   const grade = gradeBout(input(combat, campaign, []));
@@ -133,9 +133,8 @@ test('a victory with 0 combos still grades at least the 30 spectacle floor (A-7)
   assert.equal(grade.spectacle, Math.max(30, grade.spectacle), 'legacy is the floor');
   // Demand evaluation compares against minSpectacle <= 30, so the floor must hold.
   assert.ok(grade.spectacle >= 30);
-});
-
-test('a spectacular victory grades above the legacy floor and a defeat never flatters', () => {
+}],
+  ['a spectacular victory grades above the legacy floor and a defeat never flatters', () => {
   const campaign = makeCampaign();
   const victory = makeCombat(campaign, { turn: 8, combosTriggered: 2, enemiesDefeated: 3 });
   const won = gradeBout(input(victory, campaign, spectacularEvents()));
@@ -148,9 +147,8 @@ test('a spectacular victory grades above the legacy floor and a defeat never fla
   assert.equal(lost.bonusDinarii, 0, 'a defeat pays no grade bonus');
   assert.equal(lost.fervorDelta, 0, 'a defeat credits no fervor');
   assert.ok(lost.spectacle <= 30, 'a defeat cannot manufacture legacy spectacle');
-});
-
-test('F3: a defeat grades the show but pays no fame, fervor or boredom', () => {
+}],
+  ['F3: a defeat grades the show but pays no fame, fervor or boredom', () => {
   const campaign = makeCampaign();
   const defeat = makeCombat(campaign, { phase: 'defeat', turn: 14, enemiesDefeated: 0, combosTriggered: 0 });
   const lost = gradeBout(input(defeat, campaign, []));
@@ -178,9 +176,8 @@ test('F3: a defeat grades the show but pays no fame, fervor or boredom', () => {
     )
   );
   assert.equal(won.boredomDelta, expectedBoredom);
-});
-
-test('R2: gradeBout stays finite under corrupt NaN combat state', () => {
+}],
+  ['R2: gradeBout stays finite under corrupt NaN combat state', () => {
   const campaign = makeCampaign();
   const corrupt = makeCombat(campaign, {
     turn: Number.NaN,
@@ -208,9 +205,8 @@ test('R2: gradeBout stays finite under corrupt NaN combat state', () => {
   for (const value of [lost.spectacle, lost.bonusDinarii, lost.fervorDelta, lost.fameDelta, lost.boredomDelta]) {
     assert.ok(Number.isFinite(value));
   }
-});
-
-test('bonusDinarii is round(purse × (multiplier − 1)) and never above 35 % (A-8)', () => {
+}],
+  ['bonusDinarii is round(purse × (multiplier − 1)) and never above 35 % (A-8)', () => {
   const campaign = makeCampaign();
   const clean = makeCombat(campaign, { turn: 3, enemiesDefeated: 0, combosTriggered: 0 });
   const spectacular = makeCombat(campaign, { turn: 8, enemiesDefeated: 3, combosTriggered: 2 });
@@ -268,17 +264,15 @@ test('bonusDinarii is round(purse × (multiplier − 1)) and never above 35 % (A
   assert.equal(legendary.purseMultiplier, 1.35);
   assert.equal(legendary.bonusDinarii, 31, 'round(90 × 0.35) = 32 is capped to floor(31.5)');
   assert.ok(legendary.bonusDinarii <= 90 * 0.35);
-});
-
-test('the grade is deterministic and survives structuredClone', () => {
+}],
+  ['the grade is deterministic and survives structuredClone', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign, { turn: 9, enemiesDefeated: 2, combosTriggered: 1 });
   const base = input(combat, campaign, spectacularEvents());
   assert.deepEqual(gradeBout(base), gradeBout(base));
   assert.deepEqual(gradeBout(base), gradeBout(structuredClone(base)));
-});
-
-test('Humiliation lifts the show above a slay while the crowd laughs instead of thirsting for blood', () => {
+}],
+  ['Humiliation lifts the show above a slay while the crowd laughs instead of thirsting for blood', () => {
   const campaign = makeCampaign();
   const fight = makeCombat(campaign, { turn: 8, combosTriggered: 2, enemiesDefeated: 3 });
   // No event stream here: both readings stay below the meter ceiling.
@@ -290,9 +284,8 @@ test('Humiliation lifts the show above a slay while the crowd laughs instead of 
   assert.ok(humiliate.spectacle <= 100 && humiliate.spectacle >= 0);
   assert.ok(humiliate.crowd.fervor > slay.crowd.fervor);
   assert.ok(humiliate.crowd.bloodlust < slay.crowd.bloodlust, 'laughter does not raise bloodlust');
-});
-
-test('the verdict line comes from the same crowd the meter shows', () => {
+}],
+  ['the verdict line comes from the same crowd the meter shows', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const grade = gradeBout(input(combat, campaign, spectacularEvents()));
@@ -300,9 +293,8 @@ test('the verdict line comes from the same crowd the meter shows', () => {
   assert.equal(grade.verdict, crowdVerdict(grade.crowd).id);
   assert.equal(grade.verdictLine, crowdVerdict(grade.crowd).line);
   assert.ok(grade.imperatorLine.length > 0);
-});
-
-test('the Imperator reads the same card differently by temperament', () => {
+}],
+  ['the Imperator reads the same card differently by temperament', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign, { turn: 8, enemiesDefeated: 3, combosTriggered: 2 });
   const events = spectacularEvents();
@@ -312,9 +304,8 @@ test('the Imperator reads the same card differently by temperament', () => {
   assert.notEqual(benevolent.imperatorLine, pragmatic.imperatorLine);
   assert.notEqual(pragmatic.imperatorLine, sadistic.imperatorLine);
   assert.notEqual(benevolent.imperatorLine, sadistic.imperatorLine);
-});
-
-test('boredomDelta clamps into −10..12 and punishes a stalling card', () => {
+}],
+  ['boredomDelta clamps into −10..12 and punishes a stalling card', () => {
   const campaign = makeCampaign();
   const quick = makeCombat(campaign, { turn: 4, enemiesDefeated: 3, combosTriggered: 3 });
   const stalling = makeCombat(campaign, { turn: 30, enemiesDefeated: 0, combosTriggered: 0 });
@@ -324,9 +315,8 @@ test('boredomDelta clamps into −10..12 and punishes a stalling card', () => {
     assert.ok(grade.boredomDelta >= -10 && grade.boredomDelta <= 12, `boredomDelta ${grade.boredomDelta} is clamped`);
   }
   assert.ok(stallGrade.boredomDelta > quickGrade.boredomDelta, 'a 30-turn dud bores the tiers more');
-});
-
-test('the fitted arena gear adds a read-only spectacle bonus, never damage', () => {
+}],
+  ['the fitted arena gear adds a read-only spectacle bonus, never damage', () => {
   const campaign = makeCampaign();
   const geared: CampaignState = {
     ...campaign,
@@ -337,4 +327,37 @@ test('the fitted arena gear adds a read-only spectacle bonus, never damage', () 
   const gearedGrade = gradeBout(input(combat, geared, spectacularEvents()));
   assert.ok(gearedGrade.spectacle >= plainGrade.spectacle, 'comical gear reads as spectacle');
   assert.deepEqual(combat, makeCombat(campaign, { turn: 8, enemiesDefeated: 2, combosTriggered: 0 }), 'grading never mutates the bout');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('spectacleGrade.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'spectacleGrade.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -43,7 +44,8 @@ const EFFECT_KINDS: ImperialDictateEffect['kind'][] = [
   'guardianship',
 ];
 
-test('the dictate registry is non-empty, uniquely identified, and fully populated', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the dictate registry is non-empty, uniquely identified, and fully populated', () => {
   assert.ok(IMPERIAL_DICTATES.length > 0, 'expected at least one dictate');
 
   const ids = IMPERIAL_DICTATES.map((d) => d.id);
@@ -58,9 +60,8 @@ test('the dictate registry is non-empty, uniquely identified, and fully populate
     assert.ok(dictate.description.length > 0, `${dictate.id}: description must be non-empty`);
     assert.ok(dictate.effects.length > 0, `${dictate.id}: a dictate must have at least one effect`);
   }
-});
-
-test('every dictate uses a known effect kind', () => {
+}],
+  ['every dictate uses a known effect kind', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     for (const effect of dictate.effects) {
       assert.ok(
@@ -69,9 +70,8 @@ test('every dictate uses a known effect kind', () => {
       );
     }
   }
-});
-
-test('every numeric effect amount is finite (no NaN or Infinity)', () => {
+}],
+  ['every numeric effect amount is finite (no NaN or Infinity)', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     for (const effect of dictate.effects) {
       if ('amount' in effect) {
@@ -82,9 +82,8 @@ test('every numeric effect amount is finite (no NaN or Infinity)', () => {
       }
     }
   }
-});
-
-test('stat and skill effects reference valid keys', () => {
+}],
+  ['stat and skill effects reference valid keys', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     for (const effect of dictate.effects) {
       if (effect.kind === 'stat') {
@@ -98,9 +97,8 @@ test('stat and skill effects reference valid keys', () => {
       }
     }
   }
-});
-
-test('resource and wonder-weapon effects carry usable payloads', () => {
+}],
+  ['resource and wonder-weapon effects carry usable payloads', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     for (const effect of dictate.effects) {
       if (effect.kind === 'resource') {
@@ -114,9 +112,8 @@ test('resource and wonder-weapon effects carry usable payloads', () => {
       }
     }
   }
-});
-
-test('flag-style effects carry no amount payload', () => {
+}],
+  ['flag-style effects carry no amount payload', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     for (const effect of dictate.effects) {
       if (effect.kind === 'sterilization' || effect.kind === 'guardianship') {
@@ -124,16 +121,14 @@ test('flag-style effects carry no amount payload', () => {
       }
     }
   }
-});
-
-test('volumen labels follow the Vol N convention (including the anomalous Vol 9999)', () => {
+}],
+  ['volumen labels follow the Vol N convention (including the anomalous Vol 9999)', () => {
   for (const dictate of IMPERIAL_DICTATES) {
     assert.match(dictate.volumen, /^Vol \d+$/, `${dictate.id}: malformed volumen ${dictate.volumen}`);
   }
   assert.ok(IMPERIAL_DICTATES.some((d) => d.volumen === 'Vol 0'), 'expected the Constitutio Imperialis');
-});
-
-test('getImperialDictate resolves known ids and rejects unknown or empty ids', () => {
+}],
+  ['getImperialDictate resolves known ids and rejects unknown or empty ids', () => {
   const lex = getImperialDictate('lex_ultima');
   assert.ok(lex);
   assert.equal(lex!.id, 'lex_ultima');
@@ -143,9 +138,8 @@ test('getImperialDictate resolves known ids and rejects unknown or empty ids', (
   assert.equal(getImperialDictate('not_a_real_dictate'), undefined);
   assert.equal(getImperialDictate(''), undefined);
   assert.equal(getImperialDictate('LEX_ULTIMA'), undefined, 'lookup is case-sensitive');
-});
-
-test('LINEAGE_DICTATE_IDS all resolve and are Vol 1 lineage laws', () => {
+}],
+  ['LINEAGE_DICTATE_IDS all resolve and are Vol 1 lineage laws', () => {
   assert.deepEqual(LINEAGE_DICTATE_IDS, [
     'sterilization',
     'successor_guardianship',
@@ -160,4 +154,33 @@ test('LINEAGE_DICTATE_IDS all resolve and are Vol 1 lineage laws', () => {
     assert.ok(dictate, `${id} must exist in the dictate registry`);
     assert.equal(dictate!.volumen, 'Vol 1', `${id} must belong to Vol 1 (Leges Familiae)`);
   }
+}],
+];
+
+
+
+
+
+
+
+
+
+test('imperialDictates.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'imperialDictates.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

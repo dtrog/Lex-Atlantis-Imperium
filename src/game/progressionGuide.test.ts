@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -28,7 +29,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('a new campaign starts with the vetting objective', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a new campaign starts with the vetting objective', () => {
   const base = createInitialCampaign(PROFILE);
   const objectives = getCampaignObjectives(base);
   assert.ok(objectives.length >= 8);
@@ -38,9 +40,8 @@ test('a new campaign starts with the vetting objective', () => {
   assert.equal(next.length, 3);
   assert.equal(done, 0);
   assert.equal(total, objectives.length);
-});
-
-test('objectives complete as the campaign advances (first_arena uses gladiatorWins)', () => {
+}],
+  ['objectives complete as the campaign advances (first_arena uses gladiatorWins)', () => {
   const base = createInitialCampaign(PROFILE);
   const tournamentsOnly: CampaignState = {
     ...base,
@@ -70,9 +71,8 @@ test('objectives complete as the campaign advances (first_arena uses gladiatorWi
   assert.equal(byId.get('first_research')?.done, true);
   assert.equal(byId.get('power_plant')?.done, true);
   assert.equal(byId.get('first_wunderwaffe')?.done, true);
-});
-
-test('a standing Imperator demand is surfaced with its reward', () => {
+}],
+  ['a standing Imperator demand is surfaced with its reward', () => {
   const base = createInitialCampaign(PROFILE);
   const withDemand: CampaignState = {
     ...base,
@@ -95,9 +95,8 @@ test('a standing Imperator demand is surfaced with its reward', () => {
   assert.equal(objective!.done, false);
   assert.match(objective!.detail, /300 DA/);
   assert.match(objective!.detail, /Gilded Pram/);
-});
-
-test('deriveProgressionStage progresses cleanly through all 5 stages without skipping citizen', () => {
+}],
+  ['deriveProgressionStage progresses cleanly through all 5 stages without skipping citizen', () => {
   let state = createInitialCampaign(PROFILE);
   assert.equal(deriveProgressionStage(state), 'vetting');
   assert.deepEqual(getAllowedTheatersForStage('vetting', false), ['polity', 'world3d', 'codex']);
@@ -152,9 +151,8 @@ test('deriveProgressionStage progresses cleanly through all 5 stages without ski
   assert.equal(getGuidedNextStep(magistrate).stageNumber, 3);
   assert.equal(getGuidedNextStep(domus).stageNumber, 4);
   assert.equal(getGuidedNextStep(hegemon).stageNumber, 5);
-});
-
-test('W2-KINDS-02 — a Stage-4 household is told where its own vice lives', () => {
+}],
+  ['W2-KINDS-02 + W2-PK-94 — a Stage-4 household is guided to the Domus Hub, never to the Hegemon-gated Vice & Labs tab', () => {
   const base = createInitialCampaign(PROFILE);
   const household: CampaignState = {
     ...base,
@@ -193,9 +191,17 @@ test('W2-KINDS-02 — a Stage-4 household is told where its own vice lives', () 
   };
   const guided = getGuidedNextStep(household);
   assert.equal(guided.title, 'Hold a rite in the Domus Hub');
-  assert.match(guided.detail, /Vice & Labs/);
-  assert.match(guided.detail, /your own habit/);
-  assert.match(guided.detail, /Take Soma/);
+  assert.doesNotMatch(guided.detail, /Vice & Labs/, 'a Domus household cannot open the Vice & Labs tab');
+  assert.match(guided.detail, /Ascetic Observance/, 'it points at the ascetic practice that is actually unlocked at Domus');
+  assert.match(guided.detail, /coin-costing vow/);
+  assert.match(guided.detail, /25 \+ floor\(Auctoritas \/ 5\) DA/);
+  assert.doesNotMatch(guided.detail, /Take Soma/, 'the player habit dose needs the Hegemon Vice & Labs tab');
+  // No Domus objective detail may send the player to a tab they cannot open.
+  const domusObjectives = getCampaignObjectives(household);
+  assert.ok(domusObjectives.length > 0);
+  for (const objective of domusObjectives) {
+    assert.doesNotMatch(objective.detail ?? '', /Vice & Labs/, `objective "${objective.id}" must not name Vice & Labs at Domus`);
+  }
 
   // Stage 5 also names where the dark instruments live.
   const hegemon = getGuidedNextStep({ ...household, dominance: 45 });
@@ -205,9 +211,8 @@ test('W2-KINDS-02 — a Stage-4 household is told where its own vice lives', () 
   // Copy-only: the stage itself is unchanged.
   assert.equal(deriveProgressionStage(household), 'domus');
   assert.equal(deriveProgressionStage({ ...household, dominance: 45 }), 'hegemon');
-});
-
-test("W2-KINDS-02 — the Broker's Scale objective is shown until the last result paid coin", () => {
+}],
+  ["W2-KINDS-02 — the Broker's Scale objective is shown until the last result paid coin", () => {
   const base = createInitialCampaign(PROFILE);
   const before = getCampaignObjectives(base).find((o) => o.id === 'brokers_scale');
   assert.ok(before, 'the dark-signpost objective is listed');
@@ -256,79 +261,8 @@ test("W2-KINDS-02 — the Broker's Scale objective is shown until the last resul
     false,
     'a choice that paid nothing does not complete the dark objective'
   );
-});
-
-/** The authored duty + choice pairs (used by the W2-KINDS-02 proxy test). */
-function civicDutyChoices() {
-  return CIVIC_DUTIES.flatMap((duty) => duty.choices.map((choice) => ({ duty, choice })));
-}
-
-// ── W2-ONBOARD-01 — the Elite Mädchen's next click is named, explained and one click away ──
-
-function eliteHeir(bloodlust: number): DynastyHeir {
-  return {
-    id: 'heir_blade',
-    name: 'Sexta Vex',
-    gender: 'female',
-    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 4, resilience: 5 },
-    generation: 2,
-    bornCycle: 0,
-    ageCycles: 4,
-    parentSpouseName: 'Livia Vex',
-    inheritedTraitIds: [],
-    potentialStats: {},
-    doctrineFocus: 'Martial',
-    isDesignatedHeir: false,
-    tutoringLevel: 0,
-    affinity: 40,
-    politicalStance: 'Civic Reform',
-    autonomyMood: 'Harmonious',
-    willingToJoinMission: true,
-    psyche: 100,
-    madchen: {
-      enrolled: true,
-      trainingCycles: 4,
-      graduated: true,
-      firstBloodCycle: 1,
-      bloodlust,
-      heat: 0,
-      operations: [],
-    },
-    combatXp: 0,
-    combatLevel: 1,
-  };
-}
-
-/** A Stage-4 Domus whose only Mädchen graduated with four bloods and has 3000 DA. */
-function eliteCampaign(bloodlust = 62): CampaignState {
-  const base = createInitialCampaign(PROFILE);
-  return {
-    ...base,
-    vetting: { ...base.vetting, completed: true },
-    currentOfficeId: 'civis',
-    unlockedOfficeIds: ['aspirans', 'civis'],
-    dominance: 30,
-    cycle: 4,
-    dinarii: 3000,
-    dynasty: { ...base.dynasty, spouseName: 'Livia Vex', heirs: [eliteHeir(bloodlust)] },
-  };
-}
-
-function renderOpsPanel(campaign: CampaignState): string {
-  return renderToStaticMarkup(
-    React.createElement(MadchenOperationsPanel, {
-      campaign,
-      onExecute: () => ({ ok: false, message: 'test stub' }),
-      onEnterBloodRite: () => {},
-    })
-  );
-}
-
-function buttonTag(html: string, testId: string): string {
-  return html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
-}
-
-test('W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domus Hub', () => {
+}],
+  ['W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domus Hub', () => {
   const elite = eliteCampaign(62);
   assert.equal(deriveProgressionStage(elite), 'domus');
   const guided = getGuidedNextStep(elite);
@@ -352,9 +286,8 @@ test('W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domu
   // Entering through the guide intent resets the Domus tab to the House & Heirs roster.
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
   assert.match(polity, /if \(externalSubTab === 'lineage'\) setDomusTab\('family'\);/);
-});
-
-test('W2-ONBOARD-01: the requirement text lives in the guide title because the detail is hidden below 1024px', () => {
+}],
+  ['W2-ONBOARD-01: the requirement text lives in the guide title because the detail is hidden below 1024px', () => {
   const camp = eliteCampaign(54);
   const third = {
     ...camp,
@@ -385,9 +318,8 @@ test('W2-ONBOARD-01: the requirement text lives in the guide title because the d
   const banner = readFileSync(new URL('../components/CampaignObjectivesPanel.tsx', import.meta.url), 'utf8');
   assert.match(banner, /className="hidden lg:inline[^"]*"> — \{guided\.detail\}/);
   assert.match(banner, /font-display text-\[13px\] font-bold text-\[#F5DBA0\]">\{guided\.title\}</);
-});
-
-test('W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and Feed the ledger offers the 3 wins', () => {
+}],
+  ['W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and Feed the ledger offers the 3 wins', () => {
   const fresh = eliteCampaign(62);
   const target = fresh.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive);
   assert.ok(target, 'a live foreign regulator is the first target');
@@ -484,4 +416,103 @@ test('W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, a
   assert.equal(guidedRefarm.anchor, 'madchen-operations-panel');
   assert.match(guidedRefarm.title, /2 wins to go/);
   assert.match(guidedRefarm.title, /Sabotage/);
+}],
+];
+
+
+
+
+
+
+/** The authored duty + choice pairs (used by the W2-KINDS-02 proxy test). */
+function civicDutyChoices() {
+  return CIVIC_DUTIES.flatMap((duty) => duty.choices.map((choice) => ({ duty, choice })));
+}
+
+// ── W2-ONBOARD-01 — the Elite Mädchen's next click is named, explained and one click away ──
+
+function eliteHeir(bloodlust: number): DynastyHeir {
+  return {
+    id: 'heir_blade',
+    name: 'Sexta Vex',
+    gender: 'female',
+    stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 4, resilience: 5 },
+    generation: 2,
+    bornCycle: 0,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: false,
+    tutoringLevel: 0,
+    affinity: 40,
+    politicalStance: 'Civic Reform',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    psyche: 100,
+    madchen: {
+      enrolled: true,
+      trainingCycles: 4,
+      graduated: true,
+      firstBloodCycle: 1,
+      bloodlust,
+      heat: 0,
+      operations: [],
+    },
+    combatXp: 0,
+    combatLevel: 1,
+  };
+}
+
+/** A Stage-4 Domus whose only Mädchen graduated with four bloods and has 3000 DA. */
+function eliteCampaign(bloodlust = 62): CampaignState {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+    dominance: 30,
+    cycle: 4,
+    dinarii: 3000,
+    dynasty: { ...base.dynasty, spouseName: 'Livia Vex', heirs: [eliteHeir(bloodlust)] },
+  };
+}
+
+function renderOpsPanel(campaign: CampaignState): string {
+  return renderToStaticMarkup(
+    React.createElement(MadchenOperationsPanel, {
+      campaign,
+      onExecute: () => ({ ok: false, message: 'test stub' }),
+      onEnterBloodRite: () => {},
+    })
+  );
+}
+
+function buttonTag(html: string, testId: string): string {
+  return html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
+}
+
+
+
+
+test('progressionGuide.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'progressionGuide.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

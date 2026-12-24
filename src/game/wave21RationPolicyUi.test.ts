@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -15,7 +16,8 @@ function penSlice(polity: string): string {
   return polity.slice(start, end > start ? end : start + 9000);
 }
 
-test('PolityView imports the SlaveRationPolicy type and declares the prop', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['PolityView imports the SlaveRationPolicy type and declares the prop', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(polity.includes('type SlaveRationPolicy,'), 'type imported from the engine');
   assert.ok(
@@ -23,9 +25,8 @@ test('PolityView imports the SlaveRationPolicy type and declares the prop', asyn
     'prop typed with SlaveRationPolicy'
   );
   assert.ok(polity.includes('\n  onSetSlaveRationPolicy,\n'), 'prop destructured in the component signature');
-});
-
-test('PolityView renders the three pen-wide ration policy buttons', async () => {
+}],
+  ['PolityView renders the three pen-wide ration policy buttons', async () => {
   const polity = await read('components/PolityView.tsx');
   const pen = penSlice(polity);
   assert.ok(polity.includes('data-testid="slave-ration-policy"'), 'policy control test id');
@@ -34,17 +35,15 @@ test('PolityView renders the three pen-wide ration policy buttons', async () => 
   assert.ok(pen.includes("'Workers full · idle reduced'"), 'idle_reduced label');
   assert.ok(pen.includes("['all_reduced', 'All reduced'"), 'all_reduced label');
   assert.ok(pen.includes('onClick={() => onSetSlaveRationPolicy(policy)}'), 'button invokes the prop with its policy');
-});
-
-test('PolityView per-slave row shows eats and tends from the engine helpers', async () => {
+}],
+  ['PolityView per-slave row shows eats and tends from the engine helpers', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(
     polity.includes('<span>Eats {slaveFoodCost(slave)} · tends {slaveFoodYield(slave)}</span>'),
     'per-slave food balance line'
   );
-});
-
-test('PolityView discipline buttons are disabled at their no-op edges with disabled styles', async () => {
+}],
+  ['PolityView discipline buttons are disabled at their no-op edges with disabled styles', async () => {
   const polity = await read('components/PolityView.tsx');
   const pen = penSlice(polity);
   assert.ok(pen.includes('disabled={slave.workRate >= 100}'), 'work_harder disabled at 100');
@@ -55,9 +54,8 @@ test('PolityView discipline buttons are disabled at their no-op edges with disab
   // Each of the four discipline buttons should carry the disabled look.
   const disabledStyles = pen.match(/disabled:opacity-40 disabled:cursor-not-allowed/g) ?? [];
   assert.ok(disabledStyles.length >= 4, 'four discipline buttons use the disabled style');
-});
-
-test('App imports setSlaveRationPolicy and wires the prop through a functional state update', async () => {
+}],
+  ['App imports setSlaveRationPolicy and wires the prop through a functional state update', async () => {
   const app = await read('App.tsx');
   assert.ok(app.includes('  setSlaveRationPolicy,'), 'engine function imported');
   const heading = 'onSetSlaveRationPolicy={(policy) => {';
@@ -68,4 +66,29 @@ test('App imports setSlaveRationPolicy and wires the prop through a functional s
   assert.ok(segment.includes('const res = setSlaveRationPolicy(prev, policy);'), 'calls the pure engine with the policy');
   assert.ok(segment.includes('showToast(res.message);'), 'shows the result message');
   assert.ok(segment.includes('return res.state;'), 'commits the returned state');
+}],
+];
+
+
+
+
+
+test('wave21RationPolicyUi.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave21RationPolicyUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -32,7 +33,8 @@ function makeMagistrateCampaign(dinarii: number): CampaignState {
   };
 }
 
-test('maximizeTradeRoutes opens all unblocked non-duplicate pairs and skips hostile endpoints', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['maximizeTradeRoutes opens all unblocked non-duplicate pairs and skips hostile endpoints', () => {
   const campaign = makeMagistrateCampaign(50_000);
   const counts = countOpenableTradeRoutes(campaign);
   assert.ok(counts.openable > 0, 'expected openable routes');
@@ -61,9 +63,8 @@ test('maximizeTradeRoutes opens all unblocked non-duplicate pairs and skips host
   assert.equal(again.opened, 0);
   assert.equal(again.spent, 0);
   assert.equal(again.state.dinarii, res.state.dinarii);
-});
-
-test('maximizeTradeRoutes respects DA budget and prioritizes highest-yield routes', () => {
+}],
+  ['maximizeTradeRoutes respects DA budget and prioritizes highest-yield routes', () => {
   const budget = TRADE_ROUTE_COST * 2 + Math.floor(TRADE_ROUTE_COST / 2);
   const campaign = makeMagistrateCampaign(budget);
   const counts = countOpenableTradeRoutes(campaign);
@@ -78,4 +79,26 @@ test('maximizeTradeRoutes respects DA budget and prioritizes highest-yield route
   const added = res.state.tradeRoutes.slice(campaign.tradeRoutes.length);
   assert.equal(added.length, 2);
   assert.ok(added[0].grossYield >= added[1].grossYield, 'highest-yield route should open first');
+}],
+];
+
+
+test('maximizeTradeRoutes.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'maximizeTradeRoutes.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

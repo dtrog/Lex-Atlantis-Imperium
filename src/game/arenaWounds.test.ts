@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -61,7 +62,8 @@ function report(partial: Partial<ArenaFighterReport> = {}): ArenaFighterReport {
   };
 }
 
-test('the wound catalog is complete, unique and every entry has a real effect', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the wound catalog is complete, unique and every entry has a real effect', () => {
   assert.equal(ARENA_WOUNDS.length, 8);
   assert.equal(new Set(ARENA_WOUNDS.map((w) => w.id)).size, 8);
   for (const w of ARENA_WOUNDS) {
@@ -77,9 +79,8 @@ test('the wound catalog is complete, unique and every entry has a real effect', 
   assert.equal(arenaWoundKey('hybrid', 'x'), 'beast:x');
   assert.equal(arenaWoundKey('child', 'h1'), 'child:h1');
   assert.equal(getArenaWound('no_such_wound'), undefined);
-});
-
-test('normalizeArenaWounds drops corrupt entries and repairs a bad heal cycle', () => {
+}],
+  ['normalizeArenaWounds drops corrupt entries and repairs a bad heal cycle', () => {
   const good = wound();
   const repaired = { ...wound({ woundId: 'black_eye' }), healOnCycle: 2, gainedCycle: 5 };
   const normalized = normalizeArenaWounds([
@@ -95,9 +96,8 @@ test('normalizeArenaWounds drops corrupt entries and repairs a bad heal cycle', 
   assert.equal(normalized[1].healOnCycle, 6, 'healOnCycle is always at least gained + 1');
   assert.deepEqual(normalizeArenaWounds('nope'), []);
   assert.deepEqual(normalizeArenaWounds(undefined), []);
-});
-
-test('active wounds respect cycle expiry, modifiers and remaining cycles', () => {
+}],
+  ['active wounds respect cycle expiry, modifiers and remaining cycles', () => {
   const campaign = { ...baseCampaign(7), arenaWounds: [wound(), wound({ woundId: 'rib_wrap', healOnCycle: 10 })] };
   assert.equal(activeArenaWounds(campaign).length, 2);
   assert.deepEqual(arenaWoundModifiers(campaign, PET_KEY), { attack: -2, maxHp: -6 });
@@ -114,9 +114,8 @@ test('active wounds respect cycle expiry, modifiers and remaining cycles', () =>
   const again = tickArenaWounds({ ...campaign, cycle: 10 });
   assert.equal(again.arenaWounds?.length, 0);
   assert.equal(tickArenaWounds(campaign), campaign, 'nothing to prune returns the same state');
-});
-
-test('planArenaWounds is deterministic and guarantees a mark from every victory', () => {
+}],
+  ['planArenaWounds is deterministic and guarantees a mark from every victory', () => {
   const campaign = baseCampaign(5);
   const first = planArenaWounds(campaign, [report()], true);
   const second = planArenaWounds(campaign, [report()], true);
@@ -142,9 +141,8 @@ test('planArenaWounds is deterministic and guarantees a mark from every victory'
     if (fresh) idsOverCycles.add(fresh.woundId);
   }
   assert.ok(idsOverCycles.size >= 2, 'the wound kind varies by cycle');
-});
-
-test('planArenaWounds caps active wounds and never re-wounds the same fighter in one cycle', () => {
+}],
+  ['planArenaWounds caps active wounds and never re-wounds the same fighter in one cycle', () => {
   const campaign = baseCampaign(5);
   const one = planArenaWounds(campaign, [report()], true)[0];
   const withOne = applyArenaWounds(campaign, { victory: true, arenaFighters: [report()] } as never);
@@ -164,9 +162,8 @@ test('planArenaWounds caps active wounds and never re-wounds the same fighter in
   const later = planArenaWounds({ ...twoActive, cycle: 7 }, [report()], true);
   assert.equal(later.length, 1);
   assert.notEqual(later[0].woundId, 'split_brow');
-});
-
-test('applyArenaWounds appends fresh wounds and ignores non-arena outcomes', () => {
+}],
+  ['applyArenaWounds appends fresh wounds and ignores non-arena outcomes', () => {
   const campaign = baseCampaign(5);
   const next = applyArenaWounds(campaign, {
     victory: true,
@@ -180,9 +177,8 @@ test('applyArenaWounds appends fresh wounds and ignores non-arena outcomes', () 
     arenaFighters: [report(), report({ fighterKey: 'slave:s1', unitId: 'slave_s1', name: 'Daga' })],
   } as never);
   assert.notEqual(odd, campaign);
-});
-
-test('the Medicus treats every active wound on one fighter for 30 DA each', () => {
+}],
+  ['the Medicus treats every active wound on one fighter for 30 DA each', () => {
   const campaign: CampaignState = {
     ...baseCampaign(5),
     dinarii: 100,
@@ -208,9 +204,8 @@ test('the Medicus treats every active wound on one fighter for 30 DA each', () =
   assert.equal(poor.ok, false);
   assert.equal(poor.state, poorCampaign, 'a refused treatment leaves the campaign untouched');
   assert.match(poor.message, /60 DA/);
-});
-
-test('wounds lower the fighter combat stats used by the arena and heal back', () => {
+}],
+  ['wounds lower the fighter combat stats used by the arena and heal back', () => {
   const campaign = baseCampaign(5);
   const healthy = getFighterCombatStats(campaign, 'beast', PET)!;
   const wounded = { ...campaign, arenaWounds: [wound({ woundId: 'rib_wrap', healOnCycle: 10 })] };
@@ -221,9 +216,8 @@ test('wounds lower the fighter combat stats used by the arena and heal back', ()
   assert.deepEqual(arenaWoundModifiersForFighter(wounded, 'hybrid', PET), { attack: -1, maxHp: -6 }, 'hybrid shares the beast key');
   const recovered = getFighterCombatStats({ ...wounded, cycle: 10 }, 'beast', PET)!;
   assert.deepEqual(recovered, healthy, 'an expired wound stops biting even before pruning');
-});
-
-test('a arena victory outcome carries the fighters and applyCombatOutcome leaves a wound', () => {
+}],
+  ['a arena victory outcome carries the fighters and applyCombatOutcome leaves a wound', () => {
   const campaign = baseCampaign(3);
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const won = { ...combat, phase: 'victory' as const };
@@ -241,9 +235,8 @@ test('a arena victory outcome carries the fighters and applyCombatOutcome leaves
   let cycled = full;
   for (let i = 0; i < 8; i += 1) cycled = advanceGlobalCycle(cycled);
   assert.equal((cycled.arenaWounds ?? []).length, 0, 'the wound heals over the cycles');
-});
-
-test('normalizeArenaWounds validates before capping: corrupt leading rows never evict valid wounds', () => {
+}],
+  ['normalizeArenaWounds validates before capping: corrupt leading rows never evict valid wounds', () => {
   const raw: unknown[] = [];
   for (let i = 0; i < 100; i += 1) raw.push(null, 42, { ...wound(), woundId: 'bogus' }, { ...wound(), fighterKey: '' });
   for (let i = 0; i < 70; i += 1) {
@@ -254,4 +247,34 @@ test('normalizeArenaWounds validates before capping: corrupt leading rows never 
   assert.equal(normalized[0].fighterKey, 'slave:valid0', 'the first valid wound survives corrupt leading rows');
   assert.equal(normalized[63].fighterKey, 'slave:valid63');
   assert.equal(normalized.some((entry) => entry.fighterKey === 'slave:valid64'), false);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('arenaWounds.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaWounds.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

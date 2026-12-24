@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -176,7 +177,8 @@ const prisoner = (id: string, overrides: Partial<Prisoner> = {}): Prisoner => ({
   ...overrides,
 });
 
-test('Wave 26 — arena favour multiplier breaks into 25-point tiers, +5% each, clamped −100..200', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 26 — arena favour multiplier breaks into 25-point tiers, +5% each, clamped −100..200', () => {
   const cases: Array<[number, number]> = [
     [Number.NaN, 1],
     [Number.POSITIVE_INFINITY, 1],
@@ -213,9 +215,8 @@ test('Wave 26 — arena favour multiplier breaks into 25-point tiers, +5% each, 
   for (const [favor, expected] of cases) {
     assert.equal(arenaFavorPrizeMultiplier(favor), expected, `favour ${favor}`);
   }
-});
-
-test('Wave 26 — arena favour scales only a Ludi Cursus win purse, before rounding, and announces the tier', () => {
+}],
+  ['Wave 26 — arena favour scales only a Ludi Cursus win purse, before rounding, and announces the tier', () => {
   const base = raceBase();
   const started = startRace(base, WINNER, 50);
   assert.equal(started.ok, true, started.message);
@@ -285,9 +286,8 @@ test('Wave 26 — arena favour scales only a Ludi Cursus win purse, before round
       .imperatorArenaFavor,
     -85
   );
-});
-
-test('Wave 26 — arena favour is multiplied in before the single Math.round of the win purse', () => {
+}],
+  ['Wave 26 — arena favour is multiplied in before the single Math.round of the win purse', () => {
   const base: CampaignState = {
     ...raceBase(),
     imperatorArenaFavor: 25,
@@ -320,9 +320,8 @@ test('Wave 26 — arena favour is multiplied in before the single Math.round of 
     roundedTooEarly,
     'the favour multiplier is applied before Math.round, not after the pre-favour rounding'
   );
-});
-
-test('Wave 26 — a losing Ludi Cursus finish is untouched by arena favour and carries no favour phrase', () => {
+}],
+  ['Wave 26 — a losing Ludi Cursus finish is untouched by arena favour and carries no favour phrase', () => {
   const base = raceBase();
   const low = resolveRace(startRace({ ...base, imperatorArenaFavor: -100 }, LOSER, 50).state);
   const high = resolveRace(startRace({ ...base, imperatorArenaFavor: 200 }, LOSER, 50).state);
@@ -343,9 +342,8 @@ test('Wave 26 — a losing Ludi Cursus finish is untouched by arena favour and c
     Math.min(200, 200 + Math.round(highRace.imperatorScore / 10))
   );
   assert.ok(high.state.imperatorArenaFavor === 200);
-});
-
-test('Wave 26 — Rooster Farce purse helper clamps and rounds intel exactly once', () => {
+}],
+  ['Wave 26 — Rooster Farce purse helper clamps and rounds intel exactly once', () => {
   const cases: Array<[number, number]> = [
     [-20, 50],
     [-0.4, 50],
@@ -370,9 +368,8 @@ test('Wave 26 — Rooster Farce purse helper clamps and rounds intel exactly onc
     assert.equal(roosterFarcePurse(intel), 50 + Math.round(Math.max(0, Math.min(100, Math.round(Number.isFinite(intel) ? intel : 20))) * 1.1));
   }
   assert.equal(roosterFarcePurse(20), 72, 'intel 20 pays the canonical 72 DA');
-});
-
-test('Wave 26 — Executioner subject options expose the same clamped intel as the detail', () => {
+}],
+  ['Wave 26 — Executioner subject options expose the same clamped intel as the detail', () => {
   const base = readyCampaign({
     currentOfficeId: 'executioner',
     prisoners: [
@@ -407,9 +404,8 @@ test('Wave 26 — Executioner subject options expose the same clamped intel as t
   for (const subject of subjects) {
     assert.match(subject.detail, new RegExp(`intel ${subject.intel}(?: ·|$)`));
   }
-});
-
-test('Wave 26 — performOfficePractice rooster branch uses the shared purse helper for every intel value', () => {
+}],
+  ['Wave 26 — performOfficePractice rooster branch uses the shared purse helper for every intel value', () => {
   const base = readyCampaign({ currentOfficeId: 'executioner' });
   for (const infoValue of [-20, 0, 10, 20, 24.6, 50, 99, 100, 250, Number.NaN]) {
     const intel = Math.max(0, Math.min(100, Math.round(Number.isFinite(infoValue) ? infoValue : 20)));
@@ -439,9 +435,8 @@ test('Wave 26 — performOfficePractice rooster branch uses the shared purse hel
     assert.equal(run.state.prisoners?.length, 0, 'the prisoner is consumed');
     assert.equal(run.state.remains?.length, 1, 'the remains are recorded');
   }
-});
-
-test('Wave 26 — Chemist subject detail appends the clamped current dose for slaves only', () => {
+}],
+  ['Wave 26 — Chemist subject detail appends the clamped current dose for slaves only', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [
@@ -481,9 +476,8 @@ test('Wave 26 — Chemist subject detail appends the clamped current dose for sl
       assert.ok(!subject.detail.includes('Dose '), `${officeId} subject ${subject.id} has no dose suffix`);
     }
   }
-});
-
-test('Wave 26 — Chemist dosing a slave increments the displayed dose after the practice', () => {
+}],
+  ['Wave 26 — Chemist dosing a slave increments the displayed dose after the practice', () => {
   const base = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('d0', { health: 80, psychState: 'steady' })],
@@ -495,9 +489,8 @@ test('Wave 26 — Chemist dosing a slave increments the displayed dose after the
   const after = officePracticeView(run.state, 'chemist').subjects[0].detail;
   assert.match(after, / · Dose 1\/2$/);
   assert.match(after, /Serene — \+8 shield/);
-});
-
-test('Wave 26 — psychiatrist spectacle subjects show psyche and psych state; libitinarius keeps bare psyche', () => {
+}],
+  ['Wave 26 — psychiatrist spectacle subjects show psyche and psych state; libitinarius keeps bare psyche', () => {
   const base = readyCampaign({
     asylumInmates: [
       inmate('calm', { psyche: 70 }),
@@ -529,9 +522,8 @@ test('Wave 26 — psychiatrist spectacle subjects show psyche and psych state; l
     ],
     'libitinarius keeps the previous bare psyche detail'
   );
-});
-
-test('Wave 26 — the Psychiatrist selector follows an enslaved inmate’s twin arena condition', () => {
+}],
+  ['Wave 26 — the Psychiatrist selector follows an enslaved inmate’s twin arena condition', () => {
   const base = readyCampaign({
     asylumInmates: [inmate('moved', { psyche: 40, psychState: 'steady', enslaved: true })],
     slaves: [slave('slave_asylum_moved', { health: 80, psychState: 'feral' })],
@@ -540,5 +532,36 @@ test('Wave 26 — the Psychiatrist selector follows an enslaved inmate’s twin 
     arenaCallingSpectacleSubjects(base, 'psychiatrist')[0].detail,
     'psyche 40 · Feral — +15% attack (min +2), −10% max HP',
     'the selector labels the condition the arena will actually apply'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('wave26FinePrint.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave26FinePrint.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

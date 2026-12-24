@@ -22,6 +22,7 @@ import type {
 import { arenaGearSummaryForCombat } from './arenaGear';
 import { arenaBoonSummaryForCombat } from './arenaHonour';
 import { arenaFallenFervor } from './arenaFallen';
+import { LEGACY_VERDICT_DELTAS, isSpectacleVerdict } from './verdictMemory';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -284,9 +285,24 @@ export function deriveCrowd(input: BoutNarrativeInput): BoutCrowd {
     crowd = crowdAfterIntervention(crowd, kind as SpectacleInterventionKind);
   }
   const verdict = input.combat.spectacleVerdict;
-  if (verdict === 'humiliate') crowd = normalizeCrowdForVerdict(crowd, +16, -6, -2);
-  else if (verdict === 'slay') crowd = normalizeCrowdForVerdict(crowd, +14, -4, +6);
-  else if (verdict === 'spare') crowd = normalizeCrowdForVerdict(crowd, -10, +2, -8);
+  if (isSpectacleVerdict(verdict)) {
+    // Wave 96 (W2-PSY-91A): the thumb remembers. A bout resolved by the
+    // current engine carries the stamped payout (satiety ladder + chant,
+    // already clamped against the pre-verdict crowd); a legacy save with a
+    // verdict but no payout keeps the pre-Wave-96 fresh-crowd constants.
+    const stamped = input.combat.spectacleVerdictPayout;
+    const stampedDeltas =
+      stamped && stamped.choice === verdict && stamped.applied ? stamped.applied : null;
+    const legacy = LEGACY_VERDICT_DELTAS[verdict];
+    const deltas =
+      stampedDeltas &&
+      Number.isFinite(stampedDeltas.fervor) &&
+      Number.isFinite(stampedDeltas.boredom) &&
+      Number.isFinite(stampedDeltas.bloodlust)
+        ? stampedDeltas
+        : legacy;
+    crowd = normalizeCrowdForVerdict(crowd, deltas.fervor, deltas.boredom, deltas.bloodlust);
+  }
   return crowd;
 }
 

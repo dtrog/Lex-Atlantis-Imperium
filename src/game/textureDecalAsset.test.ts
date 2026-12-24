@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -30,7 +31,8 @@ function parseGlbJson(path: string): Record<string, any> {
   return JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
 }
 
-test('the Basilica rose-window GLB is the first real textured asset: 2 embedded images, 256 tris, real hash', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Basilica rose-window GLB is the first real textured asset: 2 embedded images, 256 tris, real hash', () => {
   const root = process.cwd();
   const manifest = JSON.parse(
     readFileSync(join(root, 'docs/blender/basilica_rose_window_manifest.json'), 'utf8'),
@@ -66,9 +68,8 @@ test('the Basilica rose-window GLB is the first real textured asset: 2 embedded 
   assert.equal(existsSync(preview), true, 'rose preview exists');
   assert.equal(statSync(preview).size, manifest.preview.bytes);
   assert.equal(createHash('sha256').update(readFileSync(preview)).digest('hex'), manifest.preview.sha256);
-});
-
-test('the generated textures are real, hashed and carry their prompts/provenance', () => {
+}],
+  ['the generated textures are real, hashed and carry their prompts/provenance', () => {
   const root = process.cwd();
   const manifest = JSON.parse(
     readFileSync(join(root, 'docs/blender/generated_textures_manifest.json'), 'utf8'),
@@ -93,4 +94,26 @@ test('the generated textures are real, hashed and carry their prompts/provenance
   assert.ok(wide, 'wide generated marble variant exists');
   assert.ok(manifest.files.find((file) => file.path.endsWith('/arena_sand.jpg')), 'Wave-6 sand exists');
   assert.ok(manifest.files.find((file) => file.path.endsWith('/oxblood_damask.jpg')), 'Wave-6 damask exists');
+}],
+];
+
+
+test('textureDecalAsset.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'textureDecalAsset.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

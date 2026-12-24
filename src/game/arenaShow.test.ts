@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,6 +29,7 @@ import {
   startArenaShow,
 } from './arenaShow';
 import { createSavePayload } from './saveSystem';
+import { contactMsForShowStyle } from './arenaFinisher';
 import type {
   ArenaShowFighterState,
   ArenaShowHazard,
@@ -276,16 +278,16 @@ function duel(
 // Constants, helpers, startArenaShow (§1.1, §1.2)
 // ---------------------------------------------------------------------------
 
-test('Wave 7 constants match the contract', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 7 constants match the contract', () => {
   assert.equal(ARENA_SHOW_STEP_MS, 50);
   assert.deepEqual([...ARENA_SHOW_LIVE_BET_STAKES], [25, 50, 100, 250]);
   assert.equal(ARENA_SHOW_LIVE_BET_OPEN_CAP, 4);
   assert.equal(ARENA_SHOW_TEAM_BUFF_MS, 12000);
   assert.deepEqual(ARENA_SHOW_FIELD, { minX: 0.35, maxX: 4.65, minY: 0.35, maxY: 3.65 });
   assert.ok(ARENA_SHOW_DAMAGE_SCALE > 0 && ARENA_SHOW_DAMAGE_SCALE < 1, 'show damage is scaled');
-});
-
-test('startArenaShow is idempotent and inert on non-player phases or empty sides', () => {
+}],
+  ['startArenaShow is idempotent and inert on non-player phases or empty sides', () => {
   const campaign = makeCampaign();
   const base = makeCombat(campaign, [
     makeUnit('hero', 'player'),
@@ -313,9 +315,8 @@ test('startArenaShow is idempotent and inert on non-player phases or empty sides
   const snapshot = clone(base);
   startArenaShow(base, campaign);
   assert.deepEqual(base, snapshot, 'startArenaShow never mutates its input');
-});
-
-test('startArenaShow builds the runtime, resets counters and preserves arena metadata', () => {
+}],
+  ['startArenaShow builds the runtime, resets counters and preserves arena metadata', () => {
   const campaign = makeCampaign();
   const wager = { kind: 'win' as const, amount: 50, odds: 2, placedTurn: 1 };
   const demand = { id: 'demand_1', kind: 'first_blood' as const, label: 'First Blood', line: 'x', rewardDinarii: 10, rewardFervor: 1, rewardFame: 1, failureBoredom: 1 };
@@ -399,9 +400,8 @@ test('startArenaShow builds the runtime, resets counters and preserves arena met
   assert.equal(started.logs[0].turn, 1);
   assert.match(started.logs[0].text, /gates open/i);
   assert.equal(started.logs.filter((entry) => entry.id.startsWith('log_show_start')).length, 1);
-});
-
-test('formation uses deterministic float coordinates, bounds, facing, and leaves the dead alone', () => {
+}],
+  ['formation uses deterministic float coordinates, bounds, facing, and leaves the dead alone', () => {
   const campaign = makeCampaign();
   const houseSpecs: Array<[string, number, number]> = [
     ['h1', 2, 1],
@@ -453,9 +453,8 @@ test('formation uses deterministic float coordinates, bounds, facing, and leaves
     const after = [...house, deadHouse, ...enemies][i];
     assert.deepEqual(before, after, 'input units were not mutated by startArenaShow');
   }
-});
-
-test('burning_sand seeds one burning_oil hazard per oil_trench tile, sorted y then x', () => {
+}],
+  ['burning_sand seeds one burning_oil hazard per oil_trench tile, sorted y then x', () => {
   const campaign = makeCampaign();
   const units = [makeUnit('hero', 'player'), makeUnit('enemy', 'enemy')];
   const base = makeCombat(campaign, units, { arenaStipulation: 'burning_sand' });
@@ -486,9 +485,8 @@ test('burning_sand seeds one burning_oil hazard per oil_trench tile, sorted y th
     );
     assert.deepEqual(other.arenaShow!.hazards, [], `${String(stipulation)} has no hazards`);
   }
-});
-
-test('beast heuristics cover all three detection routes and the documented numbers', () => {
+}],
+  ['beast heuristics cover all three detection routes and the documented numbers', () => {
   const archetypeBeast = buildArenaShowFighterState(
     makeUnit('e1', 'enemy', { beastArchetype: 'dire_wolf', name: 'Something' })
   );
@@ -525,9 +523,8 @@ test('beast heuristics cover all three detection routes and the documented numbe
     makeUnit('e3', 'enemy', { beastArchetype: 'arena_lion', abilityIds: ['cryo_sanction', 'beast_firebreath'] })
   );
   assert.equal(elemental.specialElement, 'cryo');
-});
-
-test('humanoid heuristics follow the §1.2 table (weapons, ranges, intervals, speeds, casters)', () => {
+}],
+  ['humanoid heuristics follow the §1.2 table (weapons, ranges, intervals, speeds, casters)', () => {
   const table: Array<[string, string, number, number, number, string]> = [
     ['retiarius', 'thrust', 1.45, 1200, 1.55, 'Energy Trident'],
     ['murmillo', 'slash', 1.05, 1100, 1.35, 'Gladius & Scutum'],
@@ -578,9 +575,8 @@ test('humanoid heuristics follow the §1.2 table (weapons, ranges, intervals, sp
   assert.equal(heroById.weaponLabel, 'Gladius & Scutum');
   assert.equal(heroById.attackIntervalMs, 1050);
   assert.equal(heroById.moveSpeed, 1.5);
-});
-
-test('ability fallback: no visualArchetype + ranged ability → cast; melee → slash; first non-physical element wins', () => {
+}],
+  ['ability fallback: no visualArchetype + ranged ability → cast; melee → slash; first non-physical element wins', () => {
   const ranged = buildArenaShowFighterState(
     makeUnit('mystery_1', 'enemy', { abilityIds: ['cryo_sanction'] })
   );
@@ -620,9 +616,8 @@ test('ability fallback: no visualArchetype + ranged ability → cast; melee → 
   ]) {
     assert.ok(styles.has(buildArenaShowFighterState(unit).attackStyle));
   }
-});
-
-test('startArenaShow tolerates partial/corrupt input and returns finite values', () => {
+}],
+  ['startArenaShow tolerates partial/corrupt input and returns finite values', () => {
   const campaign = makeCampaign();
   // A side-less card is refused rather than thrown.
   const empty = { ...makeCombat(campaign, []), units: undefined as unknown as CombatUnit[] };
@@ -640,13 +635,8 @@ test('startArenaShow tolerates partial/corrupt input and returns finite values',
   // NaN hp is not alive and gets no fighter state.
   assert.equal(started.arenaShow!.fighters.ghost, undefined);
   assert.equal(started.units.find((u) => u.id === 'ghost')?.hp, 0);
-});
-
-// ---------------------------------------------------------------------------
-// advanceArenaShow — gates, fixed steps, both endings
-// ---------------------------------------------------------------------------
-
-test('advanceArenaShow is a no-op for invalid dt, legacy cards, terminal phases and finished shows', () => {
+}],
+  ['advanceArenaShow is a no-op for invalid dt, legacy cards, terminal phases and finished shows', () => {
   const campaign = makeCampaign();
   const started = startWith(campaign, [
     makeUnit('hero', 'player'),
@@ -678,9 +668,8 @@ test('advanceArenaShow is a no-op for invalid dt, legacy cards, terminal phases 
   const finishedResult = advanceArenaShow(campaign, finished, 100);
   assert.equal(finishedResult.combat, finished);
   assert.deepEqual(finishedResult.events, []);
-});
-
-test('advanceArenaShow caps a call at 2000 ms, allows a final partial step, and maps 8 s show turns', () => {
+}],
+  ['advanceArenaShow caps a call at 2000 ms, allows a final partial step, and maps 8 s show turns', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'murmillo',
@@ -718,9 +707,8 @@ test('advanceArenaShow caps a call at 2000 ms, allows a final partial step, and 
   assert.equal(fifth.combat.turn, 2);
   combat = fifth.combat;
   assert.equal(combat.arenaShow!.finished, false);
-});
-
-test('the show auto-resolves to victory with no AP, no input and no move events', () => {
+}],
+  ['the show auto-resolves to victory with no AP, no input and no move events', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'sovereign',
@@ -768,9 +756,8 @@ test('the show auto-resolves to victory with no AP, no input and no move events'
   assert.deepEqual(final.arenaShow!.pendingStrikes, []);
   assert.equal(final.arenaShow!.teamBuff, null);
   assertFiniteDeep(final);
-});
-
-test('the show auto-resolves to defeat when the house falls', () => {
+}],
+  ['the show auto-resolves to defeat when the house falls', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'murmillo',
@@ -798,13 +785,8 @@ test('the show auto-resolves to defeat when the house falls', () => {
   assert.ok(result.events.some((event) => event.kind === 'defeat' && event.unitId === 'hero'));
   assert.equal(result.combat.arenaShow!.lastFall?.side, 'house');
   assert.deepEqual(result.combat.arenaShow!.pendingStrikes, []);
-});
-
-// ---------------------------------------------------------------------------
-// Windups, styles, damage, combos, teams and hazards
-// ---------------------------------------------------------------------------
-
-test('melee attacks telegraph at +220 ms, resolve only when due, and use the documented label/formula', () => {
+}],
+  ['melee attacks resolve on the slash contact key (+260 ms), only when due, and use the documented label/formula', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'murmillo',
@@ -845,7 +827,7 @@ test('melee attacks telegraph at +220 ms, resolve only when due, and use the doc
   assert.equal(strike.id, 'show_strike_1');
   assert.equal(strike.attackerId, 'hero');
   assert.equal(strike.targetId, 'enemy');
-  assert.equal(strike.dueAtMs, 270);
+  assert.equal(strike.dueAtMs, 310);
   assert.equal(strike.isRanged, false);
   assert.equal(strike.isHeavy, false);
   assert.equal(strike.isSpecial, false);
@@ -859,14 +841,14 @@ test('melee attacks telegraph at +220 ms, resolve only when due, and use the doc
   assert.equal(windup.combat.arenaShow!.fighters.hero.cooldownMs, 1100);
   assert.equal(windup.combat.arenaShow!.sequence, 1);
 
-  // Not yet due: 220 ms more would be due, so stop at 150 ms of extra time.
-  const early = advanceArenaShow(windup.campaign, windup.combat, 150);
+  // Not yet due: 260 ms more would be due, so stop at 200 ms of extra time.
+  const early = advanceArenaShow(windup.campaign, windup.combat, 200);
   assert.equal(early.combat.arenaShow!.pendingStrikes.length, 1);
   assert.deepEqual(early.events, []);
   assert.equal(early.combat.units.find((u) => u.id === 'enemy')!.hp, 200);
 
-  const landing = advanceArenaShow(early.campaign, early.combat, 70);
-  assert.equal(landing.combat.arenaShow!.elapsedMs, 270);
+  const landing = advanceArenaShow(early.campaign, early.combat, 60);
+  assert.equal(landing.combat.arenaShow!.elapsedMs, 310);
   assert.equal(landing.combat.arenaShow!.pendingStrikes.length, 0);
   assert.equal(landing.events.length, 1);
   const hit = landing.events[0];
@@ -888,9 +870,8 @@ test('melee attacks telegraph at +220 ms, resolve only when due, and use the doc
   assert.equal(landing.combat.units.find((u) => u.id === 'enemy')!.hp, 200 - damage);
   assert.equal(landing.combat.units.find((u) => u.id === 'enemy')!.prime, null);
   assert.equal(landing.combat.combosTriggered, 0);
-});
-
-test('the fourth humanoid attack is a heavy elemental power strike with +70 ms windup and ×1.35 cooldown', () => {
+}],
+  ['the fourth humanoid attack is a heavy elemental power strike on the same slash contact key with ×1.35 cooldown', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'murmillo',
@@ -921,7 +902,7 @@ test('the fourth humanoid attack is a heavy elemental power strike with +70 ms w
   assert.equal(event.isAoE, true);
 
   const strike = windup.combat.arenaShow!.pendingStrikes[0];
-  assert.equal(strike.dueAtMs, 340);
+  assert.equal(strike.dueAtMs, 310);
   assert.equal(strike.isHeavy, true);
   assert.equal(strike.isSpecial, true);
   assert.equal(strike.isRanged, false);
@@ -930,7 +911,7 @@ test('the fourth humanoid attack is a heavy elemental power strike with +70 ms w
   assert.equal(windup.combat.arenaShow!.fighters.hero.cooldownMs, Math.round(1100 * 1.35));
   assert.equal(windup.combat.arenaShow!.fighters.hero.attacksMade, 4);
 
-  const landing = advanceArenaShow(windup.campaign, windup.combat, 290);
+  const landing = advanceArenaShow(windup.campaign, windup.combat, 260);
   const hit = landing.events.find((e) => e.kind === 'hit')!;
   assert.ok(hit);
   assert.equal(hit.element, 'cryo');
@@ -941,9 +922,8 @@ test('the fourth humanoid attack is a heavy elemental power strike with +70 ms w
   assert.equal(landing.combat.units.find((u) => u.id === 'enemy')!.prime, 'frosted');
   assert.equal(landing.combat.combosTriggered, 0);
   assert.match(landing.combat.logs.map((l) => l.text).join('\n'), /power strike/i);
-});
-
-test('caster basics use their element, cast at range with a +360 ms projectile and specialEvery 3', () => {
+}],
+  ['caster basics use their element, cast at range on the cast contact key (+322.4 ms) and specialEvery 3', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'logician',
@@ -975,14 +955,14 @@ test('caster basics use their element, cast at range with a +360 ms projectile a
   const strike = windup.combat.arenaShow!.pendingStrikes[0];
   assert.equal(strike.isRanged, true);
   assert.equal(strike.style, 'cast');
-  assert.equal(strike.dueAtMs, 410);
+  assert.equal(strike.dueAtMs, 372.4);
   assert.equal(strike.isHeavy, false);
   assert.equal(strike.element, 'volt');
   assert.equal(windup.combat.arenaShow!.fighters.hero.cooldownMs, 1450);
   assert.equal(windup.combat.arenaShow!.fighters.hero.specialEvery, 3);
 
-  const landing = advanceArenaShow(windup.campaign, windup.combat, 360);
-  assert.equal(landing.combat.arenaShow!.elapsedMs, 410);
+  const landing = advanceArenaShow(windup.campaign, windup.combat, 330);
+  assert.equal(landing.combat.arenaShow!.elapsedMs, 380);
   const hit = landing.events.find((e) => e.kind === 'hit')!;
   assert.ok(hit);
   assert.equal(hit.element, 'volt');
@@ -992,9 +972,8 @@ test('caster basics use their element, cast at range with a +360 ms projectile a
   assert.equal(hit.attackStyle, 'cast');
   assert.equal(hit.isRanged, true);
   assert.equal(landing.combat.units.find((u) => u.id === 'enemy')!.prime, 'charged');
-});
-
-test('an out-of-range fighter walks toward its target, taking the moveSpeed × dt step and clamping to the field', () => {
+}],
+  ['an out-of-range fighter walks toward its target, taking the moveSpeed × dt step and clamping to the field', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 200, attack: 1 });
   const enemy = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', hp: 200, attack: 1 });
@@ -1017,9 +996,8 @@ test('an out-of-range fighter walks toward its target, taking the moveSpeed × d
   assert.ok(bounded.x <= 4.65 && bounded.x >= 0.35);
   assert.ok(bounded.y <= 3.65 && bounded.y >= 0.35);
   assertFiniteDeep(far.combat);
-});
-
-test('primes apply only on un-comboed elemental strikes; physical strikes apply none', () => {
+}],
+  ['primes apply only on un-comboed elemental strikes; physical strikes apply none', () => {
   const campaign = makeCampaign();
   // Pyro special (4th attack) on an unprimed target.
   let combat = duel(campaign, { abilityIds: ['promethium_igniter'] }, { hp: 300, maxHp: 300 }, {});
@@ -1037,14 +1015,13 @@ test('primes apply only on un-comboed elemental strikes; physical strikes apply 
   let plain = duel(campaign, { abilityIds: [] }, { hp: 300, maxHp: 300, prime: 'frosted' }, {});
   plain = freezeFighter(plain, 'enemy');
   const plainResult = advanceArenaShow(campaign, plain, 50);
-  const plainDelivery = advanceArenaShow(plainResult.campaign, plainResult.combat, 220);
+  const plainDelivery = advanceArenaShow(plainResult.campaign, plainResult.combat, 260);
   const plainHit = plainDelivery.events.find((e) => e.kind === 'hit')!;
   assert.equal(plainHit.element, 'physical');
   assert.equal(plainHit.appliedPrime, undefined);
   assert.equal(plainDelivery.combat.units.find((u) => u.id === 'enemy')!.prime, 'frosted');
-});
-
-test('thermal shatter consumes the prime, multiplies final damage by 1.8, emits combo, and counts combosTriggered', () => {
+}],
+  ['thermal shatter consumes the prime, multiplies final damage by 1.8, emits combo, and counts combosTriggered', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'sentinel',
@@ -1105,9 +1082,8 @@ test('thermal shatter consumes the prime, multiplies final damage by 1.8, emits 
   assert.equal(landing.combat.units.find((u) => u.id === 'enemy')!.prime, null);
   assert.equal(landing.combat.combosTriggered, 1);
   assert.match(landing.combat.logs.map((l) => l.text).join('\n'), /THERMAL SHATTER/);
-});
-
-test('superconduct stuns the target for 1200 ms and emits stunApplied', () => {
+}],
+  ['superconduct stuns the target for 1200 ms and emits stunApplied', () => {
   const campaign = makeCampaign();
   let combat = duel(
     campaign,
@@ -1134,9 +1110,8 @@ test('superconduct stuns the target for 1200 ms and emits stunApplied', () => {
   // The stunned target cannot attack.
   const enemy = after.combat.units.find((u) => u.id === 'enemy')!;
   assert.equal(enemy.hp, 500 - Math.round(windup.combat.arenaShow!.pendingStrikes[0].damage * 1.45));
-});
-
-test('overload splashes 8 shield-then-HP damage to other enemies within 0.9, kills can pay a live ticket', () => {
+}],
+  ['overload splashes 8 shield-then-HP damage to other enemies within 0.9, kills can pay a live ticket', () => {
   const campaign = makeCampaign(1000);
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'sentinel',
@@ -1247,9 +1222,8 @@ test('overload splashes 8 shield-then-HP damage to other enemies within 0.9, kil
   assert.equal(after.arenaShow!.lastFall?.victimId, 'enemy_b');
   assert.equal(after.arenaShow!.lastFall?.side, 'enemy');
   assert.equal(after.arenaShow!.finished, false, 'two enemies still stand');
-});
-
-test('burning oil ticks on schedule, is absorbed by shield then HP, and emits attacker-less pyro hit events', () => {
+}],
+  ['burning oil ticks on schedule, is absorbed by shield then HP, and emits attacker-less pyro hit events', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', {
     visualArchetype: 'murmillo',
@@ -1299,9 +1273,8 @@ test('burning oil ticks on schedule, is absorbed by shield then HP, and emits at
   const next = advanceArenaShow(tick.campaign, tick.combat, 1000);
   assert.equal(next.combat.units.find((u) => u.id === 'hero')!.hp, 93, 'second tick: 98 − 5');
   assert.equal(next.combat.arenaShow!.hazards[0].nextTickAtMs, 2700, 'the 1800 tick set now + 900');
-});
-
-test('hazards expire when now passes a non-zero expiresAtMs and a hazard that ends the show stops the clock', () => {
+}],
+  ['hazards expire when now passes a non-zero expiresAtMs and a hazard that ends the show stops the clock', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, maxHp: 100, attack: 0 });
   const enemy = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', hp: 500, maxHp: 500, attack: 0 });
@@ -1346,13 +1319,8 @@ test('hazards expire when now passes a non-zero expiresAtMs and a hazard that en
   assert.equal(defeat.attackerId, undefined, 'a hazard death has no attacker');
   assert.equal(defeat.strikeId, undefined);
   assert.deepEqual(stopped.combat.arenaShow!.pendingStrikes, []);
-});
-
-// ---------------------------------------------------------------------------
-// Team buffs, haste, stun, targeting, separation
-// ---------------------------------------------------------------------------
-
-test('haste and team buffs stack multiplicatively for speed; laurels boosts damage; chant speeds cooldowns', () => {
+}],
+  ['haste and team buffs stack multiplicatively for speed; laurels boosts damage; chant speeds cooldowns', () => {
   const campaign = makeCampaign();
   const makeFar = (patchTeam: (c: CombatState) => CombatState, haste: number) => {
     let combat = duel(campaign, {}, {}, {});
@@ -1414,9 +1382,8 @@ test('haste and team buffs stack multiplicatively for speed; laurels boosts dama
   assert.equal(cooldownFor(false, 0), 1100);
   assert.equal(cooldownFor(true, 0), Math.round(1100 / 1.2));
   assert.equal(cooldownFor(true, 500), Math.round(1100 / (1.2 * 1.15)));
-});
-
-test('team buff and haste expire only after their deadline, and timers never go negative', () => {
+}],
+  ['team buff and haste expire only after their deadline, and timers never go negative', () => {
   const campaign = makeCampaign();
   let combat = duel(campaign, {}, { attack: 0 }, {});
   combat = position(combat, { hero: { x: 0.6, y: 2 }, enemy: { x: 4.6, y: 2 } });
@@ -1433,9 +1400,8 @@ test('team buff and haste expire only after their deadline, and timers never go 
   assert.equal(after.combat.arenaShow!.elapsedMs, 200);
   assert.equal(after.combat.arenaShow!.teamBuff, null, 'now > expiresAt expires the buff');
   assert.equal(after.combat.arenaShow!.fighters.hero.hasteMs, 0);
-});
-
-test('a stunned fighter neither moves nor attacks until its stun runs out, and cooldowns still tick down', () => {
+}],
+  ['a stunned fighter neither moves nor attacks until its stun runs out, and cooldowns still tick down', () => {
   const campaign = makeCampaign();
   let combat = duel(campaign, {}, { attack: 0 }, {});
   combat = freezeFighter(combat, 'enemy');
@@ -1462,9 +1428,8 @@ test('a stunned fighter neither moves nor attacks until its stun runs out, and c
   const still = advanceArenaShow(campaign, far, 300);
   const after = still.combat.units.find((u) => u.id === 'hero')!;
   assert.deepEqual([after.x, after.y], [before.x, before.y]);
-});
-
-test('target choice: nearest, then lower HP, then lower id; surviving targets are kept', () => {
+}],
+  ['target choice: nearest, then lower HP, then lower id; surviving targets are kept', () => {
   const campaign = makeCampaign();
   const make = (enemyHpA: number, enemyHpB: number, extra?: Partial<CombatUnit>) => {
     const house = makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 300, attack: 1 });
@@ -1482,9 +1447,8 @@ test('target choice: nearest, then lower HP, then lower id; surviving targets ar
   assert.equal(make(20, 30), 'enemy_a');
   // Equal HP: lower id wins.
   assert.equal(make(25, 25), 'enemy_a');
-});
-
-test('separation keeps living units off the exact same coordinates and inside the field', () => {
+}],
+  ['separation keeps living units off the exact same coordinates and inside the field', () => {
   const campaign = makeCampaign();
   const a = makeUnit('a', 'player', { visualArchetype: 'murmillo', hp: 500, attack: 0, x: 2, y: 2 });
   const b = makeUnit('b', 'player', { visualArchetype: 'murmillo', hp: 500, attack: 0, x: 2, y: 2 });
@@ -1526,13 +1490,8 @@ test('separation keeps living units off the exact same coordinates and inside th
       );
     }
   }
-});
-
-// ---------------------------------------------------------------------------
-// Lazy runtime, determinism, event envelope, corrupt input
-// ---------------------------------------------------------------------------
-
-test('lazily added beasts get fighter state, clamped coordinates, and pending strikes to dead/missing units are dropped', () => {
+}],
+  ['lazily added beasts get fighter state, clamped coordinates, and pending strikes to dead/missing units are dropped', () => {
   const campaign = makeCampaign();
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo' }),
@@ -1604,9 +1563,8 @@ test('lazily added beasts get fighter state, clamped coordinates, and pending st
   assert.equal(after.fighters.hero.weaponLabel, prevHero.weaponLabel);
   assert.equal(after.fighters.dead_enemy, undefined, 'dead units without a previous state are not added');
   assert.equal(show.pendingStrikes.every((s) => s.id !== 'keep'), true, 'input was not mutated');
-});
-
-test('determinism: equal inputs + equal dt deep-equal; valid calls never mutate their inputs', () => {
+}],
+  ['determinism: equal inputs + equal dt deep-equal; valid calls never mutate their inputs', () => {
   const campaignA = makeCampaign();
   const base = createCombatEncounter(campaignA.nations[0], 'gladiator_games', campaignA);
   const started = startArenaShow({ ...base, arenaStipulation: 'burning_sand' }, campaignA);
@@ -1629,9 +1587,8 @@ test('determinism: equal inputs + equal dt deep-equal; valid calls never mutate 
   assert.deepEqual(runOne.campaign, runTwo.campaign);
   assert.deepEqual(runOne.events, runTwo.events);
   assert.deepEqual(runOne.messages, runTwo.messages);
-});
-
-test('event envelope: one sequence bump per call, show_<seq>_<i> ids, stepIndex i, and no bump without events', () => {
+}],
+  ['event envelope: one sequence bump per call, show_<seq>_<i> ids, stepIndex i, and no bump without events', () => {
   const campaign = makeCampaign();
   let combat = duel(campaign, {}, { attack: 0 }, {});
   combat = freezeFighter(combat, 'enemy');
@@ -1655,7 +1612,7 @@ test('event envelope: one sequence bump per call, show_<seq>_<i> ids, stepIndex 
   assert.equal(attackCall.combat.lastActionEvents!.length, 1);
 
   // Crossing the windup in the next call bumps once and starts at index 0 again.
-  const hitCall = advanceArenaShow(attackCall.campaign, attackCall.combat, 220);
+  const hitCall = advanceArenaShow(attackCall.campaign, attackCall.combat, 260);
   assert.equal(hitCall.combat.lastActionSeq, 2);
   hitCall.events.forEach((event, index) => {
     assert.equal(event.seq, 2);
@@ -1668,7 +1625,7 @@ test('event envelope: one sequence bump per call, show_<seq>_<i> ids, stepIndex 
   // A pre-existing lastActionSeq continues from it.
   let carried = withRuntime(attackCall.combat, {});
   carried = { ...carried, lastActionSeq: 7 };
-  const carriedCall = advanceArenaShow(campaign, carried, 220);
+  const carriedCall = advanceArenaShow(campaign, carried, 260);
   assert.equal(carriedCall.combat.lastActionSeq, 8);
   assert.ok(carriedCall.events.every((event) => event.id.startsWith('show_8_')));
 
@@ -1692,13 +1649,8 @@ test('event envelope: one sequence bump per call, show_<seq>_<i> ids, stepIndex 
     assert.equal(event.stepIndex, index);
     assert.equal(event.seq, 1);
   });
-});
-
-// ---------------------------------------------------------------------------
-// Live book (§1.5)
-// ---------------------------------------------------------------------------
-
-test('liveBookOdds uses living hp + 3×attack + 2×armor, clamps and rounds, and stays finite on corrupt data', () => {
+}],
+  ['liveBookOdds uses living hp + 3×attack + 2×armor, clamps and rounds, and stays finite on corrupt data', () => {
   const campaign = makeCampaign();
   const units = [
     makeUnit('h1', 'player', { hp: 50, attack: 10, armor: 2 }),
@@ -1743,9 +1695,8 @@ test('liveBookOdds uses living hp + 3×attack + 2×armor, clamps and rounds, and
   assert.ok(corrupt.house >= 1.15 && corrupt.enemy >= 1.15);
   assert.ok(corrupt.housePower >= 0 && corrupt.enemyPower >= 0);
   assert.doesNotThrow(() => liveBookOdds(null as unknown as CombatState));
-});
-
-test('placeArenaShowLiveBet gates every refusal and returns the same references', () => {
+}],
+  ['placeArenaShowLiveBet gates every refusal and returns the same references', () => {
   const campaign = makeCampaign(1000);
   const live = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20 }),
@@ -1786,9 +1737,8 @@ test('placeArenaShowLiveBet gates every refusal and returns the same references'
   // NaN purse is not "infinite money".
   const nanPurse = { ...campaign, dinarii: NaN };
   assert.equal(placeArenaShowLiveBet(nanPurse, live, 'house', 25).ok, false);
-});
-
-test('placeArenaShowLiveBet deducts once, locks odds, enforces the open cap, and prunes settled history to 24', () => {
+}],
+  ['placeArenaShowLiveBet deducts once, locks odds, enforces the open cap, and prunes settled history to 24', () => {
   let campaign = makeCampaign(1000);
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20, armor: 4 }),
@@ -1870,9 +1820,8 @@ test('placeArenaShowLiveBet deducts once, locks odds, enforces the open cap, and
   assert.equal(newTicket.amount, 25);
   assert.equal(newTicket.round, 6, 'ticket rides the open market round');
   assert.equal(pruned.combat.arenaShow!.sequence, combat.arenaShow!.sequence + 1);
-});
-
-test('fall resolution pays winning tickets once, marks losers, updates market/lastFall, and survives the final fall', () => {
+}],
+  ['fall resolution pays winning tickets once, marks losers, updates market/lastFall, and survives the final fall', () => {
   const campaign = makeCampaign(1000);
   let combat = duel(campaign, { attack: 20 }, { hp: 1, maxHp: 60, attack: 0, armor: 0 }, {});
   let purse = campaign.dinarii;
@@ -1896,13 +1845,13 @@ test('fall resolution pays winning tickets once, marks losers, updates market/la
   assert.equal(windup.events[0].kind, 'attack');
   assert.equal(windup.combat.arenaShow!.liveBets.length, 2, 'no fall yet');
   const housePayout = Math.round(100 * houseOdds);
-  const hitCall = advanceArenaShow(windup.campaign, windup.combat, 220);
+  const hitCall = advanceArenaShow(windup.campaign, windup.combat, 260);
   const after = hitCall.combat;
   const show = after.arenaShow!;
 
   assert.equal(after.phase, 'victory', 'the fall was the final blow');
   assert.equal(show.finished, true);
-  assert.equal(show.elapsedMs, 270);
+  assert.equal(show.elapsedMs, 310);
   const [houseBet, enemyBet] = show.liveBets;
   assert.equal(houseBet.settled, true);
   assert.equal(houseBet.won, true);
@@ -1926,9 +1875,8 @@ test('fall resolution pays winning tickets once, marks losers, updates market/la
   assert.deepEqual(again.events, []);
   assert.equal(again.campaign.dinarii, 850 + housePayout);
   assert.equal(again.combat.arenaShow!.liveBets[0].payout, housePayout);
-});
-
-test('a losing live ticket is marked settled with zero payout and the right message; a house fall pays the enemy side', () => {
+}],
+  ['a losing live ticket is marked settled with zero payout and the right message; a house fall pays the enemy side', () => {
   const campaign = makeCampaign(1000);
   let combat = duel(campaign, { hp: 3, maxHp: 60, attack: 0 }, { attack: 60, hp: 300, maxHp: 300, armor: 0 }, {});
   // Freeze the house so the enemy lands the only blow.
@@ -1965,9 +1913,8 @@ test('a losing live ticket is marked settled with zero payout and the right mess
   assert.equal(final.arenaShow!.lastFall?.victimId, 'hero');
   assert.deepEqual(result.messages, [`The fall pays your live ticket: +${payout} DA.`, 'Your live ticket is lost.']);
   assert.match(final.logs[0].text, /defeat/i);
-});
-
-test('a fall after 8 seconds records cycle 2 on lastFall and the market', () => {
+}],
+  ['a fall after 8 seconds records cycle 2 on lastFall and the market', () => {
   const campaign = makeCampaign(1000);
   let combat = duel(campaign, { hp: 1, maxHp: 60, attack: 0, armor: 0 }, { hp: 300, maxHp: 300, attack: 60, armor: 0 }, {});
   combat = freezeFighter(combat, 'hero');
@@ -1985,9 +1932,8 @@ test('a fall after 8 seconds records cycle 2 on lastFall and the market', () => 
   assert.equal(final.arenaShow!.liveMarket.lastFallCycle, 2);
   assert.equal(final.arenaShow!.liveMarket.round, 1);
   assert.equal(final.arenaShow!.liveBets[0].won, true);
-});
-
-test('finish refunds unsettled live bets when a show ends without a fall, exactly once', () => {
+}],
+  ['finish refunds unsettled live bets when a show ends without a fall, exactly once', () => {
   const campaign = makeCampaign(1000);
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20 }),
@@ -2023,9 +1969,8 @@ test('finish refunds unsettled live bets when a show ends without a fall, exactl
   assert.equal(again.combat, after);
   assert.deepEqual(again.events, []);
   assert.equal(again.campaign.dinarii, 1000);
-});
-
-test('externally killed units run the same fall settlement once — winning tickets pay instead of refunding', () => {
+}],
+  ['externally killed units run the same fall settlement once — winning tickets pay instead of refunding', () => {
   const campaign = makeCampaign(1000);
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20 }),
@@ -2087,9 +2032,8 @@ test('externally killed units run the same fall settlement once — winning tick
   assert.deepEqual(again.events, []);
   assert.equal(again.campaign.dinarii, 925 + housePayout);
   assert.deepEqual(after.arenaShow!.handledDeaths, ['enemy']);
-});
-
-test('each externally killed unit settles exactly one fall across calls (handledDeaths is durable)', () => {
+}],
+  ['each externally killed unit settles exactly one fall across calls (handledDeaths is durable)', () => {
   const campaign = makeCampaign(1000);
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20 }),
@@ -2139,9 +2083,8 @@ test('each externally killed unit settles exactly one fall across calls (handled
   assert.equal(second.combat.arenaShow!.liveWinnings, firstPayout + secondPayout);
   assert.equal(second.campaign.dinarii, secondPlaced.campaign.dinarii + secondPayout);
   assert.equal(second.combat.arenaShow!.liveBets.every((bet) => bet.settled), true);
-});
-
-test('a mutual wipe is a defeat (house wiped takes precedence) and both falls settle in order', () => {
+}],
+  ['a mutual wipe is a defeat (house wiped takes precedence) and both falls settle in order', () => {
   const campaign = makeCampaign(1000);
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100, attack: 20 }),
@@ -2177,9 +2120,8 @@ test('a mutual wipe is a defeat (house wiped takes precedence) and both falls se
   assert.equal(result.campaign.dinarii, 1000 - 50 + enemyPayout);
   assert.equal(result.events.filter((e) => e.kind === 'defeat').length, 2);
   assert.deepEqual(result.events.filter((e) => e.kind === 'defeat').map((e) => e.unitId), ['hero', 'enemy']);
-});
-
-test('a hazard tick that wipes both sides is a defeat', () => {
+}],
+  ['a hazard tick that wipes both sides is a defeat', () => {
   const campaign = makeCampaign();
   const house = makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 3, maxHp: 3, attack: 0 });
   const enemy = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', hp: 3, maxHp: 3, attack: 0 });
@@ -2195,9 +2137,8 @@ test('a hazard tick that wipes both sides is a defeat', () => {
   assert.equal(result.events.filter((e) => e.kind === 'defeat').length, 2);
   assert.equal(result.combat.enemiesDefeated, 1);
   assert.equal(result.combat.arenaShow!.liveMarket.round, 2, 'two counted falls');
-});
-
-test('refundArenaShowBets refunds each unsettled ticket once and leaves settled history alone', () => {
+}],
+  ['refundArenaShowBets refunds each unsettled ticket once and leaves settled history alone', () => {
   const campaign = makeCampaign(400);
   const base = startWith(campaign, [
     makeUnit('hero', 'player'),
@@ -2248,9 +2189,8 @@ test('refundArenaShowBets refunds each unsettled ticket once and leaves settled 
   assertFiniteDeep(dirty.combat);
   assert.equal(dirty.combat.arenaShow!.liveBets.length, 2, 'null tickets are dropped');
   assert.equal(dirty.combat.arenaShow!.liveBets.every((b) => b.settled), true);
-});
-
-test('isArenaShowLive is true only for an unfinished runtime on a non-terminal card', () => {
+}],
+  ['isArenaShowLive is true only for an unfinished runtime on a non-terminal card', () => {
   const campaign = makeCampaign();
   assert.equal(isArenaShowLive(null), false);
   assert.equal(isArenaShowLive(undefined), false);
@@ -2261,9 +2201,8 @@ test('isArenaShowLive is true only for an unfinished runtime on a non-terminal c
   assert.equal(isArenaShowLive(withRuntime(started, { finished: true })), false);
   assert.equal(isArenaShowLive({ ...started, phase: 'victory' }), false);
   assert.equal(isArenaShowLive({ ...started, phase: 'defeat' }), false);
-});
-
-test('advanceArenaShow is total on corrupt runtime fields and keeps every returned number finite', () => {
+}],
+  ['advanceArenaShow is total on corrupt runtime fields and keeps every returned number finite', () => {
   const campaign = makeCampaign();
   const base = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 100 }),
@@ -2344,16 +2283,14 @@ test('advanceArenaShow is total on corrupt runtime fields and keeps every return
   assertFiniteDeep(paid.campaign);
   assert.equal(typeof paid.campaign.dinarii, 'number');
   assert.equal(paid.campaign.dinarii, 25);
-});
-
-test('arenaShow.ts contains no wall-clock, timer, RNG or DOM dependency', () => {
+}],
+  ['arenaShow.ts contains no wall-clock, timer, RNG or DOM dependency', () => {
   const source = readFileSync(new URL('./arenaShow.ts', import.meta.url), 'utf8');
   for (const banned of ['Math.random', 'Date.now', 'new Date', 'setTimeout', 'setInterval', 'performance.now', 'requestAnimationFrame', 'document.', 'window.']) {
     assert.equal(source.includes(banned), false, `arenaShow.ts must not use ${banned}`);
   }
-});
-
-test('a full gladiator_games encounter runs to a real-time finish with consistent event envelopes', () => {
+}],
+  ['a full gladiator_games encounter runs to a real-time finish with consistent event envelopes', () => {
   const campaign = makeCampaign();
   const base = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const started = startArenaShow(base, campaign);
@@ -2380,13 +2317,8 @@ test('a full gladiator_games encounter runs to a real-time finish with consisten
   assert.equal(final.arenaShow!.teamBuff, null);
   assertFiniteDeep(final);
   assertFiniteDeep(result.campaign);
-});
-
-// ---------------------------------------------------------------------------
-// Wave 8 — Fight Plans
-// ---------------------------------------------------------------------------
-
-test('Wave 8 Fight Plan catalog, labels and defaults match the contract', () => {
+}],
+  ['Wave 8 Fight Plan catalog, labels and defaults match the contract', () => {
   assert.deepEqual(
     ARENA_SHOW_PLANS.map((plan) => plan.id),
     ['balanced', 'ferocity', 'discipline', 'spectacle']
@@ -2413,9 +2345,8 @@ test('Wave 8 Fight Plan catalog, labels and defaults match the contract', () => 
     spectacleAttackRate: 1.12,
     spectaclePowerStrikeShift: 1,
   });
-});
-
-test('Wave 8 startArenaShow initializes balanced, and old runtimes without a plan read balanced', () => {
+}],
+  ['Wave 8 startArenaShow initializes balanced, and old runtimes without a plan read balanced', () => {
   const campaign = makeCampaign();
   const combat = duel(campaign);
   assert.equal(combat.arenaShow!.plan, 'balanced');
@@ -2448,9 +2379,8 @@ test('Wave 8 startArenaShow initializes balanced, and old runtimes without a pla
   const planned = applyPlan(combat, 'discipline');
   const advanced = advanceArenaShow(campaign, planned, 50).combat;
   assert.equal(advanced.arenaShow!.plan, 'discipline', 'advance must carry the chosen plan');
-});
-
-test('Wave 8 setArenaShowPlan gates invalid/absent/non-live/sealed windows and no-ops the same plan', () => {
+}],
+  ['Wave 8 setArenaShowPlan gates invalid/absent/non-live/sealed windows and no-ops the same plan', () => {
   const campaign = makeCampaign();
   const base = duel(campaign);
 
@@ -2552,7 +2482,7 @@ test('Wave 8 setArenaShowPlan gates invalid/absent/non-live/sealed windows and n
   });
   multi = freezeFighter(multi, 'weak');
   multi = freezeFighter(multi, 'strong');
-  const fell = advanceArenaShow(campaign, multi, 300).combat;
+  const fell = advanceArenaShow(campaign, multi, 350).combat;
   assert.equal(fell.arenaShow!.liveMarket.round, 1);
   assert.equal(fell.arenaShow!.finished, false);
   assert.equal(fell.phase, 'player');
@@ -2560,9 +2490,8 @@ test('Wave 8 setArenaShowPlan gates invalid/absent/non-live/sealed windows and n
   assert.equal(afterFall.ok, false);
   assert.equal(afterFall.combat, fell);
   assert.match(afterFall.message, /first fall has sealed/i);
-});
-
-test('Wave 8 ferocity multiplies house outgoing by 1.22 and incoming-to-house by 1.12', () => {
+}],
+  ['Wave 8 ferocity multiplies house outgoing by 1.22 and incoming-to-house by 1.12', () => {
   const campaign = makeCampaign();
   const heroTemplate = makeUnit('hero', 'player', { visualArchetype: 'murmillo', attack: 200, hp: 300 });
   const enemyTemplate = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', attack: 200, hp: 1000 });
@@ -2625,9 +2554,8 @@ test('Wave 8 ferocity multiplies house outgoing by 1.22 and incoming-to-house by
     ferocityResolved.combat.units.find((u) => u.id === 'hero')!.hp,
     300 - ferocityHit.damage
   );
-});
-
-test('Wave 8 discipline multiplies incoming house damage by 0.80 and house attack rate by 0.92, stacking with haste/chant', () => {
+}],
+  ['Wave 8 discipline multiplies incoming house damage by 0.80 and house attack rate by 0.92, stacking with haste/chant', () => {
   const campaign = makeCampaign();
   const cooldownFor = (plan: ArenaShowPlanId, haste = 0, chant = false): number => {
     let c = duel(campaign, {}, { attack: 0 });
@@ -2709,9 +2637,8 @@ test('Wave 8 discipline multiplies incoming house damage by 0.80 and house attac
   };
   assert.equal(houseDamage('discipline'), houseDamage('balanced'));
   assert.equal(houseDamage('spectacle'), houseDamage('balanced'));
-});
-
-test('Wave 8 ferocity outgoing stacks multiplicatively with laurels', () => {
+}],
+  ['Wave 8 ferocity outgoing stacks multiplicatively with laurels', () => {
   const campaign = makeCampaign();
   const heroTemplate = makeUnit('hero', 'player', { visualArchetype: 'murmillo', attack: 200 });
   const enemyTemplate = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', armor: 3 });
@@ -2726,9 +2653,8 @@ test('Wave 8 ferocity outgoing stacks multiplicatively with laurels', () => {
     strike.damage,
     expectedDamage(heroTemplate, enemyTemplate, { attacksMade: 1, damageMult: 1.15, outgoing: 1.22 })
   );
-});
-
-test('Wave 8 spectacle shortens only the house power-strike cadence (every 4→3, every 3→2)', () => {
+}],
+  ['Wave 8 spectacle shortens only the house power-strike cadence (every 4→3, every 3→2)', () => {
   const campaign = makeCampaign();
   const flags = (plan: ArenaShowPlanId, houseEvery: number, enemyEvery: number) => {
     let c = duel(campaign, { attack: 1, hp: 1000 }, { attack: 1, hp: 1000 });
@@ -2768,9 +2694,8 @@ test('Wave 8 spectacle shortens only the house power-strike cadence (every 4→3
   assert.deepEqual(flags('spectacle', 4, 3).enemy, [false, false, true, false], 'enemy cadence unchanged');
   // Floor of 2: a corrupt every-1 value still yields no faster than every 2.
   assert.deepEqual(flags('spectacle', 1, 1).house, [false, true, false, true]);
-});
-
-test('Wave 8 plan modifiers apply to hazard and overload-splash damage on the house only', () => {
+}],
+  ['Wave 8 plan modifiers apply to hazard and overload-splash damage on the house only', () => {
   const campaign = makeCampaign();
   const hazardRun = (plan: ArenaShowPlanId) => {
     let c = startWith(campaign, [
@@ -2844,9 +2769,8 @@ test('Wave 8 plan modifiers apply to hazard and overload-splash damage on the ho
   assert.equal(splash.discipline.enemy, 6, 'round(8 × 0.80)');
   assert.equal(splash.spectacle.enemy, 8);
   assert.equal(splash.discipline.hp, 1000 - splash.discipline.enemy);
-});
-
-test('Wave 8 Fight Plan is deterministic and survives a save round-trip (legacy planless saves read balanced)', () => {
+}],
+  ['Wave 8 Fight Plan is deterministic and survives a save round-trip (legacy planless saves read balanced)', () => {
   const campaign = makeCampaign();
   let base = duel(campaign, { attack: 200, hp: 300 }, { attack: 200, hp: 1000 });
   base = applyPlan(base, 'ferocity');
@@ -2884,13 +2808,8 @@ test('Wave 8 Fight Plan is deterministic and survives a save round-trip (legacy 
   assert.equal(changed.combat.arenaShow!.plan, 'discipline');
   const moved = advanceArenaShow(campaign, changed.combat, 50).combat;
   assert.equal(moved.arenaShow!.plan, 'discipline');
-});
-
-// ---------------------------------------------------------------------------
-// Wave 10 Mob Momentum & Crowd Surge
-// ---------------------------------------------------------------------------
-
-test('Wave 10 constants, start fields, and the total momentum view', () => {
+}],
+  ['Wave 10 constants, start fields, and the total momentum view', () => {
   assert.deepEqual(
     { ...ARENA_SHOW_MOMENTUM_GAIN },
     { houseFall: 55, houseCombo: 15, enemyFallLoss: 25 }
@@ -3018,7 +2937,7 @@ test('Wave 10 constants, start fields, and the total momentum view', () => {
   hugeKill = freezeFighter(hugeKill, 'enemy');
   hugeKill = withRuntime(hugeKill, { momentum: 1e20, surgeUntilMs: 0, surgeCount: 0 });
   const hugeWindup = advanceArenaShow(campaign, hugeKill, 50);
-  const hugeAdvance = advanceArenaShow(hugeWindup.campaign, hugeWindup.combat, 220).combat;
+  const hugeAdvance = advanceArenaShow(hugeWindup.campaign, hugeWindup.combat, 260).combat;
   assert.ok(Number.isFinite(hugeAdvance.arenaShow!.momentum));
   assert.ok(
     hugeAdvance.arenaShow!.momentum! < ARENA_SHOW_SURGE.threshold,
@@ -3026,18 +2945,17 @@ test('Wave 10 constants, start fields, and the total momentum view', () => {
   );
   assert.equal(hugeAdvance.arenaShow!.surgeCount, 1);
   assert.equal(hugeAdvance.arenaShow!.momentum, 54);
-});
-
-test('Wave 10 enemy falls add 55 through strikes, external deaths, hazards and splash kills', () => {
+}],
+  ['Wave 10 enemy falls add 55 through strikes, external deaths, hazards and splash kills', () => {
   const campaign = makeCampaign();
 
   // A strike that kills the last enemy: the final blow still counts.
   let strikeKill = duel(campaign, { attack: 20, hp: 300, armor: 0 }, { attack: 0, hp: 1, maxHp: 60, armor: 0 });
   strikeKill = freezeFighter(strikeKill, 'enemy');
   const windup = advanceArenaShow(campaign, strikeKill, 50);
-  const landed = advanceArenaShow(windup.campaign, windup.combat, 220);
+  const landed = advanceArenaShow(windup.campaign, windup.combat, 260);
   assert.equal(landed.combat.phase, 'victory');
-  assert.equal(landed.combat.arenaShow!.elapsedMs, 270);
+  assert.equal(landed.combat.arenaShow!.elapsedMs, 310);
   assert.equal(landed.combat.arenaShow!.momentum, 55);
   assert.equal(landed.combat.arenaShow!.surgeCount, 0);
   // Calling again after the finish is inert and does not re-award the fall.
@@ -3112,16 +3030,15 @@ test('Wave 10 enemy falls add 55 through strikes, external deaths, hazards and s
   assert.equal(splashLanded.combat.enemiesDefeated, 1);
   assert.equal(splashLanded.combat.arenaShow!.momentum, 70, '15 combo + 55 fall, once each');
   assert.equal(splashLanded.combat.arenaShow!.surgeCount, 0);
-});
-
-test('Wave 10 house falls cost 25 clamped at 0; house combos add 15 and enemy combos add nothing', () => {
+}],
+  ['Wave 10 house falls cost 25 clamped at 0; house combos add 15 and enemy combos add nothing', () => {
   const campaign = makeCampaign();
 
   // House fall from momentum 0 clamps to 0.
   let zero = duel(campaign, { hp: 1, maxHp: 60, attack: 0, armor: 0 }, { attack: 60, hp: 300, maxHp: 300 });
   zero = freezeFighter(zero, 'hero');
   const zeroWindup = advanceArenaShow(campaign, zero, 50);
-  const zeroLanded = advanceArenaShow(zeroWindup.campaign, zeroWindup.combat, 220);
+  const zeroLanded = advanceArenaShow(zeroWindup.campaign, zeroWindup.combat, 260);
   assert.equal(zeroLanded.combat.phase, 'defeat');
   assert.equal(zeroLanded.combat.arenaShow!.momentum, 0);
 
@@ -3130,7 +3047,7 @@ test('Wave 10 house falls cost 25 clamped at 0; house combos add 15 and enemy co
   losing = freezeFighter(losing, 'hero');
   losing = withRuntime(losing, { momentum: 40 });
   const losingWindup = advanceArenaShow(campaign, losing, 50);
-  const losingLanded = advanceArenaShow(losingWindup.campaign, losingWindup.combat, 220);
+  const losingLanded = advanceArenaShow(losingWindup.campaign, losingWindup.combat, 260);
   assert.equal(losingLanded.combat.phase, 'defeat');
   assert.equal(losingLanded.combat.arenaShow!.momentum, 15, '40 − 25');
 
@@ -3218,20 +3135,19 @@ test('Wave 10 house falls cost 25 clamped at 0; house combos add 15 and enemy co
   assert.ok(enemyLanded.events.some((event) => event.kind === 'combo' && event.comboId === 'superconduct'));
   assert.equal(enemyLanded.combat.combosTriggered, 1);
   assert.equal(enemyLanded.combat.arenaShow!.momentum, 0, 'enemy combos add nothing');
-});
-
-test('Wave 10 crossing 100 triggers a surge with carry-over, exact message and combo log; the final blow counts', () => {
+}],
+  ['Wave 10 crossing 100 triggers a surge with carry-over, exact message and combo log; the final blow counts', () => {
   const campaign = makeCampaign();
   let combat = duel(campaign, { attack: 20, hp: 300, armor: 0 }, { attack: 0, hp: 1, maxHp: 60, armor: 0 });
   combat = freezeFighter(combat, 'enemy');
   combat = withRuntime(combat, { momentum: 90 });
   const windup = advanceArenaShow(campaign, combat, 50);
-  const landed = advanceArenaShow(windup.campaign, windup.combat, 220);
+  const landed = advanceArenaShow(windup.campaign, windup.combat, 260);
   const show = landed.combat.arenaShow!;
-  assert.equal(show.elapsedMs, 270);
+  assert.equal(show.elapsedMs, 310);
   assert.equal(show.finished, true);
   assert.equal(show.momentum, 45, '90 + 55 = 145 → subtract 100 and keep 45');
-  assert.equal(show.surgeUntilMs, 270 + ARENA_SHOW_SURGE.durationMs);
+  assert.equal(show.surgeUntilMs, 310 + ARENA_SHOW_SURGE.durationMs);
   assert.equal(show.surgeCount, 1);
   assert.deepEqual(landed.messages, [ARENA_SHOW_SURGE_MESSAGE]);
   assert.equal(ARENA_SHOW_SURGE_MESSAGE, 'The mob is on its feet — CROWD SURGE! The house fights on the roar.');
@@ -3245,8 +3161,8 @@ test('Wave 10 crossing 100 triggers a surge with carry-over, exact message and c
   extending = freezeFighter(extending, 'enemy');
   extending = withRuntime(extending, { momentum: 90, surgeUntilMs: 5000, surgeCount: 1 });
   const extWindup = advanceArenaShow(campaign, extending, 50);
-  const extLanded = advanceArenaShow(extWindup.campaign, extWindup.combat, 220);
-  assert.equal(extLanded.combat.arenaShow!.surgeUntilMs, 5000 + 8000, 'max(5000, 270) + 8000');
+  const extLanded = advanceArenaShow(extWindup.campaign, extWindup.combat, 260);
+  assert.equal(extLanded.combat.arenaShow!.surgeUntilMs, 5000 + 8000, 'max(5000, 310) + 8000');
   assert.equal(extLanded.combat.arenaShow!.surgeCount, 2);
   assert.equal(extLanded.combat.arenaShow!.momentum, 45);
   assert.deepEqual(extLanded.messages, [ARENA_SHOW_SURGE_MESSAGE]);
@@ -3256,12 +3172,11 @@ test('Wave 10 crossing 100 triggers a surge with carry-over, exact message and c
   expired = freezeFighter(expired, 'enemy');
   expired = withRuntime(expired, { momentum: 90, surgeUntilMs: 100, surgeCount: 1 });
   const expWindup = advanceArenaShow(campaign, expired, 50);
-  const expLanded = advanceArenaShow(expWindup.campaign, expWindup.combat, 220);
-  assert.equal(expLanded.combat.arenaShow!.surgeUntilMs, 270 + 8000);
+  const expLanded = advanceArenaShow(expWindup.campaign, expWindup.combat, 260);
+  assert.equal(expLanded.combat.arenaShow!.surgeUntilMs, 310 + 8000);
   assert.equal(expLanded.combat.arenaShow!.surgeCount, 2);
-});
-
-test('Wave 10 two gains in one batch resolve every 100 threshold, keeping carry-over and stacking 8 s each', () => {
+}],
+  ['Wave 10 two gains in one batch resolve every 100 threshold, keeping carry-over and stacking 8 s each', () => {
   const campaign = makeCampaign();
   let combat = startWith(campaign, [
     makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 300, maxHp: 300, attack: 0 }),
@@ -3309,9 +3224,8 @@ test('Wave 10 two gains in one batch resolve every 100 threshold, keeping carry-
   assert.equal(carryResult.combat.arenaShow!.momentum, 80, '70 + 110 = 180 → 80 carry');
   assert.equal(carryResult.combat.arenaShow!.surgeCount, 1);
   assert.equal(carryResult.combat.arenaShow!.surgeUntilMs, 50 + 8000);
-});
-
-test('Wave 10 surge multiplies house outgoing damage by exactly 1.15, stacking with Fight Plan and laurels', () => {
+}],
+  ['Wave 10 surge multiplies house outgoing damage by exactly 1.15, stacking with Fight Plan and laurels', () => {
   const campaign = makeCampaign();
   const heroTemplate = makeUnit('hero', 'player', { visualArchetype: 'murmillo', attack: 200 });
   const enemyTemplate = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', attack: 0, armor: 3 });
@@ -3361,9 +3275,8 @@ test('Wave 10 surge multiplies house outgoing damage by exactly 1.15, stacking w
   const weakStrike = weakWindup.combat.arenaShow!.pendingStrikes.find((s) => s.attackerId === 'hero');
   assert.ok(weakStrike);
   assert.equal(weakStrike.damage, 3, 'minimum-3 survives the surge multiplier');
-});
-
-test('Wave 10 surge multiplies house attack rate by 1.15 and stacks with plan, haste and chant; enemies unchanged', () => {
+}],
+  ['Wave 10 surge multiplies house attack rate by 1.15 and stacks with plan, haste and chant; enemies unchanged', () => {
   const campaign = makeCampaign();
   const cooldownFor = (opts: {
     surge: boolean;
@@ -3416,9 +3329,8 @@ test('Wave 10 surge multiplies house attack rate by 1.15 and stacks with plan, h
     'enemy outgoing damage ignores the house surge'
   );
   assert.equal(windup.combat.arenaShow!.fighters.enemy.cooldownMs, 1100);
-});
-
-test('Wave 10 surge multiplies house move speed by 1.10 and stacks with haste and team buffs; enemies unchanged', () => {
+}],
+  ['Wave 10 surge multiplies house move speed by 1.10 and stacks with haste and team buffs; enemies unchanged', () => {
   const campaign = makeCampaign();
   const moveFor = (opts: { surge: boolean; haste?: boolean; buff?: 'laurels' | 'chant'; enemy?: boolean }): number => {
     let c = duel(campaign, {}, {});
@@ -3449,9 +3361,8 @@ test('Wave 10 surge multiplies house move speed by 1.10 and stacks with haste an
   const enemyBase = moveFor({ surge: false, enemy: true });
   assert.ok(Math.abs(enemyBase - (enemyStart - stride)) < tolerance);
   assert.ok(Math.abs(moveFor({ surge: true, enemy: true }) - enemyBase) < tolerance, 'enemy moves at base speed');
-});
-
-test('Wave 10 surge expires exactly at elapsed >= surgeUntilMs for damage, rate and movement', () => {
+}],
+  ['Wave 10 surge expires exactly at elapsed >= surgeUntilMs for damage, rate and movement', () => {
   const campaign = makeCampaign();
   const heroTemplate = makeUnit('hero', 'player', { visualArchetype: 'murmillo', attack: 200 });
   const enemyTemplate = makeUnit('enemy', 'enemy', { visualArchetype: 'murmillo', attack: 0, armor: 3 });
@@ -3503,9 +3414,8 @@ test('Wave 10 surge expires exactly at elapsed >= surgeUntilMs for damage, rate 
     false,
     'view reports inactive at elapsed === surgeUntilMs'
   );
-});
-
-test('Wave 10 surge leaves fixed hazard ticks and Overload splash damage unchanged', () => {
+}],
+  ['Wave 10 surge leaves fixed hazard ticks and Overload splash damage unchanged', () => {
   const campaign = makeCampaign();
 
   // Burning oil ticks for the fixed 5 on a surged house (no surge damage/defence modifiers).
@@ -3579,9 +3489,8 @@ test('Wave 10 surge leaves fixed hazard ticks and Overload splash damage unchang
   assert.equal(splashHit.shieldDamage, 3);
   assert.equal(landed.combat.units.find((u) => u.id === 'enemy_b')!.hp, 25);
   assert.equal(landed.combat.arenaShow!.momentum, 15, 'only the combo feeds momentum; no kills');
-});
-
-test('Wave 10 momentum and surge fields survive a save/JSON round-trip; legacy saves read as zero', () => {
+}],
+  ['Wave 10 momentum and surge fields survive a save/JSON round-trip; legacy saves read as zero', () => {
   const campaign = makeCampaign();
   let combat = duel(campaign, { attack: 200, hp: 300 }, { attack: 0, hp: 1000 });
   combat = freezeFighter(combat, 'enemy');
@@ -3628,4 +3537,185 @@ test('Wave 10 momentum and surge fields survive a save/JSON round-trip; legacy s
   assert.equal(legacyAdvanced.arenaShow!.surgeUntilMs, 0);
   assert.equal(legacyAdvanced.arenaShow!.surgeCount, 0);
   assert.equal(legacyAdvanced.arenaShow!.finished, false);
+}],
+  ['W2-ARENA-CONTACT-01: a 2v2 show lands every hit on its attack\'s own contact key, never earlier', () => {
+  const campaign = makeCampaign();
+  let combat = startWith(campaign, [
+    makeUnit('hero', 'player', { visualArchetype: 'murmillo', hp: 400, maxHp: 400, attack: 12 }),
+    makeUnit('ally', 'player', { visualArchetype: 'logician', hp: 400, maxHp: 400, attack: 12 }),
+    makeUnit('enemy_a', 'enemy', { visualArchetype: 'murmillo', hp: 400, maxHp: 400, attack: 12 }),
+    makeUnit('enemy_b', 'enemy', { visualArchetype: 'logician', hp: 400, maxHp: 400, attack: 12 }),
+  ]);
+  combat = position(combat, {
+    hero: { x: 2, y: 2 },
+    ally: { x: 1.8, y: 3 },
+    enemy_a: { x: 2.9, y: 2 },
+    enemy_b: { x: 3.6, y: 3 },
+  });
+  combat = freezeFighter(combat, 'enemy_a');
+  combat = freezeFighter(combat, 'enemy_b');
+
+  const STEP = 10;
+  const pending = new Map<string, { style: string; attackAt: number; dueAtMs: number; contactMs: number }>();
+  const gapsByStyle: Record<string, number[]> = {};
+  let elapsed = 0;
+  let steps = 0;
+  while (!combat.arenaShow!.finished && steps < 400) {
+    const before = combat;
+    const tick = advanceArenaShow(campaign, combat, STEP);
+    combat = tick.combat;
+    elapsed = combat.arenaShow!.elapsedMs;
+    steps += 1;
+    for (const event of tick.events) {
+      if (event.kind === 'attack') {
+        const strikeId = event.strikeId;
+        const attackStyle = event.attackStyle ?? 'slash';
+        assert.ok(strikeId, 'an attack event names its strike');
+        const contactMs = contactMsForShowStyle(attackStyle);
+        const queued = combat.arenaShow!.pendingStrikes.find((strike) => strike.id === strikeId);
+        assert.ok(queued, `${attackStyle}: the attack event enqueues its strike`);
+        pending.set(strikeId, { style: attackStyle, attackAt: elapsed, dueAtMs: queued.dueAtMs, contactMs });
+        assert.ok(
+          Math.abs(queued.dueAtMs - (elapsed + contactMs)) < 1e-6,
+          `${attackStyle}: dueAtMs ${queued.dueAtMs} is the contact key after this swing at ${elapsed} (+${contactMs})`,
+        );
+      }
+    }
+    for (const event of tick.events) {
+      if (event.kind !== 'hit' || event.isSplash) continue;
+      const hitStrikeId = event.strikeId;
+      const strike = hitStrikeId ? pending.get(hitStrikeId) : undefined;
+      if (!hitStrikeId || !strike) continue;
+      // Never earlier than the contact key, and no later than the next 10 ms tick.
+      assert.ok(elapsed >= strike.dueAtMs - 1e-6, `${strike.style}: hit at ${elapsed} ms is earlier than contact ${strike.dueAtMs} ms`);
+      assert.ok(elapsed < strike.dueAtMs + STEP, `${strike.style}: hit at ${elapsed} ms lags contact ${strike.dueAtMs} ms by more than one tick`);
+      const gap = elapsed - strike.attackAt;
+      assert.ok(gap >= strike.contactMs - 1e-6 && gap < strike.contactMs + STEP, `${strike.style}: attack→hit gap ${gap} ms vs contact key ${strike.contactMs} ms`);
+      (gapsByStyle[strike.style] ??= []).push(gap);
+      pending.delete(hitStrikeId);
+    }
+    assert.notEqual(combat, before, 'each step advances the show');
+  }
+  assert.ok(elapsed > 0, 'the show ran');
+  assert.ok(gapsByStyle.slash && gapsByStyle.slash.length > 0, 'the murmillo swung at least once');
+  assert.ok(gapsByStyle.cast && gapsByStyle.cast.length > 0, 'the logician cast at least once');
+  // Slash 260 ms and cast 322.4 ms land on different 10 ms ticks: no shared flash.
+  assert.ok(gapsByStyle.slash.every((gap) => gap === 260), `slash gaps ${gapsByStyle.slash.join(',')}`);
+  assert.ok(gapsByStyle.cast.every((gap) => gap === 330), `cast gaps ${gapsByStyle.cast.join(',')}, contact key 322.4 ms rounds up to the next 10 ms tick`);
+}],
+];
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// advanceArenaShow — gates, fixed steps, both endings
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Windups, styles, damage, combos, teams and hazards
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Team buffs, haste, stun, targeting, separation
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Lazy runtime, determinism, event envelope, corrupt input
+// ---------------------------------------------------------------------------
+
+
+
+
+// ---------------------------------------------------------------------------
+// Live book (§1.5)
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 8 — Fight Plans
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 10 Mob Momentum & Crowd Surge
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaShow.test.ts — 68 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaShow.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

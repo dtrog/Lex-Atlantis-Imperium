@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 6 integration coverage — Ludus Magni across the real engines.
  *
@@ -150,7 +151,8 @@ function memoryStorage(): StorageLike {
   };
 }
 
-test('Wave 6: buildCombatOutcome copies the arena card fields and settlement records them', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 6: buildCombatOutcome copies the arena card fields and settlement records them', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const request = opened.campaign.arenaSeason!.patronRequests.find((r) => r.status === 'open')!;
@@ -173,9 +175,8 @@ test('Wave 6: buildCombatOutcome copies the arena card fields and settlement rec
   assert.equal(row.opponentRivalId, request.rivalId);
   assert.equal(row.opponentName, launch.opponent.name);
   assert.equal(row.stipulationId, request.stipulationId);
-});
-
-test('Wave 6: a staged patron programme card pays base purse + stipend + patron pay and laurels once', () => {
+}],
+  ['Wave 6: a staged patron programme card pays base purse + stipend + patron pay and laurels once', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const request = opened.campaign.arenaSeason!.patronRequests.find((r) => r.status === 'open')!;
@@ -234,9 +235,8 @@ test('Wave 6: a staged patron programme card pays base purse + stipend + patron 
     replayed.arenaSeason!.patronRequests.find((r) => r.id === request.id)!.status,
     'met'
   );
-});
-
-test('Wave 6: reaching the finale through stepArenaSeason and winning crowns the champion once', () => {
+}],
+  ['Wave 6: reaching the finale through stepArenaSeason and winning crowns the champion once', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const beforeFinale: CampaignState = {
@@ -279,9 +279,8 @@ test('Wave 6: reaching the finale through stepArenaSeason and winning crowns the
   assert.equal(replayed.dinarii, after.dinarii);
   assert.equal(replayed.arenaSeason!.honours.length, after.arenaSeason!.honours.length);
   assert.equal(replayed.arenaSeason!.phase, 'closed');
-});
-
-test('Wave 6: a finale defeat is the paid runner-up with no champion honour', () => {
+}],
+  ['Wave 6: a finale defeat is the paid runner-up with no champion honour', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const beforeFinale: CampaignState = {
@@ -312,9 +311,8 @@ test('Wave 6: a finale defeat is the paid runner-up with no champion honour', ()
   const expectedDelta =
     Math.round(outcome.xpEarned / 2) + ARENA_SEASON_RUNNER_UP_PURSE;
   assert.equal(after.dinarii - before.dinarii, expectedDelta);
-});
-
-test('Wave 6: circuit + crowd demand + programme laurels compose on a regular arena card', () => {
+}],
+  ['Wave 6: circuit + crowd demand + programme laurels compose on a regular arena card', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   // A high-circuit record so the circuit bonus is non-zero at settlement.
@@ -365,9 +363,8 @@ test('Wave 6: circuit + crowd demand + programme laurels compose on a regular ar
 
   // The circuit advanced on the same settlement without overwriting the purse.
   assert.ok(normalizeArenaRecord(after.arenaRecord).tournamentsWon > 9);
-});
-
-test('Wave 6: advanceGlobalCycle steps the season once and keeps the magistrate gate', () => {
+}],
+  ['Wave 6: advanceGlobalCycle steps the season once and keeps the magistrate gate', () => {
   const base = createInitialCampaign(PROFILE);
   const citizen: CampaignState = {
     ...base,
@@ -400,9 +397,8 @@ test('Wave 6: advanceGlobalCycle steps the season once and keeps the magistrate 
   const next = advanceGlobalCycle(campaign);
   assert.equal(next.cycle, 4);
   assert.equal(next.arenaSeason!.lastStepCycle, 4);
-});
-
-test('Wave 6: save round-trip preserves season state, combat card fields and bout metadata', () => {
+}],
+  ['Wave 6: save round-trip preserves season state, combat card fields and bout metadata', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const request = opened.campaign.arenaSeason!.patronRequests.find((r) => r.status === 'open')!;
@@ -441,9 +437,8 @@ test('Wave 6: save round-trip preserves season state, combat card fields and bou
   assert.equal(row.opponentRivalId, request.rivalId);
   assert.equal(row.opponentName, launch.opponent.name);
   assert.equal(row.stipulationId, request.stipulationId);
-});
-
-test('Wave 6: legacy saves without any season fields still load and the real normalizer runs', () => {
+}],
+  ['Wave 6: legacy saves without any season fields still load and the real normalizer runs', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(base.arenaSeason, undefined, 'baseline campaign is a legacy shape');
   const storage = memoryStorage();
@@ -460,9 +455,8 @@ test('Wave 6: legacy saves without any season fields still load and the real nor
     arenaSeason: { junk: true },
   } as unknown as CampaignState);
   assert.equal(corrupt.arenaSeason, undefined);
-});
-
-test('Wave 6: normalizeBoutRecord preserves only valid optional metadata', () => {
+}],
+  ['Wave 6: normalizeBoutRecord preserves only valid optional metadata', () => {
   const base = normalizeArenaRecord(undefined);
   const validRow = {
     cycle: 4,
@@ -510,4 +504,33 @@ test('Wave 6: normalizeBoutRecord preserves only valid optional metadata', () =>
   assert.equal('stipulationId' in normalized.lastBouts[1], false);
   assert.deepEqual(normalized.lastBouts[2], legacyRow);
   assert.equal('opponentRivalId' in normalized.lastBouts[2], false);
+}],
+];
+
+
+
+
+
+
+
+
+
+test('arenaSeasonIntegration.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaSeasonIntegration.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

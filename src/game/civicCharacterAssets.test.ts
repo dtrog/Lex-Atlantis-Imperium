@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -22,7 +23,8 @@ const manifest = JSON.parse(
   >;
 };
 
-test('the three Blender character GLBs exist, match the manifest, and passed their audit', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the three Blender character GLBs exist, match the manifest, and passed their audit', () => {
   const expected = ['examinator', 'citizen', 'markus'];
   assert.deepEqual(Object.keys(manifest.characters).sort(), [...expected].sort());
 
@@ -42,5 +44,26 @@ test('the three Blender character GLBs exist, match the manifest, and passed the
     assert.equal(existsSync(join(ROOT, character.preview.path)), true, `${key} preview exists`);
     assert.ok(statSync(join(ROOT, character.preview.path)).size > 1_000, `${key} preview rendered`);
   }
-});
+}],
+];
 
+
+test('civicCharacterAssets.test.ts — 1 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicCharacterAssets.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

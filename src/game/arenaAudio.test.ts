@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -24,7 +25,8 @@ import { audioEngine } from './audio';
 // Pure catalog tests
 // ---------------------------------------------------------------------------
 
-test('catalog exposes 20+ distinct cues with complete definitions', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['catalog exposes 20+ distinct cues with complete definitions', () => {
   assert.ok(ARENA_SFX_CUES.length >= 20, `expected 20+ cues, got ${ARENA_SFX_CUES.length}`);
   const ids = ARENA_SFX_CUES.map((definition) => definition.id);
   assert.equal(new Set(ids).size, ids.length, 'cue ids must be unique');
@@ -35,9 +37,8 @@ test('catalog exposes 20+ distinct cues with complete definitions', () => {
     assert.ok(definition.durationMs <= 3000, `${definition.id} duration must stay short`);
     assert.ok(Number.isFinite(definition.gain) && definition.gain > 0 && definition.gain <= 1.25, `${definition.id} gain`);
   }
-});
-
-test('catalog covers every required arena sound family', () => {
+}],
+  ['catalog covers every required arena sound family', () => {
   const ids = new Set<string>(ARENA_SFX_CUES.map((definition) => definition.id));
   const required: readonly ArenaSfxCue[] = [
     'swing_light',
@@ -77,9 +78,8 @@ test('catalog covers every required arena sound family', () => {
   for (const family of ['weapon', 'impact', 'beast', 'magic', 'crowd', 'coin', 'intervention', 'fanfare', 'ambience']) {
     assert.ok(families.has(family as never), `missing family ${family}`);
   }
-});
-
-test('every catalog cue has a non-empty, distinct procedural recipe', () => {
+}],
+  ['every catalog cue has a non-empty, distinct procedural recipe', () => {
   const cues = ARENA_SFX_CUES.map((definition) => definition.id).sort();
   assert.deepEqual(Object.keys(ARENA_SFX_RECIPES).sort(), cues, 'recipe table must match the catalog exactly');
   const signatures = new Set<string>();
@@ -102,9 +102,8 @@ test('every catalog cue has a non-empty, distinct procedural recipe', () => {
     signatures.add(JSON.stringify(recipe));
   }
   assert.ok(signatures.size >= 20, `expected 20+ distinct recipes, got ${signatures.size}`);
-});
-
-test('recipes finish within their advertised duration (allowing tail headroom)', () => {
+}],
+  ['recipes finish within their advertised duration (allowing tail headroom)', () => {
   for (const definition of ARENA_SFX_CUES) {
     const recipe = ARENA_SFX_RECIPES[definition.id];
     let maxEndSeconds = 0;
@@ -120,22 +119,16 @@ test('recipes finish within their advertised duration (allowing tail headroom)',
       `${definition.id} sounds for ${maxEndSeconds.toFixed(2)}s but advertises ${advertised.toFixed(2)}s`,
     );
   }
-});
-
-test('audio limits are sane bounds', () => {
+}],
+  ['audio limits are sane bounds', () => {
   assert.ok(ARENA_AUDIO_LIMITS.maxActiveVoices >= 8 && ARENA_AUDIO_LIMITS.maxActiveVoices <= 64);
   assert.ok(ARENA_AUDIO_LIMITS.maxConcurrentCues >= 4);
   assert.ok(ARENA_AUDIO_LIMITS.defaultMinGapMs > 0);
   assert.ok(ARENA_AUDIO_LIMITS.ambienceMinGain > 0);
   assert.ok(ARENA_AUDIO_LIMITS.ambienceMaxGain > ARENA_AUDIO_LIMITS.ambienceMinGain);
   assert.ok(ARENA_AUDIO_LIMITS.masterGain > 0 && ARENA_AUDIO_LIMITS.masterGain <= 1);
-});
-
-// ---------------------------------------------------------------------------
-// Pure event -> cue mapping
-// ---------------------------------------------------------------------------
-
-test('corrupt / missing visual events map to no cues and never throw', () => {
+}],
+  ['corrupt / missing visual events map to no cues and never throw', () => {
   const corrupt: unknown[] = [
     null,
     undefined,
@@ -173,9 +166,8 @@ test('corrupt / missing visual events map to no cues and never throw', () => {
   });
   assert.doesNotThrow(() => cueForArenaVisualEvent(throwing));
   assert.deepEqual(cueForArenaVisualEvent(throwing), []);
-});
-
-test('attack events map weapon labels and styles to distinct cues', () => {
+}],
+  ['attack events map weapon labels and styles to distinct cues', () => {
   const cases: Array<[Record<string, unknown>, ArenaSfxCue[]]> = [
     [{ kind: 'attack', label: '1 Gladius slash' }, ['swing_light']],
     [{ kind: 'attack', label: '2 Spear thrust' }, ['swing_light']],
@@ -196,9 +188,8 @@ test('attack events map weapon labels and styles to distinct cues', () => {
   for (const [event, expected] of cases) {
     assert.deepEqual(cueForArenaVisualEvent(event), expected, `attack ${JSON.stringify(event)}`);
   }
-});
-
-test('elemental / special attacks layer only the intended extra cue', () => {
+}],
+  ['elemental / special attacks layer only the intended extra cue', () => {
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'attack', label: '1 Gladius slash', element: 'pyro' }), [
     'swing_light',
     'cast_chime',
@@ -220,9 +211,8 @@ test('elemental / special attacks layer only the intended extra cue', () => {
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'attack', label: '2 Hex cast — power strike', element: 'void', isAoE: true }), [
     'cast_chime',
   ]);
-});
-
-test('hit events distinguish shields, armour, flesh, blades and burning oil', () => {
+}],
+  ['hit events distinguish shields, armour, flesh, blades and burning oil', () => {
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'hit', label: 'Burning oil', element: 'pyro' }), ['brazier_swell']);
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'hit', label: 'Burning oil', shieldDamage: 4 }), ['brazier_swell']);
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'hit', label: '1 Gladius slash', shieldDamage: 7 }), [
@@ -237,9 +227,8 @@ test('hit events distinguish shields, armour, flesh, blades and burning oil', ()
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'hit' }), ['impact_flesh']);
   // A shield hit is not double-counted as a flesh hit.
   assert.ok(!cueForArenaVisualEvent({ kind: 'hit', shieldDamage: 3 }).includes('impact_flesh'));
-});
-
-test('non-attack event kinds map to their signature cues', () => {
+}],
+  ['non-attack event kinds map to their signature cues', () => {
   const cases: Array<[string, ArenaSfxCue[]]> = [
     ['combo', ['combo_boom']],
     ['defeat', ['knockout_drum']],
@@ -258,9 +247,8 @@ test('non-attack event kinds map to their signature cues', () => {
   assert.deepEqual(cueForArenaVisualEvent({ kind: 'move' }, { includeMove: true }), ['move_step']);
   // Hit defeat flag alone does not add the drum; the engine emits a separate 'defeat' event.
   assert.ok(!cueForArenaVisualEvent({ kind: 'hit', defeated: true, label: '1 Gladius slash' }).includes('knockout_drum'));
-});
-
-test('event mapping is deterministic, de-duplicated, catalog-valid and capped', () => {
+}],
+  ['event mapping is deterministic, de-duplicated, catalog-valid and capped', () => {
   const event = {
     id: 'show_3_1',
     kind: 'attack',
@@ -285,9 +273,8 @@ test('event mapping is deterministic, de-duplicated, catalog-valid and capped', 
     },
   );
   assert.deepEqual(cueForArenaVisualEvent(hostile), []);
-});
-
-test('horn / crowd / intervention / bet mapping accepts the documented strings', () => {
+}],
+  ['horn / crowd / intervention / bet mapping accepts the documented strings', () => {
   assert.equal(arenaCueForHorn('start'), 'war_horn');
   assert.equal(arenaCueForHorn('victory'), 'victory_fanfare');
   assert.equal(arenaCueForHorn('defeat'), 'defeat_drone');
@@ -325,9 +312,8 @@ test('horn / crowd / intervention / bet mapping accepts the documented strings',
   assert.equal(arenaCueForBet('payout'), 'coin_win');
   assert.equal(arenaCueForBet('refund'), null);
   assert.equal(arenaCueForBet(''), null);
-});
-
-test('intensity helpers clamp corrupt input and scale ambience monotonically', () => {
+}],
+  ['intensity helpers clamp corrupt input and scale ambience monotonically', () => {
   assert.equal(clampArenaIntensity(0), 0);
   assert.equal(clampArenaIntensity(1), 1);
   assert.equal(clampArenaIntensity(5), 1);
@@ -347,13 +333,8 @@ test('intensity helpers clamp corrupt input and scale ambience monotonically', (
   assert.equal(arenaAmbienceGainForIntensity(99), high);
   assert.equal(arenaAmbienceGainForIntensity(-99), low);
   assert.equal(arenaAmbienceGainForIntensity(Number.NaN), low);
-});
-
-// ---------------------------------------------------------------------------
-// Facade safety with no AudioContext at all (Node / headless / SSR)
-// ---------------------------------------------------------------------------
-
-test('facade calls are safe no-ops when Web Audio is unavailable', () => {
+}],
+  ['facade calls are safe no-ops when Web Audio is unavailable', () => {
   assert.equal(typeof (globalThis as { window?: unknown }).window, 'undefined');
   assert.equal(getArenaAudioDiagnostics().contextState, null);
 
@@ -385,9 +366,8 @@ test('facade calls are safe no-ops when Web Audio is unavailable', () => {
   assert.equal(diagnostics.activeVoices, 0);
   assert.equal(diagnostics.ambienceRunning, false);
   assert.equal(diagnostics.ambienceWanted, false);
-});
-
-test('facade stays safe when window exists but AudioContext does not', () => {
+}],
+  ['facade stays safe when window exists but AudioContext does not', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = {};
   try {
@@ -410,13 +390,8 @@ test('facade stays safe when window exists but AudioContext does not', () => {
   } finally {
     delete scope.window;
   }
-});
-
-// ---------------------------------------------------------------------------
-// Wave 2 — Cursus mapping, crowd voice coverage, stereo/formant bed, ducking
-// ---------------------------------------------------------------------------
-
-test('cursus crowd reactions and crowd-verdict bands map to arena crowd voices', () => {
+}],
+  ['cursus crowd reactions and crowd-verdict bands map to arena crowd voices', () => {
   assert.equal(arenaCrowdForReaction('cheer'), 'cheer');
   assert.equal(arenaCrowdForReaction('gasp'), 'gasp');
   assert.equal(arenaCrowdForReaction('boo'), 'boo');
@@ -434,9 +409,8 @@ test('cursus crowd reactions and crowd-verdict bands map to arena crowd voices',
   assert.equal(arenaCrowdForVerdict('roaring'), null);
   assert.equal(arenaCrowdForVerdict('baying'), null);
   assert.equal(arenaCrowdForVerdict(null), null);
-});
-
-test('crowd ambience adds stereo halves and vocal formants, then tears down cleanly', async () => {
+}],
+  ['crowd ambience adds stereo halves and vocal formants, then tears down cleanly', async () => {
   audioEngine.setMuted(false);
   arenaAudio.stopArenaAudio();
   resetEngineContext();
@@ -469,9 +443,8 @@ test('crowd ambience adds stereo halves and vocal formants, then tears down clea
     arenaAudio.stopArenaAudio();
     delete (globalThis as unknown as { window?: unknown }).window;
   }
-});
-
-test('crowd ambience falls back to a mono bed when StereoPanner is unavailable', () => {
+}],
+  ['crowd ambience falls back to a mono bed when StereoPanner is unavailable', () => {
   const proto = MockAudioContext.prototype as unknown as { createStereoPanner?: () => MockStereoPannerNode };
   const original = proto.createStereoPanner;
   audioEngine.setMuted(false);
@@ -495,9 +468,8 @@ test('crowd ambience falls back to a mono bed when StereoPanner is unavailable',
     arenaAudio.stopArenaAudio();
     delete (globalThis as unknown as { window?: unknown }).window;
   }
-});
-
-test('arena horns and crowd cues ask the score to duck; muted or throttled cues never do', () => {
+}],
+  ['arena horns and crowd cues ask the score to duck; muted or throttled cues never do', () => {
   const ducks: Array<[number, number, number]> = [];
   const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => ducks.push([level, holdMs, releaseMs]));
   audioEngine.setMuted(false);
@@ -539,7 +511,429 @@ test('arena horns and crowd cues ask the score to duck; muted or throttled cues 
     arenaAudio.stopArenaAudio();
     delete (globalThis as unknown as { window?: unknown }).window;
   }
-});
+}],
+  ['facade unlocks one shared AudioContext and schedules real voice layers', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
+    assert.ok(ctx instanceof MockAudioContext);
+    assert.equal(mockStats.contexts, 1);
+
+    const before = mockSourceCount();
+    arenaAudio.playArenaCue('combo_boom');
+    assert.ok(mockSourceCount() > before, 'a cue should create oscillator/noise layers');
+    assert.ok(mockStats.oscillators > 0);
+    assert.ok(mockStats.bufferSources > 0);
+
+    assert.deepEqual(arenaAudio.playArenaVisualEvent({ kind: 'shield' }), ['shield_block']);
+    assert.deepEqual(arenaAudio.playArenaVisualEvent(null), []);
+
+    // Unknown / non-string cues are ignored without scheduling.
+    const stable = mockSourceCount();
+    arenaAudio.playArenaCue('not_a_cue' as ArenaSfxCue);
+    arenaAudio.playArenaCue(undefined as unknown as ArenaSfxCue);
+    assert.equal(mockSourceCount(), stable);
+
+    // Repeated calls reuse the same context (never a context per cue).
+    arenaAudio.playArenaCue('war_horn');
+    arenaAudio.playArenaHorn('victory');
+    arenaAudio.playArenaCrowd('boo');
+    arenaAudio.playArenaIntervention('unleash');
+    arenaAudio.playArenaBet('lose');
+    assert.equal(mockStats.contexts, 1);
+    assert.ok(mockSourceCount() > stable);
+  } finally {
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['crowd ambience is a single looping bed whose gain scales with intensity', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.startArenaAmbience(0.2);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+    const sourcesAfterStart = mockSourceCount();
+    assert.ok(sourcesAfterStart > 0, 'ambience must create looping noise sources');
+    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.2)), 'ambience gain should ramp to the intensity target');
+
+    // Starting again is idempotent: no extra loop nodes.
+    arenaAudio.startArenaAmbience(0.2);
+    assert.equal(mockSourceCount(), sourcesAfterStart);
+    arenaAudio.startArenaAmbience(0.9);
+    assert.equal(mockSourceCount(), sourcesAfterStart);
+    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.9)));
+
+    // The live crowd meter only re-ramps the existing bed.
+    arenaAudio.setArenaAmbience(0.35);
+    assert.equal(mockSourceCount(), sourcesAfterStart);
+    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.35)));
+    arenaAudio.setArenaAmbience(Number.NaN);
+    arenaAudio.setArenaAmbience(1e9);
+    arenaAudio.setArenaAmbience(-5);
+    assert.equal(mockSourceCount(), sourcesAfterStart);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+
+    arenaAudio.stopArenaAmbience();
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+    assert.equal(getArenaAudioDiagnostics().ambienceWanted, false);
+    // Repeated stop is safe and does not create nodes.
+    const afterStop = mockSourceCount();
+    arenaAudio.stopArenaAmbience();
+    assert.equal(mockSourceCount(), afterStop);
+
+    // setArenaAmbience while stopped must not resurrect the bed.
+    arenaAudio.setArenaAmbience(0.8);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+    assert.equal(mockSourceCount(), afterStop);
+
+    // A fresh start after a stop builds a new bed.
+    arenaAudio.startArenaAmbience(0.5);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+    assert.ok(mockSourceCount() > afterStop);
+  } finally {
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['muting silences FX and ambience, and unmuting restores wanted ambience', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.startArenaAmbience(0.7);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
+    const startedSources = mockSourceCount();
+
+    audioEngine.setMuted(true);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false, 'mute tears down the ambience bed');
+    const mutedSources = mockSourceCount();
+
+    arenaAudio.playArenaCue('combo_boom');
+    arenaAudio.playArenaVisualEvent({ kind: 'attack', label: '1 Gladius slash' });
+    arenaAudio.playArenaHorn('start');
+    arenaAudio.startArenaAmbience(0.7);
+    assert.equal(mockSourceCount(), mutedSources, 'no new voices may be scheduled while muted');
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+
+    audioEngine.setMuted(false);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true, 'unmute restarts the wanted bed');
+    assert.ok(mockSourceCount() > mutedSources);
+    assert.ok(mockSourceCount() > startedSources);
+
+    arenaAudio.stopArenaAudio();
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+  } finally {
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['overlapping cues are bounded and slots recover after voices end', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
+    // Trigger everything at once, ignoring per-cue throttles by using distinct cues.
+    for (const definition of ARENA_SFX_CUES) arenaAudio.playArenaCue(definition.id);
+    // A second pass in the same instant may only add more if the throttle allows it.
+    for (const definition of ARENA_SFX_CUES) arenaAudio.playArenaCue(definition.id);
+
+    const created = mockSourceCount();
+    assert.ok(created > 0, 'some voices should have been scheduled');
+    assert.ok(
+      created <= ARENA_AUDIO_LIMITS.maxActiveVoices,
+      `created ${created} voices; cap is ${ARENA_AUDIO_LIMITS.maxActiveVoices}`,
+    );
+    assert.ok(getArenaAudioDiagnostics().activeVoices <= ARENA_AUDIO_LIMITS.maxActiveVoices);
+
+    // Once the scheduled sources finish (onended), the voice budget frees up
+    // and the whole node chain (source + envelope + filter) is disconnected.
+    advanceMockClock(ctx, 6);
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0, 'ended voices must be released');
+    assert.deepEqual(connectedNonMasterNodes(), [], 'ended voices must disconnect their envelopes and filters');
+
+    arenaAudio.stopArenaAudio(); // clears the per-cue throttle map as well
+    const before = mockSourceCount();
+    arenaAudio.playArenaCue('war_horn');
+    assert.ok(mockSourceCount() > before, 'cues must play again after the budget recovers');
+    assert.ok(getArenaAudioDiagnostics().activeVoices > 0);
+
+    arenaAudio.stopArenaAudio();
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+  } finally {
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['stopArenaAudio tears down ambience and active voices together', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.startArenaAmbience(0.6);
+    arenaAudio.playArenaCue('victory_fanfare');
+    const diagnostics = getArenaAudioDiagnostics();
+    assert.equal(diagnostics.ambienceRunning, true);
+    assert.ok(diagnostics.activeVoices > 0);
+
+    arenaAudio.stopArenaAudio();
+    const stopped = getArenaAudioDiagnostics();
+    assert.equal(stopped.ambienceRunning, false);
+    assert.equal(stopped.ambienceWanted, false);
+    assert.equal(stopped.activeVoices, 0);
+
+    // Audio still works after a stop (the shared context is kept).
+    arenaAudio.playArenaCue('coin_win');
+    assert.ok(getArenaAudioDiagnostics().activeVoices > 0);
+    arenaAudio.stopArenaAudio();
+  } finally {
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['stopArenaAudio disconnects every envelope and filter node in each voice chain', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    // Covers filtered tone layers (lowpass), noise layers (bandpass/highpass) and
+    // unfiltered tone layers so every chain shape is exercised.
+    arenaAudio.playArenaCue('combo_boom');
+    arenaAudio.playArenaVisualEvent({ kind: 'hit', label: '1 Gladius slash' });
+    arenaAudio.playArenaCue('war_horn');
+
+    const liveNodes = connectedNonMasterNodes();
+    assert.ok(
+      liveNodes.some((node) => node instanceof MockGainNode),
+      'envelopes should be wired before stop',
+    );
+    assert.ok(
+      liveNodes.some((node) => node instanceof MockBiquadFilterNode),
+      'filters should be wired before stop',
+    );
+    assert.ok(
+      liveNodes.some((node) => node instanceof MockSourceNode),
+      'sources should be wired before stop',
+    );
+
+    arenaAudio.stopArenaAudio();
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+    assert.deepEqual(
+      connectedNonMasterNodes(),
+      [],
+      'no voice source, envelope or filter may stay connected to the master bus after stop',
+    );
+    // Belt and braces: every tracked envelope/filter/source has zero outgoing connections.
+    for (const node of mockStats.nodes) {
+      if (node instanceof MockDynamicsCompressorNode) continue;
+      if (
+        node instanceof MockGainNode &&
+        node.connectedTargets.some((target) => target instanceof MockDynamicsCompressorNode)
+      ) {
+        continue;
+      }
+      assert.equal(
+        node.connectedTargets.length,
+        0,
+        `${node.constructor.name} is still wired after stopArenaAudio`,
+      );
+    }
+
+    // Natural end via onended must tear down the full chain as well.
+    resetMockStats();
+    arenaAudio.playArenaCue('swing_heavy');
+    const scheduled = connectedNonMasterNodes();
+    assert.ok(scheduled.some((node) => node instanceof MockGainNode));
+    assert.ok(scheduled.some((node) => node instanceof MockBiquadFilterNode));
+    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
+    advanceMockClock(ctx, 4);
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+    assert.deepEqual(
+      connectedNonMasterNodes(),
+      [],
+      'onended must disconnect envelopes and filters, not just the source',
+    );
+  } finally {
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['a throwing AudioContext constructor never leaks into callers', () => {
+  const scope = globalThis as unknown as { window?: unknown };
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+
+  class BrokenAudioContext {
+    constructor() {
+      throw new Error('AudioContext blocked by policy');
+    }
+  }
+
+  scope.window = { AudioContext: BrokenAudioContext };
+  try {
+    assert.doesNotThrow(() => {
+      arenaAudio.unlock();
+      arenaAudio.playArenaCue('combo_boom');
+      arenaAudio.playArenaVisualEvent({ kind: 'attack', label: '1 Gladius slash' });
+      arenaAudio.playArenaHorn('victory');
+      arenaAudio.playArenaCrowd('cheer');
+      arenaAudio.playArenaIntervention('dose');
+      arenaAudio.playArenaBet('stake');
+      arenaAudio.startArenaAmbience(0.5);
+      arenaAudio.setArenaAmbience(1);
+      arenaAudio.stopArenaAmbience();
+      arenaAudio.stopArenaAudio();
+    });
+    assert.equal(audioEngine.getAudioContext(), null);
+    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
+    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
+  } finally {
+    delete scope.window;
+  }
+}],
+  ['W2-AUDIO-16: playArenaCue honours { volume, delayMs } and recentCues records scheduled cues only', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
+    ctx.currentTime = 10;
+
+    const before = mockStats.nodes.length;
+    arenaAudio.playArenaCue('crowd_hush', { volume: 0.5, delayMs: 240 });
+    const scheduled = mockStats.nodes
+      .slice(before)
+      .filter((node): node is MockSourceNode => node instanceof MockSourceNode && node.started);
+    assert.ok(scheduled.length >= 3, 'crowd_hush should schedule its tone + noise layers');
+    const oscillators = scheduled.filter((node): node is MockOscillatorNode => node instanceof MockOscillatorNode);
+    assert.equal(oscillators.length, 1, 'crowd_hush has one tone layer');
+    assert.ok(
+      oscillators[0].startedAt !== null && Math.abs(oscillators[0].startedAt - 10.245) < 0.001,
+      `crowd_hush tone scheduled at ${oscillators[0].startedAt}, expected 10.245 (now + 5 ms + 240 ms)`,
+    );
+    // Noise layers are scheduled at or after the same delayed start (they carry a small intra-cue offset).
+    for (const source of scheduled) {
+      assert.ok(source.startedAt !== null && source.startedAt >= 10.245 - 1e-6, `layer started early at ${source.startedAt}`);
+    }
+
+    // delayMs shares the 500 ms ceiling of every delayed cue (9000 → 500).
+    ctx.currentTime = 20;
+    const clampBefore = mockStats.nodes.length;
+    arenaAudio.playArenaCue('pacifier_squeak', { delayMs: 9000, volume: 0.8 });
+    const clamped = mockStats.nodes
+      .slice(clampBefore)
+      .filter((node): node is MockSourceNode => node instanceof MockSourceNode && node.started);
+    assert.ok(clamped.length > 0, 'pacifier_squeak should schedule its two tones');
+    const clampStarts = clamped.map((source) => source.startedAt ?? Number.NaN);
+    assert.ok(
+      Math.abs(Math.min(...clampStarts) - 20.505) < 0.001,
+      `delayMs must clamp to 500 ms: earliest layer scheduled at ${Math.min(...clampStarts)}`,
+    );
+    // The second squeak tone keeps its own 100 ms intra-cue delay.
+    assert.ok(Math.abs(Math.max(...clampStarts) - 20.605) < 0.001);
+
+    const recent = getArenaAudioDiagnostics().recentCues;
+    const last = recent[recent.length - 1];
+    assert.equal(last.cue, 'pacifier_squeak');
+    assert.equal(last.volume, 0.8);
+    assert.equal(typeof last.atMs, 'number');
+    assert.ok(recent.some((entry) => entry.cue === 'crowd_hush' && entry.volume === 0.5), 'volume is recorded per cue');
+
+    // Unknown and throttled cues never enter the ring.
+    const stable = JSON.stringify(recent);
+    arenaAudio.playArenaCue('not_a_cue' as ArenaSfxCue);
+    arenaAudio.playArenaCue('crowd_hush'); // within crowd_hush throttle window
+    assert.equal(JSON.stringify(getArenaAudioDiagnostics().recentCues), stable);
+  } finally {
+    audioEngine.setMuted(false);
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+  ['W2-AUDIO-16: recentCues is a bounded ring holding only the last 16 scheduled cues', () => {
+  audioEngine.setMuted(false);
+  arenaAudio.stopArenaAudio();
+  resetEngineContext();
+  resetMockStats();
+  installMockAudio();
+  try {
+    arenaAudio.unlock();
+    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
+    const played: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      advanceMockClock(ctx, 5); // let the previous voice budget recover
+      const id = ARENA_SFX_CUES[i].id;
+      arenaAudio.playArenaCue(id);
+      played.push(id);
+    }
+    const recent = getArenaAudioDiagnostics().recentCues;
+    assert.equal(recent.length, 16, 'recentCues must be capped at 16');
+    assert.deepEqual(recent.map((entry) => entry.cue), played.slice(-16));
+    for (const entry of recent) {
+      assert.ok(Number.isFinite(entry.atMs) && entry.atMs >= 0);
+      assert.ok(entry.volume > 0 && entry.volume <= 1);
+    }
+  } finally {
+    arenaAudio.stopArenaAudio();
+    delete (globalThis as unknown as { window?: unknown }).window;
+  }
+}],
+];
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Pure event -> cue mapping
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Facade safety with no AudioContext at all (Node / headless / SSR)
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 2 — Cursus mapping, crowd voice coverage, stereo/formant bed, ducking
+// ---------------------------------------------------------------------------
+
+
+
+
 
 // ---------------------------------------------------------------------------
 // Mock Web Audio: scheduling, mute, ambience loop lifecycle, overlap bounds
@@ -706,6 +1100,8 @@ class MockSourceNode extends MockAudioNode {
   onended: (() => void) | null = null;
   started = false;
   stopped = false;
+  /** Wave 96: AudioContext time passed to start(when) — used to pin delayMs placement. */
+  startedAt: number | null = null;
   protected readonly ctx: MockAudioContext;
   constructor(ctx: MockAudioContext) {
     super();
@@ -714,6 +1110,7 @@ class MockSourceNode extends MockAudioNode {
   }
   start(_when = 0, _offset?: number): void {
     this.started = true;
+    this.startedAt = typeof _when === 'number' ? _when : 0;
   }
   stop(when?: number): void {
     this.stopped = true;
@@ -806,310 +1203,29 @@ function gainRampedTo(value: number): boolean {
   return mockStats.gains.some((gain) => gain.gain.ramps.some((ramp) => Math.abs(ramp.value - value) < 1e-9));
 }
 
-test('facade unlocks one shared AudioContext and schedules real voice layers', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetEngineContext();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.unlock();
-    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
-    assert.ok(ctx instanceof MockAudioContext);
-    assert.equal(mockStats.contexts, 1);
 
-    const before = mockSourceCount();
-    arenaAudio.playArenaCue('combo_boom');
-    assert.ok(mockSourceCount() > before, 'a cue should create oscillator/noise layers');
-    assert.ok(mockStats.oscillators > 0);
-    assert.ok(mockStats.bufferSources > 0);
 
-    assert.deepEqual(arenaAudio.playArenaVisualEvent({ kind: 'shield' }), ['shield_block']);
-    assert.deepEqual(arenaAudio.playArenaVisualEvent(null), []);
 
-    // Unknown / non-string cues are ignored without scheduling.
-    const stable = mockSourceCount();
-    arenaAudio.playArenaCue('not_a_cue' as ArenaSfxCue);
-    arenaAudio.playArenaCue(undefined as unknown as ArenaSfxCue);
-    assert.equal(mockSourceCount(), stable);
 
-    // Repeated calls reuse the same context (never a context per cue).
-    arenaAudio.playArenaCue('war_horn');
-    arenaAudio.playArenaHorn('victory');
-    arenaAudio.playArenaCrowd('boo');
-    arenaAudio.playArenaIntervention('unleash');
-    arenaAudio.playArenaBet('lose');
-    assert.equal(mockStats.contexts, 1);
-    assert.ok(mockSourceCount() > stable);
-  } finally {
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
 
-test('crowd ambience is a single looping bed whose gain scales with intensity', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.startArenaAmbience(0.2);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
-    const sourcesAfterStart = mockSourceCount();
-    assert.ok(sourcesAfterStart > 0, 'ambience must create looping noise sources');
-    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.2)), 'ambience gain should ramp to the intensity target');
 
-    // Starting again is idempotent: no extra loop nodes.
-    arenaAudio.startArenaAmbience(0.2);
-    assert.equal(mockSourceCount(), sourcesAfterStart);
-    arenaAudio.startArenaAmbience(0.9);
-    assert.equal(mockSourceCount(), sourcesAfterStart);
-    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.9)));
 
-    // The live crowd meter only re-ramps the existing bed.
-    arenaAudio.setArenaAmbience(0.35);
-    assert.equal(mockSourceCount(), sourcesAfterStart);
-    assert.ok(gainRampedTo(arenaAmbienceGainForIntensity(0.35)));
-    arenaAudio.setArenaAmbience(Number.NaN);
-    arenaAudio.setArenaAmbience(1e9);
-    arenaAudio.setArenaAmbience(-5);
-    assert.equal(mockSourceCount(), sourcesAfterStart);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
-
-    arenaAudio.stopArenaAmbience();
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-    assert.equal(getArenaAudioDiagnostics().ambienceWanted, false);
-    // Repeated stop is safe and does not create nodes.
-    const afterStop = mockSourceCount();
-    arenaAudio.stopArenaAmbience();
-    assert.equal(mockSourceCount(), afterStop);
-
-    // setArenaAmbience while stopped must not resurrect the bed.
-    arenaAudio.setArenaAmbience(0.8);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-    assert.equal(mockSourceCount(), afterStop);
-
-    // A fresh start after a stop builds a new bed.
-    arenaAudio.startArenaAmbience(0.5);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
-    assert.ok(mockSourceCount() > afterStop);
-  } finally {
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
-
-test('muting silences FX and ambience, and unmuting restores wanted ambience', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.startArenaAmbience(0.7);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true);
-    const startedSources = mockSourceCount();
-
-    audioEngine.setMuted(true);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false, 'mute tears down the ambience bed');
-    const mutedSources = mockSourceCount();
-
-    arenaAudio.playArenaCue('combo_boom');
-    arenaAudio.playArenaVisualEvent({ kind: 'attack', label: '1 Gladius slash' });
-    arenaAudio.playArenaHorn('start');
-    arenaAudio.startArenaAmbience(0.7);
-    assert.equal(mockSourceCount(), mutedSources, 'no new voices may be scheduled while muted');
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-
-    audioEngine.setMuted(false);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, true, 'unmute restarts the wanted bed');
-    assert.ok(mockSourceCount() > mutedSources);
-    assert.ok(mockSourceCount() > startedSources);
-
-    arenaAudio.stopArenaAudio();
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-  } finally {
-    audioEngine.setMuted(false);
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
-
-test('overlapping cues are bounded and slots recover after voices end', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.unlock();
-    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
-    // Trigger everything at once, ignoring per-cue throttles by using distinct cues.
-    for (const definition of ARENA_SFX_CUES) arenaAudio.playArenaCue(definition.id);
-    // A second pass in the same instant may only add more if the throttle allows it.
-    for (const definition of ARENA_SFX_CUES) arenaAudio.playArenaCue(definition.id);
-
-    const created = mockSourceCount();
-    assert.ok(created > 0, 'some voices should have been scheduled');
-    assert.ok(
-      created <= ARENA_AUDIO_LIMITS.maxActiveVoices,
-      `created ${created} voices; cap is ${ARENA_AUDIO_LIMITS.maxActiveVoices}`,
-    );
-    assert.ok(getArenaAudioDiagnostics().activeVoices <= ARENA_AUDIO_LIMITS.maxActiveVoices);
-
-    // Once the scheduled sources finish (onended), the voice budget frees up
-    // and the whole node chain (source + envelope + filter) is disconnected.
-    advanceMockClock(ctx, 6);
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0, 'ended voices must be released');
-    assert.deepEqual(connectedNonMasterNodes(), [], 'ended voices must disconnect their envelopes and filters');
-
-    arenaAudio.stopArenaAudio(); // clears the per-cue throttle map as well
-    const before = mockSourceCount();
-    arenaAudio.playArenaCue('war_horn');
-    assert.ok(mockSourceCount() > before, 'cues must play again after the budget recovers');
-    assert.ok(getArenaAudioDiagnostics().activeVoices > 0);
-
-    arenaAudio.stopArenaAudio();
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-  } finally {
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
-
-test('stopArenaAudio tears down ambience and active voices together', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.startArenaAmbience(0.6);
-    arenaAudio.playArenaCue('victory_fanfare');
-    const diagnostics = getArenaAudioDiagnostics();
-    assert.equal(diagnostics.ambienceRunning, true);
-    assert.ok(diagnostics.activeVoices > 0);
-
-    arenaAudio.stopArenaAudio();
-    const stopped = getArenaAudioDiagnostics();
-    assert.equal(stopped.ambienceRunning, false);
-    assert.equal(stopped.ambienceWanted, false);
-    assert.equal(stopped.activeVoices, 0);
-
-    // Audio still works after a stop (the shared context is kept).
-    arenaAudio.playArenaCue('coin_win');
-    assert.ok(getArenaAudioDiagnostics().activeVoices > 0);
-    arenaAudio.stopArenaAudio();
-  } finally {
-    audioEngine.setMuted(false);
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
-
-test('stopArenaAudio disconnects every envelope and filter node in each voice chain', () => {
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetEngineContext();
-  resetMockStats();
-  installMockAudio();
-  try {
-    arenaAudio.unlock();
-    // Covers filtered tone layers (lowpass), noise layers (bandpass/highpass) and
-    // unfiltered tone layers so every chain shape is exercised.
-    arenaAudio.playArenaCue('combo_boom');
-    arenaAudio.playArenaVisualEvent({ kind: 'hit', label: '1 Gladius slash' });
-    arenaAudio.playArenaCue('war_horn');
-
-    const liveNodes = connectedNonMasterNodes();
-    assert.ok(
-      liveNodes.some((node) => node instanceof MockGainNode),
-      'envelopes should be wired before stop',
-    );
-    assert.ok(
-      liveNodes.some((node) => node instanceof MockBiquadFilterNode),
-      'filters should be wired before stop',
-    );
-    assert.ok(
-      liveNodes.some((node) => node instanceof MockSourceNode),
-      'sources should be wired before stop',
-    );
-
-    arenaAudio.stopArenaAudio();
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-    assert.deepEqual(
-      connectedNonMasterNodes(),
-      [],
-      'no voice source, envelope or filter may stay connected to the master bus after stop',
-    );
-    // Belt and braces: every tracked envelope/filter/source has zero outgoing connections.
-    for (const node of mockStats.nodes) {
-      if (node instanceof MockDynamicsCompressorNode) continue;
-      if (
-        node instanceof MockGainNode &&
-        node.connectedTargets.some((target) => target instanceof MockDynamicsCompressorNode)
-      ) {
-        continue;
-      }
-      assert.equal(
-        node.connectedTargets.length,
-        0,
-        `${node.constructor.name} is still wired after stopArenaAudio`,
-      );
-    }
-
-    // Natural end via onended must tear down the full chain as well.
-    resetMockStats();
-    arenaAudio.playArenaCue('swing_heavy');
-    const scheduled = connectedNonMasterNodes();
-    assert.ok(scheduled.some((node) => node instanceof MockGainNode));
-    assert.ok(scheduled.some((node) => node instanceof MockBiquadFilterNode));
-    const ctx = audioEngine.getAudioContext() as unknown as MockAudioContext;
-    advanceMockClock(ctx, 4);
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-    assert.deepEqual(
-      connectedNonMasterNodes(),
-      [],
-      'onended must disconnect envelopes and filters, not just the source',
-    );
-  } finally {
-    audioEngine.setMuted(false);
-    arenaAudio.stopArenaAudio();
-    delete (globalThis as unknown as { window?: unknown }).window;
-  }
-});
-
-test('a throwing AudioContext constructor never leaks into callers', () => {
-  const scope = globalThis as unknown as { window?: unknown };
-  audioEngine.setMuted(false);
-  arenaAudio.stopArenaAudio();
-  resetEngineContext();
-
-  class BrokenAudioContext {
-    constructor() {
-      throw new Error('AudioContext blocked by policy');
+test('arenaAudio.test.ts — 28 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
     }
   }
-
-  scope.window = { AudioContext: BrokenAudioContext };
-  try {
-    assert.doesNotThrow(() => {
-      arenaAudio.unlock();
-      arenaAudio.playArenaCue('combo_boom');
-      arenaAudio.playArenaVisualEvent({ kind: 'attack', label: '1 Gladius slash' });
-      arenaAudio.playArenaHorn('victory');
-      arenaAudio.playArenaCrowd('cheer');
-      arenaAudio.playArenaIntervention('dose');
-      arenaAudio.playArenaBet('stake');
-      arenaAudio.startArenaAmbience(0.5);
-      arenaAudio.setArenaAmbience(1);
-      arenaAudio.stopArenaAmbience();
-      arenaAudio.stopArenaAudio();
-    });
-    assert.equal(audioEngine.getAudioContext(), null);
-    assert.equal(getArenaAudioDiagnostics().ambienceRunning, false);
-    assert.equal(getArenaAudioDiagnostics().activeVoices, 0);
-  } finally {
-    delete scope.window;
-  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaAudio.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

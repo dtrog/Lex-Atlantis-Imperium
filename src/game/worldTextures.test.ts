@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -22,7 +23,8 @@ interface SourceManifest {
   entries: Array<{ id: string; output: string; bytes: number; sha256: string; status?: string }>;
 }
 
-test('Wave 6 world texture manifest is well-formed: six unique sheets, six marker pairs, anisotropy <= 4', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 6 world texture manifest is well-formed: six unique sheets, six marker pairs, anisotropy <= 4', () => {
   assert.equal(WORLD_TEXTURE_KEYS.length, 6, 'exactly six Wave-6 surfaces are declared');
   assert.deepEqual(
     [...WORLD_TEXTURE_KEYS].sort(),
@@ -78,9 +80,8 @@ test('Wave 6 world texture manifest is well-formed: six unique sheets, six marke
   }
   assert.ok(e2e.includes("'data-marble-texture-loaded'"), 'E2E asserts the Wave-5 marble backdrop marker');
   assert.ok(e2e.includes("'data-rose-texture-loaded'"), 'E2E asserts the Wave-5 rose decal marker');
-});
-
-test('each Wave-6 texture is a real JPEG in public/textures and matches its provenance manifest', () => {
+}],
+  ['each Wave-6 texture is a real JPEG in public/textures and matches its provenance manifest', () => {
   const generated = JSON.parse(readFileSync(join(ROOT, 'docs/blender/generated_textures_manifest.json'), 'utf8')) as GeneratedManifest;
   const sources = JSON.parse(readFileSync(join(ROOT, 'docs/blender/texture_sources_manifest.json'), 'utf8')) as SourceManifest;
   for (const key of WORLD_TEXTURE_KEYS) {
@@ -115,9 +116,8 @@ test('each Wave-6 texture is a real JPEG in public/textures and matches its prov
       assert.ok(typeof generated.prompts[publicRel.replace('public/textures/', '')] === 'string', `${publicRel} keeps its prompt provenance`);
     }
   }
-});
-
-test('the world view wires every Wave-6 key through the single marker-setting loader', () => {
+}],
+  ['the world view wires every Wave-6 key through the single marker-setting loader', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   // The loader is the only place texture markers may be set for Wave 6.
   assert.ok(view.includes("containerRef.current?.setAttribute(spec.attr, '1')"), 'loader sets spec.attr after onReady');
@@ -135,4 +135,27 @@ test('the world view wires every Wave-6 key through the single marker-setting lo
   assert.ok(view.includes("containerRef.current?.setAttribute('data-marble-texture-fallback', '1')"), 'Wave-5 marble backdrop fallback marker is set');
   assert.ok(view.includes("containerRef.current?.setAttribute('data-rose-texture-fallback', '1')"), 'Wave-5 rose decal fallback marker is set');
   assert.ok(view.includes("containerRef.current?.setAttribute('data-rose-texture-loaded', '1')"), 'Wave-5 rose decal success marker is set');
+}],
+];
+
+
+
+test('worldTextures.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldTextures.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

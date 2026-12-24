@@ -27,9 +27,12 @@ import { registerTests as registerTier3 } from './tier3-combinations.e2e.mjs';
 import { registerTests as registerTier4 } from './tier4-scenarios.e2e.mjs';
 import { registerTests as registerOverhaulPlaythrough } from './overhaul-playthrough.e2e.mjs';
 import { registerTests as registerLivingArena } from './living-arena.e2e.mjs';
+import { registerAnimationTruth } from './arena-animation-truth.mjs';
 
 export const DEFAULT_TEST_TIMEOUT_MS = 35_000;
 export const LIVING_ARENA_TIMEOUT_MS = 75_000;
+// One full Gladiator Games show (up to 90 s at 2×) + the verdict beat chain on SwiftShader.
+export const ANIMATION_TRUTH_TIMEOUT_MS = 180_000;
 // A failed wait on a still-alive browser (slow SwiftShader host) is retried once after a relaunch.
 // Fatal process/WS failures are NEVER retried and are classified separately via err.liveness.
 export const TRANSIENT_ERROR_RE =
@@ -59,6 +62,10 @@ export function parseArgs(argv, env = process.env) {
       env.E2E_LIVING_ARENA_TIMEOUT_MS !== undefined && env.E2E_LIVING_ARENA_TIMEOUT_MS !== ''
         ? parsePositiveInt(env.E2E_LIVING_ARENA_TIMEOUT_MS, 'E2E_LIVING_ARENA_TIMEOUT_MS')
         : LIVING_ARENA_TIMEOUT_MS,
+    animationTruthTimeoutMs:
+      env.E2E_ANIMATION_TRUTH_TIMEOUT_MS !== undefined && env.E2E_ANIMATION_TRUTH_TIMEOUT_MS !== ''
+        ? parsePositiveInt(env.E2E_ANIMATION_TRUTH_TIMEOUT_MS, 'E2E_ANIMATION_TRUTH_TIMEOUT_MS')
+        : ANIMATION_TRUTH_TIMEOUT_MS,
     // 0 = never bail (keep running remaining tests after a failure, the historical behaviour).
     bail:
       env.E2E_BAIL !== undefined && env.E2E_BAIL !== ''
@@ -139,6 +146,7 @@ async function main() {
   registerTier4(register);
   registerOverhaulPlaythrough(register);
   registerLivingArena(register);
+  registerAnimationTruth(register);
 
   const selected = allTests.filter((tc) => {
     if (!opts.tiers.has(tc.tier)) return false;
@@ -174,7 +182,11 @@ async function main() {
   let recoveredForTests = 0;
 
   const timeoutFor = (tc) =>
-    tc.track === 'living_arena' ? opts.livingArenaTimeoutMs : opts.testTimeoutMs;
+    tc.track === 'living_arena'
+      ? opts.livingArenaTimeoutMs
+      : tc.track === 'animation_truth'
+        ? opts.animationTruthTimeoutMs
+        : opts.testTimeoutMs;
 
   /**
    * Bring the harness back to a healthy epoch for the NEXT test. The failed test is never retried
@@ -325,9 +337,14 @@ async function main() {
         tc.track === 'r2_citadel_anim' ||
         tc.track === 'r3_integration' ||
         tc.track === 'living_arena' ||
+        tc.track === 'animation_truth' ||
         /F7|F8|F9|F10|F11|F12|F13|F14|F15/.test(tc.feature);
 
-      const isLivingArenaTest = tc.track === 'living_arena';
+      // An animation-truth test also drives a whole real-time arena show (same
+      // WebGL scene and skinned cast as living_arena). Recycle the browser for
+      // it too: back-to-back shows in one renderer were observed killing the
+      // CDP connection (code 1006) on the second test.
+      const isLivingArenaTest = tc.track === 'living_arena' || tc.track === 'animation_truth';
 
       // The browser/server died while idle between tests: recover first, then run. Never wait for
       // the next test's deadline to notice an already-dead process.

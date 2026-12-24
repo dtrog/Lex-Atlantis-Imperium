@@ -30,12 +30,15 @@ import {
   treatDrugAddiction,
 } from '../game/viceEngine';
 import {
+  ASCETIC_REWARD_DINARII_CAP,
   ASCETIC_REWARD_DINARII,
   ASCETIC_REWARD_ETHICS,
   OBSERVANCES,
   asceticAuctoritas,
+  asceticBenediction,
   asceticStreak,
   asceticTitle,
+  canKeepAsceticObservance,
   canKeepObservance,
   keepObservance,
 } from '../game/asceticEngine';
@@ -78,7 +81,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
   const hasHeirs = (campaign.dynasty?.heirs?.length ?? 0) > 0;
   const hasSlaves = campaign.slaves.some((s) => s.health > 0);
-  const stageUnlocked = canAccessStageFeature(campaign, 'domus_household');
+  const stageUnlocked = canKeepAsceticObservance(campaign);
 
   const tavern = campaign.tavernState;
   const spouseAlcoholic = hasSpouse && (campaign.spouseState?.alcoholism ?? 0) > 0;
@@ -475,6 +478,49 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
         </div>
       )}
 
+      {/* Wave 94 (W2-PK-91-01) — Ascetic Observances live in the always-present
+          Domus Hub body (guarded only by stageUnlocked), not behind the Hegemon /
+          Chemist Vice & Labs tab. One vow per cycle; a 3-cycle chain with a
+          coin-costing vow pays 25 + floor(Auctoritas/5) DA (max 50) +2 ethics. */}
+      {stageUnlocked && (
+        <div className={card} data-testid="ascetic-observances">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Ascetic Observances</div>
+            <div className="text-right font-mono-num text-[10px] text-[#F5DBA0]">
+              <span data-testid="ascetic-auctoritas">Auctoritas {asceticAuctoritas(campaign)}/100</span>
+              {' · '}
+              <span data-testid="ascetic-streak">Streak {asceticStreak(campaign)}</span>
+              {asceticBenediction(campaign) && <span data-testid="ascetic-benediction"> · Benediction</span>}
+              {asceticTitle(campaign) && <span data-testid="ascetic-title"> · {asceticTitle(campaign)}</span>}
+            </div>
+          </div>
+          <p className="text-[10px] text-[#A39887]">
+            One observance per cycle. Every third cycle in a chain earns the Codex label Ascetic and pays a civic
+            stipend of {ASCETIC_REWARD_DINARII} + floor(Auctoritas / 5) DA (max {ASCETIC_REWARD_DINARII_CAP} DA) ·
+            +{ASCETIC_REWARD_ETHICS} ethics — paid at streaks 3, 6, 9 … only when the chain holds at least one
+            coin-costing vow. Empty Cups alone earn the label, not the coin.
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {OBSERVANCES.map((observance) => {
+              const check = canKeepObservance(campaign, observance.id);
+              return (
+                <button
+                  key={observance.id}
+                  type="button"
+                  className={btn}
+                  data-testid={`ascetic-observance-${observance.id}`}
+                  disabled={!check.ok}
+                  title={check.ok ? observance.summary : check.message}
+                  onClick={() => apply(keepObservance(campaign, observance.id))}
+                >
+                  {observance.label} · {observance.dinariiCost > 0 ? `${observance.dinariiCost} DA` : 'forgo a dose'} → +{observance.auctoritas} Auctoritas
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {hubTab === 'affairs' && (
         <div className="space-y-3">
           {event && (
@@ -841,41 +887,6 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
               </div>
             )}
 
-            {/* Wave 89 (W2-PK-01) — Ascetic Observances: one vow per cycle, a
-                visible cost, Auctoritas, and the Ascetic label on a 3-cycle streak. */}
-            <div data-testid="ascetic-observances" className="space-y-1.5 border-t border-[#2F2823] pt-2">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Ascetic Observances</div>
-                <div className="text-right font-mono-num text-[10px] text-[#F5DBA0]">
-                  <span data-testid="ascetic-auctoritas">Auctoritas {asceticAuctoritas(campaign)}/100</span>
-                  {' · '}
-                  <span data-testid="ascetic-streak">Streak {asceticStreak(campaign)}</span>
-                  {asceticTitle(campaign) && <span data-testid="ascetic-title"> · {asceticTitle(campaign)}</span>}
-                </div>
-              </div>
-              <p className="text-[10px] text-[#A39887]">
-                One observance per cycle. Three consecutive cycles earn the Codex label Ascetic and a one-time civic
-                stipend ({ASCETIC_REWARD_DINARII} DA · +{ASCETIC_REWARD_ETHICS} ethics) — a fourth cycle pays no second stipend.
-              </p>
-              <div className="flex flex-wrap gap-1">
-                {OBSERVANCES.map((observance) => {
-                  const check = canKeepObservance(campaign, observance.id);
-                  return (
-                    <button
-                      key={observance.id}
-                      type="button"
-                      className={btn}
-                      data-testid={`ascetic-observance-${observance.id}`}
-                      disabled={!check.ok}
-                      title={check.ok ? observance.summary : check.message}
-                      onClick={() => apply(keepObservance(campaign, observance.id))}
-                    >
-                      {observance.label} · {observance.dinariiCost > 0 ? `${observance.dinariiCost} DA` : 'forgo a dose'} → +{observance.auctoritas} Auctoritas
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
       )}
       <RiteOfConsequence

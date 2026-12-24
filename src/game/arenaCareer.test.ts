@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Acceptance for arena memory (Wave 3 §2): the title ladder, the newest-first
  * bout ledger slice and the next-milestone copy.
@@ -42,7 +43,8 @@ function bout(overrides: Partial<ArenaBoutRecord> = {}): ArenaBoutRecord {
   };
 }
 
-test('the title ladder is the documented five-rung order', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the title ladder is the documented five-rung order', () => {
   assert.deepEqual(
     ARENA_TITLES.map((row) => row.title),
     ['Sand-Rookie', "Crowd's Darling", 'Champion of the Sands', 'Pride of the Amphitheatre', 'Legend of Atlantis']
@@ -57,9 +59,8 @@ test('the title ladder is the documented five-rung order', () => {
       [85, 10],
     ]
   );
-});
-
-test('arenaTitle walks the ladder boundary by boundary (fame wins the highest rung)', () => {
+}],
+  ['arenaTitle walks the ladder boundary by boundary (fame wins the highest rung)', () => {
   // Sand-Rookie: below every threshold.
   assert.equal(arenaTitle(record({ arenaFame: 19, tournamentsWon: 2, streak: 2 })), 'Sand-Rookie');
   assert.equal(arenaTitle(record({ arenaFame: 0, tournamentsWon: 0 })), 'Sand-Rookie');
@@ -89,9 +90,8 @@ test('arenaTitle walks the ladder boundary by boundary (fame wins the highest ru
     arenaTitle(record({ arenaFame: 85, tournamentsWon: 9, streak: 8 })),
     'Pride of the Amphitheatre'
   );
-});
-
-test('arenaTitle is null/legacy/NaN safe and deterministic', () => {
+}],
+  ['arenaTitle is null/legacy/NaN safe and deterministic', () => {
   assert.equal(arenaTitle(null), 'Sand-Rookie');
   assert.equal(arenaTitle(undefined), 'Sand-Rookie');
   assert.equal(arenaTitle({} as ArenaRecord), 'Sand-Rookie');
@@ -111,9 +111,8 @@ test('arenaTitle is null/legacy/NaN safe and deterministic', () => {
   } as ArenaRecord);
   assert.equal(arenaTitle(corrupt), 'Sand-Rookie');
   assert.equal(arenaTitle(corrupt), arenaTitle(corrupt));
-});
-
-test('recentBouts returns the newest slice, capped at the six the record keeps', () => {
+}],
+  ['recentBouts returns the newest slice, capped at the six the record keeps', () => {
   const eight = Array.from({ length: 8 }, (_, index) => bout({ cycle: 8 - index }));
   const stored = record({ lastBouts: eight });
 
@@ -140,9 +139,8 @@ test('recentBouts returns the newest slice, capped at the six the record keeps',
     recentBouts(record({ lastBouts: [bout({ cycle: 3 }), null, { cycle: 2 }] as unknown as ArenaBoutRecord[] })),
     [bout({ cycle: 3 })]
   );
-});
-
-test('nextArenaMilestone names the next rung and goes null at the top', () => {
+}],
+  ['nextArenaMilestone names the next rung and goes null at the top', () => {
   assert.equal(
     nextArenaMilestone(record({ arenaFame: 0, tournamentsWon: 0 })),
     "Next: Crowd's Darling — 20 arena fame or 3 wins."
@@ -165,4 +163,29 @@ test('nextArenaMilestone names the next rung and goes null at the top', () => {
   // Deterministic and stable across repeated reads.
   const legacy = record({ arenaFame: 20, tournamentsWon: 3 });
   assert.equal(nextArenaMilestone(legacy), nextArenaMilestone(legacy));
+}],
+];
+
+
+
+
+
+test('arenaCareer.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCareer.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -549,6 +549,64 @@ try {
   await sleep(350);
   await writeFile(SHOT_DOSSIER, await driver.cdp.captureScreenshot());
 
+  // W2-PROP-04 — a seeded arena verdict ("slay") reaches the board as its
+  // newest act: the one-line verdictActa wording, ≤140 chars, naming the
+  // fallen opponent. Re-seed it as the newest chronicle entry and reload
+  // through the real Load Autosave path so the board reads it.
+  const VERDICT_HEADLINE = 'The arena claims Decimus Varro — the crowd bays for Aurelia Vex';
+  await driver.activateButtonByText(/^Save$/i);
+  await driver.waitFor(
+    (sel) => Boolean(document.querySelector(sel)),
+    6000,
+    40,
+    'The Save dialog did not open for the verdict seed',
+    [DIALOG]
+  );
+  const verdictSeeded = await driver.cdp.evaluate(({ key, headline }) => {
+    const archive = JSON.parse(localStorage.getItem(key) || 'null');
+    const camp = archive?.autosave?.payload?.campaign;
+    if (!camp) return { ok: false, reason: 'no autosave campaign' };
+    camp.polityChronicle = [
+      {
+        id: 'arena_verdict_e2e_slay',
+        cycle: 38,
+        tick: 1,
+        speakers: ['The Praeco', 'The Tiers'],
+        kind: 'arena',
+        headline,
+        body: 'E2E_VERDICT_BODY',
+      },
+      ...(Array.isArray(camp.polityChronicle) ? camp.polityChronicle : []),
+    ];
+    localStorage.setItem(key, JSON.stringify(archive));
+    return { ok: true };
+  }, { key: KEY, headline: VERDICT_HEADLINE });
+  assert.equal(verdictSeeded.ok, true, `the verdict seed failed: ${verdictSeeded.reason || ''}`);
+
+  await driver.activateButtonByText(/^Load Autosave$/i, DIALOG);
+  await driver.waitFor(
+    (sel) => !document.querySelector(sel),
+    6000,
+    40,
+    'The Save dialog did not close after the verdict seed reload',
+    [DIALOG]
+  );
+  await sleep(900);
+  await ensureWorld('the seeded arena-verdict board');
+  await selectEntity('entity_acta_diurna');
+  const verdictBoard = await readActa();
+  assert.equal(verdictBoard.present, true, 'the Acta Diurna block is present after the verdict reload');
+  assert.equal(verdictBoard.lines.length, 4, 'four posted lines after the verdict reload');
+  const verdictLine = verdictBoard.lines[2];
+  assert.ok(verdictLine.includes('cycle 38'), 'the seeded arena verdict is the newest act (cycle 38)');
+  assert.ok(
+    verdictLine.includes(`“${VERDICT_HEADLINE}”`),
+    'the board prints the verdictActa headline verbatim'
+  );
+  assert.ok(VERDICT_HEADLINE.length <= 140, 'the verdict act fits the Acta measure');
+  assert.ok(VERDICT_HEADLINE.includes('Decimus Varro'), 'the verdict act names the fallen victim');
+  assert.ok(!verdictBoard.dossierText.includes('E2E_VERDICT_BODY'), 'the board never leaks the act body');
+
   await driver.clearErrorsAndAssertClean('acta-diurna');
 
   result.steps.push({
@@ -560,6 +618,7 @@ try {
       dispatch: dispatchLine,
       veteranCarriesCrier: true,
       faceLines: seededFace.lines,
+      verdictLine,
       frameVenues,
       frameOtherCards,
       faceRectPx: [Math.round(faceW), Math.round(faceH)],

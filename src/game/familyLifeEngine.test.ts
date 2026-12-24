@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -64,7 +65,8 @@ function withFamily(base: CampaignState): CampaignState {
   };
 }
 
-test('household events generate and resolve with real consequences', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['household events generate and resolve with real consequences', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const event = generateHouseholdEvent(campaign);
   assert.ok(event);
@@ -75,18 +77,16 @@ test('household events generate and resolve with real consequences', () => {
   assert.equal((res.state.householdEvents ?? [])[0].resolved, true);
   assert.equal((res.state.householdEventLog ?? []).length, 1);
   assert.match(res.state.markusBriefing, /Household/);
-});
-
-test('family goals initialize and advance', () => {
+}],
+  ['family goals initialize and advance', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const goals = initialFamilyGoals(campaign);
   assert.ok(goals.length >= 2);
   const next = stepFamilyLife({ ...campaign, cycle: 2, familyGoals: goals });
   assert.ok((next.familyGoals ?? []).length >= 2);
   assert.ok((next.familyGoals ?? []).some((g) => g.progress > 0));
-});
-
-test('a citadel brawl scars the household and records a deed', () => {
+}],
+  ['a citadel brawl scars the household and records a deed', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const beforeAffinity = campaign.autonomousAgents.find((a) => a.id === 'agent_spouse_test')!.relationship.affinity;
   const res = brawlHouseholdMember(campaign, 'spouse');
@@ -94,40 +94,8 @@ test('a citadel brawl scars the household and records a deed', () => {
   assert.ok(res.state.ethicalScore < campaign.ethicalScore);
   assert.ok(res.state.autonomousAgents.find((a) => a.id === 'agent_spouse_test')!.relationship.affinity < beforeAffinity);
   assert.ok(res.state.deeds.some((d) => d.kind === 'spouse_beater'));
-});
-
-const HOUSEHOLD_EVENT: HouseholdEvent = {
-  id: 'household_test',
-  cycle: 1,
-  kind: 'celebration',
-  headline: 'A Feast in the Domus',
-  dialogue: 'A private celebration has been arranged.',
-  speakerName: 'Livia Vex',
-  speakerRelation: 'Spouse',
-  resolved: false,
-  choices: [
-    {
-      id: 'celebration_fund',
-      label: 'Fund the Feast (60 DA)',
-      effectHint: '-60 DA',
-      dinariiDelta: -60,
-      affinityDelta: 18,
-      ethicalDelta: 4,
-      outcomeText: 'The Domus glowed.',
-    },
-    {
-      id: 'celebration_skip',
-      label: 'Return to the Ledger',
-      effectHint: '-8 Affinity',
-      dinariiDelta: 0,
-      affinityDelta: -8,
-      ethicalDelta: -2,
-      outcomeText: 'They ate alone.',
-    },
-  ],
-};
-
-test('a household choice that costs Dinarii is refused when the purse cannot pay', () => {
+}],
+  ['a household choice that costs Dinarii is refused when the purse cannot pay', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const poor: CampaignState = { ...campaign, dinarii: 10, householdEvents: [HOUSEHOLD_EVENT] };
   const res = resolveHouseholdEvent(poor, HOUSEHOLD_EVENT.id, 'celebration_fund');
@@ -140,9 +108,8 @@ test('a household choice that costs Dinarii is refused when the purse cannot pay
   const affordable = resolveHouseholdEvent(poor, HOUSEHOLD_EVENT.id, 'celebration_skip');
   assert.equal(affordable.ok, true);
   assert.equal(affordable.state.dinarii, 10);
-});
-
-test('simultaneously completed household goals reward each owner their own affinity, not the sum', () => {
+}],
+  ['simultaneously completed household goals reward each owner their own affinity, not the sum', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const spouseGoal: FamilyGoal = {
     id: 'goal_spouse_test',
@@ -189,29 +156,8 @@ test('simultaneously completed household goals reward each owner their own affin
   assert.equal(spouseAfter, spouseBefore + spouseGoal.rewardAffinity, 'the spouse gets their own 12 affinity');
   assert.equal(heirAfter, heirBefore + heirGoal.rewardAffinity, 'the heir gets their own 10 affinity, not 12+10');
   assert.ok(stepped.dinarii >= 1000 + spouseGoal.rewardDinarii + heirGoal.rewardDinarii);
-});
-
-function behaviorEvent(choiceId: string): HouseholdEvent {
-  const deltas =
-    choiceId === 'behavior_treat'
-      ? { dinariiDelta: -50, affinityDelta: 12, ethicalDelta: 6 }
-      : choiceId === 'behavior_discipline'
-        ? { dinariiDelta: 0, affinityDelta: -14, ethicalDelta: -8 }
-        : { dinariiDelta: -30, affinityDelta: 4, ethicalDelta: -10 };
-  return {
-    id: 'household_behavior_test',
-    cycle: 1,
-    kind: 'behavior',
-    headline: 'A Household Behaviour Turns Ugly',
-    dialogue: 'The household is in a spiral.',
-    speakerName: 'Livia Vex',
-    speakerRelation: 'Spouse',
-    resolved: false,
-    choices: [{ id: choiceId, label: choiceId, effectHint: '', outcomeText: 'It ended.', ...deltas }],
-  };
-}
-
-test('behavioural discipline and treatment reduce addiction; indulgence deepens it', () => {
+}],
+  ['behavioural discipline and treatment reduce addiction; indulgence deepens it', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const dependent = (choiceId: string): CampaignState => ({
     ...campaign,
@@ -264,9 +210,8 @@ test('behavioural discipline and treatment reduce addiction; indulgence deepens 
   );
   assert.equal(heirDisciplined.state.dynasty.heirs[0].alcoholism, 25);
   assert.equal(heirDisciplined.state.dynasty.heirs[0].drugAddiction, 15);
-});
-
-test('striking the spouse recalculates mood with grievance', () => {
+}],
+  ['striking the spouse recalculates mood with grievance', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const tense: CampaignState = {
     ...campaign,
@@ -276,9 +221,8 @@ test('striking the spouse recalculates mood with grievance', () => {
   assert.equal(res.ok, true);
   assert.equal(res.state.spouseState!.grievance, 86);
   assert.equal(res.state.spouseState!.mood, 'vengeful', 'mood follows the new grievance band');
-});
-
-test('a content spouse yields the documented periodic DA and Dominance', () => {
+}],
+  ['a content spouse yields the documented periodic DA and Dominance', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const content: CampaignState = {
     ...campaign,
@@ -298,9 +242,8 @@ test('a content spouse yields the documented periodic DA and Dominance', () => {
   const estrangedStep = stepFamilyLife(estranged);
   assert.equal(estrangedStep.dinarii, 500, 'a restless spouse yields nothing');
   assert.equal(estrangedStep.dominance, 20);
-});
-
-test('neglect and taverns push heirs toward drink; a loved heir is untouched', () => {
+}],
+  ['neglect and taverns push heirs toward drink; a loved heir is untouched', () => {
   const campaign = ensureTavern(withFamily(createInitialCampaign(PROFILE)));
   const neglected: CampaignState = {
     ...campaign,
@@ -322,9 +265,8 @@ test('neglect and taverns push heirs toward drink; a loved heir is untouched', (
     },
   };
   assert.equal(stepFamilyLife(loved).dynasty.heirs[0].alcoholism ?? 0, 0, 'a loved heir does not drift');
-});
-
-test('the content-spouse stipend pays only every third cycle and never to an absent consort', () => {
+}],
+  ['the content-spouse stipend pays only every third cycle and never to an absent consort', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const content = (cycle: number, overrides: Partial<CampaignState> = {}): CampaignState => ({
     ...campaign,
@@ -360,9 +302,8 @@ test('the content-spouse stipend pays only every third cycle and never to an abs
     assert.equal(stepped.dinarii, 500, `${absent} spouse yields no stipend`);
     assert.equal(stepped.dominance, 20);
   }
-});
-
-test('heir drift follows tavern and Comfort District access, and an absent spouse accumulates nothing', () => {
+}],
+  ['heir drift follows tavern and Comfort District access, and an absent spouse accumulates nothing', () => {
   const base = withFamily(createInitialCampaign(PROFILE));
   const neglected = (affinity = 10): CampaignState => ({
     ...base,
@@ -414,9 +355,8 @@ test('heir drift follows tavern and Comfort District access, and an absent spous
     assert.equal(stepped.spouseState!.alcoholism, 10, `${absent} spouse does not accumulate alcoholism`);
     assert.equal(stepped.spouseState!.drugAddiction, 10, `${absent} spouse does not accumulate drug dependence`);
   }
-});
-
-test('behaviour events shift an heir speaker’s addictions exactly as the spouse’s', () => {
+}],
+  ['behaviour events shift an heir speaker’s addictions exactly as the spouse’s', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const withHeirSpeaker = (choiceId: string): CampaignState => ({
     ...campaign,
@@ -442,9 +382,8 @@ test('behaviour events shift an heir speaker’s addictions exactly as the spous
     assert.equal(res.state.dynasty.heirs[0].alcoholism, alcohol, `${choice}: alcoholism`);
     assert.equal(res.state.dynasty.heirs[0].drugAddiction, drugs, `${choice}: drug dependence`);
   }
-});
-
-test('the generated indulgence choice advertises its real +4 alcohol / +5 drug shift', () => {
+}],
+  ['the generated indulgence choice advertises its real +4 alcohol / +5 drug shift', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const event = generateHouseholdEvent({
     ...campaign,
@@ -456,9 +395,8 @@ test('the generated indulgence choice advertises its real +4 alcohol / +5 drug s
   const indulge = event.choices.find((choice) => choice.id === 'behavior_indulge');
   assert.ok(indulge);
   assert.match(indulge!.effectHint, /\+4 alcohol \/ \+5 drugs/, 'the UI hint matches the engine deltas');
-});
-
-test('striking a spouse can push relationship affinity below zero', () => {
+}],
+  ['striking a spouse can push relationship affinity below zero', () => {
   const campaign = withFamily(createInitialCampaign(PROFILE));
   const tense: CampaignState = {
     ...campaign,
@@ -475,4 +413,89 @@ test('striking a spouse can push relationship affinity below zero', () => {
   );
   // The spouse's relationship drops by the full strike, so hostility is reachable.
   assert.ok((res.state.spouseState?.grievance ?? 0) > (tense.spouseState?.grievance ?? 0));
+}],
+];
+
+
+
+const HOUSEHOLD_EVENT: HouseholdEvent = {
+  id: 'household_test',
+  cycle: 1,
+  kind: 'celebration',
+  headline: 'A Feast in the Domus',
+  dialogue: 'A private celebration has been arranged.',
+  speakerName: 'Livia Vex',
+  speakerRelation: 'Spouse',
+  resolved: false,
+  choices: [
+    {
+      id: 'celebration_fund',
+      label: 'Fund the Feast (60 DA)',
+      effectHint: '-60 DA',
+      dinariiDelta: -60,
+      affinityDelta: 18,
+      ethicalDelta: 4,
+      outcomeText: 'The Domus glowed.',
+    },
+    {
+      id: 'celebration_skip',
+      label: 'Return to the Ledger',
+      effectHint: '-8 Affinity',
+      dinariiDelta: 0,
+      affinityDelta: -8,
+      ethicalDelta: -2,
+      outcomeText: 'They ate alone.',
+    },
+  ],
+};
+
+
+
+function behaviorEvent(choiceId: string): HouseholdEvent {
+  const deltas =
+    choiceId === 'behavior_treat'
+      ? { dinariiDelta: -50, affinityDelta: 12, ethicalDelta: 6 }
+      : choiceId === 'behavior_discipline'
+        ? { dinariiDelta: 0, affinityDelta: -14, ethicalDelta: -8 }
+        : { dinariiDelta: -30, affinityDelta: 4, ethicalDelta: -10 };
+  return {
+    id: 'household_behavior_test',
+    cycle: 1,
+    kind: 'behavior',
+    headline: 'A Household Behaviour Turns Ugly',
+    dialogue: 'The household is in a spiral.',
+    speakerName: 'Livia Vex',
+    speakerRelation: 'Spouse',
+    resolved: false,
+    choices: [{ id: choiceId, label: choiceId, effectHint: '', outcomeText: 'It ended.', ...deltas }],
+  };
+}
+
+
+
+
+
+
+
+
+
+
+test('familyLifeEngine.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'familyLifeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

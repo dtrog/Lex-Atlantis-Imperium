@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -14,7 +15,8 @@ function snapshot(stadium: ReturnType<typeof buildArenaStadium>) {
   return { ...state };
 }
 
-test('the laugh is a choppy out-and-back lap; the cheer keeps one broad rising-band lap', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the laugh is a choppy out-and-back lap; the cheer keeps one broad rising-band lap', () => {
   for (const kind of ['cheer', 'laugh'] as CrowdWaveKind[]) {
     assert.equal(crowdWaveStrength(kind, 0, 0.3), 0);
     assert.equal(crowdWaveStrength(kind, 1, 0.3), 0);
@@ -28,9 +30,8 @@ test('the laugh is a choppy out-and-back lap; the cheer keeps one broad rising-b
   assert.ok(crowdWaveStrength('laugh', 0.25, 0.5) > 0.4, 'mockery reaches the far side before the half-way beat');
   assert.equal(crowdWaveStrength('cheer', 0.5, 0), 0, 'the calm ola is not simultaneously on both sides');
   assert.ok(crowdWaveStrength('laugh', 0.34, 0.28) < crowdWaveStrength('cheer', 0.34, 0.28) + 0.01, 'laugh amplitude stays within the designed lift budget');
-});
-
-test('the real instanced crowd lifts heads and arms for both reactions, with different peaks, then settles', () => {
+}],
+  ['the real instanced crowd lifts heads and arms for both reactions, with different peaks, then settles', () => {
   const scene = new THREE.Scene();
   const stadium = buildArenaStadium(scene, { lowFidelity: true, reducedMotion: false, crowdFervor: 0.5 });
   try {
@@ -79,9 +80,8 @@ test('the real instanced crowd lifts heads and arms for both reactions, with dif
   } finally {
     stadium.dispose();
   }
-});
-
-test('reduced motion refuses both verdict crowd reactions', () => {
+}],
+  ['reduced motion refuses both verdict crowd reactions', () => {
   const scene = new THREE.Scene();
   const stadium = buildArenaStadium(scene, { lowFidelity: true, reducedMotion: true });
   try {
@@ -97,4 +97,27 @@ test('reduced motion refuses both verdict crowd reactions', () => {
   } finally {
     stadium.dispose();
   }
+}],
+];
+
+
+
+test('arenaCrowdReaction.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCrowdReaction.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

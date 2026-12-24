@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Defensive reads for partial narrative input (verifier R3).
  *
@@ -78,14 +79,14 @@ const CORRUPT_ELEMENTS: unknown[] = [
   { kind: 7 },
 ];
 
-test('R3: deriveCrowd tolerates missing events/interventions like a legacy state', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['R3: deriveCrowd tolerates missing events/interventions like a legacy state', () => {
   const { campaign, combat } = fixture();
   const partial = { combat, campaign } as unknown as BoutNarrativeInput;
   assert.doesNotThrow(() => deriveCrowd(partial));
   assert.deepEqual(deriveCrowd(partial), createCrowd(campaign, undefined));
-});
-
-test('R3: gradeBout tolerates a partial input without minting a NaN purse', () => {
+}],
+  ['R3: gradeBout tolerates a partial input without minting a NaN purse', () => {
   const { campaign, combat } = fixture();
   const partial = { combat, campaign } as unknown as BoutNarrativeInput;
   const grade = gradeBout(partial);
@@ -97,11 +98,8 @@ test('R3: gradeBout tolerates a partial input without minting a NaN purse', () =
   // The legacy read is the uncapped purse; grading never invents income.
   const purse = buildCombatOutcome(combat, campaign).dinariiEarned;
   assert.ok(grade.bonusDinarii <= purse * 0.35);
-});
-
-// ── M5 (Wave 42) — corrupt elements inside saved boutEvents / spectacleLedger ─
-
-test('M5: deriveCrowd skips null, primitive and kind-less event elements and matches a clean bout', () => {
+}],
+  ['M5: deriveCrowd skips null, primitive and kind-less event elements and matches a clean bout', () => {
   const { campaign, combat } = fixture();
   const clean = deriveCrowd(narrative(campaign, combat, [], []));
   for (const corrupt of CORRUPT_ELEMENTS) {
@@ -129,9 +127,8 @@ test('M5: deriveCrowd skips null, primitive and kind-less event elements and mat
   );
   assert.deepEqual(corruptedMixed, cleanMixed, 'readable events fold exactly as in the clean bout');
   assert.notDeepEqual(cleanMixed, clean, 'the valid events did move the meter');
-});
-
-test('M5: deriveCrowd skips corrupt intervention entries and matches a clean ledger', () => {
+}],
+  ['M5: deriveCrowd skips corrupt intervention entries and matches a clean ledger', () => {
   const { campaign, combat } = fixture();
   const cleanEmpty = deriveCrowd(narrative(campaign, combat, [], []));
   for (const corrupt of CORRUPT_ELEMENTS) {
@@ -157,9 +154,8 @@ test('M5: deriveCrowd skips corrupt intervention entries and matches a clean led
   );
   assert.deepEqual(corrupted, cleanBeast, 'only readable paid interventions move the meter');
   assert.notDeepEqual(cleanBeast, cleanEmpty, 'the valid intervention did lift the meter');
-});
-
-test('M5: gradeBout tolerates corrupt bout events and ledger entries without a crash or a poisoned purse', () => {
+}],
+  ['M5: gradeBout tolerates corrupt bout events and ledger entries without a crash or a poisoned purse', () => {
   const { campaign, combat } = fixture();
   const hit = visualEvent('hit', { damage: 12 });
   const clean = gradeBout(narrative(campaign, combat, [hit], []));
@@ -188,4 +184,31 @@ test('M5: gradeBout tolerates corrupt bout events and ledger entries without a c
       assert.ok(Number.isFinite(value), 'the grade never mints a NaN');
     }
   }
+}],
+];
+
+
+// ── M5 (Wave 42) — corrupt elements inside saved boutEvents / spectacleLedger ─
+
+
+
+
+test('crowdMoodDefensive.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'crowdMoodDefensive.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

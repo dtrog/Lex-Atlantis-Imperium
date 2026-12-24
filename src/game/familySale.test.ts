@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -46,7 +47,8 @@ function withSpouse(campaign: CampaignState): CampaignState {
   };
 }
 
-test('persistent ruinous debt triggers the debt crisis and the Gambling Addict brand', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['persistent ruinous debt triggers the debt crisis and the Gambling Addict brand', () => {
   const base = createInitialCampaign(PROFILE);
   let state: CampaignState = { ...base, personalDebt: 500 };
   state = stepImperialFinance(state);
@@ -54,36 +56,32 @@ test('persistent ruinous debt triggers the debt crisis and the Gambling Addict b
   state = stepImperialFinance(state);
   assert.equal(state.debtCrisis, true, 'two cycles above the threshold is a debt crisis');
   assert.ok(state.deeds.some((d) => d.kind === 'gambling_addict'), 'the Gambling Addict brand lands');
-});
-
-test('debt below the threshold does not accrue crisis cycles', () => {
+}],
+  ['debt below the threshold does not accrue crisis cycles', () => {
   const base = createInitialCampaign(PROFILE);
   let state: CampaignState = { ...base, personalDebt: 100 };
   state = stepImperialFinance(state);
   state = stepImperialFinance(state);
   assert.equal(state.debtCrisis, false);
   assert.equal(state.debtCrisisCycles, 0);
-});
-
-test('a family sale is refused outside a Debt Crisis at the engine boundary', () => {
+}],
+  ['a family sale is refused outside a Debt Crisis at the engine boundary', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   assert.ok(!base.debtCrisis, 'a fresh campaign is not in crisis');
   const res = sellFamilyMember(base, 'heir', 'heir_sale_augustus');
   assert.equal(res.ok, false);
   assert.match(res.message, /Debt Crisis/i);
   assert.equal(res.state, base, 'refusal leaves the state untouched');
-});
-
-test('selling an heir credits DA and removes them from the dynasty', () => {
+}],
+  ['selling an heir credits DA and removes them from the dynasty', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const res = sellFamilyMember(base, 'heir', 'heir_sale_augustus');
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.heirs.length, 0);
   assert.ok(res.state.dinarii > 1000);
   assert.ok(res.state.deeds.some((d) => d.kind === 'fratricide'));
-});
-
-test('selling a family member clears their asylum record with them', () => {
+}],
+  ['selling a family member clears their asylum record with them', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const heirId = 'heir_sale_augustus';
   const spouseAgentId = 'agent_livia';
@@ -139,13 +137,38 @@ test('selling a family member clears their asylum record with them', () => {
     true,
     'other inmates are untouched'
   );
-});
-
-test('selling the spouse credits DA and clears the matrimonium', () => {
+}],
+  ['selling the spouse credits DA and clears the matrimonium', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), debtCrisis: true };
   const res = sellFamilyMember(base, 'spouse');
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.spouseName, null);
   assert.equal(res.state.dynasty.spouseAgentId, null);
   assert.ok(res.state.dinarii > 1000);
+}],
+];
+
+
+
+
+
+
+test('familySale.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'familySale.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

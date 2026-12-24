@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 7 §4 — playability invariants that only exist in the UI layer.
  *
@@ -14,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
 
-test('§4.1 short-screen spectacle root scrolls with dvh, safe-area padding and a usable stage', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['§4.1 short-screen spectacle root scrolls with dvh, safe-area padding and a usable stage', async () => {
   const src = await read('components/CombatArena3D.tsx');
 
   const root = src.match(/combat\.spectacle\s*\?\s*'([^']*overflow-y-auto[^']*)'/);
@@ -47,9 +49,8 @@ test('§4.1 short-screen spectacle root scrolls with dvh, safe-area padding and 
   ]) {
     assert.ok(src.includes(id), `${id} must stay`);
   }
-});
-
-test('§4.2 pause is per-bout only: prefs persist speed/camera, Space is guarded', async () => {
+}],
+  ['§4.2 pause is per-bout only: prefs persist speed/camera, Space is guarded', async () => {
   const arena = await read('components/CombatArena3D.tsx');
   const app = await read('App.tsx');
 
@@ -89,9 +90,8 @@ test('§4.2 pause is per-bout only: prefs persist speed/camera, Space is guarded
   // Wave 7: real-time arena shows are watch-only on the keyboard too.
   assert.match(app, /if \(combat\.arenaShow\) return;[\s\S]{0,120}if \(e\.key === ' '\)/);
   assert.match(app, /if \(!combat \|\| combat\.phase !== 'player' \|\| combat\.arenaShow\) return;/);
-});
-
-test('§4.3 wager dock shows stake → return (profit) and the verdict projects the purse', async () => {
+}],
+  ['§4.3 wager dock shows stake → return (profit) and the verdict projects the purse', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.match(arena, /quoteArenaWager,?\s*\n?\s*projectArenaWagerResult|projectArenaWagerResult,?\s*\n?\s*quoteArenaWager/);
@@ -125,9 +125,8 @@ test('§4.3 wager dock shows stake → return (profit) and the verdict projects 
     arena,
     /arenaShow\s*\n?\s*\?\s*!arenaShow\.finished && arenaShow\.liveMarket\.round === 0\s*\n?\s*:\s*combat\.turn === 1/
   );
-});
-
-test('§4.4 inspect-first target preview on coarse pointer/keyboard, immediate mouse intact', async () => {
+}],
+  ['§4.4 inspect-first target preview on coarse pointer/keyboard, immediate mouse intact', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.match(arena, /const \[inspectedEnemyId, setInspectedEnemyId\] = useState<string \| null>\(null\)/);
@@ -149,9 +148,8 @@ test('§4.4 inspect-first target preview on coarse pointer/keyboard, immediate m
   // Keyboard focus on the hostile card/tile pins without executing.
   assert.match(arena, /onFocus=\{\(\) => \{/);
   assert.match(arena, /pointerFocusRef\.current/);
-});
-
-test('§4.5 capped bout telemetry rides on CombatState and hydrates from a loaded combat', async () => {
+}],
+  ['§4.5 capped bout telemetry rides on CombatState and hydrates from a loaded combat', async () => {
   const app = await read('App.tsx');
 
   // Wave 7: the visual-event history keeps 300 events (long real-time shows),
@@ -188,9 +186,8 @@ test('§4.5 capped bout telemetry rides on CombatState and hydrates from a loade
   );
   // Wave 7: the real-time tick's events reach the same capped stream.
   assert.match(app, /const events = res\.events;/);
-});
-
-test('Wave 7 — App tick loop: synchronous refs, advanceArenaShow, commits, events, toasts, stable props', async () => {
+}],
+  ['Wave 7 — App tick loop: synchronous refs, advanceArenaShow, commits, events, toasts, stable props', async () => {
   const app = await read('App.tsx');
 
   assert.match(
@@ -231,9 +228,8 @@ test('Wave 7 — App tick loop: synchronous refs, advanceArenaShow, commits, eve
   assert.match(app, /onPlaceArenaShowLiveBet=\{handlePlaceArenaShowLiveBet\}/);
   // The tick handler never routes back into the old turn functions.
   assert.equal(/handleEndCombatTurn|executeEnemyTurn|executeNpcAlliesTurn/.test(tick), false);
-});
-
-test('Wave 7 — CombatArena3D rAF accumulator batches one call per frame (cap 2000 ms, engine substeps 50 ms)', async () => {
+}],
+  ['Wave 7 — CombatArena3D rAF accumulator batches one call per frame (cap 2000 ms, engine substeps 50 ms)', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.match(arena, /import \{[\s\S]*?ARENA_SHOW_STEP_MS,[\s\S]*?\} from '\.\.\/game\/arenaShow';/);
@@ -276,9 +272,8 @@ test('Wave 7 — CombatArena3D rAF accumulator batches one call per frame (cap 2
   // Root data hooks for the e2e clock.
   assert.ok(arena.includes("data-arena-show={arenaShow ? 'live' : 'none'}"));
   assert.ok(arena.includes('data-arena-elapsed={Math.round(arenaShow?.elapsedMs ?? 0)}'));
-});
-
-test('Wave 7 — arena shows are watch-only: no AP/End Turn controls, 3D commands gated', async () => {
+}],
+  ['Wave 7 — arena shows are watch-only: no AP/End Turn controls, 3D commands gated', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // The show bill is now used for any arenaShow, including house cards with no spectatorBout.
@@ -299,9 +294,8 @@ test('Wave 7 — arena shows are watch-only: no AP/End Turn controls, 3D command
   assert.match(arena, /\{!combat\.spectacle && !combat\.arenaShow && attackPreview && previewTarget && \(/);
   // The full-screen spectacle layout is driven by combat.spectacle (set by startArenaShow).
   assert.match(arena, /role=\{combat\.spectacle \? 'dialog' : undefined\}/);
-});
-
-test('Wave 7 — real-time attack VFX uses engine isRanged (melee slash/trail, not projectiles) and strikeId hit correlation', async () => {
+}],
+  ['Wave 7 — real-time attack VFX uses engine isRanged (melee slash/trail, not projectiles) and strikeId hit correlation', async () => {
   const arena = await read('components/CombatArena3D.tsx');
   assert.match(
     arena,
@@ -321,9 +315,8 @@ test('Wave 7 — real-time attack VFX uses engine isRanged (melee slash/trail, n
     /ev\.strikeId && candidate\.strikeId\s*\n?\s*\? candidate\.strikeId === ev\.strikeId/
   );
   assert.ok(arena.includes('candidate.stepIndex === ev.stepIndex'));
-});
-
-test('Wave 7 — fighter rail: names, weapons, HP, portraits, side accents, FALLEN', async () => {
+}],
+  ['Wave 7 — fighter rail: names, weapons, HP, portraits, side accents, FALLEN', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.ok(arena.includes('data-testid="arena-fighter-rail"'));
@@ -340,9 +333,8 @@ test('Wave 7 — fighter rail: names, weapons, HP, portraits, side accents, FALL
   // Leader naming for the dose label (house shows have no spectatorBout.fighter).
   assert.match(arena, /const spectacleLeadName =\s*\n?\s*combat\.spectatorBout\?\.fighter\.name \?\? arenaShowLeader\?\.name \?\? 'your champion';/);
   assert.ok(arena.includes('Dose {spectacleLeadName}:'));
-});
-
-test('Wave 7 — live book: required testids, odds, stakes, quote, gated button, tickets', async () => {
+}],
+  ['Wave 7 — live book: required testids, odds, stakes, quote, gated button, tickets', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   for (const id of [
@@ -377,9 +369,8 @@ test('Wave 7 — live book: required testids, odds, stakes, quote, gated button,
     /const liveBookOpen = Boolean\(arenaShow\) && !arenaShow\?\.finished && combat\.phase === 'player';/
   );
   assert.match(arena, /!liveBookOpen\s*\n?\s*\? 'The live book is closed — the sand has spoken\.'/);
-});
-
-test('Wave 7 — 3D detail: hazards, player nameplates, action-camera default, audio wiring', async () => {
+}],
+  ['Wave 7 — 3D detail: hazards, player nameplates, action-camera default, audio wiring', async () => {
   const arena = await read('components/CombatArena3D.tsx');
   const app = await read('App.tsx');
 
@@ -436,9 +427,8 @@ test('Wave 7 — 3D detail: hazards, player nameplates, action-camera default, a
   assert.ok(app.includes("arenaAudio.playArenaBet('stake')"));
   assert.ok(app.includes('arenaAudio.playArenaBet(/lost/i.test(text) ? \'lose\' : \'win\')'));
   assert.ok(app.includes('arenaAudio.unlock();'));
-});
-
-test('Wave 8 — Fight Plan panel: engine catalogue, testids, pressed state, first-fall lock', async () => {
+}],
+  ['Wave 8 — Fight Plan panel: engine catalogue, testids, pressed state, first-fall lock', async () => {
   const arena = await read('components/CombatArena3D.tsx');
   const app = await read('App.tsx');
 
@@ -499,9 +489,8 @@ test('Wave 8 — Fight Plan panel: engine catalogue, testids, pressed state, fir
     'the Fight Plan setter must not use turn-based actions'
   );
   assert.match(app, /onSetArenaShowPlan=\{handleSetArenaShowPlan\}/);
-});
-
-test('Wave 8 — Action director camera: armed on Action, drag disarms, Action re-arms, follows living centroid', async () => {
+}],
+  ['Wave 8 — Action director camera: armed on Action, drag disarms, Action re-arms, follows living centroid', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Follow ref starts armed only when a real-time show opens on Action, and
@@ -560,9 +549,8 @@ test('Wave 8 — Action director camera: armed on Action, drag disarms, Action r
   assert.match(loopEase, /camera\.fov \+= \(ctx\.desiredFov - camera\.fov\) \* cameraAlpha;/);
   // Orbit controls stay enabled: nothing may turn the player's orbit off.
   assert.equal(/controls\.enabled\s*=\s*false/.test(arena), false);
-});
-
-test('Wave 8 — persistent blood pools at defeats and heavy hits, with existing blood mist kept', async () => {
+}],
+  ['Wave 8 — persistent blood pools at defeats and heavy hits, with existing blood mist kept', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Pools belong to arena/spectacle combat only (non-arena combat unchanged).
@@ -588,9 +576,8 @@ test('Wave 8 — persistent blood pools at defeats and heavy hits, with existing
   // Existing blood mist is untouched and still accompanies both.
   assert.ok(arena.includes('vfx.spawnBloodMist({ position: hitChest, power: hitPower });'));
   assert.ok(arena.includes('vfx.spawnBloodMist({ position: ctx.chestScratch, power: 1.35 });'));
-});
-
-test('Wave 9 — Imperator/Crowd presets read the shared anchors, saved prefs and arena-only camera bar', async () => {
+}],
+  ['Wave 9 — Imperator/Crowd presets read the shared anchors, saved prefs and arena-only camera bar', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Imported directly from the environment module (not the barrel) so the PiP
@@ -664,9 +651,8 @@ test('Wave 9 — Imperator/Crowd presets read the shared anchors, saved prefs an
   for (const use of barUses) {
     assert.match(use, /includeArenaPresets=\{Boolean\(arenaShow\)\}/);
   }
-});
-
-test('Wave 9 — Imperial Box PiP: second camera, gated scissored pass after the main render, state restored', async () => {
+}],
+  ['Wave 9 — Imperial Box PiP: second camera, gated scissored pass after the main render, state restored', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.match(arena, /interface SceneCtx \{[\s\S]{0,800}?insetCamera: THREE\.PerspectiveCamera;/);
@@ -720,9 +706,8 @@ test('Wave 9 — Imperial Box PiP: second camera, gated scissored pass after the
   assert.ok(arena.includes('renderer.setSize(w0, h0, false);'));
   assert.match(arena, /const resize = \(\) => \{\s*\n\s*const w = Math\.max\(280, container\.clientWidth \|\| 640\);/);
   assert.equal(/controls\.enabled\s*=\s*false/.test(arena), false);
-});
-
-test('Wave 9 — imperial-inset frame mirrors the 284×152 rect, is arena-only and hidden on small stages', async () => {
+}],
+  ['Wave 9 — imperial-inset frame mirrors the 284×152 rect, is arena-only and hidden on small stages', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.ok(arena.includes('data-testid="imperial-inset"'));
@@ -760,9 +745,8 @@ test('Wave 9 — imperial-inset frame mirrors the 284×152 rect, is arena-only a
   assert.ok(arena.includes('renderer.shadowMap.autoUpdate = false;'));
   assert.ok(arena.includes('if (!isSoftwareGl) renderer.shadowMap.needsUpdate = true;'));
   assert.ok(arena.includes('controls.maxPolarAngle = Math.PI * 0.49;'));
-});
-
-test('Wave 9 — Imperator reactions fire on falls and combos, only for real-time arena shows', async () => {
+}],
+  ['Wave 9 — Imperator reactions fire on falls and combos, only for real-time arena shows', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Guarded calls so older handles/tests remain safe.
@@ -810,9 +794,8 @@ test('Wave 9 — Imperator reactions fire on falls and combos, only for real-tim
   const comboStart = play.indexOf("case 'combo':");
   const combo = play.slice(comboStart, defeatStart);
   assert.match(combo, /if \(arenaShow && !hasDefeatEvent\) \{/);
-});
-
-test('Wave 10 — Mob Momentum strip: helper imports, testids, constants-driven copy, finished state', async () => {
+}],
+  ['Wave 10 — Mob Momentum strip: helper imports, testids, constants-driven copy, finished state', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Engine contract imports (Wave 10): constants + the pure view helper.
@@ -868,9 +851,8 @@ test('Wave 10 — Mob Momentum strip: helper imports, testids, constants-driven 
   assert.match(strip, /\{momentumView\.surgeActive && !arenaShow\.finished \?/);
   assert.ok(strip.includes('The sand has settled'));
   assert.ok(strip.includes('data-finished={Boolean(arenaShow.finished)}'));
-});
-
-test('Wave 10 — Crowd Surge stage pill: surge + HUD gating, pointer-events-none, gold glow, motion-safe', async () => {
+}],
+  ['Wave 10 — Crowd Surge stage pill: surge + HUD gating, pointer-events-none, gold glow, motion-safe', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Shown only while the surge is live and the stage HUD is not hidden, so the
@@ -901,9 +883,8 @@ test('Wave 10 — Crowd Surge stage pill: surge + HUD gating, pointer-events-non
   // The pill is inside the stage: after the viewport marker and before the
   // stage closes (the next-in-DOM barker box comes after it inside the stage).
   assert.ok(at > arena.indexOf('{/* 3D WebGL Arena Viewport */}'));
-});
-
-test('Wave 10 — surge beat: once per new surgeCount, cheer + war horn + Imperator awe, mount/reload silent', async () => {
+}],
+  ['Wave 10 — surge beat: once per new surgeCount, cheer + war horn + Imperator awe, mount/reload silent', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Ref initialised from the current engine count so mount/reload cannot replay.
@@ -951,9 +932,8 @@ test('Wave 10 — surge beat: once per new surgeCount, cheer + war horn + Impera
     4,
     'approve, rage, combo awe and surge awe'
   );
-});
-
-test('Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated class and sticky header button', async () => {
+}],
+  ['Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated class and sticky header button', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   // Local-only state and the root ref attached to the arena root.
@@ -1047,9 +1027,8 @@ test('Wave 11 — Focus on the Sand: local state, root ref, scoped CSS, gated cl
   const pauseAt = arena.indexOf('data-testid="spectacle-pause"', buttonAt);
   assert.ok(headerAt > 0 && headerAt < buttonAt && buttonAt < pauseAt, 'button sits in the sticky show header');
   assert.equal((arena.match(/data-testid="arena-focus-toggle"/g) ?? []).length, 1);
-});
-
-test('Wave 11 — Focus on the Sand scrolls the root to the top via rAF and respects reduced motion', async () => {
+}],
+  ['Wave 11 — Focus on the Sand scrolls the root to the top via rAF and respects reduced motion', async () => {
   const arena = await read('components/CombatArena3D.tsx');
   const effStart = arena.indexOf('// Wave 11 — Focus on the Sand: when the briefing');
   assert.ok(effStart > 0, 'focus scroll effect exists');
@@ -1064,9 +1043,8 @@ test('Wave 11 — Focus on the Sand scrolls the root to the top via rAF and resp
   assert.match(eff, /behavior: prefersReducedMotion\(\) \? 'auto' : 'smooth',/);
   assert.match(eff, /return \(\) => window\.cancelAnimationFrame\(raf\);/);
   assert.equal(eff.includes('localStorage'), false, 'focus mode is not persisted');
-});
-
-test('Wave 11 — Surge atmosphere: display-only SURGE_FERVOR_BOOST in the stadium sync effect', async () => {
+}],
+  ['Wave 11 — Surge atmosphere: display-only SURGE_FERVOR_BOOST in the stadium sync effect', async () => {
   const arena = await read('components/CombatArena3D.tsx');
 
   assert.ok(arena.includes('const SURGE_FERVOR_BOOST = 0.22;'));
@@ -1107,4 +1085,49 @@ test('Wave 11 — Surge atmosphere: display-only SURGE_FERVOR_BOOST in the stadi
   assert.equal(/\bcampaign\.[\w.]+\s*=[^=]/.test(eff), false);
   assert.equal(eff.includes('localStorage'), false);
   assert.equal(eff.includes('updateCrowdMeter'), false);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaPlayability.test.ts — 25 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaPlayability.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

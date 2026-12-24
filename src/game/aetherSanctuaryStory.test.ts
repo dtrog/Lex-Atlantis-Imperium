@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -57,7 +58,8 @@ const pointDistance = (px: number, pz: number, b: Box): number => {
   return Math.hypot(dx, dz);
 };
 
-test('the Aetherium site is walkable, inside the southern rim, and clear of its neighbours', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Aetherium site is walkable, inside the southern rim, and clear of its neighbours', () => {
   assert.equal(AETHER_SANCTUARY_NAME, 'Sanctuarium Aetheris');
   assert.equal(AETHER_LANDMARK_LABEL, 'Sanctuarium Aetheris · Flamen');
   assert.equal(AETHER_FLAMEN_NAME, 'Flamen Aetheris');
@@ -119,9 +121,8 @@ test('the Aetherium site is walkable, inside the southern rim, and clear of its 
   assert.ok(fz > AETHER_FOOTPRINT.minZ && fz < AETHER_FOOTPRINT.maxZ);
   assert.ok(Math.hypot(AETHER_FLAMEN_OFFSET.x, AETHER_FLAMEN_OFFSET.z) < AETHER_INTERACT_RADIUS);
   assert.equal(isWalkableWorldPoint(AETHER_SITE.x, AETHER_FOOTPRINT.minZ - AETHER_INTERACT_RADIUS + 0.2), true);
-});
-
-test('the Flamen speaks from the real faith flags — undeclared, declared, and Imperator-God', () => {
+}],
+  ['the Flamen speaks from the real faith flags — undeclared, declared, and Imperator-God', () => {
   const fresh = base();
   assert.equal(fresh.religionDeclared, false);
   const silent = flamenAetherisLine(fresh);
@@ -167,9 +168,8 @@ test('the Flamen speaks from the real faith flags — undeclared, declared, and 
     assert.ok(line.length > 20);
     assert.equal(/NaN|undefined|Infinity/.test(line), false, `line is clean: ${line}`);
   }
-});
-
-test('the Aetherium board carries live Faith, Dominance, the Aether grid, cores and Creed', () => {
+}],
+  ['the Aetherium board carries live Faith, Dominance, the Aether grid, cores and Creed', () => {
   const fresh = base();
   const freshBoard = aetherSanctuaryBoard(fresh);
   assert.equal(freshBoard.rows.length, 5);
@@ -226,9 +226,8 @@ test('the Aetherium board carries live Faith, Dominance, the Aether grid, cores 
   );
   assert.equal(mortal.creed.value, 'Declared · no god named');
   assert.equal(mortal.creed.tone, 'gold');
-});
-
-test('missing, NaN, negative or out-of-range fields degrade to labelled numbers, never NaN', () => {
+}],
+  ['missing, NaN, negative or out-of-range fields degrade to labelled numbers, never NaN', () => {
   const broken = {
     ...base(),
     faithLevel: Number.NaN,
@@ -276,9 +275,8 @@ test('missing, NaN, negative or out-of-range fields degrade to labelled numbers,
     ),
     false,
   );
-});
-
-test('stats lines and blurbs read the same live grid, and the story stays pure', async () => {
+}],
+  ['stats lines and blurbs read the same live grid, and the story stays pure', async () => {
   const loud = patch({
     faithLevel: 72,
     dominance: 41,
@@ -315,9 +313,8 @@ test('stats lines and blurbs read the same live grid, and the story stays pure',
   const story = await readStory();
   assert.equal(/from ['"](react|three)['"]/.test(story), false, 'story is pure (no React/Three imports)');
   assert.equal(/localStorage|window\.|document\./.test(story), false, 'story touches no DOM or save storage');
-});
-
-test('the world view wires the Aetherium: landmark, camera, jump map, entities, board, bubble, keeper', async () => {
+}],
+  ['the world view wires the Aetherium: landmark, camera, jump map, entities, board, bubble, keeper', async () => {
   const world = await readWorld();
   assert.ok(world.includes("from '../game/aetherSanctuaryStory';"), 'world imports aetherSanctuaryStory');
   for (const name of [
@@ -461,4 +458,30 @@ test('the world view wires the Aetherium: landmark, camera, jump map, entities, 
     ),
   );
   assert.ok(world.includes("chancery: 'entity_chancery',"));
+}],
+];
+
+
+
+
+
+
+test('aetherSanctuaryStory.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'aetherSanctuaryStory.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

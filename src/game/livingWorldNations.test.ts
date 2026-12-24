@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -163,7 +164,8 @@ function findDispatch(
   return null;
 }
 
-test('W-3: nations are silent at citizen and may speak at magistrate', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W-3: nations are silent at citizen and may speak at magistrate', () => {
   const campaign = hostileCampaign();
   assert.equal(planNationDispatch({ campaign, seq: 1, stage: 'citizen' }), null);
   assert.equal(planNationDispatch({ campaign, seq: 1, stage: 'vetting' }), null);
@@ -198,9 +200,8 @@ test('W-3: nations are silent at citizen and may speak at magistrate', () => {
   // The step respects the same gate.
   const stepped = stepLivingWorld(hostileCampaign({ autonomousAgents: [] }), makeDeps('citizen'));
   assert.deepEqual(ensureLivingWorld(stepped).dispatches, []);
-});
-
-test('N1 tributes are affordable, and each answer moves what the guide says', () => {
+}],
+  ['N1 tributes are affordable, and each answer moves what the guide says', () => {
   const campaign = hostileCampaign({ dinarii: 500 });
   const dispatch = planNationDispatch({ campaign, seq: 1, stage: 'magistrate' });
   assert.ok(dispatch && dispatch.kind === 'tribute_demand');
@@ -257,9 +258,8 @@ test('N1 tributes are affordable, and each answer moves what the guide says', ()
     )?.value,
     4
   );
-});
-
-test('N3: an alliance offer is gated by stage, stance, standing and a clean slate', () => {
+}],
+  ['N3: an alliance offer is gated by stage, stance, standing and a clean slate', () => {
   const campaign = allianceCampaign();
   const nationId = campaign.nations[0].id;
   const offer = findDispatch(
@@ -348,9 +348,8 @@ test('N3: an alliance offer is gated by stage, stance, standing and a clean slat
       'alliance_offer'
     );
   }
-});
-
-test('N3 accept, decline and counter each move what the guide says, once', () => {
+}],
+  ['N3 accept, decline and counter each move what the guide says, once', () => {
   const campaign = allianceCampaign({ dinarii: 900 });
   const offer = findDispatch(
     campaign,
@@ -424,9 +423,8 @@ test('N3 accept, decline and counter each move what the guide says, once', () =>
     ensureLivingWorld(counter.state).history[0].chosenResponseId,
     'counter'
   );
-});
-
-test('N3 counter chains one linked tribute demand on the next step', () => {
+}],
+  ['N3 counter chains one linked tribute demand on the next step', () => {
   const campaign = allianceCampaign({ dinarii: 900 });
   const offer = findDispatch(
     campaign,
@@ -473,9 +471,8 @@ test('N3 counter chains one linked tribute demand on the next step', () => {
     (dispatch) => dispatch.chainId === offer.id
   );
   assert.equal(chainedLater.length, 1, 'the chain is never replayed');
-});
-
-test('N3 lapse costs 5 standing, no treasury and no stance change', () => {
+}],
+  ['N3 lapse costs 5 standing, no treasury and no stance change', () => {
   const campaign = allianceCampaign({ dinarii: 900 });
   const offer = findDispatch(
     campaign,
@@ -499,9 +496,8 @@ test('N3 lapse costs 5 standing, no treasury and no stance change', () => {
   // A second step cannot replay the lapse.
   const again = stepLivingWorld(stepped, makeDeps('magistrate'));
   assert.equal(relationValue(again, nationId), 35);
-});
-
-test('N2 names a culprit, targets a real plant and can emit exactly one mission', () => {
+}],
+  ['N2 names a culprit, targets a real plant and can emit exactly one mission', () => {
   const base = raidCampaign({
     powerPlants: [
       { id: 'plant_old', name: 'Old Tiber Plant', tier: 1, output: 10, builtCycle: 1 },
@@ -567,9 +563,8 @@ test('N2 names a culprit, targets a real plant and can emit exactly one mission'
     const dispatch = planNationDispatch({ campaign: quiet, seq, stage: 'magistrate' });
     assert.notEqual(dispatch?.kind, 'border_raid');
   }
-});
-
-test('N5 seeding is idempotent, deterministic and capped', () => {
+}],
+  ['N5 seeding is idempotent, deterministic and capped', () => {
   const campaign = quietCampaign();
   const seeded = seedNationRelations(campaign);
   const relations = ensureLivingWorld(seeded).relations;
@@ -602,9 +597,8 @@ test('N5 seeding is idempotent, deterministic and capped', () => {
   assert.equal(pairValue({ stance: 'allied' }, { stance: 'hostile' }), 5, 'one allied, one hostile: −20');
   assert.equal(pairValue({ stance: 'hostile' }, { stance: 'hostile' }), -5, 'both hostile: −30');
   assert.equal(pairValue({ moralStance: 'evil' }, {}), -10, 'opposed registers: −10');
-});
-
-test('N5 declaration severs the lanes, sets casus belli and starts the war clock', () => {
+}],
+  ['N5 declaration severs the lanes, sets casus belli and starts the war clock', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const [aggressorId, defenderId] = [war.payload.aggressorId, war.payload.defenderId];
@@ -620,9 +614,8 @@ test('N5 declaration severs the lanes, sets casus belli and starts the war clock
     declared.tradeRoutes.map((route) => `${route.id}:${route.active}`),
     ['r_both:false', 'r_aggressor:false', 'r_defender:false', 'r_other:true']
   );
-});
-
-test('W-6: backing a side keeps its lanes open and cuts the other side', () => {
+}],
+  ['W-6: backing a side keeps its lanes open and cuts the other side', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const aggressorId = war.payload.aggressorId;
@@ -667,9 +660,8 @@ test('W-6: backing a side keeps its lanes open and cuts the other side', () => {
     backDefender.state.tradeRoutes.map((route) => `${route.id}:${route.active}`),
     ['r_both:false', 'r_aggressor:false', 'r_defender:true', 'r_other:true']
   );
-});
-
-test('N5 mediate ends the war, reopens both coasts and costs 120', () => {
+}],
+  ['N5 mediate ends the war, reopens both coasts and costs 120', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const mediated = respondToWorldDispatch(
@@ -701,9 +693,8 @@ test('N5 mediate ends the war, reopens both coasts and costs 120', () => {
   );
   assert.equal(sellArms.ok, true);
   assert.equal(sellArms.state.dinarii, campaign.dinarii + 80);
-});
-
-test('N5 keeps a four-cycle cooldown between foreign wars', () => {
+}],
+  ['N5 keeps a four-cycle cooldown between foreign wars', () => {
   const { campaign, war } = warFixture();
   const state = ensureLivingWorld(campaign);
   const cooled: CampaignState = {
@@ -728,9 +719,8 @@ test('N5 keeps a four-cycle cooldown between foreign wars', () => {
       'inter_nation_war'
     );
   }
-});
-
-test('N5 counts a live unanswered war in the four-cycle cooldown', () => {
+}],
+  ['N5 counts a live unanswered war in the four-cycle cooldown', () => {
   const { campaign, war } = warFixture();
   const state = ensureLivingWorld(campaign);
   const withLiveWar: CampaignState = {
@@ -761,9 +751,8 @@ test('N5 counts a live unanswered war in the four-cycle cooldown', () => {
       );
     }
   }
-});
-
-test('N5 wars bleed and auto-peace after three cycles', () => {
+}],
+  ['N5 wars bleed and auto-peace after three cycles', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const aggressorId = war.payload.aggressorId;
@@ -794,9 +783,8 @@ test('N5 wars bleed and auto-peace after three cycles', () => {
     peaced.tradeRoutes.map((route) => `${route.id}:${route.active}`),
     ['r_both:true', 'r_aggressor:true', 'r_defender:true', 'r_other:true']
   );
-});
-
-test('F1: an N5 war keeps its lane severed across cycles and reopens after peace', () => {
+}],
+  ['F1: an N5 war keeps its lane severed across cycles and reopens after peace', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const aggressorId = war.payload.aggressorId;
@@ -878,9 +866,8 @@ test('F1: an N5 war keeps its lane severed across cycles and reopens after peace
     true,
     'a war that has ended no longer blocks the lane'
   );
-});
-
-test('F1-R: the backed side stays open, the other side stays cut, peace clears it', () => {
+}],
+  ['F1-R: the backed side stays open, the other side stays cut, peace clears it', () => {
   const { campaign, war } = warFixture();
   const declared = applyWarDeclaration(campaign, war);
   const aggressorId = war.payload.aggressorId;
@@ -972,9 +959,8 @@ test('F1-R: the backed side stays open, the other side stays cut, peace clears i
   );
   assert.ok(bystander);
   assert.equal(isNationTradeBlockedByWar(unanswered, bystander.id), false);
-});
-
-test('the lapse templates cover every nation kind and never seize the treasury', () => {
+}],
+  ['the lapse templates cover every nation kind and never seize the treasury', () => {
   for (const kind of [
     'tribute_demand',
     'border_raid',
@@ -998,7 +984,24 @@ test('the lapse templates cover every nation kind and never seize the treasury',
     'lapse'
   );
   assert.equal(applied.dinarii, campaign.dinarii);
-});
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1078,3 +1081,23 @@ function route(id: string, from: string, to: string) {
     active: true,
   };
 }
+
+test('livingWorldNations.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldNations.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

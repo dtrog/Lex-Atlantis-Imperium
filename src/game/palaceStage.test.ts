@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +7,8 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
 
-test('W2-PALACE-01: throne dais, cased hall, controlled dome and staged Imperator', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W2-PALACE-01: throne dais, cased hall, controlled dome and staged Imperator', () => {
   // The camera sits three-quarter front-right, close enough that the subject
   // reads >150px tall without clipping the dome and without the Trial label.
   assert.ok(
@@ -51,13 +53,34 @@ test('W2-PALACE-01: throne dais, cased hall, controlled dome and staged Imperato
   assert.ok(view.includes('color: 0x51412d,'));
   assert.ok(view.includes('emissiveIntensity: 0.22,'));
   assert.ok(!view.includes('      brassMat,\n    );\n    palaceDome.position.set(0, 3.5, -0.3);'));
-});
-
-test('W2-PALACE-01: palace proof script measures the acceptance numbers', () => {
+}],
+  ['W2-PALACE-01: palace proof script measures the acceptance numbers', () => {
   const e2e = readFileSync(join(ROOT, 'tests/e2e/palace-throne.mjs'), 'utf8');
   assert.ok(e2e.includes('meanLuma <= 110'));
   assert.ok(e2e.includes('brightFraction < 0.05'));
   assert.ok(e2e.includes('subjectHeight >= 150'));
   assert.ok(e2e.includes('data-palace-subject-visible'));
   assert.ok(e2e.includes("docs/screenshots/palace-throne-live.png"));
+}],
+];
+
+
+test('palaceStage.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'palaceStage.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

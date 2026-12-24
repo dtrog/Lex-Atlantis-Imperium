@@ -58,7 +58,7 @@ const snap = () => driver.cdp.evaluate(() => {
   const q = (id) => root?.querySelector('[data-testid="' + id + '"]');
   const word = q('arena-fatality-word');
   return {
-    fatality: a(root,'data-arena-fatality'), attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'), reaction: a(root,'data-arena-verdict-reaction'), crowdWave: a(host,'data-arena-crowd-wave'),
+    fatality: a(root,'data-arena-fatality'), attacker: a(root,'data-arena-fatality-attacker'), victim: a(root,'data-arena-fatality-victim'), reaction: a(root,'data-arena-verdict-reaction'), crowdWave: a(host,'data-arena-crowd-wave'), audioBeats: a(host,'data-arena-audio-beats'),
     combatPhase: a(root,'data-combat-phase'), overlay: a(root,'data-arena-overlay'), theatre: a(root,'data-arena-theatre'), fullscreen: a(root,'data-battle-fullscreen'), intel: a(root,'data-battle-intel'),
     eligible: a(host,'data-battle-highres-eligible'), applied: a(host,'data-battle-highres-applied'), models: a(host,'data-battle-highres-models'), meshes: a(host,'data-battle-skeletal-meshes'), animators: a(host,'data-battle-skeletal-animators'), bones: a(host,'data-battle-skeletal-bones'), moving: a(host,'data-battle-skeletal-moving'), motion: a(host,'data-battle-skeletal-motion'), states: a(host,'data-battle-skeletal-states'), ritual: a(root,'data-arena-ritual-level') || a(host,'data-arena-ritual-level'), inworldMarkers: a(host,'data-arena-inworld-markers'),
     verdict: shown(q('spectacle-verdict')), slay: shown(q('spectacle-verdict-slay')), spare: shown(q('spectacle-verdict-spare')), verdictOpenButton: shown(q('arena-theatre-verdict-open')),
@@ -80,6 +80,29 @@ const snap = () => driver.cdp.evaluate(() => {
 try {
   phase = 'world → real-time show';
   await driver.resetAndBoot('?autostart=1');
+  // Wave 96 (W2-AUDIO-16) — a WebAudio spy that tags every oscillator created
+  // under playArenaHorn: the only horn this show may sound is the start one,
+  // so the withheld terminal victory fanfare is proved, not assumed.
+  await driver.cdp.evaluate(() => {
+    const log = { calls: 0, hornStacks: [] };
+    window.__arenaHornSpy = log;
+    const proto = (window.AudioContext || window.webkitAudioContext)?.prototype;
+    if (!proto || proto.__w96HornSpy) return;
+    const orig = proto.createOscillator;
+    proto.createOscillator = function patchedCreateOscillator() {
+      log.calls += 1;
+      try {
+        const stack = String(new Error().stack || '');
+        const lines = stack.split('\n');
+        const at = lines.findIndex((l) => /playArenaHorn/.test(l));
+        // One entry per oscillator, tagged with the playArenaHorn frame and its
+        // caller site: deduped, it counts how many horn CALL SITES fired.
+        if (at >= 0) log.hornStacks.push((lines[at].trim() + ' <- ' + (lines[at + 1] || '').trim()).slice(0, 320));
+      } catch { /* stack capture is best-effort */ }
+      return orig.apply(this, arguments);
+    };
+    proto.__w96HornSpy = true;
+  });
   await driver.navigateToWorld3D();
   await openWorldTravel(driver);
   await driver.clickButton(/Gladiator Arena Fight/i);
@@ -235,6 +258,21 @@ try {
   assert.equal(strike.moveText, 'Imperial Judgment', 'the move name remains above the FATALITY title');
   assert.ok(strike.wordBox && strike.wordBox.width >= 500 && strike.wordBox.height >= 80, 'the title must be a large screen-filling word');
   assert.ok(strike.wordOpacity >= 0.8, 'the title is painted, not hidden under the capture');
+  // Wave 96 (W2-AUDIO-16) — the finisher score's beat list lands in order and
+  // completes with the brass sting at strike + 0.62 s.
+  phase = 'fatality audio beat list';
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"] canvas')?.parentElement?.getAttribute('data-arena-audio-beats') === 'riser,contact,apex,hush,fall,clatter,sting', 4000, 20, 'the finisher score never completed its beat list');
+  const audioStrike = await snap();
+  console.log('FATALITY AUDIO BEATS', JSON.stringify({ beats: audioStrike.audioBeats }));
+  assert.equal(audioStrike.audioBeats, 'riser,contact,apex,hush,fall,clatter,sting', 'the slay scores riser → contact → apex → hush → fall → clatter and hands over to the brass sting');
+  assert.ok(!/horn|fanfare|victory/i.test(audioStrike.audioBeats || ''), 'the terminal victory fanfare is not in the finisher beat list');
+  const hornSpy = await driver.cdp.evaluate(() => ({ calls: window.__arenaHornSpy?.calls ?? -1, horns: window.__arenaHornSpy?.hornStacks ?? [] }));
+  console.log('FATALITY HORN SPY', JSON.stringify({ calls: hornSpy.calls, horns: hornSpy.horns.length }));
+  assert.ok(hornSpy.calls > 0, 'the WebAudio spy saw oscillator creation (the arena audio context is live)');
+  assert.ok(hornSpy.horns.length >= 1, 'the show-start horn was captured by the spy (positive control for playArenaHorn)');
+  const hornSites = [...new Set(hornSpy.horns)];
+  console.log('FATALITY HORN SITES', JSON.stringify(hornSites));
+  assert.equal(hornSites.length, 1, 'only the start horn may sound: the terminal victory fanfare is withheld for a Slay verdict — ' + JSON.stringify(hornSites));
   assert.match(strike.duelText || '', / executes /i, 'the duel caption names the attacker and victim');
   assert.ok(strike.attacker && strike.victim, 'attacker and victim are recorded as data attributes');
   assert.equal(strike.ritual, '0', 'the cinematic stage keeps the ritual cleared');

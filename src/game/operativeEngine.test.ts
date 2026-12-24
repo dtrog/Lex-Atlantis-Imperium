@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -36,7 +37,8 @@ const opSlave = (id: string, overrides: Partial<Slave> = {}): Slave => ({
   ...overrides,
 });
 
-test('the player can spawn and dismiss doctrine operatives', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the player can spawn and dismiss doctrine operatives', () => {
   const state = rich();
   assert.ok(OPERATIVE_ARCHETYPES.length >= 9, 'a full cadre of roles exists');
 
@@ -49,9 +51,8 @@ test('the player can spawn and dismiss doctrine operatives', () => {
   const dismissed = dismissOperative(res.state, res.state.operatives[0].id);
   assert.equal(dismissed.ok, true);
   assert.equal(dismissed.state.operatives.length, 0);
-});
-
-test('operative ids continue after the highest existing id (no reload collision)', () => {
+}],
+  ['operative ids continue after the highest existing id (no reload collision)', () => {
   const base = rich();
   const cycle = base.cycle;
   const existing: Operative = {
@@ -69,9 +70,8 @@ test('operative ids continue after the highest existing id (no reload collision)
   assert.equal(res.ok, true);
   assert.equal(res.state.operatives.length, 2);
   assert.equal(res.state.operatives[1].id, `operative_${cycle}_6`, 'ids derive from the roster, not a reset counter');
-});
-
-test('each spawned operative executes its role each cycle', () => {
+}],
+  ['each spawned operative executes its role each cycle', () => {
   let state = rich();
   state = spawnOperative(state, 'saboteur').state;
   const before = state.nations.find((n) => n.stance !== 'allied' && n.stance !== 'subjugated')!;
@@ -80,9 +80,8 @@ test('each spawned operative executes its role each cycle', () => {
   assert.ok(stepped.operatives[0].lastResult.length > 0);
   const after = stepped.nations.find((n) => n.id === before.id)!;
   assert.ok(after.stability < before.stability, 'the saboteur degrades the target');
-});
-
-test('the interrogator breaks prisoners; the psychiatrist follows conduct doctrine', () => {
+}],
+  ['the interrogator breaks prisoners; the psychiatrist follows conduct doctrine', () => {
   const prisoner = {
     id: 'pr_op',
     name: 'Vex',
@@ -121,9 +120,8 @@ test('the interrogator breaks prisoners; the psychiatrist follows conduct doctri
   const evilState: CampaignState = { ...base, alignment: { ...base.alignment, tyranny: 40 }, asylumInmates: [{ ...inmate, tortured: false }] };
   const evil = stepOperatives(spawnOperative(evilState, 'psychiatrist').state);
   assert.equal(evil.asylumInmates[0].tortured, true, 'the tyrannical psychiatrist tortures');
-});
-
-test('a terror psychiatrist institutionalizes a broken heir exactly once', () => {
+}],
+  ['a terror psychiatrist institutionalizes a broken heir exactly once', () => {
   const base = rich();
   const heir: DynastyHeir = {
     id: 'heir_terror',
@@ -166,9 +164,8 @@ test('a terror psychiatrist institutionalizes a broken heir exactly once', () =>
   // The next cycle has no heir left to re-break; no duplicate inmate appears.
   const nextCycle = stepOperatives(stepped);
   assert.equal(nextCycle.asylumInmates.length, 1, 'the same heir is never committed twice');
-});
-
-test('the interrogator operative embodies its office for gated techniques', () => {
+}],
+  ['the interrogator operative embodies its office for gated techniques', () => {
   const prisoner = {
     id: 'pr_office',
     name: 'Vex',
@@ -188,9 +185,8 @@ test('the interrogator operative embodies its office for gated techniques', () =
   assert.equal(stepped.prisoners[0].broken, true, 'the office-gated technique actually runs');
   assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the office/);
   assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
-});
-
-test('the executioner operative embodies its office for the public example (W2-DARK-02)', () => {
+}],
+  ['the executioner operative embodies its office for the public example (W2-DARK-02)', () => {
   const prisoner = {
     id: 'pr_exec',
     name: 'Vex',
@@ -208,9 +204,8 @@ test('the executioner operative embodies its office for the public example (W2-D
   assert.ok(stepped.operatives[0].lastResult.includes('The Executioner makes a public example'), 'its own practice resolves');
   assert.doesNotMatch(stepped.operatives[0].lastResult, /Only the Torturer/);
   assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
-});
-
-test('the Zersetzer operative embodies the Custos Umbrae office', () => {
+}],
+  ['the Zersetzer operative embodies the Custos Umbrae office', () => {
   let state = rich();
   const faction = state.rivalFactions.find((f) => !f.disenfranchised) ?? state.rivalFactions[0];
   const influenceBefore = faction.influence;
@@ -223,9 +218,8 @@ test('the Zersetzer operative embodies the Custos Umbrae office', () => {
   );
   assert.doesNotMatch(stepped.operatives[0].lastResult, /Requires the custos_umbrae office/);
   assert.equal(stepped.currentOfficeId, state.currentOfficeId, 'the sovereign seat is restored after the run');
-});
-
-test('a Zersetzer with no active rival spends nothing and says so', () => {
+}],
+  ['a Zersetzer with no active rival spends nothing and says so', () => {
   const base = rich();
   const dead: CampaignState = {
     ...base,
@@ -250,9 +244,8 @@ test('a Zersetzer with no active rival spends nothing and says so', () => {
   assert.equal(after.zersetzungRecords?.length ?? 0, snapshot.records);
   assert.deepEqual(after.rivalFactions.map((f) => f.influence), snapshot.influence);
   assert.equal(after.operatives[0].lastResult, 'No active rival faction to decompose.');
-});
-
-test('a Zersetzer with one active rival still pays 65 DA and lands one -9 strike', () => {
+}],
+  ['a Zersetzer with one active rival still pays 65 DA and lands one -9 strike', () => {
   const before = spawnOperative(rich(), 'zersetzung').state;
   const target = before.rivalFactions.find((f) => !f.disenfranchised);
   assert.ok(target, 'the starting world has an active rival');
@@ -270,9 +263,8 @@ test('a Zersetzer with one active rival still pays 65 DA and lands one -9 strike
     'Pebble Counters takes nine influence'
   );
   assert.doesNotMatch(after.operatives[0].lastResult, /No active rival/);
-});
-
-test('the psychiatrist operative assumes its office to torture an inmate and restores the seat', () => {
+}],
+  ['the psychiatrist operative assumes its office to torture an inmate and restores the seat', () => {
   const base = rich();
   const inmate = {
     id: 'inmate_op_torture',
@@ -297,9 +289,8 @@ test('the psychiatrist operative assumes its office to torture an inmate and res
   const stepped = stepOperatives(spawned);
   assert.equal(stepped.asylumInmates[0].tortured, true, 'the operative tortures without holding the Psychiatrist seat');
   assert.equal(stepped.currentOfficeId, 'civis', 'the sovereign seat is restored after the autonomous run');
-});
-
-test('a terror psychiatrist removes a legacy duplicate heir without double-committing them', () => {
+}],
+  ['a terror psychiatrist removes a legacy duplicate heir without double-committing them', () => {
   const base = rich();
   const heir: DynastyHeir = {
     id: 'heir_legacy_commit',
@@ -346,9 +337,8 @@ test('a terror psychiatrist removes a legacy duplicate heir without double-commi
   assert.equal(stepped.dynasty.heirs.length, 0, 'the stale roster entry is cleared');
   assert.equal(stepped.asylumInmates.length, 1, 'the heir is not committed twice');
   assert.equal(stepped.asylumInmates[0].id, 'asylum_legacy', 'the existing asylum record is preserved');
-});
-
-test('Wave 22 regression — the Eugenicist operative runs through the player lock and leaves it intact', () => {
+}],
+  ['Wave 22 regression — the Eugenicist operative runs through the player lock and leaves it intact', () => {
   const base = rich();
   const locked: CampaignState = {
     ...base,
@@ -396,9 +386,8 @@ test('Wave 22 regression — the Eugenicist operative runs through the player lo
   assert.equal(stillBlocked.ok, false);
   assert.equal(stillBlocked.message, 'Already practised this cycle.');
   assert.equal(stillBlocked.state, stepped);
-});
-
-test('Wave 22 regression — an operative on a fresh cycle does not consume the player practice', () => {
+}],
+  ['Wave 22 regression — an operative on a fresh cycle does not consume the player practice', () => {
   const base = rich();
   const fresh: CampaignState = {
     ...base,
@@ -435,9 +424,8 @@ test('Wave 22 regression — an operative on a fresh cycle does not consume the 
   assert.equal(practice.state.officePractices?.lastCycle?.eugenicist, fresh.cycle);
   assert.equal(practice.state.officePractices?.lastCycle?.chemist, 2, 'the other-office lock survives the stamp');
   assert.equal(practice.state.slaves[0].geneticTier, 2, 'the player practice applies after the operative refinement');
-});
-
-test('Wave 22 regression — the Eugenicist operative skips Tier 3 and dead slaves for a lower-tier living one', () => {
+}],
+  ['Wave 22 regression — the Eugenicist operative skips Tier 3 and dead slaves for a lower-tier living one', () => {
   const base = rich();
   const tier3 = opSlave('s_tier3', { geneticTier: 3, health: 90 });
   const dead = opSlave('s_dead', { geneticTier: 0, health: 0 });
@@ -469,9 +457,8 @@ test('Wave 22 regression — the Eugenicist operative skips Tier 3 and dead slav
   assert.equal(stepped.officePractices?.lastCycle?.eugenicist, undefined, 'the autonomous run sets no lock');
   assert.equal(stepped.dinarii, 5000 - 260 - 80, 'only the spawned cost and the single refinement are charged');
   assert.equal(stepped.energyStockpile, 60 - 20);
-});
-
-test('Wave 22 regression — an operative with no eligible slave refuses cleanly without a lock or state corruption', () => {
+}],
+  ['Wave 22 regression — an operative with no eligible slave refuses cleanly without a lock or state corruption', () => {
   const base = rich();
   const tier3 = opSlave('s_t3', { geneticTier: 3, health: 90 });
   const corruptTier = opSlave('s_t99', { geneticTier: 99, health: 90 });
@@ -511,24 +498,8 @@ test('Wave 22 regression — an operative with no eligible slave refuses cleanly
   assert.deepEqual(emptyStepped.slaves, []);
   assert.equal(emptyStepped.officePractices, undefined, 'an empty roster stamps no lock');
   assert.equal(emptyStepped.dinarii, emptySpawned.state.dinarii, 'an empty roster charges no experiment');
-});
-
-const asylumRow = (over: Partial<AsylumInmate>): AsylumInmate => ({
-  id: 'inmate_a',
-  name: 'Livia',
-  originKind: 'citizen',
-  originId: 'cit_livia',
-  psyche: 100,
-  disorder: 'Melancholia',
-  criminalRecord: 30,
-  institutionalized: true,
-  enslaved: false,
-  tortured: false,
-  committedCycle: 0,
-  ...over,
-});
-
-test('W2-PSYCH-87-02 — the reform psychiatrist discharges the recovered and treats the next patient', () => {
+}],
+  ['W2-PSYCH-87-02 — the reform psychiatrist discharges the recovered and treats the next patient', () => {
   const base = rich();
   const state: CampaignState = {
     ...base,
@@ -570,9 +541,8 @@ test('W2-PSYCH-87-02 — the reform psychiatrist discharges the recovered and tr
     spawned.state.ethicalScore + 2,
     'care is the only ethics gain (+2): the discharged patient is not re-treated'
   );
-});
-
-test('W2-PSYCH-87-03 — a lone 100/steady patient is discharged, never re-cared for a free ethics tick', () => {
+}],
+  ['W2-PSYCH-87-03 — a lone 100/steady patient is discharged, never re-cared for a free ethics tick', () => {
   const base = rich();
   const state: CampaignState = {
     ...base,
@@ -600,9 +570,8 @@ test('W2-PSYCH-87-03 — a lone 100/steady patient is discharged, never re-cared
   const next = stepOperatives(stepped);
   assert.equal(next.operatives[0].lastResult, 'No asylum inmate to treat.');
   assert.equal(next.ethicalScore, stepped.ethicalScore, 'no patient, no ethics');
-});
-
-test('W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges them the same cycle', () => {
+}],
+  ['W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges them the same cycle', () => {
   const base = rich();
   const state: CampaignState = {
     ...base,
@@ -640,5 +609,59 @@ test('W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges 
     steppedUnsteady.deeds.filter((d) => d.note === 'Rehabilitated Titus by care.').length,
     1,
     'the unsteady 100 patient is treated, not discharged unsteady'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const asylumRow = (over: Partial<AsylumInmate>): AsylumInmate => ({
+  id: 'inmate_a',
+  name: 'Livia',
+  originKind: 'citizen',
+  originId: 'cit_livia',
+  psyche: 100,
+  disorder: 'Melancholia',
+  criminalRecord: 30,
+  institutionalized: true,
+  enslaved: false,
+  tortured: false,
+  committedCycle: 0,
+  ...over,
+});
+
+
+
+
+test('operativeEngine.test.ts — 19 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'operativeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

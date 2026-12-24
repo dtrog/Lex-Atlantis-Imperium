@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Doc ↔ engine parity for docs/arena-breeding-gambling.md.
  *
@@ -176,7 +177,8 @@ function programmeLaurels(
   return after.arenaSeason!.laurels - before;
 }
 
-test('the Card Outcomes table matches the spectacle settlement in strategyEngine', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Card Outcomes table matches the spectacle settlement in strategyEngine', () => {
   const base = midCampaign();
   const pet = base.pets.find((p) => p.id === base.activePetId && p.tamed);
   assert.ok(pet, 'fixture: the initial campaign has a tamed active beast');
@@ -229,9 +231,8 @@ test('the Card Outcomes table matches the spectacle settlement in strategyEngine
     const circuitAfter = normalizeArenaRecord(after.arenaRecord).tournamentsWon;
     assert.equal(circuitAfter - circuitBefore, victory ? 1 : 0, `${label}: circuit win`);
   }
-});
-
-test('Spectator Sands victories pay +2 Dominance, +1 gladiatorWins and one circuit win, as documented', () => {
+}],
+  ['Spectator Sands victories pay +2 Dominance, +1 gladiatorWins and one circuit win, as documented', () => {
   assert.match(DOC, /`\+2` Dominance\*\*, \*\*`\+1` `gladiatorWins`\*\*, and one circuit win/);
   const base = midCampaign();
   // A retinue spectator engagement: spectator, but no single-fighter card.
@@ -242,16 +243,8 @@ test('Spectator Sands victories pay +2 Dominance, +1 gladiatorWins and one circu
     normalizeArenaRecord(after.arenaRecord).tournamentsWon - normalizeArenaRecord(base.arenaRecord).tournamentsWon,
     1
   );
-});
-
-function raceCampaign(): { campaign: CampaignState; playerKey: string } {
-  const campaign = { ...createInitialCampaign(PROFILE), dinarii: 10000 };
-  const entrant = listRaceEntrants(campaign)[0];
-  assert.ok(entrant, 'fixture: the initial household can field a racer');
-  return { campaign, playerKey: entrant.key };
-}
-
-test('the §VII.2 entry fee and both stake clamps match raceEngine', () => {
+}],
+  ['the §VII.2 entry fee and both stake clamps match raceEngine', () => {
   assert.match(DOC, /entry fee is \*\*`60 DA`\*\*/);
   assert.match(DOC, /opening wager clamps to \*\*`10–1000 DA`\*\*/);
   assert.match(DOC, /each mid-race bet clamps to \*\*`10–500 DA`\*\*/);
@@ -271,9 +264,8 @@ test('the §VII.2 entry fee and both stake clamps match raceEngine', () => {
   assert.equal(bigBet.state.lastRace!.bets!.at(-1)!.amount, 500, 'a mid-race bet caps at 500');
   const smallBet = placeRaceBet(high.state, rival.key, 1, 'win');
   assert.equal(smallBet.state.lastRace!.bets!.at(-1)!.amount, 10, 'a mid-race bet floors at 10');
-});
-
-test('the §VII.2 purse base and prize formula match resolveRace', () => {
+}],
+  ['the §VII.2 purse base and prize formula match resolveRace', () => {
   assert.match(DOC, /purse base is \*\*`300 \+ 40 × prior races won`\*\*/);
   assert.match(
     DOC,
@@ -298,9 +290,8 @@ test('the §VII.2 purse base and prize formula match resolveRace', () => {
     ? Math.round(race.purse + 250 + Math.round(race.spectacle * 2) + race.wager * 2)
     : Math.min(Math.round(race.spectacle * 2), 59);
   assert.equal(race.prizePaid, expected, `prize for a ${playerWon ? 'win' : 'loss'} follows the documented formula`);
-});
-
-test('the §VII.2 Spectacle market settles at humiliation ≥ 40, as documented', () => {
+}],
+  ['the §VII.2 Spectacle market settles at humiliation ≥ 40, as documented', () => {
   assert.match(DOC, /\| Spectacle \|[^\n]*\| the entrant ends the race with `humiliation ≥ 40` \|/);
 
   const { campaign, playerKey } = raceCampaign();
@@ -314,9 +305,8 @@ test('the §VII.2 Spectacle market settles at humiliation ≥ 40, as documented'
     const target = race.entrants.find((e) => e.key === bet.entrantKey)!;
     assert.equal(bet.won, target.humiliation >= 40, `${bet.entrantKey}: spectacle bet settles on humiliation ≥ 40`);
   }
-});
-
-test('the documented Skill Point cadence matches the pre-win parity check', () => {
+}],
+  ['the documented Skill Point cadence matches the pre-win parity check', () => {
   assert.match(
     DOC,
     /Skill Point on every victory whose pre-win `gladiatorWins` counter is even/,
@@ -324,9 +314,8 @@ test('the documented Skill Point cadence matches the pre-win parity check', () =
   );
   const engine = readFileSync(join(process.cwd(), 'src/game/strategyEngine.ts'), 'utf8');
   assert.match(engine, /campaign\.gladiatorWins % 2 === 0/, 'the engine awards on a pre-win even counter');
-});
-
-test('the Spectacle Grades table matches SPECTACLE_GRADES band for band (A-6)', () => {
+}],
+  ['the Spectacle Grades table matches SPECTACLE_GRADES band for band (A-6)', () => {
   const rows = tableRows('Spectacle Grades');
   assert.equal(rows.length, SPECTACLE_GRADES.length, 'the guide documents every grade');
 
@@ -348,18 +337,16 @@ test('the Spectacle Grades table matches SPECTACLE_GRADES band for band (A-6)', 
     assert.equal(gradeForSpectacle(band.min).grade, band.id, `${band.id}: engine agrees at the floor`);
     assert.equal(gradeForSpectacle(band.max).grade, band.id, `${band.id}: engine agrees at the ceiling`);
   }
-});
-
-test('the guide states the graded purse, its cap, the max() floor and the new meters', () => {
+}],
+  ['the guide states the graded purse, its cap, the max() floor and the new meters', () => {
   assert.match(DOC, /\*\*multiplied by its spectacle grade\*\*/, 'the Card Outcomes prose names the graded purse');
   assert.match(DOC, /×1\.00–×1\.35/, 'the multiplier range is documented');
   assert.match(DOC, /a legacy outcome without one pays exactly the fixed purse/, 'legacy outcomes keep the fixed purse');
   assert.match(DOC, /`max\(30 \+ 8 × combos, graded spectacle\)`/, 'the demand ceiling uses max(legacy, graded)');
   assert.match(DOC, /`arenaFame`/, 'arenaFame is documented');
   assert.match(DOC, /`arenaRecord\.crowdBoredom`/, 'crowdBoredom is documented');
-});
-
-test('a legacy outcome without a spectacleGrade pays the fixed purse and the legacy fervor (A-9)', () => {
+}],
+  ['a legacy outcome without a spectacleGrade pays the fixed purse and the legacy fervor (A-9)', () => {
   const base = midCampaign();
   const bout: SpectatorBout = {
     category: 'ludi_asyli',
@@ -383,9 +370,8 @@ test('a legacy outcome without a spectacleGrade pays the fixed purse and the leg
     0,
     'no grade ⇒ no boredom delta'
   );
-});
-
-test('the Ludus Magni stipulations table matches ARENA_STIPULATIONS', () => {
+}],
+  ['the Ludus Magni stipulations table matches ARENA_STIPULATIONS', () => {
   const rows = tableRows('Stipend (victory only)');
   assert.equal(rows.length, ARENA_STIPULATIONS.length, 'the guide lists every stipulation');
   for (let i = 0; i < rows.length; i += 1) {
@@ -403,9 +389,8 @@ test('the Ludus Magni stipulations table matches ARENA_STIPULATIONS', () => {
     );
     assert.equal(arenaStipulationStipend(entry.id, false), 0, `${entry.id}: a loss pays nothing`);
   }
-});
-
-test('the Ludus Magni rival showcase table matches rivalShowcaseLaurels', () => {
+}],
+  ['the Ludus Magni rival showcase table matches rivalShowcaseLaurels', () => {
   const scenarios: Record<string, { win: boolean; spectacle: number }> = {
     Win: { win: true, spectacle: 0 },
     'Win with spectacle `80+`': { win: true, spectacle: 80 },
@@ -423,9 +408,8 @@ test('the Ludus Magni rival showcase table matches rivalShowcaseLaurels', () => 
       `showcase row "${label}"`
     );
   }
-});
-
-test('the Ludus Magni player laurel table matches recordArenaSeasonBout', () => {
+}],
+  ['the Ludus Magni player laurel table matches recordArenaSeasonBout', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const base = opened.campaign;
@@ -474,9 +458,8 @@ test('the Ludus Magni player laurel table matches recordArenaSeasonBout', () => 
     'a plain win pays only the win row'
   );
   assert.ok(labelFor('Patron request met').includes('requires the win'));
-});
-
-test('a staged patron card pays its +1 laurel only when met, and every condition needs a win', () => {
+}],
+  ['a staged patron card pays its +1 laurel only when met, and every condition needs a win', () => {
   const opened = openArenaSeason(magistrateCampaign());
   assert.equal(opened.ok, true, opened.message);
   const base = opened.campaign;
@@ -553,14 +536,8 @@ test('a staged patron card pays its +1 laurel only when met, and every condition
     'an unmet patron condition does not add the patron laurel'
   );
   assert.equal(missedAfter.arenaSeason!.patronRequests[0].status, 'failed');
-});
-
-/** Numbers appearing in a markdown table cell, in order (`0.72`, `900`, `137`). */
-function numberTokens(cell: string): number[] {
-  return (cell.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-}
-
-test('the real-time show rules table matches arenaShow and the 900 ms / 5 damage hazard', () => {
+}],
+  ['the real-time show rules table matches arenaShow and the 900 ms / 5 damage hazard', () => {
   const rows = tableRows('Real-time rule');
   const row = (prefix: string): string => {
     const hit = rows.find(([rule]) => rule.startsWith(prefix));
@@ -579,7 +556,11 @@ test('the real-time show rules table matches arenaShow and the 900 ms / 5 damage
   assert.deepEqual(numberTokens(row('Burning-oil tick')), [900, 5], '900 ms tick for 5 damage');
   assert.deepEqual(numberTokens(row('Burning-oil disc')), [0.72, 900, 137], 'radius and phase');
   assert.deepEqual(numberTokens(row('Team buff')), [ARENA_SHOW_TEAM_BUFF_MS / 1000], '12 s buff');
-  assert.deepEqual(numberTokens(row('Attack wind-up')), [220, 360, 70], 'strike wind-ups');
+  assert.deepEqual(
+    numberTokens(row('Attack contact key')),
+    [260, 249.6, 286, 322.4, 270.4, 260],
+    'contact keys read from the authored attack clips (slash, thrust, cleave, slam/cast/bolt, beast claw, beast bite)'
+  );
   assert.deepEqual(numberTokens(row('Power strike')), [4, 3, 1.5, 1.35], 'power-strike cadence');
   assert.deepEqual(numberTokens(row('Elemental follow-through')), [1200, 8, 0.9], 'stun and splash');
 
@@ -649,9 +630,8 @@ test('the real-time show rules table matches arenaShow and the 900 ms / 5 damage
     45,
     'the first 900 ms burning-oil tick deals 5 damage'
   );
-});
-
-test('the mob team buff lasts 12 s and is set by spectacleBuyMob', () => {
+}],
+  ['the mob team buff lasts 12 s and is set by spectacleBuyMob', () => {
   const campaign = midCampaign();
   const show = startArenaShow(
     createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
@@ -664,9 +644,8 @@ test('the mob team buff lasts 12 s and is set by spectacleBuyMob', () => {
     expiresAtMs: (show.arenaShow?.elapsedMs ?? 0) + ARENA_SHOW_TEAM_BUFF_MS,
   });
   assert.equal(ARENA_SHOW_TEAM_BUFF_MS, 12000);
-});
-
-test('the Live Book rules table matches arenaShow and placeArenaShowLiveBet gates', () => {
+}],
+  ['the Live Book rules table matches arenaShow and placeArenaShowLiveBet gates', () => {
   const rows = tableRows('Live-book rule');
   const row = (prefix: string): string => {
     const hit = rows.find(([rule]) => rule.startsWith(prefix));
@@ -777,9 +756,8 @@ test('the Live Book rules table matches arenaShow and placeArenaShowLiveBet gate
   assert.equal(refund.combat.arenaShow!.liveBets[0].settled, true);
   assert.equal(refund.combat.arenaShow!.liveBets[0].payout, 50);
   assert.equal(refundArenaShowBets(refund.campaign, refund.combat).refunded, 0, 'refund is once-only');
-});
-
-test('the Wave 14 trade-subject paragraph in the arena guide points at the owner guide', () => {
+}],
+  ['the Wave 14 trade-subject paragraph in the arena guide points at the owner guide', () => {
   const start = DOC.indexOf('**Trade subjects (Wave 14).**');
   assert.ok(start >= 0, 'the Wave 14 trade-subject paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -803,9 +781,8 @@ test('the Wave 14 trade-subject paragraph in the arena guide points at the owner
     assert.ok(section.includes(token), `the Wave 14 paragraph includes ${JSON.stringify(token)}`);
   }
   assert.ok(section.includes('Chemist has no subject'), 'the paragraph records the Chemist exception');
-});
-
-test('the Wave 15 spectacle-subject paragraph in the arena guide points at the owner guide', () => {
+}],
+  ['the Wave 15 spectacle-subject paragraph in the arena guide points at the owner guide', () => {
   const start = DOC.indexOf('**Spectacle subjects (Wave 15).**');
   assert.ok(start >= 0, 'the Wave 15 spectacle-subject paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -845,9 +822,8 @@ test('the Wave 15 spectacle-subject paragraph in the arena guide points at the o
   ]) {
     assert.ok(section.includes(token), `the Wave 15 paragraph includes ${JSON.stringify(token)}`);
   }
-});
-
-test('the Wave 16-22 office-practica paragraph in the arena guide points at the owner guide', () => {
+}],
+  ['the Wave 16-22 office-practica paragraph in the arena guide points at the owner guide', () => {
   const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16; rebalanced Waves 18 & 22).**');
   assert.ok(start >= 0, 'the Wave 16-22 office-practica paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -914,9 +890,8 @@ test('the Wave 16-22 office-practica paragraph in the arena guide points at the 
   ]) {
     assert.ok(section.includes(token), `the Wave 16-18 paragraph includes ${JSON.stringify(token)}`);
   }
-});
-
-test('the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes', () => {
+}],
+  ['the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes', () => {
   const start = DOC.indexOf('**Wave 26 — Fine Print & Favour on the sand.**');
   assert.ok(start >= 0, 'the Wave 26 fine-print paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -974,9 +949,8 @@ test('the Wave 26 fine-print paragraph in the arena guide matches the office and
     'officePractices exports stateOf for the selector'
   );
   assert.ok(callings.includes('detail: `psyche ${finiteNonNegative(p.psyche)}`,'));
-});
-
-test('the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Ludi Asyli preview', () => {
+}],
+  ['the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Ludi Asyli preview', () => {
   const start = DOC.indexOf('**Wave 29 — Asylum on the Sand.**');
   assert.ok(start >= 0, 'the Wave 29 Asylum on the Sand paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -1047,9 +1021,8 @@ test('the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Lu
       `${state}: live application equals the preview`
     );
   }
-});
-
-test('the Wave 38 Before the Dose paragraph in the arena guide matches the Chemist/Eugenicist previews', () => {
+}],
+  ['the Wave 38 Before the Dose paragraph in the arena guide matches the Chemist/Eugenicist previews', () => {
   const start = DOC.indexOf('**Before the Dose — Chemist & Eugenicist outcome previews (Wave 38).**');
   assert.ok(start >= 0, 'the Wave 38 Before the Dose paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
@@ -1088,4 +1061,58 @@ test('the Wave 38 Before the Dose paragraph in the arena guide matches the Chemi
   assert.equal(legion.nextState, 'steady');
   assert.equal(legion.healthAfter, 70);
   assert.equal(legion.tierAfter, 1);
+}],
+];
+
+
+function raceCampaign(): { campaign: CampaignState; playerKey: string } {
+  const campaign = { ...createInitialCampaign(PROFILE), dinarii: 10000 };
+  const entrant = listRaceEntrants(campaign)[0];
+  assert.ok(entrant, 'fixture: the initial household can field a racer');
+  return { campaign, playerKey: entrant.key };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/** Numbers appearing in a markdown table cell, in order (`0.72`, `900`, `137`). */
+function numberTokens(cell: string): number[] {
+  return (cell.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+}
+
+
+
+
+
+
+
+
+
+
+test('arenaDocParity.test.ts — 22 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaDocParity.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign, evaluateEnding } from './strategyEngine';
@@ -23,7 +24,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const],
 };
 
-test('the Imperium is open-ended: religion requires dominance and coin, not victory', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Imperium is open-ended: religion requires dominance and coin, not victory', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(declareAtlantisReligion({ ...base, dominance: 50 }).ok, false, 'needs 85% dominance');
 
@@ -50,9 +52,8 @@ test('the Imperium is open-ended: religion requires dominance and coin, not vict
   assert.equal(state.dinarii, 4000, 'deification costs 1000 DA');
   assert.equal(state.resources.aetherCores, 80, 'deification costs 120 Aether');
   assert.equal(faithTier(state.faithLevel).length > 0, true);
-});
-
-test('the faith spreads to foreign nations', () => {
+}],
+  ['the faith spreads to foreign nations', () => {
   const base = createInitialCampaign(PROFILE);
   const state: CampaignState = {
     ...base,
@@ -67,9 +68,8 @@ test('the faith spreads to foreign nations', () => {
     if (current.nations.find((n) => n.id === nation.id)!.stance === 'allied') break;
   }
   assert.equal(current.nations.find((n) => n.id === nation.id)!.stance, 'allied', 'sustained faith converts');
-});
-
-test('Divus requires world control, faith and a treasury — then ends in apotheosis', () => {
+}],
+  ['Divus requires world control, faith and a treasury — then ends in apotheosis', () => {
   const base = createInitialCampaign(PROFILE);
   const world: CampaignState = {
     ...base,
@@ -106,9 +106,8 @@ test('Divus requires world control, faith and a treasury — then ends in apothe
   assert.equal(res.state.dinarii, 2000, 'apotheosis costs 3000 DA');
   assert.equal(res.state.resources.aetherCores, 100, 'apotheosis costs 200 Aether');
   assert.equal(evaluateEnding(res.state), 'apotheosis_divus', 'the victory is terminal');
-});
-
-test('the apotheosis ladder records its stage at each liturgical rite', () => {
+}],
+  ['the apotheosis ladder records its stage at each liturgical rite', () => {
   const base = createInitialCampaign(PROFILE);
   const creed = declareAtlantisReligion({ ...base, dominance: 90, dinarii: 9000 });
   assert.equal(creed.ok, true);
@@ -145,9 +144,8 @@ test('the apotheosis ladder records its stage at each liturgical rite', () => {
   assert.equal(divus.ok, true, divus.message);
   assert.equal(divus.state.apotheosis?.stage, 4, 'Divus = terminal stage 4');
   assert.equal(divus.state.apotheosis?.divusProclaimed, true);
-});
-
-test('the apotheosis ladder derives stage 0 and repairs legacy or forged ledgers', () => {
+}],
+  ['the apotheosis ladder derives stage 0 and repairs legacy or forged ledgers', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(apotheosisStageOf(base), 0, 'a fresh campaign sits at stage 0');
   assert.equal(base.apotheosis?.stage ?? 0, 0);
@@ -174,9 +172,8 @@ test('the apotheosis ladder derives stage 0 and repairs legacy or forged ledgers
     apotheosis: { divusProclaimed: false, stage: 4 },
   });
   assert.equal(forged.apotheosis?.stage, 0, 'a stage without its rites cannot masquerade as Divus');
-});
-
-test('a campaign already marked as the terminal apotheosis cannot proclaim Divus twice', () => {
+}],
+  ['a campaign already marked as the terminal apotheosis cannot proclaim Divus twice', () => {
   const base = createInitialCampaign(PROFILE);
   const terminal: CampaignState = {
     ...base,
@@ -193,16 +190,14 @@ test('a campaign already marked as the terminal apotheosis cannot proclaim Divus
   assert.equal(res.ok, false);
   assert.match(res.message, /already reigns as Divus/i);
   assert.equal(res.state.dinarii, 9000, 'a refused victory spends nothing');
-});
-
-test('the faith cannot be spread before the creed is declared', () => {
+}],
+  ['the faith cannot be spread before the creed is declared', () => {
   const base = createInitialCampaign(PROFILE);
   const res = spreadFaith({ ...base, dinarii: 5000 }, base.nations[0].id);
   assert.equal(res.ok, false);
   assert.match(res.message, /Declare Atlantis a religion first/);
-});
-
-test('subjugation pays tribute each cycle, so conquest is not a fiscal loss', () => {
+}],
+  ['subjugation pays tribute each cycle, so conquest is not a fiscal loss', () => {
   const base = createInitialCampaign(PROFILE);
   const held: CampaignState = {
     ...base,
@@ -211,4 +206,32 @@ test('subjugation pays tribute each cycle, so conquest is not a fiscal loss', ()
   const before = stepImperialFinance(base).imperialTreasury ?? 0;
   const after = stepImperialFinance(held).imperialTreasury ?? 0;
   assert.ok(after > before, 'tribute outpaces occupation upkeep');
+}],
+];
+
+
+
+
+
+
+
+
+test('religionEngine.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'religionEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

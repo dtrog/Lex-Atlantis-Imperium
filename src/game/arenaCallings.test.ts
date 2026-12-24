@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -121,7 +122,8 @@ const remains = (id: string, overrides: Partial<RemainsRecord> = {}): RemainsRec
   ...overrides,
 });
 
-test('the eight callings have stable ids, rank ladder and standing-scaled payout', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the eight callings have stable ids, rank ladder and standing-scaled payout', () => {
   assert.deepEqual(ARENA_CALLING_IDS, [
     'breeder',
     'slaver',
@@ -162,9 +164,8 @@ test('the eight callings have stable ids, rank ladder and standing-scaled payout
   assert.equal(arenaCallingTradePayout(200, 100), 300);
   assert.equal(arenaCallingTradePayout(200, 50), 250);
   assert.equal(arenaCallingTradePayout(Number.NaN, Number.NaN), 0);
-});
-
-test('calling boons unlock at Journeyman/Master/Grandmaster with calling-specific labels and copy', () => {
+}],
+  ['calling boons unlock at Journeyman/Master/Grandmaster with calling-specific labels and copy', () => {
   assert.equal(ARENA_CALLING_BOON_PER_TIER, 0.08);
   assert.equal(ARENA_CALLING_PSYCH_SHIELD_PER_TIER, 8);
   assert.equal(arenaCallingBoonTier(-10), 0);
@@ -200,9 +201,8 @@ test('calling boons unlock at Journeyman/Master/Grandmaster with calling-specifi
   assert.match(arenaCallingBoon('breeder', 0).detail, /Journeyman \(30 standing\).*8% max HP/);
   assert.match(arenaCallingBoon('beastmaster', 29).detail, /max HP and attack/);
   assert.equal(arenaCallingBoon('psychiatrist', 0).tier, 0);
-});
-
-test('arenaCallingOffer exposes boons on gate-locked and live offers and previews the pre-record tier', () => {
+}],
+  ['arenaCallingOffer exposes boons on gate-locked and live offers and previews the pre-record tier', () => {
   const locked = arenaCallingOffer(createInitialCampaign(PROFILE), 'breeder');
   assert.equal(locked.trade.available, false);
   assert.deepEqual(locked.boon, arenaCallingBoon('breeder', 0), 'the early gate return still carries the tier-0 boon');
@@ -223,9 +223,8 @@ test('arenaCallingOffer exposes boons on gate-locked and live offers and preview
   assert.deepEqual(after.boon, arenaCallingBoon('slaver', 36));
   assert.equal(after.boon.tier, 1, 'the next offer previews the raised tier');
   assert.equal(after.boon.label, 'Desperation of the Chain');
-});
-
-test('applyArenaCallingBoon modifies only living player units and never mutates its input', () => {
+}],
+  ['applyArenaCallingBoon modifies only living player units and never mutates its input', () => {
   const makeCombat = () =>
     ({
       marker: 'preserved',
@@ -300,9 +299,8 @@ test('applyArenaCallingBoon modifies only living player units and never mutates 
   assert.equal(higherTier.units[0].maxHp, 108, 'Journeyman tier is +8%');
   const grand = applyArenaCallingBoon(combat, standing('breeder', 85), 'breeder');
   assert.equal(grand.units[0].maxHp, 124, 'Grandmaster tier is +24%');
-});
-
-test('a corrupt or partial combat survives boon application without NaN', () => {
+}],
+  ['a corrupt or partial combat survives boon application without NaN', () => {
   const combat = {
     units: [{ id: 'odd', faction: 'player', hp: 10, maxHp: Number.NaN, attack: Number.NaN, shield: Number.NaN }],
   } as unknown as CombatState;
@@ -323,9 +321,8 @@ test('a corrupt or partial combat survives boon application without NaN', () => 
   );
   assert.equal(slaver.units[0].attack, 0, 'the targeted attack stat is sanitised even when its bonus is zero');
   assert.ok(Number.isFinite(slaver.units[0].attack));
-});
-
-test('an unready campaign sees every trade and spectacle locked by the arena gate', () => {
+}],
+  ['an unready campaign sees every trade and spectacle locked by the arena gate', () => {
   const fresh = createInitialCampaign(PROFILE);
   for (const id of ARENA_CALLING_IDS) {
     const offer = arenaCallingOffer(fresh, id);
@@ -333,9 +330,8 @@ test('an unready campaign sees every trade and spectacle locked by the arena gat
     assert.equal(offer.spectacle.available, false);
     assert.match(`${offer.trade.reason} ${offer.spectacle.reason}`, /Trial of Spirit|unlocked/);
   }
-});
-
-test('Breeder: stud contract picks the best bred beast, keeps it, pays standing-scaled fees and locks for the cycle', () => {
+}],
+  ['Breeder: stud contract picks the best bred beast, keeps it, pays standing-scaled fees and locks for the cycle', () => {
   const weak = beast('bred_low', { generation: 1 });
   const best = beast('bred_best', {
     generation: 2,
@@ -372,9 +368,8 @@ test('Breeder: stud contract picks the best bred beast, keeps it, pays standing-
     false,
     'the same cycle cannot trade twice'
   );
-});
-
-test('Beastmaster: brokerage sells the cheapest non-active beast, protects the active beast and respects clone cap', () => {
+}],
+  ['Beastmaster: brokerage sells the cheapest non-active beast, protects the active beast and respects clone cap', () => {
   const active = beast('active', { costDinarii: 500 });
   const cheap = beast('cheap', { costDinarii: 20 });
   const pricey = beast('pricey', { costDinarii: 500, stats: { maxHp: 150, attack: 30, armor: 6, moveRange: 3 } });
@@ -394,9 +389,8 @@ test('Beastmaster: brokerage sells the cheapest non-active beast, protects the a
 
   const clone = beast('clone', { cloneOf: 'parent', costDinarii: 500, stats: { maxHp: 150, attack: 40, armor: 8, moveRange: 3 } });
   assert.ok(guildBeastSalePrice(clone, 100) <= 200, 'the guild’s standing bonus never lifts a vat copy above its resale cap');
-});
-
-test('Slaver: auction lot sells a non-active healthy slave at appraisal with the standing bonus and a resale cap', () => {
+}],
+  ['Slaver: auction lot sells a non-active healthy slave at appraisal with the standing bonus and a resale cap', () => {
   const active = slave('active', { name: 'Active Livia' });
   const weak = slave('weak', { name: 'Weak Sabina', workRate: 30, health: 60 });
   const strong = slave('strong', { name: 'Strong Corvus', workRate: 80, health: 95 });
@@ -435,9 +429,8 @@ test('Slaver: auction lot sells a non-active healthy slave at appraisal with the
     SLAVE_MARKET_RESALE_CAP,
     'a market-bought slave never resells above the auction cap, even at Grandmaster standing'
   );
-});
-
-test('Psychiatrist: private practice treats the lowest-psyche inmate, pays and heals; the Asylum Games pick the launch inmate', () => {
+}],
+  ['Psychiatrist: private practice treats the lowest-psyche inmate, pays and heals; the Asylum Games pick the launch inmate', () => {
   const distressed = inmate('distressed', { name: 'Livia of the Veil', psyche: 12 });
   const calm = inmate('calm', { name: 'Calm Corvus', psyche: 70 });
   const base: CampaignState = { ...readyCampaign(), asylumInmates: [calm, distressed] };
@@ -455,9 +448,8 @@ test('Psychiatrist: private practice treats the lowest-psyche inmate, pays and h
   assert.equal(traded.state.asylumInmates.find((i) => i.id === distressed.id)!.psyche, 24);
   assert.equal(arenaCallingProgressOf(traded.state, 'psychiatrist').standing, 8);
   assert.match(traded.message, /psyche \+12/);
-});
-
-test('spectacles: standing and per-cycle lock, gate, missing assets and exact asset selection', () => {
+}],
+  ['spectacles: standing and per-cycle lock, gate, missing assets and exact asset selection', () => {
   const spliced = slave('spliced', { name: 'Livia Two-Souls', geneticTier: 2 });
   const weak = slave('weak', { name: 'Weak Test', health: 20 });
   const base: CampaignState = {
@@ -490,9 +482,8 @@ test('spectacles: standing and per-cycle lock, gate, missing assets and exact as
   assert.equal(arenaCallingOffer(untamedActive, 'beastmaster').spectacle.available, false);
   assert.equal(arenaCallingOffer(readyCampaign(), 'psychiatrist').spectacle.available, false);
   assert.equal(recordArenaCallingSpectacle(readyCampaign(), 'psychiatrist').ok, false);
-});
-
-test('normalization sanitises calling progress and save-load keeps it stable', () => {
+}],
+  ['normalization sanitises calling progress and save-load keeps it stable', () => {
   const clean = normalizeArenaCallings({
     breeder: { standing: 250, trades: 3, spectacles: 2, lastTradeCycle: 4.8, lastSpectacleCycle: -2 },
     slaver: { standing: Number.NaN, trades: -5, spectacles: 'x' },
@@ -516,9 +507,8 @@ test('normalization sanitises calling progress and save-load keeps it stable', (
   assert.deepEqual(normalizeCampaign(JSON.parse(JSON.stringify(loaded))).arenaCallings, loaded.arenaCallings);
   const legacy = normalizeCampaign({ ...campaign, arenaCallings: undefined } as unknown as CampaignState);
   assert.deepEqual(legacy.arenaCallings, {}, 'legacy saves gain an empty calling map');
-});
-
-test('standing is capped and cycle comparisons tolerate corrupt cycle numbers', () => {
+}],
+  ['standing is capped and cycle comparisons tolerate corrupt cycle numbers', () => {
   const base: CampaignState = {
     ...readyCampaign(),
     pets: [beast('bred', { generation: 1 })],
@@ -529,9 +519,8 @@ test('standing is capped and cycle comparisons tolerate corrupt cycle numbers', 
   assert.equal(traded.ok, true, traded.message);
   assert.equal(arenaCallingProgressOf(traded.state, 'breeder').standing, ARENA_CALLING_STANDING_MAX);
   assert.equal(traded.state.dinarii, 1000 + arenaCallingTradePayout(20 + beastPower(base.pets[0]), 100));
-});
-
-test('Executioner: deterrence fee counts prisoners without consuming them, and the spectacle uses the rooster-farce precedence', () => {
+}],
+  ['Executioner: deterrence fee counts prisoners without consuming them, and the spectacle uses the rooster-farce precedence', () => {
   const base: CampaignState = {
     ...readyCampaign(),
     prisoners: [prisoner('p1'), prisoner('p2'), prisoner('p3')],
@@ -559,9 +548,8 @@ test('Executioner: deterrence fee counts prisoners without consuming them, and t
   );
   assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'executioner').trade.available, false);
   assert.equal(arenaCallingOffer({ ...base, prisoners: [] }, 'executioner').spectacle.available, false);
-});
-
-test('Eugenicist: pedigree assay picks the highest-tier living slave, keeps it, and stages Ludi Monstrorum', () => {
+}],
+  ['Eugenicist: pedigree assay picks the highest-tier living slave, keeps it, and stages Ludi Monstrorum', () => {
   const base: CampaignState = {
     ...readyCampaign(),
     slaves: [
@@ -589,9 +577,8 @@ test('Eugenicist: pedigree assay picks the highest-tier living slave, keeps it, 
   assert.equal(recorded.ok, true, recorded.message);
   assert.equal(arenaCallingProgressOf(recorded.state, 'eugenicist').spectacles, 1);
   assert.equal(arenaCallingOffer({ ...base, slaves: [base.slaves[0]] }, 'eugenicist').spectacle.available, false);
-});
-
-test('Chemist: tincture batch spends exactly 20 energy, keeps prisoners, and stages Ludi Captivorum', () => {
+}],
+  ['Chemist: tincture batch spends exactly 20 energy, keeps prisoners, and stages Ludi Captivorum', () => {
   const base: CampaignState = {
     ...readyCampaign(),
     energyStockpile: 50,
@@ -618,9 +605,8 @@ test('Chemist: tincture batch spends exactly 20 energy, keeps prisoners, and sta
   const fraction = performArenaCallingTrade({ ...base, energyStockpile: 25.5 }, 'chemist');
   assert.equal(fraction.ok, true, fraction.message);
   assert.equal(fraction.state.energyStockpile, 5.5, 'fractional energy is burned exactly, not floored first');
-});
-
-test('Libitinarius: funeral rites count the waiting dead without consuming them, and Ludi Asyli uses the first inmate', () => {
+}],
+  ['Libitinarius: funeral rites count the waiting dead without consuming them, and Ludi Asyli uses the first inmate', () => {
   const base: CampaignState = {
     ...readyCampaign(),
     remains: [remains('r1'), remains('r2')],
@@ -642,9 +628,8 @@ test('Libitinarius: funeral rites count the waiting dead without consuming them,
   assert.equal(arenaCallingProgressOf(traded.state, 'libitinarius').standing, 8);
   assert.equal(arenaCallingOffer({ ...base, remains: [] }, 'libitinarius').trade.available, false);
   assert.equal(arenaCallingOffer({ ...base, asylumInmates: [] }, 'libitinarius').spectacle.available, false);
-});
-
-test('office boons add their new debuffs and hybrid buffs to the right side', () => {
+}],
+  ['office boons add their new debuffs and hybrid buffs to the right side', () => {
   const combat = {
     marker: 'kept',
     units: [
@@ -705,9 +690,8 @@ test('office boons add their new debuffs and hybrid buffs to the right side', ()
     ]
   );
   assert.equal((combat.units[2] as { attack: number }).attack, 20, 'input remains untouched');
-});
-
-test('trade subject lists match the default pick order and expose readable details', () => {
+}],
+  ['trade subject lists match the default pick order and expose readable details', () => {
   const strongSlave = slave('strong_slave', { health: 95, workRate: 80, geneticTier: 2 });
   const weakSlave = slave('weak_slave', { health: 60, workRate: 30 });
   const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
@@ -777,9 +761,8 @@ test('trade subject lists match the default pick order and expose readable detai
   );
   assert.equal(arenaCallingTradeSubjects(base, 'libitinarius')[0].detail, 'awaiting the rites');
   assert.deepEqual(arenaCallingTradeSubjects(base, 'chemist'), [], 'Chemist spends energy, not a subject');
-});
-
-test('a preferred subject overrides the default trade pick without touching the other eligible assets', () => {
+}],
+  ['a preferred subject overrides the default trade pick without touching the other eligible assets', () => {
   const strongSlave = slave('strong_slave', { health: 95, workRate: 80, geneticTier: 2 });
   const weakSlave = slave('weak_slave', { health: 60, workRate: 30 });
   const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
@@ -839,9 +822,8 @@ test('a preferred subject overrides the default trade pick without touching the 
   assert.equal(assay.ok, true, assay.message);
   assert.equal(assay.state.dinarii, base.dinarii + (20 + Math.floor(30 / 10)));
   assert.equal(assay.state.slaves.length, 3, 'the assay keeps every slave');
-});
-
-test('preferred prisoner, remains and patient choices are honoured; Chemist ignores preferences', () => {
+}],
+  ['preferred prisoner, remains and patient choices are honoured; Chemist ignores preferences', () => {
   const patientLow = inmate('low', { name: 'Low Livia', psyche: 12 });
   const patientCalm = inmate('calm', { name: 'Calm Corvus', psyche: 70 });
   const base: CampaignState = {
@@ -883,9 +865,8 @@ test('preferred prisoner, remains and patient choices are honoured; Chemist igno
   assert.equal(tincture.ok, true, tincture.message);
   assert.equal(tincture.state.energyStockpile, 80);
   assert.equal(tincture.state.prisoners.length, 2);
-});
-
-test('spectacle subject lists follow each launcher’s default precedence and readable details', () => {
+}],
+  ['spectacle subject lists follow each launcher’s default precedence and readable details', () => {
   const veteran = slave('slave_vet', {
     health: 80,
     geneticTier: 2,
@@ -967,9 +948,8 @@ test('spectacle subject lists follow each launcher’s default precedence and re
     { id: 'active_beast', name: 'Beast active_beast', detail: 'active beast' },
   ]);
   assert.deepEqual(arenaCallingSpectacleSubjects({ ...base, pets: [] }, 'beastmaster'), []);
-});
-
-test('a preferred spectacle subject overrides only that calling’s show pick; invalid ids fall back', () => {
+}],
+  ['a preferred spectacle subject overrides only that calling’s show pick; invalid ids fall back', () => {
   const veteran = slave('slave_vet', { health: 80, geneticTier: 2, combatLevel: 3 });
   const rookie = slave('slave_rookie', { health: 60, geneticTier: 2, combatLevel: 1 });
   const activeSlave = slave('active_slave', { health: 85, workRate: 40 });
@@ -1024,9 +1004,8 @@ test('a preferred spectacle subject overrides only that calling’s show pick; i
   // Recording a spectacle still only cares about availability.
   const recorded = recordArenaCallingSpectacle(base, 'slaver');
   assert.equal(recorded.ok, true, recorded.message);
-});
-
-test('recording a spectacle names the chosen subject and rank boons do not depend on that choice', () => {
+}],
+  ['recording a spectacle names the chosen subject and rank boons do not depend on that choice', () => {
   const veteran = slave('slave_vet', { name: 'Veteran Livia', health: 80, geneticTier: 2 });
   const rookie = slave('slave_rookie', { name: 'Rookie Corvus', health: 60, geneticTier: 2 });
   const base: CampaignState = {
@@ -1060,4 +1039,48 @@ test('recording a spectacle names the chosen subject and rank boons do not depen
   assert.deepEqual(offerA.boon, offerB.boon, 'the rank boon is identical whichever subject is staged');
   const rankB = applyArenaCallingBoon(combat, withRank, 'breeder');
   assert.deepEqual(rankA.units, rankB.units, 'applying the boon is subject-independent');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaCallings.test.ts — 24 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCallings.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

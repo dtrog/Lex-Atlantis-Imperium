@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -18,7 +19,8 @@ interface MagisterManifest {
   };
 }
 
-test('the Magister Generis GLB matches its manifest, is grounded/static and passed audit', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Magister Generis GLB matches its manifest, is grounded/static and passed audit', () => {
   const root = process.cwd();
   const manifest = JSON.parse(
     readFileSync(join(root, 'docs/blender/magister_generis_manifest.json'), 'utf8'),
@@ -48,5 +50,26 @@ test('the Magister Generis GLB matches its manifest, is grounded/static and pass
   assert.equal(character.preview.width, 1200);
   assert.equal(character.preview.height, 1200);
   assert.ok(statSync(preview).size > 100_000, 'preview rendered');
-});
+}],
+];
 
+
+test('magisterAsset.test.ts — 1 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'magisterAsset.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

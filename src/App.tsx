@@ -212,6 +212,7 @@ import {
   TRADE_ROUTE_COST,
   executeShadowScheme,
   executeSpyMission,
+  firstBloodAftermath,
   instructSleeperCell,
   activateSleeperCell,
   plantSleeperCell,
@@ -222,6 +223,7 @@ import {
   uncoverRivalScandal,
   unlockSkillNode,
 } from './game/strategyEngine';
+import type { FirstBloodAftermath } from './game/strategyEngine';
 import {
   researchTech,
   expandPowerPlant,
@@ -522,6 +524,8 @@ export default function App() {
     skillPointsGained: number;
     newMaxAp: number;
     roleReveal?: BattleRoleReveal | null;
+    /** Wave-95: the Mädchen bout's heir-side story, derived from the settled campaign pair. */
+    aftermath?: FirstBloodAftermath | null;
   } | null>(null);
   const [race3DOpen, setRace3DOpen] = useState<boolean>(false);
   const [techTreeOpen, setTechTreeOpen] = useState<boolean>(false);
@@ -1978,6 +1982,12 @@ export default function App() {
       };
     }
 
+    // Wave-95 W2-FIRSTBLOOD-AFTERMATH-01: read the Mädchen bout's heir-side story
+    // off the campaign pair the settlement just produced. The sovereign's `xp`
+    // is untouched on this path (hence the old +0 tile); the heir's XP, the
+    // sealed First Blood and the blood-rite ladder are the numbers that moved.
+    const aftermath = firstBloodAftermath(campaign, next, graded);
+
     setCampaign(next);
     setBattleSummary({
       victory: outcome.victory,
@@ -1988,6 +1998,7 @@ export default function App() {
       skillPointsGained,
       newMaxAp,
       roleReveal,
+      aftermath,
     });
     setBoutEvents([]);
     setSpectacleLedger([]);
@@ -2001,6 +2012,15 @@ export default function App() {
     setTheater(returnTheater);
     if (wagerMessage) showToast(wagerMessage);
   }, [combat, campaign, spectacleGrade, showToast]);
+
+  /** Close the battle summary; a won Mädchen bout lands on her ladder (Domus → Lineage). */
+  const handleDismissBattleSummary = useCallback(() => {
+    if (battleSummary?.aftermath?.returnToLadder) {
+      setTheater('polity');
+      setGuidePolityTab('lineage');
+    }
+    setBattleSummary(null);
+  }, [battleSummary]);
 
   /** Leave the optional vetting trial without penalty or a career change. */
   const handleSkipArenaTrial = useCallback(() => {
@@ -4983,7 +5003,8 @@ export default function App() {
           skillPointsGained={battleSummary.skillPointsGained}
           newMaxAp={battleSummary.newMaxAp}
           roleReveal={battleSummary.roleReveal}
-          onDismiss={() => setBattleSummary(null)}
+          aftermath={battleSummary.aftermath}
+          onDismiss={handleDismissBattleSummary}
         />
       )}
 

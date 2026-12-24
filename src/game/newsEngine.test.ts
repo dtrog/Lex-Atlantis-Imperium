@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -39,7 +40,8 @@ function newsEvent(over: Partial<GeopoliticalNewsEvent> = {}): GeopoliticalNewsE
   };
 }
 
-test('applyGeopoliticalNewsEvents stamps polarity, expiry, and links missions', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['applyGeopoliticalNewsEvents stamps polarity, expiry, and links missions', () => {
   const base = createInitialCampaign(PROFILE);
   const mission: StandingMission = {
     id: 'm_news',
@@ -60,9 +62,8 @@ test('applyGeopoliticalNewsEvents stamps polarity, expiry, and links missions', 
   assert.equal(next.activeNewsEvents[0].expiresCycle, base.cycle + 6);
   assert.ok(next.newsAutoBriefing, 'briefing is set');
   assert.equal(next.standingMissions.find((m) => m.id === 'm_news')?.linkedNewsEventId, 'news_test_1');
-});
-
-test('resolveNewsCounterAction exploits opportunities with a reward', () => {
+}],
+  ['resolveNewsCounterAction exploits opportunities with a reward', () => {
   const base = createInitialCampaign(PROFILE);
   const mission: StandingMission = {
     id: 'm_opp', title: 'x', targetNationId: 'europa', missionType: 'siege',
@@ -82,9 +83,8 @@ test('resolveNewsCounterAction exploits opportunities with a reward', () => {
   assert.ok(resolved.dinarii > beforeDinarii, 'opportunity pays out');
   assert.ok(resolved.standingMissions.every((m) => m.id !== 'm_opp'), 'linked mission removed');
   assert.equal(resolved.activeNewsEvents.find((e) => e.id === 'news_opp')!.resolved, true);
-});
-
-test('advanceGlobalCycle preserves unresolved news missions and expires old events', () => {
+}],
+  ['advanceGlobalCycle preserves unresolved news missions and expires old events', () => {
   const base = createInitialCampaign(PROFILE);
   const mission: StandingMission = {
     id: 'm_keep', title: 'x', targetNationId: 'europa', missionType: 'siege',
@@ -105,9 +105,8 @@ test('advanceGlobalCycle preserves unresolved news missions and expires old even
   const stale = { ...withNews, activeNewsEvents: [{ ...ev, expiresCycle: base.cycle - 1 }] };
   const advancedStale = advanceGlobalCycle(stale);
   assert.equal(advancedStale.activeNewsEvents.some((e) => e.id === 'news_keep' && !e.resolved), false);
-});
-
-test('assessImperialThreat counts unresolved news threats and foreign grip', () => {
+}],
+  ['assessImperialThreat counts unresolved news threats and foreign grip', () => {
   const base = createInitialCampaign(PROFILE);
   const withoutNews = assessImperialThreat(base);
   const ev = newsEvent();
@@ -117,4 +116,28 @@ test('assessImperialThreat counts unresolved news threats and foreign grip', () 
   };
   const withThreat = assessImperialThreat(withNews);
   assert.ok(withThreat.score >= withoutNews.score, 'news threats raise the score');
+}],
+];
+
+
+
+
+test('newsEngine.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'newsEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

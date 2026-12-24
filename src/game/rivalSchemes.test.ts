@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -47,7 +48,8 @@ function operationsReason(campaign: CampaignState, officeId: DoctrinalOfficeId):
   );
 }
 
-test('rival-faction Zersetzung counts as an executed scheme and opens the Legifer Operations gate', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['rival-faction Zersetzung counts as an executed scheme and opens the Legifer Operations gate', () => {
   const fresh = readyForLegifer();
   const before = checkOfficeEligibility(fresh, 'legifer');
   assert.equal(before.eligible, false);
@@ -69,9 +71,8 @@ test('rival-faction Zersetzung counts as an executed scheme and opens the Legife
   assert.equal(operationsReason(applied.state, 'legifer'), undefined);
   assert.equal(after.eligible, true, after.unmetReasons.join(' | '));
   assert.equal(fresh.stats.schemesExecuted, 0, 'the input campaign is untouched');
-});
-
-test('two rival schemes now satisfy a rank-4 office that requires two Operations', () => {
+}],
+  ['two rival schemes now satisfy a rank-4 office that requires two Operations', () => {
   const fresh = readyForLegifer();
   assert.equal(operationsReason(fresh, 'consiliarius_ethicorum'), 'Requires 2 Sieges/Assassinations/Schemes (current: 0).');
   const first = applyZersetzung(fresh, fresh.rivalFactions[0].id, 'rival_faction', 'rumor_seeding');
@@ -86,9 +87,8 @@ test('two rival schemes now satisfy a rank-4 office that requires two Operations
     true,
     checkOfficeEligibility(second.state, 'consiliarius_ethicorum').unmetReasons.join(' | ')
   );
-});
-
-test('non-rival Zersetzung and refused strikes do not count as Operations', () => {
+}],
+  ['non-rival Zersetzung and refused strikes do not count as Operations', () => {
   const fresh = readyForLegifer();
   const agent = fresh.autonomousAgents[0];
   assert.ok(agent, 'the starting polity has citizens');
@@ -101,9 +101,8 @@ test('non-rival Zersetzung and refused strikes do not count as Operations', () =
   const unknown = applyZersetzung(fresh, 'rival_that_does_not_exist', 'rival_faction', 'rumor_seeding');
   assert.equal(unknown.ok, false);
   assert.equal(unknown.state, fresh, 'a refused strike returns the original campaign');
-});
-
-test('legacy saves recover rival schemes from Zersetzung history exactly once', () => {
+}],
+  ['legacy saves recover rival schemes from Zersetzung history exactly once', () => {
   const fresh = readyForLegifer();
   const first = applyZersetzung(fresh, fresh.rivalFactions[0].id, 'rival_faction', 'rumor_seeding').state;
   const second = applyZersetzung(first, fresh.rivalFactions[1].id, 'rival_faction', 'character_assassination').state;
@@ -127,9 +126,8 @@ test('legacy saves recover rival schemes from Zersetzung history exactly once', 
   const again = normalizeCampaign(repaired);
   assert.equal(again.stats.schemesExecuted, 3, 'normalization is idempotent — no double count');
   assert.equal(again.stats.rivalSchemesExecuted, 2);
-});
-
-test('saves with no rival schemes and saves from the fixed build need no backfill', () => {
+}],
+  ['saves with no rival schemes and saves from the fixed build need no backfill', () => {
   const fresh = readyForLegifer();
   const legacyClean = JSON.parse(JSON.stringify(fresh)) as CampaignState;
   legacyClean.stats.schemesExecuted = 4;
@@ -142,9 +140,8 @@ test('saves with no rival schemes and saves from the fixed build need no backfil
   const normalizedNew = normalizeCampaign(applied);
   assert.equal(normalizedNew.stats.schemesExecuted, 1, 'new saves already carry the counted rival scheme');
   assert.equal(normalizedNew.stats.rivalSchemesExecuted, 1);
-});
-
-test('a disenfranchised rival refuses Zersetzung before any DA, Shadow, ledger or Operations write', () => {
+}],
+  ['a disenfranchised rival refuses Zersetzung before any DA, Shadow, ledger or Operations write', () => {
   const base = readyForLegifer();
   const target = base.rivalFactions[0];
   assert.ok(target, 'the starting world has a rival legation');
@@ -180,9 +177,8 @@ test('a disenfranchised rival refuses Zersetzung before any DA, Shadow, ledger o
   const after = applied.state.rivalFactions.find((f) => f.id === target.id);
   assert.equal(after?.influence, 16, 'an active 25-influence faction still falls to 16');
   assert.equal(applied.state.stats.schemesExecuted, active.stats.schemesExecuted + 1);
-});
-
-test('no Whisper offer targets a disenfranchised rival and the Council option list filters it out', () => {
+}],
+  ['no Whisper offer targets a disenfranchised rival and the Council option list filters it out', () => {
   const base = readyForLegifer();
   const rival = base.rivalFactions[0];
   assert.ok(rival, 'the starting world has a rival legation');
@@ -227,4 +223,31 @@ test('no Whisper offer targets a disenfranchised rival and the Council option li
   );
   const doc = readFileSync(new URL('../../docs/zersetzung-and-propaganda.md', import.meta.url), 'utf8');
   assert.ok(doc.includes('A disenfranchised rival cannot be targeted.'), 'docs sentence present');
+}],
+];
+
+
+
+
+
+
+
+test('rivalSchemes.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'rivalSchemes.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

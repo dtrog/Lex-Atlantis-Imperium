@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -151,7 +152,8 @@ const combatWith = (
     spectatorBout: spectatorFighterId ? { fighter: { id: spectatorFighterId } } : undefined,
   }) as unknown as CombatState;
 
-test('Chancery audit stamps cover all 15 protocols with one sealed, one noted and one flagged per office', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Chancery audit stamps cover all 15 protocols with one sealed, one noted and one flagged per office', () => {
   let total = 0;
   for (const office of OFFICE_PRACTICE_IDS) {
     const protocols = officePracticeView(practiceCampaign(), office).protocols;
@@ -174,9 +176,8 @@ test('Chancery audit stamps cover all 15 protocols with one sealed, one noted an
   assert.equal(total, 15, 'five offices x three protocols are all stamped');
   assert.deepEqual(CHANCERY_AUDIT_DELTA, { sealed: -1, noted: 0, flagged: 2 });
   assert.deepEqual(chanceryAudit('chemist', 'not_a_protocol'), { verdict: 'noted', remark: '' });
-});
-
-test('chanceryAuditSuffix renders verdict labels, the advisory marker and the ledger gloss', () => {
+}],
+  ['chanceryAuditSuffix renders verdict labels, the advisory marker and the ledger gloss', () => {
   assert.equal(
     chanceryAuditSuffix('sealed', 'A seal', -1, true),
     ' Chancery audit — SEALED: “A seal” The ledger eases.'
@@ -195,9 +196,8 @@ test('chanceryAuditSuffix renders verdict labels, the advisory marker and the le
     ' Chancery audit — SEALED: “Clamped”',
     'a clamped verdict has no movement gloss'
   );
-});
-
-test('every successful practice ends its message and briefing with the exact advisory Chancery suffix', () => {
+}],
+  ['every successful practice ends its message and briefing with the exact advisory Chancery suffix', () => {
   for (const office of OFFICE_PRACTICE_IDS) {
     const base = practiceCampaign();
     const subjectId = SUBJECT_FOR_OFFICE[office];
@@ -214,9 +214,8 @@ test('every successful practice ends its message and briefing with the exact adv
       assert.equal(result.state.markusDispleasure, base.markusDispleasure, 'advisory never moves the meter');
     }
   }
-});
-
-test('applyChanceryAudit applies sealed -1, noted 0 and flagged +2 only while Markus is in power', () => {
+}],
+  ['applyChanceryAudit applies sealed -1, noted 0 and flagged +2 only while Markus is in power', () => {
   assert.equal(isMarkusInPower(readyCampaign()), false);
   assert.equal(isMarkusInPower(markusInPower(50)), true);
   const takeover = readyCampaign({
@@ -265,9 +264,8 @@ test('applyChanceryAudit applies sealed -1, noted 0 and flagged +2 only while Ma
   const outOfRangeLow = applyChanceryAudit(markusInPower(-20), 'chemist', 'fury');
   assert.equal(outOfRangeLow.delta, 2);
   assert.equal(outOfRangeLow.state.markusDispleasure, 2);
-});
-
-test('Chancery audits are advisory when Markus is not in power or the ending is reached', () => {
+}],
+  ['Chancery audits are advisory when Markus is not in power or the ending is reached', () => {
   const notInPower = readyCampaign({ markusDispleasure: 59 });
   const advisory = applyChanceryAudit(notInPower, 'chemist', 'fury');
   assert.equal(advisory.inPower, false);
@@ -305,9 +303,8 @@ test('Chancery audits are advisory when Markus is not in power or the ending is 
   );
   assert.match(endedPractice.message, /Chancery audit — FLAGGED \(advisory\):/);
   assert.equal(endedPractice.state.markusBriefing, endedPractice.message);
-});
-
-test('a flagged audit never levies or purges immediately; stepMarkusLedger collects it next cycle', () => {
+}],
+  ['a flagged audit never levies or purges immediately; stepMarkusLedger collects it next cycle', () => {
   const flaggedBase = readyCampaign({
     currentOfficeId: 'chemist',
     slaves: [slave('s1')],
@@ -354,9 +351,8 @@ test('a flagged audit never levies or purges immediately; stepMarkusLedger colle
   assert.equal(purged.markusDispleasure, MARKUS_PURGE_SETTLED);
   assert.equal(purged.autonomousAgents.length, agentsBefore - 1, 'the next ledger step purges one agent');
   assert.equal(purged.dominance, 45, 'the purge costs 5 dominance');
-});
-
-test('in-power success messages and briefings carry the exact non-advisory stamp and gloss', () => {
+}],
+  ['in-power success messages and briefings carry the exact non-advisory stamp and gloss', () => {
   const flaggedRemark = chanceryAudit('chemist', 'fury').remark;
   const flaggedBase = readyCampaign({
     currentOfficeId: 'chemist',
@@ -404,9 +400,8 @@ test('in-power success messages and briefings carry the exact non-advisory stamp
   assert.ok(noted.message.endsWith(` Chancery audit — NOTED: “${notedRemark}”`));
   assert.equal(noted.state.markusBriefing, noted.message);
   assert.equal(noted.state.markusDispleasure, 50);
-});
-
-test('failed practices keep their plain failure messages, no Chancery suffix and unchanged state', () => {
+}],
+  ['failed practices keep their plain failure messages, no Chancery suffix and unchanged state', () => {
   const base = readyCampaign({
     currentOfficeId: 'aspirans',
     slaves: [slave('s1')],
@@ -433,9 +428,8 @@ test('failed practices keep their plain failure messages, no Chancery suffix and
   assert.equal(used.ok, false);
   assert.equal(used.message, 'Already practised this cycle.');
   assert.ok(!used.message.includes('Chancery audit'));
-});
-
-test('rehabilitating an Office-conditioned inmate returns them to steady and the arena helper becomes a no-op', () => {
+}],
+  ['rehabilitating an Office-conditioned inmate returns them to steady and the arena helper becomes a no-op', () => {
   for (const [protocol, conditioned] of [
     ['aversion', 'devout'],
     ['conditioning', 'feral'],
@@ -473,4 +467,33 @@ test('rehabilitating an Office-conditioned inmate returns them to steady and the
     assert.equal(treated.state.asylumInmates[0].psychState, conditioned, 'the input state is untouched');
     assert.equal(base.asylumInmates[0].psychState, undefined);
   }
+}],
+];
+
+
+
+
+
+
+
+
+
+test('wave18Balance.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave18Balance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

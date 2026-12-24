@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -5,7 +6,8 @@ import { readFile } from 'node:fs/promises';
 const sourcePath = new URL('../components/CombatArena3D.tsx', import.meta.url);
 const readSource = () => readFile(sourcePath, 'utf8');
 
-test('battle fullscreen has a fixed-CSS fallback, saves HUD depth, and owns Escape', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['battle fullscreen has a fixed-CSS fallback, saves HUD depth, and owns Escape', async () => {
   const source = await readSource();
   assert.ok(source.includes('const [battleFullscreen, setBattleFullscreen] = useState<boolean>(() => Boolean(autoTheatre && combat.arenaShow));'), 'fullscreen is on at first paint for the real-time show entry');
   assert.match(source, /preFullscreenCleanRef\.current = battleClean;/);
@@ -22,9 +24,8 @@ test('battle fullscreen has a fixed-CSS fallback, saves HUD depth, and owns Esca
   assert.match(fullscreenCss, /height: 100dvh !important;/);
   assert.match(fullscreenCss, /overflow-y: auto !important;/);
   assert.match(fullscreenCss, /padding: max\(8px, env\(safe-area-inset-top\)\)/);
-});
-
-test('clean field folds prose and side intel, but never the radar or combat controls', async () => {
+}],
+  ['clean field folds prose and side intel, but never the radar or combat controls', async () => {
   const source = await readSource();
   assert.match(source, /const \[battleClean, setBattleClean\] = useState\(false\);/);
   assert.match(source, /data-battle-clean=\{battleClean \? 'true' : 'false'\}/);
@@ -44,24 +45,16 @@ test('clean field folds prose and side intel, but never the radar or combat cont
   assert.match(source, /\{battleClean && \(/);
   assert.match(source, /data-testid="combat-fullscreen-toggle"/);
   assert.equal((source.match(/data-testid="combat-fullscreen-toggle"/g) || []).length, 2);
-});
-
-test('clean layout reduces the sidebar and gives the 3D stage priority', async () => {
+}],
+  ['clean layout reduces the sidebar and gives the 3D stage priority', async () => {
   const source = await readSource();
   assert.match(source, /data-battle-layout='true' className=\{combat\.spectacle \? 'flex flex-1 flex-col gap-3' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'\}/);
   assert.match(source, /\[data-testid='combat-arena-3d'\]\[data-battle-clean='true'\] \[data-battle-layout='true'\] > :first-child \{\s+flex: 1 1 0%; min-width: 0;/);
   assert.match(source, /\[data-testid='combat-arena-3d'\]\[data-battle-clean='true'\] \[data-battle-layout='true'\] > aside \{\s+flex: 0 0 280px; width: 280px;/);
   assert.match(source, /\[data-testid='combat-arena-3d'\]\[data-battle-clean='true'\] \[data-testid='arena-stage'\] \{\s+height: clamp\(360px, 54vh, 680px\);/);
   assert.match(source, /height: clamp\(360px, 55vh, 760px\);/);
-});
-
-// autoTheatre clean mode also suppresses the scissored WebGL imperial inset, not just its DOM frame.
-import { readFileSync as readBattleTheatreSource } from 'node:fs';
-const arenaSourceForTheatre = readBattleTheatreSource(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
-assert.ok(arenaSourceForTheatre.includes('arenaTheatreCleanRef.current = arenaTheatre && !battleIntelOpen;'));
-assert.ok(arenaSourceForTheatre.includes('insetEligibleRef.current && !arenaTheatreCleanRef.current'));
-
-test('post-fight verdict is an on-demand side overlay and default theatre has no black boxes', async () => {
+}],
+  ['post-fight verdict is an on-demand side overlay and default theatre has no black boxes', async () => {
   const source = await readSource();
   assert.match(source, /data-arena-theatre-outcome='true' className="px-5 pb-5 flex flex-col items-center gap-2"/);
   assert.match(source, /data-arena-theatre-actions='true' className="flex flex-col items-center gap-2"/);
@@ -75,4 +68,34 @@ test('post-fight verdict is an on-demand side overlay and default theatre has no
   assert.match(source, /data-testid="arena-theatre-verdict-open"/);
   assert.match(source, /data-testid="arena-theatre-return"/);
   assert.match(source, /if \(arenaOverlay\) \{[\s\S]*setArenaOverlay\(null\);/);
+}],
+];
+
+
+
+// autoTheatre clean mode also suppresses the scissored WebGL imperial inset, not just its DOM frame.
+import { readFileSync as readBattleTheatreSource } from 'node:fs';
+const arenaSourceForTheatre = readBattleTheatreSource(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
+assert.ok(arenaSourceForTheatre.includes('arenaTheatreCleanRef.current = arenaTheatre && !battleIntelOpen;'));
+assert.ok(arenaSourceForTheatre.includes('insetEligibleRef.current && !arenaTheatreCleanRef.current'));
+
+
+test('battleTheatre.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'battleTheatre.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -20,7 +21,8 @@ const PROFILE = {
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 5000 });
 
-test('spies infiltrate a foreign government', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['spies infiltrate a foreign government', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
   const res = infiltrateGovernment(state, nation.id);
@@ -35,9 +37,8 @@ test('spies infiltrate a foreign government', () => {
   const refused = infiltrateGovernment(saturated, nation.id);
   assert.equal(refused.ok, false, 'fully infiltrated governments do not take more silver');
   assert.equal(refused.state.dinarii, saturated.dinarii);
-});
-
-test('rewriting laws needs deep infiltration and follows the realm\'s conduct doctrine', () => {
+}],
+  ['rewriting laws needs deep infiltration and follows the realm\'s conduct doctrine', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
 
@@ -59,9 +60,8 @@ test('rewriting laws needs deep infiltration and follows the realm\'s conduct do
   const evilNation = evilRes.state.nations.find((n) => n.id === nation.id)!;
   assert.ok(evilNation.stability < nation.stability, 'terror destabilizes');
   assert.ok(evilNation.regulatoryGrip < nation.regulatoryGrip, 'laws rewritten reduce foreign grip');
-});
-
-test('rewriting laws contributes spread but never converts a nation by itself', () => {
+}],
+  ['rewriting laws contributes spread but never converts a nation by itself', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
   const loaded: CampaignState = {
@@ -81,9 +81,8 @@ test('rewriting laws contributes spread but never converts a nation by itself', 
   const swayed = swayPublicOpinion(rewritten.state, nation.id);
   assert.equal(swayed.ok, true);
   assert.equal(swayed.state.nations.find((n) => n.id === nation.id)!.stance, 'allied');
-});
-
-test('public opinion sways toward the doctrine and can convert a nation', () => {
+}],
+  ['public opinion sways toward the doctrine and can convert a nation', () => {
   const state = rich();
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
   assert.equal(swayPublicOpinion(state, nation.id).ok, false, 'needs 30% infiltration');
@@ -102,4 +101,28 @@ test('public opinion sways toward the doctrine and can convert a nation', () => 
   assert.equal(converted.stance, 'allied', 'sustained influence converts the nation');
   assert.equal(doctrineLabel('good'), 'Atlantean Reform');
   assert.equal(doctrineLabel('evil'), 'Atlantean Terror');
+}],
+];
+
+
+
+
+test('infiltrationEngine.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'infiltrationEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -174,7 +175,8 @@ function assertEugenicistMatches(run: EugenicistRun): void {
 const CHEMIST_PROTOCOLS = ['fury', 'serenity', 'clarity'] as const;
 const EUGENICIST_PROTOCOLS = ['legion', 'venator', 'oracle'] as const;
 
-test('Wave 38 — Chemist preview matches performOfficePractice for every protocol, dose and clamp edge', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 38 — Chemist preview matches performOfficePractice for every protocol, dose and clamp edge', () => {
   const statBlocks: Array<Partial<CharacterStats>> = [
     {},
     { might: 12, agility: 12, intellect: 12, charisma: 12, cunning: 12, resilience: 12 },
@@ -204,9 +206,8 @@ test('Wave 38 — Chemist preview matches performOfficePractice for every protoc
       }
     }
   }
-});
-
-test('Wave 38 — Chemist preview spells out the exact first/second dose numbers, cap and health clamps', () => {
+}],
+  ['Wave 38 — Chemist preview spells out the exact first/second dose numbers, cap and health clamps', () => {
   // First dose: Fury quickens might and costs health.
   const fury = chemistRun({ stats: baseStats(), health: 80, chemistDoses: 0 }, 'fury');
   assert.deepEqual(fury.preview.statChanges, [{ stat: 'might', from: 5, to: 7 }]);
@@ -277,9 +278,8 @@ test('Wave 38 — Chemist preview spells out the exact first/second dose numbers
   assert.equal(overHealth.preview.healthBefore, 150);
   assert.equal(overHealth.preview.healthAfter, 100);
   assert.equal(overHealth.after.health, 100);
-});
-
-test('Wave 38 — Chemist preview clamps stats at 12 and sanitizes corrupt metadata', () => {
+}],
+  ['Wave 38 — Chemist preview clamps stats at 12 and sanitizes corrupt metadata', () => {
   // A stat already at 12 stays 12; the other protocol stats still rise.
   const atCap = chemistRun(
     { stats: baseStats({ might: 12, resilience: 11 }), health: 80, chemistDoses: 0 },
@@ -345,9 +345,8 @@ test('Wave 38 — Chemist preview clamps stats at 12 and sanitizes corrupt metad
     { stat: 'intellect', from: 6, to: 8 },
     { stat: 'agility', from: 6, to: 8 },
   ]);
-});
-
-test('Wave 38 — Chemist war captives stay condition-only and deliberately get no preview', () => {
+}],
+  ['Wave 38 — Chemist war captives stay condition-only and deliberately get no preview', () => {
   for (const protocolId of CHEMIST_PROTOCOLS) {
     const captive = prisoner('p1', { psychState: 'steady' });
     const bystander = slave('s1', { health: 80, chemistDoses: 0 });
@@ -372,9 +371,8 @@ test('Wave 38 — Chemist war captives stay condition-only and deliberately get 
     assert.deepEqual(result.state.slaves, [bystander], 'the Chemist does not touch another slave');
     assert.ok(result.message.includes('The captive will carry it onto the sand.'));
   }
-});
-
-test('Wave 38 — Eugenicist preview matches performOfficePractice for every protocol, tier and clamp edge', () => {
+}],
+  ['Wave 38 — Eugenicist preview matches performOfficePractice for every protocol, tier and clamp edge', () => {
   const statBlocks: Array<Partial<CharacterStats>> = [
     {},
     { might: 12, agility: 12, intellect: 12, charisma: 12, cunning: 12, resilience: 12 },
@@ -403,9 +401,8 @@ test('Wave 38 — Eugenicist preview matches performOfficePractice for every pro
       }
     }
   }
-});
-
-test('Wave 38 — Eugenicist preview spells out exact tier, stat, health and condition results', () => {
+}],
+  ['Wave 38 — Eugenicist preview spells out exact tier, stat, health and condition results', () => {
   // Tier 0, baseline 5s, health 80.
   const legion = eugenicistRun({ stats: baseStats(), health: 80, geneticTier: 0 }, 'legion');
   assert.deepEqual(legion.preview.statChanges, [
@@ -480,9 +477,8 @@ test('Wave 38 — Eugenicist preview spells out exact tier, stat, health and con
     { stat: 'might', from: 1, to: 4 },
     { stat: 'resilience', from: 1, to: 4 },
   ]);
-});
-
-test('Wave 38 — Eugenicist preview sanitizes corrupt stats/tier and handles the tier-3 cap', () => {
+}],
+  ['Wave 38 — Eugenicist preview sanitizes corrupt stats/tier and handles the tier-3 cap', () => {
   const corruptStats = {
     might: 99,
     agility: -5,
@@ -557,9 +553,8 @@ test('Wave 38 — Eugenicist preview sanitizes corrupt stats/tier and handles th
     { stat: 'might', from: 6, to: 9 },
     { stat: 'resilience', from: 6, to: 9 },
   ]);
-});
-
-test('Wave 38 — preview helpers are pure and never mutate their subject input', () => {
+}],
+  ['Wave 38 — preview helpers are pure and never mutate their subject input', () => {
   const subject: OfficePracticeSubjectOption = {
     id: 's1',
     name: 'Slave s1',
@@ -586,9 +581,8 @@ test('Wave 38 — preview helpers are pure and never mutate their subject input'
   }
   assert.equal(JSON.stringify(subject), snapshot, 'Chemist previews never mutate the subject');
   assert.equal(JSON.stringify(subject2), snapshot, 'Eugenicist previews never mutate the subject');
-});
-
-test('Wave 38 — the real Chemist/Eugenicist branch runs through the preview helpers (source pins)', async () => {
+}],
+  ['Wave 38 — the real Chemist/Eugenicist branch runs through the preview helpers (source pins)', async () => {
   const engine = await read('src/game/officePractices.ts');
   for (const token of [
     'export function previewChemistOutcome(',
@@ -620,9 +614,8 @@ test('Wave 38 — the real Chemist/Eugenicist branch runs through the preview he
     0,
     'spliceOrDose no longer keeps its own protocol health-loss table'
   );
-});
-
-test('Wave 38 — OfficePracticesPanel pins both outcome previews, their guards and their placement', async () => {
+}],
+  ['Wave 38 — OfficePracticesPanel pins both outcome previews, their guards and their placement', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   for (const token of [
@@ -694,4 +687,34 @@ test('Wave 38 — OfficePracticesPanel pins both outcome previews, their guards 
   ]) {
     assert.ok(panel.includes(token), `existing OfficePracticesPanel markup must survive (${JSON.stringify(token)})`);
   }
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('wave38OutcomePreview.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave38OutcomePreview.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

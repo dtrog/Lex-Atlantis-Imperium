@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Arena guide-domain parity checks: every non-pure registry row owned by
  * `docs/arena-breeding-gambling.md` or `docs/arena-callings.md` (Wave 92 split of
@@ -4559,10 +4560,13 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 };
 
 // Each guide-domain file owns its non-pure engine checks; rows tested elsewhere are skipped here.
-for (const entry of DOC_PARITY_REGISTRY) {
-  const check = ENGINE_CHECKS[entry.id];
-  if (!check) continue;
-  test(`doc parity: ${entry.id}`, () => {
+const parityCase = (caseName: string): [caseName: string, run: () => void] => {
+  const entryId = caseName.slice('doc parity: '.length);
+  const entry = DOC_PARITY_REGISTRY.find((candidate) => candidate.id === entryId);
+  const check = entry ? ENGINE_CHECKS[entry.id] : undefined;
+  if (!entry || !check) throw new Error(`registry entry ${entryId} is not owned by the ${'arena'} guide domain`);
+
+  return [caseName, () => {
     const doc = readFileSync(join(process.cwd(), entry.doc), 'utf8');
     for (const pattern of entry.patterns ?? []) {
       assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
@@ -4572,5 +4576,90 @@ for (const entry of DOC_PARITY_REGISTRY) {
     }
     assert.ok(check, `registry entry ${entry.id} has an engine check`);
     check(doc);
+  }];
+};
+
+// One literal table row per arena guide row owned by this file, in registry order.
+const CASES: Array<[caseName: string, run: () => void]> = [
+  parityCase('doc parity: arena-monstrum-card'),
+  parityCase('doc parity: arena-wager-limits-and-spectacle-floor'),
+  parityCase('doc parity: arena-crowd-demand'),
+  parityCase('doc parity: arena-title-ladder'),
+  parityCase('doc parity: champion-court-stakes'),
+  parityCase('doc parity: ludus-magni-programme-and-caps'),
+  parityCase('doc parity: ludus-magni-rival-showcases'),
+  parityCase('doc parity: ludus-magni-patron-terms'),
+  parityCase('doc parity: ludus-magni-stipends'),
+  parityCase('doc parity: ludus-magni-finale-rewards'),
+  parityCase('doc parity: arena-real-time-fixed-step'),
+  parityCase('doc parity: arena-real-time-show-ui-cadence'),
+  parityCase('doc parity: arena-real-time-tempo-and-history'),
+  parityCase('doc parity: arena-real-time-hazards'),
+  parityCase('doc parity: arena-real-time-team-buff'),
+  parityCase('doc parity: arena-real-time-live-book'),
+  parityCase('doc parity: arena-real-time-sound'),
+  parityCase('doc parity: arena-fight-plan'),
+  parityCase('doc parity: arena-imperial-box'),
+  parityCase('doc parity: arena-imperator-reactions'),
+  parityCase('doc parity: arena-imperator-camera'),
+  parityCase('doc parity: arena-imperial-court'),
+  parityCase('doc parity: arena-mob-momentum'),
+  parityCase('doc parity: arena-focus-mode'),
+  parityCase('doc parity: arena-surge-atmosphere'),
+  parityCase('doc parity: arena-callings-standing-and-ranks'),
+  parityCase('doc parity: arena-callings-trades-and-eligibility'),
+  parityCase('doc parity: arena-callings-cycle-gate-and-launch'),
+  parityCase('doc parity: arena-callings-ui'),
+  parityCase('doc parity: arena-callings-save-compatibility'),
+  parityCase('doc parity: arena-callings-rank-boons'),
+  parityCase('doc parity: arena-callings-boon-application'),
+  parityCase('doc parity: arena-callings-doctrinal-offices'),
+  parityCase('doc parity: arena-callings-office-trades'),
+  parityCase('doc parity: arena-callings-office-spectacles'),
+  parityCase('doc parity: arena-callings-office-boons'),
+  parityCase('doc parity: arena-callings-office-panel-wiring'),
+  parityCase('doc parity: arena-callings-trade-subjects'),
+  parityCase('doc parity: arena-callings-trade-subjects-ui'),
+  parityCase('doc parity: arena-callings-spectacle-subjects'),
+  parityCase('doc parity: arena-callings-spectacle-subjects-ui'),
+  parityCase('doc parity: arena-season-compact-board'),
+  parityCase('doc parity: arena-circuit-collapsed-details'),
+  parityCase('doc parity: arena-season-full-width'),
+  parityCase('doc parity: arena-gallery-details'),
+  parityCase('doc parity: arena-callings-accordion'),
+  parityCase('doc parity: arena-quick-nav'),
+  parityCase('doc parity: arena-diplomacy-impressions'),
+  parityCase('doc parity: arena-gear-worn-seen'),
+  parityCase('doc parity: arena-wounds-sand-remembers'),
+  parityCase('doc parity: arena-roll-of-honour'),
+  parityCase('doc parity: arena-epithet-boons'),
+  parityCase('doc parity: arena-rivals-dossier'),
+  parityCase('doc parity: arena-training-yard'),
+  parityCase('doc parity: arena-fallen-wall'),
+  parityCase('doc parity: arena-clean-sand'),
+  parityCase('doc parity: arena-ludus-roll-call'),
+  parityCase('doc parity: race-favor-wave26'),
+  parityCase('doc parity: arena-callings-wave26-psych-state'),
+  parityCase('doc parity: arena-wave31-cards'),
+  parityCase('doc parity: arena-rivals-true-names'),
+];
+
+test('docParityArena.test.ts — 61 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
   });
-}
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'docParityArena.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

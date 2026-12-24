@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -104,7 +105,8 @@ function assertLedgerShape(registry: BloodlineRegistry) {
   return lines;
 }
 
-test('an empty campaign yields a cold, neutral registry and neutral dossier copy', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['an empty campaign yields a cold, neutral registry and neutral dossier copy', () => {
   const camp = createInitialCampaign(PROFILE);
   const reg = buildBloodlineRegistry(camp);
 
@@ -138,9 +140,8 @@ test('an empty campaign yields a cold, neutral registry and neutral dossier copy
   assert.match(bloodlineLedgerBlurb(reg), /gene-vat/i);
   assert.match(bloodlineLedgerStatsLine(reg), /Trait Standard ABOLISHED/);
   assert.match(bloodlineLedgerStatsLine(reg), /Vats cold/);
-});
-
-test('approved-empty lets every heir fit; a listed approved trait selects who fits', () => {
+}],
+  ['approved-empty lets every heir fit; a listed approved trait selects who fits', () => {
   const heirs = [
     mkHeir({ id: 'h1', name: 'Aulus Vellus', inheritedTraitIds: ['iron_blooded' as TraitId] }),
     mkHeir({ id: 'h2', name: 'Livia Vellus', inheritedTraitIds: ['silver_tongued' as TraitId] }),
@@ -185,9 +186,8 @@ test('approved-empty lets every heir fit; a listed approved trait selects who fi
   assert.equal(struck.verdict, 'UNFIT');
   assert.equal(struck.struckPrefix, 'Livia Vellus');
   assert.ok(struck.text.startsWith('Livia Vellus'), 'the struck prefix is the leading name');
-});
-
-test('a rejected trait beats an approved trait and the UNFIT heir is struck through', () => {
+}],
+  ['a rejected trait beats an approved trait and the UNFIT heir is struck through', () => {
   const heir = mkHeir({
     id: 'h_both',
     name: 'Aulus Vellus',
@@ -225,9 +225,8 @@ test('a rejected trait beats an approved trait and the UNFIT heir is struck thro
   const rejectedOnly = mkPolicy({ approvedTraits: [], rejectedTraits: ['benevolent_steward' as TraitId] });
   assert.equal(isHeirFit(heir, rejectedOnly), false);
   assert.equal(isHeirFit(mkHeir({ id: 'plain', name: 'Plain' }), rejectedOnly), true);
-});
-
-test('rows and dossier lines are capped; UNFIT heirs and spliced stock come first', () => {
+}],
+  ['rows and dossier lines are capped; UNFIT heirs and spliced stock come first', () => {
   const policy = mkPolicy({
     approvedTraits: ['iron_blooded' as TraitId],
     rejectedTraits: ['benevolent_steward' as TraitId],
@@ -305,9 +304,8 @@ test('rows and dossier lines are capped; UNFIT heirs and spliced stock come firs
   const stats = bloodlineLedgerStatsLine(reg);
   assert.match(stats, /5 heirs · 4 stock · 2 struck/);
   assert.match(bloodlineLedgerBlurb(reg), /5 heirs are written in the roll; 2 names are struck from it/);
-});
-
-test('spliced stock surfaces strain, clamped tier, psych state and phrenology grade', () => {
+}],
+  ['spliced stock surfaces strain, clamped tier, psych state and phrenology grade', () => {
   const oracle = mkSlave({
     id: 's_oracle',
     name: 'Dama',
@@ -365,9 +363,8 @@ test('spliced stock surfaces strain, clamped tier, psych state and phrenology gr
   assert.equal(clamped.stock.find((entry) => entry.id === 's_high')!.tierLabel, 'Tier 3/3');
   assert.equal(clamped.stock.find((entry) => entry.id === 's_low')!.tier, 0);
   assert.equal(clamped.stock.find((entry) => entry.id === 's_low')!.tierLabel, 'Tier 0/3');
-});
-
-test('heated vs cold follows eugenicsPolicy.active; upkeep stays 3 Aether', () => {
+}],
+  ['heated vs cold follows eugenicsPolicy.active; upkeep stays 3 Aether', () => {
   const active = buildBloodlineRegistry(
     withState({ eugenicsPolicy: mkPolicy({ approvedTraits: ['iron_blooded' as TraitId] }) })
   );
@@ -388,9 +385,8 @@ test('heated vs cold follows eugenicsPolicy.active; upkeep stays 3 Aether', () =
   assert.equal(lineTexts(cold)[0], 'Trait Standard — ABOLISHED (+12 Ethical)');
   assert.ok(lineTexts(cold).includes('Vats cold · 0 Aether/cycle · 0 struck from the roll'));
   assert.match(bloodlineLedgerStatsLine(cold), /Vats cold/);
-});
-
-test('struckCount counts only eugenics-cause remains', () => {
+}],
+  ['struckCount counts only eugenics-cause remains', () => {
   const remains = [
     mkRemains('r1', 'terminated for failing the trait standard'),
     mkRemains('r2', 'purged for failing the trait standard'),
@@ -422,9 +418,8 @@ test('struckCount counts only eugenics-cause remains', () => {
   );
   assert.equal(noRemains.struckCount, 0);
   assert.equal(noRemains.heirs[0].fit, false);
-});
-
-test('corrupt arrays, stats and missing blocks never throw and degrade to neutral copy', () => {
+}],
+  ['corrupt arrays, stats and missing blocks never throw and degrade to neutral copy', () => {
   const base = createInitialCampaign(PROFILE);
   const corrupt = {
     ...base,
@@ -508,9 +503,8 @@ test('corrupt arrays, stats and missing blocks never throw and degrade to neutra
   assert.ok(lines.length <= BLOODLINE_LINE_CAP);
   assert.ok(lines.some((line) => line.text.includes('Livia Vellus')));
   assert.ok(lines.some((line) => line.text.includes('Vats cold')));
-});
-
-test('missing/null campaign objects never throw and yield the neutral registry', () => {
+}],
+  ['missing/null campaign objects never throw and yield the neutral registry', () => {
   for (const bad of [null, undefined, {}, { dynasty: null, slaves: 'nope', eugenicsPolicy: 7, remains: {} }]) {
     const reg = buildBloodlineRegistry(bad as unknown as CampaignState);
     assert.equal(reg.house, 'Unrecorded House');
@@ -527,9 +521,8 @@ test('missing/null campaign objects never throw and yield the neutral registry',
     assert.ok(lines.some((line) => line.text === 'No heirs are written in the bloodline roll.'));
     assert.ok(lines.some((line) => line.text === 'No stock stands in the gene-vats.'));
   }
-});
-
-test('the selector is pure: no mutation, no shared state, deterministic output', () => {
+}],
+  ['the selector is pure: no mutation, no shared state, deterministic output', () => {
   const base = createInitialCampaign(PROFILE);
   const campaign: CampaignState = {
     ...base,
@@ -575,9 +568,8 @@ test('the selector is pure: no mutation, no shared state, deterministic output',
 
   // And a frozen campaign still works (no writes attempted in strict mode).
   assert.doesNotThrow(() => buildBloodlineRegistry(Object.freeze(campaign)));
-});
-
-test('the five-line cap holds for every mix of heirs, stock and standard state', () => {
+}],
+  ['the five-line cap holds for every mix of heirs, stock and standard state', () => {
   const heirsPool = [
     mkHeir({ id: 'h1', name: 'H1', inheritedTraitIds: ['benevolent_steward' as TraitId] }),
     mkHeir({ id: 'h2', name: 'H2', inheritedTraitIds: ['iron_blooded' as TraitId] }),
@@ -625,9 +617,8 @@ test('the five-line cap holds for every mix of heirs, stock and standard state',
       }
     }
   }
-});
-
-test('the 3D world wires the Bloodline Ledger entity, dossier block and stateful vat', async () => {
+}],
+  ['the 3D world wires the Bloodline Ledger entity, dossier block and stateful vat', async () => {
   const world = await readFile(
     new URL('../../src/components/ImperiumWorld3DView.tsx', import.meta.url),
     'utf8',
@@ -649,4 +640,36 @@ test('the 3D world wires the Bloodline Ledger entity, dossier block and stateful
   assert.ok(world.includes('campaignRef.current.eugenicsPolicy?.active === true'));
   assert.ok(world.includes(": 'entity_office_eugenicist',"));
   assert.ok(world.includes("attachPickableTo(staticPickables, officeGroup, `entity_office_${officeId}`);"));
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+test('bloodlineRegistry.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'bloodlineRegistry.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

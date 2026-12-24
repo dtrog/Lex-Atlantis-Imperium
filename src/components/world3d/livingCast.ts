@@ -9,6 +9,7 @@ import {
   VERDICT_CLIP_NAMES,
   VERDICT_CLIP_SOURCES,
   type SkeletalController,
+  type SkinnedAnimatorProbe,
   type SkinnedCastClips,
   type SkeletalClipName,
   type VerdictClipName,
@@ -359,6 +360,18 @@ export class HighResCastLibrary {
   }
 
   animatorCount(): number { return this.animators.size; }
+  /** Read-only per-owner probe of what the mixer is doing this frame
+   * (null for an unknown owner or a disposed library). */
+  describeAnimator(ownerRoot: THREE.Object3D): SkinnedAnimatorProbe | null {
+    if (this.disposed) return null;
+    return this.animators.get(ownerRoot)?.describe() ?? null;
+  }
+  /** Live playback time of this owner's verdict clip, or null when absent. */
+  verdictClipTime(ownerRoot: THREE.Object3D): number | null {
+    if (this.disposed) return null;
+    const animator = this.animators.get(ownerRoot);
+    return animator ? animator.verdictClipTime : null;
+  }
   /** Play a companion verdict clip on one live owner; false when that rig has
    * no trusted clips (low-res, quadruped or failed validation/fetch). */
   playVerdictClip(ownerRoot: THREE.Object3D, name: VerdictClipName): boolean {

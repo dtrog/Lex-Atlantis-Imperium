@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -77,7 +78,8 @@ function tamedPetId(campaign: CampaignState): string {
   return pet!.id;
 }
 
-test('kindness actions lower spouse grievance', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['kindness actions lower spouse grievance', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const grieved: CampaignState = { ...base, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'resentful' } };
 
@@ -95,9 +97,8 @@ test('kindness actions lower spouse grievance', () => {
   assert.equal(bribe.ok, true);
   assert.equal(bribe.state.dinarii, 2000 - 100);
   assert.ok(bribe.state.spouseState!.grievance < 50);
-});
-
-test('career help advances the spouse and soothes them', () => {
+}],
+  ['career help advances the spouse and soothes them', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const grieved: CampaignState = { ...base, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'resentful' } };
   const res = helpSpouseCareer(grieved);
@@ -105,9 +106,8 @@ test('career help advances the spouse and soothes them', () => {
   assert.equal(res.state.dinarii, 2000 - 120);
   assert.ok(res.state.spouseState!.grievance < 50);
   assert.equal(res.state.autonomousAgents[0].completedMissions, 1);
-});
-
-test('zersetzSpouseRival undermines the rival faction and records a deed', () => {
+}],
+  ['zersetzSpouseRival undermines the rival faction and records a deed', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const rival = base.rivalFactions[0];
   assert.ok(rival, 'a rival faction exists');
@@ -118,9 +118,8 @@ test('zersetzSpouseRival undermines the rival faction and records a deed', () =>
   assert.ok(res.state.rivalFactions[0].influence < beforeInfluence);
   assert.ok(res.state.spouseState!.grievance < 50);
   assert.ok(res.state.deeds.some((d) => d.kind === 'zersetzung'));
-});
-
-test('a content household can yield unexpected offspring', () => {
+}],
+  ['a content household can yield unexpected offspring', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   // Iterate many deterministic cycles; the 15% offspring roll should fire at least once.
   let anyOffspring = false;
@@ -130,9 +129,8 @@ test('a content household can yield unexpected offspring', () => {
     if (res.ok && res.state.dynasty.heirs.length > base.dynasty.heirs.length) anyOffspring = true;
   }
   assert.ok(anyOffspring, 'kindness eventually yields an unexpected offspring');
-});
-
-test('a content cycle yields at most one unexpected heir — free compliments cannot farm', () => {
+}],
+  ['a content cycle yields at most one unexpected heir — free compliments cannot farm', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   // Cycle 3 is a deterministic offspring cycle for this fixture. Start with an
   // empty nursery so the roll is live, then spam the free kindness action.
@@ -154,9 +152,8 @@ test('a content cycle yields at most one unexpected heir — free compliments ca
     HEIR_NAMES.female.includes(next.dynasty.heirs[0].name),
     'the offspring is auto-named from the gender-aware HEIR_NAMES pool'
   );
-});
-
-test('the 50 DA lineage-registry endowment gates an unexpected offspring', () => {
+}],
+  ['the 50 DA lineage-registry endowment gates an unexpected offspring', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   // Cycle 3 is a deterministic offspring cycle for this fixture (see the
   // at-most-one test above). An empty nursery keeps the roll live.
@@ -176,18 +173,16 @@ test('the 50 DA lineage-registry endowment gates an unexpected offspring', () =>
   const funded = complimentSpouse({ ...state, dinarii: 50 });
   assert.equal(funded.state.dynasty.heirs.length, 1, 'the endowment registers the unexpected heir');
   assert.equal(funded.state.dinarii, 0, 'the 50 DA endowment is debited');
-});
-
-test('a marriage saved without a SpouseState is repaired by the first kindness', () => {
+}],
+  ['a marriage saved without a SpouseState is repaired by the first kindness', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const legacy: CampaignState = { ...base, dinarii: 1000, spouseState: null };
   const res = giveSpouseGift(legacy);
   assert.equal(res.ok, true, 'legacy saves are not locked out of household kindness');
   assert.ok(res.state.spouseState, 'the repaired SpouseState is persisted by the action');
   assert.equal(res.state.dinarii, 920);
-});
-
-test('commitSpouseToAsylum institutionalizes a broken spouse and drops their demand', () => {
+}],
+  ['commitSpouseToAsylum institutionalizes a broken spouse and drops their demand', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const broken: CampaignState = {
     ...base,
@@ -206,9 +201,8 @@ test('commitSpouseToAsylum institutionalizes a broken spouse and drops their dem
   const spouseInmate = res.state.asylumInmates.find((i) => i.id === 'asylum_spouse_agent_livia');
   assert.ok(spouseInmate);
   assert.equal((spouseInmate as { originKind?: string }).originKind, 'spouse');
-});
-
-test('a Psychiatrist clears the household stigma and releases the spouse', () => {
+}],
+  ['a Psychiatrist clears the household stigma and releases the spouse', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   let state: CampaignState = {
     ...base,
@@ -240,9 +234,8 @@ test('a Psychiatrist clears the household stigma and releases the spouse', () =>
   assert.ok(!computeBrands(res.state).includes('Doormat'));
   assert.ok(!computeBrands(res.state).includes('Spouse-Beater'));
   assert.equal(res.state.asylumInmates.length, 0);
-});
-
-test('cleared stigmas are excluded from computed brands', () => {
+}],
+  ['cleared stigmas are excluded from computed brands', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const branded = recordDeed(base, 'weakling', 'Tolerated abuse.');
   assert.ok(computeBrands(branded).includes('Doormat'));
@@ -251,9 +244,8 @@ test('cleared stigmas are excluded from computed brands', () => {
   // A legacy kind-only list is not a live filter: it is migrated at load only.
   const legacy: CampaignState = { ...branded, clearedStigmaDeeds: ['weakling'] };
   assert.ok(computeBrands(legacy).includes('Doormat'));
-});
-
-test('pet actions remove the pet and shift the household', () => {
+}],
+  ['pet actions remove the pet and shift the household', () => {
   const base = withSpouse({ ...createInitialCampaign(PROFILE), spouseState: { ...initialSpouseState(), childrenHappy: 60 } });
   const petId = tamedPetId(base);
   const count = base.pets.length;
@@ -275,18 +267,16 @@ test('pet actions remove the pet and shift the household', () => {
   assert.equal(terminated.state.pets.length, count - 1);
   assert.equal(terminated.state.spouseState!.childrenHappy, 35);
   assert.equal(terminated.state.spouseState!.grievance, 10);
-});
-
-test('tolerating household abuse for three cycles brands the Doormat', () => {
+}],
+  ['tolerating household abuse for three cycles brands the Doormat', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   let state: CampaignState = { ...base, spouseState: { ...initialSpouseState(), grievance: 60, mood: 'resentful' } };
   for (let i = 0; i < 3; i += 1) {
     state = stepSpouseDynamics({ ...state, cycle: state.cycle + 1 });
   }
   assert.ok(state.deeds.some((d) => d.kind === 'weakling'), 'abuse tolerated three cycles brands the Doormat');
-});
-
-test('petHappinessInfluence reflects healthy and neglected pets and caps the menagerie', () => {
+}],
+  ['petHappinessInfluence reflects healthy and neglected pets and caps the menagerie', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const inf = petHappinessInfluence(base);
   assert.ok(typeof inf.grievanceDelta === 'number' && typeof inf.childrenHappyDelta === 'number');
@@ -301,4 +291,37 @@ test('petHappinessInfluence reflects healthy and neglected pets and caps the men
   const neglected = petHappinessInfluence({ ...base, pets: pack(5) });
   assert.equal(neglected.childrenHappyDelta, -12, 'neglected devotion caps at −12');
   assert.equal(neglected.grievanceDelta, 8, 'neglected grievance caps at +8');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('familyRelationship.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'familyRelationship.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -41,21 +42,20 @@ const lab = (slave: Slave): CampaignState => ({
   slaves: [slave],
 });
 
-test('phrenology grades a subject from their raw potential', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['phrenology grades a subject from their raw potential', () => {
   const feeble = phrenologyGrade(mkSlave({ stats: { might: 3, agility: 3, intellect: 3, charisma: 3, cunning: 3, resilience: 3 } }));
   const exemplar = phrenologyGrade(mkSlave({ stats: { might: 12, agility: 12, intellect: 12, charisma: 12, cunning: 12, resilience: 12 } }));
   assert.equal(feeble.grade, 'Feeble');
   assert.equal(exemplar.grade, 'Exemplar');
   assert.ok(exemplar.score > feeble.score);
-});
-
-test('foreign stock is preferred; domestic is not', () => {
+}],
+  ['foreign stock is preferred; domestic is not', () => {
   assert.equal(isForeignSlave(mkSlave({ origin: 'Europan Regulatory Directorate' })), true);
   assert.equal(isForeignSlave(mkSlave({ origin: 'Market Auction' })), false);
   assert.equal(isForeignSlave(mkSlave({ origin: 'Insane Asylum' })), false);
-});
-
-test('genetic experimentation refines slaves (Eugenicist office required)', () => {
+}],
+  ['genetic experimentation refines slaves (Eugenicist office required)', () => {
   const slave = mkSlave();
   const state = lab(slave);
 
@@ -69,9 +69,8 @@ test('genetic experimentation refines slaves (Eugenicist office required)', () =
   assert.ok(refined.workRate > slave.workRate, 'workRate improves');
   assert.ok(computeBrands(res.state).includes('Eugenicist'));
   assert.ok(computeGeneticPurity(res.state) > 0);
-});
-
-test('foreign stock gains the documented +2 stat / +15 workRate and +8 health', () => {
+}],
+  ['foreign stock gains the documented +2 stat / +15 workRate and +8 health', () => {
   const targetKey = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'][
     (lab(mkSlave()).cycle + 'slave_g1'.length) % 6
   ];
@@ -101,18 +100,16 @@ test('foreign stock gains the documented +2 stat / +15 workRate and +8 health', 
     -30,
     'the procedure logs the −30-weight Eugenicist deed'
   );
-});
-
-test('phrenologyGrade tolerates corrupt/partial stats (NaN poison guard)', () => {
+}],
+  ['phrenologyGrade tolerates corrupt/partial stats (NaN poison guard)', () => {
   // A save with missing stat fields must not produce NaN from the sum.
   const broken = mkSlave({ stats: {} as unknown as Slave['stats'] });
   const r = phrenologyGrade(broken);
   assert.ok(Number.isFinite(r.score), `score must be finite, got ${r.score}`);
   assert.equal(r.score, 36, 'six neutral stats (6) sum to 36');
   assert.equal(r.grade, 'Common');
-});
-
-test('a dead or non-finite-health subject cannot be experimented on', () => {
+}],
+  ['a dead or non-finite-health subject cannot be experimented on', () => {
   const dead = mkSlave({ health: 0 });
   assert.equal(experimentGenetics(lab(dead), dead.id).ok, false, 'a corpse is not stock');
 
@@ -130,9 +127,8 @@ test('a dead or non-finite-health subject cannot be experimented on', () => {
   const res2 = experimentGenetics(lab(noStats), noStats.id);
   assert.equal(res2.ok, true, res2.message);
   assert.ok(Object.values(res2.state.slaves[0].stats).every((v) => Number.isFinite(v)));
-});
-
-test('experimentGenetics tolerates a missing target stat (safeCurrent fallback)', () => {
+}],
+  ['experimentGenetics tolerates a missing target stat (safeCurrent fallback)', () => {
   // Slave with the stat that targetKey will refine missing: targetKey = STAT_KEYS[(cycle + slave.id.length) % 6].
   // Compute the targetKey from the campaign cycle + slave id length rather than hard-coding it.
   const targetKey = ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'][(lab(mkSlave()).cycle + 'slave_g1'.length) % 6];
@@ -146,9 +142,8 @@ test('experimentGenetics tolerates a missing target stat (safeCurrent fallback)'
   const refined = res.state.slaves[0];
   assert.ok(typeof (refined.stats as unknown as Record<string, unknown>)[targetKey] === 'number', 'target stat must be a number after refine');
   assert.ok(computeGeneticPurity(res.state) > 0);
-});
-
-test('experimentGenetics stamps the Eugenicist cycle lock and refuses a second practice in the same cycle', () => {
+}],
+  ['experimentGenetics stamps the Eugenicist cycle lock and refuses a second practice in the same cycle', () => {
   const slave = mkSlave();
   const state = lab(slave);
   const first = experimentGenetics(state, slave.id);
@@ -177,9 +172,8 @@ test('experimentGenetics stamps the Eugenicist cycle lock and refuses a second p
   const nextCycle = experimentGenetics({ ...first.state, cycle: state.cycle + 1 }, slave.id);
   assert.equal(nextCycle.ok, true, nextCycle.message);
   assert.equal(nextCycle.state.officePractices?.lastCycle?.eugenicist, state.cycle + 1);
-});
-
-test('experimentGenetics refuses a living slave already at Splice Tier 3 without charging the purse', () => {
+}],
+  ['experimentGenetics refuses a living slave already at Splice Tier 3 without charging the purse', () => {
   const maxed = mkSlave({ geneticTier: 3, health: 80 });
   const state = lab(maxed);
   const res = experimentGenetics(state, maxed.id);
@@ -207,9 +201,8 @@ test('experimentGenetics refuses a living slave already at Splice Tier 3 without
     cappedAgain.message,
     'Splice Tier 3 is complete — the Office Practica has no further strain to give.'
   );
-});
-
-test('autonomous experiments bypass and preserve the player cycle lock', () => {
+}],
+  ['autonomous experiments bypass and preserve the player cycle lock', () => {
   const slave = mkSlave();
   const base = lab(slave);
   const locked = { ...base, officePractices: { lastCycle: { eugenicist: base.cycle, chemist: 2 } } };
@@ -243,4 +236,34 @@ test('autonomous experiments bypass and preserve the player cycle lock', () => {
   const playerAfter = experimentGenetics(fresh.state, slave.id);
   assert.equal(playerAfter.ok, true, playerAfter.message);
   assert.equal(playerAfter.state.officePractices?.lastCycle?.eugenicist, base.cycle);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('eugenicsGeneticsEngine.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'eugenicsGeneticsEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

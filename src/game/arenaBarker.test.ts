@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * The Barker's Box — deterministic commentary derived from structured events.
  *
@@ -67,7 +68,8 @@ function input(
   };
 }
 
-test('the barker feed is byte-identical across runs and structuredClone (A-1)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the barker feed is byte-identical across runs and structuredClone (A-1)', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const events = [
@@ -86,9 +88,8 @@ test('the barker feed is byte-identical across runs and structuredClone (A-1)', 
   assert.deepEqual(first, cloned, 'structuredClone does not change the feed');
   assert.ok(first.length > 0, 'the feed is not empty');
   assert.ok(first.length <= VISIBLE_BARKER_LINES, 'the panel feed is capped');
-});
-
-test('first blood fires once, and a kill precedes card_close (A-2)', () => {
+}],
+  ['first blood fires once, and a kill precedes card_close (A-2)', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), phase: 'victory' as const, turn: 4 };
   const events = [
@@ -104,9 +105,8 @@ test('first blood fires once, and a kill precedes card_close (A-2)', () => {
   const killIndex = kinds.lastIndexOf('kill');
   const closeIndex = kinds.indexOf('card_close');
   assert.ok(killIndex >= 0 && closeIndex > killIndex, 'kill precedes card_close');
-});
-
-test('the curated feed never repeats a kind or text on adjacent lines (A-2)', () => {
+}],
+  ['the curated feed never repeats a kind or text on adjacent lines (A-2)', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), phase: 'victory' as const, turn: 6 };
   const events = [
@@ -128,9 +128,8 @@ test('the curated feed never repeats a kind or text on adjacent lines (A-2)', ()
       (prev.kind === 'finisher' && next.kind === 'kill');
     if (!deathPair) assert.notEqual(prev.kind, next.kind, 'adjacent kind repeats are dropped');
   }
-});
-
-test('a lull fires only on a completed damage-free turn, at most once per two turns (A-2)', () => {
+}],
+  ['a lull fires only on a completed damage-free turn, at most once per two turns (A-2)', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), turn: 5 };
   const events = [
@@ -147,9 +146,8 @@ test('a lull fires only on a completed damage-free turn, at most once per two tu
   const lulls = beats.filter((b) => b.kind === 'lull');
   assert.deepEqual(lulls.map((b) => b.turn), [1, 3], 'lulls on turns 1 and 3 only');
   assert.equal(lulls[0].speaker, 'crowd', 'the mob owns the lull');
-});
-
-test('finisher requires the target below 20 % HP; a healthy kill is a plain kill (A-2)', () => {
+}],
+  ['finisher requires the target below 20 % HP; a healthy kill is a plain kill (A-2)', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), phase: 'victory' as const, turn: 3 };
   // maxHp of the arena wolf in the venatio card is 30: 24 damage leaves 6 (20 %),
@@ -176,9 +174,8 @@ test('finisher requires the target below 20 % HP; a healthy kill is a plain kill
   );
   assert.ok(healthy.some((b) => b.kind === 'kill'), 'a healthy kill is a kill');
   assert.ok(!healthy.some((b) => b.kind === 'finisher'), 'a healthy kill is never a finisher');
-});
-
-test('a legacy CombatState with no events yields just card_open and never throws (A-3)', () => {
+}],
+  ['a legacy CombatState with no events yields just card_open and never throws (A-3)', () => {
   const campaign = makeCampaign();
   const combat = makeCombat(campaign);
   const beats = deriveBoutBeats(input(combat, campaign, []));
@@ -188,9 +185,8 @@ test('a legacy CombatState with no events yields just card_open and never throws
   const bare: CombatState = { ...combat, units: [], tiles: [], lastActionEvents: undefined };
   assert.doesNotThrow(() => barkerLines(input(bare, campaign, [])));
   assert.deepEqual(barkerLines(input(bare, campaign, [])).map((b) => b.kind), ['card_open']);
-});
-
-test('maxLines truncates by lowest priority first, preserving order', () => {
+}],
+  ['maxLines truncates by lowest priority first, preserving order', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), phase: 'victory' as const, turn: 3 };
   const events = [
@@ -200,9 +196,8 @@ test('maxLines truncates by lowest priority first, preserving order', () => {
   ];
   const feed = barkerLines(input(combat, campaign, events), { maxLines: 2 });
   assert.deepEqual(feed.map((b) => b.kind), ['kill', 'card_close']);
-});
-
-test('the throne only closes the card, and the mob owns kill and mercy (A-2)', () => {
+}],
+  ['the throne only closes the card, and the mob owns kill and mercy (A-2)', () => {
   const campaign = makeCampaign();
   const base = { ...makeCombat(campaign), phase: 'victory' as const, turn: 4 };
   const events = [ev(1, 'hit', { targetUnitId: 'enemy_bout_wolf', damage: 40, defeated: true })];
@@ -220,9 +215,8 @@ test('the throne only closes the card, and the mob owns kill and mercy (A-2)', (
     if (verdict === 'slay') assert.ok(beats.some((b) => b.kind === 'mercy_refused'));
     if (verdict === 'humiliate') assert.ok(beats.some((b) => b.kind === 'humiliation'));
   }
-});
-
-test('beat ids are unique, stable and readable', () => {
+}],
+  ['beat ids are unique, stable and readable', () => {
   const campaign = makeCampaign();
   const combat = { ...makeCombat(campaign), phase: 'victory' as const, turn: 5 };
   const events = [
@@ -240,4 +234,33 @@ test('beat ids are unique, stable and readable', () => {
   }
   const reopened = deriveBoutBeats(input(combat, campaign, events));
   assert.deepEqual(ids, reopened.map((b) => b.id), 'ids are stable across runs');
+}],
+];
+
+
+
+
+
+
+
+
+
+test('arenaBarker.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaBarker.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

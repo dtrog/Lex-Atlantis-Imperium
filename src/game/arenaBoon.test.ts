@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -63,7 +64,8 @@ function arenaCombat(campaign: CampaignState) {
   return createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
 }
 
-test('every byname has a distinct frozen boon and the zero boon is neutral', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every byname has a distinct frozen boon and the zero boon is neutral', () => {
   assert.deepEqual(
     Object.keys(ARENA_EPITHET_BOONS).sort(),
     [...ARENA_EPITHET_IDS].sort(),
@@ -85,9 +87,8 @@ test('every byname has a distinct frozen boon and the zero boon is neutral', () 
   assert.equal(ARENA_EPITHETS.length, 7);
   assert.deepEqual(getArenaEpithetBoon('not_a_byname'), ARENA_BOON_ZERO);
   assert.deepEqual(ARENA_BOON_ZERO, { attack: 0, maxHp: 0, spectacle: 0, fervor: 0, bloodlust: 0 });
-});
-
-test('boons render a readable label and the zero boon says so', () => {
+}],
+  ['boons render a readable label and the zero boon says so', () => {
   assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('crowd_own')), '+3 spectacle, +6 fervor');
   assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('unbroken')), '+2 attack');
   assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('shamed')), '+4 spectacle, +3 bloodlust');
@@ -96,9 +97,8 @@ test('boons render a readable label and the zero boon says so', () => {
   assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('scarred')), '+1 attack, +2 spectacle, +2 fervor');
   assert.equal(arenaEpithetBoonLabel(getArenaEpithetBoon('blooded')), '+1 attack, +1 spectacle');
   assert.equal(arenaEpithetBoonLabel(ARENA_BOON_ZERO), 'no arena boon');
-});
-
-test('the boon follows the current byname (priority) and only the current byname', () => {
+}],
+  ['the boon follows the current byname (priority) and only the current byname', () => {
   const champion = withCareer(CHAMPION);
   assert.deepEqual(arenaEpithetBoonForKey(champion, PET_KEY), getArenaEpithetBoon('crowd_own'));
 
@@ -128,9 +128,8 @@ test('the boon follows the current byname (priority) and only the current byname
   assert.deepEqual(arenaEpithetBoonForUnit(scarred, `pet_${PET}`), getArenaEpithetBoon('scarred'));
   assert.deepEqual(arenaEpithetBoonForUnit(scarred, 'hero'), ARENA_BOON_ZERO);
   assert.deepEqual(arenaEpithetBoonForKey(baseCampaign(), PET_KEY), ARENA_BOON_ZERO);
-});
-
-test('arenaBoonsForCombat picks up fielded house units and the legacy card fallback', () => {
+}],
+  ['arenaBoonsForCombat picks up fielded house units and the legacy card fallback', () => {
   const champion = withCareer(CHAMPION);
   const combat = arenaCombat(champion);
   const entries = arenaBoonsForCombat(champion, combat);
@@ -166,9 +165,8 @@ test('arenaBoonsForCombat picks up fielded house units and the legacy card fallb
   assert.equal(cardEntries.length, 1);
   assert.equal(cardEntries[0].unitId, 'card:asylum:inmate_grade');
   assert.equal(cardEntries[0].title.id, 'blooded');
-});
-
-test('career boons change getFighterCombatStats: attack and max HP', () => {
+}],
+  ['career boons change getFighterCombatStats: attack and max HP', () => {
   const plain = baseCampaign(5);
   const base = getFighterCombatStats(plain, 'beast', PET)!;
 
@@ -196,9 +194,8 @@ test('career boons change getFighterCombatStats: attack and max HP', () => {
   const scarredStats = getFighterCombatStats(scarred, 'beast', PET)!;
   assert.equal(scarredStats.attack, base.attack, '+1 boon cancels the rib wound −1');
   assert.equal(scarredStats.maxHp, base.maxHp - 6, 'the rib wound −6 stays');
-});
-
-test('byname boons add to the spectacle grade and warm the opening crowd', () => {
+}],
+  ['byname boons add to the spectacle grade and warm the opening crowd', () => {
   const plain = baseCampaign(5);
   const champion = withCareer(CHAMPION);
   const combat = arenaCombat(plain);
@@ -227,4 +224,30 @@ test('byname boons add to the spectacle grade and warm the opening crowd', () =>
   const shamedCrowd = createCrowd(shamed, undefined, arenaCombat(shamed));
   assert.equal(shamedCrowd.bloodlust, plainShamedCrowd.bloodlust + 4 + 3, 'gear +4 bloodlust plus the Shamed boon +3');
   assert.equal(shamedCrowd.fervor, plainShamedCrowd.fervor + 10, 'comical gear 4+6 infamy capped at 10; the Shamed boon adds no fervor');
+}],
+];
+
+
+
+
+
+
+test('arenaBoon.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaBoon.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

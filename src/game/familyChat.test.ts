@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -40,26 +41,48 @@ function withFamily(campaign: CampaignState): CampaignState {
   };
 }
 
-test('chatWarmth reads kindness and cruelty from a message', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['chatWarmth reads kindness and cruelty from a message', () => {
   assert.ok(chatWarmth('I love you and I am proud of you, my dear') > 0);
   assert.ok(chatWarmth('You are worthless and I will punish you') < 0);
   assert.equal(chatWarmth('The weather is mild today'), 0);
-});
-
-test('kind words to the spouse ease grievance', () => {
+}],
+  ['kind words to the spouse ease grievance', () => {
   const base = withFamily(createInitialCampaign(PROFILE));
   const next = applyFamilyChatOutcome(base, null, 'I love you and I am sorry for the neglect.');
   assert.ok(next.spouseState!.grievance < 50);
-});
-
-test('cruel words to the spouse sharpen grievance', () => {
+}],
+  ['cruel words to the spouse sharpen grievance', () => {
   const base = withFamily(createInitialCampaign(PROFILE));
   const next = applyFamilyChatOutcome(base, null, 'You are a failure and I will sell you.');
   assert.ok(next.spouseState!.grievance > 50);
-});
-
-test('kind words to a child raise their affinity', () => {
+}],
+  ['kind words to a child raise their affinity', () => {
   const base = withFamily(createInitialCampaign(PROFILE));
   const next = applyFamilyChatOutcome(base, 'heir_chat', 'I am proud of you, my dear.');
   assert.ok(next.dynasty.heirs[0].affinity > 30);
+}],
+];
+
+
+
+
+test('familyChat.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'familyChat.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

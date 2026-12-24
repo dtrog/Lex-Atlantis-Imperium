@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -46,7 +47,8 @@ function startedChampion(): CampaignState {
   return started.state;
 }
 
-test('Cursus red-team: a non-finite treasury is refused by every race money sink', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Cursus red-team: a non-finite treasury is refused by every race money sink', () => {
   const b = base();
   const nan = { ...b, dinarii: Number.NaN };
   const proclaimed = proclaimCursusChampionship(nan, BRUTUS);
@@ -94,9 +96,8 @@ test('Cursus red-team: a non-finite treasury is refused by every race money sink
   assert.equal(resolved.ok, true, resolved.message);
   assert.equal(Number.isFinite(resolved.state.dinarii), false, 'NaN in, NaN out — never a fabricated credit');
   assert.ok((resolved.state.lastRace!.bets ?? []).length === 0, 'no bet was accepted');
-});
-
-test('Cursus red-team: zero and negative treasuries are refused; exact-price boundaries work', () => {
+}],
+  ['Cursus red-team: zero and negative treasuries are refused; exact-price boundaries work', () => {
   const b = base();
   for (const dinarii of [0, -1, 119]) {
     const rich = proclaimCursusChampionship({ ...b, dinarii }, BRUTUS);
@@ -132,9 +133,8 @@ test('Cursus red-team: zero and negative treasuries are refused; exact-price bou
   assert.equal(exactBet.ok, true);
   assert.equal(exactBet.state.dinarii, 0);
   assert.equal(exactBet.state.lastRace!.bets![0].amount, 10);
-});
-
-test('Cursus red-team: prototype-key hazard names are rejected without charge or corruption', () => {
+}],
+  ['Cursus red-team: prototype-key hazard names are rejected without charge or corruption', () => {
   const b = base();
   const started = startRace(b, listRaceEntrants(b)[0].key, 50).state;
   const dinariiBefore = started.dinarii;
@@ -153,9 +153,8 @@ test('Cursus red-team: prototype-key hazard names are rejected without charge or
   for (const kind of Object.keys(RACE_HAZARD_BASE_COSTS) as Array<keyof typeof RACE_HAZARD_BASE_COSTS>) {
     assert.ok(Number.isFinite(raceHazardCost(kind, 0)));
   }
-});
-
-test('Cursus red-team: empty rosters cannot start a race or be paid a fabricated purse', () => {
+}],
+  ['Cursus red-team: empty rosters cannot start a race or be paid a fabricated purse', () => {
   const b = base();
   const empty: CampaignState = {
     ...b,
@@ -198,9 +197,8 @@ test('Cursus red-team: empty rosters cannot start a race or be paid a fabricated
   assert.equal(ghost.ok, false);
   assert.equal(ghost.state, withoutPlayer);
   assert.equal(ghost.state.dinarii, withoutPlayer.dinarii);
-});
-
-test('Cursus red-team: settlement is once-only and a round trip does not reopen it', () => {
+}],
+  ['Cursus red-team: settlement is once-only and a round trip does not reopen it', () => {
   let state = startedChampion();
   for (const key of getCursusChampionship(state).activeRivalKeys) {
     const res = interveneInRace(state, 'decapitate', key);
@@ -227,9 +225,8 @@ test('Cursus red-team: settlement is once-only and a round trip does not reopen 
   assert.equal(getCursusChampionship(loaded).phase, 'active');
   assert.equal(getCursusChampionship(loaded).momentum, getCursusChampionship(after).momentum);
   assert.equal(loaded.dinarii, after.dinarii);
-});
-
-test('Cursus red-team: legacy saves read idle and active saves survive a round trip', () => {
+}],
+  ['Cursus red-team: legacy saves read idle and active saves survive a round trip', () => {
   const b = base();
   const legacy = { ...b } as Record<string, unknown>;
   delete legacy.cursusChampionship;
@@ -251,9 +248,8 @@ test('Cursus red-team: legacy saves read idle and active saves survive a round t
   assert.equal(getCursusChampionship(tampered).phase, 'idle', 'a short active-rival list never half-loads');
   assert.equal(getCursusChampionship(tampered).series, 1);
   assert.equal(getCursusChampionship(tampered).houseTitles, 0);
-});
-
-test('Cursus red-team: button-mashing free applause is hard-capped and never mints more than the dividend cap', () => {
+}],
+  ['Cursus red-team: button-mashing free applause is hard-capped and never mints more than the dividend cap', () => {
   let state = startedChampion();
   const dinariiBefore = state.dinarii;
   const rival = getCursusChampionship(state).activeRivalKeys[0];
@@ -272,4 +268,31 @@ test('Cursus red-team: button-mashing free applause is hard-capped and never min
   assert.equal(resolved.ok, true, resolved.message);
   assert.ok(resolved.state.dinarii - dinariiBefore <= 30 + 150, 'one round can never mint more than dividend + top placement purse');
   assert.ok(resolved.state.dinarii - dinariiBefore >= 0);
+}],
+];
+
+
+
+
+
+
+
+test('cursusRedTeam.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'cursusRedTeam.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

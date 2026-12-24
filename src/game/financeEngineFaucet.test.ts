@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * W2-ECON-91-01 — Seal the Imperial Loan → Embezzle bridge.
  *
@@ -44,7 +45,8 @@ const seed = (): CampaignState => createInitialCampaign(PROFILE);
 /* A1 — borrowing is bounded by IMPERIAL_CREDIT_RATIO × amsTreasury            */
 /* -------------------------------------------------------------------------- */
 
-test('A1 — imperial borrowing is bounded by IMPERIAL_CREDIT_RATIO × amsTreasury', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['A1 — imperial borrowing is bounded by IMPERIAL_CREDIT_RATIO × amsTreasury', () => {
   const c = seed();
   assert.equal(c.amsTreasury, 120, 'seed AMS treasury');
   assert.equal(c.imperialTreasury, 2000, 'seed fiscus');
@@ -85,13 +87,8 @@ test('A1 — imperial borrowing is bounded by IMPERIAL_CREDIT_RATIO × amsTreasu
   assert.equal(richerSecond.ok, true, richerSecond.message);
   assert.equal(richerSecond.state.imperialDebt, 2400);
   assert.equal(imperialCreditRemaining(richerSecond.state), 0);
-});
-
-/* -------------------------------------------------------------------------- */
-/* A2 — the debt seal; the ten-round loan → embezzle loop is closed            */
-/* -------------------------------------------------------------------------- */
-
-test('A2 — the debt seal closes [borrow 1000, embezzle 500 × 2] and no one can steal more than the fiscus holds', () => {
+}],
+  ['A2 — the debt seal closes [borrow 1000, embezzle 500 × 2] and no one can steal more than the fiscus holds', () => {
   const c = seed();
   assert.equal(c.dinarii, 460, 'seed purse');
   assert.equal(c.ethicalScore, 36, 'seed ethics');
@@ -166,13 +163,8 @@ test('A2 — the debt seal closes [borrow 1000, embezzle 500 × 2] and no one ca
   assert.ok(drained.imperialTreasury >= 0, 'fiscus never goes negative');
   assert.ok(drained.ethicalScore > EMBEZZLE_REFUSAL_ETHICS, 'ethics never crosses the floor');
   assert.equal(drained.dinarii, 460 + (2000 - drained.imperialTreasury));
-});
-
-/* -------------------------------------------------------------------------- */
-/* A3 — no free ethics zone: refusal at/below the floor and on a breaching hit */
-/* -------------------------------------------------------------------------- */
-
-test('A3 — embezzlement refuses at the ethics floor, never crosses it, and the penalty stays positive', () => {
+}],
+  ['A3 — embezzlement refuses at the ethics floor, never crosses it, and the penalty stays positive', () => {
   assert.ok(EMBEZZLE_REFUSAL_ETHICS < 0, 'the refusal floor is a named negative constant');
   assert.equal(EMBEZZLE_REFUSAL_ETHICS, -60);
 
@@ -228,13 +220,8 @@ test('A3 — embezzlement refuses at the ethics floor, never crosses it, and the
   assert.equal(embezzleEthicsPenalty(500), 8);
   assert.equal(embezzleEthicsPenalty(5000), 20);
   assert.equal(embezzleEthicsPenalty(0), 4, 'petty theft still costs the named minimum');
-});
-
-/* -------------------------------------------------------------------------- */
-/* A4 — interest is debited from the fiscus, applied to debt; crisis sees it   */
-/* -------------------------------------------------------------------------- */
-
-test('A4 — stepImperialFinance debits 3% interest from the fiscus and sustained imperial debt triggers debtCrisis', () => {
+}],
+  ['A4 — stepImperialFinance debits 3% interest from the fiscus and sustained imperial debt triggers debtCrisis', () => {
   assert.equal(IMPERIAL_INTEREST, 0.03);
 
   const c = seed();
@@ -286,13 +273,8 @@ test('A4 — stepImperialFinance debits 3% interest from the fiscus and sustaine
 
   // The debt-free world is untouched: tax + dominance minus upkeep still lands.
   assert.equal(baseline.imperialTreasury, 2002);
-});
-
-/* -------------------------------------------------------------------------- */
-/* A5 — honest borrowers still repay; repayment restores the credit line       */
-/* -------------------------------------------------------------------------- */
-
-test('A5 — repayImperialDebt works for an honest borrower and restores the credit line and the seal', () => {
+}],
+  ['A5 — repayImperialDebt works for an honest borrower and restores the credit line and the seal', () => {
   const c = seed();
   const borrowed = borrowImperial(c, 1000);
   assert.equal(borrowed.ok, true, borrowed.message);
@@ -322,4 +304,45 @@ test('A5 — repayImperialDebt works for an honest borrower and restores the cre
   // old behaviour was the leak: the debt seal on embezzlement and the fiscus
   // paying 3% interest. Everything about personal loans, tax or upkeep is
   // unchanged and still asserted there.
+}],
+];
+
+/* -------------------------------------------------------------------------- */
+/* A2 — the debt seal; the ten-round loan → embezzle loop is closed            */
+/* -------------------------------------------------------------------------- */
+
+
+/* -------------------------------------------------------------------------- */
+/* A3 — no free ethics zone: refusal at/below the floor and on a breaching hit */
+/* -------------------------------------------------------------------------- */
+
+
+/* -------------------------------------------------------------------------- */
+/* A4 — interest is debited from the fiscus, applied to debt; crisis sees it   */
+/* -------------------------------------------------------------------------- */
+
+
+/* -------------------------------------------------------------------------- */
+/* A5 — honest borrowers still repay; repayment restores the credit line       */
+/* -------------------------------------------------------------------------- */
+
+
+test('financeEngineFaucet.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'financeEngineFaucet.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

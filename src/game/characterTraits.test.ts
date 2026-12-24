@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,29 +17,51 @@ const PROFILE = {
   traitIds: ['ascetic_jurist' as const],
 };
 
-test('characterTraitsFor resolves the traits chosen at creation, in order', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['characterTraitsFor resolves the traits chosen at creation, in order', () => {
   const campaign = createInitialCampaign(PROFILE);
   campaign.profile.traitIds = ['ascetic_jurist', 'ruthless_machiavellian'];
   const traits = characterTraitsFor(campaign);
   assert.deepEqual(traits.map((t) => t.id), ['ascetic_jurist', 'ruthless_machiavellian']);
   assert.equal(traits[0].name, 'Ascetic Jurist');
   assert.equal(traits[0].tagline, 'Pious Scholar of Lex Atlantis');
-});
-
-test('characterTraitsFor skips unknown legacy ids and empty profiles', () => {
+}],
+  ['characterTraitsFor skips unknown legacy ids and empty profiles', () => {
   const campaign = createInitialCampaign({ ...PROFILE, traitIds: [] });
   assert.deepEqual(characterTraitsFor(campaign), []);
   campaign.profile.traitIds = ['not_a_trait' as never];
   assert.deepEqual(characterTraitsFor(campaign), []);
   campaign.profile.traitIds = ['ascetic_jurist', 'not_a_trait' as never];
   assert.deepEqual(characterTraitsFor(campaign).map((t) => t.id), ['ascetic_jurist']);
-});
-
-test('W2-PK-06: the Codex sheet names the chosen traits next to the alignment tiles', () => {
+}],
+  ['W2-PK-06: the Codex sheet names the chosen traits next to the alignment tiles', () => {
   const codex = source('../components/CodexView.tsx');
   assert.match(codex, /import \{ characterTraitsFor, getMoralAlignmentInfo \} from '\.\.\/game\/lifeSimEngine';/);
   assert.match(codex, /data-testid="codex-traits"/);
   assert.match(codex, /data-testid=\{`codex-trait-\$\{trait\.id\}`\}/);
   assert.match(codex, /\{trait\.name\}/);
   assert.match(codex, /\{trait\.tagline\}/);
+}],
+];
+
+
+
+test('characterTraits.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'characterTraits.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
 
-test('the Arena callings panel renders eight calling offers and disabled-reason buttons', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Arena callings panel renders eight calling offers and disabled-reason buttons', async () => {
   const panel = await read('components/ArenaCallingsPanel.tsx');
   assert.ok(panel.includes("data-testid=\"arena-callings\""), 'panel test id');
   assert.ok(panel.includes('The Eight Callings of the Ludus'), 'panel title');
@@ -55,9 +57,8 @@ test('the Arena callings panel renders eight calling offers and disabled-reason 
   assert.ok(panel.includes('spectacleSubjects.some((subject) => subject.id === preferredSpectacle)'));
   assert.ok(panel.includes('setSpectacleChoices((prev) => ({ ...prev, [offer.id]: event.target.value }))'));
   assert.ok(panel.includes('Choose spectacle subject'));
-});
-
-test('the Arena callings panel collapses cards into an accordion with one open calling (Wave 19)', async () => {
+}],
+  ['the Arena callings panel collapses cards into an accordion with one open calling (Wave 19)', async () => {
   const panel = await read('components/ArenaCallingsPanel.tsx');
 
   // State: undefined = player has not chosen, so the first available calling opens.
@@ -159,9 +160,8 @@ test('the Arena callings panel collapses cards into an accordion with one open c
       panel.indexOf('id={`arena-calling-body-${offer.id}`}'),
     'the about block sits above the cards'
   );
-});
-
-test('PolityView mounts the callings panel and forwards both callbacks', async () => {
+}],
+  ['PolityView mounts the callings panel and forwards both callbacks', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(polity.includes("import { ArenaCallingsPanel } from './ArenaCallingsPanel';"));
   assert.ok(polity.includes('onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;'));
@@ -174,9 +174,8 @@ test('PolityView mounts the callings panel and forwards both callbacks', async (
     polity,
     /<ArenaCallingsPanel\s+campaign=\{campaign\}\s+onTradeArenaCalling=\{onTradeArenaCalling\}\s+onStageArenaCalling=\{onStageArenaCalling\}\s*\/>/
   );
-});
-
-test('App wires all eight callings to the real arena launch paths and records standing only after launch', async () => {
+}],
+  ['App wires all eight callings to the real arena launch paths and records standing only after launch', async () => {
   const app = await read('App.tsx');
   assert.ok(app.includes('performArenaCallingTrade'));
   assert.ok(app.includes('recordArenaCallingSpectacle'));
@@ -244,4 +243,28 @@ test('App wires all eight callings to the real arena launch paths and records st
   assert.ok(spectatorFn.includes('? selectedInmate'), 'poultry_spectacle picks the selected asylum inmate first');
   assert.ok(spectatorFn.includes('? selectedPrisoner'), 'poultry_spectacle picks the selected prisoner');
   assert.ok(ownFn.includes('fighterId?: string,') && ownFn.includes('calling?: ArenaCallingId'));
+}],
+];
+
+
+
+
+test('arenaCallingsUi.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCallingsUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

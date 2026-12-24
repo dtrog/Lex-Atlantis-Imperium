@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -144,7 +145,8 @@ function priorCensus(overrides: Partial<CensusRecord> = {}): CensusRecord {
   };
 }
 
-test('T1 cadence: the docket opens at cycle 5, closes on declaration, and reopens at 10', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['T1 cadence: the docket opens at cycle 5, closes on declaration, and reopens at 10', () => {
   assert.equal(CENSUS_INTERVAL_CYCLES, 5);
   assert.equal(censusDue(vettedCampaign({ cycle: 4 })), false);
   assert.equal(nextCensusCycle(vettedCampaign({ cycle: 4 })), 5);
@@ -166,9 +168,8 @@ test('T1 cadence: the docket opens at cycle 5, closes on declaration, and reopen
   assert.equal(leftOpen.census?.declaredWealth, 2964);
   assert.equal(leftOpen.dinarii, 1450 - 148, 'the honest tributum is charged from the purse');
   assert.equal(censusDue(leftOpen), false);
-});
-
-test('T2 assessment: the Chancery reads the household, not the state', () => {
+}],
+  ['T2 assessment: the Chancery reads the household, not the state', () => {
   assert.equal(assessCensusWealth(workedExample()), 2964);
 
   const richState = workedExample({ imperialTreasury: 999_999, dominance: 100 });
@@ -189,9 +190,8 @@ test('T2 assessment: the Chancery reads the household, not the state', () => {
 
   const broke = workedExample({ dinarii: -900, personalDebt: 400, slaves: [], powerPlants: [], pets: [], tradeRoutes: [] });
   assert.equal(assessCensusWealth(broke), 0, 'a negative net worth is assessed at zero, never below');
-});
-
-test('T3 honest close: one bill on the worked example, paid into the fiscus', () => {
+}],
+  ['T3 honest close: one bill on the worked example, paid into the fiscus', () => {
   const start = workedExample();
   const fiscus = start.imperialTreasury;
   const res = applyCensusDeclaration(start, 'honest');
@@ -206,9 +206,8 @@ test('T3 honest close: one bill on the worked example, paid into the fiscus', ()
   assert.match(res.message, /2,?964|2964/);
   assert.match(res.message, /classis tertia/);
   assert.match(res.message, /148 DA/);
-});
-
-test('T4 low close: a smaller bill, a lower class, and the censor notices', () => {
+}],
+  ['T4 low close: a smaller bill, a lower class, and the censor notices', () => {
   const start = workedExample();
   const res = applyCensusDeclaration(start, 'low');
   assert.equal(res.state.census?.declaredWealth, 1778); // round(0.6 × 2964)
@@ -216,9 +215,8 @@ test('T4 low close: a smaller bill, a lower class, and the censor notices', () =
   assert.equal(res.state.dinarii, 1450 - 89); // 5 % of 1778
   assert.equal(res.state.census?.heat, 40);
   assert.equal(censusTierWord(res.state.census?.heat ?? 0), 'noted');
-});
-
-test('T5 high close: buys class and dignity, bills the larger sum, and never caps', () => {
+}],
+  ['T5 high close: buys class and dignity, bills the larger sum, and never caps', () => {
   const start = workedExample();
   const res = applyCensusDeclaration(start, 'high');
   assert.equal(res.state.census?.declaredWealth, 4446); // round(1.5 × 2964)
@@ -238,9 +236,8 @@ test('T5 high close: buys class and dignity, bills the larger sum, and never cap
   // Uncapped: 5 % of 10,000 is 500, not a 350 cap.
   assert.equal(censusTributum(10_000, 5), 500);
   assert.deepEqual(CENSUS_CLASS_THRESHOLDS, [400, 1000, 2000, 4000, 8000]);
-});
-
-test('T6 class 0 poll: the poorest cannot lie their way to a discount', () => {
+}],
+  ['T6 class 0 poll: the poorest cannot lie their way to a discount', () => {
   const poor = vettedCampaign({ dinarii: 300, personalDebt: 0, slaves: [], powerPlants: [], pets: [], tradeRoutes: [] });
   const honest = applyCensusDeclaration(poor, 'honest').state;
   assert.equal(honest.census?.censusClass, 0);
@@ -256,9 +253,8 @@ test('T6 class 0 poll: the poorest cannot lie their way to a discount', () => {
   assert.equal(high.census?.declaredWealth, 450);
   assert.equal(high.census?.censusClass, 1);
   assert.equal(high.dinarii, 300 - 23);
-});
-
-test('T7 audit, one cycle later: two lies are fatal, never immediate and never twice', () => {
+}],
+  ['T7 audit, one cycle later: two lies are fatal, never immediate and never twice', () => {
   const first = applyCensusDeclaration(workedExample(), 'low').state;
   assert.equal(first.census?.heat, 40);
   const afterFirst = stepCensus({ ...first, cycle: 6 });
@@ -296,9 +292,8 @@ test('T7 audit, one cycle later: two lies are fatal, never immediate and never t
     1
   );
   assert.equal(later.imperialSuspicion, audited.imperialSuspicion);
-});
-
-test('T8 the audit vacates the seat, never the stage', () => {
+}],
+  ['T8 the audit vacates the seat, never the stage', () => {
   const start = workedExample({
     cycle: 6,
     currentOfficeId: 'custos_umbrae',
@@ -325,9 +320,8 @@ test('T8 the audit vacates the seat, never the stage', () => {
   assert.equal(deriveProgressionStage(reloaded), stageBefore);
   assert.deepEqual(reloaded.unlockedOfficeIds, start.unlockedOfficeIds);
   assert.equal(reloaded.currentOfficeId, 'civis');
-});
-
-test('T12 conservation: the tributum is a transfer, and only pride creates debt', () => {
+}],
+  ['T12 conservation: the tributum is a transfer, and only pride creates debt', () => {
   const start = workedExample();
   const before = start.dinarii + start.imperialTreasury + start.personalDebt;
   const honest = applyCensusDeclaration(start, 'honest').state;
@@ -351,9 +345,8 @@ test('T12 conservation: the tributum is a transfer, and only pride creates debt'
   const floored = applyCensusDeclaration(emptyPurse, 'honest').state;
   assert.equal(floored.dinarii, 0, 'the levy never makes the purse negative');
   assert.equal(floored.personalDebt, 0, 'an honest filing is waived, never borrowed');
-});
-
-test('T13 emergence: the assessor sees embezzlement and patriotic investment', () => {
+}],
+  ['T13 emergence: the assessor sees embezzlement and patriotic investment', () => {
   const start = workedExample();
   const assessed = assessCensusWealth(start);
   const embezzled = transferToPersonal(start, 500);
@@ -363,9 +356,8 @@ test('T13 emergence: the assessor sees embezzlement and patriotic investment', (
   const invested = transferToImperial(start, 500);
   assert.equal(invested.ok, true);
   assert.equal(assessCensusWealth(invested.state), assessed - 500);
-});
-
-test('T14 determinism: two identical campaigns produce identical censuses and audits', () => {
+}],
+  ['T14 determinism: two identical campaigns produce identical censuses and audits', () => {
   const run = () => {
     const first = applyCensusDeclaration(workedExample(), 'low').state;
     const second = applyCensusDeclaration({ ...first, cycle: 10 }, 'low').state;
@@ -382,9 +374,8 @@ test('T14 determinism: two identical campaigns produce identical censuses and au
   const source = readFileSync(join(process.cwd(), 'src/game/censusEngine.ts'), 'utf8');
   assert.doesNotMatch(source, /Math\.random/);
   assert.doesNotMatch(source, /Date\.now/);
-});
-
-test('the docket previews all three declarations before the choice', () => {
+}],
+  ['the docket previews all three declarations before the choice', () => {
   const docket = censusDocket(workedExample());
   assert.equal(docket.due, true);
   assert.equal(docket.assessedWealth, 2964);
@@ -404,9 +395,8 @@ test('the docket previews all three declarations before the choice', () => {
   );
   assert.equal(withRecord.currentClass, 2);
   assert.equal(withRecord.currentTierWord, 'watched');
-});
-
-test('the class ladder renders as Latin ordinals, never the stored integer', () => {
+}],
+  ['the class ladder renders as Latin ordinals, never the stored integer', () => {
   assert.equal(censusClassFor(0), 0);
   assert.equal(censusClassFor(399), 0);
   assert.equal(censusClassFor(400), 1);
@@ -420,9 +410,8 @@ test('the class ladder renders as Latin ordinals, never the stored integer', () 
   assert.equal(censusTierWord(25), 'noted');
   assert.equal(censusTierWord(50), 'watched');
   assert.equal(censusTierWord(75), 'marked');
-});
-
-test('the office gate is grandfathered and names the class and the remedy', () => {
+}],
+  ['the office gate is grandfathered and names the class and the remedy', () => {
   assert.deepEqual(CENSUS_OFFICE_MIN_CLASS, { 4: 2, 5: 2, 6: 3, 7: 4 });
 
   const neverCensused = workedExample({ census: priorCensus({ lastCensusCycle: 0, censusClass: 0 }) });
@@ -438,9 +427,8 @@ test('the office gate is grandfathered and names the class and the remedy', () =
   assert.equal(censusOfficeShortfall(workedExample({ census: priorCensus({ censusClass: 2 }) }), 4), null);
   assert.ok(censusOfficeShortfall(workedExample({ census: priorCensus({ censusClass: 2 }) }), 6));
   assert.equal(censusOfficeShortfall(workedExample({ census: priorCensus({ censusClass: 4 }) }), 7), null);
-});
-
-test('an unopened or ending lustrum cannot be declared in', () => {
+}],
+  ['an unopened or ending lustrum cannot be declared in', () => {
   const early = workedExample({ cycle: 4 });
   const refused = applyCensusDeclaration(early, 'honest');
   assert.equal(refused.ok, false);
@@ -449,4 +437,39 @@ test('an unopened or ending lustrum cannot be declared in', () => {
 
   const ended = { ...workedExample(), endingReached: 'codex_infamiae_exile' as const };
   assert.equal(stepCensus(ended), ended, 'no census work after the ending');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('censusEngine.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'censusEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -75,15 +76,15 @@ function withSpouse(campaign: CampaignState): CampaignState {
   };
 }
 
-test('moodForGrievance maps grievance to mood bands', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['moodForGrievance maps grievance to mood bands', () => {
   assert.equal(moodForGrievance(0), 'content');
   assert.equal(moodForGrievance(30), 'restless');
   assert.equal(moodForGrievance(60), 'resentful');
   assert.equal(moodForGrievance(85), 'vengeful');
   assert.equal(moodForGrievance(99), 'broken');
-});
-
-test('a neglected spouse escalates from grievance to abuse and flight', () => {
+}],
+  ['a neglected spouse escalates from grievance to abuse and flight', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   let state: CampaignState = { ...base, spouseState: initialSpouseState() };
   for (let i = 0; i < 40; i += 1) {
@@ -94,16 +95,14 @@ test('a neglected spouse escalates from grievance to abuse and flight', () => {
     state.dynasty.spouseName == null || (state.spouseState != null && state.spouseState.grievance >= 60),
     'long neglect escalates grievance or drives the spouse to flee'
   );
-});
-
-test('stepSpouseDynamics is idempotent within a cycle', () => {
+}],
+  ['stepSpouseDynamics is idempotent within a cycle', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const once = stepSpouseDynamics({ ...base, spouseState: initialSpouseState() });
   const twice = stepSpouseDynamics(once);
   assert.equal(twice.spouseState!.grievance, once.spouseState!.grievance, 'no double-step per cycle');
-});
-
-test('satisfying a demand pays its cost and soothes the spouse', () => {
+}],
+  ['satisfying a demand pays its cost and soothes the spouse', () => {
   const base = withSpouse({ ...createInitialCampaign(PROFILE), dinarii: 1000 });
   const state: CampaignState = {
     ...base,
@@ -119,9 +118,8 @@ test('satisfying a demand pays its cost and soothes the spouse', () => {
   assert.equal(res.state.dinarii, 1000 - 200);
   assert.equal(res.state.spouseState!.demand, null);
   assert.ok(res.state.spouseState!.grievance < 55);
-});
-
-test('discipline changes the grievance one way or the other', () => {
+}],
+  ['discipline changes the grievance one way or the other', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const state: CampaignState = {
     ...base,
@@ -131,9 +129,8 @@ test('discipline changes the grievance one way or the other', () => {
   assert.equal(res.ok, true);
   assert.notEqual(res.state.spouseState!.grievance, 50, 'discipline has an effect');
   assert.equal(res.state.spouseState!.mood, moodForGrievance(res.state.spouseState!.grievance));
-});
-
-test('consultChildren reports abuse and may lie to protect a parent', () => {
+}],
+  ['consultChildren reports abuse and may lie to protect a parent', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const abused: CampaignState = {
     ...base,
@@ -142,9 +139,8 @@ test('consultChildren reports abuse and may lie to protect a parent', () => {
   const report = consultChildren(abused);
   assert.ok(report, 'children can be consulted');
   assert.ok(report!.accuses === 'spouse' || report!.accuses === 'player', 'a report names a party');
-});
-
-test('defying a demand spares the children but enrages the spouse', () => {
+}],
+  ['defying a demand spares the children but enrages the spouse', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const state: CampaignState = {
     ...base,
@@ -158,9 +154,8 @@ test('defying a demand spares the children but enrages the spouse', () => {
   const res = defySpouseDemand(state);
   assert.ok(res.state.dynasty.heirs.length === 1, 'the heirs are spared');
   assert.ok(res.state.spouseState!.grievance > 40, 'the spouse is enraged');
-});
-
-test('obeying an eliminate-heirs demand removes the heirs and brands infanticide', () => {
+}],
+  ['obeying an eliminate-heirs demand removes the heirs and brands infanticide', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const state: CampaignState = {
     ...base,
@@ -175,9 +170,8 @@ test('obeying an eliminate-heirs demand removes the heirs and brands infanticide
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.heirs.length, 0, 'the heir is removed');
   assert.ok(res.state.deeds.some((d) => d.kind === 'infanticide'));
-});
-
-test('adultery produces a secret offspring or brands the Adulterer', () => {
+}],
+  ['adultery produces a secret offspring or brands the Adulterer', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), slaves: [{
     id: 'slave_test', name: 'Draven', gender: 'male' as const, origin: 'Raid', capturedCycle: 0,
     stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
@@ -188,32 +182,28 @@ test('adultery produces a secret offspring or brands the Adulterer', () => {
   const hadOffspring = res.state.dynasty.heirs.length > base.dynasty.heirs.length;
   const branded = res.state.deeds.some((d) => d.kind === 'adultery');
   assert.ok(hadOffspring || branded, 'either a secret child or an Adulterer brand');
-});
-
-test('bribery soothes the spouse at a cost', () => {
+}],
+  ['bribery soothes the spouse at a cost', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), dinarii: 1000 };
   const state: CampaignState = { ...base, spouseState: { ...initialSpouseState(), grievance: 50, mood: 'resentful' } };
   const res = bribeSpouse(state);
   assert.equal(res.ok, true);
   assert.equal(res.state.dinarii, 900);
   assert.ok(res.state.spouseState!.grievance < 50);
-});
-
-test('bribery repairs a legacy marriage with no spouseState instead of rejecting it', () => {
+}],
+  ['bribery repairs a legacy marriage with no spouseState instead of rejecting it', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), dinarii: 1000, spouseState: null };
   const res = bribeSpouse(base);
   assert.equal(res.ok, true);
   assert.equal(res.state.dinarii, 900);
   assert.ok(res.state.spouseState, 'spouseState is materialized');
   assert.equal(res.state.spouseState!.grievance, 0);
-});
-
-test('a murdered sovereign triggers the spouse_murder defeat', () => {
+}],
+  ['a murdered sovereign triggers the spouse_murder defeat', () => {
   const base = { ...withSpouse(createInitialCampaign(PROFILE)), murderedBySpouse: true };
   assert.equal(evaluateEnding(base), 'spouse_murder');
-});
-
-test('chatWarmth scores kind and cruel messages and clamps at +/-15', () => {
+}],
+  ['chatWarmth scores kind and cruel messages and clamps at +/-15', () => {
   assert.equal(chatWarmth('I love you, my dear.'), 6);
   assert.equal(chatWarmth('I hate you, worthless beast.'), -9);
   assert.equal(chatWarmth('The Lex is the law, and the weather is acceptable.'), 0);
@@ -221,9 +211,8 @@ test('chatWarmth scores kind and cruel messages and clamps at +/-15', () => {
   assert.equal(chatWarmth(effusive), 15, 'warmth clamps at +15');
   const vile = 'hate divorce punish worthless kill useless shut leave disown ugly failure beat stupid die beast arena sell terrible';
   assert.equal(chatWarmth(vile), -15, 'cold clamps at -15');
-});
-
-test('applyFamilyChatOutcome eases or inflames the spouse, and does nothing for neutral words', () => {
+}],
+  ['applyFamilyChatOutcome eases or inflames the spouse, and does nothing for neutral words', () => {
   const base: CampaignState = {
     ...withSpouse(createInitialCampaign(PROFILE)),
     spouseState: { ...initialSpouseState(), grievance: 40, mood: 'restless', childrenHappy: 50 },
@@ -243,9 +232,8 @@ test('applyFamilyChatOutcome eases or inflames the spouse, and does nothing for 
   // LLM-provided deltas override the warmth heuristic.
   const override = applyFamilyChatOutcome(base, null, 'I hate you', -40, 0);
   assert.equal(override.spouseState!.grievance, 0, 'LLM grievance delta applies and clamps');
-});
-
-test('applyFamilyChatOutcome shifts the addressed heir\'s affinity', () => {
+}],
+  ['applyFamilyChatOutcome shifts the addressed heir\'s affinity', () => {
   const base: CampaignState = {
     ...withSpouse(createInitialCampaign(PROFILE)),
     spouseState: { ...initialSpouseState(), childrenHappy: 50 },
@@ -257,9 +245,8 @@ test('applyFamilyChatOutcome shifts the addressed heir\'s affinity', () => {
 
   const cold = applyFamilyChatOutcome(base, 'heir_test_augustus', 'You are useless.', 0, -15);
   assert.equal(cold.dynasty.heirs[0].affinity, -5, 'LLM children delta applies directly');
-});
-
-test('petHappinessInfluence soothes with loyal pets and punishes neglected ones, within caps', () => {
+}],
+  ['petHappinessInfluence soothes with loyal pets and punishes neglected ones, within caps', () => {
   const base = createInitialCampaign(PROFILE);
 
   const loyal = { ...base, pets: [pet(80), pet(90)] };
@@ -273,9 +260,8 @@ test('petHappinessInfluence soothes with loyal pets and punishes neglected ones,
 
   const wild = { ...base, pets: [{ ...pet(5), tamed: false }] };
   assert.deepEqual(petHappinessInfluence(wild), { grievanceDelta: 0, childrenHappyDelta: 0 }, 'untamed pets are ignored');
-});
-
-test('disciplineSpouse follows the seeded roll, and luck tilts it', () => {
+}],
+  ['disciplineSpouse follows the seeded roll, and luck tilts it', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const neutralStats = { ...base.characterStats, luck: 6 };
   const unluckyStats = { ...base.characterStats, luck: -10 };
@@ -310,9 +296,8 @@ test('disciplineSpouse follows the seeded roll, and luck tilts it', () => {
   const again = disciplineSpouse({ ...branded.state, cycle: 5, spouseState: { ...branded.state.spouseState!, grievance: 50, disciplineBackfires: 3 }, characterStats: neutralStats });
   assert.equal(again.state.spouseState!.disciplineBackfires, 4);
   assert.equal(again.state.deeds.filter((d) => d.kind === 'spouse_beater').length, 1, 'no repeat Spouse-Beater brand once already branded');
-});
-
-test('the Doormat (weakling) brand is recorded once, not every cycle of tolerated abuse', () => {
+}],
+  ['the Doormat (weakling) brand is recorded once, not every cycle of tolerated abuse', () => {
   const base = withSpouse({
     ...createInitialCampaign(PROFILE),
     characterStats: { ...createInitialCampaign(PROFILE).characterStats, might: 10 },
@@ -327,9 +312,8 @@ test('the Doormat (weakling) brand is recorded once, not every cycle of tolerate
   const brands = state.deeds.filter((d) => d.kind === 'weakling');
   assert.equal(brands.length, 1, 'one Doormat brand across four cycles of tolerated abuse');
   assert.ok(brands[0].note.includes('three cycles'), 'brand note describes the threshold crossing');
-});
-
-test('previewDisciplineSpouse is exactly the discipline roll, and a preview writes no brand', () => {
+}],
+  ['previewDisciplineSpouse is exactly the discipline roll, and a preview writes no brand', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const neutralStats = { ...base.characterStats, luck: 6 };
   for (const grievance of [0, 50, 75, 99]) {
@@ -356,9 +340,8 @@ test('previewDisciplineSpouse is exactly the discipline roll, and a preview writ
       'the quoted delta is the clamped engine delta'
     );
   }
-});
-
-test('previewAdultery is exactly the adultery roll and exposes both branches and the deed weight', () => {
+}],
+  ['previewAdultery is exactly the adultery roll and exposes both branches and the deed weight', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const slave = {
     id: 'slave_test',
@@ -411,9 +394,8 @@ test('previewAdultery is exactly the adultery roll and exposes both branches and
   }
   assert.ok(sawCaught, 'at least one seeded cycle is caught');
   assert.ok(sawHidden, 'at least one seeded cycle is unseen');
-});
-
-test('an evil spouse previews a 35% poison exposure and no poison risk for a kind one', () => {
+}],
+  ['an evil spouse previews a 35% poison exposure and no poison risk for a kind one', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
   const state: CampaignState = {
     ...base,
@@ -440,4 +422,45 @@ test('an evil spouse previews a 35% poison exposure and no poison risk for a kin
   assert.equal(kindPreview.poisonRisk, 0);
   assert.equal(previewDisciplineSpouse({ ...base, dynasty: { ...base.dynasty, spouseName: null } }).ok, false);
   assert.equal(previewAdultery({ ...state, dynasty: { ...state.dynasty, spouseName: null } }, 'slave_test').ok, false);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('spouseDynamics.test.ts — 21 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'spouseDynamics.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

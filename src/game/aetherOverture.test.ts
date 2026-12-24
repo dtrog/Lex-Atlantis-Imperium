@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +19,8 @@ interface BriefBeat {
 interface Brief { beats: BriefBeat[]; playback: { totalDurationMs: number }; }
 const brief = JSON.parse(readFileSync(join(ROOT, 'docs/art/aether-eclipse-overture-brief.json'), 'utf8')) as Brief;
 
-test('overture storyboard matches the locked brief beat for beat', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['overture storyboard matches the locked brief beat for beat', () => {
   assert.equal(AETHER_OVERTURE_BEATS.length, 5);
   assert.equal(AETHER_OVERTURE_TOTAL_MS, 26000);
   assert.equal(brief.playback.totalDurationMs, AETHER_OVERTURE_TOTAL_MS);
@@ -30,18 +32,16 @@ test('overture storyboard matches the locked brief beat for beat', () => {
       assert.equal(beat[key], expected[key], `beat ${index + 1} ${key}`);
     }
   }
-});
-
-test('overture beat stepping is clamped and pure', () => {
+}],
+  ['overture beat stepping is clamped and pure', () => {
   assert.equal(clampAetherBeat(-3), 0);
   assert.equal(clampAetherBeat(9), 4);
   assert.equal(clampAetherBeat(2.9), 2);
   assert.equal(stepAetherBeat(0, -1), 0);
   assert.equal(stepAetherBeat(0, 1), 1);
   assert.equal(stepAetherBeat(4, 1), 4);
-});
-
-test('overture plates exist and the component keeps the modal keyboard contract', () => {
+}],
+  ['overture plates exist and the component keeps the modal keyboard contract', () => {
   for (const url of Object.values(AETHER_OVERTURE_PLATE_URLS)) {
     assert.equal(existsSync(join(ROOT, 'public', url)), true, `${url} must exist`);
   }
@@ -58,4 +58,27 @@ test('overture plates exist and the component keeps the modal keyboard contract'
   assert.ok(css.includes('.aether-overture'));
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(css.includes("[data-paused='true']"));
+}],
+];
+
+
+
+test('aetherOverture.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'aetherOverture.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

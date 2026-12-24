@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -5,7 +6,8 @@ import { test } from 'node:test';
 const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
-test('Wave 26 — OfficePracticesPanel imports roosterFarcePurse and resolves the selected subject from the live view', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 26 — OfficePracticesPanel imports roosterFarcePurse and resolves the selected subject from the live view', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   assert.match(
@@ -40,9 +42,8 @@ test('Wave 26 — OfficePracticesPanel imports roosterFarcePurse and resolves th
     panel.includes('view.subjects.some((subject) => subject.id === preferred)'),
     'stale subject choices still fall back to the first eligible subject'
   );
-});
-
-test('Wave 26 — the executioner-only sentence preview is live-priced and names both sentence outcomes', async () => {
+}],
+  ['Wave 26 — the executioner-only sentence preview is live-priced and names both sentence outcomes', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   const guard = "{view.id === 'executioner' && selectedSubject?.intel !== undefined && (";
@@ -98,9 +99,8 @@ test('Wave 26 — the executioner-only sentence preview is live-priced and names
     previewIndex > selectorIndex,
     'the preview renders inside the body after the subject picker, so it tracks the chosen subject'
   );
-});
-
-test('Wave 26 — the executioner preview leaves selector, protocol/audit/purse testids and Libitinarius aether pips intact', async () => {
+}],
+  ['Wave 26 — the executioner preview leaves selector, protocol/audit/purse testids and Libitinarius aether pips intact', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   for (const token of [
@@ -143,9 +143,8 @@ test('Wave 26 — the executioner preview leaves selector, protocol/audit/purse 
     panel.includes('const filledAetherPips = Math.min(aetherPips, Math.floor(aetherStock / 20));'),
     'the Libitinarius pip fill rule is unchanged'
   );
-});
-
-test('Wave 26 — engine metadata behind the panel exposes Executioner intel, Chemist doses and Psychiatrist arena state labels', async () => {
+}],
+  ['Wave 26 — engine metadata behind the panel exposes Executioner intel, Chemist doses and Psychiatrist arena state labels', async () => {
   const [engine, callings] = await Promise.all([
     read('src/game/officePractices.ts'),
     read('src/game/arenaCallings.ts'),
@@ -226,5 +225,29 @@ test('Wave 26 — engine metadata behind the panel exposes Executioner intel, Ch
     psychBranch.slice(libStart).includes('psychStateLabel'),
     false,
     'Libitinarius does not gain the Psychiatrist state suffix'
+  );
+}],
+];
+
+
+
+
+test('wave26FinePrintUi.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave26FinePrintUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

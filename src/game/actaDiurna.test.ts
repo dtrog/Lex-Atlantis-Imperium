@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -112,7 +113,8 @@ function longHeadline(): string {
   return `${words.join(' ')}${'x'.repeat(300 - length)}`;
 }
 
-test('the board repeats cityMoodLine and cityWarFooting().line verbatim', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the board repeats cityMoodLine and cityWarFooting().line verbatim', () => {
   const board = actaDiurnaBoard(base);
   assert.equal(board.moodLine, cityMoodLine(base));
   assert.equal(board.warLine, cityWarFooting(base).line);
@@ -141,9 +143,8 @@ test('the board repeats cityMoodLine and cityWarFooting().line verbatim', () => 
   assert.match(warBoard.warLine, /^1 power stands in Hostile War: /);
   assert.equal(warBoard.statsLine, 'Forum bulletin · Hostile War: 1');
   assert.equal(warBoard.lines[1], cityWarFooting(oneHostile).line);
-});
-
-test('the newest non-empty chronicle headline is posted with its cycle', () => {
+}],
+  ['the newest non-empty chronicle headline is posted with its cycle', () => {
   const initial = actaDiurnaBoard(base);
   assert.equal(initial.chronicle?.cycle, 1);
   assert.equal(initial.chronicle?.headline, 'Trial of Spirit Summons Issued (§9999.9999)');
@@ -165,9 +166,8 @@ test('the newest non-empty chronicle headline is posted with its cycle', () => {
   assert.equal(board.chronicleLine.includes('The older act'), false);
   assert.equal(board.chronicleLine.includes('undefined'), false);
   assert.equal(board.lines[2], board.chronicleLine);
-});
-
-test('a blank newest headline falls through to the next usable act', () => {
+}],
+  ['a blank newest headline falls through to the next usable act', () => {
   const seeded = withChronicle(base, [
     chronicleEntry({ id: 'blank', cycle: 20, headline: '   \n\t  ' }),
     chronicleEntry({ id: 'usable', cycle: 19, headline: 'The next posted act' }),
@@ -175,9 +175,8 @@ test('a blank newest headline falls through to the next usable act', () => {
   const board = actaDiurnaBoard(seeded);
   assert.equal(board.chronicle?.cycle, 19);
   assert.equal(board.chronicle?.headline, 'The next posted act');
-});
-
-test('no chronicle returns authored fallback copy with no undefined or null', () => {
+}],
+  ['no chronicle returns authored fallback copy with no undefined or null', () => {
   const empty = withChronicle(peace, []);
   const board = actaDiurnaBoard(empty);
   assert.equal(board.chronicle, null);
@@ -199,9 +198,8 @@ test('no chronicle returns authored fallback copy with no undefined or null', ()
   const corrupt = { ...base, polityChronicle: 'not-an-array' } as unknown as CampaignState;
   assert.equal(actaDiurnaBoard(corrupt).chronicleLine, ACTA_DIURNA_NO_CHRONICLE_LINE);
   assert.equal(actaDiurnaBlurb().includes('undefined'), false);
-});
-
-test('a 300-char headline is clipped at a word boundary to <= 140 chars ending with an ellipsis', () => {
+}],
+  ['a 300-char headline is clipped at a word boundary to <= 140 chars ending with an ellipsis', () => {
   const words: string[] = [];
   let length = 0;
   let n = 0;
@@ -244,9 +242,8 @@ test('a 300-char headline is clipped at a word boundary to <= 140 chars ending w
   assert.equal(unbroken.clipped, true);
   assert.equal(unbroken.text.length, 140);
   assert.ok(unbroken.text.endsWith('…'));
-});
-
-test('corrupt chronicle entries are skipped rather than printed', () => {
+}],
+  ['corrupt chronicle entries are skipped rather than printed', () => {
   const corrupted = withChronicle(base, [
     null,
     'not an entry',
@@ -280,9 +277,8 @@ test('corrupt chronicle entries are skipped rather than printed', () => {
   assert.equal(undated.chronicle?.headline, 'An undated act');
   assert.ok(undated.chronicleLine.includes('An undated act'));
   assert.doesNotMatch(undated.chronicleLine, /undefined|null|NaN|cycle/);
-});
-
-test('the newest pending dispatch prints its title and actorName only', () => {
+}],
+  ['the newest pending dispatch prints its title and actorName only', () => {
   const seeded = withDispatches(base, [
     dispatch({
       id: 'old',
@@ -353,9 +349,8 @@ test('the newest pending dispatch prints its title and actorName only', () => {
   ]);
   assert.equal(actaDiurnaBoard(withCorrupt).dispatch?.title, 'Survivor');
   assert.equal(newestPendingActaDispatch(withCorrupt)?.actorName, 'Valid Actor');
-});
-
-test('no pending dispatch falls back to authored copy; resolved ones never print', () => {
+}],
+  ['no pending dispatch falls back to authored copy; resolved ones never print', () => {
   const none = withDispatches(base, [
     dispatch({ id: 'resolved', cycle: 9, title: 'RESOLVED_TITLE_TOKEN', status: 'resolved' }),
     dispatch({ id: 'lapsed', cycle: 8, title: 'LAPSED_TITLE_TOKEN', status: 'lapsed' }),
@@ -374,9 +369,8 @@ test('no pending dispatch falls back to authored copy; resolved ones never print
   assert.equal(actaDiurnaBoard(noWorld).dispatchLine, ACTA_DIURNA_NO_DISPATCH_LINE);
   const corruptWorld = { ...base, livingWorld: { dispatches: 'nope' } } as unknown as CampaignState;
   assert.equal(newestPendingActaDispatch(corruptWorld), null);
-});
-
-test('deterministic: identical campaigns give identical output and nothing is mutated', () => {
+}],
+  ['deterministic: identical campaigns give identical output and nothing is mutated', () => {
   const seeded = withDispatches(
     withChronicle(base, [
       chronicleEntry({ id: 'det', cycle: 14, headline: 'A deterministic act' }),
@@ -396,9 +390,8 @@ test('deterministic: identical campaigns give identical output and nothing is mu
     chronicleEntry({ id: 'other', cycle: 2, headline: 'Another act entirely' }),
   ]);
   assert.notEqual(actaDiurnaBoard(other).chronicleLine, first.chronicleLine);
-});
-
-test('the Veteran Citizen crier line is the same board in the city’s voice', () => {
+}],
+  ['the Veteran Citizen crier line is the same board in the city’s voice', () => {
   const board = actaDiurnaBoard(base);
   const crier = actaDiurnaCrierLine(base);
   assert.ok(crier.includes(board.moodLine));
@@ -422,13 +415,8 @@ test('the Veteran Citizen crier line is the same board in the city’s voice', (
   assert.ok(warCrier.includes('1 power stands in Hostile War:'));
   assert.ok(warCrier.includes('The war budget passes'));
   assert.ok(warCrier.includes(actaDiurnaBoard(atWar).moodLine));
-});
-
-// ---------------------------------------------------------------------------
-// The three-line bronze face (W2-LORE-91-01): the pure inscription.
-// ---------------------------------------------------------------------------
-
-test('the bronze face sets cycle + headline, war footing and the pending dispatch', () => {
+}],
+  ['the bronze face sets cycle + headline, war footing and the pending dispatch', () => {
   const face = actaDiurnaInscription(base);
   assert.equal(face.lines.length, 3);
   assert.equal(face.lines[0], 'CYCLE 1 — “Trial of Spirit Summons Issued (§9999.9999)”');
@@ -485,9 +473,8 @@ test('the bronze face sets cycle + headline, war footing and the pending dispatc
   for (const hidden of ['E2E_HIDDEN_BODY', 'RESOLVED_TITLE_E2E', 'OLD_DEMAND', 'OLD_ACTOR']) {
     assert.equal(inscribed.key.includes(hidden), false, `face leaks ${hidden}`);
   }
-});
-
-test('every face line fits ACTA_FACE_LINE_MAX and clips at a word boundary', () => {
+}],
+  ['every face line fits ACTA_FACE_LINE_MAX and clips at a word boundary', () => {
   assert.equal(ACTA_FACE_LINE_MAX, 56);
   const state = withDispatches(
     withChronicle(base, [chronicleEntry({ id: 'long', cycle: 37, headline: longHeadline() })]),
@@ -558,9 +545,8 @@ test('every face line fits ACTA_FACE_LINE_MAX and clips at a word boundary', () 
   for (const line of actaDiurnaInscription(absurd).lines) {
     assert.ok(line.length <= ACTA_FACE_LINE_MAX, `line fits: ${line}`);
   }
-});
-
-test('the face key changes iff a line changes, and reading the face never writes state', () => {
+}],
+  ['the face key changes iff a line changes, and reading the face never writes state', () => {
   const headline = 'The harbour tithe is called';
   const state = withDispatches(
     withChronicle(base, [chronicleEntry({ id: 'k', cycle: 37, headline })]),
@@ -673,63 +659,16 @@ test('the face key changes iff a line changes, and reading the face never writes
     assert.equal(next.key, next.lines.join('\n'));
     assert.equal(next.key === face.key, next.lines.join('\n') === face.lines.join('\n'));
   }
-});
-
-test('paste the numbers: the board’s stat line and name are the dossier’s', () => {
+}],
+  ['paste the numbers: the board’s stat line and name are the dossier’s', () => {
   assert.equal(ACTA_DIURNA_NAME, 'Acta Diurna');
   assert.equal(ACTA_DIURNA_ENTITY_ID, 'entity_acta_diurna');
   assert.equal(ACTA_DIURNA_CATEGORY, 'Forum Gazette');
   const board = actaDiurnaBoard(base);
   assert.equal(ACTA_DIURNA_HEADLINE_MAX, 140);
   assert.equal(board.statsLine, `Forum bulletin · Hostile War: ${cityWarFooting(base).count}`);
-});
-
-// ---------------------------------------------------------------------------
-// Geometry — the slab is proved against the walk mask and its neighbours.
-// ---------------------------------------------------------------------------
-
-type Box = { name: string; minX: number; maxX: number; minZ: number; maxZ: number };
-
-const overlaps = (a: Box, b: Box): boolean =>
-  a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-
-/** Axis gap between two boxes (negative means they overlap on that axis). */
-const axisGap = (a: Box, b: Box): number =>
-  Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minZ - a.maxZ, a.minZ - b.maxZ);
-
-/** Distance from a point to an axis-aligned box (0 when inside). */
-const pointBoxDistance = (x: number, z: number, box: Box): number => {
-  const dx = Math.max(box.minX - x, 0, x - box.maxX);
-  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
-  return Math.hypot(dx, dz);
-};
-
-/** The three civic posts' daises: 0.56 m base radius at these world XZ. */
-const CIVIC_POST_BASES = [
-  { name: 'Civic Post I', x: -1.9, z: 7.1, r: 0.56 },
-  { name: 'Civic Post II', x: 0, z: 7.9, r: 0.56 },
-  { name: 'Civic Post III', x: 1.9, z: 7.1, r: 0.56 },
-];
-
-/**
- * The buildings that already occupy the Forum's south promenade (world XZ from
- * `ImperiumWorld3DView.tsx` / the sibling story modules):
- * - the Chancery of the Veil: CHANCERY_SITE (-6.0, -9.9) 3.4 × 2.4,
- * - the Aetherium: AETHER_SITE (-0.8, 13.1) 2.8 × 2.4,
- * - the Marble court: (4.0, 11.8) 5.2 × 3.4,
- * - the Amphitheatrum bowl: 5.3..15.1 × 1.3..11.1,
- * - the Broker's Scale and the Nocturne (fountain, domus and the rest are far).
- */
-const KEEP_CLEAR: Box[] = [
-  { name: 'Chancery of the Veil', minX: -7.7, maxX: -4.3, minZ: -11.1, maxZ: -8.7 },
-  { name: 'Sanctuarium Aetheris', minX: -2.2, maxX: 0.6, minZ: 11.9, maxZ: 14.3 },
-  { name: 'The Marble court', minX: 1.4, maxX: 6.6, minZ: 10.1, maxZ: 13.5 },
-  { name: 'Amphitheatrum bowl', minX: 5.3, maxX: 15.1, minZ: 1.3, maxZ: 11.1 },
-  { name: "Broker's Scale", minX: -4.1, maxX: -2.15, minZ: 8.65, maxZ: 9.35 },
-  { name: 'The Nocturne', minX: -7.6, maxX: -3.8, minZ: 10.6, maxZ: 13.4 },
-];
-
-test('the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin', () => {
+}],
+  ['the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin', () => {
   assert.deepEqual(ACTA_DIURNA_SITE, { x: 2.9, z: 8.95, width: 2.2, depth: 0.5 });
   for (const [actual, expected] of [
     [ACTA_DIURNA_FOOTPRINT.minX, 1.8],
@@ -764,9 +703,8 @@ test('the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin', () 
   ] as const) {
     assert.equal(isWalkableWorldPoint(x, z), true, `apron point (${x.toFixed(2)}, ${z.toFixed(2)}) is on land`);
   }
-});
-
-test('the Acta Diurna slab clears the civic posts, Chancery and Aetherium', () => {
+}],
+  ['the Acta Diurna slab clears the civic posts, Chancery and Aetherium', () => {
   const site: Box = { name: 'Acta Diurna slab', ...ACTA_DIURNA_FOOTPRINT };
 
   let nearestPost = Infinity;
@@ -788,13 +726,8 @@ test('the Acta Diurna slab clears the civic posts, Chancery and Aetherium', () =
   assert.ok(gaps['Amphitheatrum bowl'] >= 0.6, 'clears the arena bowl by >= 0.6 m');
   assert.ok(gaps["Broker's Scale"] >= 0.6, 'clears the Broker’s Scale by >= 0.6 m');
   assert.ok(gaps['The Nocturne'] >= 0.6, 'clears the Nocturne by >= 0.6 m');
-});
-
-// ---------------------------------------------------------------------------
-// Wiring pins: one new pickable, one new dossier block, the veteran reads it.
-// ---------------------------------------------------------------------------
-
-test('the world view mounts exactly one new Acta Diurna pickable and the veteran reads it', async () => {
+}],
+  ['the world view mounts exactly one new Acta Diurna pickable and the veteran reads it', async () => {
   const world = await readFile(
     new URL('../components/ImperiumWorld3DView.tsx', import.meta.url),
     'utf8',
@@ -844,4 +777,94 @@ test('the world view mounts exactly one new Acta Diurna pickable and the veteran
   assert.equal(world.includes('Acta Diurna · Posted this cycle'), false, 'F-04: no “this cycle” stamp over an older act');
   assert.ok(world.includes("`Acta Diurna · Cycle ${acta.chronicle.cycle}`"), 'F-04: the header prints the act’s cycle');
   assert.equal(world.includes('The board writes nothing.'), false, 'F-04: the dossier footer stays in-world');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// The three-line bronze face (W2-LORE-91-01): the pure inscription.
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Geometry — the slab is proved against the walk mask and its neighbours.
+// ---------------------------------------------------------------------------
+
+type Box = { name: string; minX: number; maxX: number; minZ: number; maxZ: number };
+
+const overlaps = (a: Box, b: Box): boolean =>
+  a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+
+/** Axis gap between two boxes (negative means they overlap on that axis). */
+const axisGap = (a: Box, b: Box): number =>
+  Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minZ - a.maxZ, a.minZ - b.maxZ);
+
+/** Distance from a point to an axis-aligned box (0 when inside). */
+const pointBoxDistance = (x: number, z: number, box: Box): number => {
+  const dx = Math.max(box.minX - x, 0, x - box.maxX);
+  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+  return Math.hypot(dx, dz);
+};
+
+/** The three civic posts' daises: 0.56 m base radius at these world XZ. */
+const CIVIC_POST_BASES = [
+  { name: 'Civic Post I', x: -1.9, z: 7.1, r: 0.56 },
+  { name: 'Civic Post II', x: 0, z: 7.9, r: 0.56 },
+  { name: 'Civic Post III', x: 1.9, z: 7.1, r: 0.56 },
+];
+
+/**
+ * The buildings that already occupy the Forum's south promenade (world XZ from
+ * `ImperiumWorld3DView.tsx` / the sibling story modules):
+ * - the Chancery of the Veil: CHANCERY_SITE (-6.0, -9.9) 3.4 × 2.4,
+ * - the Aetherium: AETHER_SITE (-0.8, 13.1) 2.8 × 2.4,
+ * - the Marble court: (4.0, 11.8) 5.2 × 3.4,
+ * - the Amphitheatrum bowl: 5.3..15.1 × 1.3..11.1,
+ * - the Broker's Scale and the Nocturne (fountain, domus and the rest are far).
+ */
+const KEEP_CLEAR: Box[] = [
+  { name: 'Chancery of the Veil', minX: -7.7, maxX: -4.3, minZ: -11.1, maxZ: -8.7 },
+  { name: 'Sanctuarium Aetheris', minX: -2.2, maxX: 0.6, minZ: 11.9, maxZ: 14.3 },
+  { name: 'The Marble court', minX: 1.4, maxX: 6.6, minZ: 10.1, maxZ: 13.5 },
+  { name: 'Amphitheatrum bowl', minX: 5.3, maxX: 15.1, minZ: 1.3, maxZ: 11.1 },
+  { name: "Broker's Scale", minX: -4.1, maxX: -2.15, minZ: 8.65, maxZ: 9.35 },
+  { name: 'The Nocturne', minX: -7.6, maxX: -3.8, minZ: 10.6, maxZ: 13.4 },
+];
+
+
+
+// ---------------------------------------------------------------------------
+// Wiring pins: one new pickable, one new dossier block, the veteran reads it.
+// ---------------------------------------------------------------------------
+
+
+test('actaDiurna.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'actaDiurna.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

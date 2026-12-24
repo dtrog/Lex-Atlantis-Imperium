@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -7,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
 
-test('Servitude shows the per-cycle granary balance and a Buy Grain action', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Servitude shows the per-cycle granary balance and a Buy Grain action', async () => {
   const polity = await read('components/PolityView.tsx');
   assert.ok(polity.includes('SLAVE_GRAIN_BATCH,'));
   assert.ok(polity.includes('SLAVE_GRAIN_PRICE,'));
@@ -33,9 +35,8 @@ test('Servitude shows the per-cycle granary balance and a Buy Grain action', asy
   assert.ok(polity.includes('disabled={granaryFull || grainUnaffordable}'));
   assert.ok(polity.includes('Buy Grain (+{SLAVE_GRAIN_BATCH} · {SLAVE_GRAIN_PRICE} DA)'));
   assert.ok(polity.includes('Requires ${SLAVE_GRAIN_PRICE} DA to buy grain.'));
-});
-
-test('App wires Buy Grain to the pure buySlaveGrain action', async () => {
+}],
+  ['App wires Buy Grain to the pure buySlaveGrain action', async () => {
   const app = await read('App.tsx');
   assert.ok(app.includes('  buySlaveGrain,'));
   assert.ok(app.includes('onBuySlaveGrain={() => {'));
@@ -46,4 +47,26 @@ test('App wires Buy Grain to the pure buySlaveGrain action', async () => {
   assert.ok(segment.includes('return res.state;'));
   assert.ok(segment.includes('showToast(res.message);'));
   assert.ok(segment.includes('if (res.ok) audioEngine.playCoins();'));
+}],
+];
+
+
+test('wave20SlaveFoodUi.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave20SlaveFoodUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

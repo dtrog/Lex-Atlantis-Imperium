@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -100,7 +101,8 @@ function readGlb() {
   return { bytes, doc };
 }
 
-test('Eclipse Cathedral GLB parses as one static two-material mesh inside every budget', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Eclipse Cathedral GLB parses as one static two-material mesh inside every budget', () => {
   const manifest = readManifest();
   const { bytes, doc } = readGlb();
   const summary = manifest.summary;
@@ -173,13 +175,8 @@ test('Eclipse Cathedral GLB parses as one static two-material mesh inside every 
   assert.equal(manifest.site.z, -32);
   assert.equal(manifest.materials.EclipseFront.emissionStrength, 1.6);
   assert.equal(manifest.materials.EclipseWall.tileMetres ?? 2, 2);
-});
-
-function bboxOf(min: number[], max: number[]) {
-  return [max[0] - min[0], max[1] - min[1], max[2] - min[2]].map((v) => Math.round(v * 100) / 100);
-}
-
-test('All four Eclipse Cathedral JPEGs are real, correctly sized and under their byte caps, with matching shas', () => {
+}],
+  ['All four Eclipse Cathedral JPEGs are real, correctly sized and under their byte caps, with matching shas', () => {
   const manifest = readManifest();
   assert.equal(manifest.textures.length, 4);
   for (const entry of manifest.textures) {
@@ -215,9 +212,8 @@ test('All four Eclipse Cathedral JPEGs are real, correctly sized and under their
   ]) {
     assert.equal(existsSync(join(ROOT, rel)), true, rel);
   }
-});
-
-test('Manifest records provenance, GIMP build inputs, site, rebuild command and honest limits', () => {
+}],
+  ['Manifest records provenance, GIMP build inputs, site, rebuild command and honest limits', () => {
   const manifest = readManifest();
   assert.ok(manifest.prompt.provider.length > 0, 'prompt provider');
   assert.ok(manifest.prompt.model.length > 0, 'prompt model');
@@ -267,9 +263,8 @@ test('Manifest records provenance, GIMP build inputs, site, rebuild command and 
   } else {
     assert.ok(['pending', 'not_measured'].includes(manifest.pixelGate.status), 'pixelGate must be measured or explicitly pending');
   }
-});
-
-test('Wiring: loader, texture disposal and both cleanup markers exist in ImperiumWorld3DView and the E2E asserts the marker', () => {
+}],
+  ['Wiring: loader, texture disposal and both cleanup markers exist in ImperiumWorld3DView and the E2E asserts the marker', () => {
   const component = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(component.includes("'/models/eclipse_cathedral.glb'"), 'GLTFLoader block loads the new GLB');
   assert.ok(component.includes('eclipseCathedralTextures'), 'texture disposal array exists');
@@ -288,7 +283,15 @@ test('Wiring: loader, texture disposal and both cleanup markers exist in Imperiu
   const doc = readFileSync(join(ROOT, 'docs/civic-art-direction.md'), 'utf8');
   assert.ok(doc.includes('Eclipse Cathedral'), 'art direction paragraph exists');
   assert.ok(doc.includes('eclipse_cathedral.py'), 'rebuild command is documented');
-});
+}],
+];
+
+function bboxOf(min: number[], max: number[]) {
+  return [max[0] - min[0], max[1] - min[1], max[2] - min[2]].map((v) => Math.round(v * 100) / 100);
+}
+
+
+
 
 function jpegDimensions(bytes: Buffer): [number, number] {
   let i = 2;
@@ -310,3 +313,23 @@ function jpegDimensions(bytes: Buffer): [number, number] {
   }
   throw new Error('JPEG has no SOF marker');
 }
+
+test('eclipseCathedralAsset.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'eclipseCathedralAsset.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

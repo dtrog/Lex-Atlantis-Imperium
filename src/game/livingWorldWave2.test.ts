@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 2 schema coverage: the two new dispatch kinds (`alliance_offer`,
  * `npc_scandal`) and the durable arena wager. These tests only exercise the
@@ -110,7 +111,8 @@ const NPC_SCANDAL: WorldDispatch = {
   payload: { agentId: 'ag1', targetId: 'ag2', severity: 42 },
 };
 
-test('the normalizer accepts minimal valid alliance_offer and npc_scandal dispatches', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the normalizer accepts minimal valid alliance_offer and npc_scandal dispatches', () => {
   const state = normalizeLivingWorld(wrap({ dispatches: [ALLIANCE_OFFER, NPC_SCANDAL] }));
   assert.equal(state.dispatches.length, 2);
 
@@ -131,9 +133,8 @@ test('the normalizer accepts minimal valid alliance_offer and npc_scandal dispat
   const roundTripped = normalizeLivingWorld(JSON.parse(JSON.stringify(state)));
   assert.deepEqual(roundTripped, state);
   assert.deepEqual(normalizeLivingWorld(state), state);
-});
-
-test('alliance_offer accepts every documented term and rejects a malformed payload', () => {
+}],
+  ['alliance_offer accepts every documented term and rejects a malformed payload', () => {
   const terms = ['pact', 'trade', 'tribute'] as const;
   const dispatches = terms.map((term, index) =>
     rawDispatch({
@@ -181,9 +182,8 @@ test('alliance_offer accepts every documented term and rejects a malformed paylo
     })
   );
   assert.deepEqual(rejected.dispatches, []);
-});
-
-test('npc_scandal rejects a missing agent and clamps severity to 0..100', () => {
+}],
+  ['npc_scandal rejects a missing agent and clamps severity to 0..100', () => {
   const rejected = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -273,9 +273,8 @@ test('npc_scandal rejects a missing agent and clamps severity to 0..100', () => 
     ),
     [null, null, null]
   );
-});
-
-test('unknown dispatch kinds still drop and a legacy container normalizes unchanged', () => {
+}],
+  ['unknown dispatch kinds still drop and a legacy container normalizes unchanged', () => {
   const legacy: LivingWorldState = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -353,9 +352,8 @@ test('unknown dispatch kinds still drop and a legacy container normalizes unchan
   // A legacy save without the new kinds is left exactly as it was.
   assert.deepEqual(normalizeLivingWorld(JSON.parse(JSON.stringify(legacy))), legacy);
   assert.deepEqual(ensureLivingWorld({ livingWorld: legacy } as CampaignState), legacy);
-});
-
-test('an arenaWager-bearing CombatState round-trips and stays a valid save', () => {
+}],
+  ['an arenaWager-bearing CombatState round-trips and stays a valid save', () => {
   const campaign: CampaignState = createInitialCampaign(PROFILE);
   const combat = {
     ...createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
@@ -380,9 +378,34 @@ test('an arenaWager-bearing CombatState round-trips and stays a valid save', () 
   const settledRestored = JSON.parse(JSON.stringify(settled));
   assert.equal(isValidCombatState(settledRestored), true);
   assert.equal(settledRestored.arenaWager.settled, true);
-});
-
-test('the empty container still has no dispatches and stays normalize-stable', () => {
+}],
+  ['the empty container still has no dispatches and stays normalize-stable', () => {
   assert.deepEqual(normalizeLivingWorld(undefined), createEmptyLivingWorld());
   assert.deepEqual(normalizeLivingWorld(createEmptyLivingWorld()), createEmptyLivingWorld());
+}],
+];
+
+
+
+
+
+
+test('livingWorldWave2.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldWave2.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

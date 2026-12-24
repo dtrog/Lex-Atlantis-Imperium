@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,16 +15,16 @@ function resolveAsset(webPath: string): string {
   return path.join(REPO_ROOT, rel);
 }
 
-test('every ASSET_PATHS entry resolves to a real file', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every ASSET_PATHS entry resolves to a real file', () => {
   const entries = Object.entries(ASSET_PATHS) as Array<[string, string]>;
   const missing: string[] = [];
   for (const [key, webPath] of entries) {
     if (!fs.existsSync(resolveAsset(webPath))) missing.push(`${key} -> ${webPath}`);
   }
   assert.deepEqual(missing, [], `missing artwork files: ${missing.join(', ')}`);
-});
-
-test('the generated lore-artwork plates are all present', () => {
+}],
+  ['the generated lore-artwork plates are all present', () => {
   const expected = [
     'lore_eugenicist.jpg',
     'lore_genetics_lab.jpg',
@@ -51,9 +52,8 @@ test('the generated lore-artwork plates are all present', () => {
   const files = fs.readdirSync(IMAGES_DIR);
   assert.equal(files.filter((f) => f.endsWith('.svg')).length, 0, 'no legacy .svg image plates should remain');
   assert.ok(files.filter((f) => f.startsWith('lore_') && f.endsWith('.jpg')).length >= 20);
-});
-
-test('all 23 new character portrait and system diagram plates resolve and map via getCharacterPortrait', () => {
+}],
+  ['all 23 new character portrait and system diagram plates resolve and map via getCharacterPortrait', () => {
   const requiredKeys: Array<keyof typeof ASSET_PATHS> = [
     'spouseFemalePortrait',
     'spouseMalePortrait',
@@ -104,4 +104,27 @@ test('all 23 new character portrait and system diagram plates resolve and map vi
   assert.equal(getCharacterPortrait('beast', { species: 'Dire Wolf' }), ASSET_PATHS.beastWolfPortrait);
   assert.equal(getCharacterPortrait('enemy', { archetype: 'murmillo' }), ASSET_PATHS.enemyGladiatorPortrait);
   assert.equal(getCharacterPortrait('enemy', { archetype: 'regulator' }), ASSET_PATHS.enemyRegulatorPortrait);
+}],
+];
+
+
+
+test('artwork.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'artwork.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

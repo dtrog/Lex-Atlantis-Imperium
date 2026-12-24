@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -16,7 +17,8 @@ const PROFILE = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-test('deposit then settle raises opposition, imperial suspicion, and returns a reprisal', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['deposit then settle raises opposition, imperial suspicion, and returns a reprisal', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const oppBefore = base.oppositionPower;
   const suspBefore = base.imperialSuspicion;
@@ -41,9 +43,8 @@ test('deposit then settle raises opposition, imperial suspicion, and returns a r
   assert.equal(settled.state.atrocityDebts!.length, 0, 'settled debt is removed');
   assert.equal(settled.state.oppositionPower, clamp(oppBefore + Math.round(80 / 4), 0, 100));
   assert.equal(settled.state.imperialSuspicion, clamp(suspBefore + Math.round(80 / 10), 0, 100));
-});
-
-test('severity is clamped to 0..100 and only due debts settle', () => {
+}],
+  ['severity is clamped to 0..100 and only due debts settle', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
 
   let state = depositAtrocityDebt(base, 'betrayal', 150, 'oversevere');
@@ -56,9 +57,8 @@ test('severity is clamped to 0..100 and only due debts settle', () => {
   const next: CampaignState = { ...state, cycle: base.cycle + 1 };
   const settled = settleAtrocityDebt(next);
   assert.equal(settled.state.atrocityDebts!.length, 1, 'only the soonest debt is due');
-});
-
-test('wired eugenics and slavery debts settle on the documented formulas', () => {
+}],
+  ['wired eugenics and slavery debts settle on the documented formulas', () => {
   const base = createInitialCampaign(PROFILE);
 
   // Eugenics culls are wired by eugenicsEngine (termination severity 60,
@@ -78,9 +78,8 @@ test('wired eugenics and slavery debts settle on the documented formulas', () =>
   assert.equal(settled.state.oppositionPower, clamp(base.oppositionPower + Math.round(35 / 5), 0, 100));
   assert.equal(settled.state.imperialSuspicion, base.imperialSuspicion);
   assert.ok(settled.reprisals.some((r) => r.includes('slavery debt')));
-});
-
-test('a purge debt grieves the spouse', () => {
+}],
+  ['a purge debt grieves the spouse', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     spouseState: { ...initialSpouseState(), grievance: 10 },
@@ -95,9 +94,8 @@ test('a purge debt grieves the spouse', () => {
   assert.equal(settled.state.oppositionPower, clamp(oppBefore + Math.round(60 / 3), 0, 100));
   assert.equal(settled.state.spouseState!.grievance, 10 + Math.round(60 / 2));
   assert.ok(settled.reprisals.some((r) => r.includes('purge debt')));
-});
-
-test('every atrocity kind settles to a typed, NaN-free reprisal', () => {
+}],
+  ['every atrocity kind settles to a typed, NaN-free reprisal', () => {
   const kinds: AtrocityKind[] = ['torture', 'purge', 'eugenics', 'slavery', 'propaganda', 'betrayal'];
   for (const kind of kinds) {
     const base: CampaignState = {
@@ -116,9 +114,8 @@ test('every atrocity kind settles to a typed, NaN-free reprisal', () => {
     assert.ok(Number.isFinite(settled.state.imperialSuspicion), `${kind} leaves finite suspicion`);
     assert.ok(Number.isFinite(settled.state.spouseState!.grievance), `${kind} leaves finite grievance`);
   }
-});
-
-test('corrupt debt entries settle to finite, bounded values instead of poisoning the campaign', () => {
+}],
+  ['corrupt debt entries settle to finite, bounded values instead of poisoning the campaign', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     oppositionPower: Number.NaN,
@@ -136,4 +133,30 @@ test('corrupt debt entries settle to finite, bounded values instead of poisoning
   assert.equal(settled.state.atrocityDebts!.length, 0, 'both debts settle');
   assert.ok(Number.isFinite(settled.state.oppositionPower), 'opposition stays finite');
   assert.ok(Number.isFinite(settled.state.imperialSuspicion), 'suspicion stays finite');
+}],
+];
+
+
+
+
+
+
+test('atrocityDebt.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'atrocityDebt.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

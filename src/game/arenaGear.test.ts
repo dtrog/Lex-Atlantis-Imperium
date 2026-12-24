@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -29,50 +30,34 @@ function beastFixture(overrides: Partial<BeastCompanion> = {}): BeastCompanion {
   };
 }
 
-test('isHybridBeast flags hybrid, cross and chimera species keywords', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['isHybridBeast flags hybrid, cross and chimera species keywords', () => {
   assert.equal(isHybridBeast(beastFixture({ species: 'Aurelian Hybrid-Lion' })), true);
   assert.equal(isHybridBeast(beastFixture({ species: 'Cross-bred Aurochs' })), true);
   assert.equal(isHybridBeast(beastFixture({ species: 'Chimera of the Void' })), true);
   // Matching is case-insensitive.
   assert.equal(isHybridBeast(beastFixture({ species: 'HYBRID LEOPARD' })), true);
-});
-
-test('isHybridBeast flags every hybrid mutation tag', () => {
+}],
+  ['isHybridBeast flags every hybrid mutation tag', () => {
   for (const mutation of ['cross_species', 'genetic_splice', 'sentient_hybrid']) {
     assert.equal(isHybridBeast(beastFixture({ mutations: [mutation] })), true, mutation);
   }
-});
-
-test('isHybridBeast returns false for plain species and non-hybrid mutations', () => {
+}],
+  ['isHybridBeast returns false for plain species and non-hybrid mutations', () => {
   assert.equal(isHybridBeast(beastFixture({ species: 'lion' })), false);
   assert.equal(isHybridBeast(beastFixture({ species: 'bear' })), false);
   assert.equal(isHybridBeast(beastFixture({ mutations: ['radiation_glow'] })), false);
   assert.equal(isHybridBeast(beastFixture({})), false);
-});
-
-const PROFILE = {
-  name: 'Lucia Vex',
-  gender: 'female' as const,
-  roleId: 'tactician' as const,
-  companionId: 'sentinel' as const,
-  sigilId: 'trident' as const,
-  traitIds: ['silver_tongued' as const],
-};
-
-function campaignWith(overrides: Partial<CampaignState> = {}): CampaignState {
-  return { ...createInitialCampaign(PROFILE), dinarii: 1000, ...overrides };
-}
-
-test('buyArenaWeapon pays cost and records ownership in the armory', () => {
+}],
+  ['buyArenaWeapon pays cost and records ownership in the armory', () => {
   const before = campaignWith();
   const res = buyArenaWeapon(before, 'gladius');
   assert.equal(res.ok, true);
   assert.equal(res.state.dinarii, before.dinarii - 80, 'gladius costs 80 DA');
   assert.deepEqual(res.state.arenaArmory, ['gladius']);
   assert.equal(buyArenaWeapon(res.state, 'gladius').ok, false, 'cannot buy twice');
-});
-
-test('buyArenaWeapon rejects gear above the current circuit tier', () => {
+}],
+  ['buyArenaWeapon rejects gear above the current circuit tier', () => {
   const tierZero = campaignWith();
   const low = buyArenaWeapon(tierZero, 'laurel_dominator'); // requires tier 2
   assert.equal(low.ok, false);
@@ -81,9 +66,8 @@ test('buyArenaWeapon rejects gear above the current circuit tier', () => {
   const highRecord: ArenaRecord = { tournamentsHeld: 8, tournamentsWon: 8, spectacleHigh: 50, crowdFervor: 40 };
   const tierThree = campaignWith({ arenaRecord: highRecord });
   assert.equal(buyArenaWeapon(tierThree, 'laurel_dominator').ok, true);
-});
-
-test('equipArenaWeapon fits an owned weapon to a loadout and refuses unowned gear', () => {
+}],
+  ['equipArenaWeapon fits an owned weapon to a loadout and refuses unowned gear', () => {
   const bought = buyArenaWeapon(campaignWith(), 'gladius').state;
   const equipped = equipArenaWeapon(bought, 'child:heir_test', 'gladius');
   assert.equal(equipped.ok, true);
@@ -91,9 +75,8 @@ test('equipArenaWeapon fits an owned weapon to a loadout and refuses unowned gea
 
   assert.equal(equipArenaWeapon(bought, 'child:heir_test', 'falx').ok, false, 'falx is not owned yet');
   assert.equal(equipArenaWeapon(bought, '', 'gladius').ok, false, 'a loadout key is required');
-});
-
-test('arenaWeaponForFighter resolves a beast fitting for its hybrid racing entry', () => {
+}],
+  ['arenaWeaponForFighter resolves a beast fitting for its hybrid racing entry', () => {
   const campaign = campaignWith({
     arenaArmory: ['rubber_chicken'],
     arenaWeaponLoadouts: { 'beast:beast_x': 'rubber_chicken' },
@@ -107,9 +90,8 @@ test('arenaWeaponForFighter resolves a beast fitting for its hybrid racing entry
   );
   assert.equal(arenaWeaponForFighter(campaign, 'child', 'beast_x'), undefined);
   assert.equal(arenaWeaponForFighter(campaign, 'beast', 'missing'), undefined);
-});
-
-test('the armory roster matches the documented gear table (docs/arena-breeding-gambling.md §III)', () => {
+}],
+  ['the armory roster matches the documented gear table (docs/arena-breeding-gambling.md §III)', () => {
   const expected: Record<string, { cost: number; attack: number; spectacle: number }> = {
     rubber_chicken: { cost: 40, attack: 0, spectacle: 18 },
     man_dress: { cost: 50, attack: 0, spectacle: 16 },
@@ -139,18 +121,16 @@ test('the armory roster matches the documented gear table (docs/arena-breeding-g
   }
   assert.equal(getArenaWeapon('laurel_dominator')?.requiresCircuitTier, 2, 'Laurel of the Dominator is gated to circuit tier 2');
   assert.equal(getArenaWeapon('pram_of_the_fallen')?.requiresCircuitTier, 1, 'Gilded Pram of the Fallen is gated to circuit tier 1');
-});
-
-test('buyArenaWeapon refuses when the purse is too light', () => {
+}],
+  ['buyArenaWeapon refuses when the purse is too light', () => {
   const poor: CampaignState = { ...campaignWith(), dinarii: 39 };
   const res = buyArenaWeapon(poor, 'rubber_chicken');
   assert.equal(res.ok, false);
   assert.match(res.message, /40 DA/);
   assert.equal(res.state.dinarii, 39, 'a refused purchase leaves the purse untouched');
   assert.equal(res.state.arenaArmory, undefined, 'a refused purchase records nothing');
-});
-
-test('unequipArenaWeapon strips only the chosen loadout and refuses unfitted or unknown keys', () => {
+}],
+  ['unequipArenaWeapon strips only the chosen loadout and refuses unfitted or unknown keys', () => {
   const campaign = campaignWith({
     arenaArmory: ['gladius', 'rubber_chicken'],
     arenaWeaponLoadouts: {
@@ -182,9 +162,8 @@ test('unequipArenaWeapon strips only the chosen loadout and refuses unfitted or 
   const noMap = unequipArenaWeapon(campaignWith(), 'beast:beast_x');
   assert.equal(noMap.ok, false);
   assert.equal(noMap.message, 'No arena gear fitted to that fighter.');
-});
-
-test('unequipArenaWeapon strips the beast:/hybrid: twin fitting in both directions', () => {
+}],
+  ['unequipArenaWeapon strips the beast:/hybrid: twin fitting in both directions', () => {
   const campaign = campaignWith({
     arenaArmory: ['gladius', 'rubber_chicken'],
     arenaWeaponLoadouts: {
@@ -226,9 +205,8 @@ test('unequipArenaWeapon strips the beast:/hybrid: twin fitting in both directio
   assert.equal(refused.ok, false);
   assert.equal(refused.state, bare);
   assert.equal(refused.message, 'No arena gear fitted to that fighter.');
-});
-
-test('normalizeArenaWeaponLoadouts keeps only known kinds and weapon ids and drops corrupt shapes', () => {
+}],
+  ['normalizeArenaWeaponLoadouts keeps only known kinds and weapon ids and drops corrupt shapes', () => {
   assert.deepEqual(normalizeArenaWeaponLoadouts(null), {});
   assert.deepEqual(normalizeArenaWeaponLoadouts('nope'), {});
   assert.deepEqual(normalizeArenaWeaponLoadouts([]), {});
@@ -259,9 +237,8 @@ test('normalizeArenaWeaponLoadouts keeps only known kinds and weapon ids and dro
     'slave:s1': 'falx',
     'ally:battle_a': 'beast_goad',
   });
-});
-
-test('normalizeArenaWeaponLoadouts caps at 64 valid entries and corrupt leading rows never evict valid ones', () => {
+}],
+  ['normalizeArenaWeaponLoadouts caps at 64 valid entries and corrupt leading rows never evict valid ones', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < 40; i += 1) {
     raw[`corrupt${i}`] = 'gladius';
@@ -277,4 +254,50 @@ test('normalizeArenaWeaponLoadouts caps at 64 valid entries and corrupt leading 
   assert.equal(keys[0], 'slave:valid0', 'corrupt leading rows are skipped, not counted');
   assert.equal(keys[63], 'slave:valid63');
   assert.equal(normalized['slave:valid64'], undefined);
+}],
+];
+
+
+
+const PROFILE = {
+  name: 'Lucia Vex',
+  gender: 'female' as const,
+  roleId: 'tactician' as const,
+  companionId: 'sentinel' as const,
+  sigilId: 'trident' as const,
+  traitIds: ['silver_tongued' as const],
+};
+
+function campaignWith(overrides: Partial<CampaignState> = {}): CampaignState {
+  return { ...createInitialCampaign(PROFILE), dinarii: 1000, ...overrides };
+}
+
+
+
+
+
+
+
+
+
+
+
+test('arenaGear.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaGear.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

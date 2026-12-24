@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -39,7 +40,8 @@ const defaultProfile = {
   sigilId: 'aquila' as const,
 };
 
-test('createCombatEncounter and executeMove emit deterministic move visual events while keeping floatingEffects empty', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['createCombatEncounter and executeMove emit deterministic move visual events while keeping floatingEffects empty', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   const initial = createCombatEncounter(nation, 'siege', campaign);
@@ -63,9 +65,8 @@ test('createCombatEncounter and executeMove emit deterministic move visual event
     toX: 0,
     toY: 1,
   });
-});
-
-test('executeAbility emits attack, hit, combo, overload splash, heal, shield, and defeat events accurately', () => {
+}],
+  ['executeAbility emits attack, hit, combo, overload splash, heal, shield, and defeat events accurately', () => {
   const campaign = createInitialCampaign({ ...defaultProfile, roleId: 'tactician', companionId: 'justiciar' });
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'assassination', campaign);
@@ -125,9 +126,8 @@ test('executeAbility emits attack, hit, combo, overload splash, heal, shield, an
   assert.ok(voidEvents.some((e) => e.kind === 'combo' && e.comboId === 'lex_annihilation'));
   assert.ok(voidEvents.some((e) => e.kind === 'hit' && e.shieldDamage === 20));
   assert.ok(voidEvents.some((e) => e.kind === 'heal' && e.unitId === 'companion' && (e.healAmount ?? 0) >= 8));
-});
-
-test('executeEnemyTurn emits ordered stepIndex beats including stun_recover, move, attack, hit, and defeat', () => {
+}],
+  ['executeEnemyTurn emits ordered stepIndex beats including stun_recover, move, attack, hit, and defeat', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'assassination', campaign);
@@ -156,9 +156,8 @@ test('executeEnemyTurn emits ordered stepIndex beats including stun_recover, mov
   assert.ok(events.some((e) => e.kind === 'hit' && e.unitId === 'hero' && e.defeated === true));
   assert.ok(events.some((e) => e.kind === 'defeat' && e.unitId === 'hero'));
   assert.ok(events.some((e) => e.kind === 'stun_recover' && e.unitId === 'enemy_sniper' && e.stepIndex === 2));
-});
-
-test('activateCompanionGuidance and triggerSwarmOverwatch emit deterministic JSON-serializable events', () => {
+}],
+  ['activateCompanionGuidance and triggerSwarmOverwatch emit deterministic JSON-serializable events', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const swarmId = campaign.swarms?.[0]?.id;
   const nation = campaign.nations[0];
@@ -184,9 +183,8 @@ test('activateCompanionGuidance and triggerSwarmOverwatch emit deterministic JSO
   const buffed2 = activateCompanionGuidance(initial, campaign.profile.companionId);
   const overwatched2 = triggerSwarmOverwatch(buffed2, campaign);
   assert.deepEqual(overwatched2.lastActionEvents, overwatched.lastActionEvents);
-});
-
-test('saveSystem accepts both new CombatState with visual events and legacy CombatState without them', () => {
+}],
+  ['saveSystem accepts both new CombatState with visual events and legacy CombatState without them', () => {
   const storage = createMemoryStorage();
   const base = createInitialCampaign(defaultProfile);
   const campaign = {
@@ -222,9 +220,8 @@ test('saveSystem accepts both new CombatState with visual events and legacy Comb
   const imported = parseImportedSaveJson(JSON.stringify(legacyPayload));
   assert.equal(imported.ok, true);
   assert.equal(imported.payload?.combat?.lastActionSeq, undefined);
-});
-
-test('Overload AoE splash KO does not double-count enemiesDefeated or emit duplicate defeat events', () => {
+}],
+  ['Overload AoE splash KO does not double-count enemiesDefeated or emit duplicate defeat events', () => {
   const campaign = createInitialCampaign({ ...defaultProfile, roleId: 'tactician', companionId: 'justiciar' });
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'assassination', campaign);
@@ -250,9 +247,8 @@ test('Overload AoE splash KO does not double-count enemiesDefeated or emit dupli
   assert.equal(enforcerDefeats.length, 1);
   assert.equal(after.units.find((u) => u.id === 'enemy_enforcer')?.hp, 0);
   assert.ok((after.units.find((u) => u.id === 'enemy_regulator')?.hp ?? 0) > 0);
-});
-
-test('Overload AoE splash damage is preserved on surviving adjacent target in hitTargets', () => {
+}],
+  ['Overload AoE splash damage is preserved on surviving adjacent target in hitTargets', () => {
   const campaign = createInitialCampaign({ ...defaultProfile, roleId: 'tactician', companionId: 'justiciar' });
   const nation = campaign.nations[0];
   const base = createCombatEncounter(nation, 'assassination', campaign);
@@ -275,9 +271,8 @@ test('Overload AoE splash damage is preserved on surviving adjacent target in hi
 
   assert.equal(enforcerWithout.hp - enforcerWith.hp, 14);
   assert.equal(withOverload.enemiesDefeated, 0);
-});
-
-test('3-adjacent charged-enemy Overload AoE emits strictly unique floatingEffects and log IDs while resolving splash damage/KO', () => {
+}],
+  ['3-adjacent charged-enemy Overload AoE emits strictly unique floatingEffects and log IDs while resolving splash damage/KO', () => {
   const campaign = createInitialCampaign({ ...defaultProfile, roleId: 'tactician', companionId: 'justiciar' });
   const nation = campaign.nations[0];
   const base = createCombatEncounter(nation, 'assassination', campaign);
@@ -327,9 +322,8 @@ test('3-adjacent charged-enemy Overload AoE emits strictly unique floatingEffect
   assert.equal(new Set(koLogIds).size, koLogIds.length);
   assert.equal(afterKo.enemiesDefeated, 1);
   assert.equal(afterKo.units.find((u) => u.id === 'enemy_regulator')?.hp, 0);
-});
-
-test('sub-millisecond consecutive move, ability, guidance, overwatch, and enemy turn calls yield strictly unique log and floatingEffect IDs', () => {
+}],
+  ['sub-millisecond consecutive move, ability, guidance, overwatch, and enemy turn calls yield strictly unique log and floatingEffect IDs', () => {
   const campaign = createInitialCampaign({ ...defaultProfile, roleId: 'tactician', companionId: 'justiciar' });
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'siege', campaign, {
@@ -392,9 +386,8 @@ test('sub-millisecond consecutive move, ability, guidance, overwatch, and enemy 
     allFloatingIds.length,
     `duplicate floatingEffect IDs: ${allFloatingIds.join(', ')}`
   );
-});
-
-test('executeNpcAlliesTurn preserves enemy-turn lastActionEvents and floatingEffects with monotonic stepIndex', () => {
+}],
+  ['executeNpcAlliesTurn preserves enemy-turn lastActionEvents and floatingEffects with monotonic stepIndex', () => {
   const campaign = createInitialCampaign(defaultProfile);
   campaign.activePetId = 'beast_gilded_falcon';
   const falcon = campaign.pets.find((p) => p.id === 'beast_gilded_falcon');
@@ -447,5 +440,35 @@ test('executeNpcAlliesTurn preserves enemy-turn lastActionEvents and floatingEff
   assert.ok(
     afterNpc.floatingEffects.length >= enemyFloatingCount,
     'Enemy floating damage numbers must be preserved after NPC ally turn'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('combatAnimation.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'combatAnimation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

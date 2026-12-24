@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * W2-RED-91-01 — the first-blood Thumb is truthful.
  *
@@ -97,69 +98,73 @@ const MATRIX: Array<{ verdict: SpectacleVerdict | undefined; label: string; kill
   { verdict: 'slay', label: 'slay', kills: true },
 ];
 
-for (const row of MATRIX) {
-  test(`first-blood settlement — ${row.label}: ${row.kills ? 'kills, queues remains and writes the execution deed' : 'leaves the boy alive with no remains and no kill deed'}`, () => {
-    const before = fresh({ unterkind: [VICTIM] });
-    const after = settleMadchenBout(before, VICTIM, row.verdict);
-    const girl = after.dynasty.heirs[0];
-    const record = madchenBloodRiteRecord(girl);
+// The four First Blood Thumb matrix rows are separate named cases; the body runs once per row.
+const runMatrixRow = (row: (typeof MATRIX)[number]) => (): void => {
+  const before = fresh({ unterkind: [VICTIM] });
+  const after = settleMadchenBout(before, VICTIM, row.verdict);
+  const girl = after.dynasty.heirs[0];
+  const record = madchenBloodRiteRecord(girl);
 
-    // First Blood seals on every victory, whatever the Thumb.
-    assert.equal(girl.madchen?.firstBloodCycle, before.cycle, 'First Blood seals on the victory');
-    assert.equal(record.completed, 1, 'First Blood is the first sealed blood');
-    assert.equal(record.fatalities, row.verdict === 'slay' ? 1 : 0, 'fatalities tick only for slay');
-    assert.equal(record.humiliations, row.verdict === 'humiliate' ? 1 : 0, 'humiliations tick only for humiliate');
+  // First Blood seals on every victory, whatever the Thumb.
+  assert.equal(girl.madchen?.firstBloodCycle, before.cycle, 'First Blood seals on the victory');
+  assert.equal(record.completed, 1, 'First Blood is the first sealed blood');
+  assert.equal(record.fatalities, row.verdict === 'slay' ? 1 : 0, 'fatalities tick only for slay');
+  assert.equal(record.humiliations, row.verdict === 'humiliate' ? 1 : 0, 'humiliations tick only for humiliate');
 
-    // Roster: only slay removes the male Unterkind from campaign.unterkind.
-    const rosterIds = (after.unterkind ?? []).map((u) => u.id);
-    if (row.kills) {
-      assert.deepEqual(rosterIds, [], 'slay removes the male Unterkind from campaign.unterkind');
-    } else {
-      assert.deepEqual(rosterIds, [VICTIM.id], `${row.label} leaves the male Unterkind in campaign.unterkind`);
-      assert.equal((after.unterkind ?? [])[0], (before.unterkind ?? [])[0], 'the roster entry itself is untouched');
-    }
+  // Roster: only slay removes the male Unterkind from campaign.unterkind.
+  const rosterIds = (after.unterkind ?? []).map((u) => u.id);
+  if (row.kills) {
+    assert.deepEqual(rosterIds, [], 'slay removes the male Unterkind from campaign.unterkind');
+  } else {
+    assert.deepEqual(rosterIds, [VICTIM.id], `${row.label} leaves the male Unterkind in campaign.unterkind`);
+    assert.equal((after.unterkind ?? [])[0], (before.unterkind ?? [])[0], 'the roster entry itself is untouched');
+  }
 
-    // Remains: only slay queues a body for the Libitinarius.
-    const remains = after.remains ?? [];
-    if (row.kills) {
-      assert.equal(remains.length, 1, 'slay queues exactly one remains record at settlement');
-      assert.equal(remains[0].name, VICTIM.name);
-      assert.match(remains[0].cause, /first kill on the sand/i);
-    } else {
-      assert.deepEqual(remains, [], `${row.label} leaves no remains`);
-    }
+  // Remains: only slay queues a body for the Libitinarius.
+  const remains = after.remains ?? [];
+  if (row.kills) {
+    assert.equal(remains.length, 1, 'slay queues exactly one remains record at settlement');
+    assert.equal(remains[0].name, VICTIM.name);
+    assert.match(remains[0].cause, /first kill on the sand/i);
+  } else {
+    assert.deepEqual(remains, [], `${row.label} leaves no remains`);
+  }
 
-    // Deed: only slay writes the execution kill deed.
-    const deeds = after.deeds ?? [];
-    if (row.kills) {
-      const executions = deeds.filter((d) => d.kind === 'execution');
-      assert.equal(executions.length, 1, 'slay writes one execution deed');
-      assert.match(executions[0].note, new RegExp(`took her first kill — ${VICTIM.name} died on the sand`));
-      assert.equal(deeds.length, 1, 'slay writes no other deed in this settlement');
-    } else {
-      assert.deepEqual(deeds, [], `${row.label} writes no kill deed`);
-    }
+  // Deed: only slay writes the execution kill deed.
+  const deeds = after.deeds ?? [];
+  if (row.kills) {
+    const executions = deeds.filter((d) => d.kind === 'execution');
+    assert.equal(executions.length, 1, 'slay writes one execution deed');
+    assert.match(executions[0].note, new RegExp(`took her first kill — ${VICTIM.name} died on the sand`));
+    assert.equal(deeds.length, 1, 'slay writes no other deed in this settlement');
+  } else {
+    assert.deepEqual(deeds, [], `${row.label} writes no kill deed`);
+  }
 
-    // Briefing: a non-lethal Thumb must never claim a kill.
-    if (row.kills) {
-      assert.match(after.markusBriefing, /took her first kill — .* lies on the sand/i);
-      assert.match(after.markusBriefing, /First Blood is sealed/i);
-    } else {
-      assert.doesNotMatch(after.markusBriefing, /kill|died|lies on the sand/i, `${row.label} briefing claims no kill`);
-      assert.match(after.markusBriefing, /seals First Blood against the male Unterkind|First Blood is sealed/i);
-      if (row.verdict === 'humiliate') assert.match(after.markusBriefing, /no blood is spilled/i);
-      else assert.match(after.markusBriefing, /lives/i);
-      if (row.verdict === 'spare') assert.match(after.markusBriefing, /spared/i);
-      if (row.verdict === undefined) assert.match(after.markusBriefing, /no Thumb is given/i);
-    }
+  // Briefing: a non-lethal Thumb must never claim a kill.
+  if (row.kills) {
+    assert.match(after.markusBriefing, /took her first kill — .* lies on the sand/i);
+    assert.match(after.markusBriefing, /First Blood is sealed/i);
+  } else {
+    assert.doesNotMatch(after.markusBriefing, /kill|died|lies on the sand/i, `${row.label} briefing claims no kill`);
+    assert.match(after.markusBriefing, /seals First Blood against the male Unterkind|First Blood is sealed/i);
+    if (row.verdict === 'humiliate') assert.match(after.markusBriefing, /no blood is spilled/i);
+    else assert.match(after.markusBriefing, /lives/i);
+    if (row.verdict === 'spare') assert.match(after.markusBriefing, /spared/i);
+    if (row.verdict === undefined) assert.match(after.markusBriefing, /no Thumb is given/i);
+  }
 
-    // The purse and the fighter XP still pay on every victory.
-    assert.ok((girl.combatXp ?? 0) > 0, 'the Mädchen still earns combat XP on a non-lethal win');
-    assert.ok(after.dinarii > before.dinarii, 'the purse still pays on a non-lethal win');
-  });
-}
+  // The purse and the fighter XP still pay on every victory.
+  assert.ok((girl.combatXp ?? 0) > 0, 'the Mädchen still earns combat XP on a non-lethal win');
+  assert.ok(after.dinarii > before.dinarii, 'the purse still pays on a non-lethal win');
+};
 
-test('a spare or humiliation after a first kill adds no second remains, deed or fatality', () => {
+const CASES: Array<[caseName: string, run: () => void]> = [
+  ['first-blood settlement — spare: leaves the boy alive with no remains and no kill deed', runMatrixRow(MATRIX[0])],
+  ['first-blood settlement — humiliate: leaves the boy alive with no remains and no kill deed', runMatrixRow(MATRIX[1])],
+  ['first-blood settlement — missing verdict: leaves the boy alive with no remains and no kill deed', runMatrixRow(MATRIX[2])],
+  ['first-blood settlement — slay: kills, queues remains and writes the execution deed', runMatrixRow(MATRIX[3])],
+  ['a spare or humiliation after a first kill adds no second remains, deed or fatality', () => {
   const firstVictim = maleUnterkind('blood_male_1');
   let state = fresh({ unterkind: [firstVictim] });
   state = settleMadchenBout(state, firstVictim, 'slay');
@@ -191,9 +196,8 @@ test('a spare or humiliation after a first kill adds no second remains, deed or 
   const afterHumiliation = state.dynasty.heirs[0];
   assert.equal(madchenBloodRiteRecord(afterHumiliation).fatalities, 1, 'the humiliation adds no fatality');
   assert.equal(madchenBloodRiteRecord(afterHumiliation).humiliations, 1, 'the humiliation ticks humiliations');
-});
-
-test('slay still records the kill when the victim is the arena fallback and never sat on the orphanage roll', () => {
+}],
+  ['slay still records the kill when the victim is the arena fallback and never sat on the orphanage roll', () => {
   const fallback = maleUnterkind('arena_unterkind_orphan', 'Unterkind Orphan');
   const before = fresh({ unterkind: [] });
   const after = settleMadchenBout(before, fallback, 'slay');
@@ -208,4 +212,25 @@ test('slay still records the kill when the victim is the arena fallback and neve
   assert.deepEqual(spared.remains ?? [], [], 'the fallback victim queues no remains on a spare');
   assert.deepEqual(spared.deeds ?? [], [], 'and writes no kill deed');
   assert.equal(spared.dynasty.heirs[0].madchen?.firstBloodCycle, before.cycle, 'First Blood still seals on the spare');
+}],
+];
+
+test('firstBloodThumb.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'firstBloodThumb.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

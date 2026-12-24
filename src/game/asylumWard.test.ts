@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 82 — Asylum Isle ward board (W2-PSYCH-06).
  * The world dossier must mirror the Polity asylum card: every inmate by name,
@@ -35,14 +36,14 @@ const inmate = (overrides: Partial<AsylumInmate> = {}): AsylumInmate => ({
   ...overrides,
 });
 
-test('Wave 82 — an empty ward reads as empty', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 82 — an empty ward reads as empty', () => {
   const board = asylumWardBoard(createInitialCampaign(PROFILE));
   assert.equal(board.count, 0);
   assert.deepEqual(board.lines, []);
   assert.equal(board.emptyLine, 'The ward is empty. No minds await the Medicus.');
-});
-
-test('Wave 82 — the board mirrors the Polity card wording (psyche · condition)', () => {
+}],
+  ['Wave 82 — the board mirrors the Polity card wording (psyche · condition)', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(PROFILE),
     asylumInmates: [inmate({ psychState: 'feral', psyche: 40 })],
@@ -56,9 +57,8 @@ test('Wave 82 — the board mirrors the Polity card wording (psyche · condition
   assert.equal(line.disorder, 'Asylum Melancholy');
   assert.equal(line.detail, `psyche 40 · ${psychStateLabel(stateOf(campaign, 'inmate_82'))}`);
   assert.ok(line.detail.includes('Feral'), 'the condition label is the shared one');
-});
-
-test('Wave 82 — an enslaved inmate reads its twin condition and is marked enslaved', () => {
+}],
+  ['Wave 82 — an enslaved inmate reads its twin condition and is marked enslaved', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(PROFILE),
     asylumInmates: [inmate({ id: 'i_twin', enslaved: true, psychState: 'steady' })],
@@ -69,9 +69,8 @@ test('Wave 82 — an enslaved inmate reads its twin condition and is marked ensl
   const line = asylumWardBoard(campaign).lines[0];
   assert.ok(line.detail.startsWith('psyche 50 · Feral'), 'the twin condition is followed');
   assert.ok(line.detail.endsWith(' · enslaved'));
-});
-
-test('Wave 82 — the world view renders the ward board for both Asylum Isle entities', async () => {
+}],
+  ['Wave 82 — the world view renders the ward board for both Asylum Isle entities', async () => {
   const view = await readFile(
     new URL('../components/ImperiumWorld3DView.tsx', import.meta.url),
     'utf8',
@@ -87,4 +86,28 @@ test('Wave 82 — the world view renders the ward board for both Asylum Isle ent
   ]) {
     assert.ok(view.includes(token), `world view missing ${token}`);
   }
+}],
+];
+
+
+
+
+test('asylumWard.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'asylumWard.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

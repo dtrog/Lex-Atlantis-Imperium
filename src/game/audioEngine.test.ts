@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audioEngine } from './audio';
@@ -144,7 +145,8 @@ function resetAudioEngine(): void {
 // duckMusic broadcast
 // ---------------------------------------------------------------------------
 
-test('duckMusic broadcasts clamped requests, skips mute, and never breaks on a bad listener', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['duckMusic broadcasts clamped requests, skips mute, and never breaks on a bad listener', () => {
   resetAudioEngine();
   const seen: Array<[number, number, number]> = [];
   const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
@@ -177,13 +179,8 @@ test('duckMusic broadcasts clamped requests, skips mute, and never breaks on a b
     off();
     audioEngine.setMuted(false);
   }
-});
-
-// ---------------------------------------------------------------------------
-// playWhisper — the Three Dark Verbs cue
-// ---------------------------------------------------------------------------
-
-test('playWhisper schedules two short low filtered tones, ducks once, and is rate-limited', () => {
+}],
+  ['playWhisper schedules two short low filtered tones, ducks once, and is rate-limited', () => {
   resetAudioEngine();
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
@@ -237,20 +234,14 @@ test('playWhisper schedules two short low filtered tones, ducks once, and is rat
     delete scope.window;
     resetAudioEngine();
   }
-});
-
-test('playWhisper and duckMusic never throw without Web Audio', () => {
+}],
+  ['playWhisper and duckMusic never throw without Web Audio', () => {
   resetAudioEngine();
   assert.equal(typeof (globalThis as { window?: unknown }).window, 'undefined');
   assert.doesNotThrow(() => audioEngine.playWhisper());
   assert.doesNotThrow(() => audioEngine.duckMusic());
-});
-
-// ---------------------------------------------------------------------------
-// Existing signature cues ask for the duck too
-// ---------------------------------------------------------------------------
-
-test('battle call and both verdict branches request a score duck', () => {
+}],
+  ['battle call and both verdict branches request a score duck', () => {
   resetAudioEngine();
   const seen: Array<[number, number, number]> = [];
   const off = audioEngine.onMusicDuck((level, holdMs, releaseMs) => seen.push([level, holdMs, releaseMs]));
@@ -265,13 +256,8 @@ test('battle call and both verdict branches request a score duck', () => {
     off();
     resetAudioEngine();
   }
-});
-
-// ---------------------------------------------------------------------------
-// Wave-14 rite sound spine — Domus cues and eugenics beats
-// ---------------------------------------------------------------------------
-
-test('every Domus kind x beat schedules sound and re-arms the score duck for its gap', () => {
+}],
+  ['every Domus kind x beat schedules sound and re-arms the score duck for its gap', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
   const kinds = ['office', 'dose', 'adultery', 'discipline'] as const;
@@ -302,9 +288,8 @@ test('every Domus kind x beat schedules sound and re-arms the score duck for its
     delete scope.window;
     resetAudioEngine();
   }
-});
-
-test('every eugenics beat schedules sound and re-arms the score duck for its stage', () => {
+}],
+  ['every eugenics beat schedules sound and re-arms the score duck for its stage', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
   const holds = { charge: 2700, fallen: 2700, born: 2600 } as const;
@@ -332,9 +317,8 @@ test('every eugenics beat schedules sound and re-arms the score duck for its sta
     delete scope.window;
     resetAudioEngine();
   }
-});
-
-test('every Censor Ledger beat schedules sound and re-arms the score duck for its gap', () => {
+}],
+  ['every Censor Ledger beat schedules sound and re-arms the score duck for its gap', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
   const holds = { one: 2600, two: 2600, three: 2600, done: 2500 } as const;
@@ -368,9 +352,8 @@ test('every Censor Ledger beat schedules sound and re-arms the score duck for it
     delete scope.window;
     resetAudioEngine();
   }
-});
-
-test('the Mädchen Yard has its own identity cue on the world bus', () => {
+}],
+  ['the Mädchen Yard has its own identity cue on the world bus', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
   try {
@@ -387,9 +370,8 @@ test('the Mädchen Yard has its own identity cue on the world bus', () => {
     delete scope.window;
     resetAudioEngine();
   }
-});
-
-test('muted rite cues schedule nothing and never duck; no AudioContext never throws', () => {
+}],
+  ['muted rite cues schedule nothing and never duck; no AudioContext never throws', () => {
   const scope = globalThis as unknown as { window?: unknown };
   scope.window = { AudioContext: FakeAudioContext };
   try {
@@ -422,4 +404,45 @@ test('muted rite cues schedule nothing and never duck; no AudioContext never thr
   assert.doesNotThrow(() => audioEngine.playDomusCue('discipline', 'done'));
   assert.doesNotThrow(() => audioEngine.playEugenicsBeat('born'));
   assert.doesNotThrow(() => audioEngine.playDeedCue(true, 'one'));
+}],
+];
+
+// ---------------------------------------------------------------------------
+// playWhisper — the Three Dark Verbs cue
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// Existing signature cues ask for the duck too
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// Wave-14 rite sound spine — Domus cues and eugenics beats
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+test('audioEngine.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'audioEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

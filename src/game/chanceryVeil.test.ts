@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,7 +102,8 @@ function sealed(over: Partial<CampaignState> = {}): CampaignState {
   return { ...res.state, ...over };
 }
 
-test('the offer is gated: Markus in power, enrolled Elite, first blood this cycle, one record per girl, 50 DA', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the offer is gated: Markus in power, enrolled Elite, first blood this cycle, one record per girl, 50 DA', () => {
   const base = campaign();
   assert.equal(chanceryVeilOffers(base).length, 1);
   assert.equal(chanceryVeilEligibility(base, HEIR_ID).eligible, true);
@@ -160,9 +162,8 @@ test('the offer is gated: Markus in power, enrolled Elite, first blood this cycl
   const ended = campaign({ endingReached: 'sovereign_leviathan' });
   assert.equal(chanceryVeilEligibility(ended, HEIR_ID).eligible, false);
   assert.equal(stepChanceryVeils(ended), ended);
-});
-
-test('sealing costs 50 DA, +3 shadow, -2 ethical and -6 displeasure, and writes no deed and no public name', () => {
+}],
+  ['sealing costs 50 DA, +3 shadow, -2 ethical and -6 displeasure, and writes no deed and no public name', () => {
   const before = campaign();
   const res = sealChanceryVeil(before, HEIR_ID);
   assert.equal(res.ok, true);
@@ -205,9 +206,8 @@ test('sealing costs 50 DA, +3 shadow, -2 ethical and -6 displeasure, and writes 
   assert.deepEqual(before.chanceryVeils, []);
   const again = sealChanceryVeil(before, HEIR_ID);
   assert.deepEqual(again.state, after);
-});
-
-test('displeasure relief clamps at zero; the seal cap keeps the newest 12 records', () => {
+}],
+  ['displeasure relief clamps at zero; the seal cap keeps the newest 12 records', () => {
   const low = sealChanceryVeil(campaign({ markusDispleasure: 2 }), HEIR_ID);
   assert.equal(low.state.markusDispleasure, 0);
 
@@ -227,9 +227,8 @@ test('displeasure relief clamps at zero; the seal cap keeps the newest 12 record
   assert.equal(res.ok, true);
   assert.equal(res.state.chanceryVeils?.length, CHANCERY_VEIL_MAX_RECORDS);
   assert.equal(res.state.chanceryVeils?.[0].heirId, HEIR_ID, 'newest first');
-});
-
-test('a seal under State Control 70+ is shielded: exposesOnCycle 0 and the chain never speaks', () => {
+}],
+  ['a seal under State Control 70+ is shielded: exposesOnCycle 0 and the chain never speaks', () => {
   const before = campaign({ stateControl: CHANCERY_VEIL_STATE_CONTROL_SHIELD });
   const res = sealChanceryVeil(before, HEIR_ID);
   assert.equal(res.ok, true);
@@ -242,9 +241,8 @@ test('a seal under State Control 70+ is shielded: exposesOnCycle 0 and the chain
 
   const farFuture = { ...res.state, cycle: 999 };
   assert.equal(stepChanceryVeils(farFuture), farFuture, 'shielded seals never surface');
-});
-
-test('declining costs nothing, writes no deed, and stops the offer (even with an empty purse)', () => {
+}],
+  ['declining costs nothing, writes no deed, and stops the offer (even with an empty purse)', () => {
   const poor = campaign({ dinarii: 3 });
   const res = declineChanceryVeil(poor, HEIR_ID);
   assert.equal(res.ok, true);
@@ -267,9 +265,8 @@ test('declining costs nothing, writes no deed, and stops the offer (even with an
 
   const later = { ...after, cycle: 50 };
   assert.equal(stepChanceryVeils(later), later, 'a declined offer never surfaces');
-});
-
-test('while the veil holds: +0.05 operation chance and ceil(half) heat; unchanged without a veil', () => {
+}],
+  ['while the veil holds: +0.05 operation chance and ceil(half) heat; unchanged without a veil', () => {
   const before = campaign();
   const baseReady = madchenOperationReadiness(before, HEIR_ID, 'sabotage', TARGET);
   assert.equal(baseReady.ok, true);
@@ -301,9 +298,8 @@ test('while the veil holds: +0.05 operation chance and ceil(half) heat; unchange
   const lose = performMadchenOperation(after, HEIR_ID, 'sabotage', TARGET, { roll: 0.999 });
   assert.equal(lose.success, false);
   assert.equal(lose.state.dynasty.heirs[0].madchen?.heat, 7, 'failure heat 14 is halved to 7');
-});
-
-test('exposure on cycle+4: public zersetzung deed, Chronicle lacuna, +12 suspicion, -4 dominance, +8 displeasure, +10 heat', () => {
+}],
+  ['exposure on cycle+4: public zersetzung deed, Chronicle lacuna, +12 suspicion, -4 dominance, +8 displeasure, +10 heat', () => {
   const start = sealed();
   const due = start.chanceryVeils![0].exposesOnCycle;
   assert.equal(due, 9);
@@ -344,9 +340,8 @@ test('exposure on cycle+4: public zersetzung deed, Chronicle lacuna, +12 suspici
   // Idempotent: a second step changes nothing and never double-charges.
   assert.equal(stepChanceryVeils(exposed), exposed);
   assert.equal(exposed.deeds.length, 1);
-});
-
-test('exposure heat clamps at 100 and the cycle tail actually runs the step', () => {
+}],
+  ['exposure heat clamps at 100 and the cycle tail actually runs the step', () => {
   const start = sealed();
   const hot: CampaignState = {
     ...start,
@@ -369,9 +364,8 @@ test('exposure heat clamps at 100 and the cycle tail actually runs the step', ()
   const record = cycled.chanceryVeils?.find((r) => r.heirId === HEIR_ID);
   assert.equal(record?.exposed, true, 'advanceGlobalCycle runs stepChanceryVeils at the tail');
   assert.ok(cycled.deeds.some((d) => d.kind === 'zersetzung' && d.note.includes('Sexta Vex')));
-});
-
-test('save normalizer backfills, repairs and caps chanceryVeils (persistence round-trip)', () => {
+}],
+  ['save normalizer backfills, repairs and caps chanceryVeils (persistence round-trip)', () => {
   const start = sealed();
   const loaded = normalizeCampaign(JSON.parse(JSON.stringify(start)) as CampaignState);
   assert.deepEqual(loaded.chanceryVeils, start.chanceryVeils, 'a sealed veil survives a save/load');
@@ -412,9 +406,8 @@ test('save normalizer backfills, repairs and caps chanceryVeils (persistence rou
   } as unknown as CampaignState);
   assert.equal(many.chanceryVeils?.length, CHANCERY_VEIL_MAX_RECORDS);
   assert.equal(many.chanceryVeils?.[0].id, 'v0');
-});
-
-test('wiring: the Council card carries the four testids and App wires both handlers', () => {
+}],
+  ['wiring: the Council card carries the four testids and App wires both handlers', () => {
   const root = join(process.cwd(), 'src');
   const council = readFileSync(join(root, 'components/CouncilView.tsx'), 'utf8');
   for (const id of ['chancery-veil-offer', 'chancery-veil-seal', 'chancery-veil-decline', 'chancery-veil-receipt']) {
@@ -426,4 +419,34 @@ test('wiring: the Council card carries the four testids and App wires both handl
   const app = readFileSync(join(root, 'App.tsx'), 'utf8');
   assert.ok(app.includes('onSealChanceryVeil={'), 'App wires the seal handler');
   assert.ok(app.includes('onDeclineChanceryVeil={'), 'App wires the decline handler');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('chanceryVeil.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'chanceryVeil.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -71,7 +72,8 @@ function makeCitizenCampaign(): CampaignState {
   return completeVettingDuel(state);
 }
 
-test('red-team: pre-vetting engine entrypoints reject direct dispatch', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['red-team: pre-vetting engine entrypoints reject direct dispatch', () => {
   const unvetted = createInitialCampaign(PROFILE);
 
   assert.equal(buySlave(unvetted).ok, false);
@@ -80,9 +82,8 @@ test('red-team: pre-vetting engine entrypoints reject direct dispatch', () => {
   assert.equal(establishTradeRoute(unvetted, 'mediterranean', 'north_atlantic'), unvetted);
   assert.equal(courtAgent(unvetted, unvetted.autonomousAgents[0].id, 'gift').ok, false);
   assert.equal(takeUpWarProfession(unvetted, 'mercenary', 'player').ok, false);
-});
-
-test('red-team: vetted saves cannot forge an office or use domus state to skip magistrate', () => {
+}],
+  ['red-team: vetted saves cannot forge an office or use domus state to skip magistrate', () => {
   const citizen = makeCitizenCampaign();
   const forged: CampaignState = {
     ...citizen,
@@ -102,9 +103,8 @@ test('red-team: vetted saves cannot forge an office or use domus state to skip m
 
   const magistrate: CampaignState = { ...domusTrap, currentOfficeId: 'vetting_agent' };
   assert.equal(deriveProgressionStage(magistrate), 'domus');
-});
-
-test('red-team: citizen-stage objectives cannot link into a locked Polity sub-tab', () => {
+}],
+  ['red-team: citizen-stage objectives cannot link into a locked Polity sub-tab', () => {
   const citizen = makeCitizenCampaign();
   const arenaObjective = nextObjectives(citizen, 20).next.find((objective) => objective.id === 'first_arena');
   assert.ok(arenaObjective, 'the arena objective exists in the agenda');
@@ -113,9 +113,8 @@ test('red-team: citizen-stage objectives cannot link into a locked Polity sub-ta
 
   const magistrate: CampaignState = { ...citizen, currentOfficeId: 'vetting_agent' };
   assert.equal(canAccessObjective(magistrate, arenaObjective), true);
-});
-
-test('red-team: save tampering cannot bypass progressionStage, locked theaters, or authority grants across v1/v2/v3', () => {
+}],
+  ['red-team: save tampering cannot bypass progressionStage, locked theaters, or authority grants across v1/v2/v3', () => {
   const unvetted = createInitialCampaign(PROFILE);
   const lockedTheaters: ActiveTheater[] = ['council', 'skills', 'armory', 'combat'];
 
@@ -212,9 +211,8 @@ test('red-team: save tampering cannot bypass progressionStage, locked theaters, 
   assert.equal(normalized.arenaRecord?.tournamentsHeld, 0);
   assert.equal(normalized.arenaRecord?.crowdFervor, 100);
   assert.equal(normalized.arenaRecord?.streak, 0);
-});
-
-test('red-team: pre-vetting & out-of-stage action/combat/office bypasses are strictly rejected', () => {
+}],
+  ['red-team: pre-vetting & out-of-stage action/combat/office bypasses are strictly rejected', () => {
   const unvetted = createInitialCampaign(PROFILE);
   const forgedImperatorUnvetted: CampaignState = {
     ...unvetted,
@@ -296,9 +294,8 @@ test('red-team: pre-vetting & out-of-stage action/combat/office bypasses are str
   assert.equal(canAccessStageTheater(unvetted, 'combat', true), true);
   assert.equal(canAccessStageTheater(citizen, 'wartable', false), false);
   assert.equal(canAccessStageTheater(citizen, 'skills', false), true);
-});
-
-test('red-team: source and documentation grep invariants confirm non-AP removal & Markus Vellus doctrine', () => {
+}],
+  ['red-team: source and documentation grep invariants confirm non-AP removal & Markus Vellus doctrine', () => {
   const root = process.cwd();
   const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
@@ -378,9 +375,8 @@ test('red-team: source and documentation grep invariants confirm non-AP removal 
       `${rel} must not prompt Markus as a loyal subordinate`
     );
   }
-});
-
-test('red-team: getCharacterPortrait resolves every character kind & variant to existing ASSET_PATHS files on disk', () => {
+}],
+  ['red-team: getCharacterPortrait resolves every character kind & variant to existing ASSET_PATHS files on disk', () => {
   const validUrls = new Set<string>(Object.values(ASSET_PATHS));
   const check = (kind: CharacterPortraitKind, opts?: Parameters<typeof getCharacterPortrait>[1]) => {
     const url = getCharacterPortrait(kind, opts);
@@ -431,9 +427,8 @@ test('red-team: getCharacterPortrait resolves every character kind & variant to 
   for (const arch of ['proctor', 'barbarian_warlord', 'regulator', 'murmillo']) {
     check('enemy', { archetype: arch });
   }
-});
-
-test('Red-Team Regression: PolityView does not expose non-AP Start Street Brawl instant combat', () => {
+}],
+  ['Red-Team Regression: PolityView does not expose non-AP Start Street Brawl instant combat', () => {
   const politySrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/PolityView.tsx'),
     'utf8',
@@ -444,9 +439,8 @@ test('Red-Team Regression: PolityView does not expose non-AP Start Street Brawl 
     false,
     'PolityView must route street brawls through AP 3D combat rather than an instant non-AP brawl button',
   );
-});
-
-test('Red-Team Regression: PolityView stage-gates WunderwaffenPanel and Zersetz Rival via canPerformStageGatedAction', () => {
+}],
+  ['Red-Team Regression: PolityView stage-gates WunderwaffenPanel and Zersetz Rival via canPerformStageGatedAction', () => {
   const politySrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/PolityView.tsx'),
     'utf8',
@@ -461,9 +455,8 @@ test('Red-Team Regression: PolityView stage-gates WunderwaffenPanel and Zersetz 
     false,
     'canZersetzSpouseRival must use canPerformStageGatedAction(..., "zersetzung") instead of bare canPerformAction',
   );
-});
-
-test('Red-Team Regression: Markus takeover lock prevents chooseCompanion and getActiveCompanionDef downgrade', () => {
+}],
+  ['Red-Team Regression: Markus takeover lock prevents chooseCompanion and getActiveCompanionDef downgrade', () => {
   const base = createInitialCampaign(PROFILE);
   const takenOver: CampaignState = {
     ...base,
@@ -494,9 +487,8 @@ test('Red-Team Regression: Markus takeover lock prevents chooseCompanion and get
     'markus',
     'getActiveCompanionDef must resolve to markus when markusAttention.takenOver is true',
   );
-});
-
-test('Red-Team Regression: unvetted tampered saves clamp office authority and block applyForDoctrinalOffice', () => {
+}],
+  ['Red-Team Regression: unvetted tampered saves clamp office authority and block applyForDoctrinalOffice', () => {
   const base = createInitialCampaign(PROFILE);
   const tamperedPayload = {
     version: SAVE_SCHEMA_VERSION,
@@ -541,9 +533,8 @@ test('Red-Team Regression: unvetted tampered saves clamp office authority and bl
     false,
     'applyForDoctrinalOffice must block switching to non-aspirans office before vetting completes',
   );
-});
-
-test('Red-Team Regression: unvetted tampered saves must strip activeAuthorityGrant and block grant-based war actions', () => {
+}],
+  ['Red-Team Regression: unvetted tampered saves must strip activeAuthorityGrant and block grant-based war actions', () => {
   const base = createInitialCampaign(PROFILE);
   const tamperedPayload = {
     version: SAVE_SCHEMA_VERSION,
@@ -606,9 +597,8 @@ test('Red-Team Regression: unvetted tampered saves must strip activeAuthorityGra
     'neutral',
     'unvetted loaded save must not declare war via tampered activeAuthorityGrant',
   );
-});
-
-test('red-team: switching to a lower office cannot demote stage or erase an active battle', () => {
+}],
+  ['red-team: switching to a lower office cannot demote stage or erase an active battle', () => {
   const magistrate: CampaignState = {
     ...makeCitizenCampaign(),
     currentOfficeId: 'vetting_agent',
@@ -640,9 +630,8 @@ test('red-team: switching to a lower office cannot demote stage or erase an acti
   assert.equal(imported.payload?.campaign.progressionStage, 'magistrate');
   assert.equal(imported.payload?.combat?.missionType, 'siege');
   assert.equal(imported.payload?.theater, 'combat');
-});
-
-test('red-team: a completed vetting flag without the duel and inquiries resets to vetting', () => {
+}],
+  ['red-team: a completed vetting flag without the duel and inquiries resets to vetting', () => {
   const base = createInitialCampaign(PROFILE);
   const forged: CampaignState = {
     ...base,
@@ -683,9 +672,8 @@ test('red-team: a completed vetting flag without the duel and inquiries resets t
     })
   );
   assert.equal(importedDuelOnly.payload?.campaign.vetting.completed, false);
-});
-
-test('red-team: combat payloads with an unknown mission type are rejected', () => {
+}],
+  ['red-team: combat payloads with an unknown mission type are rejected', () => {
   const magistrate: CampaignState = {
     ...makeCitizenCampaign(),
     currentOfficeId: 'vetting_agent',
@@ -709,9 +697,8 @@ test('red-team: combat payloads with an unknown mission type are rejected', () =
   assert.equal(imported.ok, true);
   assert.equal(imported.payload?.combat, null, 'unknown mission types must not load');
   assert.notEqual(imported.payload?.theater, 'combat');
-});
-
-test('Red-Team Regression: citizen-stage tampered saves must strip stage-disallowed siege combat and combat theater', () => {
+}],
+  ['Red-Team Regression: citizen-stage tampered saves must strip stage-disallowed siege combat and combat theater', () => {
   const citizenCampaign = makeCitizenCampaign();
   assert.equal(
     canLaunchCombatMission(citizenCampaign, 'siege').allowed,
@@ -741,9 +728,8 @@ test('Red-Team Regression: citizen-stage tampered saves must strip stage-disallo
     'combat',
     'parseImportedSaveJson must clamp theater away from combat when disallowed combat is stripped',
   );
-});
-
-test('Red-Team Regression: Markus takeover lock blocks endCompanionship and companion_exile', () => {
+}],
+  ['Red-Team Regression: Markus takeover lock blocks endCompanionship and companion_exile', () => {
   const base = createInitialCampaign(PROFILE);
   const takenOver: CampaignState = {
     ...base,
@@ -779,5 +765,42 @@ test('Red-Team Regression: Markus takeover lock blocks endCompanionship and comp
     fought.endingReached,
     'companion_exile',
     'repeated fightWithCompanion must never drive takenOver campaign into companion_exile',
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('redTeamOverhaul.test.ts — 17 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'redTeamOverhaul.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -86,7 +87,8 @@ const POINT_KEEP_CLEAR = [
   { name: 'Rival Leaders pavilion', x: 9.7, z: -4.4, r: 3.8 },
 ];
 
-test('the Chancery site stays inside the walk mask and clear of the palace, Basilica and bridge', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Chancery site stays inside the walk mask and clear of the palace, Basilica and bridge', () => {
   assert.deepEqual(CHANCERY_SITE, { x: -6.0, z: -9.9, width: 3.4, depth: 2.4 });
   for (const [actual, expected] of [
     [CHANCERY_FOOTPRINT.minX, -7.7],
@@ -183,9 +185,8 @@ test('the Chancery site stays inside the walk mask and clear of the palace, Basi
   }
   // The landmark camera is south-west of the court (position z is south of target z).
   assert.ok(-7.0 < CHANCERY_SITE.x && -5.0 > CHANCERY_SITE.z, 'camera sits south-west of the court');
-});
-
-test('the Cursus Honorum ladder holds all 22 doctrinal seats and lights exactly the held office', () => {
+}],
+  ['the Cursus Honorum ladder holds all 22 doctrinal seats and lights exactly the held office', () => {
   assert.equal(DOCTRINAL_OFFICES.length, 22, 'the engine still defines 22 doctrinal offices');
   assert.equal(CHANCERY_SEAT_COUNT, 22);
   assert.equal(CURSUS_HONORUM_ORDER.length, 22);
@@ -232,9 +233,8 @@ test('the Cursus Honorum ladder holds all 22 doctrinal seats and lights exactly 
   // Unknown ids fall back safely to the first seat.
   const bogus = cursusHonorumSeats('not_an_office' as never);
   assert.equal(bogus.filter((seat) => seat.lit)[0].officeId, 'aspirans');
-});
-
-test('the fresh campaign reads a live five-to-six-line Chancery ledger', () => {
+}],
+  ['the fresh campaign reads a live five-to-six-line Chancery ledger', () => {
   const campaign = createInitialCampaign(PROFILE);
   const ledger = chanceryLedger(campaign);
 
@@ -307,9 +307,8 @@ test('the fresh campaign reads a live five-to-six-line Chancery ledger', () => {
   assert.equal(CHANCERY_MARKUS_NAME, 'Markus Vellus');
   assert.equal(CHANCERY_SCRIBE_NAME, 'The Margin');
   assert.equal(CHANCERY_LANDMARK_LABEL, 'Chancery of the Veil · Cursus Honorum');
-});
-
-test('seeded office, lacuna and briefing state drive every line, stat and blurb', () => {
+}],
+  ['seeded office, lacuna and briefing state drive every line, stat and blurb', () => {
   const base = createInitialCampaign(PROFILE);
   const seeded = {
     ...base,
@@ -439,9 +438,8 @@ test('seeded office, lacuna and briefing state drive every line, stat and blurb'
   assert.match(chanceryBlurb(fresh), /The Witness Chain is silent\./);
   assert.match(chanceryScribeBlurb(fresh), /All twelve plaques are still blank and the cyan witness strip is dark/);
   assert.match(chanceryMarkusBlurb(fresh), /The desk is quiet|Latest briefing:/);
-});
-
-test('missing, corrupt and out-of-band Chancery state degrades safely — never NaN, never a crash', () => {
+}],
+  ['missing, corrupt and out-of-band Chancery state degrades safely — never NaN, never a crash', () => {
   const base = createInitialCampaign(PROFILE);
 
   // Absent fields on a partial save.
@@ -555,9 +553,8 @@ test('missing, corrupt and out-of-band Chancery state degrades safely — never 
   ]) {
     assert.doesNotMatch(value, /NaN|undefined|Infinity/);
   }
-});
-
-test('the 3D world wires the Chancery district, entities, landmark, dossier block and label tiers', async () => {
+}],
+  ['the 3D world wires the Chancery district, entities, landmark, dossier block and label tiers', async () => {
   const world = await readWorld();
 
   // Imports + constants from the pure module.
@@ -750,9 +747,8 @@ test('the 3D world wires the Chancery district, entities, landmark, dossier bloc
   assert.ok(build.includes("addStaticLabel(\n      chanceryMarkusSlot,\n      'MARKUS VELLUS',"), 'Markus label is attached to the swap-ready slot');
   assert.ok(world.includes('chanceryMarkusDisposed = true;'), 'cleanup sets the Markus dispose flag');
   assert.ok(world.includes('chanceryScribeDisposed = true;'), 'cleanup sets the scribe dispose flag');
-});
-
-test('the Chancery assets resolve on disk and the GLB swap contract is complete', async () => {
+}],
+  ['the Chancery assets resolve on disk and the GLB swap contract is complete', async () => {
   const world = await readWorld();
 
   // Dossier plates resolve and exist on disk.
@@ -788,4 +784,31 @@ test('the Chancery assets resolve on disk and the GLB swap contract is complete'
   assert.ok(scribeBlock.indexOf('data-scribe-loaded') < scribeBlock.indexOf('Chancery scribe GLB could not be loaded'), 'data-scribe-loaded is set only inside the success callback');
   assert.ok(world.includes("if (chanceryScribeDisposed) return;"), 'a disposed world ignores a late scribe GLB load');
   assert.ok(world.includes("if (chanceryMarkusDisposed) return;"), 'a disposed world ignores a late Markus GLB load');
+}],
+];
+
+
+
+
+
+
+
+test('chanceryStory.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'chanceryStory.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

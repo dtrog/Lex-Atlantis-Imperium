@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,7 +24,8 @@ interface GeneratedManifest {
   };
 }
 
-test('Wave 18 declares four more distinct world texture sheets with safe marker pairs', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 18 declares four more distinct world texture sheets with safe marker pairs', () => {
   assert.equal(WAVE18_TEXTURE_KEYS.length, 4);
   assert.deepEqual(
     [...WAVE18_TEXTURE_KEYS].sort(),
@@ -63,9 +65,8 @@ test('Wave 18 declares four more distinct world texture sheets with safe marker 
     assert.ok(p.surface.length > 5);
     assert.ok(p.fallback.length > 10);
   }
-});
-
-test('each Wave 18 texture is a real JPEG matching its provenance entry', () => {
+}],
+  ['each Wave 18 texture is a real JPEG matching its provenance entry', () => {
   const manifest = JSON.parse(
     readFileSync(join(ROOT, 'docs/blender/generated_textures_manifest.json'), 'utf8'),
   ) as GeneratedManifest;
@@ -90,9 +91,8 @@ test('each Wave 18 texture is a real JPEG matching its provenance entry', () => 
       `${spec.url} keeps its prompt provenance`,
     );
   }
-});
-
-test('the world view loads and cleans all four Wave-18 surfaces through the shared loader', () => {
+}],
+  ['the world view loads and cleans all four Wave-18 surfaces through the shared loader', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(view.includes("WAVE18_TEXTURE_KEYS"), 'world imports the Wave-18 key list');
   assert.ok(view.includes("worldTexturesWave18"), 'world imports the Wave-18 manifest');
@@ -108,9 +108,8 @@ test('the world view loads and cleans all four Wave-18 surfaces through the shar
   assert.ok(view.includes('madchenYardFloor.material = drillMat'));
   assert.ok(view.includes('palaceSteps.material = porphyryMat'));
   assert.ok(view.includes('acropolisPlinth.material = ['));
-});
-
-test('Wave 20–21 texture fit: cap-only mosaic, bordered porphyry inlay, measured manifest', () => {
+}],
+  ['Wave 20–21 texture fit: cap-only mosaic, bordered porphyry inlay, measured manifest', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   // Asylum cylinder: side/top/bottom array so only the cap (index 1) keeps the mosaic.
   assert.ok(view.includes('const rim = createSurfaceMat(0x22343a, 0.88, 0.12);'));
@@ -127,4 +126,28 @@ test('Wave 20–21 texture fit: cap-only mosaic, bordered porphyry inlay, measur
   assert.deepEqual(WAVE18_TEXTURES.palacePorphyry.repeat, [1, 1]);
   const chancery = WAVE18_TEXTURE_PLACEMENTS.find((p) => p.texture === 'chanceryVeilVelvet');
   assert.deepEqual(chancery?.face, [3.4, 2.5]);
+}],
+];
+
+
+
+
+test('worldTexturePass.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldTexturePass.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

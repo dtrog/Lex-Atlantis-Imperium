@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -29,7 +30,8 @@ const withOffice = (campaign: CampaignState, office: CampaignState['currentOffic
   currentOfficeId: office,
 });
 
-test('canPerformAction denies below the required office and grants at/above it', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['canPerformAction denies below the required office and grants at/above it', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(canPerformAction(base, 'declare_war').allowed, false, 'aspirans cannot declare war');
 
@@ -42,9 +44,8 @@ test('canPerformAction denies below the required office and grants at/above it',
   assert.equal(canPerformAction(custos, 'declare_war').allowed, false, 'custos_umbrae cannot declare war');
   // Slave raids are civilian/delegated work and are deliberately not office-gated.
   assert.equal(canPerformAction(base, 'declare_war').allowed, false, 'slave raids need no office');
-});
-
-test('an imperial mandate temporarily grants the office and expires', () => {
+}],
+  ['an imperial mandate temporarily grants the office and expires', () => {
   const base = createInitialCampaign(PROFILE);
   const mission: AssignedMission = {
     id: 'm1',
@@ -79,9 +80,8 @@ test('an imperial mandate temporarily grants the office and expires', () => {
     assignedMission: { ...mission, status: 'completed' },
   });
   assert.equal(completed.activeAuthorityGrant, null);
-});
-
-test('wonder weapons and power plants are office-gated', () => {
+}],
+  ['wonder weapons and power plants are office-gated', () => {
   const base = createInitialCampaign(PROFILE);
   const blocked = developWonderWeapon(base, 'sonnengewehr');
   assert.equal(blocked.ok, false, 'aspirans cannot develop wonder weapons');
@@ -109,9 +109,8 @@ test('wonder weapons and power plants are office-gated', () => {
   assert.equal(scientistCoil.ok, true, 'scientist builds the first Aether Coil');
   const plantAllowed = expandPowerPlant(scientistCoil.state, 2);
   assert.equal(plantAllowed.ok, true, 'scientist expands power plants beyond tier 1');
-});
-
-test('suggestNextOffice points up the ladder with unmet reasons', () => {
+}],
+  ['suggestNextOffice points up the ladder with unmet reasons', () => {
   const base = createInitialCampaign(PROFILE);
   const suggestion = suggestNextOffice(base);
   assert.ok(suggestion, 'there is always a next office to suggest');
@@ -119,9 +118,8 @@ test('suggestNextOffice points up the ladder with unmet reasons', () => {
   if (!suggestion!.eligible) {
     assert.ok(suggestion!.unmetReasons.length > 0, 'ineligible suggestion lists why');
   }
-});
-
-test('swarm commands are gated while autonomous simulation still advances', () => {
+}],
+  ['swarm commands are gated while autonomous simulation still advances', () => {
   const base = createInitialCampaign(PROFILE);
   const swarmId = base.swarms![0].id;
   const blocked = setSwarmAutonomyMode(base, swarmId, 'player_directed');
@@ -134,9 +132,8 @@ test('swarm commands are gated while autonomous simulation still advances', () =
   // Autonomous simulation is untouched by the office gate.
   const stepped = stepSwarmSimulation(base);
   assert.ok(stepped.swarms && stepped.swarms.length > 0, 'swarms still simulate');
-});
-
-test('an authority grant with a corrupt expiry expires instead of becoming permanent authority', () => {
+}],
+  ['an authority grant with a corrupt expiry expires instead of becoming permanent authority', () => {
   const base = createInitialCampaign(PROFILE);
   const mission: AssignedMission = {
     id: 'm_corrupt',
@@ -185,9 +182,8 @@ test('an authority grant with a corrupt expiry expires instead of becoming perma
   assert.ok(grant, 'the mission still confers authority');
   assert.ok(Number.isFinite(grant!.expiresCycle), 'the grant expiry is always a finite cycle');
   assert.equal(grant!.expiresCycle, base.cycle, 'a missing deadline is bounded to the current cycle');
-});
-
-test('a Rank 3 office already held keeps the Domus stage after stepping down a seat', () => {
+}],
+  ['a Rank 3 office already held keeps the Domus stage after stepping down a seat', () => {
   const base = createInitialCampaign(PROFILE);
   const heldRank3: CampaignState = {
     ...base,
@@ -209,9 +205,8 @@ test('a Rank 3 office already held keeps the Domus stage after stepping down a s
     'domus',
     'the highest held rank, not the current seat, gates Domus'
   );
-});
-
-test('stage-gated combat and imperial actions reject pre-vetting bypasses', () => {
+}],
+  ['stage-gated combat and imperial actions reject pre-vetting bypasses', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(canLaunchCombatMission(base, 'vetting_duel').allowed, true);
   assert.equal(canLaunchCombatMission(base, 'assassination').allowed, false);
@@ -237,4 +232,32 @@ test('stage-gated combat and imperial actions reject pre-vetting bypasses', () =
   const magistrate: CampaignState = { ...vettedCitizen, currentOfficeId: 'vetting_agent' };
   assert.equal(canLaunchCombatMission(magistrate, 'siege').allowed, true);
   assert.equal(canLaunchCombatMission(magistrate, 'gladiator_games').allowed, true);
+}],
+];
+
+
+
+
+
+
+
+
+test('roleGating.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'roleGating.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

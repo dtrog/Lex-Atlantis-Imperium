@@ -13,6 +13,10 @@
  * every empty source falls back to authored copy that never prints
  * `undefined`, `null` or `NaN`.
  *
+ * Wave 96 (W2-PROP-04): `verdictActa` authors the one-line act that carries an
+ * amphitheatre verdict to the Forum. It is pure authored copy — the board
+ * still only reads `polityChronicle`; it never writes one.
+ *
  * The board may omit; it may not invent a war or an event. It never prints a
  * dispatch `body`, response or hidden outcome — only the title and the actor
  * who set it.
@@ -136,6 +140,61 @@ export function clipActaHeadline(
   cut = cut.replace(/[\s,;:.–—-]+$/u, '');
   if (!cut) cut = head;
   return { text: `${cut}…`, clipped: true };
+}
+
+/** Input names for the act that follows an arena verdict; both are optional. */
+export interface VerdictActaInput {
+  /** The sovereign's fighter / the hand that gave the thumb. */
+  fighter?: string | null;
+  /** The fallen, spared or mocked opponent the headline must name. */
+  victim?: string | null;
+  /** Optional: the prop the victim was made to wear (humiliate only). */
+  propLabel?: string | null;
+  /** Optional: further fallen opponents beyond the named victim. */
+  others?: number | null;
+}
+
+/** Authored fallback when a malformed outcome carries no victim name. */
+export const VERDICT_ACTA_UNKNOWN_VICTIM = 'the fallen opponent';
+
+/**
+ * Wave 96 (W2-PROP-04) — the Acta Diurna act that follows an arena verdict.
+ *
+ * Pure and total: an unknown or absent verdict returns null and authors
+ * nothing. For `slay`, `spare` and `humiliate` it returns one headline in the
+ * board's voice — distinct wording per verdict, always naming the victim,
+ * never longer than ACTA_DIURNA_HEADLINE_MAX (140, trailing ellipsis
+ * included). Missing or corrupt names fall back to authored copy so the
+ * headline never prints `undefined`, `null` or `NaN`.
+ */
+export function verdictActa(verdict: unknown, input?: VerdictActaInput | null): string | null {
+  if (verdict !== 'slay' && verdict !== 'spare' && verdict !== 'humiliate') return null;
+  const victimRaw = oneLine(input?.victim);
+  // Keep the victim name short enough that clipping can never cut it out of
+  // the finished headline (prefixes are at most 17 code units). A single very
+  // long name is cut from its tail, not at its first space, so the victim is
+  // still recognisable ("Maximus…" rather than just the first word).
+  const victim = victimRaw
+    ? victimRaw.length <= 60
+      ? victimRaw
+      : `${victimRaw.slice(0, 59).trimEnd()}…`
+    : VERDICT_ACTA_UNKNOWN_VICTIM;
+  const fighter = oneLine(input?.fighter);
+  const forFighter = fighter ? ` for ${fighter}` : '';
+  let headline: string;
+  if (verdict === 'slay') {
+    headline = `The arena claims ${victim} — the crowd bays${forFighter}`;
+  } else if (verdict === 'spare') {
+    headline = `The sands spare ${victim} — the thumbs turn up${forFighter}`;
+  } else {
+    const prop = oneLine(input?.propLabel);
+    const others = typeof input?.others === 'number' && Number.isFinite(input.others)
+      ? Math.max(0, Math.trunc(input.others))
+      : 0;
+    const more = others > 0 ? ` (+${others} more)` : '';
+    headline = `The sands mock ${victim}${prop ? ` as ${prop}` : ''}${more} — the crowd howls${forFighter}`;
+  }
+  return clipActaHeadline(headline, ACTA_DIURNA_HEADLINE_MAX).text;
 }
 
 /**

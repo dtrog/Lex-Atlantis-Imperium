@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign, startFiveYearPlan, completeFiveYearPlan } from './strategyEngine';
@@ -15,7 +16,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('the wonder-weapons five-year plan grants a real, deployable catalog weapon', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the wonder-weapons five-year plan grants a real, deployable catalog weapon', () => {
   const base = { ...createInitialCampaign(PROFILE), dinarii: 1000, currentOfficeId: 'imperator' as const };
   let state = startFiveYearPlan(base, 'wonder_weapons');
   const plan = state.fiveYearPlans.find((p) => p.focus === 'wonder_weapons')!;
@@ -23,9 +25,8 @@ test('the wonder-weapons five-year plan grants a real, deployable catalog weapon
   const done = completeFiveYearPlan(state, plan.id);
   const gained = done.wonderWeapons[done.wonderWeapons.length - 1];
   assert.ok(WUNDERWAFFEN_CATALOG.some((w) => w.id === gained), 'gained a real wonder-weapon id, not a title');
-});
-
-test('a sabotaged power plant yields half output', () => {
+}],
+  ['a sabotaged power plant yields half output', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     powerPlants: [{ id: 'p1', name: 'Aether Coil', tier: 1, output: 40, builtCycle: 0 }],
@@ -36,9 +37,8 @@ test('a sabotaged power plant yields half output', () => {
     powerPlants: [{ id: 'p1', name: 'Aether Coil', tier: 1, output: 40, builtCycle: 0, sabotaged: true }],
   };
   assert.equal(computeEnergyOutput(sabotaged), 20);
-});
-
-test('infrastructure attacks only strike when threatened, and deterministically', () => {
+}],
+  ['infrastructure attacks only strike when threatened, and deterministically', () => {
   const peaceful = createInitialCampaign(PROFILE);
   const peacefulStepped = stepInfrastructureThreats(peaceful);
   assert.equal(peacefulStepped.powerPlants.every((p) => !p.sabotaged), true, 'no attacks at peace');
@@ -51,9 +51,8 @@ test('infrastructure attacks only strike when threatened, and deterministically'
   const a = stepInfrastructureThreats({ ...threatened, cycle: 10 });
   const b = stepInfrastructureThreats({ ...threatened, cycle: 10 });
   assert.deepEqual(a.powerPlants, b.powerPlants, 'deterministic for the same cycle');
-});
-
-test('fortification suppresses attacks and repairs sabotage', () => {
+}],
+  ['fortification suppresses attacks and repairs sabotage', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     dinarii: 1000,
@@ -68,4 +67,28 @@ test('fortification suppresses attacks and repairs sabotage', () => {
   // While fortified, no attack occurs.
   const stepped = stepInfrastructureThreats({ ...fortified.state, nations: fortified.state.nations.map((n) => ({ ...n, stance: 'hostile' as const })) });
   assert.equal(stepped.powerPlants[0].sabotaged, false);
+}],
+];
+
+
+
+
+test('energyInfrastructure.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'energyInfrastructure.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

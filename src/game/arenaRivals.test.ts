@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Ludus Magni rival champions (Wave 6) — roster, branding and showcase tests.
  */
@@ -113,7 +114,8 @@ function agent(overrides: Partial<AutonomousAgent> & Pick<AutonomousAgent, 'id' 
   return { ...base, ...overrides };
 }
 
-test('rival roster: four distinct, deterministic champions with round-robin styles and nations', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['rival roster: four distinct, deterministic champions with round-robin styles and nations', () => {
   const c = campaign();
   assert.equal(RIVAL_COUNT, 4);
   const first = buildRivalRoster(c);
@@ -152,9 +154,8 @@ test('rival roster: four distinct, deterministic champions with round-robin styl
     assert.equal(r.showcaseCycle, 0);
     assert.equal(r.lastShowcaseLine, '');
   }
-});
-
-test('rival roster: agents are sorted by combatXp, combatLevel, then id ascending', () => {
+}],
+  ['rival roster: agents are sorted by combatXp, combatLevel, then id ascending', () => {
   const base = campaign();
   const agents: AutonomousAgent[] = [
     agent({ id: 'zeta', name: 'Zeta One', combatXp: 100, combatLevel: 3 }),
@@ -170,9 +171,8 @@ test('rival roster: agents are sorted by combatXp, combatLevel, then id ascendin
     roster.map((r) => r.agentId),
     ['top', 'beta', 'alpha', 'middle']
   );
-});
-
-test('rival roster: fills a shortfall with deterministic house champions and Free Sands', () => {
+}],
+  ['rival roster: fills a shortfall with deterministic house champions and Free Sands', () => {
   const base = campaign();
   const empty = buildRivalRoster({ ...base, autonomousAgents: [], nations: [] });
   assert.equal(empty.length, 4);
@@ -212,9 +212,8 @@ test('rival roster: fills a shortfall with deterministic house champions and Fre
   // Only one nation: every rival shares it.
   const oneNation = buildRivalRoster({ ...base, nations: base.nations.slice(0, 1) });
   assert.ok(oneNation.every((r) => r.nationId === base.nations[0].id));
-});
-
-test('opponentFromRival carries identity only and the finale flag', () => {
+}],
+  ['opponentFromRival carries identity only and the finale flag', () => {
   const r = rival();
   const plain = opponentFromRival(r, false);
   assert.deepEqual(plain, {
@@ -230,9 +229,8 @@ test('opponentFromRival carries identity only and the finale flag', () => {
   assert.equal(opponentFromRival(r, true).rivalId, r.id);
   assert.deepEqual(opponentFromRival({ ...r, nationId: null }, false).nationId, null);
   assert.equal('bouts' in plain, false, 'no career fields leak into the banner copy');
-});
-
-test('brandGladiatorRival brands the strongest living enemy once with the champion boost', () => {
+}],
+  ['brandGladiatorRival brands the strongest living enemy once with the champion boost', () => {
   assert.deepEqual(CHAMPION_BOOST, { hpMultiplier: 1.2, attack: 2, armor: 1 });
   assert.deepEqual(FINALE_RIVAL_BOOST, { hpMultiplier: 1.1, attack: 1 });
   const combat = combatWith([
@@ -262,9 +260,8 @@ test('brandGladiatorRival brands the strongest living enemy once with the champi
   // The input combat is not mutated.
   assert.equal(combat.units.find((u) => u.id === 'e2')?.name, 'Brute');
   assert.equal(combat.arenaOpponent, undefined);
-});
-
-test('brandGladiatorRival applies the finale boost once on top of the champion boost', () => {
+}],
+  ['brandGladiatorRival applies the finale boost once on top of the champion boost', () => {
   const combat = combatWith([
     unit({ id: 'p1', faction: 'player' }),
     unit({ id: 'e2', faction: 'enemy', hp: 70, maxHp: 100, attack: 10, armor: 2 }),
@@ -279,9 +276,8 @@ test('brandGladiatorRival applies the finale boost once on top of the champion b
   assert.equal(target.armor, 3, 'armor only gets the champion boost');
   assert.equal(target.visualArchetype, 'praetorian');
   assert.equal(branded.arenaOpponent?.finale, true);
-});
-
-test('brandGladiatorRival is a no-op without a living enemy or on an already-branded card', () => {
+}],
+  ['brandGladiatorRival is a no-op without a living enemy or on an already-branded card', () => {
   const noEnemies = combatWith([unit({ id: 'p1', faction: 'player' })]);
   assert.equal(brandGladiatorRival(noEnemies, rival()), noEnemies);
   const deadOnly = combatWith([unit({ id: 'e1', faction: 'enemy', hp: 0 })]);
@@ -299,9 +295,8 @@ test('brandGladiatorRival is a no-op without a living enemy or on an already-bra
   assert.equal(target.attack, 12);
   assert.equal(target.armor, 3);
   assert.equal(twice.units.find((u) => u.id === 'e1')!.maxHp, 48, 'boost did not stack');
-});
-
-test('brandGladiatorRival is total on partial combat and damage-free for the rest of the state', () => {
+}],
+  ['brandGladiatorRival is total on partial combat and damage-free for the rest of the state', () => {
   const combat = combatWith([
     unit({ id: 'p1', faction: 'player' }),
     unit({ id: 'e1', faction: 'enemy', roleTag: '', hp: 10, maxHp: 10, attack: 1, armor: 0 }),
@@ -313,9 +308,8 @@ test('brandGladiatorRival is total on partial combat and damage-free for the res
   assert.equal(target.maxHp, 12);
   assert.equal(target.hp, 12);
   assert.equal(brandGladiatorRival(combat, rival({ id: '' })), combat, 'a nameless rival id leaves combat alone');
-});
-
-test('rivalShowcaseLaurels encodes the published table', () => {
+}],
+  ['rivalShowcaseLaurels encodes the published table', () => {
   assert.equal(rivalShowcaseLaurels(true, 100), 4);
   assert.equal(rivalShowcaseLaurels(true, 80), 4);
   assert.equal(rivalShowcaseLaurels(true, 79.9), 3);
@@ -325,9 +319,8 @@ test('rivalShowcaseLaurels encodes the published table', () => {
   assert.equal(rivalShowcaseLaurels(false, 59.9), 0);
   assert.equal(rivalShowcaseLaurels(false, 0), 0);
   assert.equal(rivalShowcaseLaurels(false, Number.NaN), 0);
-});
-
-test('simulateRivalShowcase is deterministic, moves every counter and is guarded by showcaseCycle', () => {
+}],
+  ['simulateRivalShowcase is deterministic, moves every counter and is guarded by showcaseCycle', () => {
   const c = campaign();
   const start = rival();
   const one = simulateRivalShowcase(start, c, 5);
@@ -363,9 +356,8 @@ test('simulateRivalShowcase is deterministic, moves every counter and is guarded
   const c1 = simulateRivalShowcase(rival({ id: 'rival_c' }), c, 5);
   const keys = new Set([a, b, c1].map((r) => `${r.seasonWins}|${r.bestSpectacle}|${r.seasonLaurels}`));
   assert.ok(keys.size > 1, 'different rival ids hash to different showcases');
-});
-
-test('simulateRivalShowcase keeps the career best and tolerates partial numeric fields', () => {
+}],
+  ['simulateRivalShowcase keeps the career best and tolerates partial numeric fields', () => {
   const c = campaign();
   const high = rival({ bestSpectacle: 99, bouts: 7, wins: 5, seasonBouts: 2, seasonWins: 2, seasonLaurels: 9 });
   const next = simulateRivalShowcase(high, c, 3);
@@ -380,4 +372,35 @@ test('simulateRivalShowcase keeps the career best and tolerates partial numeric 
   assert.ok(Number.isFinite(repaired.seasonBouts));
   assert.ok(Number.isFinite(repaired.seasonWins));
   assert.equal(repaired.bouts, 1);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('arenaRivals.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaRivals.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -37,7 +38,8 @@ const fresh = (): CampaignState => {
   };
 };
 
-test('new nations with leader dossiers are seeded', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['new nations with leader dossiers are seeded', () => {
   const state = fresh();
   const ids = state.nations.map((n) => n.id);
   for (const id of ['china', 'india', 'australia', 'nigeria']) {
@@ -46,9 +48,8 @@ test('new nations with leader dossiers are seeded', () => {
   const china = state.nations.find((n) => n.id === 'china')!;
   assert.ok(china.leaderProfile && china.leaderProfile.length > 80, 'leader profile is substantial');
   assert.ok(china.leaderTitle, 'leader title exists');
-});
-
-test('technology research costs DA + energy and unlocks tech', () => {
+}],
+  ['technology research costs DA + energy and unlocks tech', () => {
   const state: CampaignState = {
     ...fresh(),
     dinarii: 5000,
@@ -63,9 +64,8 @@ test('technology research costs DA + energy and unlocks tech', () => {
   const fail = researchTech(poor, 'quantum_gate');
   assert.equal(fail.ok, false);
   assert.equal(fail.state.dinarii, 0);
-});
-
-test('power plants generate energy and upgrade tiers', () => {
+}],
+  ['power plants generate energy and upgrade tiers', () => {
   let state = fresh();
   assert.equal(computeEnergyOutput(state), 0);
 
@@ -87,9 +87,8 @@ test('power plants generate energy and upgrade tiers', () => {
   // Energy accrues across cycles.
   const accrued = accrueEnergy(tier3ok.state);
   assert.ok(accrued.energyStockpile > 0, 'power grid accrues energy');
-});
-
-test('the first Aether Coil is buildable before the Scientist office', () => {
+}],
+  ['the first Aether Coil is buildable before the Scientist office', () => {
   const state = fresh();
   assert.equal(state.currentOfficeId, 'civis');
   const built = expandPowerPlant(state, 1);
@@ -98,9 +97,8 @@ test('the first Aether Coil is buildable before the Scientist office', () => {
   const tier2 = expandPowerPlant(built.state, 2);
   assert.equal(tier2.ok, false, 'higher tiers still need the Scientist office');
   assert.match(tier2.message, /scientist/i);
-});
-
-test('the Trial of Spirit gates even the first Aether Coil at engine level', () => {
+}],
+  ['the Trial of Spirit gates even the first Aether Coil at engine level', () => {
   const base = createInitialCampaign(PROFILE);
   const preTrial: CampaignState = {
     ...base,
@@ -112,10 +110,8 @@ test('the Trial of Spirit gates even the first Aether Coil at engine level', () 
   assert.match(refused.message, /Trial of Spirit/i);
   assert.equal(refused.state.powerPlants.length, 0);
   assert.equal(refused.state.dinarii, preTrial.dinarii, 'a refused purchase spends nothing');
-});
-
-
-test('exchange energy and tech only with allies', () => {
+}],
+  ['exchange energy and tech only with allies', () => {
   const state = fresh();
   const hostile = state.nations.find((n) => n.stance === 'hostile')!;
   const allied = state.nations.find((n) => n.stance === 'allied')!;
@@ -144,9 +140,8 @@ test('exchange energy and tech only with allies', () => {
     'apotheosis_engine'
   );
   assert.equal(convergence.ok, false, 'late convergence nodes still need both research lanes');
-});
-
-test('a licence never opens the tree: tier-1 roots are research-only', () => {
+}],
+  ['a licence never opens the tree: tier-1 roots are research-only', () => {
   const base = fresh();
   const allied = base.nations.find((n) => n.stance === 'allied')!;
   const funded: CampaignState = { ...base, dinarii: 5000, energyStockpile: 77 };
@@ -162,9 +157,8 @@ test('a licence never opens the tree: tier-1 roots are research-only', () => {
     assert.equal(refused.state.energyStockpile, 77);
     assert.deepEqual(refused.state.researchedTechs, []);
   }
-});
-
-test('any prerequisite-free node is research-only, including a future tiered root', () => {
+}],
+  ['any prerequisite-free node is research-only, including a future tiered root', () => {
   const synthetic: TechDef = {
     id: 'synthetic_future_root',
     name: 'Synthetic Future Root',
@@ -188,9 +182,8 @@ test('any prerequisite-free node is research-only, including a future tiered roo
   } finally {
     TECHNOLOGIES.pop();
   }
-});
-
-test('researching a root opens its follow-on tier to a 154 DA licence with no energy cost', () => {
+}],
+  ['researching a root opens its follow-on tier to a 154 DA licence with no energy cost', () => {
   const base = fresh();
   const allied = base.nations.find((n) => n.stance === 'allied')!;
   const funded: CampaignState = { ...base, dinarii: 5000, energyStockpile: 200 };
@@ -211,9 +204,8 @@ test('researching a root opens its follow-on tier to a 154 DA licence with no en
     Math.min(100, (allyBefore.doctrineSpread ?? 0) + 3),
     'the licence still warms the ally by +3 doctrine spread'
   );
-});
-
-test('a tier-3 licence still waits for its prerequisite', () => {
+}],
+  ['a tier-3 licence still waits for its prerequisite', () => {
   const base = fresh();
   const allied = base.nations.find((n) => n.stance === 'allied')!;
   const funded: CampaignState = {
@@ -235,9 +227,8 @@ test('a tier-3 licence still waits for its prerequisite', () => {
   assert.equal(ok.ok, true, ok.message);
   assert.equal(ok.state.dinarii, unlocked.dinarii - 266);
   assert.equal(ok.state.energyStockpile, unlocked.energyStockpile, 'no energy is charged for the licence');
-});
-
-test('licensing obeys the same Trial of Spirit gate as research', () => {
+}],
+  ['licensing obeys the same Trial of Spirit gate as research', () => {
   const base = fresh();
   const allied = base.nations.find((n) => n.stance === 'allied')!;
   const preTrial: CampaignState = {
@@ -254,9 +245,8 @@ test('licensing obeys the same Trial of Spirit gate as research', () => {
   assert.equal(refused.state.dinarii, 5000);
   assert.equal(refused.state.energyStockpile, 200);
   assert.deepEqual(refused.state.researchedTechs, ['aether_condenser']);
-});
-
-test('Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {
+}],
+  ['Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {
   const base: CampaignState = {
     ...fresh(),
     energyStockpile: 100,
@@ -268,9 +258,8 @@ test('Quantum Gate adds a flat +2 energy per cycle, not +2 per plant', () => {
   assert.equal(accrueEnergy(base).energyStockpile, 140, '2 plants × 100 output / 5');
   const gated: CampaignState = { ...base, researchedTechs: ['quantum_gate'] };
   assert.equal(accrueEnergy(gated).energyStockpile, 142, 'the trickle is flat across the grid');
-});
-
-test('Quantum Gate scales plant output by +30% (and stacks with Promethium Bloom)', () => {
+}],
+  ['Quantum Gate scales plant output by +30% (and stacks with Promethium Bloom)', () => {
   const base: CampaignState = {
     ...fresh(),
     dinarii: 10000,
@@ -293,9 +282,8 @@ test('Quantum Gate scales plant output by +30% (and stacks with Promethium Bloom
   };
   const stackedBuilt = expandPowerPlant(stacked, 2);
   assert.equal(stackedBuilt.state.powerPlants[0].output, Math.round(45 * 1.5 * 1.3));
-});
-
-test('the Quantum Gate trickle accrues even when the grid has no live output', () => {
+}],
+  ['the Quantum Gate trickle accrues even when the grid has no live output', () => {
   const base: CampaignState = {
     ...fresh(),
     energyStockpile: 100,
@@ -306,9 +294,8 @@ test('the Quantum Gate trickle accrues even when the grid has no live output', (
 
   const ungated: CampaignState = { ...base, researchedTechs: [] };
   assert.equal(accrueEnergy(ungated), ungated, 'no grid and no trickle stays a same-state no-op');
-});
-
-test('a corrupt power-plant output contributes zero instead of poisoning the stockpile', () => {
+}],
+  ['a corrupt power-plant output contributes zero instead of poisoning the stockpile', () => {
   const base = fresh();
   const corrupt: CampaignState = {
     ...base,
@@ -318,9 +305,8 @@ test('a corrupt power-plant output contributes zero instead of poisoning the sto
   assert.equal(computeEnergyOutput(corrupt), 0);
   const accrued = accrueEnergy(corrupt);
   assert.equal(accrued.energyStockpile, 60, 'the stockpile is preserved');
-});
-
-test('covert operations destabilize, corrupt and overthrow nations', () => {
+}],
+  ['covert operations destabilize, corrupt and overthrow nations', () => {
   const state = { ...fresh(), dinarii: 5000 };
   const target = state.nations.find((n) => n.stance === 'hostile')!;
 
@@ -343,9 +329,8 @@ test('covert operations destabilize, corrupt and overthrow nations', () => {
   const overthrown = overthrowGovernment(weakened, target.id);
   assert.equal(overthrown.ok, true);
   assert.equal(overthrown.state.nations.find((n) => n.id === target.id)!.stance, 'subjugated');
-});
-
-test('Atlantis doctrine can be spread to foreign AI institutions', () => {
+}],
+  ['Atlantis doctrine can be spread to foreign AI institutions', () => {
   const state = { ...fresh(), dinarii: 5000 };
   const neutral = state.nations.find((n) => n.stance === 'neutral')!;
 
@@ -370,9 +355,8 @@ test('Atlantis doctrine can be spread to foreign AI institutions', () => {
     }
   }
   assert.equal(converted, true, 'sustained doctrine spreads convert an infiltrated nation');
-});
-
-test('the tech tree has visible prerequisites and genetic splicing is directly researchable', () => {
+}],
+  ['the tech tree has visible prerequisites and genetic splicing is directly researchable', () => {
   const state: CampaignState = { ...fresh(), dinarii: 5000, energyStockpile: 500 };
 
   // Genetic Splicing has no prerequisite and can be researched directly.
@@ -391,9 +375,8 @@ test('the tech tree has visible prerequisites and genetic splicing is directly r
   // Every technology node is defined in the tree.
   assert.ok(TECHNOLOGIES.some((t) => t.id === 'genetic_splicing'));
   assert.ok(TECHNOLOGIES.length >= 6);
-});
-
-test('every technology is a well-formed branch node with valid prerequisites', () => {
+}],
+  ['every technology is a well-formed branch node with valid prerequisites', () => {
   const ids = new Set(TECHNOLOGIES.map((t) => t.id));
   assert.ok(TECHNOLOGIES.length >= 10);
   for (const tech of TECHNOLOGIES) {
@@ -406,9 +389,8 @@ test('every technology is a well-formed branch node with valid prerequisites', (
     }
     assert.ok(tech.tier >= 1 && tech.tier <= 5);
   }
-});
-
-test('a convergence node needs every lane researched', () => {
+}],
+  ['a convergence node needs every lane researched', () => {
   const state: CampaignState = { ...fresh(), dinarii: 5000, energyStockpile: 500 };
   const oneLane: CampaignState = { ...state, researchedTechs: ['quantum_gate'] };
   const blocked = researchTech(oneLane, 'apotheosis_engine');
@@ -418,4 +400,45 @@ test('a convergence node needs every lane researched', () => {
   const bothLanes: CampaignState = { ...state, researchedTechs: ['quantum_gate', 'monstrum_forge'] };
   const allowed = researchTech(bothLanes, 'apotheosis_engine');
   assert.equal(allowed.ok, true, allowed.message);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('diplomacyEngine.test.ts — 20 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'diplomacyEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

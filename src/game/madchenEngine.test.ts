@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -48,7 +49,8 @@ const withHeir = (h: DynastyHeir): CampaignState => {
   return { ...base, dynasty: { ...base.dynasty, heirs: [h] } };
 };
 
-test('only girls of grit are Mädchen material', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['only girls of grit are Mädchen material', () => {
   assert.equal(hasMadchenPotential(heir()).potential, true, 'grit 17 clears the standard');
   assert.equal(hasMadchenPotential(heir({ gender: 'male' })).potential, false, 'girls only');
   assert.equal(
@@ -56,16 +58,14 @@ test('only girls of grit are Mädchen material', () => {
     false,
     'grit too low'
   );
-});
-
-test('enrolling a girl of promise puts her in the camps', () => {
+}],
+  ['enrolling a girl of promise puts her in the camps', () => {
   const res = enrollInMadchen(withHeir(heir()), 'heir_m');
   assert.equal(res.ok, true);
   assert.equal(res.state.dynasty.heirs[0].madchen?.enrolled, true);
   assert.equal(enrollInMadchen(res.state, 'heir_m').ok, false, 'not twice');
-});
-
-test('four drills raise an elite candidate, but drills alone never graduate her', () => {
+}],
+  ['four drills raise an elite candidate, but drills alone never graduate her', () => {
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
   const drilled = state.dynasty.heirs[0];
@@ -76,15 +76,13 @@ test('four drills raise an elite candidate, but drills alone never graduate her'
   assert.equal(isGraduatedMadchen(drilled), false, 'without four bloods she is not Elite');
   state = stepMadchenTraining(state);
   assert.equal(state.dynasty.heirs[0].madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES, 'drills stop at four until the bloods are sealed');
-});
-
-test('boys and the ungifted are refused the Mädchen', () => {
+}],
+  ['boys and the ungifted are refused the Mädchen', () => {
   assert.equal(enrollInMadchen(withHeir(heir({ gender: 'male' })), 'heir_m').ok, false);
   const weak = heir({ stats: { might: 2, agility: 2, intellect: 5, charisma: 5, cunning: 4, resilience: 2 } });
   assert.equal(enrollInMadchen(withHeir(weak), 'heir_m').ok, false);
-});
-
-test('graduation pays +30 DA and +5 arena glory only after all four bloods, exactly once', () => {
+}],
+  ['graduation pays +30 DA and +5 arena glory only after all four bloods, exactly once', () => {
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
   state = {
     ...state,
@@ -107,9 +105,8 @@ test('graduation pays +30 DA and +5 arena glory only after all four bloods, exac
   const afterPurse = state.dinarii;
   state = graduateMadchenIfReady(state, 'heir_m');
   assert.equal(state.dinarii, afterPurse, 'the graduated latch prevents a second payout');
-});
-
-test('every graduate earns the full purse and glory when several finish together', () => {
+}],
+  ['every graduate earns the full purse and glory when several finish together', () => {
   const base = withHeir(heir());
   const second = heir({ id: 'heir_m2', name: 'Claudia Vex' });
   let state: CampaignState = {
@@ -133,13 +130,39 @@ test('every graduate earns the full purse and glory when several finish together
   assert.equal(state.dinarii, 1060, '+30 DA per graduate, not once per cycle');
   assert.equal(state.arenaRecord?.crowdFervor, 40, '+5 glory per graduate');
   assert.match(state.markusBriefing, /Julia Vex and Claudia Vex graduate/);
-});
-
-test('a graduated Mädchen adds +8 combat power, otherwise none', () => {
+}],
+  ['a graduated Mädchen adds +8 combat power, otherwise none', () => {
   assert.equal(madchenGraduateCombatBonus(heir()), 0);
   assert.equal(madchenGraduateCombatBonus(undefined), 0);
   const graduated = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: true } });
   assert.equal(madchenGraduateCombatBonus(graduated), 8);
   const stillTraining = heir({ madchen: { enrolled: true, trainingCycles: 2, graduated: false } });
   assert.equal(madchenGraduateCombatBonus(stillTraining), 0);
+}],
+];
+
+
+
+
+
+
+
+test('madchenEngine.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'madchenEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

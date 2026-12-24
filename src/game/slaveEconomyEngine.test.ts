@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -53,7 +54,8 @@ const withSlave = (): CampaignState => {
   };
 };
 
-test('slaves work for income and cost food', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['slaves work for income and cost food', () => {
   let state = withSlave();
   const idle = slaveIncome(state.slaves[0]);
   assert.equal(idle, 0, 'idle slave earns nothing');
@@ -62,9 +64,8 @@ test('slaves work for income and cost food', () => {
   assert.ok(state.slaves[0].working);
   assert.ok(slaveIncome(state.slaves[0]) > 0, 'working slave earns');
   assert.equal(slaveFoodCost(state.slaves[0]), 2, 'working slave eats 2 food');
-});
-
-test('discipline, sell, buy and kill slaves', () => {
+}],
+  ['discipline, sell, buy and kill slaves', () => {
   let state = withSlave();
   state = disciplineSlave(state, 'slave_test', 'work_harder');
   assert.ok(state.slaves[0].workRate > 40, 'worked harder');
@@ -85,9 +86,8 @@ test('discipline, sell, buy and kill slaves', () => {
   const killed = killSlave(bought.state, bought.state.slaves[0].id);
   assert.equal(killed.slaves.length, 0, 'killed');
   assert.ok(killed.ethicalScore < bought.state.ethicalScore, 'killing stains the soul');
-});
-
-test('starving or overworking slaves makes them perish', () => {
+}],
+  ['starving or overworking slaves makes them perish', () => {
   let state = withSlave();
   state = assignSlaveToWork(state, 'slave_test');
   state = disciplineSlave(state, 'slave_test', 'work_harder'); // workRate 60
@@ -95,9 +95,8 @@ test('starving or overworking slaves makes them perish', () => {
   state = { ...state, foodStockpile: 0 };
   const stepped = stepSlaveEconomy(state);
   assert.ok(stepped.slaves[0].health < 80, 'overwork + starvation drains health');
-});
-
-test('captives fetch the full appraisal but auction stock carries the resale cap', () => {
+}],
+  ['captives fetch the full appraisal but auction stock carries the resale cap', () => {
   const state = withSlave();
   const captive = { ...state.slaves[0], origin: 'Europan Regulatory Directorate', health: 85, workRate: 40 };
   const freshBought = { ...state.slaves[0], origin: 'Market Auction', health: 80, workRate: 40 };
@@ -106,18 +105,16 @@ test('captives fetch the full appraisal but auction stock carries the resale cap
   assert.equal(slaveValue(captive), 85, 'fresh raid captive appraises at 85');
   assert.equal(slaveValue(maxedCaptive), 100, 'a maxed captive appraises at 100');
   assert.equal(slaveValue(freshBought), SLAVE_MARKET_RESALE_CAP, 'auction stock is capped below its 60 DA purchase price');
-});
-
-test('slave value rounds each term before summing (§IV market valuation)', () => {
+}],
+  ['slave value rounds each term before summing (§IV market valuation)', () => {
   // workRate 43 → 8.6 → 9; health 88 → 17.6 → 18; 60 + 9 + 18 = 87.
   // Rounding the whole sum (60 + 8.6 + 17.6 = 86.2 → 86) would undercount by 1 DA.
   const oddball = { ...withSlave().slaves[0], origin: 'Europan Regulatory Directorate', workRate: 43, health: 88 };
   assert.equal(slaveValue(oddball), 87, 'each appraisal term rounds independently');
   const oddballAuction = { ...oddball, origin: 'Market Auction' };
   assert.equal(slaveValue(oddballAuction), SLAVE_MARKET_RESALE_CAP, 'the resale cap still applies after per-term rounding');
-});
-
-test('auction stock cannot be arbitraged by selling or trading it back', () => {
+}],
+  ['auction stock cannot be arbitraged by selling or trading it back', () => {
   const base = { ...withSlave(), dinarii: 1000 };
   const bought = buySlave(base);
   assert.equal(bought.ok, true, bought.message);
@@ -145,9 +142,8 @@ test('auction stock cannot be arbitraged by selling or trading it back', () => {
     base.dinarii - SLAVE_MARKET_PRICE + SLAVE_MARKET_RESALE_CAP,
     'the foreign premium is added inside the 59 DA cap'
   );
-});
-
-test('trading a raid captive pays the full appraisal plus the foreign premium', () => {
+}],
+  ['trading a raid captive pays the full appraisal plus the foreign premium', () => {
   const state = withSlave();
   const nation = state.nations[0];
   const captive = { ...state.slaves[0], origin: 'Europan Regulatory Directorate', health: 85, workRate: 40 };
@@ -163,9 +159,8 @@ test('trading a raid captive pays the full appraisal plus the foreign premium', 
     Math.min(100, nation.stability + 2),
     'the trading partner gains +2 Stability'
   );
-});
-
-test('killing a slave files a severity-35 slavery atrocity debt due next cycle', () => {
+}],
+  ['killing a slave files a severity-35 slavery atrocity debt due next cycle', () => {
   const state: CampaignState = { ...withSlave(), cycle: 7 };
   const tyranny = state.alignment.tyranny;
   const shadow = state.alignment.shadow;
@@ -178,9 +173,8 @@ test('killing a slave files a severity-35 slavery atrocity debt due next cycle',
   assert.ok(debt, 'a slavery atrocity debt is queued');
   assert.equal(debt.severity, 35);
   assert.equal(debt.dueCycle, 8, 'severity 35 comes due the next cycle');
-});
-
-test('a corrupt negative granary cannot divide by zero on a zero-food pen', () => {
+}],
+  ['a corrupt negative granary cannot divide by zero on a zero-food pen', () => {
   const state = withSlave();
   const reducedIdle: CampaignState = {
     ...state,
@@ -193,9 +187,8 @@ test('a corrupt negative granary cannot divide by zero on a zero-food pen', () =
   assert.equal(stepped.slaves.length, 1, 'the slave survives an empty granary');
   assert.equal(stepped.foodStockpile, 0, 'negative stock is clamped to empty');
   assert.ok(Number.isFinite(stepped.slaves[0].health));
-});
-
-test('selling a slave and buying again in the same cycle never reuses an id', () => {
+}],
+  ['selling a slave and buying again in the same cycle never reuses an id', () => {
   const base = {
     ...createInitialCampaign(PROFILE),
     vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true },
@@ -217,9 +210,8 @@ test('selling a slave and buying again in the same cycle never reuses an id', ()
   assert.equal(third.ok, true, third.message);
   const ids = third.state.slaves.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length, 'every bought slave keeps a unique id');
-});
-
-test('auction purchases skip names already used by another slave', () => {
+}],
+  ['auction purchases skip names already used by another slave', () => {
   const base = withSlave();
   const state: CampaignState = {
     ...base,
@@ -233,9 +225,8 @@ test('auction purchases skip names already used by another slave', () => {
   assert.equal(new Set(names).size, names.length, 'a market purchase never repeats a display name');
   assert.notEqual(bought.state.slaves[1].name, 'Corvus 1-2');
   assert.match(bought.state.slaves[1].name, /^Sabina 1-3$/);
-});
-
-test('selling the last bought slave and buying again never reissues its id, name or active status', () => {
+}],
+  ['selling the last bought slave and buying again never reissues its id, name or active status', () => {
   const base = {
     ...createInitialCampaign(PROFILE),
     vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true },
@@ -257,9 +248,8 @@ test('selling the last bought slave and buying again never reissues its id, name
   assert.notEqual(bought.id, firstId, 'the sold slave’s freed id is not reissued in the same cycle');
   assert.notEqual(bought.name, firstName, 'the displayed name is not reissued either');
   assert.equal(second.state.activeSlaveId, null, 'a new purchase does not inherit the sold slave’s active slot');
-});
-
-test('buying at market requires the slave-economy (Hegemon) stage', () => {
+}],
+  ['buying at market requires the slave-economy (Hegemon) stage', () => {
   const lowStage: CampaignState = {
     ...withSlave(),
     dominance: 20,
@@ -270,9 +260,8 @@ test('buying at market requires the slave-economy (Hegemon) stage', () => {
   const res = buySlave(lowStage);
   assert.equal(res.ok, false, 'the auction house is closed below Hegemon');
   assert.equal(res.state.slaves.length, lowStage.slaves.length);
-});
-
-test('non-finite slave fields cannot poison income, value, or the cycle ledger', () => {
+}],
+  ['non-finite slave fields cannot poison income, value, or the cycle ledger', () => {
   const state = assignSlaveToWork(withSlave(), 'slave_test');
   const corrupt: CampaignState = {
     ...state,
@@ -289,8 +278,42 @@ test('non-finite slave fields cannot poison income, value, or the cycle ledger',
   assert.ok(Number.isFinite(stepped.dinarii), 'income without a NaN purse');
   assert.ok(Number.isFinite(stepped.foodStockpile), 'granary stays finite');
   assert.equal(stepped.slaves.length, 0, 'a nameless non-finite health record cannot persist');
-});
-
-test('SLAVE_MARKET_PRICE is above the auction resale cap', () => {
+}],
+  ['SLAVE_MARKET_PRICE is above the auction resale cap', () => {
   assert.ok(SLAVE_MARKET_RESALE_CAP < SLAVE_MARKET_PRICE);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('slaveEconomyEngine.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'slaveEconomyEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

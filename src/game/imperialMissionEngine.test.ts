@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -38,7 +39,8 @@ const threatened = (): CampaignState => {
   };
 };
 
-test('threat assessment rises when the Imperium is endangered', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['threat assessment rises when the Imperium is endangered', () => {
   const secure = { ...createInitialCampaign(PROFILE), dominance: 90, oppositionPower: 5, alignment: { ...createInitialCampaign(PROFILE).alignment, ethicalDebt: 0 } };
   const danger = threatened();
   const secureThreat = assessImperialThreat(secure);
@@ -46,9 +48,8 @@ test('threat assessment rises when the Imperium is endangered', () => {
   assert.ok(dangerThreat.score > secureThreat.score, 'danger scores higher');
   assert.ok(['strained', 'critical'].includes(dangerThreat.level), `level was ${dangerThreat.level}`);
   assert.ok(dangerThreat.causes.length > 0, 'causes are listed');
-});
-
-test('a mission is issued only when threatened and a citizen', () => {
+}],
+  ['a mission is issued only when threatened and a citizen', () => {
   const notCitizen = { ...threatened(), vetting: { ...createInitialCampaign(PROFILE).vetting, completed: false } };
   assert.equal(issueImperialMission(notCitizen).assignedMission ?? null, null, 'no missions before citizenship');
 
@@ -67,9 +68,8 @@ test('a mission is issued only when threatened and a citizen', () => {
   assert.equal(issued.assignedMission!.status, 'offered');
   assert.ok(issued.assignedMission!.objectives.length >= 2);
   assert.ok(issued.assignedMission!.deadlineCycle > issued.assignedMission!.assignedCycle);
-});
-
-test('the Imperator or Markus Vellus issues the brief', () => {
+}],
+  ['the Imperator or Markus Vellus issues the brief', () => {
   const state = threatened();
   const imperatorMission = buildImperialMission(state, 'agens_in_umbris');
   assert.equal(imperatorMission.issuer, 'imperator');
@@ -80,9 +80,8 @@ test('the Imperator or Markus Vellus issues the brief', () => {
   const markusMission = buildImperialMission(state, 'quiet_ledger');
   assert.equal(markusMission.issuer, 'markus');
   assert.match(markusMission.brief, /Markus Vellus/);
-});
-
-test('accepting and completing a mission pays the reward', () => {
+}],
+  ['accepting and completing a mission pays the reward', () => {
   const state = threatened();
   const mission = buildImperialMission(state, 'replenished_fisc');
   const offered: CampaignState = { ...state, assignedMission: mission };
@@ -102,29 +101,25 @@ test('accepting and completing a mission pays the reward', () => {
   const resolved = resolveImperialMission(refreshed);
   assert.equal(resolved.assignedMission!.status, 'completed');
   assert.equal(resolved.dinarii, 2000 + mission.rewardDinarii);
-});
-
-test('declining a mission raises the Opposition', () => {
+}],
+  ['declining a mission raises the Opposition', () => {
   const state = threatened();
   const offered: CampaignState = { ...state, assignedMission: buildImperialMission(state, 'agens_in_umbris') };
   const declined = declineImperialMission(offered);
   assert.equal(declined.assignedMission!.status, 'declined');
   assert.ok((declined.oppositionPower ?? 0) > (offered.oppositionPower ?? 0));
-});
-
-test('the cycle step issues a mission when the Imperium is under threat', () => {
+}],
+  ['the cycle step issues a mission when the Imperium is under threat', () => {
   const stepped = stepImperialMissions(threatened());
   assert.ok(stepped.assignedMission, 'a mission is pending after the step');
-});
-
-test('the Leash of Threat names the same doctrine target it requires', () => {
+}],
+  ['the Leash of Threat names the same doctrine target it requires', () => {
   const mission = buildImperialMission(threatened(), 'agens_in_umbris');
   const doctrine = mission.objectives.find((o) => o.kind === 'doctrine_spread_at_least')!;
   assert.equal(doctrine.target, 2);
   assert.match(doctrine.label, /2 foreign nations/);
-});
-
-test('acknowledging a mission revokes the temporary office authority', () => {
+}],
+  ['acknowledging a mission revokes the temporary office authority', () => {
   const state = threatened();
   const accepted = acceptImperialMission({ ...state, assignedMission: buildImperialMission(state, 'agens_in_umbris') });
   assert.ok(accepted.assignedMission, 'mission accepted');
@@ -137,9 +132,8 @@ test('acknowledging a mission revokes the temporary office authority', () => {
   const acknowledged = acknowledgeMissionResult(completed);
   assert.equal(acknowledged.assignedMission, null);
   assert.equal(acknowledged.activeAuthorityGrant, null, 'the leash ends with the assignment');
-});
-
-test('an unreadable mission is struck from the ledger instead of crashing or paying out', () => {
+}],
+  ['an unreadable mission is struck from the ledger instead of crashing or paying out', () => {
   const corrupt = {
     ...threatened(),
     assignedMission: {
@@ -157,4 +151,33 @@ test('an unreadable mission is struck from the ledger instead of crashing or pay
 
   const stepped = stepImperialMissions(corrupt);
   assert.equal(stepped.assignedMission?.status, 'offered', 'the Chancery issues a fresh, readable mandate');
+}],
+];
+
+
+
+
+
+
+
+
+
+test('imperialMissionEngine.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'imperialMissionEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

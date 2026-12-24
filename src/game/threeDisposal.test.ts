@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
@@ -7,7 +8,8 @@ import {
   shadowizeLight,
 } from '../components/scene3d/atmosphere';
 
-test('disposeSceneResources releases scene geometries, materials and textures exactly once', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['disposeSceneResources releases scene geometries, materials and textures exactly once', () => {
   const scene = new THREE.Scene();
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const texture = new THREE.Texture();
@@ -35,9 +37,8 @@ test('disposeSceneResources releases scene geometries, materials and textures ex
   assert.equal(geometryDisposals, 1, 'shared geometry disposed once');
   assert.equal(materialDisposals, 1, 'shared material disposed once');
   assert.equal(textureDisposals, 1, 'material texture disposed once');
-});
-
-test('disposeSceneResources walks nested groups and material arrays', () => {
+}],
+  ['disposeSceneResources walks nested groups and material arrays', () => {
   const scene = new THREE.Scene();
   const group = new THREE.Group();
   const geometry = new THREE.SphereGeometry(0.5, 8, 6);
@@ -63,9 +64,8 @@ test('disposeSceneResources walks nested groups and material arrays', () => {
 
   assert.equal(geometryDisposals, 1);
   assert.equal(materialDisposals, 2, 'both materials in the array are released');
-});
-
-test('disposeSceneResources releases the shadow target of a shadow-casting light', () => {
+}],
+  ['disposeSceneResources releases the shadow target of a shadow-casting light', () => {
   const scene = new THREE.Scene();
   const key = new THREE.DirectionalLight(0xffffff, 1);
   shadowizeLight(key, { size: 1024 });
@@ -81,9 +81,8 @@ test('disposeSceneResources releases the shadow target of a shadow-casting light
   disposeSceneResources(scene);
 
   assert.equal(shadowDisposals, 1, 'the 1024² shadow render target is released on remount');
-});
-
-test('retireLostCinematicRenderer disposes a lost context and keeps a live one', () => {
+}],
+  ['retireLostCinematicRenderer disposes a lost context and keeps a live one', () => {
   const calls: string[] = [];
   const makeRenderer = (lost: boolean) =>
     ({
@@ -100,4 +99,28 @@ test('retireLostCinematicRenderer disposes a lost context and keeps a live one',
   const alive = makeRenderer(false);
   assert.equal(retireLostCinematicRenderer(alive), alive);
   assert.deepEqual(calls, [], 'a healthy renderer is reused untouched');
+}],
+];
+
+
+
+
+test('threeDisposal.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'threeDisposal.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

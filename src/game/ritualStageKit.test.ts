@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -11,7 +12,8 @@ import type { DynastyHeir } from './types';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 
-test('Ink Stage Kit adds an EdgesGeometry LineSegments child per mesh and skips software GL', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Ink Stage Kit adds an EdgesGeometry LineSegments child per mesh and skips software GL', () => {
   const root = new THREE.Group();
   const first = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
   const second = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
@@ -35,9 +37,8 @@ test('Ink Stage Kit adds an EdgesGeometry LineSegments child per mesh and skips 
   const software = addInkOutline(untouched, { isSoftwareGl: true });
   assert.equal(software, 0);
   assert.equal(untouched.children.length, 0);
-});
-
-test('both rite chambers use the shared Ink Stage Kit, skip it on software GL, and drop the softening wash', () => {
+}],
+  ['both rite chambers use the shared Ink Stage Kit, skip it on software GL, and drop the softening wash', () => {
   for (const file of ['src/components/DomusCeremony3D.tsx', 'src/components/EugenicsExperiment3D.tsx']) {
     const source = read(file);
     assert.ok(source.includes('addInkOutline(scene, { isSoftwareGl })'), `${file}: clears the whole stage`);
@@ -58,9 +59,8 @@ test('both rite chambers use the shared Ink Stage Kit, skip it on software GL, a
   assert.ok(eugenics.includes('/textures/basalt_ashlar.jpg'));
   assert.ok(eugenics.includes('/textures/gilded_bronze.jpg'));
   assert.ok(eugenics.includes('scale: 1.25'), 'the progeny is large enough to read in the frame');
-});
-
-test('office cast scale and the Mädchen silhouette are wired in the rig factory', () => {
+}],
+  ['office cast scale and the Mädchen silhouette are wired in the rig factory', () => {
   const rig = read('src/components/scene3d/rigFactory.ts');
   assert.ok(rig.includes('export const HUMANOID_RIG_HEIGHT = 1.28;'));
   for (const token of ['madchen_sash', 'madchen_braid', '0x7ce0c9', '0x14161f']) {
@@ -70,9 +70,8 @@ test('office cast scale and the Mädchen silhouette are wired in the rig factory
   for (const token of ['sovereign: 1.48', 'councillor: 1.42', 'citizen: 1.4', 'daisY', 'laurel']) {
     assert.ok(domus.includes(token), `domus cast includes ${token}`);
   }
-});
-
-test('the world heir label reads Mädchen once enrolled and Elite at graduation', () => {
+}],
+  ['the world heir label reads Mädchen once enrolled and Elite at graduation', () => {
   const base = { doctrineFocus: 'Martial' } as Pick<DynastyHeir, 'doctrineFocus' | 'madchen'>;
   assert.equal(heirOverlayLabel(base), 'Heir · Martial');
   assert.equal(
@@ -86,13 +85,37 @@ test('the world heir label reads Mädchen once enrolled and Elite at graduation'
   const world = read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes('heirOverlayLabel(heir)'), 'world uses the helper');
   assert.ok(world.includes('heir.madchen?.enrolled ? 0.86 : 0.68'), 'enrolled heirs stand taller on the overview');
-});
-
-test('the stage E2Es read the ink-line count on the hardware path', () => {
+}],
+  ['the stage E2Es read the ink-line count on the hardware path', () => {
   const domus = read('tests/e2e/domus-ceremonies.mjs');
   assert.ok(domus.includes('data-ink-stage-lines'));
   assert.ok(domus.includes('inkLines > 0'));
   const eugenics = read('tests/e2e/eugenics-cinematic.mjs');
   assert.ok(eugenics.includes('data-ink-stage-lines'));
   assert.ok(eugenics.includes('inkLines > 0'));
+}],
+];
+
+
+
+
+
+test('ritualStageKit.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'ritualStageKit.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -3,13 +3,13 @@
   "generated": "2026-12-24",
   "note": "Current tests/e2e/*.mjs fleet after the Wave 93 retirement. Keep in sync when adding/removing files; see tests/e2e/README.md.",
   "counts": {
-    "total": 69,
-    "suites": 6,
+    "total": 70,
+    "suites": 7,
     "harness": 5,
     "manifest": 1,
     "selftest": 1,
     "focused": 56,
-    "registeredTests": 246
+    "registeredTests": 248
   },
   "registeredTestsBySuite": {
     "tier1-features.e2e.mjs": 80,
@@ -17,7 +17,8 @@
     "tier3-combinations.e2e.mjs": 20,
     "tier4-scenarios.e2e.mjs": 8,
     "overhaul-playthrough.e2e.mjs": 6,
-    "living-arena.e2e.mjs": 46
+    "living-arena.e2e.mjs": 46,
+    "arena-animation-truth.mjs": 2
   },
   "entries": [
     {
@@ -39,6 +40,14 @@
       "file": "app-driver.mjs",
       "kind": "harness",
       "purpose": "AppDriver: server spawn, CDP browser, screenshots, assertions, WebGL sampling"
+    },
+    {
+      "file": "arena-animation-truth.mjs",
+      "kind": "suite",
+      "registeredBy": "run-e2e.mjs",
+      "tier": 1,
+      "tests": 2,
+      "standalone": "--humiliation / --both"
     },
     {
       "file": "arena-fatality.mjs",

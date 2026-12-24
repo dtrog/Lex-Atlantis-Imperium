@@ -10,7 +10,13 @@ import { getCharacterPortrait } from '../game/characterPortraits';
 import { cityMoodLine } from '../game/cityChronicle';
 import { NARRATIVE_CHAPTERS } from '../game/data';
 import { characterTraitsFor, getMoralAlignmentInfo } from '../game/lifeSimEngine';
-import { asceticAuctoritas, asceticStreak, asceticTitle } from '../game/asceticEngine';
+import {
+  asceticAuctoritas,
+  asceticBenediction,
+  asceticStreak,
+  asceticTitle,
+  asceticVowOf,
+} from '../game/asceticEngine';
 import { getOfficeDef } from '../game/polityEngine';
 import { computeImperiumSurvivalScore } from '../game/strategyEngine';
 import { ArchitectProposal, CampaignState, CulturaeEntry } from '../game/types';
@@ -86,6 +92,7 @@ export const CodexView: React.FC<CodexViewProps> = ({
   onRepairStateAnomalies,
 }) => {
   const [selectedPillarId, setSelectedPillarId] = useState<LorePillarId>('doctrine');
+  const asceticVow = asceticVowOf(campaign);
 
   // AI Companion live illustrated explanation & on-request advice state
   const [companionQuestion, setCompanionQuestion] = useState<string>('');
@@ -1100,15 +1107,29 @@ export const CodexView: React.FC<CodexViewProps> = ({
                   ))}
                 </div>
               )}
-              {/* Wave 89 (W2-PK-01) — three consecutive ascetic observances earn
-                  the Codex label "Ascetic", read from the pure asceticTitle. */}
-              {asceticTitle(campaign) && (
-                <p data-testid="codex-ascetic-title" className="text-xs leading-relaxed border-t border-[#3B322B] pt-2">
-                  <span className="font-semibold text-[#D8B06A]">{asceticTitle(campaign)}</span>
-                  <span className="text-[#A39887]">
-                    {' '}· {asceticStreak(campaign)}-cycle observance streak · Auctoritas {asceticAuctoritas(campaign)}/100
-                  </span>
-                </p>
+              {/* Wave 94 (W2-PK-91-01) — the ascetic record stays readable whenever
+                  any observance was ever kept, including after the streak lapses
+                  (streak 0). The title line still appears only while the live
+                  streak holds the "Ascetic" label. */}
+              {asceticVow.total > 0 && (
+                <div
+                  data-testid="codex-ascetic-record"
+                  className="text-xs leading-relaxed border-t border-[#3B322B] pt-2 space-y-1"
+                >
+                  {asceticTitle(campaign) && (
+                    <p data-testid="codex-ascetic-title">
+                      <span className="font-semibold text-[#D8B06A]">{asceticTitle(campaign)}</span>
+                      <span className="text-[#A39887]">
+                        {' '}· {asceticStreak(campaign)}-cycle observance streak · Auctoritas {asceticAuctoritas(campaign)}/100
+                      </span>
+                    </p>
+                  )}
+                  <p className="text-[#A39887]">
+                    Observances kept: {asceticVow.total} · live streak: {asceticStreak(campaign)}
+                    {asceticVow.streak === 0 ? ' (lapsed — the record remains)' : ''}
+                    {asceticBenediction(campaign) ? ' · Benediction tier' : ''}
+                  </p>
+                </div>
               )}
             </section>
 

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -84,7 +85,8 @@ function manySlaves(count: number): CampaignState['slaves'] {
   })) as unknown as CampaignState['slaves'];
 }
 
-test('training cost grows with level, XP per session is fixed and keys share beast/hybrid', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['training cost grows with level, XP per session is fixed and keys share beast/hybrid', () => {
   assert.equal(ARENA_TRAINING_BASE_COST, 30);
   assert.equal(ARENA_TRAINING_XP, 40);
   assert.equal(ARENA_TRAINING_PER_CYCLE, 1);
@@ -98,9 +100,8 @@ test('training cost grows with level, XP per session is fixed and keys share bea
   assert.equal(arenaTrainingKey('beast', 'x'), 'beast:x');
   assert.equal(arenaTrainingKey('hybrid', 'x'), 'beast:x');
   assert.equal(arenaTrainingKey('slave', 's'), 'slave:s');
-});
-
-test('the default roster offers the active beast with its level, XP, cost and per-cycle state', () => {
+}],
+  ['the default roster offers the active beast with its level, XP, cost and per-cycle state', () => {
   const campaign = baseCampaign();
   const options = arenaTrainingOptions(campaign);
   assert.equal(options.length, 1);
@@ -117,9 +118,8 @@ test('the default roster offers the active beast with its level, XP, cost and pe
   assert.equal(option.trainedThisCycle, false);
   assert.equal(arenaTrainingOffer(campaign, PET_KEY)?.fighterKey, PET_KEY);
   assert.equal(arenaTrainingOffer(campaign, 'beast:nope'), null);
-});
-
-test('the yard lists consort, heirs and living slaves, but never a dead slave or a missing consort', () => {
+}],
+  ['the yard lists consort, heirs and living slaves, but never a dead slave or a missing consort', () => {
   const campaign = withRoster(baseCampaign());
   const keys = arenaTrainingOptions(campaign).map((o) => o.fighterKey);
   assert.deepEqual(keys.sort(), [PET_KEY, SPOUSE_KEY, HEIR_KEY, SLAVE_KEY].sort());
@@ -135,9 +135,8 @@ test('the yard lists consort, heirs and living slaves, but never a dead slave or
     dynasty: { ...campaign.dynasty, spouseAgentId: 'not_an_agent' },
   };
   assert.equal(arenaTrainingOptions(missingSpouse).some((o) => o.fighterKey === SPOUSE_KEY), false);
-});
-
-test('a session pays its cost, grants 40 XP and blocks the same fighter for the rest of the cycle', () => {
+}],
+  ['a session pays its cost, grants 40 XP and blocks the same fighter for the rest of the cycle', () => {
   const campaign = baseCampaign(5);
   const result = trainArenaFighter(campaign, PET_KEY);
   assert.equal(result.ok, true);
@@ -170,9 +169,8 @@ test('a session pays its cost, grants 40 XP and blocks the same fighter for the 
   assert.equal(nextCycle.ok, true);
   assert.equal(nextCycle.state.pets.find((p) => p.id === PET)?.combatXp, 80);
   assert.equal(nextCycle.state.arenaTraining?.[PET_KEY], 6);
-});
-
-test('crossing the next level reports the level-up and raises the fighter combat stats', () => {
+}],
+  ['crossing the next level reports the level-up and raises the fighter combat stats', () => {
   const campaign = setPetXp(baseCampaign(5), 80);
   const before = getFighterCombatStats(campaign, 'beast', PET)!;
   assert.equal(before.attack, 14);
@@ -192,9 +190,8 @@ test('crossing the next level reports the level-up and raises the fighter combat
   const after = getFighterCombatStats(result.state, 'beast', PET)!;
   assert.equal(after.attack, before.attack + 3, 'a level grants +3 attack via fighterPowerBonus');
   assert.equal(after.maxHp, before.maxHp + 3, 'and +3 max HP');
-});
-
-test('a short purse or an unknown fighter is refused without touching the campaign', () => {
+}],
+  ['a short purse or an unknown fighter is refused without touching the campaign', () => {
   const base = baseCampaign(5);
   const poor: CampaignState = { ...base, dinarii: 29 };
   const refused = trainArenaFighter(poor, PET_KEY);
@@ -208,9 +205,8 @@ test('a short purse or an unknown fighter is refused without touching the campai
   assert.equal(unknown.ok, false);
   assert.equal(unknown.state, base);
   assert.match(unknown.message, /No such fighter/);
-});
-
-test('slaves and heirs train through their own keys and are marked separately', () => {
+}],
+  ['slaves and heirs train through their own keys and are marked separately', () => {
   const campaign = withRoster(baseCampaign(5));
   const slave = trainArenaFighter(campaign, SLAVE_KEY);
   assert.equal(slave.ok, true);
@@ -227,9 +223,8 @@ test('slaves and heirs train through their own keys and are marked separately', 
   assert.equal(trainArenaFighter(heir.state, PET_KEY).ok, true);
   // The slave is already trained this cycle in heir.state too.
   assert.equal(trainArenaFighter(heir.state, SLAVE_KEY).ok, false);
-});
-
-test('normalizeArenaTraining drops corrupt entries, floors values and caps the map', () => {
+}],
+  ['normalizeArenaTraining drops corrupt entries, floors values and caps the map', () => {
   const normalized = normalizeArenaTraining({
     [PET_KEY]: 4,
     [SLAVE_KEY]: 2.9,
@@ -246,9 +241,8 @@ test('normalizeArenaTraining drops corrupt entries, floors values and caps the m
   const big: Record<string, number> = {};
   for (let i = 0; i < 100; i += 1) big[`beast:b${i}`] = i;
   assert.equal(Object.keys(normalizeArenaTraining(big)).length, ARENA_TRAINING_LIMIT);
-});
-
-test('normalizeArenaTraining skips corrupt leading rows instead of evicting valid entries behind them', () => {
+}],
+  ['normalizeArenaTraining skips corrupt leading rows instead of evicting valid entries behind them', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < ARENA_TRAINING_LIMIT * 2; i += 1) {
     raw[`bad${i}`] = i < ARENA_TRAINING_LIMIT ? -1 : 'nope';
@@ -259,9 +253,8 @@ test('normalizeArenaTraining skips corrupt leading rows instead of evicting vali
   assert.equal(normalized['slave:valid0'], 0, 'the first valid entry survives corrupt leading entries');
   assert.equal(normalized['slave:valid63'], 63);
   assert.equal(normalized['slave:valid64'], undefined);
-});
-
-test('RF-2: 65 living fighters each train once in one cycle without evicting a paid marker or double charging', () => {
+}],
+  ['RF-2: 65 living fighters each train once in one cycle without evicting a paid marker or double charging', () => {
   const campaign: CampaignState = { ...baseCampaign(3), dinarii: 1_000_000, slaves: manySlaves(65) };
   const keys = arenaTrainingOptions(campaign).map((o) => o.fighterKey);
   assert.equal(keys.length, 66, 'fixture: 65 living slaves plus the active hound');
@@ -286,9 +279,8 @@ test('RF-2: 65 living fighters each train once in one cycle without evicting a p
   assert.equal(retry.state.dinarii, 1_000_000 - 66 * 30, 'no double charge');
   assert.equal(Object.keys(retry.state.arenaTraining ?? {}).length, 66);
   for (const key of keys) assert.equal(retry.state.arenaTraining?.[key], 3);
-});
-
-test('RF-2: the roster-aware normalizer keeps every living marker and drops orphans; a bare call keeps the 64 cap', () => {
+}],
+  ['RF-2: the roster-aware normalizer keeps every living marker and drops orphans; a bare call keeps the 64 cap', () => {
   const base = baseCampaign(3);
   const campaign: CampaignState = {
     ...base,
@@ -317,9 +309,8 @@ test('RF-2: the roster-aware normalizer keeps every living marker and drops orph
   assert.equal(Object.keys(bare).length, ARENA_TRAINING_LIMIT, 'a bare call keeps the legacy 64 cap');
   assert.equal(bare[livingKeys[63]], 2);
   assert.equal(bare[livingKeys[64]], undefined, 'the 65th living marker is beyond the legacy cap');
-});
-
-test('RF-2: legacy stale markers cannot evict the current-cycle marker or the fresh session', () => {
+}],
+  ['RF-2: legacy stale markers cannot evict the current-cycle marker or the fresh session', () => {
   const campaign: CampaignState = {
     ...baseCampaign(3),
     dinarii: 500,
@@ -343,9 +334,8 @@ test('RF-2: legacy stale markers cannot evict the current-cycle marker or the fr
   const retry = trainArenaFighter(result.state, PET_KEY);
   assert.equal(retry.ok, false, 'the already-trained pet cannot be charged again in the same cycle');
   assert.equal(retry.state, result.state);
-});
-
-test('RF-2 repair: a corrupt roster reads as empty in the roster-aware normalizer; save loads drop orphan markers', () => {
+}],
+  ['RF-2 repair: a corrupt roster reads as empty in the roster-aware normalizer; save loads drop orphan markers', () => {
   const base = baseCampaign(3);
   const corrupt = {
     ...base,
@@ -361,9 +351,8 @@ test('RF-2 repair: a corrupt roster reads as empty in the roster-aware normalize
   );
   const loaded = normalizeCampaign({ ...base, arenaTraining: { 'slave:ghost': 2, [PET_KEY]: 3 } });
   assert.deepEqual(loaded.arenaTraining, { [PET_KEY]: 3 });
-});
-
-test('arenaTrainingOptions requires the active beast to be tamed (legacy corrupt saves only)', () => {
+}],
+  ['arenaTrainingOptions requires the active beast to be tamed (legacy corrupt saves only)', () => {
   const campaign = baseCampaign();
   const untamed: CampaignState = {
     ...campaign,
@@ -377,4 +366,38 @@ test('arenaTrainingOptions requires the active beast to be tamed (legacy corrupt
   );
   // A tamed active beast (the normal save) is still offered.
   assert.equal(arenaTrainingOptions(campaign).some((option) => option.fighterKey === PET_KEY), true);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaTraining.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaTraining.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

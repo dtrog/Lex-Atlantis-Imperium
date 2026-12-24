@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -23,16 +24,16 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('captured enemies are brought to the torture dungeon', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['captured enemies are brought to the torture dungeon', () => {
   const state: CampaignState = createInitialCampaign(PROFILE);
   const nation = state.nations.find((n) => n.stance === 'hostile')!;
   const captured = capturePrisoner(state, nation.id, 'siege');
   assert.equal(captured.prisoners.length, 1);
   assert.equal(captured.prisoners[0].originNationId, nation.id);
   assert.ok(captured.prisoners[0].infoValue > 0);
-});
-
-test('interrogation extracts intel and brands the player a Torturer', () => {
+}],
+  ['interrogation extracts intel and brands the player a Torturer', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   let state = capturePrisoner(base, nation.id, 'siege');
@@ -49,9 +50,8 @@ test('interrogation extracts intel and brands the player a Torturer', () => {
   const locked = TORTURE_TECHNIQUES.find((t) => t.requiresOffice === 'torturer')!;
   const denied = interrogatePrisoner(capturePrisoner(base, nation.id, 'siege'), state.prisoners[0].id, locked.id);
   assert.equal(denied.ok, false, 'advanced technique requires the Torturer office');
-});
-
-test('Aether Coil yields 40/200 DA at intel 20/100 — double Truth Serum — while coercive and office-gated', () => {
+}],
+  ['Aether Coil yields 40/200 DA at intel 20/100 — double Truth Serum — while coercive and office-gated', () => {
   const coil = TORTURE_TECHNIQUES.find((t) => t.id === 'aether_coil')!;
   const serum = TORTURE_TECHNIQUES.find((t) => t.id === 'truth_serum')!;
   assert.equal(coil.infoYield, 2.0);
@@ -106,9 +106,8 @@ test('Aether Coil yields 40/200 DA at intel 20/100 — double Truth Serum — wh
   assert.equal(denied.ok, false);
   assert.equal(denied.message, 'Requires the office of executioner.');
   assert.equal(denied.state, locked);
-});
-
-test('making an example deters enemies and brands the player an Executioner', () => {
+}],
+  ['making an example deters enemies and brands the player an Executioner', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   let state = capturePrisoner(base, nation.id, 'siege');
@@ -122,9 +121,8 @@ test('making an example deters enemies and brands the player an Executioner', ()
   assert.ok(res.state.dominance > domBefore, 'spectacle raises dominance');
   assert.ok(res.state.oppositionPower < oppBefore, 'deterrence lowers opposition');
   assert.ok(computeBrands(res.state).includes('Executioner'), 'branded an Executioner');
-});
-
-test('makeExample picks the maximum-deterrence technique', () => {
+}],
+  ['makeExample picks the maximum-deterrence technique', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const state = capturePrisoner(base, nation.id, 'siege');
@@ -139,9 +137,8 @@ test('makeExample picks the maximum-deterrence technique', () => {
     res.message.includes(`deterrence ${maxDeterrence}`),
     `makeExample reports the max deterrence (${maxDeterrence}), not the last technique's (${lastTechniqueDeterrence})`
   );
-});
-
-test('makeExample requires the Torturer, Executioner or Imperator office (W2-DARK-02)', () => {
+}],
+  ['makeExample requires the Torturer, Executioner or Imperator office (W2-DARK-02)', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const state = capturePrisoner(base, nation.id, 'siege');
@@ -152,9 +149,8 @@ test('makeExample requires the Torturer, Executioner or Imperator office (W2-DAR
   assert.equal(res.message, 'Only the Torturer, Executioner or Imperator may make a public example.');
   assert.equal(res.state, state, 'a refused example changes nothing');
   assert.equal(res.state.prisoners.length, 1);
-});
-
-test('the Executioner uses public_example, never the graded Torturer technique (W2-DARK-02)', () => {
+}],
+  ['the Executioner uses public_example, never the graded Torturer technique (W2-DARK-02)', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'executioner' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const state = capturePrisoner(base, nation.id, 'siege');
@@ -183,9 +179,8 @@ test('the Executioner uses public_example, never the graded Torturer technique (
   );
   assert.ok(computeBrands(res.state).includes('Executioner'), 'branded an Executioner');
   assert.ok((res.state.remains ?? []).some((r) => r.name === prisoner.name), 'a body for the marble remains');
-});
-
-test('the Torturer still fires the maximum-deterrence technique (W2-DARK-02)', () => {
+}],
+  ['the Torturer still fires the maximum-deterrence technique (W2-DARK-02)', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), currentOfficeId: 'torturer' };
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const state = capturePrisoner(base, nation.id, 'siege');
@@ -194,9 +189,8 @@ test('the Torturer still fires the maximum-deterrence technique (W2-DARK-02)', (
   const res = makeExample(state, prisoner.id);
   assert.equal(res.ok, true);
   assert.ok(res.message.includes(`deterrence ${maxDeterrence}`));
-});
-
-test('a coercive interrogation deposits an atrocity debt and yields reduced, unreliable intel', () => {
+}],
+  ['a coercive interrogation deposits an atrocity debt and yields reduced, unreliable intel', () => {
   const base: CampaignState = createInitialCampaign(PROFILE);
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
   const captured = capturePrisoner(base, nation.id, 'siege');
@@ -221,9 +215,8 @@ test('a coercive interrogation deposits an atrocity debt and yields reduced, unr
   assert.equal(res.state.atrocityDebts![0].kind, 'torture');
   assert.equal(res.state.atrocityDebts![0].severity, prisoner.infoValue);
   assert.ok(res.message.includes('unreliable'), 'message notes the intel is unreliable');
-});
-
-test('the bred war-stock can be loosed on prisoners for interrogation', async () => {
+}],
+  ['the bred war-stock can be loosed on prisoners for interrogation', async () => {
   const { beastInterrogation } = await import('./tortureEngine');
   const base: CampaignState = createInitialCampaign(PROFILE);
   const prisoner = {
@@ -259,9 +252,8 @@ test('the bred war-stock can be loosed on prisoners for interrogation', async ()
   const bredSeverity = bred.state.atrocityDebts!.at(-1)!.severity;
   assert.ok(bredSeverity > plainSeverity, 'a bred beast deposits a harsher debt');
   assert.ok(computeBrands(plain.state).includes('Torturer'));
-});
-
-test('corrupt prisoner or beast numbers cannot mint NaN Denarii', async () => {
+}],
+  ['corrupt prisoner or beast numbers cannot mint NaN Denarii', async () => {
   const { beastInterrogation } = await import('./tortureEngine');
   const base: CampaignState = createInitialCampaign(PROFILE);
   const nation = base.nations.find((n) => n.stance === 'hostile')!;
@@ -282,9 +274,8 @@ test('corrupt prisoner or beast numbers cannot mint NaN Denarii', async () => {
   const res = beastInterrogation(beastState, captured.prisoners[0].id, beast.id);
   assert.equal(res.ok, true, res.message);
   assert.ok(Number.isFinite(res.state.dinarii), 'beast interrogation stays finite');
-});
-
-test('applyTortureAct is once per cycle — no free-money loop', () => {
+}],
+  ['applyTortureAct is once per cycle — no free-money loop', () => {
   const base = createInitialCampaign(PROFILE);
   const state: CampaignState = { ...base, currentOfficeId: 'torturer', dinarii: 1000 };
   const nation = state.nations[0];
@@ -297,9 +288,8 @@ test('applyTortureAct is once per cycle — no free-money loop', () => {
   const second = applyTortureAct(first.state, nation.id, result);
   assert.equal(second.ok, false, 'a second act in the same cycle is refused');
   assert.equal(second.state.dinarii, first.state.dinarii, 'no repeat payout');
-});
-
-test('a forged or non-finite torture grade falls back to the bounded deterministic grade', () => {
+}],
+  ['a forged or non-finite torture grade falls back to the bounded deterministic grade', () => {
   const base = createInitialCampaign(PROFILE);
   const state: CampaignState = { ...base, currentOfficeId: 'torturer', dinarii: 1000 };
   const nation = state.nations[0];
@@ -329,9 +319,8 @@ test('a forged or non-finite torture grade falls back to the bounded determinist
   const nulled = applyTortureAct(state, nation.id, null as unknown as TortureActResult);
   assert.equal(nulled.ok, true, nulled.message);
   assert.ok(Number.isFinite(nulled.state.dinarii));
-});
-
-test('corrupt campaign numbers cannot poison torture outputs', () => {
+}],
+  ['corrupt campaign numbers cannot poison torture outputs', () => {
   const base = createInitialCampaign(PROFILE);
   const nation = base.nations[0];
   const beast = base.pets[0];
@@ -384,4 +373,38 @@ test('corrupt campaign numbers cannot poison torture outputs', () => {
   assert.ok(Number.isFinite(act.state.ethicalScore), 'act ethical score stays finite');
   assert.ok(Number.isFinite(act.state.alignment.tyranny), 'act tyranny stays finite');
   assert.ok(Number.isFinite(act.state.alignment.shadow), 'act shadow stays finite');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('tortureEngine.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'tortureEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

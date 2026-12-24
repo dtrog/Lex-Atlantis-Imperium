@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -156,7 +157,8 @@ const combatWith = (
     spectatorBout: spectatorFighterId ? { fighter: { id: spectatorFighterId } } : undefined,
   }) as unknown as CombatState;
 
-test('Wave 22 — CHANCERY_PURSE_DA is 10 and the marked protocol rotates by clamped cycle', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 22 — CHANCERY_PURSE_DA is 10 and the marked protocol rotates by clamped cycle', () => {
   assert.equal(CHANCERY_PURSE_DA, 10);
   for (const office of OFFICE_PRACTICE_IDS) {
     const order = PROTOCOL_ORDER[office];
@@ -174,9 +176,8 @@ test('Wave 22 — CHANCERY_PURSE_DA is 10 and the marked protocol rotates by cla
     );
   }
   assert.equal(chanceryChoiceProtocolId('bogus' as never, 1), '', 'unknown office yields no choice');
-});
-
-test('Wave 22 — markedForPurse flags the cycle choice only while Markus is in power and not ended', () => {
+}],
+  ['Wave 22 — markedForPurse flags the cycle choice only while Markus is in power and not ended', () => {
   for (const office of OFFICE_PRACTICE_IDS) {
     const choice = chanceryChoiceProtocolId(office, 1);
 
@@ -203,9 +204,8 @@ test('Wave 22 — markedForPurse flags the cycle choice only while Markus is in 
       `${office} marks nothing after the ending is reached`
     );
   }
-});
-
-test('Wave 22 — the marked protocol pays a 10 DA purse only in power, appended after the audit suffix', () => {
+}],
+  ['Wave 22 — the marked protocol pays a 10 DA purse only in power, appended after the audit suffix', () => {
   for (const office of OFFICE_PRACTICE_IDS) {
     const subjectId = SUBJECT_FOR_OFFICE[office];
     const advisoryBase = practiceCampaign();
@@ -241,9 +241,8 @@ test('Wave 22 — the marked protocol pays a 10 DA purse only in power, appended
     assert.equal(paid.state.officePractices?.lastCycle?.[office], powerBase.cycle);
     assert.equal(paid.state.officePractices?.lastCycle?.chemist, office === 'chemist' ? powerBase.cycle : undefined);
   }
-});
-
-test('Wave 22 — unmarked protocols in power never pay the purse and keep their normal audit suffix', () => {
+}],
+  ['Wave 22 — unmarked protocols in power never pay the purse and keep their normal audit suffix', () => {
   for (const office of OFFICE_PRACTICE_IDS) {
     const subjectId = SUBJECT_FOR_OFFICE[office];
     const protocolIds = officePracticeView(inPower(), office)
@@ -266,9 +265,8 @@ test('Wave 22 — unmarked protocols in power never pay the purse and keep their
       );
     }
   }
-});
-
-test('Wave 22 — advisory, ending-reached, failed and repeated practices never pay the purse', () => {
+}],
+  ['Wave 22 — advisory, ending-reached, failed and repeated practices never pay the purse', () => {
   const advisoryBase = practiceCampaign({ markusDispleasure: 59 });
   const advisory = performOfficePractice(advisoryBase, 'chemist', 'serenity', 's1');
   assert.equal(advisory.ok, true, advisory.message);
@@ -312,9 +310,8 @@ test('Wave 22 — advisory, ending-reached, failed and repeated practices never 
   const otherOffice = performOfficePractice(once.state, 'libitinarius', 'grave', 'r1');
   assert.equal(otherOffice.ok, true, otherOffice.message);
   assert.equal(otherOffice.state.dinarii, afterOnce + CHANCERY_PURSE_DA);
-});
-
-test('Wave 22 — the purse is NaN safe and a negative purse is refused without payment', () => {
+}],
+  ['Wave 22 — the purse is NaN safe and a negative purse is refused without payment', () => {
   const nanBase = inPower({ dinarii: Number.NaN });
   const nanPaid = performOfficePractice(nanBase, 'chemist', 'serenity', 's1');
   assert.equal(nanPaid.ok, true, nanPaid.message);
@@ -334,9 +331,8 @@ test('Wave 22 — the purse is NaN safe and a negative purse is refused without 
   const negativePaid = performOfficePractice(negativeBase, 'chemist', 'serenity', 's1');
   assert.equal(negativePaid.ok, false, 'a negative purse is refused by the existing cost gate');
   assert.equal(negativePaid.state, negativeBase, 'no purse is paid on a refused practice');
-});
-
-test('Wave 22 — a Chemist dose after the second leaves health and attributes unchanged', () => {
+}],
+  ['Wave 22 — a Chemist dose after the second leaves health and attributes unchanged', () => {
   const stats = { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 };
   const base = practiceCampaign({
     currentOfficeId: 'chemist',
@@ -393,9 +389,8 @@ test('Wave 22 — a Chemist dose after the second leaves health and attributes u
   assert.equal(corrupt.ok, true, corrupt.message);
   assert.equal(corrupt.state.slaves[0].health, 60);
   assert.equal(corrupt.state.slaves[0].chemistDoses, 2);
-});
-
-test('Wave 22 — Rooster Farce pays 50 + round(intel × 1.1) and advertises it in its effect text', () => {
+}],
+  ['Wave 22 — Rooster Farce pays 50 + round(intel × 1.1) and advertises it in its effect text', () => {
   const base = practiceCampaign({
     currentOfficeId: 'executioner',
     prisoners: [prisoner('p1', { infoValue: 20 })],
@@ -441,9 +436,8 @@ test('Wave 22 — Rooster Farce pays 50 + round(intel × 1.1) and advertises it 
   assert.equal(sample.state.dominance, 51);
   assert.equal(sample.state.ethicalScore, -4);
   assert.equal(sample.state.alignment.tyranny, 1);
-});
-
-test('Wave 22 — Anatomical Study fills any positive headroom, caps at the grid, and blocks only a full grid', () => {
+}],
+  ['Wave 22 — Anatomical Study fills any positive headroom, caps at the grid, and blocks only a full grid', () => {
   const base = practiceCampaign({
     currentOfficeId: 'libitinarius',
     energyStockpile: 281,
@@ -511,9 +505,8 @@ test('Wave 22 — Anatomical Study fills any positive headroom, caps at the grid
   ).protocols.find((p) => p.id === 'study')!;
   assert.equal(capacitorFull.available, false, 'a full 500 grid is blocked');
   assert.equal(capacitorFull.reason, 'The aether grid has no room for another charge.');
-});
-
-test('Wave 22 — Devout grants +4 shield alongside its max-HP bonus and attack cost', () => {
+}],
+  ['Wave 22 — Devout grants +4 shield alongside its max-HP bonus and attack cost', () => {
   assert.equal(
     PSYCH_STATE_LABELS.devout,
     'Devout — +15% max HP (min +2), +4 shield, −5% attack'
@@ -550,9 +543,8 @@ test('Wave 22 — Devout grants +4 shield alongside its max-HP bonus and attack 
     practiceCampaign({ slaves: [slave('s1', { psychState: 'feral' })] })
   );
   assert.equal(feral.units[0].shield, 3, 'feral does not change shield');
-});
-
-test('Wave 22 — the legacy gene-vat is contained at Tier 3 and shares the one-practice-per-cycle lock', () => {
+}],
+  ['Wave 22 — the legacy gene-vat is contained at Tier 3 and shares the one-practice-per-cycle lock', () => {
   const base = practiceCampaign({ currentOfficeId: 'eugenicist' });
 
   const success = experimentGenetics(base, 's1');
@@ -606,4 +598,35 @@ test('Wave 22 — the legacy gene-vat is contained at Tier 3 and shares the one-
   const brokeTier3 = experimentGenetics({ ...tier3Base, dinarii: 0, energyStockpile: 0 }, 'maxed');
   assert.equal(brokeTier3.ok, false);
   assert.equal(brokeTier3.message, tier3.message);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('wave22Balance.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave22Balance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

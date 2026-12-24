@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -54,7 +55,8 @@ const grant = (over: Partial<MissionAuthorityGrant> = {}): MissionAuthorityGrant
   ...over,
 });
 
-test('every gated action maps to an office', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every gated action maps to an office', () => {
   const actions = Object.keys(ACTION_OFFICE_REQUIREMENTS);
   assert.equal(actions.length, 17);
   assert.equal(new Set(actions).size, actions.length, 'action keys are unique');
@@ -75,9 +77,8 @@ test('every gated action maps to an office', () => {
   for (const office of Object.values(ACTION_OFFICE_REQUIREMENTS)) {
     assert.ok(typeof office === 'string' && office.length > 0);
   }
-});
-
-test('the Imperator may perform every action unconditionally', () => {
+}],
+  ['the Imperator may perform every action unconditionally', () => {
   const state = base({ currentOfficeId: 'imperator', cycle: 3 });
   for (const action of Object.keys(ACTION_OFFICE_REQUIREMENTS) as (keyof typeof ACTION_OFFICE_REQUIREMENTS)[]) {
     const result = canPerformAction(state, action);
@@ -85,18 +86,16 @@ test('the Imperator may perform every action unconditionally', () => {
     assert.equal(result.officeId, ACTION_OFFICE_REQUIREMENTS[action]);
     assert.equal(result.reason, '');
   }
-});
-
-test('holding the exact office allows the action', () => {
+}],
+  ['holding the exact office allows the action', () => {
   for (const [action, office] of Object.entries(ACTION_OFFICE_REQUIREMENTS)) {
     const state = base({ currentOfficeId: office, activeAuthorityGrant: null });
     const result = canPerformAction(state, action as keyof typeof ACTION_OFFICE_REQUIREMENTS);
     assert.equal(result.allowed, true, `${action} allowed for ${office}`);
     assert.equal(result.reason, '');
   }
-});
-
-test('a Speculator may perform Zersetzung alongside the Custos Umbrae', () => {
+}],
+  ['a Speculator may perform Zersetzung alongside the Custos Umbrae', () => {
   const spec = base({ currentOfficeId: 'speculator', activeAuthorityGrant: null });
   const result = canPerformAction(spec, 'zersetzung');
   assert.equal(result.allowed, true, 'Zersetzung is unlocked by the Speculator');
@@ -105,9 +104,8 @@ test('a Speculator may perform Zersetzung alongside the Custos Umbrae', () => {
 
   // Other offices remain denied.
   assert.equal(canPerformAction(base({ currentOfficeId: 'legifer', activeAuthorityGrant: null }), 'zersetzung').allowed, false);
-});
-
-test('holding a different office denies the action with an explicit reason', () => {
+}],
+  ['holding a different office denies the action with an explicit reason', () => {
   const state = base({ currentOfficeId: 'custos_umbrae' });
   const result = canPerformAction(state, 'enslave');
   assert.equal(result.allowed, false);
@@ -118,9 +116,8 @@ test('holding a different office denies the action with an explicit reason', () 
   const war = canPerformAction(state, 'declare_war');
   assert.equal(war.allowed, false);
   assert.match(war.reason, /imperator/);
-});
-
-test('an unexpired authority grant of the matching office allows the action', () => {
+}],
+  ['an unexpired authority grant of the matching office allows the action', () => {
   const state = base({
     currentOfficeId: 'civis',
     cycle: 3,
@@ -129,9 +126,8 @@ test('an unexpired authority grant of the matching office allows the action', ()
   const result = canPerformAction(state, 'torture');
   assert.equal(result.allowed, true);
   assert.equal(result.officeId, 'torturer');
-});
-
-test('a grant expiring exactly this cycle still authorizes; one cycle earlier does not', () => {
+}],
+  ['a grant expiring exactly this cycle still authorizes; one cycle earlier does not', () => {
   const atBoundary = base({
     currentOfficeId: 'civis',
     cycle: 5,
@@ -145,18 +141,16 @@ test('a grant expiring exactly this cycle still authorizes; one cycle earlier do
     activeAuthorityGrant: grant({ officeId: 'legifer', expiresCycle: 4 }),
   });
   assert.equal(canPerformAction(expired, 'polity_directive').allowed, false);
-});
-
-test('a grant for a different office never authorizes the action', () => {
+}],
+  ['a grant for a different office never authorizes the action', () => {
   const state = base({
     currentOfficeId: 'civis',
     cycle: 3,
     activeAuthorityGrant: grant({ officeId: 'diplomat', expiresCycle: 20 }),
   });
   assert.equal(canPerformAction(state, 'shadow_scheme').allowed, false);
-});
-
-test('a grant with a non-finite expiry never authorizes anything', () => {
+}],
+  ['a grant with a non-finite expiry never authorizes anything', () => {
   for (const expiresCycle of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const state = base({
       currentOfficeId: 'civis',
@@ -165,21 +159,18 @@ test('a grant with a non-finite expiry never authorizes anything', () => {
     });
     assert.equal(canPerformAction(state, 'shadow_scheme').allowed, false, `expiry ${expiresCycle}`);
   }
-});
-
-test('no office match and no grant is denied', () => {
+}],
+  ['no office match and no grant is denied', () => {
   const state = base({ currentOfficeId: 'civis', activeAuthorityGrant: null });
   assert.equal(canPerformAction(state, 'declare_alliance').allowed, false);
   assert.equal(canPerformAction(state, 'power_plant').allowed, false);
-});
-
-test('grantMissionAuthority is a no-op for a mission with no required office', () => {
+}],
+  ['grantMissionAuthority is a no-op for a mission with no required office', () => {
   const state = base({ cycle: 2, activeAuthorityGrant: null });
   const mission = mkMission({ requiredAuthorityOffice: undefined });
   assert.equal(grantMissionAuthority(state, mission), state, 'returns the same campaign object');
-});
-
-test('grantMissionAuthority mints a bounded grant from the mission', () => {
+}],
+  ['grantMissionAuthority mints a bounded grant from the mission', () => {
   const state = base({ cycle: 2, activeAuthorityGrant: null });
   const mission = mkMission({ id: 'mission_42', issuer: 'markus', requiredAuthorityOffice: 'torturer', deadlineCycle: 12 });
 
@@ -193,38 +184,33 @@ test('grantMissionAuthority mints a bounded grant from the mission', () => {
     expiresCycle: 12,
   });
   assert.equal(state.activeAuthorityGrant, null, 'input campaign is not mutated');
-});
-
-test('grantMissionAuthority bounds a corrupt deadline to the current cycle', () => {
+}],
+  ['grantMissionAuthority bounds a corrupt deadline to the current cycle', () => {
   for (const deadlineCycle of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const state = base({ cycle: 7, activeAuthorityGrant: null });
     const result = grantMissionAuthority(state, mkMission({ deadlineCycle }));
     assert.equal(result.activeAuthorityGrant?.expiresCycle, 7, `deadline ${deadlineCycle}`);
   }
-});
-
-test('clearExpiredAuthority is a no-op when there is no grant', () => {
+}],
+  ['clearExpiredAuthority is a no-op when there is no grant', () => {
   const state = base({ activeAuthorityGrant: null });
   assert.equal(clearExpiredAuthority(state), state);
-});
-
-test('clearExpiredAuthority revokes a grant with an unreadable expiry', () => {
+}],
+  ['clearExpiredAuthority revokes a grant with an unreadable expiry', () => {
   const state = base({ cycle: 3, activeAuthorityGrant: grant({ expiresCycle: Number.NaN }) });
   const result = clearExpiredAuthority(state);
   assert.equal(result.activeAuthorityGrant, null);
   assert.equal(result.cycle, 3, 'other campaign fields survive');
-});
-
-test('clearExpiredAuthority revokes a grant past its cycle', () => {
+}],
+  ['clearExpiredAuthority revokes a grant past its cycle', () => {
   const state = base({
     cycle: 9,
     assignedMission: mkMission({ id: 'mission_test', status: 'accepted' }),
     activeAuthorityGrant: grant({ expiresCycle: 8 }),
   });
   assert.equal(clearExpiredAuthority(state).activeAuthorityGrant, null);
-});
-
-test('clearExpiredAuthority keeps an unexpired grant for a live matching mission', () => {
+}],
+  ['clearExpiredAuthority keeps an unexpired grant for a live matching mission', () => {
   const state = base({
     cycle: 3,
     assignedMission: mkMission({ id: 'mission_test', status: 'accepted' }),
@@ -235,9 +221,8 @@ test('clearExpiredAuthority keeps an unexpired grant for a live matching mission
   // At the exact expiry cycle the grant is still live.
   const atBoundary = { ...state, cycle: 10 };
   assert.equal(clearExpiredAuthority(atBoundary), atBoundary);
-});
-
-test('clearExpiredAuthority revokes a grant when its mission is gone or replaced', () => {
+}],
+  ['clearExpiredAuthority revokes a grant when its mission is gone or replaced', () => {
   for (const assignedMission of [
     undefined,
     null,
@@ -250,9 +235,8 @@ test('clearExpiredAuthority revokes a grant when its mission is gone or replaced
     });
     assert.equal(clearExpiredAuthority(state).activeAuthorityGrant, null);
   }
-});
-
-test('clearExpiredAuthority revokes a grant when the mission is finished', () => {
+}],
+  ['clearExpiredAuthority revokes a grant when the mission is finished', () => {
   for (const status of ['completed', 'failed', 'declined'] as const) {
     const state = base({
       cycle: 3,
@@ -261,9 +245,8 @@ test('clearExpiredAuthority revokes a grant when the mission is finished', () =>
     });
     assert.equal(clearExpiredAuthority(state).activeAuthorityGrant, null, `status ${status}`);
   }
-});
-
-test('grant -> act -> expiry flows through the full authority lifecycle', () => {
+}],
+  ['grant -> act -> expiry flows through the full authority lifecycle', () => {
   const mission = mkMission({ id: 'mission_test', requiredAuthorityOffice: 'custos_umbrae', deadlineCycle: 6 });
   let state = base({ currentOfficeId: 'civis', cycle: 3, assignedMission: mission, activeAuthorityGrant: null });
 
@@ -283,9 +266,8 @@ test('grant -> act -> expiry flows through the full authority lifecycle', () => 
   state = clearExpiredAuthority(state);
   assert.equal(state.activeAuthorityGrant, null, 'cleared after the deadline and mission completion');
   assert.equal(canPerformAction(state, 'shadow_scheme').allowed, false, 'authority is gone');
-});
-
-test('canAccessStageFeature and canPerformStageGatedAction enforce progression stages', () => {
+}],
+  ['canAccessStageFeature and canPerformStageGatedAction enforce progression stages', () => {
   const unvetted = base();
   assert.equal(canAccessStageFeature(unvetted, 'vetting_trial'), true);
   assert.equal(canAccessStageFeature(unvetted, 'wartable'), false);
@@ -300,9 +282,8 @@ test('canAccessStageFeature and canPerformStageGatedAction enforce progression s
   assert.equal(canAccessStageFeature(hegemon, 'swarms'), true);
   assert.equal(canPerformStageGatedAction(hegemon, 'develop_wonder_weapon', 'wunderwaffen').allowed, true);
   assert.equal(canLaunchCombatMission(hegemon, 'assassination').allowed, true);
-});
-
-test('a Speculator mission grant authorizes Zersetzung — and only Zersetzung', () => {
+}],
+  ['a Speculator mission grant authorizes Zersetzung — and only Zersetzung', () => {
   const state = base({
     currentOfficeId: 'civis',
     cycle: 3,
@@ -319,4 +300,46 @@ test('a Speculator mission grant authorizes Zersetzung — and only Zersetzung',
     'the Speculator grant does not inherit the Custos Umbrae scheme monopoly'
   );
   assert.equal(canPerformAction(state, 'spy_mission').allowed, false);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('actionGating.test.ts — 22 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'actionGating.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

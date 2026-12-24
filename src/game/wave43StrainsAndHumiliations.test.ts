@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -62,7 +63,8 @@ function countNamed(root: THREE.Object3D, name: string): number {
 // Pillar 1 — Experimental strains
 // ---------------------------------------------------------------------------
 
-test('Wave 43 experimental strains are a complete, distinct, costly catalog', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 43 experimental strains are a complete, distinct, costly catalog', () => {
   assert.ok(EXPERIMENTAL_STRAINS.length >= 5, 'at least five named strains');
   const ids = new Set(EXPERIMENTAL_STRAINS.map((strain) => strain.id));
   assert.equal(ids.size, EXPERIMENTAL_STRAINS.length, 'strain ids are unique');
@@ -83,9 +85,8 @@ test('Wave 43 experimental strains are a complete, distinct, costly catalog', ()
   }
   assert.equal(getBeastStrain('missing_strain'), undefined);
   assert.equal(beastStrainOf({ id: 'x', name: 'X', mutations: ['radioactive'] } as BeastCompanion), undefined);
-});
-
-test('runBeastExperiment grafts stats, a strain tag and a recognised phenotype', () => {
+}],
+  ['runBeastExperiment grafts stats, a strain tag and a recognised phenotype', () => {
   const { state } = tamedBeast('beast_molossian_hound');
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const strain = getBeastStrain('crimson_colossus')!;
@@ -109,9 +110,8 @@ test('runBeastExperiment grafts stats, a strain tag and a recognised phenotype',
   assert.equal(look.bonePlates, true);
   assert.equal(look.spikes, true);
   assert.ok(look.scale > 1, 'experimental stock visibly grows');
-});
-
-test('runBeastExperiment refuses untamed, unknown, repeated and unaffordable attempts', () => {
+}],
+  ['runBeastExperiment refuses untamed, unknown, repeated and unaffordable attempts', () => {
   const base = rich();
   const wild = base.pets.find((b) => b.id === 'beast_caspian_panther')!;
   assert.equal(runBeastExperiment(base, wild.id, 'crimson_colossus').ok, false, 'untamed stock refused');
@@ -130,9 +130,8 @@ test('runBeastExperiment refuses untamed, unknown, repeated and unaffordable att
   const twice = runBeastExperiment(once.state, hound.id, 'crimson_colossus');
   assert.equal(twice.ok, false, 'one attempt per strain per beast');
   assert.match(twice.message, /already bears/i);
-});
-
-test('experimental strains never claw back spliced stats above their ceilings', () => {
+}],
+  ['experimental strains never claw back spliced stats above their ceilings', () => {
   const { state } = tamedBeast('beast_molossian_hound');
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const spliced: CampaignState = {
@@ -150,9 +149,8 @@ test('experimental strains never claw back spliced stats above their ceilings', 
   assert.ok(out.stats.armor >= 13 && out.stats.armor <= 14, `armor ${out.stats.armor}`);
   assert.ok(out.stats.maxHp >= 168 && out.stats.maxHp <= 170, `hp ${out.stats.maxHp}`);
   assert.ok(out.mutations?.includes('genetic_splice'), 'prior mutations survive');
-});
-
-test('a strain is inherited by cross-breeding and copied by cloning', () => {
+}],
+  ['a strain is inherited by cross-breeding and copied by cloning', () => {
   const { state } = tamedBeast('beast_molossian_hound');
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const upgraded = runBeastExperiment(state, hound.id, 'void_oracle').state;
@@ -178,13 +176,8 @@ test('a strain is inherited by cross-breeding and copied by cloning', () => {
   const copy = cloned.state.pets[cloned.state.pets.length - 1];
   assert.equal(beastStrainOf(copy)?.id, 'void_oracle', 'the vat copy wears the same strain');
   assert.equal(copy.mutations?.includes('strain_void_oracle'), true);
-});
-
-// ---------------------------------------------------------------------------
-// Pillar 2 — Humiliations that please the crowd and the Imperator
-// ---------------------------------------------------------------------------
-
-test('humiliation helpers scale by Imperator mood and clamp at three rigs', () => {
+}],
+  ['humiliation helpers scale by Imperator mood and clamp at three rigs', () => {
   assert.deepEqual(HUMILIATION_FAVOR_BY_MOOD, { benevolent: -1, pragmatic: 1, sadistic: 3 });
   assert.deepEqual(HUMILIATION_CROWD_ECHO_BY_MOOD, { benevolent: 0, pragmatic: 1, sadistic: 2 });
 
@@ -202,29 +195,8 @@ test('humiliation helpers scale by Imperator mood and clamp at three rigs', () =
   assert.equal(humiliationCrowdEcho({ humiliation: 9 }, 60), 8, 'min(6, 3×2) + sadistic echo 2');
   assert.equal(humiliationCrowdEcho({ humiliation: false }, 60), 0);
   assert.equal(humiliationCrowdEcho(undefined, 60), 0);
-});
-
-function gearedArenaCampaign(wickedness: number): CampaignState {
-  const base = rich();
-  const petId = 'beast_molossian_hound';
-  const record = normalizeArenaRecord(base.arenaRecord);
-  return {
-    ...base,
-    imperatorWickedness: wickedness,
-    imperatorArenaFavor: 0,
-    arenaArmory: ['diaper_of_shame'],
-    arenaWeaponLoadouts: { [`beast:${petId}`]: 'diaper_of_shame' },
-    arenaRecord: normalizeArenaRecord({
-      ...record,
-      crowdFervor: 30,
-      crowdBoredom: 10,
-      humiliations: 1,
-    }),
-    pets: base.pets.map((b) => (b.id === petId ? { ...b, tamed: true } : b)),
-  };
-}
-
-test('a graded humiliation victory pays the mood-scaled echo once and moves throne favour', () => {
+}],
+  ['a graded humiliation victory pays the mood-scaled echo once and moves throne favour', () => {
   const campaign = gearedArenaCampaign(60);
   const combat = {
     ...createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
@@ -245,9 +217,8 @@ test('a graded humiliation victory pays the mood-scaled echo once and moves thro
   // Band fervor + the echo are both folded into grade.fervorDelta exactly once.
   const afterCircuit = normalizeArenaRecord(settled.arenaRecord).crowdFervor;
   assert.equal(afterCircuit, Math.min(100, 30 + grade.fervorDelta));
-});
-
-test('benevolent thrones punish humiliation, pragmatic ones shrug at the gate', () => {
+}],
+  ['benevolent thrones punish humiliation, pragmatic ones shrug at the gate', () => {
   const campaign = gearedArenaCampaign(-60);
   const combat = {
     ...createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
@@ -270,9 +241,8 @@ test('benevolent thrones punish humiliation, pragmatic ones shrug at the gate', 
   const pGrade = gradeBout({ combat: pCombat, campaign: pragmatic, events: [], interventions: [] });
   assert.equal(pGrade.humiliationFavor, 1);
   assert.equal(pGrade.humiliationEcho, 3);
-});
-
-test('ungraded legacy outcomes settle the raw humiliation echo once and clamp favour', () => {
+}],
+  ['ungraded legacy outcomes settle the raw humiliation echo once and clamp favour', () => {
   const campaign: CampaignState = { ...gearedArenaCampaign(60), imperatorArenaFavor: 199 };
   const combat = {
     ...createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign),
@@ -285,22 +255,8 @@ test('ungraded legacy outcomes settle the raw humiliation echo once and clamp fa
   const settled = applyCombatOutcome(campaign, outcome);
   assert.equal(settled.imperatorArenaFavor, 200, 'favour clamps at 200');
   assert.equal(settled.arenaRecord?.crowdFervor, Math.min(100, 30 + gradeBaseFervor(combat, campaign) + 4));
-});
-
-function gradeBaseFervor(
-  combat: Parameters<typeof gradeBout>[0]['combat'],
-  campaign: CampaignState
-): number {
-  const grade = gradeBout({ combat, campaign, events: [], interventions: [] });
-  // Remove this card's humiliation echo to recover the plain band delta.
-  return grade.fervorDelta - (grade.humiliationEcho ?? 0);
-}
-
-// ---------------------------------------------------------------------------
-// Pillar 3 — Random heir main stats
-// ---------------------------------------------------------------------------
-
-test('heirStatVariance is deterministic, bounded −2..+2, and varies by key and stat', () => {
+}],
+  ['heirStatVariance is deterministic, bounded −2..+2, and varies by key and stat', () => {
   const values: number[] = [];
   for (let i = 0; i < 40; i += 1) {
     const key = `seed|name_${i}`;
@@ -316,29 +272,8 @@ test('heirStatVariance is deterministic, bounded −2..+2, and varies by key and
     )
   );
   assert.ok(perStat.size >= 2, 'stats roll independently within the same birth');
-});
-
-function marriedCampaign(): CampaignState {
-  const base = createInitialCampaign(PROFILE);
-  const spouse = {
-    id: 'agent_livia',
-    name: 'Livia-Secunda',
-    stats: { might: 5, agility: 5, intellect: 8, charisma: 9, cunning: 6, resilience: 6, luck: 8 },
-  } as unknown as AutonomousAgent;
-  return {
-    ...base,
-    dinarii: 1000,
-    autonomousAgents: [spouse],
-    dynasty: {
-      ...base.dynasty,
-      spouseAgentId: spouse.id,
-      spouseName: spouse.name,
-      marriedCycle: base.cycle,
-    },
-  };
-}
-
-test('welcomeHeir rolls varied main stats while Fortune stays the parental average', () => {
+}],
+  ['welcomeHeir rolls varied main stats while Fortune stays the parental average', () => {
   const campaign = marriedCampaign();
   const signatures = new Set<string>();
   for (let i = 0; i < 12; i += 1) {
@@ -367,13 +302,8 @@ test('welcomeHeir rolls varied main stats while Fortune stays the parental avera
     assert.deepEqual(heir.stats, again.stats, 'same birth inputs reproduce the same stats');
   }
   assert.ok(signatures.size >= 2, `heir main stats vary across births (${signatures.size} profiles)`);
-});
-
-// ---------------------------------------------------------------------------
-// Pillar 4 — Monstrous 3D geometry
-// ---------------------------------------------------------------------------
-
-test('buildArticulatedBeast renders monstrous strains with extra geometry and asymmetry', () => {
+}],
+  ['buildArticulatedBeast renders monstrous strains with extra geometry and asymmetry', () => {
   const strain = getBeastStrain('crimson_colossus')!;
   const rig = buildArticulatedBeast({
     archetype: 'arena_lion',
@@ -407,13 +337,8 @@ test('buildArticulatedBeast renders monstrous strains with extra geometry and as
   const box = new THREE.Box3().setFromObject(rig.root);
   assert.ok(Math.abs(box.min.y) < 1e-3, `monstrous rig still grounded (min.y ${box.min.y})`);
   rig.dispose();
-});
-
-// ---------------------------------------------------------------------------
-// Pillar 5 — Graphics polish
-// ---------------------------------------------------------------------------
-
-test('Wave 43 laboratory and menagerie render their new lighting and ritual set-pieces', () => {
+}],
+  ['Wave 43 laboratory and menagerie render their new lighting and ritual set-pieces', () => {
   const lab = readFileSync(join(process.cwd(), 'src/components/BeastBreeding3D.tsx'), 'utf8');
   assert.match(lab, /labRim = new THREE\.DirectionalLight/, 'laboratory rim light');
   assert.match(lab, /sigil\.name = 'lab_summoning_sigil'/, 'summoning sigil');
@@ -430,9 +355,8 @@ test('Wave 43 laboratory and menagerie render their new lighting and ritual set-
   assert.match(zoo, /new THREE\.PointLight\(0xffb45a, 0\.9, 10, 1\.5\)/, 'warm lantern light');
   assert.match(zoo, /camera\.position\.x = Math\.sin\(elapsed \* 0\.06\) \* 2\.4/, 'slow camera drift');
   assert.match(zoo, /aura\.mat\.emissiveIntensity = 1\.1 \+ Math\.sin/, 'aura pulse');
-});
-
-test('void and carrion strains add their signature mandibles and eyes', () => {
+}],
+  ['void and carrion strains add their signature mandibles and eyes', () => {
   const rig = buildArticulatedBeast({
     archetype: 'panther',
     scale: 1.1,
@@ -447,4 +371,103 @@ test('void and carrion strains add their signature mandibles and eyes', () => {
   assert.equal(countNamed(rig.root, 'mandible_tip'), 2);
   assert.ok(rig.parts.head.position.x > 0, 'asymmetric head offset');
   rig.dispose();
+}],
+];
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Pillar 2 — Humiliations that please the crowd and the Imperator
+// ---------------------------------------------------------------------------
+
+
+function gearedArenaCampaign(wickedness: number): CampaignState {
+  const base = rich();
+  const petId = 'beast_molossian_hound';
+  const record = normalizeArenaRecord(base.arenaRecord);
+  return {
+    ...base,
+    imperatorWickedness: wickedness,
+    imperatorArenaFavor: 0,
+    arenaArmory: ['diaper_of_shame'],
+    arenaWeaponLoadouts: { [`beast:${petId}`]: 'diaper_of_shame' },
+    arenaRecord: normalizeArenaRecord({
+      ...record,
+      crowdFervor: 30,
+      crowdBoredom: 10,
+      humiliations: 1,
+    }),
+    pets: base.pets.map((b) => (b.id === petId ? { ...b, tamed: true } : b)),
+  };
+}
+
+
+
+
+function gradeBaseFervor(
+  combat: Parameters<typeof gradeBout>[0]['combat'],
+  campaign: CampaignState
+): number {
+  const grade = gradeBout({ combat, campaign, events: [], interventions: [] });
+  // Remove this card's humiliation echo to recover the plain band delta.
+  return grade.fervorDelta - (grade.humiliationEcho ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// Pillar 3 — Random heir main stats
+// ---------------------------------------------------------------------------
+
+
+function marriedCampaign(): CampaignState {
+  const base = createInitialCampaign(PROFILE);
+  const spouse = {
+    id: 'agent_livia',
+    name: 'Livia-Secunda',
+    stats: { might: 5, agility: 5, intellect: 8, charisma: 9, cunning: 6, resilience: 6, luck: 8 },
+  } as unknown as AutonomousAgent;
+  return {
+    ...base,
+    dinarii: 1000,
+    autonomousAgents: [spouse],
+    dynasty: {
+      ...base.dynasty,
+      spouseAgentId: spouse.id,
+      spouseName: spouse.name,
+      marriedCycle: base.cycle,
+    },
+  };
+}
+
+
+// ---------------------------------------------------------------------------
+// Pillar 4 — Monstrous 3D geometry
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// Pillar 5 — Graphics polish
+// ---------------------------------------------------------------------------
+
+
+
+test('wave43StrainsAndHumiliations.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave43StrainsAndHumiliations.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

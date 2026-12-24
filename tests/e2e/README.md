@@ -4,14 +4,16 @@ Real-browser proofs for Lex Atlantis: Imperium: the AppDriver spawns the real Ex
 ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs, DOM + autosave
 assertions). Unit tests are a different fleet: `src/game/*.test.ts`, run by `npm test`.
 
-**Fleet inventory:** 69 `.mjs` files — 6 registered suites, 5 harness modules, 1 smoke manifest, 1
+**Fleet inventory:** 70 `.mjs` files — 7 registered suites, 5 harness modules, 1 smoke manifest, 1
 watchdog self-test, 56 focused standalone proofs. `fleet-manifest.json` is the machine-readable
 classification of every file; keep it in sync when adding or retiring a script.
 
-## Canonical suites (registered, 246 tests)
+## Canonical suites (registered, 248 tests)
 
-`run-e2e.mjs` imports these six files and is the **only** way they run (each exports `registerTests`;
-none has a `main`). They share one browser/server and recycle it between tests.
+`run-e2e.mjs` imports these seven files and is the **only** way they run in the default gate (each
+exports its registration; none has a `main` except `arena-animation-truth.mjs`, which also doubles
+as a focused one-kind script with `--humiliation`). They share one browser/server and recycle it
+between tests.
 
 | File | Tier | Tests | Covers |
 | :--- | :---: | ---: | :--- |
@@ -21,10 +23,12 @@ none has a `main`). They share one browser/server and recycle it between tests.
 | `tier4-scenarios.e2e.mjs` | 4 | 8 | Real-world application scenarios S1–S8. |
 | `overhaul-playthrough.e2e.mjs` | 4 | 6 | Whole-game overhaul playthrough. |
 | `living-arena.e2e.mjs` | 1 | 46 | Living arena: show, wagers, Ludus Magni, real-time arena flows (`LA-*` ids). |
+| `arena-animation-truth.mjs` | 1 | 2 | Animation truth (`ANIM-*` ids): 8-sample live-show motion + pixel proof, ordered verdict beat chain and clip-time hold (`last_breath` / `shame_writhe`), extra click + Escape immunity, attack contact key, timestamped pixel pair. 180 s deadline via `E2E_ANIMATION_TRUTH_TIMEOUT_MS`. |
 
-Totals: 246 tests, no duplicate ids or names. By tier: 1 → 126, 2 → 86, 3 → 20, 4 → 14.
+Totals: 248 tests, no duplicate ids or names. By tier: 1 → 128, 2 → 86, 3 → 20, 4 → 14.
 By track: `baseline_interaction` 77, `r1_tactical_anim` 40, `r2_world3d_anim` 41,
-`r2_citadel_anim` 21, `r3_integration` 15, `overhaul_playthrough` 6, `living_arena` 46.
+`r2_citadel_anim` 21, `r3_integration` 15, `overhaul_playthrough` 6, `living_arena` 46,
+`animation_truth` 2.
 
 ## Harness and helpers (do not fork)
 
@@ -129,5 +133,5 @@ Reference timings and pass counts are snapshots, not guarantees; always read the
 - Do not edit this folder's scripts in a review wave; the lead owns shared harness changes from a
   focused, disjoint task.
 - 2026-12-24 Wave 93: retired 16 zero-reference capture scripts (4,185 lines) and one Python asset
-  collage script (93 lines) — 4,278 lines removed. Current fleet: 69 `.mjs` (including `watchdog.test.mjs`,
+  collage script (93 lines) — 4,278 lines removed. Current fleet: 70 `.mjs` (including `watchdog.test.mjs` and the Wave-95 `arena-animation-truth.mjs`,
   added concurrently by e2e-watchdog); see `fleet-manifest.json`.

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,7 +51,8 @@ const defaultProfile = {
 };
 
 
-test('slave raids need no office and the Imperator reacts by temperament', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['slave raids need no office and the Imperator reacts by temperament', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
   const aspirans = conductSlaveRaid(base, nation.id, false);
@@ -67,9 +69,8 @@ test('slave raids need no office and the Imperator reacts by temperament', () =>
   assert.ok(raidedBen.dinarii < 500, 'a benevolent Imperator fines the raid');
   assert.ok(raidedBen.imperialSuspicion > 10, 'condemnation raises suspicion');
   assert.match(raidedBen.markusBriefing, /condemns/i);
-});
-
-test('repeated slave raids in one cycle allocate distinct slave instances and names', () => {
+}],
+  ['repeated slave raids in one cycle allocate distinct slave instances and names', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
   // Same strong, cheap-target setup as the joined-raid success test above,
@@ -104,9 +105,8 @@ test('repeated slave raids in one cycle allocate distinct slave instances and na
     added.every((slave) => /^slave_\d+_\d+$/.test(slave.id)),
     'captured slaves keep the cycle-slot id shape'
   );
-});
-
-test('freed captive identities are not reissued within the same cycle', () => {
+}],
+  ['freed captive identities are not reissued within the same cycle', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
   const strong: CampaignState = {
@@ -141,9 +141,8 @@ test('freed captive identities are not reissued within the same cycle', () => {
   assert.ok((legacyRaid.nextSlaveSlot ?? 0) >= LEGACY_SLAVE_SLOT_BASE);
   const legacyIds = legacyRaid.slaves.map((s) => s.id);
   assert.equal(new Set(legacyIds).size, legacyIds.length);
-});
-
-test('successful slave raids return grain to the otherwise-draining stockpile', () => {
+}],
+  ['successful slave raids return grain to the otherwise-draining stockpile', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
 
@@ -164,9 +163,8 @@ test('successful slave raids return grain to the otherwise-draining stockpile', 
 
   const capped = conductSlaveRaid({ ...strong, foodStockpile: 9_990 }, nation.id, true);
   assert.equal(capped.foodStockpile, 10_000, 'the granary cap is 10,000');
-});
-
-test('a failed joined raid seizes no grain and no captives', () => {
+}],
+  ['a failed joined raid seizes no grain and no captives', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
   const weak: CampaignState = {
@@ -182,9 +180,8 @@ test('a failed joined raid seizes no grain and no captives', () => {
   assert.equal(failed.foodStockpile, 100, 'a routed raid brings home no grain');
   assert.equal(failed.slaves.length, weak.slaves.length, 'a routed raid takes no captives');
   assert.ok(failed.dinarii < weak.dinarii, 'the defeat still costs coin and prestige');
-});
-
-test('a slave raid cannot be mounted without its escalating price', () => {
+}],
+  ['a slave raid cannot be mounted without its escalating price', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations.find((n) => n.stance !== 'subjugated')!;
   const broke: CampaignState = { ...base, dinarii: 0 };
@@ -196,9 +193,8 @@ test('a slave raid cannot be mounted without its escalating price', () => {
   const paid = conductSlaveRaid(afford, nation.id, false);
   assert.equal(paid.slaves.length, afford.slaves.length + 1);
   assert.ok(paid.dinarii < afford.dinarii, 'the raid price is deducted before the throne verdict');
-});
-
-test('standing mandates rotate through War Table, Markus and IAC sources', () => {
+}],
+  ['standing mandates rotate through War Table, Markus and IAC sources', () => {
   const base = createInitialCampaign(defaultProfile);
   const sources = new Set<string>();
   for (let cycle = 1; cycle <= 3; cycle += 1) {
@@ -207,9 +203,8 @@ test('standing mandates rotate through War Table, Markus and IAC sources', () =>
     }
   }
   assert.deepEqual([...sources].sort(), ['iac', 'markus', 'war_table']);
-});
-
-test('decapitation mandates never target a nation whose regulator is already dead', () => {
+}],
+  ['decapitation mandates never target a nation whose regulator is already dead', () => {
   const base = createInitialCampaign(defaultProfile);
   const headless = base.nations[0].id;
   const nations = base.nations.map((n) => (n.id === headless ? { ...n, regulatorAlive: false } : n));
@@ -220,9 +215,8 @@ test('decapitation mandates never target a nation whose regulator is already dea
       }
     }
   }
-});
-
-test('news-linked missions keep the id of the event that actually carried them', () => {
+}],
+  ['news-linked missions keep the id of the event that actually carried them', () => {
   const base = createInitialCampaign(defaultProfile);
   const event = (id: string, linkedMission?: GeopoliticalNewsEvent['linkedMission']): GeopoliticalNewsEvent => ({
     id,
@@ -259,9 +253,8 @@ test('news-linked missions keep the id of the event that actually carried them',
   const next = applyGeopoliticalNewsEvents(base, [plain, linked]);
   const mission = next.standingMissions.find((m) => m.id === 'mission_news_linked')!;
   assert.equal(mission.linkedNewsEventId, 'news_linked');
-});
-
-test('an opportunity can be exploited without the unspent threat budget', () => {
+}],
+  ['an opportunity can be exploited without the unspent threat budget', () => {
   const base = createInitialCampaign(defaultProfile);
   const opportunity: GeopoliticalNewsEvent = {
     id: 'news_opportunity',
@@ -287,9 +280,8 @@ test('an opportunity can be exploited without the unspent threat budget', () => 
   assert.equal(seized.dinarii, 200, 'the reward is paid, not the threat counter-cost');
   assert.equal(seized.activeNewsEvents[0].resolved, true);
   assert.equal(seized.dominance, clamp(base.dominance + 3, 0, 100));
-});
-
-test('a routine defeat neither clears a terminal ending nor exiles a shielded sovereign', () => {
+}],
+  ['a routine defeat neither clears a terminal ending nor exiles a shielded sovereign', () => {
   const base = createInitialCampaign(defaultProfile);
   const defeat: CombatOutcome = {
     victory: false,
@@ -334,9 +326,8 @@ test('a routine defeat neither clears a terminal ending nor exiles a shielded so
     alignment: { ...base.alignment, ethicalDebt: 20 },
   };
   assert.equal(applyCombatOutcome(exposed, defeat).endingReached, 'codex_infamiae_exile');
-});
-
-test('imperatorRaidReaction preview matches success and failure', () => {
+}],
+  ['imperatorRaidReaction preview matches success and failure', () => {
   const base = createInitialCampaign(defaultProfile);
   const sad = { ...base, imperatorWickedness: 90 };
   assert.equal(imperatorRaidReaction(sad, true).approved, true);
@@ -350,9 +341,8 @@ test('imperatorRaidReaction preview matches success and failure', () => {
 
   const prag = { ...base, imperatorWickedness: 0 };
   assert.equal(imperatorRaidReaction(prag, true).dinariiDelta, 15);
-});
-
-test('the cycle step persists the world-held apotheosis stage without waiting for a rite', () => {
+}],
+  ['the cycle step persists the world-held apotheosis stage without waiting for a rite', () => {
   const base = createInitialCampaign(defaultProfile);
   const stale: CampaignState = {
     ...base,
@@ -365,9 +355,8 @@ test('the cycle step persists the world-held apotheosis stage without waiting fo
   const stepped = advanceGlobalCycle(stale);
   assert.equal(stepped.apotheosis?.stage, 3, 'the cycle persists the derived stage');
   assert.equal(stepped.apotheosis?.divusProclaimed, false);
-});
-
-test('W-13: a dispatch that resolves inside the cycle cannot flip the ending in the same cycle', () => {
+}],
+  ['W-13: a dispatch that resolves inside the cycle cannot flip the ending in the same cycle', () => {
   const base = createInitialCampaign(defaultProfile);
   // A knife-edge realm: the ethical debt already sits on the terminal line, and
   // Dominance is exactly 85, the `dominance < 85` half of `codex_infamiae_exile`.
@@ -437,9 +426,8 @@ test('W-13: a dispatch that resolves inside the cycle cannot flip the ending in 
   // first cycle survived on ordering alone.
   const afterTwo = advanceGlobalCycle(afterOne);
   assert.equal(afterTwo.endingReached, 'codex_infamiae_exile');
-});
-
-test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
+}],
+  ['trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS Treasury', () => {
   const base = createInitialCampaign(defaultProfile);
   let state: CampaignState = {
     ...base,
@@ -457,9 +445,8 @@ test('trade routes generate net Dinarii and route 5% semantic tax (§A.7) to AMS
   assert.equal(state.cycle, 2);
   assert.ok(state.dinarii > dinariiBefore);
   assert.ok(state.amsTreasury > treasuryBefore);
-});
-
-test('political manipulation: uncover scandal, leverage _Schuld, and draft targeted custom laws', () => {
+}],
+  ['political manipulation: uncover scandal, leverage _Schuld, and draft targeted custom laws', () => {
   let state = createInitialCampaign(defaultProfile);
   const factionBefore = state.rivalFactions.find((f) => f.id === 'geneva_coalition')!;
   assert.equal(factionBefore.scandal.discovered, false);
@@ -484,9 +471,8 @@ test('political manipulation: uncover scandal, leverage _Schuld, and draft targe
   assert.ok(afterLaw.influence < afterExpose.influence);
   assert.equal(state.draftedCustomLaws.length, 1);
   assert.equal(afterLaw.disenfranchised, true);
-});
-
-test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws work cleanly', () => {
+}],
+  ['skill tree prerequisites, crafting, alliances, schemes, and optimized laws work cleanly', () => {
   let state = createInitialCampaign(defaultProfile);
   state = { ...state, currentOfficeId: 'imperator' };
   // Cannot unlock tier 2 without tier 1
@@ -518,9 +504,8 @@ test('skill tree prerequisites, crafting, alliances, schemes, and optimized laws
   const stabBefore = state.nations.find((n) => n.id === 'europa')!.stability;
   state = executeShadowScheme(state, 'europa');
   assert.ok(state.nations.find((n) => n.id === 'europa')!.stability < stabBefore);
-});
-
-test('the Imperium is open-ended: total dominance never ends the game', () => {
+}],
+  ['the Imperium is open-ended: total dominance never ends the game', () => {
   let state = createInitialCampaign(defaultProfile);
   state = resolveNarrativeChoice(state, 'ch_1_trial', 'ch1_audit');
   assert.ok(state.resolvedChapterIds.includes('ch_1_trial'));
@@ -561,17 +546,15 @@ test('the Imperium is open-ended: total dominance never ends the game', () => {
     }),
     'codex_infamiae_exile'
   );
-});
-
-test('clamp contains NaN / non-number inputs so one bad field cannot poison state', () => {
+}],
+  ['clamp contains NaN / non-number inputs so one bad field cannot poison state', () => {
   assert.equal(clamp(NaN, 12, 100), 12);
   assert.equal(clamp(undefined as unknown as number, 12, 100), 12);
   assert.equal(clamp(Infinity, 0, 100), 100);
   assert.equal(clamp(-Infinity, 0, 100), 0);
   assert.equal(clamp(42, 0, 100), 42, 'finite values keep their exact behaviour');
-});
-
-test('dictate opposition effects move the index in their declared direction', () => {
+}],
+  ['dictate opposition effects move the index in their declared direction', () => {
   const base = createInitialCampaign(defaultProfile);
   const imperator: CampaignState = {
     ...base,
@@ -589,9 +572,8 @@ test('dictate opposition effects move the index in their declared direction', ()
 
   const inflamed = applyImperialDictate(imperator, 'voluntas_imperatoris'); // opposition +6
   assert.equal(inflamed.oppositionPower, 56, 'a raising dictate raises opposition');
-});
-
-test('dictate alignment axes clamp to 0–100', () => {
+}],
+  ['dictate alignment axes clamp to 0–100', () => {
   const base = createInitialCampaign(defaultProfile);
   const imperator: CampaignState = { ...base, currentOfficeId: 'imperator', notoriety: 0 };
 
@@ -612,9 +594,8 @@ test('dictate alignment axes clamp to 0–100', () => {
     'successor_appointment' // symbiosis +4
   );
   assert.equal(symbiosis.alignment.symbiosis, 100);
-});
-
-test('dictate opposition is scored from post-effect factions and never recomputed away', () => {
+}],
+  ['dictate opposition is scored from post-effect factions and never recomputed away', () => {
   const base = createInitialCampaign(defaultProfile);
   const imperator: CampaignState = {
     ...base,
@@ -637,9 +618,8 @@ test('dictate opposition is scored from post-effect factions and never recompute
   // bare computeOppositionIndex call: 50 + 10 + 6 = 66.
   const inflamed = applyImperialDictate(imperator, 'voluntas_imperatoris');
   assert.equal(inflamed.oppositionPower, 66);
-});
-
-test('dictate opposition clamps to 0–100 at both ends', () => {
+}],
+  ['dictate opposition clamps to 0–100 at both ends', () => {
   const base = createInitialCampaign(defaultProfile);
   const imperator: CampaignState = { ...base, currentOfficeId: 'imperator', notoriety: 0 };
 
@@ -662,9 +642,8 @@ test('dictate opposition clamps to 0–100 at both ends', () => {
     100,
     'a raising dictate cannot push opposition above one hundred'
   );
-});
-
-test('an enacted statute can be repealed, at a cost, and only by the Imperator', () => {
+}],
+  ['an enacted statute can be repealed, at a cost, and only by the Imperator', () => {
   let state: CampaignState = { ...createInitialCampaign(defaultProfile), currentOfficeId: 'imperator', dinarii: 500 };
   state = draftImperialLaw(state, 'law_mimetic_incursion');
   assert.ok(state.enactedLawIds.includes('law_mimetic_incursion'), 'statute enacted');
@@ -680,9 +659,8 @@ test('an enacted statute can be repealed, at a cost, and only by the Imperator',
     repealImperialLaw(aspirant, 'law_mimetic_incursion').enactedLawIds.includes('law_mimetic_incursion'),
     'a non-Imperator cannot repeal'
   );
-});
-
-test('starting rolled intellect and charisma stay >= 5 to prevent permanent soft-locks', async () => {
+}],
+  ['starting rolled intellect and charisma stay >= 5 to prevent permanent soft-locks', async () => {
   const { rollCharacterStats } = await import('./lifeSimEngine');
   const { courtshipGate, officeAttributeShortfalls } = await import('./attributes');
   for (let seed = 1; seed <= 200; seed++) {
@@ -692,24 +670,8 @@ test('starting rolled intellect and charisma stay >= 5 to prevent permanent soft
     assert.equal(courtshipGate(rolled.stats, 'Aurelia-VII', 'Tester').allowed, true);
     assert.deepEqual(officeAttributeShortfalls('legifer', 3, rolled.stats), []);
   }
-});
-
-const gladiatorOutcome = (campaign: CampaignState, over: Partial<CombatOutcome> = {}): CombatOutcome => ({
-  victory: true,
-  nationId: campaign.nations[0].id,
-  missionType: 'gladiator_games',
-  turnsTaken: 3,
-  combosTriggered: 0,
-  enemiesDefeated: 1,
-  regulatorsAssassinated: 0,
-  xpEarned: 100,
-  dinariiEarned: 100,
-  lootDrop: null,
-  materialsEarned: {},
-  ...over,
-});
-
-test('the arena circuit purse bonus is paid on gladiator victories and consolations', () => {
+}],
+  ['the arena circuit purse bonus is paid on gladiator victories and consolations', () => {
   const base = createInitialCampaign(defaultProfile);
   // 8 circuit wins = the 20% tier.
   const record: ArenaRecord = {
@@ -729,9 +691,8 @@ test('the arena circuit purse bonus is paid on gladiator victories and consolati
   // Consolation 50 + 20% circuit = 60.
   assert.equal(defeat.dinarii - campaign.dinarii, 60);
   assert.match(defeat.markusBriefing, /circuit/i);
-});
-
-test('a normal 3D Gladiator Games victory satisfies a beast-hunt demand with deployed-fighter tags', () => {
+}],
+  ['a normal 3D Gladiator Games victory satisfies a beast-hunt demand with deployed-fighter tags', () => {
   const base = createInitialCampaign(defaultProfile);
   const beast = base.pets[0];
   const demand: ImperatorArenaDemand = {
@@ -767,9 +728,8 @@ test('a normal 3D Gladiator Games victory satisfies a beast-hunt demand with dep
   const unmet = applyCombatOutcome(emptySands, gladiatorOutcome(emptySands, { dinariiEarned: 0 }));
   assert.ok(unmet.imperatorArenaDemand, 'the tag-gated demand survives an unmet card');
   assert.equal(unmet.arenaRecord?.demandsFulfilled ?? 0, 0);
-});
-
-test('a cinematic card satisfies a demand whose bracket it actually fields', () => {
+}],
+  ['a cinematic card satisfies a demand whose bracket it actually fields', () => {
   const base = createInitialCampaign(defaultProfile);
   const demand: ImperatorArenaDemand = {
     id: 'demand_test_slave_ludus',
@@ -812,9 +772,8 @@ test('a cinematic card satisfies a demand whose bracket it actually fields', () 
   const unmet = applyCombatOutcome(campaign, gladiatorOutcome(campaign));
   assert.ok(unmet.imperatorArenaDemand, 'a mismatched bracket does not satisfy the demand');
   assert.equal(unmet.arenaRecord?.demandsFulfilled ?? 0, 0);
-});
-
-test('a single-fighter spectacle card awards no battle XP to the idle retinue', () => {
+}],
+  ['a single-fighter spectacle card awards no battle XP to the idle retinue', () => {
   const base = createInitialCampaign(defaultProfile);
   const pet = base.pets[0];
   const ally = base.autonomousAgents[0];
@@ -854,9 +813,8 @@ test('a single-fighter spectacle card awards no battle XP to the idle retinue', 
     allyXpBefore,
     'the idle ally did not take the sand and earns no battle XP'
   );
-});
-
-test('own-fighter spectacle defeats are lethal and stain dominance, ethics and tyranny', () => {
+}],
+  ['own-fighter spectacle defeats are lethal and stain dominance, ethics and tyranny', () => {
   const base = createInitialCampaign(defaultProfile);
   const spouseAgent = base.autonomousAgents[0];
   const heir = {
@@ -956,9 +914,8 @@ test('own-fighter spectacle defeats are lethal and stain dominance, ethics and t
   const afterWin = applyCombatOutcome(campaign, wonOutcome);
   assert.equal(afterWin.dinarii, campaign.dinarii + 90);
   assert.match(afterWin.markusBriefing, /triumphed on the sand/i);
-});
-
-test('the War Table licence select mirrors techLicenseOptions (no dead-end tiers)', () => {
+}],
+  ['the War Table licence select mirrors techLicenseOptions (no dead-end tiers)', () => {
   const view = readFileSync(join(process.cwd(), 'src/components/WarTableView.tsx'), 'utf8');
   assert.match(view, /import \{ techLicenseOptions \} from '\.\.\/game\/civicInstruments';/);
   assert.match(view, /const licensableTechOptions = techLicenseOptions\(campaign\)\.filter\(/);
@@ -990,5 +947,71 @@ test('the War Table licence select mirrors techLicenseOptions (no dead-end tiers
     exchangeTech({ ...campaign, researchedTechs: [] }, ally.id, 'aether_condenser').ok,
     false,
     'an unowned tier-1 root is not a selectable licence'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const gladiatorOutcome = (campaign: CampaignState, over: Partial<CombatOutcome> = {}): CombatOutcome => ({
+  victory: true,
+  nationId: campaign.nations[0].id,
+  missionType: 'gladiator_games',
+  turnsTaken: 3,
+  combosTriggered: 0,
+  enemiesDefeated: 1,
+  regulatorsAssassinated: 0,
+  xpEarned: 100,
+  dinariiEarned: 100,
+  lootDrop: null,
+  materialsEarned: {},
+  ...over,
+});
+
+
+
+
+
+
+
+test('strategyEngine.test.ts — 31 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'strategyEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

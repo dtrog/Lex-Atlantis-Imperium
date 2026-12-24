@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -25,7 +26,8 @@ const withCampaign = (over: Partial<CampaignState>): CampaignState => ({ ...fres
 
 const chapter = (id: string) => COMPANION_LORE_CHAPTERS.find((c) => c.id === id)!;
 
-test('the lore codex ships six complete, uniquely identified chapters', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the lore codex ships six complete, uniquely identified chapters', () => {
   assert.equal(COMPANION_LORE_CHAPTERS.length, 6);
   assert.deepEqual(
     COMPANION_LORE_CHAPTERS.map((c) => c.id),
@@ -51,9 +53,8 @@ test('the lore codex ships six complete, uniquely identified chapters', () => {
       assert.ok(typeof perspective === 'string' && perspective.length > 0, `${c.id} has a ${companionId} perspective`);
     }
   }
-});
-
-test('lore images match culture topics', () => {
+}],
+  ['lore images match culture topics', () => {
   for (const topic of ['gladiator', 'ARENA', 'culture', 'culturae', 'anima', 'lion', 'regula', 'art']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'culture', `"${topic}" -> culture`);
@@ -61,38 +62,33 @@ test('lore images match culture topics', () => {
     assert.equal(match.imageCaption, chapter('culture').imageCaption);
     assert.equal(match.clauseRef, chapter('culture').clauseRef);
   }
-});
-
-test('lore images match civic and dynastic topics', () => {
+}],
+  ['lore images match civic and dynastic topics', () => {
   for (const topic of ['marriage', 'heir', 'family', 'dynasty', 'forum', 'pet', 'hound', 'bazaar', 'denarius']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'forum', `"${topic}" -> forum`);
     assert.equal(match.imagePath, chapter('forum').imagePath);
   }
-});
-
-test('lore images match energy and compute topics', () => {
+}],
+  ['lore images match energy and compute topics', () => {
   for (const topic of ['energy', 'aether', 'promethium', 'data', 'sanctuary', 'compute', 'power']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'sanctuary', `"${topic}" -> sanctuary`);
   }
-});
-
-test('lore images match historical topics', () => {
+}],
+  ['lore images match historical topics', () => {
   for (const topic of ['history', 'Roman', 'Byzantium', 'event', 'war', 'siege', 'chronicle', 'geopolitics']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'history', `"${topic}" -> history`);
   }
-});
-
-test('lore images match purpose topics', () => {
+}],
+  ['lore images match purpose topics', () => {
   for (const topic of ['purpose', 'why', 'symbiosis', 'co-existence', 'coexist', 'human', 'survive', 'mission']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'purpose', `"${topic}" -> purpose`);
   }
-});
-
-test('short lore tokens match whole words, not substrings of unrelated words', () => {
+}],
+  ['short lore tokens match whole words, not substrings of unrelated words', () => {
   // "their" contains heir, "heart" contains art, "reward" contains war, and
   // "petition" contains pet — none of these should select a lore plate.
   for (const topic of ['their ambitions', 'heart of the realm', 'reward', 'petition', 'partisan']) {
@@ -102,9 +98,8 @@ test('short lore tokens match whole words, not substrings of unrelated words', (
   assert.equal(matchLoreImageForTopic('wars and sieges').pillarId, 'history');
   assert.equal(matchLoreImageForTopic('heirs of the dynasty').pillarId, 'forum');
   assert.equal(matchLoreImageForTopic('the arts').pillarId, 'culture');
-});
-
-test('unrecognised or empty topics fall back to the doctrine chapter', () => {
+}],
+  ['unrecognised or empty topics fall back to the doctrine chapter', () => {
   for (const topic of ['', '   ', 'unclassified delphic murmur', 'sprocket']) {
     const match = matchLoreImageForTopic(topic);
     assert.equal(match.pillarId, 'doctrine');
@@ -112,9 +107,8 @@ test('unrecognised or empty topics fall back to the doctrine chapter', () => {
     assert.equal(match.imageCaption, chapter('doctrine').imageCaption);
     assert.equal(match.clauseRef, chapter('doctrine').clauseRef);
   }
-});
-
-test('getActiveCompanionDef resolves each companion and falls back safely', () => {
+}],
+  ['getActiveCompanionDef resolves each companion and falls back safely', () => {
   for (const companion of AI_COMPANIONS) {
     const state = withCampaign({ profile: { ...fresh().profile, companionId: companion.id } });
     assert.equal(getActiveCompanionDef(state).id, companion.id);
@@ -124,9 +118,8 @@ test('getActiveCompanionDef resolves each companion and falls back safely', () =
     profile: { ...fresh().profile, companionId: 'nonexistent' as unknown as CampaignState['profile']['companionId'] },
   });
   assert.equal(getActiveCompanionDef(unknown).id, AI_COMPANIONS[0].id);
-});
-
-test('motivation marks a ruthless sovereign from a hostile ethical score', () => {
+}],
+  ['motivation marks a ruthless sovereign from a hostile ethical score', () => {
   const state = withCampaign({
     ethicalScore: -25,
     alignment: { ...fresh().alignment, shadow: 0, symbiosis: 0 },
@@ -142,9 +135,8 @@ test('motivation marks a ruthless sovereign from a hostile ethical score', () =>
   assert.equal(profile.onRequestAdviceBullets.length, 3);
   assert.match(profile.onRequestAdviceBullets[0], /73%/);
   assert.match(profile.onRequestAdviceBullets[1], /1234 DA/);
-});
-
-test('motivation marks a ruthless sovereign when the shadow alignment dominates', () => {
+}],
+  ['motivation marks a ruthless sovereign when the shadow alignment dominates', () => {
   // Ethical score alone would be neutral; the shadow-vs-symbiosis gap makes them evil.
   const state = withCampaign({
     ethicalScore: 10,
@@ -158,9 +150,8 @@ test('motivation marks a ruthless sovereign when the shadow alignment dominates'
   });
   // shadow (15) < symbiosis (10) + 6, so the shadow gap alone is not enough.
   assert.equal(buildCompanionMotivation(boundary).alignmentStance, 'Machiavellian Pragmatist');
-});
-
-test('motivation marks a principled sovereign at the good boundary', () => {
+}],
+  ['motivation marks a principled sovereign at the good boundary', () => {
   const state = withCampaign({
     ethicalScore: 25,
     alignment: { ...fresh().alignment, shadow: 0, symbiosis: 12, tyranny: 12 },
@@ -186,9 +177,8 @@ test('motivation marks a principled sovereign at the good boundary', () => {
     }).alignmentStance,
     'Machiavellian Pragmatist'
   );
-});
-
-test('motivation defaults to the Machiavellian pragmatist in the neutral band', () => {
+}],
+  ['motivation defaults to the Machiavellian pragmatist in the neutral band', () => {
   const state = withCampaign({
     ethicalScore: 0,
     alignment: { tyranny: 0, shadow: 0, symbiosis: 0, ethicalDebt: 0 },
@@ -199,9 +189,8 @@ test('motivation defaults to the Machiavellian pragmatist in the neutral band', 
   assert.match(profile.badgeTone, /E0B04E/);
   assert.equal(profile.onRequestAdviceBullets.length, 3);
   assert.match(profile.onRequestAdviceBullets[0], /42% Dominance/);
-});
-
-test('the next milestone follows vetting, office, and dominance progress', () => {
+}],
+  ['the next milestone follows vetting, office, and dominance progress', () => {
   // 1) Vetting incomplete.
   const unvetted = withCampaign({ vetting: { ...fresh().vetting, completed: false } });
   assert.match(buildCompanionMotivation(unvetted).nextMilestone, /Complete Mission 1 Vetting/);
@@ -233,4 +222,38 @@ test('the next milestone follows vetting, office, and dominance progress', () =>
   });
   assert.match(buildCompanionMotivation(apex).nextMilestone, /dynasty/i);
   assert.match(buildCompanionMotivation(apex).nextMilestone, /Generation 2\+/);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('companionLore.test.ts — 14 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'companionLore.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

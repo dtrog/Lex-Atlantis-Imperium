@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 81 (W2-KINDS-04 / PK-04 / DARK-05) — the Zersetzer takes standing orders.
  * Before this wave the autonomous decomposition always struck the first active
@@ -36,7 +37,8 @@ const withZersetzer = () => {
   return spawned.state;
 };
 
-test('an undirected Zersetzer keeps the legacy first-faction Pebble Counters strike', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['an undirected Zersetzer keeps the legacy first-faction Pebble Counters strike', () => {
   const state = withZersetzer();
   const op = state.operatives[0];
   assert.equal(zersetzerTechniqueId(op), 'pebble_counters');
@@ -48,9 +50,8 @@ test('an undirected Zersetzer keeps the legacy first-faction Pebble Counters str
     'the first active faction is decomposed'
   );
   assert.equal(stepped.dinarii, state.dinarii - 65, 'Pebble Counters costs 65 DA');
-});
-
-test('the standing order names the faction and the technique, and the strike obeys both', () => {
+}],
+  ['the standing order names the faction and the technique, and the strike obeys both', () => {
   const state = withZersetzer();
   const active = state.rivalFactions.filter((f) => !f.disenfranchised);
   assert.ok(active.length >= 2, 'the fixture has at least two active rival factions');
@@ -83,9 +84,8 @@ test('the standing order names the faction and the technique, and the strike obe
     'the first faction is untouched once another is named'
   );
   assert.equal(stepped.dinarii, directed.state.dinarii - 90, 'the ordered technique price is charged');
-});
-
-test('a named faction that is gone leaves the Zersetzer idle — no charge, no record, no retarget', () => {
+}],
+  ['a named faction that is gone leaves the Zersetzer idle — no charge, no record, no retarget', () => {
   const state = withZersetzer();
   const active = state.rivalFactions.filter((f) => !f.disenfranchised);
   const [first, second] = active;
@@ -116,9 +116,8 @@ test('a named faction that is gone leaves the Zersetzer idle — no charge, no r
     'the fallen order is not silently re-targeted at the next faction'
   );
   assert.match(stepped.operatives[0].lastResult, /Idle/);
-});
-
-test('directive validation refuses unknown operatives, other roles, dead factions and bad techniques', () => {
+}],
+  ['directive validation refuses unknown operatives, other roles, dead factions and bad techniques', () => {
   const state = withZersetzer();
   const op = state.operatives[0];
   assert.equal(directOperative(state, 'operative_none', { targetId: 'x' }).ok, false);
@@ -134,9 +133,8 @@ test('directive validation refuses unknown operatives, other roles, dead faction
     assert.match(res.message, /no longer an active rival/);
   }
   assert.equal(directOperative(state, op.id, { techniqueId: 'not_a_technique' }).ok, false);
-});
-
-test('clearing the order restores the autonomous default', () => {
+}],
+  ['clearing the order restores the autonomous default', () => {
   const state = withZersetzer();
   const op = state.operatives[0];
   const second = state.rivalFactions.filter((f) => !f.disenfranchised)[1];
@@ -152,9 +150,8 @@ test('clearing the order restores the autonomous default', () => {
   const readiness = describeOperativeReadiness(cleared.state, 'zersetzung', cleared.state.operatives[0]);
   assert.equal(readiness.cycleCostDinarii, 65);
   assert.equal(readiness.techniqueName, 'Pebble Counters');
-});
-
-test('the Cadre target options list only active rival factions', () => {
+}],
+  ['the Cadre target options list only active rival factions', () => {
   const state = withZersetzer();
   const options = zersetzerTargetOptions(state);
   const active = state.rivalFactions.filter((f) => !f.disenfranchised);
@@ -162,9 +159,8 @@ test('the Cadre target options list only active rival factions', () => {
   for (const option of options) {
     assert.ok(option.name.length > 0, 'every option has a display name');
   }
-});
-
-test('the Cadre row exposes the directive pickers and App wires them to the engine', () => {
+}],
+  ['the Cadre row exposes the directive pickers and App wires them to the engine', () => {
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
   assert.ok(polity.includes('data-testid={`operative-target-${op.id}`}'), 'target faction select');
   assert.ok(polity.includes('data-testid={`operative-technique-${op.id}`}'), 'technique select');
@@ -176,4 +172,31 @@ test('the Cadre row exposes the directive pickers and App wires them to the engi
   );
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.ok(app.includes('directOperative(prev, operativeId, directive)'), 'App routes to the engine');
+}],
+];
+
+
+
+
+
+
+
+test('operativeDirective.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'operativeDirective.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

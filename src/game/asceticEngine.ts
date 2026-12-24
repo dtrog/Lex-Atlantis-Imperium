@@ -9,11 +9,15 @@
  * Pure and deterministic: no React, no randomness, no LLM. Refusals return the
  * campaign reference untouched so callers can rely on a strict equality check.
  *
- * Auctoritas is read by the Codex label and the one-time reward only — it is
- * deliberately not fed into any other economy.
+ * Wave 94 (W2-PK-91-01): the door opens at Domus (not only behind the Hegemon /
+ * Chemist Vice tab), the free Vow of the Empty Cup no longer draws coin on its
+ * own, and Auctoritas feeds the stipend: 25 + floor(Auctoritas / 5) DA, capped
+ * at 50 DA, paid at every streak multiple of 3 (3, 6, 9 …). The stipend is only
+ * paid when the 3-cycle chain holds at least one coin-costing vow.
  */
 
 import type { CampaignState } from './types';
+import { canAccessStageFeature } from './progressionGuide';
 
 export interface AsceticObservance {
   id: string;
@@ -51,15 +55,32 @@ export const OBSERVANCES: readonly AsceticObservance[] = [
 export const ASCETIC_TITLE = 'Ascetic';
 export const ASCETIC_TITLE_STREAK = 3;
 export const ASCETIC_AUCTORITAS_MAX = 100;
-/** The civic reward paid the cycle the streak reaches three (and only then). */
+/** Base civic stipend paid every third cycle of a paid chain. */
 export const ASCETIC_REWARD_DINARII = 25;
+/** Hard cap on the Auctoritas-scaled stipend. */
+export const ASCETIC_REWARD_DINARII_CAP = 50;
 export const ASCETIC_REWARD_ETHICS = 2;
+/** The stipend is paid on every streak multiple of this interval (3, 6, 9 …). */
+export const ASCETIC_STIPEND_INTERVAL = 3;
+/**
+ * Named Auctoritas tier: at 40+ the sovereign holds the Benediction. The
+ * stipend formula already reads Auctoritas at every tier; the tier names the
+ * continuing state for the Hub/Codex.
+ */
+export const ASCETIC_BENEDICTION_AUCTORITAS = 40;
+export const ASCETIC_BENEDICTION_LABEL = 'Benediction';
 export const EMPTY_CUP_OBSERVANCE_ID = 'vow-of-the-empty-cup';
 
 export interface AsceticVowState {
   streak: number;
   total: number;
   lastCycle: number;
+  /**
+   * Coin-costing vows kept in the current 3-cycle chain (since the last reset
+   * or stipend). Optional so pre-Wave-94 saves keep their exact shape; a
+   * missing value reads as 0.
+   */
+  coinVows?: number;
 }
 
 export interface AsceticCheck {
@@ -87,7 +108,11 @@ export function normalizeAsceticVow(value: unknown): AsceticVowState {
   const total = Math.max(0, Math.floor(finite(raw.total, 0)));
   const streak = Math.min(total, Math.max(0, Math.floor(finite(raw.streak, 0))));
   const lastCycle = Math.max(-1, Math.floor(finite(raw.lastCycle, -1)));
-  return { streak, total, lastCycle };
+  const normalized: AsceticVowState = { streak, total, lastCycle };
+  if (typeof raw.coinVows === 'number') {
+    normalized.coinVows = Math.max(0, Math.floor(finite(raw.coinVows, 0)));
+  }
+  return normalized;
 }
 
 /** Normalizer for the optional `auctoritas` save field, clamped to 0–100. */
@@ -99,6 +124,28 @@ export function normalizeAsceticAuctoritas(value: unknown): number {
 /** Auctoritas as read anywhere: missing/garbage → 0, clamped to 0–100. */
 export function asceticAuctoritas(campaign: CampaignState): number {
   return normalizeAsceticAuctoritas(campaign.auctoritas);
+}
+
+/** True once Auctoritas reaches the named Benediction tier (40+). */
+export function asceticBenediction(campaign: CampaignState): boolean {
+  return asceticAuctoritas(campaign) >= ASCETIC_BENEDICTION_AUCTORITAS;
+}
+
+/**
+ * The civic stipend in denarii for a given Auctoritas: 25 + floor(Auctoritas/5),
+ * capped at 50 DA. Missing / garbage values read as no Auctoritas (25 DA).
+ */
+export function asceticStipend(auctoritas: number): number {
+  const value = typeof auctoritas === 'number' && Number.isFinite(auctoritas) ? Math.max(0, auctoritas) : 0;
+  return Math.min(ASCETIC_REWARD_DINARII_CAP, ASCETIC_REWARD_DINARII + Math.floor(value / 5));
+}
+
+/**
+ * The ascetic's door: keeping an observance needs the Domus stage (or later),
+ * never the Chemist office or the Hegemon-gated Vice & Labs tab.
+ */
+export function canKeepAsceticObservance(campaign: CampaignState): boolean {
+  return canAccessStageFeature(campaign, 'domus_household');
 }
 
 /**
@@ -165,8 +212,10 @@ export function canKeepObservance(campaign: CampaignState, id: string): AsceticC
  *  - deducts the vow's DA cost,
  *  - adds its Auctoritas, clamped 0–100,
  *  - grows the streak only when the previous vow was kept last cycle,
- *  - on the third consecutive cycle awards the "Ascetic" title's one-time
- *    civic stipend (and never again on cycle four+).
+ *  - on every streak multiple of 3 (3, 6, 9 …) awards the civic stipend
+ *    `25 + floor(Auctoritas / 5)` DA (capped at 50) and +2 ethics — but only
+ *    when the 3-cycle chain includes at least one coin-costing vow. A chain of
+ *    free Empty Cups earns the "Ascetic" label and no denarii.
  */
 export function keepObservance(
   campaign: CampaignState,
@@ -176,7 +225,8 @@ export function keepObservance(
   if (!check.ok) return { state: campaign, ok: false, message: check.message };
   const observance = observanceById(id)!;
   const vow = asceticVowOf(campaign);
-  const streak = asceticStreak(campaign) + 1;
+  const liveStreak = asceticStreak(campaign);
+  const streak = liveStreak + 1;
   const total = vow.total + 1;
   const dinariiBefore = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
   const auctoritas = clamp(
@@ -187,20 +237,36 @@ export function keepObservance(
   let dinarii = Math.max(0, dinariiBefore - observance.dinariiCost);
   let message = `You keep the ${observance.label}. +${observance.auctoritas} Auctoritas.`;
 
-  const earnsTitle = streak === ASCETIC_TITLE_STREAK;
+  // A lapsed chain starts a fresh ledger; a live chain carries its coin count.
+  const coinVowsInChain =
+    (liveStreak > 0 ? vow.coinVows ?? 0 : 0) + (observance.dinariiCost > 0 ? 1 : 0);
+  let coinVows = coinVowsInChain;
+  const stipendCycle = streak % ASCETIC_STIPEND_INTERVAL === 0;
+  const coinVowRequired = stipendCycle && coinVowsInChain <= 0;
   let ethicalScore = campaign.ethicalScore;
-  if (earnsTitle) {
-    dinarii += ASCETIC_REWARD_DINARII;
+  if (stipendCycle && !coinVowRequired) {
+    const stipend = asceticStipend(auctoritas);
+    dinarii += stipend;
     ethicalScore = clamp((Number.isFinite(ethicalScore) ? ethicalScore : 0) + ASCETIC_REWARD_ETHICS, -100, 100);
-    message += ` Three cycles kept: the city names you ${ASCETIC_TITLE}. The civic chest pays ${ASCETIC_REWARD_DINARII} DA and your name gains +${ASCETIC_REWARD_ETHICS} ethics.`;
+    coinVows = 0;
+    message += ` ${streak} cycles kept: the city names you ${ASCETIC_TITLE}. The civic chest pays ${stipend} DA and your name gains +${ASCETIC_REWARD_ETHICS} ethics.`;
+    if (auctoritas >= ASCETIC_BENEDICTION_AUCTORITAS) {
+      message += ` Auctoritas ${auctoritas}: the ${ASCETIC_BENEDICTION_LABEL} tier names your abstinence.`;
+    }
+  } else if (coinVowRequired) {
+    message += ` ${streak} cycles kept: the city names you ${ASCETIC_TITLE}, but no denarii are paid — this chain kept only free vows. Keep a coin-costing vow (Vow of Alms or Vigil of the Cold Lamp) in the 3-cycle chain to draw the stipend.`;
   }
 
+  const nextVow: AsceticVowState =
+    coinVows > 0
+      ? { streak, total, lastCycle: campaign.cycle, coinVows }
+      : { streak, total, lastCycle: campaign.cycle };
   const next: CampaignState = {
     ...campaign,
     dinarii,
     auctoritas,
-    asceticVow: { streak, total, lastCycle: campaign.cycle },
-    ...(earnsTitle ? { ethicalScore } : {}),
+    asceticVow: nextVow,
+    ...(ethicalScore !== campaign.ethicalScore ? { ethicalScore } : {}),
   };
   return { state: next, ok: true, message };
 }
@@ -215,5 +281,12 @@ export function reconcileAsceticVow(campaign: CampaignState): CampaignState {
   const vow = asceticVowOf(campaign);
   if (vow.streak <= 0) return campaign;
   if (vow.lastCycle >= campaign.cycle - 1) return campaign;
-  return { ...campaign, asceticVow: { ...vow, streak: 0 } };
+  return {
+    ...campaign,
+    asceticVow: {
+      ...vow,
+      streak: 0,
+      ...(vow.coinVows !== undefined ? { coinVows: 0 } : {}),
+    },
+  };
 }

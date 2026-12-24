@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * W2-PSYCH-02 — Rehabilitate writes the twin.
  *
@@ -54,7 +55,8 @@ function torturerWith(row: AsylumInmate): CampaignState {
   };
 }
 
-test('W2-PSYCH-02 — care on an enslaved inmate steadies the slave twin and stamps both records', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W2-PSYCH-02 — care on an enslaved inmate steadies the slave twin and stamps both records', () => {
   const owned = enslaveInmate(torturerWith(inmate()), 'inm_twin');
   assert.equal(owned.ok, true, owned.message);
   const base = owned.state;
@@ -92,9 +94,8 @@ test('W2-PSYCH-02 — care on an enslaved inmate steadies the slave twin and sta
   assert.equal(saved.slaves.find((s) => s.id === twinId)?.psychState, 'steady');
   assert.equal(saved.slaves.find((s) => s.id === twinId)?.lastCareCycle, base.cycle);
   assert.equal(stateOf(saved, 'inm_twin'), 'steady');
-});
-
-test('W2-PSYCH-02 — an enslaved legacy twin with no carried state is steadied without inventing a state before care', () => {
+}],
+  ['W2-PSYCH-02 — an enslaved legacy twin with no carried state is steadied without inventing a state before care', () => {
   // Legacy saves: enslavement never copied the condition, so the twin has no
   // psychState field and stateOf falls back to the inmate's own (feral) value.
   const base = torturerWith(inmate({ enslaved: true }));
@@ -121,4 +122,26 @@ test('W2-PSYCH-02 — an enslaved legacy twin with no carried state is steadied 
   assert.equal(stateOf(cared.state, 'inm_twin'), 'steady');
   assert.equal(cared.state.slaves[0].psychState, 'steady');
   assert.equal(cared.state.slaves[0].lastCareCycle, twinless.cycle);
+}],
+];
+
+
+test('asylumTwinCare.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'asylumTwinCare.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

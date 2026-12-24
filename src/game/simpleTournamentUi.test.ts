@@ -1,10 +1,12 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('the Ludus Magni board defaults to a compact next-action view with hidden tournament details', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Ludus Magni board defaults to a compact next-action view with hidden tournament details', async () => {
   const board = await read('src/components/ArenaSeasonBoard.tsx');
   assert.ok(board.includes("import React, { useState } from 'react';"));
   assert.ok(board.includes('const [detailsOpen, setDetailsOpen] = useState(false);'), 'details start collapsed');
@@ -44,9 +46,8 @@ test('the Ludus Magni board defaults to a compact next-action view with hidden t
   ]) {
     assert.ok(board.includes(token), `${token} preserved inside details`);
   }
-});
-
-test('the Arena has a four-entry quick nav that scrolls to its sections (Wave 19)', async () => {
+}],
+  ['the Arena has a four-entry quick nav that scrolls to its sections (Wave 19)', async () => {
   const polity = await read('src/components/PolityView.tsx');
   assert.ok(polity.includes('data-testid="arena-quick-nav"'), 'the quick nav bar exists');
 
@@ -81,9 +82,8 @@ test('the Arena has a four-entry quick nav that scrolls to its sections (Wave 19
   assert.ok(callings.includes('data-testid="arena-callings"'), 'the callings target exists in the panel');
   const practices = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(practices.includes('data-testid="office-practices"'), 'the offices target exists in the panel');
-});
-
-test('the Arena Circuit & Imperator’s Demand is a collapsed details section in Arena', async () => {
+}],
+  ['the Arena Circuit & Imperator’s Demand is a collapsed details section in Arena', async () => {
   const polity = await read('src/components/PolityView.tsx');
   assert.ok(polity.includes('data-testid="arena-circuit-details"'));
   const start = polity.indexOf('<details data-testid="arena-circuit-details"');
@@ -97,9 +97,8 @@ test('the Arena Circuit & Imperator’s Demand is a collapsed details section in
   assert.ok(block.includes('Arena Opponents &amp; Rewards') === false, 'opponents/rewards stays outside the circuit details');
   assert.equal(block.includes(' open='), false, 'the circuit details starts collapsed');
   assert.ok(polity.includes('data-testid="arena-season-board"') || polity.includes('<ArenaSeasonBoard'));
-});
-
-test('the Arena season board mounts full-width above the games and the gallery is a closed details section', async () => {
+}],
+  ['the Arena season board mounts full-width above the games and the gallery is a closed details section', async () => {
   const polity = await read('src/components/PolityView.tsx');
 
   // The season board lives in its own full-width cell, mounted exactly once.
@@ -141,5 +140,29 @@ test('the Arena season board mounts full-width above the games and the gallery i
     polity.indexOf('data-testid="arena-gallery-details"') >
       polity.indexOf('Left 5 Cols: Real-Time Gladiator Games'),
     'gallery lives inside the games section'
+  );
+}],
+];
+
+
+
+
+test('simpleTournamentUi.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'simpleTournamentUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

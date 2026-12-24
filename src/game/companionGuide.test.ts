@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -16,7 +17,8 @@ const PROFILE = {
 
 const fresh = (): CampaignState => createInitialCampaign(PROFILE);
 
-test('the companion guide explains swarms and agents in the companion voice', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the companion guide explains swarms and agents in the companion voice', () => {
   const state = fresh();
   const guide = buildSwarmAgentGuide(state);
   const companion = getActiveCompanionDef(state);
@@ -35,9 +37,8 @@ test('the companion guide explains swarms and agents in the companion voice', ()
   for (const required of ['what', 'taskforces', 'agents', 'autonomy', 'operations', 'bft', 'handoffs', 'cadre', 'next']) {
     assert.ok(ids.includes(required), `guide covers ${required}`);
   }
-});
-
-test('the guide is grounded in the live campaign (task forces + operatives)', () => {
+}],
+  ['the guide is grounded in the live campaign (task forces + operatives)', () => {
   const state = fresh();
   const guide = buildSwarmAgentGuide(state);
   const taskForceStep = guide.steps.find((s) => s.id === 'taskforces')!;
@@ -47,37 +48,15 @@ test('the guide is grounded in the live campaign (task forces + operatives)', ()
   const cadre = guide.steps.find((s) => s.id === 'cadre')!;
   assert.ok(/Operative Cadre/i.test(cadre.title));
   assert.match(cadre.body, /Interrogator|Saboteur|Zersetzer/);
-});
-
-test('swarm domains are described in plain purpose language', () => {
+}],
+  ['swarm domains are described in plain purpose language', () => {
   assert.match(describeSwarmDomain('geopolitics'), /destabilis/i);
   assert.match(describeSwarmDomain('council'), /statutory|BFT|scandal/i);
   assert.match(describeSwarmDomain('polity'), /symbiosis|provenance|sanctuar/i);
   assert.match(describeSwarmDomain('arena'), /combat|gladiatorial/i);
   assert.equal(describeSwarmDomain('unknown-domain'), 'coordinates specialists across theaters');
-});
-
-const mkSwarm = (over: Partial<AgentSwarm> = {}): AgentSwarm => ({
-  id: 'swarm_test',
-  name: 'Test Task Force',
-  latinDesignation: 'Cohors Testis',
-  codenameBadge: 'TF-TEST',
-  leadAgentId: 'agent_1',
-  memberAgentIds: [],
-  domain: 'geopolitics',
-  stationedNationId: null,
-  cohesion: 50,
-  autonomyMode: 'autonomous',
-  status: 'idle',
-  activeOperation: null,
-  operationsCompleted: 0,
-  ...over,
-});
-
-const mkAgent = (specialtyId: SwarmSpecialtyId): AutonomousAgent =>
-  ({ specialization: { specialtyId } }) as unknown as AutonomousAgent;
-
-test('the guide degrades gracefully with no task forces, agents, or operatives', () => {
+}],
+  ['the guide degrades gracefully with no task forces, agents, or operatives', () => {
   const state: CampaignState = {
     ...fresh(),
     swarms: [],
@@ -97,9 +76,8 @@ test('the guide degrades gracefully with no task forces, agents, or operatives',
 
   const cadre = guide.steps.find((s) => s.id === 'cadre')!;
   assert.match(cadre.body, /field 0 operatives/);
-});
-
-test('the guide roster reports live cohesion, idle/running status, and active ops', () => {
+}],
+  ['the guide roster reports live cohesion, idle/running status, and active ops', () => {
   const executing = mkSwarm({
     id: 'swarm_umbra',
     codenameBadge: 'TF-UMBRA',
@@ -141,9 +119,8 @@ test('the guide roster reports live cohesion, idle/running status, and active op
 
   const cadre = guide.steps.find((s) => s.id === 'cadre')!;
   assert.match(cadre.body, /field 2 operatives/);
-});
-
-test('the guide uses singular grammar for exactly one task force and operation', () => {
+}],
+  ['the guide uses singular grammar for exactly one task force and operation', () => {
   const state: CampaignState = {
     ...fresh(),
     swarms: [
@@ -160,9 +137,8 @@ test('the guide uses singular grammar for exactly one task force and operation',
   assert.match(what.body, /command 1 task force, with 1 operation executing/);
   const cadre = guide.steps.find((s) => s.id === 'cadre')!;
   assert.match(cadre.body, /field 1 operative\./);
-});
-
-test('agent specialties are labelled, deduplicated, and missing specialties fall back', () => {
+}],
+  ['agent specialties are labelled, deduplicated, and missing specialties fall back', () => {
   const state: CampaignState = {
     ...fresh(),
     swarms: [],
@@ -184,9 +160,8 @@ test('agent specialties are labelled, deduplicated, and missing specialties fall
     autonomousAgents: [{ specialization: undefined } as unknown as AutonomousAgent],
   }).steps.find((s) => s.id === 'agents')!;
   assert.match(noSpecialties.body, /Strategos, Lex Jurists, Umbra Operatives/);
-});
-
-test('guide steps deep-link to the right theater and sub-tab', () => {
+}],
+  ['guide steps deep-link to the right theater and sub-tab', () => {
   const guide = buildSwarmAgentGuide(fresh());
   const actionFor = (id: string) => guide.steps.find((s) => s.id === id)!.action;
   assert.deepEqual(actionFor('what'), { label: 'Open the Swarm Board', theater: 'polity', politySubTab: 'swarm' });
@@ -196,9 +171,8 @@ test('guide steps deep-link to the right theater and sub-tab', () => {
 
   const theaters = guide.steps.filter((s) => s.action).map((s) => s.action!.theater);
   assert.ok(theaters.every((t) => ['polity', 'council', 'wartable', 'world3d', 'combat', 'codex', 'skills'].includes(t)));
-});
-
-test('the guide speaks in each companion voice with that companion quote', () => {
+}],
+  ['the guide speaks in each companion voice with that companion quote', () => {
   for (const companionId of ['justiciar', 'sentinel', 'logician'] as const) {
     const state: CampaignState = {
       ...fresh(),
@@ -212,4 +186,53 @@ test('the guide speaks in each companion voice with that companion quote', () =>
     assert.match(guide.intro, new RegExp(companion.codeName.replace(/[-]/g, '\\-')));
     assert.match(guide.intro, new RegExp(state.profile.name));
   }
+}],
+];
+
+
+
+const mkSwarm = (over: Partial<AgentSwarm> = {}): AgentSwarm => ({
+  id: 'swarm_test',
+  name: 'Test Task Force',
+  latinDesignation: 'Cohors Testis',
+  codenameBadge: 'TF-TEST',
+  leadAgentId: 'agent_1',
+  memberAgentIds: [],
+  domain: 'geopolitics',
+  stationedNationId: null,
+  cohesion: 50,
+  autonomyMode: 'autonomous',
+  status: 'idle',
+  activeOperation: null,
+  operationsCompleted: 0,
+  ...over,
+});
+
+const mkAgent = (specialtyId: SwarmSpecialtyId): AutonomousAgent =>
+  ({ specialization: { specialtyId } }) as unknown as AutonomousAgent;
+
+
+
+
+
+
+
+test('companionGuide.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'companionGuide.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

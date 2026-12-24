@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -83,7 +84,8 @@ function withHousehold(base: CampaignState): CampaignState {
   };
 }
 
-test('race entrants expose breeding, mutations, hunger and fatness', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['race entrants expose breeding, mutations, hunger and fatness', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const entrants = listRaceEntrants(campaign);
   const hound = entrants.find((e) => e.id === 'beast_molossian_hound');
@@ -99,9 +101,8 @@ test('race entrants expose breeding, mutations, hunger and fatness', () => {
   assert.ok((starved!.hunger ?? 0) > (fat!.hunger ?? 0));
   assert.ok((starved!.speed ?? 0) > 0);
   assert.ok((fat!.fatness ?? 0) > (starved!.fatness ?? 0));
-});
-
-test('a race builds a five-racer field and resolves deterministically', () => {
+}],
+  ['a race builds a five-racer field and resolves deterministically', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 100);
@@ -116,9 +117,8 @@ test('a race builds a five-racer field and resolves deterministically', () => {
   assert.equal(a.status, 'resolved');
   assert.equal(started.state.raceRecord, undefined);
   assert.ok(typeof resolveRace(started.state).state.imperatorArenaFavor === 'number');
-});
-
-test('interventions change the entrant and can remove a racer', () => {
+}],
+  ['interventions change the entrant and can remove a racer', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const entrants = listRaceEntrants(campaign);
   const player = entrants.find((e) => e.kind === 'beast')!;
@@ -135,9 +135,8 @@ test('interventions change the entrant and can remove a racer', () => {
   assert.equal(killed.state.lastRace!.entrants.find((e) => e.key === rival.key)?.alive, false);
   assert.ok(killed.state.deeds.some((d) => d.kind === 'execution'));
   assert.ok((killed.state.lastRace?.eulogies ?? []).length >= 1);
-});
-
-test('familicide removes the heirs and is recorded', () => {
+}],
+  ['familicide removes the heirs and is recorded', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const firstHeir = base.dynasty.heirs[0];
   const secondHeir: DynastyHeir = {
@@ -172,9 +171,8 @@ test('familicide removes the heirs and is recorded', () => {
     false,
     'all heirs leave the track'
   );
-});
-
-test('a starving hellhound changes the race and the spectacle', () => {
+}],
+  ['a starving hellhound changes the race and the spectacle', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const normal = resolveRace(startRace(campaign, player.key, 50).state).state.lastRace!;
@@ -182,9 +180,8 @@ test('a starving hellhound changes the race and the spectacle', () => {
   assert.equal(hounded.starvingHellhound, true);
   assert.ok(hounded.spectacle >= normal.spectacle);
   assert.ok(hounded.finish.length >= 1);
-});
-
-test('hazards beyond the hellhound can be loosed and scored', () => {
+}],
+  ['hazards beyond the hellhound can be loosed and scored', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50, true);
@@ -196,9 +193,8 @@ test('hazards beyond the hellhound can be loosed and scored', () => {
   assert.ok((resolved.hazards ?? []).some((h) => h.kind === 'ravens'));
   assert.ok((resolved.hazards ?? []).some((h) => h.kind === 'cannibals'));
   assert.ok(resolved.spectacle > 20);
-});
-
-test('bets settle against the official finish', () => {
+}],
+  ['bets settle against the official finish', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -208,9 +204,8 @@ test('bets settle against the official finish', () => {
   const resolved = resolveRace(bet.state).state.lastRace!;
   assert.equal(resolved.bets?.length, 1);
   assert.equal(typeof resolved.bets?.[0].won, 'boolean');
-});
-
-test('alcohol and drugs change the racer and the household', () => {
+}],
+  ['alcohol and drugs change the racer and the household', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const campaign: CampaignState = {
     ...base,
@@ -235,9 +230,8 @@ test('alcohol and drugs change the racer and the household', () => {
   assert.equal(dosed.ok, true, dosed.message);
   assert.ok((dosed.state.spouseState?.drugAddiction ?? 0) > 0);
   assert.ok((dosed.state.lastRace?.entrants.find((e) => e.key === player.key)?.doses ?? 0) >= 2);
-});
-
-test('rivals can be sabotaged with chemicals or the comfort district', () => {
+}],
+  ['rivals can be sabotaged with chemicals or the comfort district', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const campaign: CampaignState = {
     ...base,
@@ -253,8 +247,8 @@ test('rivals can be sabotaged with chemicals or the comfort district', () => {
   const after = sabotaged.state.lastRace!.entrants.find((e) => e.key === rival.key)!;
   assert.ok(after.speed < before.speed);
   assert.ok(after.stamina < before.stamina);
-});
-test('race mood is recorded and exotic bets settle', () => {
+}],
+  ['race mood is recorded and exotic bets settle', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -269,9 +263,8 @@ test('race mood is recorded and exotic bets settle', () => {
   assert.ok(resolved.awards?.mostHumiliatedName);
   assert.ok(resolved.awards?.funniestName);
   assert.ok('firstCasualtyName' in (resolved.awards ?? {}));
-});
-
-test('dead racers and self-sabotage are rejected; a race resolves once', () => {
+}],
+  ['dead racers and self-sabotage are rejected; a race resolves once', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -284,9 +277,8 @@ test('dead racers and self-sabotage are rejected; a race resolves once', () => {
   const firstResolve = resolveRace(killed.state);
   assert.equal(firstResolve.ok, true);
   assert.equal(resolveRace(firstResolve.state).ok, false);
-});
-
-test('a losing finish pays less than the entry fee (no guaranteed payout)', () => {
+}],
+  ['a losing finish pays less than the entry fee (no guaranteed payout)', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 10);
@@ -298,9 +290,8 @@ test('a losing finish pays less than the entry fee (no guaranteed payout)', () =
   const race = resolved.state.lastRace!;
   assert.notEqual(race.finish[0], player.key, 'the decapitated racer does not win');
   assert.ok(race.prizePaid < 60, `loss payout ${race.prizePaid} must be below the 60 DA entry fee`);
-});
-
-test('a first_casualty bet cannot be won by decapitating the target', () => {
+}],
+  ['a first_casualty bet cannot be won by decapitating the target', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -311,9 +302,8 @@ test('a first_casualty bet cannot be won by decapitating the target', () => {
   assert.equal(decapitated.ok, true);
   const resolved = resolveRace(decapitated.state).state.lastRace!;
   assert.equal(resolved.bets![0].won, false, 'a player decapitation is not a simulation casualty');
-});
-
-test('non-finite wagers and bet amounts never poison the treasury', () => {
+}],
+  ['non-finite wagers and bet amounts never poison the treasury', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
 
@@ -326,9 +316,8 @@ test('non-finite wagers and bet amounts never poison the treasury', () => {
   assert.equal(bet.ok, true, bet.message);
   assert.ok(Number.isFinite(bet.state.dinarii), `dinarii became ${bet.state.dinarii}`);
   assert.equal(bet.state.lastRace?.bets?.[0].amount, 10);
-});
-
-test('a beast loadout also equips its hybrid racing entry', () => {
+}],
+  ['a beast loadout also equips its hybrid racing entry', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const hybrid = listRaceEntrants(campaign).find(
     (e) => e.kind === 'hybrid' && e.id === 'beast_caspian_panther'
@@ -344,9 +333,8 @@ test('a beast loadout also equips its hybrid racing entry', () => {
   assert.ok(hybridGeared);
   assert.ok(hybridGeared!.comedy > hybrid!.comedy, 'the fitting raises the hybrid entry’s comedy');
   assert.ok(hybridGeared!.spectacleTags.includes('comical'));
-});
-
-test('a racer dragged off the sand cannot win even when every rival is also down', () => {
+}],
+  ['a racer dragged off the sand cannot win even when every rival is also down', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   // The beast key sorts first among the fallen, which is exactly the dangerous case.
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
@@ -369,9 +357,8 @@ test('a racer dragged off the sand cannot win even when every rival is also down
     !race.bets?.some((b) => b.won),
     'no wager pays out on a race with no surviving racer'
   );
-});
-
-test('decapitating the active beast or armed slave clears the active battle slot', () => {
+}],
+  ['decapitating the active beast or armed slave clears the active battle slot', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const petId = base.activePetId!;
   const petKey = `beast:${petId}`;
@@ -392,9 +379,8 @@ test('decapitating the active beast or armed slave clears the active battle slot
   assert.equal(slaveKilled.ok, true);
   assert.equal(slaveKilled.state.slaves.some((s) => s.id === 'slave_starved'), false, 'the slave leaves the roster');
   assert.equal(slaveKilled.state.activeSlaveId, null, 'a dead slave cannot remain the armed retinue');
-});
-
-test('racing careers track wins, streaks and bynames', () => {
+}],
+  ['racing careers track wins, streaks and bynames', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -408,9 +394,8 @@ test('racing careers track wins, streaks and bynames', () => {
   const sorted = topRaceCareers(resolved, 3);
   assert.ok(sorted.length > 0);
   assert.ok(sorted[0].wins >= sorted[sorted.length - 1].wins);
-});
-
-test('earned race bynames grant racing boons', () => {
+}],
+  ['earned race bynames grant racing boons', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const careerCampaign: CampaignState = {
@@ -434,9 +419,8 @@ test('earned race bynames grant racing boons', () => {
   assert.ok(boosted.stamina > player.stamina, 'career mileage adds stamina');
   assert.ok(boosted.comedy > player.comedy, 'the tyrant is funnier');
   assert.match(boosted.entrantNote, /Career boon/);
-});
-
-test('track conditions are deterministic and applied to a race', () => {
+}],
+  ['track conditions are deterministic and applied to a race', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const first = startRace(campaign, player.key, 50);
@@ -448,9 +432,8 @@ test('track conditions are deterministic and applied to a race', () => {
   const mudRace = resolveRace({ ...first.state, lastRace: { ...first.state.lastRace!, condition: 'mud' } });
   assert.equal(mudRace.ok, true, mudRace.message);
   assert.equal(mudRace.state.lastRace?.condition, 'mud');
-});
-
-test('hazards cost coin and escalate with each hazard already loose', () => {
+}],
+  ['hazards cost coin and escalate with each hazard already loose', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -465,74 +448,8 @@ test('hazards cost coin and escalate with each hazard already loose', () => {
   const refused = unleashHazard(poor, 'ravens');
   assert.equal(refused.ok, false);
   assert.equal(refused.state.dinarii, 0);
-});
-
-// ---------------------------------------------------------------------------
-// Wave 40 — Cursus Championship Series engine + 43a cruelty/vice settlement
-// ---------------------------------------------------------------------------
-
-const BRUTUS = 'beast:beast_molossian_hound';
-
-function cursusBase(): CampaignState {
-  return withHousehold(createInitialCampaign(PROFILE));
-}
-
-function proclaimBrutus(campaign: CampaignState): CampaignState {
-  const res = proclaimCursusChampionship(campaign, BRUTUS);
-  assert.equal(res.ok, true, res.message);
-  return res.state;
-}
-
-function setCard(
-  state: CampaignState,
-  conditions: Array<'clear' | 'mud' | 'heat' | 'night'>
-): CampaignState {
-  const champ = getCursusChampionship(state);
-  return { ...state, cursusChampionship: { ...champ, conditions } };
-}
-
-function withViceStock(state: CampaignState): CampaignState {
-  const base = state.viceState ?? initialViceState(state);
-  return {
-    ...state,
-    viceState: {
-      ...base,
-      substances: {
-        ...base.substances,
-        soma: { ...base.substances.soma, stock: 9 },
-        nectar: { ...base.substances.nectar, stock: 9 },
-        dust: { ...base.substances.dust, stock: 9 },
-      },
-    },
-  };
-}
-
-function withTavern(state: CampaignState, regulars = 50): CampaignState {
-  return { ...state, tavernState: { ...initialTavernState(), stock: 20, regulars } };
-}
-
-function startNextRound(state: CampaignState): CampaignState {
-  const champ = getCursusChampionship(state);
-  const started = startRace(state, champ.championKey, 50);
-  assert.equal(started.ok, true, started.message);
-  return started.state;
-}
-
-function killEntrant(state: CampaignState, key: string): CampaignState {
-  const res = interveneInRace(state, 'decapitate', key);
-  assert.equal(res.ok, true, res.message);
-  return res.state;
-}
-
-function winRoundWithHouse(state: CampaignState): CampaignState {
-  let cur = startNextRound(state);
-  for (const key of getCursusChampionship(cur).activeRivalKeys) cur = killEntrant(cur, key);
-  const res = resolveRace(cur);
-  assert.equal(res.ok, true, res.message);
-  return res.state;
-}
-
-test('Cursus Championship: proclamation charges the bond and builds the series', () => {
+}],
+  ['Cursus Championship: proclamation charges the bond and builds the series', () => {
   const base = cursusBase();
   const name = listRaceEntrants(base).find((e) => e.key === BRUTUS)!.name;
   const res = proclaimCursusChampionship(base, BRUTUS);
@@ -581,9 +498,8 @@ test('Cursus Championship: proclamation charges the bond and builds the series',
   const nan = { ...base, dinarii: NaN };
   assert.equal(proclaimCursusChampionship(nan, BRUTUS).message, 'The Cursus Championship bond costs 120 DA.');
   assert.equal(proclaimCursusChampionship(nan, BRUTUS).state, nan);
-});
-
-test('Cursus Championship: the fixed condition card drives raceConditionFor', () => {
+}],
+  ['Cursus Championship: the fixed condition card drives raceConditionFor', () => {
   const base = { ...cursusBase(), cycle: 0 };
   const champState = setCard(proclaimBrutus(base), ['mud', 'heat', 'night']);
   assert.equal(raceConditionFor(champState), 'mud');
@@ -601,9 +517,8 @@ test('Cursus Championship: the fixed condition card drives raceConditionFor', ()
   // Card conditions survive settlement and are still the card after round 2.
   const round2 = winRoundWithHouse(champState);
   assert.equal(raceConditionFor(round2), 'heat');
-});
-
-test('Cursus Championship: starting a round fields the champion and four named rivals', () => {
+}],
+  ['Cursus Championship: starting a round fields the champion and four named rivals', () => {
   const campaign = proclaimBrutus(cursusBase());
   const champ = getCursusChampionship(campaign);
   const name = listRaceEntrants(campaign).find((e) => e.key === BRUTUS)!.name;
@@ -646,9 +561,8 @@ test('Cursus Championship: starting a round fields the champion and four named r
   assert.equal(houndClear.state.lastRace!.hazards!.length, 1);
   const heat = setCard(campaign, ['heat', 'mud', 'night']);
   assert.equal(startRace(heat, BRUTUS, 50, true).state.lastRace!.hilarity, 5);
-});
-
-test('Cursus Championship: the roar boon applies race-locally by momentum tier', () => {
+}],
+  ['Cursus Championship: the roar boon applies race-locally by momentum tier', () => {
   const base = proclaimBrutus(cursusBase());
   const withMomentum = (momentum: number): CampaignState => ({
     ...base,
@@ -704,9 +618,8 @@ test('Cursus Championship: the roar boon applies race-locally by momentum tier',
   assert.equal(capBooster.ok, true, capBooster.message);
   const capRace = capBooster.state.lastRace!.entrants[0];
   assert.ok(capRace.speed <= 100 && capRace.comedy <= 100);
-});
-
-test('Cursus Championship: live hilarity is written by every accepted mutator', () => {
+}],
+  ['Cursus Championship: live hilarity is written by every accepted mutator', () => {
   const campaign = setCard(withTavern(withViceStock(proclaimBrutus(cursusBase()))), ['clear', 'mud', 'night']);
   const champ = getCursusChampionship(campaign);
   const rival = champ.activeRivalKeys[0];
@@ -783,9 +696,8 @@ test('Cursus Championship: live hilarity is written by every accepted mutator', 
   const capped = { ...open.state, lastRace: { ...open.state.lastRace!, hilarity: 99 } };
   const cappedNext = interveneInRace(capped, 'humiliate', openTarget);
   assert.equal(cappedNext.state.lastRace!.hilarity, 100);
-});
-
-test('Cursus Championship: a won round settles purses, momentum, points and rivals', () => {
+}],
+  ['Cursus Championship: a won round settles purses, momentum, points and rivals', () => {
   const campaign = setCard(proclaimBrutus(cursusBase()), ['clear', 'mud', 'night']);
   const before = getCursusChampionship(campaign);
   let state = startNextRound(campaign);
@@ -835,9 +747,8 @@ test('Cursus Championship: a won round settles purses, momentum, points and riva
   assert.equal(champ.reserveKeys.length, 4);
   assert.ok(race.finish[0] === BRUTUS);
   assert.ok(dividend >= 0 && dividend <= 30);
-});
-
-test('Cursus Championship: a DNF champion must be succeeded before the next round', () => {
+}],
+  ['Cursus Championship: a DNF champion must be succeeded before the next round', () => {
   const campaign = proclaimBrutus(cursusBase());
   let state = startNextRound(campaign);
   state = killEntrant(state, BRUTUS);
@@ -893,9 +804,8 @@ test('Cursus Championship: a DNF champion must be succeeded before the next roun
   );
   assert.equal(nominateCursusChampion(state, successor.key).ok, false);
   assert.equal(nominateCursusChampion(state, 'beast:nope').ok, false);
-});
-
-test('Cursus Championship: a dead house racer can be crowned posthumously', () => {
+}],
+  ['Cursus Championship: a dead house racer can be crowned posthumously', () => {
   const base = cursusBase();
   const brName = listRaceEntrants(base).find((e) => e.key === BRUTUS)!.name;
   let state = proclaimBrutus(base);
@@ -927,9 +837,8 @@ test('Cursus Championship: a dead house racer can be crowned posthumously', () =
   assert.deepEqual(last.seriesAwards, [{ rank: 1, key: BRUTUS, name: brName, amount: 500 }]);
   assert.equal(last.seriesAwardTotal, 500);
   assert.ok(state.markusBriefing.includes('The Golden Cursus is yours: ' + brName + ' is Cursus Champion, Series 1'));
-});
-
-test('Cursus Championship: a three-round sweep replaces all twelve rivals and earns the trophy teeth', () => {
+}],
+  ['Cursus Championship: a three-round sweep replaces all twelve rivals and earns the trophy teeth', () => {
   const base = cursusBase();
   let state = proclaimBrutus(base);
   const seriesOneActive = [...getCursusChampionship(state).activeRivalKeys];
@@ -981,9 +890,8 @@ test('Cursus Championship: a three-round sweep replaces all twelve rivals and ea
   assert.notDeepEqual(champ2.activeRivalKeys, seriesOneActive);
   assert.equal(cursusMomentumStart(final.houseTitles), 22);
   assert.equal(second.state.dinarii, state.dinarii - 120);
-});
-
-test('Cursus Championship: a rival can win the series; the house earns nothing', () => {
+}],
+  ['Cursus Championship: a rival can win the series; the house earns nothing', () => {
   let state = proclaimBrutus(cursusBase());
   for (let round = 1; round <= 3; round += 1) {
     if (round === 1) {
@@ -1023,9 +931,8 @@ test('Cursus Championship: a rival can win the series; the house earns nothing',
     assert.equal(state.raceCareers?.[rival], undefined);
   }
   assert.ok(state.markusBriefing.includes('the laurel leaves the house.'));
-});
-
-test('Cursus Championship: points follow survivors of the official finish', () => {
+}],
+  ['Cursus Championship: points follow survivors of the official finish', () => {
   const campaign = setCard(proclaimBrutus(cursusBase()), ['clear', 'mud', 'night']);
   const state = startNextRound(campaign);
   const res = resolveRace(state);
@@ -1044,9 +951,8 @@ test('Cursus Championship: points follow survivors of the official finish', () =
   assert.equal(survivors, 5);
   assert.equal(sum, expected);
   assert.equal(sum, 23);
-});
-
-test('Cursus Championship: card conditions multiply the right acts in play', () => {
+}],
+  ['Cursus Championship: card conditions multiply the right acts in play', () => {
   const base = withTavern(withViceStock(proclaimBrutus(cursusBase())));
   const startWith = (card: Array<'clear' | 'mud' | 'heat' | 'night'>): CampaignState => {
     const c = setCard(base, card);
@@ -1074,9 +980,8 @@ test('Cursus Championship: card conditions multiply the right acts in play', () 
   const heat2 = startWith(['heat', 'mud', 'night']);
   const hum = interveneInRace(heat2, 'humiliate', rivalOf(heat2)).state;
   assert.equal(hum.lastRace!.hilarity, 8);
-});
-
-test('Cursus Championship: withdrawal forfeits and an all-DNF series crowns nobody', () => {
+}],
+  ['Cursus Championship: withdrawal forfeits and an all-DNF series crowns nobody', () => {
   const campaign = proclaimBrutus(cursusBase());
   const ab = abandonCursusChampionship(campaign);
   assert.equal(ab.ok, true, ab.message);
@@ -1143,9 +1048,8 @@ test('Cursus Championship: withdrawal forfeits and an all-DNF series crowns nobo
     momentum: last.momentumAfter,
   });
   assert.ok(state.markusBriefing.includes('The Cursus Championship ends without a champion.'));
-});
-
-test('Cursus Championship: pure calls never mutate their input and resolve is once-only', () => {
+}],
+  ['Cursus Championship: pure calls never mutate their input and resolve is once-only', () => {
   const base = cursusBase();
   const snapshot = JSON.stringify(base);
   const proclaimed = proclaimCursusChampionship(base, BRUTUS);
@@ -1203,9 +1107,8 @@ test('Cursus Championship: pure calls never mutate their input and resolve is on
   const ab = abandonCursusChampionship(pState);
   assert.equal(ab.ok, true, ab.message);
   assert.equal(JSON.stringify(pState), pSnap);
-});
-
-test('Cursus Championship: save normalization preserves active state and clamps corrupt fields', () => {
+}],
+  ['Cursus Championship: save normalization preserves active state and clamps corrupt fields', () => {
   const base = cursusBase();
   let state = proclaimBrutus(setCard(withTavern(withViceStock(base)), ['clear', 'mud', 'night']));
   state = startRace(state, BRUTUS, 50).state;
@@ -1272,9 +1175,8 @@ test('Cursus Championship: save normalization preserves active state and clamps 
   } as CampaignState).raceCareers!;
   assert.equal(careers[BRUTUS].cursusTitles, 0);
   assert.equal(careers['beast:legacy'].cursusTitles, 0);
-});
-
-test('cursusHazardPreview prices hazards and the full six-hazard spree matches the table', () => {
+}],
+  ['cursusHazardPreview prices hazards and the full six-hazard spree matches the table', () => {
   const p = cursusHazardPreview({ kind: 'ravens', hazardsOnTrack: 0, priorKinds: [], houseStreak: 0, condition: 'clear' });
   assert.equal(p.cost, 40);
   assert.equal(p.hilarity, 8);
@@ -1313,9 +1215,8 @@ test('cursusHazardPreview prices hazards and the full six-hazard spree matches t
     assert.equal(before - state.dinarii, 1230);
     assert.equal(state.lastRace!.hilarity, expectedTotal);
   }
-});
-
-test('overdose risk ladders, farce hilarity bonuses and refused doses in the engine', () => {
+}],
+  ['overdose risk ladders, farce hilarity bonuses and refused doses in the engine', () => {
   assert.equal(cursusOverdoseRisk('alcohol', 1, 0), 6);
   assert.equal(cursusOverdoseRisk('nectar', 1, 0), 12);
   assert.equal(cursusOverdoseRisk('soma', 1, 0), 18);
@@ -1406,9 +1307,8 @@ test('overdose risk ladders, farce hilarity bonuses and refused doses in the eng
   const refusedDead = doseRacer(dead, target, 'soma');
   assert.equal(refusedDead.ok, false);
   assert.equal(refusedDead.state.lastRace!.hilarity, 0);
-});
-
-test('tavernForecast mirrors stepTavern and Championship drink bumps regulars', () => {
+}],
+  ['tavernForecast mirrors stepTavern and Championship drink bumps regulars', () => {
   const base = cursusBase();
   const withTav = (crowd: number, wicked: number, regulars = 35): CampaignState => ({
     ...base,
@@ -1463,9 +1363,8 @@ test('tavernForecast mirrors stepTavern and Championship drink bumps regulars', 
   const dosedOpen = doseRacer(openRace.state, BRUTUS, 'alcohol');
   assert.equal(dosedOpen.ok, true, dosedOpen.message);
   assert.equal(dosedOpen.state.tavernState!.regulars, 50);
-});
-
-test('Championship vice heat ticks on non-alcohol doses and sabotage only', () => {
+}],
+  ['Championship vice heat ticks on non-alcohol doses and sabotage only', () => {
   const withHeat = (state: CampaignState, heat: number): CampaignState => {
     const base = state.viceState ?? initialViceState(state);
     return {
@@ -1528,9 +1427,8 @@ test('Championship vice heat ticks on non-alcohol doses and sabotage only', () =
   assert.equal(noViceAlcohol.state.viceState, undefined);
   const noViceSoma = doseRacer(noViceStarted.state, BRUTUS, 'soma');
   assert.equal(noViceSoma.ok, false);
-});
-
-test('Championship settlement applies boo Momentum penalties by the Imperator mood', () => {
+}],
+  ['Championship settlement applies boo Momentum penalties by the Imperator mood', () => {
   for (const [wickedness, expectedPenalty] of [[0, 2], [60, 4], [-60, 0]] as const) {
     const campaign = {
       ...setCard(proclaimBrutus(cursusBase()), ['clear', 'mud', 'night']),
@@ -1567,9 +1465,8 @@ test('Championship settlement applies boo Momentum penalties by the Imperator mo
       assert.ok(res.state.markusBriefing.includes('The mob booed 1×, but the Imperator’s glare waived the price.'));
     }
   }
-});
-
-test("Stewards' Inquiry: a hand on the track voids side tickets and returns the opening wager", () => {
+}],
+  ["Stewards' Inquiry: a hand on the track voids side tickets and returns the opening wager", () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 200);
@@ -1587,9 +1484,8 @@ test("Stewards' Inquiry: a hand on the track voids side tickets and returns the 
   assert.equal(race.bets![0].payout, 500, 'the stake is returned and nothing more');
   assert.equal(res.state.dinarii, before + 500 + race.wager + race.prizePaid, 'no winnings, wager returned, no double premium');
   assert.ok(res.state.markusBriefing.includes('stewards void'), 'the briefing says the book is void');
-});
-
-test("Stewards' Inquiry: a bigger opening wager no longer buys a bigger manipulated prize", () => {
+}],
+  ["Stewards' Inquiry: a bigger opening wager no longer buys a bigger manipulated prize", () => {
   const run = (wager: number) => {
     const campaign = withHousehold(createInitialCampaign(PROFILE));
     const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
@@ -1606,9 +1502,8 @@ test("Stewards' Inquiry: a bigger opening wager no longer buys a bigger manipula
   assert.equal(big.finish[0], big.playerKey, 'the butchered race is won by the house champion');
   assert.equal(small.prizePaid, big.prizePaid, 'a voided wager adds nothing to the prize');
   assert.ok(small.prizePaid > 0, 'the ordinary purse still pays');
-});
-
-test('legacy unleash_beast puts a real hellhound hazard on the track, once', () => {
+}],
+  ['legacy unleash_beast puts a real hellhound hazard on the track, once', () => {
   const campaign = withHousehold(createInitialCampaign(PROFILE));
   const player = listRaceEntrants(campaign).find((e) => e.kind === 'beast')!;
   const started = startRace(campaign, player.key, 50);
@@ -1621,7 +1516,254 @@ test('legacy unleash_beast puts a real hellhound hazard on the track, once', () 
   const second = interveneInRace(first.state, 'unleash_beast', player.key);
   assert.equal(second.ok, true, second.message);
   assert.equal((second.state.lastRace!.hazards ?? []).filter((h) => h.kind === 'hellhound').length, 1, 'never duplicated');
-});
+}],
+  ['RF-3: a hellhound-killed house slave leaves the roster, clears activeSlaveId and queues one body', () => {
+  const campaign = raceCampaign();
+  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
+  assert.equal(entrant?.alive, false, 'fixture: the slow slave is killed by the hellhound');
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead slave leaves the roster');
+  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead slave is no longer entered');
+  const bodies = (next.remains ?? []).filter((r) => r.name === slaveName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead slave');
+  assert.equal(bodies[0].kind, 'slave');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  assert.ok(
+    (next.lastRace!.eulogies ?? []).some((line) => line.startsWith(slaveName + ',')),
+    'the eulogy is still written'
+  );
+  assert.equal(next.raceCareers?.[SLOW_KEY]?.races, 1, 'the fatal race stays on the career');
+  assert.equal(next.raceCareers?.[SLOW_KEY]?.wins, 0);
+  const again = startRace(next, SLOW_KEY, 10, true);
+  assert.equal(again.ok, false, 'the dead slave cannot be entered again');
+  assert.equal(again.state, next);
+}],
+  ['RF-3: a hellhound-killed active pet leaves the roster and clears activePetId with one body', () => {
+  const campaign = raceCampaign();
+  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const petEntrant = next.lastRace!.entrants.find((e) => e.key === BRUTUS);
+  assert.equal(petEntrant?.alive, false, 'fixture: the active pet is killed by the hellhound');
+  assert.equal(next.pets.some((p) => p.id === PET_ID), false, 'the dead pet leaves pets');
+  assert.equal(next.activePetId, null, 'the active pet slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === BRUTUS), false, 'the dead pet is no longer entered');
+  const bodies = (next.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead pet');
+  assert.equal(bodies[0].kind, 'other');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  assert.equal(bodies[0].location, 'the circus track');
+}],
+  ['RF-3 controls: a hazard-killed rival adds no body and every hazard-dead house racer is gone', () => {
+  const campaign = raceCampaign();
+  const started = startRace(campaign, SLOW_KEY, 10, true);
+  assert.equal(started.ok, true, started.message);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const deadRivals = next.lastRace!.entrants.filter((e) => e.key.startsWith('rival:') && e.alive === false);
+  assert.ok(deadRivals.length >= 1, 'fixture: at least one rival is killed by the hellhound');
+  const rivalNames = new Set(deadRivals.map((e) => e.name));
+  assert.equal(
+    (next.remains ?? []).some((r) => rivalNames.has(r.name)),
+    false,
+    'rival entries leave no Libitinarius record in our ledgers'
+  );
+  const deadHouse = next.lastRace!.entrants.filter((e) => !e.key.startsWith('rival:') && e.alive === false);
+  assert.ok(deadHouse.length > 0, 'fixture: house racers died too');
+  for (const dead of deadHouse) {
+    assert.equal(
+      listRaceEntrants(next).some((e) => e.key === dead.key),
+      false,
+      `${dead.key} was removed from the roster`
+    );
+  }
+  assert.equal(next.dynasty.spouseAgentId, campaign.dynasty.spouseAgentId, 'the consort slot is untouched');
+  assert.equal(next.dynasty.spouseName, campaign.dynasty.spouseName);
+  assert.deepEqual(next.dynasty.heirs, campaign.dynasty.heirs, 'no heir is removed by a track hazard');
+}],
+  ['RF-3 decapitation regression: decapitation keeps its cause and an already-eulogised death adds no second body', () => {
+  const campaign = raceCampaign();
+  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
+  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const started = startRace(campaign, SLOW_KEY, 10, false);
+  assert.equal(started.ok, true, started.message);
+  // Decapitate the hound, then loose a hellhound and let it finish the slow slave.
+  const decapitated = interveneInRace(started.state, 'decapitate', BRUTUS);
+  assert.equal(decapitated.ok, true, decapitated.message);
+  assert.equal(decapitated.state.pets.some((p) => p.id === PET_ID), false, 'decapitation removes the pet once');
+  assert.equal(decapitated.state.activePetId, null);
+  const bodiesAfterDecap = (decapitated.state.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(bodiesAfterDecap.length, 1);
+  assert.equal(bodiesAfterDecap[0].cause, 'decapitated at the Ludi Cursus');
+  const loosed = interveneInRace(decapitated.state, 'unleash_beast', SLOW_KEY);
+  assert.equal(loosed.ok, true, loosed.message);
+  const resolved = resolveRace(loosed.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  assert.equal(next.lastRace!.entrants.find((e) => e.key === BRUTUS)?.alive, false);
+  assert.equal(next.lastRace!.entrants.find((e) => e.key === SLOW_KEY)?.alive, false, 'fixture: the hellhound kills the slow slave');
+  const petBodies = (next.remains ?? []).filter((r) => r.name === petName);
+  assert.equal(petBodies.length, 1, 'no second body for the decapitated pet');
+  assert.equal(petBodies[0].cause, 'decapitated at the Ludi Cursus', 'the decapitation cause is unchanged');
+  const slaveBodies = (next.remains ?? []).filter((r) => r.name === slaveName);
+  assert.equal(slaveBodies.length, 1, 'the hazard-killed slave gets one body');
+  assert.equal(slaveBodies[0].cause, HAZARD_CAUSE);
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false);
+  assert.equal(next.activeSlaveId, null);
+}],
+  ['RF-3 Cursus: a hazard-killed champion leaves the roster and must be succeeded before the next round', () => {
+  const base = raceCampaign();
+  const slowName = base.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
+  const proclaimed = proclaimCursusChampionship(base, SLOW_KEY);
+  assert.equal(proclaimed.ok, true, proclaimed.message);
+  // Round 1 fields only the champion against four Cursus rivals; loose a hellhound.
+  const started = startRace(proclaimed.state, SLOW_KEY, 50, true);
+  assert.equal(started.ok, true, started.message);
+  assert.equal(started.state.lastRace!.entrants.length, 5);
+  assert.equal(started.state.lastRace!.entrants[0].key, SLOW_KEY);
+  const resolved = resolveRace(started.state);
+  assert.equal(resolved.ok, true, resolved.message);
+  const next = resolved.state;
+  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
+  assert.equal(entrant?.alive, false, 'fixture: the hellhound kills the slow champion');
+  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead champion leaves the roster');
+  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
+  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead champion is no longer a racer');
+  const bodies = (next.remains ?? []).filter((r) => r.name === slowName);
+  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead champion');
+  assert.equal(bodies[0].cause, HAZARD_CAUSE);
+  const champ = getCursusChampionship(next);
+  assert.equal(champ.phase, 'active');
+  assert.equal(champ.round, 2);
+  assert.equal(champ.championKey, SLOW_KEY, 'the dead champion keeps the colours until a successor is named');
+  const refused = startRace(next, SLOW_KEY, 50);
+  assert.equal(refused.ok, false, 'the dead champion cannot start Round 2');
+  assert.equal(refused.state, next);
+  assert.ok(refused.message.includes('can no longer run. Nominate a successor before Round 2.'));
+  const successor = listRaceEntrants(next).find((e) => e.key !== SLOW_KEY)!;
+  const nom = nominateCursusChampion(next, successor.key);
+  assert.equal(nom.ok, true, nom.message);
+  assert.equal(getCursusChampionship(nom.state).championKey, successor.key);
+  assert.equal(champ.championKey, SLOW_KEY, 'the settled championship object is not mutated in place');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 40 — Cursus Championship Series engine + 43a cruelty/vice settlement
+// ---------------------------------------------------------------------------
+
+const BRUTUS = 'beast:beast_molossian_hound';
+
+function cursusBase(): CampaignState {
+  return withHousehold(createInitialCampaign(PROFILE));
+}
+
+function proclaimBrutus(campaign: CampaignState): CampaignState {
+  const res = proclaimCursusChampionship(campaign, BRUTUS);
+  assert.equal(res.ok, true, res.message);
+  return res.state;
+}
+
+function setCard(
+  state: CampaignState,
+  conditions: Array<'clear' | 'mud' | 'heat' | 'night'>
+): CampaignState {
+  const champ = getCursusChampionship(state);
+  return { ...state, cursusChampionship: { ...champ, conditions } };
+}
+
+function withViceStock(state: CampaignState): CampaignState {
+  const base = state.viceState ?? initialViceState(state);
+  return {
+    ...state,
+    viceState: {
+      ...base,
+      substances: {
+        ...base.substances,
+        soma: { ...base.substances.soma, stock: 9 },
+        nectar: { ...base.substances.nectar, stock: 9 },
+        dust: { ...base.substances.dust, stock: 9 },
+      },
+    },
+  };
+}
+
+function withTavern(state: CampaignState, regulars = 50): CampaignState {
+  return { ...state, tavernState: { ...initialTavernState(), stock: 20, regulars } };
+}
+
+function startNextRound(state: CampaignState): CampaignState {
+  const champ = getCursusChampionship(state);
+  const started = startRace(state, champ.championKey, 50);
+  assert.equal(started.ok, true, started.message);
+  return started.state;
+}
+
+function killEntrant(state: CampaignState, key: string): CampaignState {
+  const res = interveneInRace(state, 'decapitate', key);
+  assert.equal(res.ok, true, res.message);
+  return res.state;
+}
+
+function winRoundWithHouse(state: CampaignState): CampaignState {
+  let cur = startNextRound(state);
+  for (const key of getCursusChampionship(cur).activeRivalKeys) cur = killEntrant(cur, key);
+  const res = resolveRace(cur);
+  assert.equal(res.ok, true, res.message);
+  return res.state;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------------------------------------------------------------------------
 // Iteration 4 (RF-3) — Ludi Cursus hazard deaths remove the dead from the roster
@@ -1661,146 +1803,27 @@ function raceCampaign(): CampaignState {
   };
 }
 
-test('RF-3: a hellhound-killed house slave leaves the roster, clears activeSlaveId and queues one body', () => {
-  const campaign = raceCampaign();
-  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
-  const started = startRace(campaign, SLOW_KEY, 10, true);
-  assert.equal(started.ok, true, started.message);
-  const resolved = resolveRace(started.state);
-  assert.equal(resolved.ok, true, resolved.message);
-  const next = resolved.state;
-  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
-  assert.equal(entrant?.alive, false, 'fixture: the slow slave is killed by the hellhound');
-  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead slave leaves the roster');
-  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
-  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead slave is no longer entered');
-  const bodies = (next.remains ?? []).filter((r) => r.name === slaveName);
-  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead slave');
-  assert.equal(bodies[0].kind, 'slave');
-  assert.equal(bodies[0].cause, HAZARD_CAUSE);
-  assert.ok(
-    (next.lastRace!.eulogies ?? []).some((line) => line.startsWith(slaveName + ',')),
-    'the eulogy is still written'
-  );
-  assert.equal(next.raceCareers?.[SLOW_KEY]?.races, 1, 'the fatal race stays on the career');
-  assert.equal(next.raceCareers?.[SLOW_KEY]?.wins, 0);
-  const again = startRace(next, SLOW_KEY, 10, true);
-  assert.equal(again.ok, false, 'the dead slave cannot be entered again');
-  assert.equal(again.state, next);
-});
 
-test('RF-3: a hellhound-killed active pet leaves the roster and clears activePetId with one body', () => {
-  const campaign = raceCampaign();
-  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
-  const started = startRace(campaign, SLOW_KEY, 10, true);
-  assert.equal(started.ok, true, started.message);
-  const resolved = resolveRace(started.state);
-  assert.equal(resolved.ok, true, resolved.message);
-  const next = resolved.state;
-  const petEntrant = next.lastRace!.entrants.find((e) => e.key === BRUTUS);
-  assert.equal(petEntrant?.alive, false, 'fixture: the active pet is killed by the hellhound');
-  assert.equal(next.pets.some((p) => p.id === PET_ID), false, 'the dead pet leaves pets');
-  assert.equal(next.activePetId, null, 'the active pet slot is cleared');
-  assert.equal(listRaceEntrants(next).some((e) => e.key === BRUTUS), false, 'the dead pet is no longer entered');
-  const bodies = (next.remains ?? []).filter((r) => r.name === petName);
-  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead pet');
-  assert.equal(bodies[0].kind, 'other');
-  assert.equal(bodies[0].cause, HAZARD_CAUSE);
-  assert.equal(bodies[0].location, 'the circus track');
-});
 
-test('RF-3 controls: a hazard-killed rival adds no body and every hazard-dead house racer is gone', () => {
-  const campaign = raceCampaign();
-  const started = startRace(campaign, SLOW_KEY, 10, true);
-  assert.equal(started.ok, true, started.message);
-  const resolved = resolveRace(started.state);
-  assert.equal(resolved.ok, true, resolved.message);
-  const next = resolved.state;
-  const deadRivals = next.lastRace!.entrants.filter((e) => e.key.startsWith('rival:') && e.alive === false);
-  assert.ok(deadRivals.length >= 1, 'fixture: at least one rival is killed by the hellhound');
-  const rivalNames = new Set(deadRivals.map((e) => e.name));
-  assert.equal(
-    (next.remains ?? []).some((r) => rivalNames.has(r.name)),
-    false,
-    'rival entries leave no Libitinarius record in our ledgers'
-  );
-  const deadHouse = next.lastRace!.entrants.filter((e) => !e.key.startsWith('rival:') && e.alive === false);
-  assert.ok(deadHouse.length > 0, 'fixture: house racers died too');
-  for (const dead of deadHouse) {
-    assert.equal(
-      listRaceEntrants(next).some((e) => e.key === dead.key),
-      false,
-      `${dead.key} was removed from the roster`
-    );
+
+
+
+test('raceEngine.test.ts — 49 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
   }
-  assert.equal(next.dynasty.spouseAgentId, campaign.dynasty.spouseAgentId, 'the consort slot is untouched');
-  assert.equal(next.dynasty.spouseName, campaign.dynasty.spouseName);
-  assert.deepEqual(next.dynasty.heirs, campaign.dynasty.heirs, 'no heir is removed by a track hazard');
-});
-
-test('RF-3 decapitation regression: decapitation keeps its cause and an already-eulogised death adds no second body', () => {
-  const campaign = raceCampaign();
-  const petName = campaign.pets.find((p) => p.id === PET_ID)!.name;
-  const slaveName = campaign.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
-  const started = startRace(campaign, SLOW_KEY, 10, false);
-  assert.equal(started.ok, true, started.message);
-  // Decapitate the hound, then loose a hellhound and let it finish the slow slave.
-  const decapitated = interveneInRace(started.state, 'decapitate', BRUTUS);
-  assert.equal(decapitated.ok, true, decapitated.message);
-  assert.equal(decapitated.state.pets.some((p) => p.id === PET_ID), false, 'decapitation removes the pet once');
-  assert.equal(decapitated.state.activePetId, null);
-  const bodiesAfterDecap = (decapitated.state.remains ?? []).filter((r) => r.name === petName);
-  assert.equal(bodiesAfterDecap.length, 1);
-  assert.equal(bodiesAfterDecap[0].cause, 'decapitated at the Ludi Cursus');
-  const loosed = interveneInRace(decapitated.state, 'unleash_beast', SLOW_KEY);
-  assert.equal(loosed.ok, true, loosed.message);
-  const resolved = resolveRace(loosed.state);
-  assert.equal(resolved.ok, true, resolved.message);
-  const next = resolved.state;
-  assert.equal(next.lastRace!.entrants.find((e) => e.key === BRUTUS)?.alive, false);
-  assert.equal(next.lastRace!.entrants.find((e) => e.key === SLOW_KEY)?.alive, false, 'fixture: the hellhound kills the slow slave');
-  const petBodies = (next.remains ?? []).filter((r) => r.name === petName);
-  assert.equal(petBodies.length, 1, 'no second body for the decapitated pet');
-  assert.equal(petBodies[0].cause, 'decapitated at the Ludi Cursus', 'the decapitation cause is unchanged');
-  const slaveBodies = (next.remains ?? []).filter((r) => r.name === slaveName);
-  assert.equal(slaveBodies.length, 1, 'the hazard-killed slave gets one body');
-  assert.equal(slaveBodies[0].cause, HAZARD_CAUSE);
-  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false);
-  assert.equal(next.activeSlaveId, null);
-});
-
-test('RF-3 Cursus: a hazard-killed champion leaves the roster and must be succeeded before the next round', () => {
-  const base = raceCampaign();
-  const slowName = base.slaves.find((s) => s.id === SLOW_SLAVE_ID)!.name;
-  const proclaimed = proclaimCursusChampionship(base, SLOW_KEY);
-  assert.equal(proclaimed.ok, true, proclaimed.message);
-  // Round 1 fields only the champion against four Cursus rivals; loose a hellhound.
-  const started = startRace(proclaimed.state, SLOW_KEY, 50, true);
-  assert.equal(started.ok, true, started.message);
-  assert.equal(started.state.lastRace!.entrants.length, 5);
-  assert.equal(started.state.lastRace!.entrants[0].key, SLOW_KEY);
-  const resolved = resolveRace(started.state);
-  assert.equal(resolved.ok, true, resolved.message);
-  const next = resolved.state;
-  const entrant = next.lastRace!.entrants.find((e) => e.key === SLOW_KEY);
-  assert.equal(entrant?.alive, false, 'fixture: the hellhound kills the slow champion');
-  assert.equal(next.slaves.some((s) => s.id === SLOW_SLAVE_ID), false, 'the dead champion leaves the roster');
-  assert.equal(next.activeSlaveId, null, 'the active slave slot is cleared');
-  assert.equal(listRaceEntrants(next).some((e) => e.key === SLOW_KEY), false, 'the dead champion is no longer a racer');
-  const bodies = (next.remains ?? []).filter((r) => r.name === slowName);
-  assert.equal(bodies.length, 1, 'exactly one Libitinarius record for the dead champion');
-  assert.equal(bodies[0].cause, HAZARD_CAUSE);
-  const champ = getCursusChampionship(next);
-  assert.equal(champ.phase, 'active');
-  assert.equal(champ.round, 2);
-  assert.equal(champ.championKey, SLOW_KEY, 'the dead champion keeps the colours until a successor is named');
-  const refused = startRace(next, SLOW_KEY, 50);
-  assert.equal(refused.ok, false, 'the dead champion cannot start Round 2');
-  assert.equal(refused.state, next);
-  assert.ok(refused.message.includes('can no longer run. Nominate a successor before Round 2.'));
-  const successor = listRaceEntrants(next).find((e) => e.key !== SLOW_KEY)!;
-  const nom = nominateCursusChampion(next, successor.key);
-  assert.equal(nom.ok, true, nom.message);
-  assert.equal(getCursusChampionship(nom.state).championKey, successor.key);
-  assert.equal(champ.championKey, SLOW_KEY, 'the settled championship object is not mutated in place');
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'raceEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

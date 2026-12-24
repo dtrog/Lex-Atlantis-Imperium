@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -49,7 +50,8 @@ function arenaCombat(campaign: CampaignState) {
   return createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
 }
 
-test('arenaWeaponForUnit maps pet, slave and ally unit ids to their fitted loadout', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['arenaWeaponForUnit maps pet, slave and ally unit ids to their fitted loadout', () => {
   const base = campaignWith({});
   const heirs = [...(base.dynasty.heirs ?? []), { id: 'heir_gear', name: 'Gear Heir' } as (typeof base.dynasty.heirs)[number]];
   const campaign: CampaignState = {
@@ -74,9 +76,8 @@ test('arenaWeaponForUnit maps pet, slave and ally unit ids to their fitted loado
   assert.equal(arenaWeaponForUnit(campaign, 'hero'), undefined);
   assert.equal(arenaWeaponForUnit(campaign, 'companion'), undefined);
   assert.equal(arenaWeaponForUnit(campaign, 'enemy_gladiator'), undefined);
-});
-
-test('arenaGearSummaryForCombat sums only the house units actually fielded', () => {
+}],
+  ['arenaGearSummaryForCombat sums only the house units actually fielded', () => {
   const campaign = campaignWith({ [`beast:${PET}`]: 'rubber_chicken' });
   const combat = arenaCombat(campaign);
   const summary = arenaGearSummaryForCombat(campaign, combat);
@@ -90,9 +91,8 @@ test('arenaGearSummaryForCombat sums only the house units actually fielded', () 
   const plain = arenaGearSummaryForCombat(campaignWith({}), arenaCombat(campaignWith({})));
   assert.equal(plain.unitCount, 0);
   assert.deepEqual(plain.weapons, []);
-});
-
-test('comical and humiliation gear seed the crowd before the first blow', () => {
+}],
+  ['comical and humiliation gear seed the crowd before the first blow', () => {
   const chickenCampaign = campaignWith({ [`beast:${PET}`]: 'rubber_chicken' });
   const chickenCombat = arenaCombat(chickenCampaign);
   const plain = createCrowd(chickenCampaign);
@@ -108,9 +108,8 @@ test('comical and humiliation gear seed the crowd before the first blow', () => 
   assert.equal(diaper.fervor, diaperPlain.fervor + 10, 'comical 4 + infamy 6 min(10)');
   // Gear +4 bloodlust plus the Shamed boon +3 bloodlust (Wave 35).
   assert.equal(diaper.bloodlust, diaperPlain.bloodlust + 7, 'humiliation rigs and the Shamed add bloodlust');
-});
-
-test('gradeBout counts the gear of every fielded unit, including plain house cards', () => {
+}],
+  ['gradeBout counts the gear of every fielded unit, including plain house cards', () => {
   const plainCampaign = campaignWith({});
   const gearedCampaign = campaignWith({ [`beast:${PET}`]: 'rubber_chicken' });
   const combat = arenaCombat(gearedCampaign);
@@ -119,9 +118,8 @@ test('gradeBout counts the gear of every fielded unit, including plain house car
   const geared = gradeBout({ combat: victoryBout, campaign: gearedCampaign, events: [], interventions: [] });
   assert.ok(geared.spectacle > plain.spectacle, 'the rubber chicken shows on the card grade');
   assert.ok(geared.spectacle - plain.spectacle >= 8, 'half the spectacle bonus + comical bump land in the weighted score');
-});
-
-test('buildCombatOutcome carries the gear summary and settlement books a humiliation', () => {
+}],
+  ['buildCombatOutcome carries the gear summary and settlement books a humiliation', () => {
   const geared = campaignWith({ [`beast:${PET}`]: 'diaper_of_shame' });
   const combat = { ...arenaCombat(geared), phase: 'victory' as const };
   const outcome = buildCombatOutcome(combat, geared);
@@ -151,17 +149,15 @@ test('buildCombatOutcome carries the gear summary and settlement books a humilia
     0,
     'and no Showman of Shame deed is recorded'
   );
-});
-
-test('the arena show labels the fighter with the fitted gear name', () => {
+}],
+  ['the arena show labels the fighter with the fitted gear name', () => {
   const geared = campaignWith({ [`beast:${PET}`]: 'rubber_chicken' });
   const combat = arenaCombat(geared);
   const beast = combat.units.find((unit) => unit.id === `pet_${PET}`)!;
   assert.equal(buildArenaShowFighterState(beast, geared).weaponLabel, 'Ceremonial Rubber Chicken');
   assert.notEqual(buildArenaShowFighterState(beast).weaponLabel, 'Ceremonial Rubber Chicken');
-});
-
-test('arena gear maps to the rig weapon kinds that draw it', () => {
+}],
+  ['arena gear maps to the rig weapon kinds that draw it', () => {
   assert.equal(ARENA_GEAR_WEAPON_KIND.gladius, 'sword');
   assert.equal(ARENA_GEAR_WEAPON_KIND.trident_net, 'trident');
   assert.equal(ARENA_GEAR_WEAPON_KIND.falx, 'axe');
@@ -171,4 +167,31 @@ test('arena gear maps to the rig weapon kinds that draw it', () => {
   assert.equal(ARENA_GEAR_WEAPON_KIND.caestus, 'none');
   assert.equal(ARENA_GEAR_WEAPON_KIND.man_dress, null);
   assert.equal(ARENA_GEAR_WEAPON_KIND.laurel_dominator, null);
+}],
+];
+
+
+
+
+
+
+
+test('arenaGearShow.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaGearShow.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

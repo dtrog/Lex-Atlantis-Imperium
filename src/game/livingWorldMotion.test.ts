@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,7 +37,8 @@ function sampleIdle(
   return { pelvisX, headY, torsoY, tailY };
 }
 
-test('the living ocean is a bounded, time-varying swell that never leaves its crest envelope', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the living ocean is a bounded, time-varying swell that never leaves its crest envelope', () => {
   let min = Infinity;
   let max = -Infinity;
   for (let t = 0; t < 28; t += 0.73) {
@@ -54,9 +56,8 @@ test('the living ocean is a bounded, time-varying swell that never leaves its cr
   assert.ok(max - min > 0.1, 'sampled ocean has visible troughs and crests');
   assert.ok(Math.abs(livingOceanHeight(0.2, -1.6, 0) - livingOceanHeight(0.2, -1.6, 6)) > 0.025);
   assert.ok(Math.abs(livingOceanHeight(0.2, -1.6, 2) - livingOceanHeight(3.2, -1.6, 2)) > 0.01);
-});
-
-test('foam ribbons form a closed annulus with radial UVs and no missing quads', () => {
+}],
+  ['foam ribbons form a closed annulus with radial UVs and no missing quads', () => {
   const segments = 64;
   const tiles = 5;
   const geometry = buildShoreFoamGeometry(7.66, 8.05, segments, tiles);
@@ -77,9 +78,8 @@ test('foam ribbons form a closed annulus with radial UVs and no missing quads', 
   assert.equal(uv.getY(0), 0);
   assert.equal(uv.getY(1), 1);
   geometry.dispose();
-});
-
-test('human and beast idles now carry weight shift, look-around and richer secondary motion', () => {
+}],
+  ['human and beast idles now carry weight shift, look-around and richer secondary motion', () => {
   const human = buildArticulatedHumanoid({ archetype: 'sovereign' });
   const humanCtrl = new ActorAnimController(human, { phaseOffset: 0 });
   humanCtrl.setState('idle');
@@ -109,9 +109,8 @@ test('human and beast idles now carry weight shift, look-around and richer secon
   assert.ok(range(beastNormal.tailY) > 0.25, 'tail swishes through two frequencies');
   beastCtrl.dispose();
   beast.dispose();
-});
-
-test('world motion layer is wired to every update path and keeps reduced-motion scaling', () => {
+}],
+  ['world motion layer is wired to every update path and keeps reduced-motion scaling', () => {
   const root = process.cwd();
   const atmosphere = readFileSync(join(root, 'src/components/world3d/livingAtmosphere.ts'), 'utf8');
   const animator = readFileSync(join(root, 'src/components/scene3d/actorAnimator.ts'), 'utf8');
@@ -128,4 +127,28 @@ test('world motion layer is wired to every update path and keeps reduced-motion 
   assert.ok(view.includes('const livingMood = reducedMotion ? 0.2 : 1;'));
   assert.ok(view.includes("container.setAttribute('data-living-world-motion', 'ocean+citizens+lamps+wind')"));
   assert.ok(view.includes("container.removeAttribute('data-living-world-motion')"));
+}],
+];
+
+
+
+
+test('livingWorldMotion.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldMotion.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

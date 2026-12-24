@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -51,7 +52,8 @@ function enemyByName(combat: CombatState, name: string) {
 
 // ── H1 — only roster-backed house fighters are Ludus fighters ──────────────
 
-test('isLudusFighterKey accepts only owned pets, the consort, heirs and slaves', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['isLudusFighterKey accepts only owned pets, the consort, heirs and slaves', () => {
   const base = baseCampaign();
   const petId = base.pets![0].id;
   const campaign = {
@@ -90,9 +92,8 @@ test('isLudusFighterKey accepts only owned pets, the consort, heirs and slaves',
   assert.equal(isLudusFighterKey(bare, `beast:${petId}`), false, 'no pet roster');
   assert.equal(isLudusFighterKey(bare, 'spouse:spouse_1'), false, 'no dynasty');
   assert.equal(isLudusFighterKey(bare, 'slave:slave_living'), false, 'no slave roster');
-});
-
-test('H1 — a fallen ridicule victim writes no career, wound or Wall name and adds no fervor', () => {
+}],
+  ['H1 — a fallen ridicule victim writes no career, wound or Wall name and adds no fervor', () => {
   const campaign = baseCampaign();
   const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign, {
     spectator: true,
@@ -137,9 +138,8 @@ test('H1 — a fallen ridicule victim writes no career, wound or Wall name and a
     'the Wall does not carve a victim'
   );
   assert.equal(arenaFallenFervor(settled), 0, 'no opening fervor from a ridicule death');
-});
-
-test('H1 control — a fallen house beast is still reported, scarred, carved and credited', () => {
+}],
+  ['H1 control — a fallen house beast is still reported, scarred, carved and credited', () => {
   const campaign = baseCampaign(3);
   const encounter = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   assert.ok(encounter.units.some((unit) => unit.id === `pet_${PET}`), 'the active beast is fielded');
@@ -164,11 +164,8 @@ test('H1 control — a fallen house beast is still reported, scarred, carved and
     'its name is carved on the Wall'
   );
   assert.equal(arenaFallenFervor(settled), 1, 'the Wall lends +1 opening fervor');
-});
-
-// ── H2 — rival boons apply once, at show start, to the final named unit ─────
-
-test('H2 plain card — the encounter catalog is unboosted; startArenaShow adds the stock boon once', () => {
+}],
+  ['H2 plain card — the encounter catalog is unboosted; startArenaShow adds the stock boon once', () => {
   const plain = baseCampaign();
   const plainMurmillo = enemyByName(
     createCombatEncounter(plain.nations[0], 'gladiator_games', plain),
@@ -193,9 +190,8 @@ test('H2 plain card — the encounter catalog is unboosted; startArenaShow adds 
   // The catalog stays fresh: a new encounter on the same campaign is unboosted again.
   const fresh = createCombatEncounter(campaign.nations[0], 'gladiator_games', plain);
   assert.equal(enemyByName(fresh, MURMILLO)!.attack, plainMurmillo.attack);
-});
-
-test('H2 applyArenaRivalBoons boosts only enemy units, copies on change and clamps at 1', () => {
+}],
+  ['H2 applyArenaRivalBoons boosts only enemy units, copies on change and clamps at 1', () => {
   const campaign: CampaignState = {
     ...baseCampaign(),
     arenaRivals: {
@@ -220,9 +216,8 @@ test('H2 applyArenaRivalBoons boosts only enemy units, copies on change and clam
   };
   const clamped = enemyByName(applyArenaRivalBoons(frail, campaign), MURMILLO)!;
   assert.equal(clamped.attack, 1, 'attack clamps at 1');
-});
-
-test('H2 branded challenger — gets no stock Murmillo boon; only its final name is looked up', () => {
+}],
+  ['H2 branded challenger — gets no stock Murmillo boon; only its final name is looked up', () => {
   const plain = baseCampaign();
   const plainEncounter = createCombatEncounter(plain.nations[0], 'gladiator_games', plain);
   const plainMurmillo = enemyByName(plainEncounter, MURMILLO)!;
@@ -243,9 +238,8 @@ test('H2 branded challenger — gets no stock Murmillo boon; only its final name
   assert.equal(lucius.maxHp, preShow.maxHp);
   assert.equal(lucius.hp, preShow.hp);
   assert.equal(startArenaShow(shown, campaign), shown, 'a started branded show is idempotent');
-});
-
-test('H2 branded rival — gets exactly the final name’s boon on top of the branding boost, once', () => {
+}],
+  ['H2 branded rival — gets exactly the final name’s boon on top of the branding boost, once', () => {
   const plain = baseCampaign();
   const plainEncounter = createCombatEncounter(plain.nations[0], 'gladiator_games', plain);
   const plainMurmillo = enemyByName(plainEncounter, MURMILLO)!;
@@ -270,9 +264,8 @@ test('H2 branded rival — gets exactly the final name’s boon on top of the br
   assert.equal(unit.maxHp, 82, 'no HP boon from the stock champion');
   assert.equal(startArenaShow(shown, campaign), shown, 'second start is a no-op');
   assert.equal(enemyByName(shown, finalName)!.attack, plainMurmillo.attack + 4);
-});
-
-test('H2 settling consistency — a branded card credits the final rival, never the stock champion', () => {
+}],
+  ['H2 settling consistency — a branded card credits the final rival, never the stock champion', () => {
   const plain = baseCampaign(4);
   const campaign: CampaignState = {
     ...plain,
@@ -305,5 +298,35 @@ test('H2 settling consistency — a branded card credits the final rival, never 
     credited.arenaRivals?.[MURMILLO_KEY]?.bouts,
     5,
     'the stock champion’s dossier is untouched'
+  );
+}],
+];
+
+
+
+// ── H2 — rival boons apply once, at show start, to the final named unit ─────
+
+
+
+
+
+
+test('arenaCleanSand.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCleanSand.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

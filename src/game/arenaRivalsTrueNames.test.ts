@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 42 — The Champions' True Names.
  *
@@ -100,7 +101,8 @@ function spectatorCard(
 
 // ── M1 — alias table, canonical key and canonical name ─────────────────────
 
-test('alias table: every canonical champion and display alias resolves to one key and name', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['alias table: every canonical champion and display alias resolves to one key and name', () => {
   assert.deepEqual(
     ARENA_RIVAL_CHAMPIONS.map((champion) => champion.key),
     [
@@ -139,9 +141,8 @@ test('alias table: every canonical champion and display alias resolves to one ke
   assert.equal(isArenaRivalChampionName('Elite Guard'), false);
   assert.equal(arenaRivalKeyForName(''), 'foe:unknown');
   assert.equal(arenaRivalCanonicalName(''), 'Unknown Champion');
-});
-
-test('champion policy: a branded roleTag counts; stock non-champions never do', () => {
+}],
+  ['champion policy: a branded roleTag counts; stock non-champions never do', () => {
   assert.equal(isArenaRivalChampionUnit({ name: 'Lucius the Challenger', roleTag: 'champion' }), true);
   assert.equal(isArenaRivalChampionUnit({ name: 'Drusa Vell', roleTag: 'Rival Champion' }), true);
   assert.equal(isArenaRivalChampionUnit({ name: 'Drusa Vell', roleTag: 'Gladiator Rival Champion' }), true);
@@ -162,11 +163,8 @@ test('champion policy: a branded roleTag counts; stock non-champions never do', 
       `${name} is never a stock rival`
     );
   }
-});
-
-// ── M1 / M2 — record path credits canonical champion identity only ─────────
-
-test('recordArenaRivals: alias reports credit one canonical rival with its canonical name', () => {
+}],
+  ['recordArenaRivals: alias reports credit one canonical rival with its canonical name', () => {
   const base = baseCampaign(5);
   const won = recordArenaRivals(
     base,
@@ -217,9 +215,8 @@ test('recordArenaRivals: alias reports credit one canonical rival with its canon
   assert.equal(retiarius?.losses, 0);
   assert.equal(retiarius?.currentStreak, 1);
   assert.equal(retiarius?.bestStreak, 1);
-});
-
-test('recordArenaRivals folds a legacy alias-keyed record into the canonical rival', () => {
+}],
+  ['recordArenaRivals folds a legacy alias-keyed record into the canonical rival', () => {
   const legacy: CampaignState = {
     ...baseCampaign(9),
     arenaRivals: {
@@ -247,9 +244,8 @@ test('recordArenaRivals folds a legacy alias-keyed record into the canonical riv
   assert.equal(record?.currentStreak, 0);
   assert.equal(record?.bestStreak, 2);
   assert.equal(record?.lastBoutCycle, 9);
-});
-
-test('recordArenaRivals ignores stock non-champions even from a legacy outcome', () => {
+}],
+  ['recordArenaRivals ignores stock non-champions even from a legacy outcome', () => {
   const base = baseCampaign(5);
   const legacyOutcome = outcomeOf(
     true,
@@ -281,11 +277,8 @@ test('recordArenaRivals ignores stock non-champions even from a legacy outcome',
     false,
     'no non-champion reaches the Rivals board'
   );
-});
-
-// ── M2 — settled outcomes report only champions ─────────────────────────────
-
-test('buildCombatOutcome reports stock champions and excludes beasts, fowl, captives and cadets', () => {
+}],
+  ['buildCombatOutcome reports stock champions and excludes beasts, fowl, captives and cadets', () => {
   const campaign = baseCampaign(3);
   const plain = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const plainOutcome = buildCombatOutcome(plain, campaign);
@@ -382,9 +375,8 @@ test('buildCombatOutcome reports stock champions and excludes beasts, fowl, capt
       );
     }
   }
-});
-
-test('buildCombatOutcome keeps branded rivals (Champion’s Court and Ludus Magni) under their final names', () => {
+}],
+  ['buildCombatOutcome keeps branded rivals (Champion’s Court and Ludus Magni) under their final names', () => {
   const campaign = baseCampaign(4);
   const finalName = 'Lucius the Challenger';
   const court = brandChallengerChampion(
@@ -443,11 +435,8 @@ test('buildCombatOutcome keeps branded rivals (Champion’s Court and Ludus Magn
   const magniRecorded = recordArenaRivals(magniCampaign, magniOutcome);
   assert.equal(magniRecorded.arenaRivals?.[magniKey]?.bouts, 1);
   assert.equal(magniRecorded.arenaRivals?.[MURMILLO_KEY], undefined);
-});
-
-// ── M3 — alias merge in the normalizer ─────────────────────────────────────
-
-test('normalizeArenaRivals merges aliases: sums counters, max best streak, newer-cycle streak, canonical identity', () => {
+}],
+  ['normalizeArenaRivals merges aliases: sums counters, max best streak, newer-cycle streak, canonical identity', () => {
   const older = makeRecord('foe:the-retiarius', 'The Retiarius', {
     bouts: 4,
     wins: 2,
@@ -524,9 +513,8 @@ test('normalizeArenaRivals merges aliases: sums counters, max best streak, newer
   assert.equal(keyOnly[RETIARIUS_KEY].name, RETIARIUS);
   assert.equal(keyOnly[RETIARIUS_KEY].wins, 1);
   assert.equal(keyOnly[RETIARIUS_KEY].losses, 1);
-});
-
-test('normalizeArenaRivals drops stock non-champions by display name or legacy key', () => {
+}],
+  ['normalizeArenaRivals drops stock non-champions by display name or legacy key', () => {
   const raw: Record<string, unknown> = {};
   for (const name of ARENA_NON_CHAMPION_NAMES) {
     const key = `foe:${name
@@ -569,11 +557,8 @@ test('normalizeArenaRivals drops stock non-champions by display name or legacy k
   // A name-less legacy non-champion key is dropped too.
   assert.deepEqual(normalizeArenaRivals({ 'foe:starved-cockerel': { bouts: 3, wins: 3 } }), {});
   assert.deepEqual(normalizeArenaRivals({ 'foe:rival-captive': { bouts: 3, wins: 3 } }), {});
-});
-
-// ── M3 — 64 cap: strongest kept, insertion order breaks a full tie ──────────
-
-test('normalizeArenaRivals keeps the 64 strongest, not the oldest', () => {
+}],
+  ['normalizeArenaRivals keeps the 64 strongest, not the oldest', () => {
   const raw: Record<string, unknown> = {};
   for (let i = 0; i < 70; i += 1) {
     raw[`foe:rival-${i}`] = makeRecord(`foe:rival-${i}`, `Rival ${i}`, {
@@ -593,9 +578,8 @@ test('normalizeArenaRivals keeps the 64 strongest, not the oldest', () => {
   assert.ok(normalized['foe:rival-6'], 'the 64th strongest (rival-6) stays');
   assert.ok(normalized['foe:rival-69'], 'the newest strongest rival stays');
   for (let i = 6; i < 70; i += 1) assert.ok(normalized[`foe:rival-${i}`], `rival-${i} kept`);
-});
-
-test('normalizeArenaRivals ranks by wins → bouts → best streak → last bout → insertion order', () => {
+}],
+  ['normalizeArenaRivals ranks by wins → bouts → best streak → last bout → insertion order', () => {
   const candidates: ArenaRivalRecord[] = [
     makeRecord('foe:cand-x', 'Candidate X', { bouts: 5, wins: 5, losses: 0, bestStreak: 5, lastBoutCycle: 1 }),
     makeRecord('foe:cand-w', 'Candidate W', { bouts: 8, wins: 4, losses: 4, bestStreak: 4, lastBoutCycle: 3 }),
@@ -637,9 +621,8 @@ test('normalizeArenaRivals ranks by wins → bouts → best streak → last bout
   for (const dropped of ['foe:cand-u', 'foe:cand-y', 'foe:cand-v', 'foe:cand-z']) {
     assert.equal(normalized[dropped], undefined, `${dropped} falls outside the 64 strongest`);
   }
-});
-
-test('recordArenaRivals caps at 64 and evicts the weakest rival, not the newest', () => {
+}],
+  ['recordArenaRivals caps at 64 and evicts the weakest rival, not the newest', () => {
   const rivals: Record<string, ArenaRivalRecord> = {};
   for (let i = 0; i < 62; i += 1) {
     rivals[`foe:strong-${i}`] = makeRecord(`foe:strong-${i}`, `Strong Rival ${i}`, {
@@ -678,9 +661,8 @@ test('recordArenaRivals caps at 64 and evicts the weakest rival, not the newest'
   assert.ok(out['foe:mid'], 'the stronger one-win rival survives the tie on bouts');
   assert.equal(out['foe:weak'], undefined, 'the weakest rival is evicted');
   for (let i = 0; i < 62; i += 1) assert.ok(out[`foe:strong-${i}`], `strong rival ${i} kept`);
-});
-
-test('recordArenaRivals breaks a full 64-way tie by insertion order', () => {
+}],
+  ['recordArenaRivals breaks a full 64-way tie by insertion order', () => {
   const rivals: Record<string, ArenaRivalRecord> = {};
   for (let i = 0; i < 64; i += 1) {
     rivals[`foe:tie-${i}`] = makeRecord(`foe:tie-${i}`, `Tied Rival ${i}`, {
@@ -707,11 +689,8 @@ test('recordArenaRivals breaks a full 64-way tie by insertion order', () => {
   for (let i = 0; i < 64; i += 1) {
     assert.ok(out[`foe:tie-${i}`], `incumbent ${i} keeps its insertion-order seat`);
   }
-});
-
-// ── M4 — duplicate namesakes are order-independent ─────────────────────────
-
-test('recordArenaRivals treats duplicate namesakes as one rival: any survivor means survived', () => {
+}],
+  ['recordArenaRivals treats duplicate namesakes as one rival: any survivor means survived', () => {
   const base = baseCampaign(5);
   const recordFor = (
     victory: boolean,
@@ -794,9 +773,8 @@ test('recordArenaRivals treats duplicate namesakes as one rival: any survivor me
     assert.equal(record.losses, 1);
     assert.equal(record.currentStreak, 0);
   }
-});
-
-test('duplicate lion units on a real card settle identically regardless of unit order', () => {
+}],
+  ['duplicate lion units on a real card settle identically regardless of unit order', () => {
   const campaign = baseCampaign(6);
   const plain = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const lion = plain.units.find((unit) => unit.faction === 'enemy' && unit.name === LION)!;
@@ -828,4 +806,49 @@ test('duplicate lion units on a real card settle identically regardless of unit 
     bestStreak: 1,
     lastBoutCycle: 6,
   });
+}],
+];
+
+
+// ── M1 / M2 — record path credits canonical champion identity only ─────────
+
+
+
+
+// ── M2 — settled outcomes report only champions ─────────────────────────────
+
+
+
+// ── M3 — alias merge in the normalizer ─────────────────────────────────────
+
+
+
+// ── M3 — 64 cap: strongest kept, insertion order breaks a full tie ──────────
+
+
+
+
+
+// ── M4 — duplicate namesakes are order-independent ─────────────────────────
+
+
+
+test('arenaRivalsTrueNames.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaRivalsTrueNames.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

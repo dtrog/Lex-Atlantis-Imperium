@@ -46,7 +46,7 @@ import { stepAuthorityLife } from './authorityLifeEngine';
 import { initialTavernState, stepTavern } from './tavernEngine';
 import { initialViceState, stepVice } from './viceEngine';
 import { generatePersona } from './characterGeneration';
-import { ARENA_XP_WIN, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
+import { ARENA_XP_WIN, fighterLevel, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
 import { canPerformAction, canUseStageGatedFeature, resolveIntercessio } from './actionGating';
 import { stepSpouseDynamics } from './spouseDynamics';
 import {
@@ -85,8 +85,10 @@ import { createInitialCivicRoleState } from './civicRoleEngine';
 import { stepUndertakerLife } from './undertakerLifeEngine';
 import { settleWarProfessionContracts, stepWarProfessions } from './warProfessionEngine';
 import { graduateMadchenIfReady, stepMadchenTraining } from './madchenEngine';
+import { verdictActa } from './actaDiurna';
+import { addPropagandaBelief, verdictBeliefDelta } from './propagandaEngine';
 import { decayMadchenHeat, madchenBloodlust, recordMadchenArenaVictory } from './madchenOperations';
-import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, recordMadchenBloodRiteBout } from './madchenBloodRites';
+import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, madchenBloodRiteRequirementLine, nextMadchenBloodRite, recordMadchenBloodRiteBout } from './madchenBloodRites';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
@@ -112,7 +114,7 @@ import {
   enrichAgentsWithSpecializations,
   runBftConsensus,
 } from './swarmEngine';
-import {
+import { SpectacleVerdict,
   Accusation,
   AccusationStatus,
   AccusationTargetKind,
@@ -130,6 +132,7 @@ import {
   ImperialMandate,
   InventoryItem,
   NationState,
+  PolityChronicleEntry,
   ResourceId,
   Slave,
   SleeperCell,
@@ -1371,6 +1374,34 @@ function buildInterrogationCharges(campaign: CampaignState): { charges: string[]
   return { charges, interrogator };
 }
 
+/** Cycles an interrogation stays closed after one is resolved before suspicion can summon another. */
+export const SUSPICION_GRACE_CYCLES = 3;
+
+/**
+ * Single authority for the interrogation threshold. Suspicion at 100 opens an
+ * interrogation only when none is currently open and any previous one has been
+ * resolved for at least SUSPICION_GRACE_CYCLES cycles (an old resolved record
+ * without a resolvedCycle has already served its grace). Called by
+ * accrueImperialSuspicion and at the end of every cycle, after the Damnatio /
+ * Veil / Census tail, so direct writers cannot bypass the knock on the door.
+ */
+export function evaluateSuspicion(campaign: CampaignState): CampaignState {
+  if ((campaign.imperialSuspicion ?? 0) < 100) return campaign;
+  const interrogation = campaign.interrogation;
+  if (interrogation && !interrogation.resolved) return campaign;
+  if (interrogation && interrogation.resolved) {
+    const resolvedCycle = interrogation.resolvedCycle;
+    if (
+      typeof resolvedCycle === 'number' &&
+      Number.isFinite(resolvedCycle) &&
+      campaign.cycle - resolvedCycle < SUSPICION_GRACE_CYCLES
+    ) {
+      return campaign;
+    }
+  }
+  return triggerInterrogation(campaign);
+}
+
 /** Accumulates suspicion against the player for anti-Imperial acts. */
 export function accrueImperialSuspicion(
   campaign: CampaignState,
@@ -1385,19 +1416,18 @@ export function accrueImperialSuspicion(
       ? `“${charge}” — the Imperium takes notice. Suspicion ${nextSuspicion}/100.`
       : campaign.markusBriefing,
   };
-  if (nextSuspicion >= 100 && !state.interrogation) return triggerInterrogation(state);
-  return state;
+  return evaluateSuspicion(state);
 }
 
 /** Opens a doctrinal interrogation when suspicion is at threshold. */
 export function triggerInterrogation(campaign: CampaignState): CampaignState {
-  if (campaign.interrogation) return campaign;
+  if (campaign.interrogation && !campaign.interrogation.resolved) return campaign;
   const { charges, interrogator } = buildInterrogationCharges(campaign);
   return {
     ...campaign,
     imperialSuspicion: 100,
     interrogation: {
-      id: `interrogation_${Date.now()}`,
+      id: `interrogation_${campaign.cycle}`,
       charges,
       interrogator,
       resolved: false,
@@ -1416,7 +1446,7 @@ export function resolveInterrogation(
 
   const base: CampaignState = {
     ...campaign,
-    interrogation: { ...interrogation, resolved: true },
+    interrogation: { ...interrogation, resolved: true, resolvedCycle: campaign.cycle },
   };
 
   if (choice === 'confess') {
@@ -3743,7 +3773,74 @@ function applyArenaOutcomePost(campaign: CampaignState, outcome: CombatOutcome):
     outcome.gear?.humiliation === true
       ? recordDeed(withDiplomacy, 'arena_humiliation', 'Humiliated a fighter on the sand')
       : withDiplomacy;
-  return recordArenaSeasonBout(withHumiliationDeed, outcome);
+  return settleVerdictPropaganda(recordArenaSeasonBout(withHumiliationDeed, outcome), outcome);
+}
+
+/**
+ * Wave 96 (W2-PROP-04) — a verdict reaches the Forum as one Acta act and moves
+ * the city's belief once, at settlement.
+ *
+ * - No `outcome.spectacleVerdict` (or an unknown one): the campaign is
+ *   returned unchanged, so `polityChronicle` and `propagandaBelief` stay
+ *   byte-identical.
+ * - The verdict action already posted the act (a matching newest verdict
+ *   history row and an `arena_verdict_` act on top of the chronicle): it is
+ *   not posted a second time. A legacy in-flight outcome that carries the
+ *   verdict without having gone through the thumb gets its one act here.
+ * - The belief delta applies once, here: slay fear +2, spare trust +2,
+ *   humiliate resentment +2, clamped −100..100. A legacy save with no
+ *   `propagandaBelief` starts from zero instead of throwing.
+ */
+function settleVerdictPropaganda(campaign: CampaignState, outcome: CombatOutcome): CampaignState {
+  const verdict = outcome.spectacleVerdict;
+  const delta = verdictBeliefDelta(verdict);
+  if (!delta) return campaign;
+
+  let next = campaign;
+  const historyRaw = campaign.arenaVerdictHistory;
+  const lastVote: unknown =
+    Array.isArray(historyRaw) && historyRaw.length > 0 ? historyRaw[historyRaw.length - 1] : null;
+  const chronicleRaw = Array.isArray(campaign.polityChronicle) ? campaign.polityChronicle : [];
+  const top: unknown = chronicleRaw.length > 0 ? chronicleRaw[0] : null;
+  const postedByThumb =
+    lastVote !== null &&
+    typeof lastVote === 'object' &&
+    (lastVote as { choice?: unknown }).choice === verdict &&
+    top !== null &&
+    typeof top === 'object' &&
+    (top as { kind?: unknown }).kind === 'arena' &&
+    typeof (top as { id?: unknown }).id === 'string' &&
+    (top as { id: string }).id.startsWith('arena_verdict_');
+  if (!postedByThumb) {
+    const bout = outcome.spectatorBout;
+    const fighter =
+      (typeof bout?.fighter?.name === 'string' && bout.fighter.name.trim()) ||
+      (outcome.arenaFighters ?? []).find((f) => f && typeof f.name === 'string' && f.name.trim())?.name ||
+      undefined;
+    const victim =
+      (typeof bout?.victim?.name === 'string' && bout.victim.name.trim()) ||
+      (outcome.arenaFoes ?? []).find(
+        (f) => f && f.survived === false && typeof f.name === 'string' && f.name.trim(),
+      )?.name ||
+      (typeof outcome.arenaOpponent?.name === 'string' && outcome.arenaOpponent.name.trim()) ||
+      undefined;
+    const headline = verdictActa(verdict, { fighter, victim });
+    if (headline) {
+      const cycle = Math.max(0, Math.trunc(Number.isFinite(campaign.cycle) ? campaign.cycle : 0));
+      const tick = Number.isFinite(campaign.polityTick) ? Math.max(0, Math.trunc(campaign.polityTick ?? 0)) : 0;
+      const entry: PolityChronicleEntry = {
+        id: `arena_verdict_settled_${cycle}_${chronicleRaw.length}_${verdict}`,
+        cycle,
+        tick,
+        speakers: ['The Praeco', 'The Tiers'],
+        kind: 'arena',
+        headline,
+        body: `The arena verdict is carried from the sand to the Forum: ${headline}.`,
+      };
+      next = { ...campaign, polityChronicle: [entry, ...chronicleRaw].slice(0, 28) };
+    }
+  }
+  return { ...next, propagandaBelief: addPropagandaBelief(campaign.propagandaBelief, delta) };
 }
 
 /**
@@ -4664,7 +4761,9 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // turns the 80-heat lock into a rest beat instead of a permanent sentence.
   // Wave 89 (W2-PK-01) — a cycle that passed without a kept observance breaks
   // the Ascetic streak (lifetime total stays; the stored streak drops to 0).
-  const settledCycle = reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled)))))));
+  const settledCycle = evaluateSuspicion(
+    reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled)))))))
+  );
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice
@@ -4673,4 +4772,124 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
         markusBriefing: [settledCycle.markusBriefing, corridorNotice].filter(Boolean).join(' '),
       }
     : settledCycle;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 95 (W2-FIRSTBLOOD-AFTERMATH-01) — the Mädchen bout's battle report.    */
+/* -------------------------------------------------------------------------- */
+
+export type FirstBloodAftermathVerdict = SpectacleVerdict | 'none';
+
+export interface FirstBloodAftermathRiteRequirement {
+  label: string;
+  current: number;
+  required: number;
+  met: boolean;
+}
+
+/**
+ * Read-only narration of a Mädchen spectacle bout, derived from the campaign
+ * BEFORE and AFTER the settlement that already happened. It never writes a
+ * rule, a purse or a ledger — it only lets the battle summary tell the story
+ * the settlement wrote: the sovereign's XP never moves on this path while the
+ * heir's does, First Blood is a one-time write, and the ladder position is the
+ * blood-rite record the ladder itself reads. Returns null for every other bout.
+ */
+export interface FirstBloodAftermath {
+  fighterName: string;
+  heirId: string;
+  victory: boolean;
+  verdict: FirstBloodAftermathVerdict;
+  verdictLine: string;
+  victimName: string;
+  /** The court briefing the settlement wrote (the same line Markus carries). */
+  briefing: string;
+  firstBloodSealedNow: boolean;
+  firstBloodSealed: boolean;
+  firstBloodCycle: number | null;
+  heirXpBefore: number;
+  heirXpAfter: number;
+  heirXpGained: number;
+  heirLevelBefore: number;
+  heirLevelAfter: number;
+  bloodlustBefore: number;
+  bloodlustAfter: number;
+  bloodlustGained: number;
+  ladderBefore: number;
+  ladderAfter: number;
+  ladderTotal: number;
+  nextRiteTitle: string | null;
+  nextRiteRequirementLine: string | null;
+  nextRiteRequirements: FirstBloodAftermathRiteRequirement[];
+  purseDelta: number;
+  /** Continue closes the summary onto Domus → Lineage (her Mädchen card). */
+  returnToLadder: boolean;
+}
+
+const FIRST_BLOOD_VERDICT_LINES: Record<FirstBloodAftermathVerdict, string> = {
+  slay: 'Thumb down — the sand takes its tithe.',
+  spare: 'Thumb up — mercy shown, yet the victory still weighs.',
+  humiliate: 'Thumb sideways — the crowd gets its mockery.',
+  none: 'No thumb given — the victory still weighs.',
+};
+
+export function firstBloodAftermath(
+  before: CampaignState,
+  after: CampaignState,
+  outcome: CombatOutcome
+): FirstBloodAftermath | null {
+  const bout = outcome.spectatorBout;
+  const fighter = bout?.fighter;
+  if (!bout || !fighter || fighter.kind !== 'madchen') return null;
+  const heirId = fighter.heirId ?? fighter.id;
+  const beforeHeir = before.dynasty.heirs.find((h) => h.id === heirId);
+  const afterHeir = after.dynasty.heirs.find((h) => h.id === heirId);
+  const ledgerHeir = afterHeir ?? beforeHeir;
+  const beforeXp = beforeHeir?.combatXp ?? 0;
+  const afterXp = afterHeir ? afterHeir.combatXp ?? 0 : beforeXp;
+  const beforeLevel = beforeHeir?.combatLevel ?? fighterLevel(beforeXp);
+  const afterLevel = afterHeir ? afterHeir.combatLevel ?? fighterLevel(afterXp) : beforeLevel;
+  const bloodlustBefore = madchenBloodlust(beforeHeir);
+  const bloodlustAfter = madchenBloodlust(afterHeir);
+  const beforeRecord = madchenBloodRiteRecord(beforeHeir);
+  const afterRecord = madchenBloodRiteRecord(ledgerHeir);
+  const nextRite = ledgerHeir ? nextMadchenBloodRite(ledgerHeir) : null;
+  const victim = bout.victim;
+  const verdict: FirstBloodAftermathVerdict = outcome.spectacleVerdict ?? 'none';
+  const cycle = afterHeir
+    ? afterHeir.madchen?.firstBloodCycle ?? null
+    : beforeHeir?.madchen?.firstBloodCycle ?? null;
+  const sealedBefore = beforeHeir?.madchen?.firstBloodCycle !== undefined;
+  return {
+    fighterName: fighter.name,
+    heirId,
+    victory: outcome.victory,
+    verdict,
+    verdictLine: outcome.victory
+      ? FIRST_BLOOD_VERDICT_LINES[verdict]
+      : `${fighter.name} fell on the sand — the ledger keeps what it had.`,
+    victimName: victim?.name ?? 'the Unterkind',
+    briefing: after.markusBriefing ?? '',
+    firstBloodSealedNow: outcome.victory && !sealedBefore && afterHeir?.madchen?.firstBloodCycle !== undefined,
+    firstBloodSealed: cycle !== null,
+    firstBloodCycle: cycle,
+    heirXpBefore: beforeXp,
+    heirXpAfter: afterXp,
+    heirXpGained: afterXp - beforeXp,
+    heirLevelBefore: beforeLevel,
+    heirLevelAfter: afterLevel,
+    bloodlustBefore,
+    bloodlustAfter,
+    bloodlustGained: bloodlustAfter - bloodlustBefore,
+    ladderBefore: beforeRecord.completed,
+    ladderAfter: afterRecord.completed,
+    ladderTotal: MADCHEN_BLOOD_RITES.length,
+    nextRiteTitle: nextRite?.title ?? null,
+    nextRiteRequirementLine: nextRite ? madchenBloodRiteRequirementLine(nextRite) : null,
+    nextRiteRequirements: nextRite
+      ? nextRite.requirements.map((r) => ({ label: r.label, current: r.current, required: r.required, met: r.met }))
+      : [],
+    purseDelta: after.dinarii - before.dinarii,
+    returnToLadder: outcome.victory,
+  };
 }

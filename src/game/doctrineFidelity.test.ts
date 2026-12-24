@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,7 +32,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('§2.10: narrative chapters and endings never dissolve or subordinate Markus Vellus', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['§2.10: narrative chapters and endings never dissolve or subordinate Markus Vellus', () => {
   const ch3 = NARRATIVE_CHAPTERS.find((c) => c.id === 'ch_3_betrayal');
   assert.ok(ch3, 'ch_3_betrayal exists');
   assert.equal(ch3!.speaker, 'Markus Vellus');
@@ -53,9 +55,8 @@ test('§2.10: narrative chapters and endings never dissolve or subordinate Marku
   assert.match(divus.epilogue, /Markus Vellus.*ledger|iron keys/i);
   assert.match(ENDINGS.sovereign_leviathan.epilogue, /Markus Vellus|Shadow Chancery/i);
   assert.match(ENDINGS.perpetual_dynasty.epilogue, /Markus Vellus|Witness Chain/i);
-});
-
-test('§2.10: proclaimDivus, Imperator office, audiences, and child reckoning uphold shadow rule', () => {
+}],
+  ['§2.10: proclaimDivus, Imperator office, audiences, and child reckoning uphold shadow rule', () => {
   const base = createInitialCampaign(PROFILE);
   const world = {
     ...base,
@@ -113,9 +114,8 @@ test('§2.10: proclaimDivus, Imperator office, audiences, and child reckoning up
   assert.match(throneAuth.specialty, /Visible Sovereign Throne/i);
   const shadowAudience = buildFallbackAudienceOutcome(world, 'manus_velium', 'ambitions', 'Counsel');
   assert.match(shadowAudience.speech, /Manus Velium|§2\.10/i);
-});
-
-test('§2.10 & §A.5: provisional companions, codex allocations, and server prompts align with doctrine', () => {
+}],
+  ['§2.10 & §A.5: provisional companions, codex allocations, and server prompts align with doctrine', () => {
   for (const comp of AI_COMPANIONS) {
     if (comp.id !== 'markus') {
       assert.match(comp.summary, /Provisional/i);
@@ -146,9 +146,8 @@ test('§2.10 & §A.5: provisional companions, codex allocations, and server prom
   assert.match(serverSrc, /You are Markus Vellus, Shadow Chancellor/);
   assert.match(serverSrc, /Concilium Umbrae/);
   assert.doesNotMatch(serverSrc, /You serve \$\{playerName\} loyally/);
-});
-
-test('the lore guide’s typed-module counts and civic recitations match the codex', () => {
+}],
+  ['the lore guide’s typed-module counts and civic recitations match the codex', () => {
   const doc = readFileSync(join(process.cwd(), 'docs/lore-doctrine-and-culture.md'), 'utf8');
 
   assert.match(doc, /`EXPANDED_VOLUMEN_LORE` \[10\]/);
@@ -171,9 +170,8 @@ test('the lore guide’s typed-module counts and civic recitations match the cod
   const sectionFour = doc.slice(doc.indexOf('## IV.'), doc.indexOf('## V.'));
   assert.equal((sectionFour.match(/^### \d+\. /gm) ?? []).length, 9, 'nine canonical chronicles');
   assert.equal((doc.match(/^\| \d+ \| \*/gm) ?? []).length, 10, 'ten civic inquiries');
-});
-
-test('the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite', () => {
+}],
+  ['the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite', () => {
   const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
   assert.match(doc, /`rewriteForeignLaws` is a fixed `\+12` spread/);
   assert.match(doc, /The doctrine multipliers live in `spreadDoctrine`/);
@@ -212,9 +210,8 @@ test('the Zersetzung guide names the live spreadDoctrine multipliers and the fix
     12,
     'rewriteForeignLaws stays a fixed +12'
   );
-});
-
-test('characterPortraits resolves every character group to a valid ASSET_PATHS entry', () => {
+}],
+  ['characterPortraits resolves every character group to a valid ASSET_PATHS entry', () => {
   const validValues = new Set<string>(Object.values(ASSET_PATHS));
   const kinds: CharacterPortraitKind[] = [
     'player',
@@ -242,4 +239,30 @@ test('characterPortraits resolves every character group to a valid ASSET_PATHS e
     assert.ok(validValues.has(malePath), `${kind} (male) resolved to invalid path: ${malePath}`);
     assert.ok(validValues.has(femalePath), `${kind} (female) resolved to invalid path: ${femalePath}`);
   }
+}],
+];
+
+
+
+
+
+
+test('doctrineFidelity.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'doctrineFidelity.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
@@ -40,7 +41,8 @@ function meshCount(object: THREE.Object3D): number {
   return count;
 }
 
-test('every arena wound has a visible prop with real geometry', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every arena wound has a visible prop with real geometry', () => {
   assert.equal(ARENA_WOUND_PROP_IDS.length, ARENA_WOUNDS.length, 'one prop per wound');
   for (const wound of ARENA_WOUNDS) {
     assert.ok(ARENA_WOUND_PROP_IDS.includes(wound.id), `${wound.id} has a prop id`);
@@ -59,9 +61,8 @@ test('every arena wound has a visible prop with real geometry', () => {
     });
     assert.equal(groups, 1, `${wound.id} is attached once`);
   }
-});
-
-test('wound props sit on the animated body part they describe', () => {
+}],
+  ['wound props sit on the animated body part they describe', () => {
   const brow = fakeRig();
   attachArenaWound(brow, 'split_brow');
   assert.ok(brow.parts.head.getObjectByName('arena_wound_split_brow'), 'brow wound on the head');
@@ -81,11 +82,33 @@ test('wound props sit on the animated body part they describe', () => {
   const knuckles = fakeRig();
   attachArenaWound(knuckles, 'knuckle_wrap');
   assert.ok(knuckles.parts.rightArm.getObjectByName('arena_wound_knuckle_wrap'), 'wrap on the hand');
-});
-
-test('beast rigs also receive a wound prop; unknown ids are refused', () => {
+}],
+  ['beast rigs also receive a wound prop; unknown ids are refused', () => {
   const rig = fakeRig('beast');
   assert.equal(attachArenaWound(rig, 'gored_shoulder'), true);
   assert.ok(rig.root.getObjectByName('arena_wound_gored_shoulder'));
   assert.equal(attachArenaWound(rig, 'not_a_wound' as never), false);
+}],
+];
+
+
+
+test('arenaWoundProps.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaWoundProps.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

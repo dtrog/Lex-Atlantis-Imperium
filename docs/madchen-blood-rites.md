@@ -39,6 +39,18 @@ Then the next bouts took `Second Branded Son`, `Third` through `Sixth Branded So
 
 The third win in the proof is intentionally instructive: a second slay raises fatalities to two but humiliations are still one, so the third blood remains **active**. It seals only after the next humiliation. The same happens for the fourth blood between wins five and six.
 
+## Reading the settlement: the First Blood aftermath card
+
+A Mädchen bout no longer ends on the sovereign's empty XP tile. `firstBloodAftermath(before, after, outcome)` (`src/game/strategyEngine.ts`, beside the `markusBriefing` it reuses) is a read-only derivation over the campaign pair the settlement already produced. When the settled outcome's `spectatorBout.fighter.kind` is `madchen`, `BattleSummary` (`src/components/BattleSummary.tsx`) renders the pinned `firstblood-aftermath` hero block before its tiles; every other bout keeps the generic summary unchanged.
+
+- **Verdict and seal** — `Verdict · Thumb down / Thumb up / Thumb sideways / No thumb given`, the briefing line, and `First Blood sealed · cycle N` on any victory (the rule is unchanged: a spare, a humiliation and a missing verdict still seal it), or `First Blood still awaits the male Unterkind` for a non-sealing win such as a female victim. `firstBloodSealedNow` is true only on the settlement that actually wrote `firstBloodCycle`; a later win says she already holds it.
+- **The numbers that moved** — the heir's XP (`+40`, `ARENA_XP_WIN`) and level, the bloodlust before → after and its change (`+22` on First Blood, `+8` on later wins), and `n/4` from `madchenBloodRiteRecord` with the next rite's `current/required` line. The sovereign gains no XP from these bouts, so the standalone `XP Gained` tile is replaced by an `Heir XP Gained` tile (`battle-summary-heir-xp`), never a bare `+0`.
+- **Continue → the ladder** — the continuation hint reads `Continue → Domus → Lineage · open <name>'s Mädchen card`. On a victory with an aftermath, `Continue` dismisses the summary into **Polity → lineage**, where `MadchenOperationsPanel` shows the same `Bloods n/4` ladder, `First Blood` included. Defeats and non-Mädchen bouts still return to their previous theatre.
+- **The meter agrees at MORS** — the arena HUD's `madchen-bloodlust-meter` keeps `First blood awaits` through the live bout and switches to `First blood sealed` in the victorious terminal phase where a male Unterkind has fallen (`CombatArena3D.tsx`). The write stays in settlement, so the ledger remains one-time.
+- **Legacy seed note** — a pre-rites graduate (`madchen.graduated: true`, as the seeded Mädchen E2E campaign is) is mapped to `4/4` by the existing legacy branch of `madchenBloodRiteRecord`, and Markus's briefing already says "Four bloods are sealed." The card echoes that record verbatim; a fresh four-drill graduate reads `1/4` and `Next: Second Blood`. No ladder rule was changed.
+
+E2E proof: `tests/e2e/madchen-arena-gameplay.mjs` asserts the live `First blood awaits` caption, the post-MORS `First blood sealed` caption, the summary's `First Blood sealed`, `+40` heir XP, `n/4` ladder, absence of the bare XP tile, the `Continue → Domus → Lineage` hint and the lineage landing with the Mädchen panel open. It writes `docs/screenshots/madchen-firstblood-aftermath-live.png` at 1440 × 900. Unit proof: `src/game/firstBloodAftermath.test.ts` (one-time write, verdicts, defeat, non-Mädchen `null`, purity, legacy seed, rendered markup).
+
 ## Six real victories, settled ledger
 
 The proof seeds enrolled Lyra Corvus (female, four drills), one female and six male Unterkinds, and 1,200 DA. She enters every bout from the game CTA, wins, gives the displayed Thumb, and waits for the arena to close and the real campaign autosave to change.

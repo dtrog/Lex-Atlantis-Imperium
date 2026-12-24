@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -226,7 +227,8 @@ function assertWhisperParity(campaign: CampaignState, offer: WhisperOffer): void
 // The Gutter's Cut — the Broker's Scale
 // ---------------------------------------------------------------------------
 
-test('gutterCutOffer offers the Citizen first ready predatory choice with the engine\'s exact numbers and copy', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['gutterCutOffer offers the Citizen first ready predatory choice with the engine\'s exact numbers and copy', () => {
   const campaign = readyCampaign();
   const before = snapshot(campaign);
 
@@ -292,9 +294,8 @@ test('gutterCutOffer offers the Citizen first ready predatory choice with the en
   // Deterministic and read-only: the campaign is untouched by the scan.
   assert.equal(snapshot(campaign), before, 'gutterCutOffer never mutates the campaign');
   assert.deepEqual(gutterCutOffer(campaign), result, 'same campaign → same offer');
-});
-
-test('gutterCutOffer is closed before the Trial of Spirit and refuses to seal a pre-Trial duty', () => {
+}],
+  ['gutterCutOffer is closed before the Trial of Spirit and refuses to seal a pre-Trial duty', () => {
   const fresh = createInitialCampaign(PROFILE);
   assert.equal(fresh.vetting.completed, false, 'the fresh campaign is still at the Trial');
   const before = snapshot(fresh);
@@ -311,9 +312,8 @@ test('gutterCutOffer is closed before the Trial of Spirit and refuses to seal a 
   assert.equal(afterTrial.status, 'ready');
   assert.equal(afterTrial.offer?.dutyId, 'citizen-water-rota');
   assert.equal(afterTrial.offer?.choiceId, 'sell-your-turn');
-});
-
-test('gutterCutOffer moves to the next ready cut, then rank-locks, then reports the clean scale', () => {
+}],
+  ['gutterCutOffer moves to the next ready cut, then rank-locks, then reports the clean scale', () => {
   const start = readyCampaign();
   const first = gutterCutOffer(start).offer;
   assert.ok(first);
@@ -356,9 +356,8 @@ test('gutterCutOffer moves to the next ready cut, then rank-locks, then reports 
   assert.equal(clean.offer, null);
   assert.equal(clean.reason, GUTTER_CLEAN_COPY);
   assert.equal(clean.reason, 'The scale is clean this cycle.');
-});
-
-test('gutterCutOffer falls back to a dominance choice for the Warden (no dinarii cut exists)', () => {
+}],
+  ['gutterCutOffer falls back to a dominance choice for the Warden (no dinarii cut exists)', () => {
   const campaign = readyCampaign({ currentOfficeId: 'executioner' });
   const result = gutterCutOffer(campaign);
   assert.equal(result.status, 'ready');
@@ -382,9 +381,8 @@ test('gutterCutOffer falls back to a dominance choice for the Warden (no dinarii
   assert.equal(offer.clamped, false);
   assertGutterParity(campaign, offer);
   assert.equal(applied.state.dinarii, campaign.dinarii, 'the Warden cut pays in dominance, not coin');
-});
-
-test('every civic role has a ready Gutter\'s Cut at cycle start with real engine effects', () => {
+}],
+  ['every civic role has a ready Gutter\'s Cut at cycle start with real engine effects', () => {
   for (const roleId of Object.keys(OFFICE_FOR_ROLE) as CivicRoleId[]) {
     const campaign = readyCampaign({ currentOfficeId: OFFICE_FOR_ROLE[roleId] });
     const result = gutterCutOffer(campaign);
@@ -411,9 +409,8 @@ test('every civic role has a ready Gutter\'s Cut at cycle start with real engine
     );
     assertGutterParity(campaign, offer);
   }
-});
-
-test('gutterCutOffer is clamp-true at trust 1 and dominance 100 — applied* equals the real engine state diff', () => {
+}],
+  ['gutterCutOffer is clamp-true at trust 1 and dominance 100 — applied* equals the real engine state diff', () => {
   const base = readyCampaign();
   const trustOne: CampaignState = {
     ...base,
@@ -455,9 +452,8 @@ test('gutterCutOffer is clamp-true at trust 1 and dominance 100 — applied* equ
     { field: 'dominance', label: 'Dominance', nominal: 2, applied: 0 },
   ]);
   assertGutterParity(warden, wardenOffer);
-});
-
-test('gutterCutOffer fails closed, without throwing, on corrupt or unreadable campaign records', () => {
+}],
+  ['gutterCutOffer fails closed, without throwing, on corrupt or unreadable campaign records', () => {
   assert.doesNotThrow(() => gutterCutOffer(undefined as unknown as CampaignState));
   const missing = gutterCutOffer(undefined as unknown as CampaignState);
   assert.equal(missing.offer, null);
@@ -507,13 +503,8 @@ test('gutterCutOffer fails closed, without throwing, on corrupt or unreadable ca
   const noRole = gutterCutOffer({ ...readyCampaign(), civicRole: undefined as unknown as CampaignState['civicRole'] });
   assert.equal(noRole.status, 'ready');
   assert.equal(noRole.offer?.dutyId, 'citizen-water-rota');
-});
-
-// ---------------------------------------------------------------------------
-// The Sentence — the Carnifex's Dais
-// ---------------------------------------------------------------------------
-
-test('sentenceOffer previews Public Example on the first captive and its deltas are the engine\'s applied deltas', () => {
+}],
+  ['sentenceOffer previews Public Example on the first captive and its deltas are the engine\'s applied deltas', () => {
   const seed = readyCampaign();
   const nation = seed.nations[0];
   const captive = (id: string): Prisoner => prisoner(id, { originNationId: nation.id, originNationName: nation.name });
@@ -602,9 +593,8 @@ test('sentenceOffer previews Public Example on the first captive and its deltas 
   // Deterministic and read-only.
   assert.equal(snapshot(campaign), before, 'sentenceOffer never mutates the campaign');
   assert.deepEqual(sentenceOffer(campaign), result, 'same campaign → same sentence');
-});
-
-test('sentenceOffer is clamp-true at every standing bound — nominal kept, applied* equals the real engine state diff', () => {
+}],
+  ['sentenceOffer is clamp-true at every standing bound — nominal kept, applied* equals the real engine state diff', () => {
   const seed = readyCampaign();
   const nation = seed.nations[0];
   const campaign = readyCampaign({
@@ -666,9 +656,8 @@ test('sentenceOffer is clamp-true at every standing bound — nominal kept, appl
   assertSentenceParity(campaign, offer);
   assert.equal(snapshot(campaign), before, 'the preview measurement never mutates the campaign');
   assert.deepEqual(sentenceOffer(campaign), result, 'deterministic even after repeated measurement');
-});
-
-test('sentenceOffer is clamp-true when the prisoner\'s origin nation is missing — no stability change is claimed', () => {
+}],
+  ['sentenceOffer is clamp-true when the prisoner\'s origin nation is missing — no stability change is claimed', () => {
   const seed = readyCampaign();
   const campaign = readyCampaign({
     currentOfficeId: 'executioner',
@@ -700,9 +689,8 @@ test('sentenceOffer is clamp-true when the prisoner\'s origin nation is missing 
   ]);
   assert.equal(formatRiteClamps(offer.clamps), 'Stability 0 (nominal −2, clamped)');
   assertSentenceParity(campaign, offer);
-});
-
-test('sentenceOffer explains every gate: office, sealed cycle, and no captive', () => {
+}],
+  ['sentenceOffer explains every gate: office, sealed cycle, and no captive', () => {
   const seed = readyCampaign();
   const nation = seed.nations[0];
   const captives = [
@@ -764,9 +752,8 @@ test('sentenceOffer explains every gate: office, sealed cycle, and no captive', 
   assert.equal(after.offer, null);
   assert.equal(after.status, 'spent');
   assert.equal(after.reason, 'Already practised this cycle.');
-});
-
-test('sentenceOffer fails closed, without throwing, on corrupt prisoner records', () => {
+}],
+  ['sentenceOffer fails closed, without throwing, on corrupt prisoner records', () => {
   assert.doesNotThrow(() => sentenceOffer(undefined as unknown as CampaignState));
   assert.equal(sentenceOffer(undefined as unknown as CampaignState).offer, null);
   assert.equal(sentenceOffer(undefined as unknown as CampaignState).status, 'unavailable');
@@ -804,13 +791,8 @@ test('sentenceOffer fails closed, without throwing, on corrupt prisoner records'
     })
   );
   assert.equal(garbagePractices.status, 'ready');
-});
-
-// ---------------------------------------------------------------------------
-// The Whisper — Rumor Seeding against a rival legation
-// ---------------------------------------------------------------------------
-
-test('whisperOffer previews Rumor Seeding with the exact engine cost, influence drop and Shadow gain', () => {
+}],
+  ['whisperOffer previews Rumor Seeding with the exact engine cost, influence drop and Shadow gain', () => {
   const campaign = readyCampaign({ currentOfficeId: 'custos_umbrae', dinarii: 1000 });
   const rival = campaign.rivalFactions[0];
   assert.ok(rival, 'the initial campaign has rival factions');
@@ -878,9 +860,8 @@ test('whisperOffer previews Rumor Seeding with the exact engine cost, influence 
   assert.equal(other.offer?.rivalId, second.id);
   assert.equal(other.offer?.influenceBefore, second.influence);
   assert.equal(other.offer?.influenceAfter, Math.max(0, second.influence - 9));
-});
-
-test('whisperOffer predicts disenfranchisement exactly as applyZersetzung applies it', () => {
+}],
+  ['whisperOffer predicts disenfranchisement exactly as applyZersetzung applies it', () => {
   const campaign = readyCampaign({ currentOfficeId: 'custos_umbrae', dinarii: 1000 });
   const rival = campaign.rivalFactions[0];
 
@@ -918,9 +899,8 @@ test('whisperOffer predicts disenfranchisement exactly as applyZersetzung applie
   assert.equal(floored.offer?.influenceDrop, 9, 'nominal 9 is kept');
   assert.equal(floored.offer?.appliedInfluenceDrop, 4, '4 → 0: the actual drop is 4');
   assert.equal(floored.offer?.clamped, true);
-});
-
-test('whisperOffer is clamp-true at rival influence 5 — the applied drop is 5, not the nominal 9', () => {
+}],
+  ['whisperOffer is clamp-true at rival influence 5 — the applied drop is 5, not the nominal 9', () => {
   const base = readyCampaign({ currentOfficeId: 'custos_umbrae', dinarii: 1000 });
   const rival = base.rivalFactions[0];
   const campaign = readyCampaign({
@@ -969,9 +949,8 @@ test('whisperOffer is clamp-true at rival influence 5 — the applied drop is 5,
     { field: 'influenceDrop', label: 'influence', nominal: -9, applied: 0 },
   ]);
   assertWhisperParity(spent, zero);
-});
-
-test('whisperOffer enforces the Council\'s exact Zersetzung gate and explains stage, office, purse and target states', () => {
+}],
+  ['whisperOffer enforces the Council\'s exact Zersetzung gate and explains stage, office, purse and target states', () => {
   const rival = readyCampaign().rivalFactions[0];
 
   // Stage gate — the Trial of Spirit is not complete.
@@ -1030,9 +1009,8 @@ test('whisperOffer enforces the Council\'s exact Zersetzung gate and explains st
   );
   assert.equal(noneButNamed.offer, null);
   assert.equal(noneButNamed.status, 'unknown_rival');
-});
-
-test('whisperOffer fails closed, without throwing, on corrupt rival/faction records', () => {
+}],
+  ['whisperOffer fails closed, without throwing, on corrupt rival/faction records', () => {
   assert.doesNotThrow(() => whisperOffer(undefined as unknown as CampaignState));
   assert.equal(whisperOffer(undefined as unknown as CampaignState).status, 'unavailable');
   assert.equal(whisperOffer(undefined as unknown as CampaignState).offer, null);
@@ -1076,13 +1054,8 @@ test('whisperOffer fails closed, without throwing, on corrupt rival/faction reco
   assert.equal(offer.appliedShadow, 3);
   assert.equal(offer.appliedDinarii, 60);
   assert.equal(offer.clamped, true);
-});
-
-// ---------------------------------------------------------------------------
-// Cross-cutting purity / source contract
-// ---------------------------------------------------------------------------
-
-test('worldRites measures the real engines read-only: no React, DOM, randomness, clocks or state writes', async () => {
+}],
+  ['worldRites measures the real engines read-only: no React, DOM, randomness, clocks or state writes', async () => {
   const src = await read('game/worldRites.ts');
   const imports = [...src.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
   for (const forbidden of ['react', 'three', 'react-dom']) {
@@ -1109,13 +1082,8 @@ test('worldRites measures the real engines read-only: no React, DOM, randomness,
   for (const nondeterministic of ['Math.random', 'Date.now', 'new Date', 'performance.now', 'setTimeout']) {
     assert.equal(code.includes(nondeterministic), false, `no ${nondeterministic} in the pure module`);
   }
-});
-
-// ---------------------------------------------------------------------------
-// WorldRitesPanel — source-level contract (the repo's UI-test convention)
-// ---------------------------------------------------------------------------
-
-test('WorldRitesPanel exports the agreed props contract and reads offers from the pure module only', async () => {
+}],
+  ['WorldRitesPanel exports the agreed props contract and reads offers from the pure module only', async () => {
   const src = await read('components/WorldRitesPanel.tsx');
 
   assert.match(src, /export interface WorldRitesPanelProps \{/);
@@ -1157,9 +1125,8 @@ test('WorldRitesPanel exports the agreed props contract and reads offers from th
   assert.ok(src.includes('export const BROKERS_SCALE_ENTITY_ID'));
   assert.ok(src.includes('export const EXECUTIONER_ENTITY_ID'));
   assert.ok(src.includes('export const RIVAL_ENTITY_PREFIX'));
-});
-
-test('WorldRitesPanel pins all three rite testids, the action testids and the two-step Sentence/Whisper flow', async () => {
+}],
+  ['WorldRitesPanel pins all three rite testids, the action testids and the two-step Sentence/Whisper flow', async () => {
   const src = await read('components/WorldRitesPanel.tsx');
   const testids = [
     'world-rites-panel',
@@ -1240,9 +1207,8 @@ test('WorldRitesPanel pins all three rite testids, the action testids and the tw
   assert.ok(src.includes('role="group"'));
   assert.ok(src.includes('aria-label={`Confirm the sentence on ${sentence.offer.subjectName}`}'));
   assert.ok(src.includes('aria-label={`Confirm the whisper against ${whisper.offer.leaderName}`}'));
-});
-
-test('worldRites exports the Broker\'s Scale copy for the new 3D pickable', () => {
+}],
+  ['worldRites exports the Broker\'s Scale copy for the new 3D pickable', () => {
   assert.equal(BROKERS_SCALE_NAME, "The Broker's Scale");
   assert.equal(GUTTER_CUT_TITLE, "The Gutter's Cut");
   assert.equal(BROKERS_SCALE_LABEL, "THE BROKER'S SCALE · The Gutter's Cut");
@@ -1250,9 +1216,8 @@ test('worldRites exports the Broker\'s Scale copy for the new 3D pickable', () =
     BROKERS_SCALE_COPY,
     'A brass scale with a false bottom, kept by the broker who buys what the rota forgets. It weighs the honest answer against the one that pays.'
   );
-});
-
-test('WorldRitesPanel carries the W2-H copy, gate messages, applied deltas, clamp notes and accessible live feedback', async () => {
+}],
+  ['WorldRitesPanel carries the W2-H copy, gate messages, applied deltas, clamp notes and accessible live feedback', async () => {
   const src = await read('components/WorldRitesPanel.tsx');
   // The Broker's Scale copy comes from the pure module's exported constant
   // (rendered verbatim by the SSR test below).
@@ -1366,13 +1331,8 @@ test('WorldRitesPanel carries the W2-H copy, gate messages, applied deltas, clam
   assert.ok(src.includes('arenaAudio.playArenaHorn(\'start\')'));
   assert.ok(src.includes('audioEngine.playCoins()'));
   assert.ok(src.includes('audioEngine.playSealStamp()'));
-});
-
-// ---------------------------------------------------------------------------
-// App wiring — the Sentence/Whisper callbacks exposed to the world view
-// ---------------------------------------------------------------------------
-
-test('App wires the Three Dark Verbs: Sentence through office practice, Whisper through applyZersetzung, both exposed to the world view', async () => {
+}],
+  ['App wires the Three Dark Verbs: Sentence through office practice, Whisper through applyZersetzung, both exposed to the world view', async () => {
   const src = await read('App.tsx');
 
   // Named callbacks (the integration contract).
@@ -1412,48 +1372,8 @@ test('App wires the Three Dark Verbs: Sentence through office practice, Whisper 
   // Existing world wiring is untouched by the addition.
   assert.ok(src.includes('onOpenOfficePractica={() => {'));
   assert.ok(src.includes('onAnswerVetting={(inquiryId, optionIdx) => {'));
-});
-
-// ---------------------------------------------------------------------------
-// WorldRitesPanel — server-render smoke (real JSX + real offers, no DOM needed)
-// ---------------------------------------------------------------------------
-
-const decodeEntities = (html: string): string =>
-  html
-    .replace(/&#x27;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
-
-const renderRites = (
-  campaign: CampaignState,
-  selectedEntityId: string | null,
-  overrides: Partial<React.ComponentProps<typeof WorldRitesPanel>> = {}
-): string =>
-  renderToStaticMarkup(
-    React.createElement(WorldRitesPanel, {
-      campaign,
-      selectedEntityId,
-      onPerformCivicDuty: () => undefined,
-      onWorldSentence: () => undefined,
-      onWorldWhisper: () => undefined,
-      ...overrides,
-    })
-  );
-
-/** The decoded text of one DeltaChips list — targets the chips, not the authored detail. */
-const chipsFor = (html: string, label: string): string => {
-  const decoded = decodeEntities(html);
-  const start = decoded.indexOf(`aria-label="${label}"`);
-  assert.ok(start >= 0, `DeltaChips list "${label}" is rendered`);
-  const open = decoded.indexOf('>', start);
-  const close = decoded.indexOf('</ul>', open);
-  assert.ok(open >= 0 && close > open, `DeltaChips list "${label}" is closed`);
-  return decoded.slice(open + 1, close);
-};
-
-test('WorldRitesPanel renders the Gutter\'s Cut at the Broker\'s Scale with the applied deltas and a one-step action', () => {
+}],
+  ['WorldRitesPanel renders the Gutter\'s Cut at the Broker\'s Scale with the applied deltas and a one-step action', () => {
   const html = renderRites(readyCampaign(), 'entity_brokers_scale');
   assert.ok(html.includes('data-testid="world3d-rite-gutter"'));
   assert.equal(html.includes('data-testid="world3d-rite-sentence"'), false);
@@ -1480,9 +1400,8 @@ test('WorldRitesPanel renders the Gutter\'s Cut at the Broker\'s Scale with the 
   assert.ok(html.includes('data-testid="world3d-rite-gutter-action"'));
   assert.ok(html.includes('data-testid="world3d-rite-feedback"'));
   assert.equal(html.includes('world3d-rite-gutter-confirm'), false, 'the Cut is one click — no confirm state exists');
-});
-
-test('WorldRitesPanel renders the Sentence at the Carnifex\'s Dais — preview only until confirmed', () => {
+}],
+  ['WorldRitesPanel renders the Sentence at the Carnifex\'s Dais — preview only until confirmed', () => {
   const seed = readyCampaign();
   const nation = seed.nations[0];
   const captive: Prisoner = {
@@ -1526,9 +1445,8 @@ test('WorldRitesPanel renders the Sentence at the Carnifex\'s Dais — preview o
   assert.equal(html.includes('data-testid="world3d-rite-sentence-clamped"'), false);
   assert.match(html, /data-testid="world3d-rite-sentence-detail"[^>]*data-nominal="false"/);
   assert.match(html, /data-testid="world3d-rite-sentence-effect"[^>]*data-nominal="false"/);
-});
-
-test('WorldRitesPanel renders the Whisper against the selected rival with its exact price and prediction', () => {
+}],
+  ['WorldRitesPanel renders the Whisper against the selected rival with its exact price and prediction', () => {
   const campaign = readyCampaign({ currentOfficeId: 'custos_umbrae' });
   const rival = campaign.rivalFactions[0];
   const html = renderRites(campaign, `entity_rival_${rival.id}`);
@@ -1560,9 +1478,8 @@ test('WorldRitesPanel renders the Whisper against the selected rival with its ex
   const nearHtml = renderRites(near, `entity_rival_${rival.id}`);
   assert.ok(nearHtml.includes('data-testid="world3d-rite-whisper-disenfranchise"'));
   assert.ok(nearHtml.includes('DISENFRANCHISED'));
-});
-
-test('WorldRitesPanel renders clamp-true chips + clamp notes at the bounds and marks the authored detail nominal', () => {
+}],
+  ['WorldRitesPanel renders clamp-true chips + clamp notes at the bounds and marks the authored detail nominal', () => {
   // 1) Gutter at trust 1: the chip says trust −1 (not −5), the note says why.
   const base = readyCampaign();
   const trustOne: CampaignState = {
@@ -1646,9 +1563,8 @@ test('WorldRitesPanel renders clamp-true chips + clamp notes at the bounds and m
     'the authored nominal detail is preserved, labelled nominal'
   );
   assert.ok(whisperHtml.includes('data-testid="world3d-rite-whisper-disenfranchise"'));
-});
-
-test('WorldRitesPanel explains its locked states, ignores unrelated entities, and offers the alwaysOn ledger', () => {
+}],
+  ['WorldRitesPanel explains its locked states, ignores unrelated entities, and offers the alwaysOn ledger', () => {
   // Unheld Executioner office: the axe sleeps and no action button is offered.
   const unheld = renderRites(readyCampaign({ currentOfficeId: 'civis' }), 'entity_office_executioner');
   assert.ok(unheld.includes('data-testid="world3d-rite-sentence-reason"'));
@@ -1690,4 +1606,111 @@ test('WorldRitesPanel explains its locked states, ignores unrelated entities, an
   for (const id of ['gutter', 'sentence', 'whisper']) {
     assert.ok(all.includes(`data-testid="world3d-rite-${id}"`), `alwaysOn renders ${id}`);
   }
+}],
+];
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// The Sentence — the Carnifex's Dais
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// The Whisper — Rumor Seeding against a rival legation
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Cross-cutting purity / source contract
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// WorldRitesPanel — source-level contract (the repo's UI-test convention)
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// App wiring — the Sentence/Whisper callbacks exposed to the world view
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// WorldRitesPanel — server-render smoke (real JSX + real offers, no DOM needed)
+// ---------------------------------------------------------------------------
+
+const decodeEntities = (html: string): string =>
+  html
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+
+const renderRites = (
+  campaign: CampaignState,
+  selectedEntityId: string | null,
+  overrides: Partial<React.ComponentProps<typeof WorldRitesPanel>> = {}
+): string =>
+  renderToStaticMarkup(
+    React.createElement(WorldRitesPanel, {
+      campaign,
+      selectedEntityId,
+      onPerformCivicDuty: () => undefined,
+      onWorldSentence: () => undefined,
+      onWorldWhisper: () => undefined,
+      ...overrides,
+    })
+  );
+
+/** The decoded text of one DeltaChips list — targets the chips, not the authored detail. */
+const chipsFor = (html: string, label: string): string => {
+  const decoded = decodeEntities(html);
+  const start = decoded.indexOf(`aria-label="${label}"`);
+  assert.ok(start >= 0, `DeltaChips list "${label}" is rendered`);
+  const open = decoded.indexOf('>', start);
+  const close = decoded.indexOf('</ul>', open);
+  assert.ok(open >= 0 && close > open, `DeltaChips list "${label}" is closed`);
+  return decoded.slice(open + 1, close);
+};
+
+
+
+
+
+
+test('worldRites.test.ts — 28 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldRites.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

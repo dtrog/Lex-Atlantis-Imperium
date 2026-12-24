@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -42,16 +43,16 @@ const vettedCampaign = (): CampaignState => {
   };
 };
 
-test('personal and imperial funds are distinct and net-worth tracked', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['personal and imperial funds are distinct and net-worth tracked', () => {
   const state: CampaignState = createInitialCampaign(PROFILE);
   assert.equal(state.personalDebt, 0);
   assert.ok(state.imperialTreasury > 0, 'imperial fiscus is seeded');
   assert.equal(state.imperialDebt, 0);
   assert.equal(personalNetWorth(state), state.dinarii);
   assert.equal(imperialNetWorth(state), state.imperialTreasury);
-});
-
-test('borrow and repay personal debt against your own purse', () => {
+}],
+  ['borrow and repay personal debt against your own purse', () => {
   let state: CampaignState = vettedCampaign();
   const purseBefore = state.dinarii;
 
@@ -63,9 +64,8 @@ test('borrow and repay personal debt against your own purse', () => {
   state = repayPersonalDebt(state, 500).state;
   assert.equal(state.personalDebt, 0);
   assert.equal(state.dinarii, purseBefore);
-});
-
-test('the imperium borrows, repays, and can be embezzled from or invested into', () => {
+}],
+  ['the imperium borrows, repays, and can be embezzled from or invested into', () => {
   let state: CampaignState = vettedCampaign();
   const fiscus = state.imperialTreasury;
 
@@ -103,9 +103,8 @@ test('the imperium borrows, repays, and can be embezzled from or invested into',
   state = borrowImperial(state, 1000).state;
   state = repayImperialDebt(state, 1000).state;
   assert.equal(state.imperialDebt, 0);
-});
-
-test('interest accrues on debts and the fiscus grows each cycle', () => {
+}],
+  ['interest accrues on debts and the fiscus grows each cycle', () => {
   let state: CampaignState = vettedCampaign();
   state = borrowPersonal(state, 1000).state;
   state = borrowImperial(state, 1000).state;
@@ -128,9 +127,8 @@ test('interest accrues on debts and the fiscus grows each cycle', () => {
     'the fiscus pays round(1000 × 3%) = 30 DA interest, ending 30 DA below the debt-free baseline (W2-ECON-91-01)'
   );
   assert.equal(stepped.imperialDebt, 1000, 'the paid interest is applied to the accrued debt, leaving the principal at 1,000');
-});
-
-test('non-finite loan and transfer amounts are refused without touching a ledger', () => {
+}],
+  ['non-finite loan and transfer amounts are refused without touching a ledger', () => {
   const state: CampaignState = vettedCampaign();
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const borrowed = borrowPersonal(state, bad);
@@ -150,9 +148,8 @@ test('non-finite loan and transfer amounts are refused without touching a ledger
     assert.equal(invested.ok, false, `invest ${bad} refused`);
     assert.equal(invested.state.dinarii, state.dinarii);
   }
-});
-
-test('embezzle ethics and investment dominance scale with the amount', () => {
+}],
+  ['embezzle ethics and investment dominance scale with the amount', () => {
   const base: CampaignState = {
     ...vettedCampaign(),
     imperialTreasury: 20_000,
@@ -188,9 +185,8 @@ test('embezzle ethics and investment dominance scale with the amount', () => {
   assert.equal(invest.state.dominance, base.dominance + 10);
   assert.match(invest.message, /\+10% Dominance/, 'the message names the real dominance gain');
   assert.doesNotMatch(once.message, /\+1% Dominance/);
-});
-
-test('transfer refusals (non-positive, over-fiscus, over-purse) leave the state untouched', () => {
+}],
+  ['transfer refusals (non-positive, over-fiscus, over-purse) leave the state untouched', () => {
   const base: CampaignState = {
     ...vettedCampaign(),
     imperialTreasury: 100,
@@ -212,9 +208,8 @@ test('transfer refusals (non-positive, over-fiscus, over-purse) leave the state 
   const overPurse = transferToImperial(base, 101);
   assert.equal(overPurse.ok, false, 'amount above the purse is refused');
   assert.equal(overPurse.state, base);
-});
-
-test('non-finite repayments are refused without touching either ledger', () => {
+}],
+  ['non-finite repayments are refused without touching either ledger', () => {
   const personal: CampaignState = borrowPersonal(vettedCampaign(), 100).state;
   const imperial: CampaignState = borrowImperial(vettedCampaign(), 100).state;
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
@@ -228,9 +223,8 @@ test('non-finite repayments are refused without touching either ledger', () => {
     assert.equal(imperialRepay.state.imperialDebt, imperial.imperialDebt);
     assert.equal(imperialRepay.state.imperialTreasury, imperial.imperialTreasury);
   }
-});
-
-test('repayments clamp to the outstanding balance and refuse a settled debt', () => {
+}],
+  ['repayments clamp to the outstanding balance and refuse a settled debt', () => {
   let state: CampaignState = vettedCampaign();
   state = borrowPersonal(state, 100).state;
   const purseAfterBorrow = state.dinarii;
@@ -257,9 +251,8 @@ test('repayments clamp to the outstanding balance and refuse a settled debt', ()
   const imperialAgain = repayImperialDebt(imperialRepay.state, 100);
   assert.equal(imperialAgain.ok, false, 'the settled imperial ledger is refused');
   assert.equal(imperialAgain.state.imperialTreasury, imperialRepay.state.imperialTreasury);
-});
-
-test('non-finite finance fields are repaired rather than propagated', () => {
+}],
+  ['non-finite finance fields are repaired rather than propagated', () => {
   const state: CampaignState = {
     ...vettedCampaign(),
     amsTreasury: Number.POSITIVE_INFINITY,
@@ -279,9 +272,8 @@ test('non-finite finance fields are repaired rather than propagated', () => {
   assert.equal(stepped.personalDebt, 0);
   assert.equal(stepped.imperialDebt, 0);
   assert.equal(stepped.debtCrisis, false);
-});
-
-test('aether grid upkeep bills every standing facility per cycle', () => {
+}],
+  ['aether grid upkeep bills every standing facility per cycle', () => {
   const base = createInitialCampaign(PROFILE);
   assert.deepEqual(
     aetherUpkeep(base),
@@ -337,9 +329,8 @@ test('aether grid upkeep bills every standing facility per cycle', () => {
   const breakdown = aetherUpkeep(all);
   assert.equal(breakdown.total, AETHER_UPKEEP_PER_PLANT + AETHER_UPKEEP_PER_DRUG_LAB + AETHER_UPKEEP_GENE_VATS);
   assert.equal(breakdown.total, breakdown.plants + breakdown.drugLabs + breakdown.geneVats);
-});
-
-test('aether upkeep is deterministic, floor-at-zero and never mutates its input', () => {
+}],
+  ['aether upkeep is deterministic, floor-at-zero and never mutates its input', () => {
   const base = createInitialCampaign(PROFILE);
   const state: CampaignState = {
     ...base,
@@ -369,9 +360,8 @@ test('aether upkeep is deterministic, floor-at-zero and never mutates its input'
 
   const idle: CampaignState = { ...base, energyStockpile: 40 };
   assert.equal(chargeAetherUpkeep(idle), idle, 'no facilities is a same-state no-op');
-});
-
-test('corrupt facility data cannot poison the aether upkeep ledger', () => {
+}],
+  ['corrupt facility data cannot poison the aether upkeep ledger', () => {
   const base = createInitialCampaign(PROFILE);
   const corrupt = {
     ...base,
@@ -386,9 +376,8 @@ test('corrupt facility data cannot poison the aether upkeep ledger', () => {
   assert.equal(breakdown.drugLabs, 0);
   assert.equal(breakdown.total, AETHER_UPKEEP_GENE_VATS);
   assert.equal(chargeAetherUpkeep(corrupt).energyStockpile, 0, 'NaN reserve is repaired by the charge');
-});
-
-test('T6/T11 censusTributum: 5 % of the declared valuation, uncapped, 15 DA capitis poll', () => {
+}],
+  ['T6/T11 censusTributum: 5 % of the declared valuation, uncapped, 15 DA capitis poll', () => {
   assert.equal(CENSUS_TRIBUTUM_RATE, 0.05);
   assert.equal(CENSUS_CAPITIS, 15);
   assert.equal(censusTributum(100, 0), 15, 'class 0 pays the poll, not 5 %');
@@ -399,9 +388,8 @@ test('T6/T11 censusTributum: 5 % of the declared valuation, uncapped, 15 DA capi
   assert.equal(censusTributum(10_000, 5), 500, 'no 350 DA cap');
   assert.equal(censusTributum(0, 3), 0);
   assert.equal(censusTributum(Number.NaN, 3), 0, 'corrupt input bills nothing');
-});
-
-test('T11 the census never touches stepImperialFinance or the documented revenue formula', () => {
+}],
+  ['T11 the census never touches stepImperialFinance or the documented revenue formula', () => {
   const plain = vettedCampaign();
   const withCensus: CampaignState = {
     ...plain,
@@ -419,4 +407,39 @@ test('T11 the census never touches stepImperialFinance or the documented revenue
   assert.deepEqual(censusFinance, plainFinance, 'the census is not an input to the fiscal step');
   assert.equal(stepImperialFinance(plain).imperialTreasury, stepImperialFinance(withCensus).imperialTreasury);
   assert.equal(stepImperialFinance(plain).dinarii, stepImperialFinance(withCensus).dinarii);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('financeEngine.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'financeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

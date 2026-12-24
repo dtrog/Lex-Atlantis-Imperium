@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -40,7 +41,8 @@ const TEST_PROVIDERS: LlmProviderDescriptor[] = [
   },
 ];
 
-test('classifyLlmError distinguishes exhausted credits, connection drops, rate limits, and auth errors', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['classifyLlmError distinguishes exhausted credits, connection drops, rate limits, and auth errors', () => {
   assert.equal(
     classifyLlmError(new Error('OpenAI API HTTP 429: insufficient_quota · You exceeded your current quota')).category,
     'no_credits'
@@ -65,9 +67,8 @@ test('classifyLlmError distinguishes exhausted credits, connection drops, rate l
     classifyLlmError(new Error('HTTP 401: Incorrect API key provided')).category,
     'auth_error'
   );
-});
-
-test('Automatically falls back when preferred LLM runs out of credits and places it on cooldown', async () => {
+}],
+  ['Automatically falls back when preferred LLM runs out of credits and places it on cooldown', async () => {
   const tracker = new LlmFailoverTracker();
   const calls: string[] = [];
 
@@ -110,9 +111,8 @@ test('Automatically falls back when preferred LLM runs out of credits and places
   // Resetting cooldown restores primary provider priority
   tracker.reset('openai');
   assert.equal(tracker.getSnapshot('openai').healthy, true);
-});
-
-test('Cascades across multiple providers on connection failures and model rate limits', async () => {
+}],
+  ['Cascades across multiple providers on connection failures and model rate limits', async () => {
   const tracker = new LlmFailoverTracker();
   const calls: string[] = [];
 
@@ -169,9 +169,8 @@ test('Cascades across multiple providers on connection failures and model rate l
   assert.equal(modelFallback.modelUsed, 'gemini-3.1-flash-lite');
   assert.equal(modelFallback.failoverUsed, true);
   assert.deepEqual(modelHopCalls, ['gemini:gemini-4-hydrogen', 'gemini:gemini-3.1-flash-lite']);
-});
-
-test('Model-agnostic default selection & non-Gemini secondary model hop work across any provider', async () => {
+}],
+  ['Model-agnostic default selection & non-Gemini secondary model hop work across any provider', async () => {
   // 1) If only OpenRouter is configured in .env, auto-select OpenRouter even if DEFAULT_LLM_PROVIDER was left unset or "gemini"
   const openRouterOnly = TEST_PROVIDERS.map((p) => ({
     ...p,
@@ -209,9 +208,8 @@ test('Model-agnostic default selection & non-Gemini secondary model hop work acr
   assert.equal(res.providerUsed, 'openai');
   assert.equal(res.modelUsed, 'gpt-4o-mini');
   assert.deepEqual(hopCalls, ['openai:gpt-custom-preview', 'openai:gpt-4o-mini']);
-});
-
-test('DEFAULT_LLM_MODEL applies globally even when the named provider is unconfigured', () => {
+}],
+  ['DEFAULT_LLM_MODEL applies globally even when the named provider is unconfigured', () => {
   // Preferred provider 'custom_openai' is unconfigured; Gemini is first configured.
   // DEFAULT_LLM_MODEL must still override Gemini's default model.
   const picked = resolveInitialActiveLlmConfig(TEST_PROVIDERS, 'custom_openai', 'gemini-3.1-flash-lite');
@@ -222,9 +220,8 @@ test('DEFAULT_LLM_MODEL applies globally even when the named provider is unconfi
   const plain = resolveInitialActiveLlmConfig(TEST_PROVIDERS, 'custom_openai', '');
   assert.equal(plain.provider, 'gemini');
   assert.equal(plain.model, 'gemini-4-hydrogen');
-});
-
-test('Provider error messages are redacted so API-key material never reaches clients', () => {
+}],
+  ['Provider error messages are redacted so API-key material never reaches clients', () => {
   const openAi = classifyLlmError(
     new Error('OpenAI API HTTP 401: Incorrect API key provided: sk-proj-AbC123dEf456GhI789')
   );
@@ -241,9 +238,8 @@ test('Provider error messages are redacted so API-key material never reaches cli
   const proxied = redactLlmSecrets('HTTP 500 from https://proxy.test/v1?api_key=secretvalue123456&x=1');
   assert.ok(!proxied.includes('secretvalue123456'), 'query-string keys are scrubbed');
   assert.equal(redactLlmSecrets('HTTP 429: too many requests'), 'HTTP 429: too many requests');
-});
-
-test('A failed failover attempt stores only redacted error text', async () => {
+}],
+  ['A failed failover attempt stores only redacted error text', async () => {
   const tracker = new LlmFailoverTracker();
   const onlyOpenAi = TEST_PROVIDERS.map((p) => ({ ...p, configured: p.id === 'openai' }));
   await assert.rejects(
@@ -265,9 +261,8 @@ test('A failed failover attempt stores only redacted error text', async () => {
   );
   const snapshot = tracker.getSnapshot('openai');
   assert.ok(!(snapshot.lastErrorMessage ?? '').includes('ZzYyXx9876543210'));
-});
-
-test('a cooling-down preferred provider is demoted behind a healthy sibling', async () => {
+}],
+  ['a cooling-down preferred provider is demoted behind a healthy sibling', async () => {
   const tracker = new LlmFailoverTracker();
   // Put the preferred provider on a long cooldown.
   tracker.recordFailure('gemini', new Error('HTTP 402: insufficient_quota'));
@@ -285,9 +280,8 @@ test('a cooling-down preferred provider is demoted behind a healthy sibling', as
   assert.equal(res.providerUsed, 'openai', 'a healthy sibling answers before the cooling primary');
   assert.equal(calls[calls.length - 1], 'openai');
   assert.equal(calls.includes('gemini'), false, 'the cooling provider is not tried while a healthy one succeeds');
-});
-
-test('executeWithLlmFailover rejects clearly when no provider key is configured', async () => {
+}],
+  ['executeWithLlmFailover rejects clearly when no provider key is configured', async () => {
   const none = TEST_PROVIDERS.map((p) => ({ ...p, configured: false }));
   await assert.rejects(
     executeWithLlmFailover({
@@ -298,9 +292,8 @@ test('executeWithLlmFailover rejects clearly when no provider key is configured'
     }),
     /No LLM provider key is configured/
   );
-});
-
-test('executeWithLlmFailover aborts a stalled provider via attemptTimeoutMs and fails over', async () => {
+}],
+  ['executeWithLlmFailover aborts a stalled provider via attemptTimeoutMs and fails over', async () => {
   const tracker = new LlmFailoverTracker();
   let hung = false;
   let openaiCalls = 0;
@@ -326,4 +319,34 @@ test('executeWithLlmFailover aborts a stalled provider via attemptTimeoutMs and 
   const failed = result.attempted.find((a) => a.provider === 'gemini' && !a.ok);
   assert.ok(failed, 'timeout must be recorded as a failed gemini attempt');
   assert.match(failed!.errorMessage ?? '', /timed out after 50ms/);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('llmFailoverRouter.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'llmFailoverRouter.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

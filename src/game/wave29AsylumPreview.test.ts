@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -75,7 +76,8 @@ const statlineOf = (unit: CombatState['units'][number]) => ({
   shield: unit.shield,
 });
 
-test('Wave 29 — previewPsychArenaStats pins the Ludi Asyli statline for every state on base 34/9/0', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 29 — previewPsychArenaStats pins the Ludi Asyli statline for every state on base 34/9/0', () => {
   assert.deepEqual(LUDI_ASYLI_FIGHTER_BASE, { hp: 34, attack: 9, shield: 0 });
   const base = LUDI_ASYLI_FIGHTER_BASE;
   assert.deepEqual(previewPsychArenaStats('steady', base), {
@@ -110,9 +112,8 @@ test('Wave 29 — previewPsychArenaStats pins the Ludi Asyli statline for every 
   });
   // The preview never mutates the constant base it is handed.
   assert.deepEqual(LUDI_ASYLI_FIGHTER_BASE, { hp: 34, attack: 9, shield: 0 });
-});
-
-test('Wave 29 — previewPsychArenaStats matches applySubjectPsychologyToEncounter for every state on a matching full-health unit', () => {
+}],
+  ['Wave 29 — previewPsychArenaStats matches applySubjectPsychologyToEncounter for every state on a matching full-health unit', () => {
   const base = LUDI_ASYLI_FIGHTER_BASE;
   for (const state of STATES) {
     const campaign = campaignWithState(state);
@@ -126,9 +127,8 @@ test('Wave 29 — previewPsychArenaStats matches applySubjectPsychologyToEncount
     );
     assert.deepEqual(statlineOf(input.units[0]), { maxHp: 34, hp: 34, attack: 9, shield: 0 }, `${state}: input is untouched`);
   }
-});
-
-test('Wave 29 — the helper and the live application agree on corrupt/non-finite stats and unknown states', () => {
+}],
+  ['Wave 29 — the helper and the live application agree on corrupt/non-finite stats and unknown states', () => {
   // Non-finite base values are floored to 0, exactly like corrupt unit stats.
   assert.deepEqual(previewPsychArenaStats('steady', { hp: NaN, attack: Infinity, shield: NaN }), {
     maxHp: 0,
@@ -195,9 +195,8 @@ test('Wave 29 — the helper and the live application agree on corrupt/non-finit
     'inmate_29'
   );
   assert.equal(corruptHealthOut.units[0], corruptHealth, 'non-finite hp counts as dead and stays untouched');
-});
-
-test('Wave 29 — the refactor preserves partial-health application for every state', () => {
+}],
+  ['Wave 29 — the refactor preserves partial-health application for every state', () => {
   const partial = (state: PsychState) =>
     applySubjectPsychologyToEncounter(
       combatWith([
@@ -220,9 +219,8 @@ test('Wave 29 — the refactor preserves partial-health application for every st
     'inmate_29'
   ).units[0];
   assert.equal(floor.attack, 1);
-});
-
-test('Wave 29 — Ludi Asyli fields the exported base template and keeps the generated shield at 0', () => {
+}],
+  ['Wave 29 — Ludi Asyli fields the exported base template and keeps the generated shield at 0', () => {
   const base = createInitialCampaign(PROFILE);
   const state = createCombatEncounter(base.nations[0], 'gladiator_games', base, {
     spectator: true,
@@ -249,9 +247,8 @@ test('Wave 29 — Ludi Asyli fields the exported base template and keeps the gen
     },
     previewPsychArenaStats('steady', LUDI_ASYLI_FIGHTER_BASE)
   );
-});
-
-test('Wave 29 — stateOf follows an enslaved inmate’s twin, which is what the Polity line shows', () => {
+}],
+  ['Wave 29 — stateOf follows an enslaved inmate’s twin, which is what the Polity line shows', () => {
   const base = createInitialCampaign(PROFILE);
   const campaign: CampaignState = {
     ...base,
@@ -262,9 +259,8 @@ test('Wave 29 — stateOf follows an enslaved inmate’s twin, which is what the
   };
   assert.equal(stateOf(campaign, 'i_twin'), 'feral');
   assert.equal(psychStateLabel(stateOf(campaign, 'i_twin')), 'Feral — +15% attack (min +2), −10% max HP');
-});
-
-test('Wave 29 — OfficePracticesPanel renders the Psychiatrist live Ludi Asyli preview inside the collapsible body', async () => {
+}],
+  ['Wave 29 — OfficePracticesPanel renders the Psychiatrist live Ludi Asyli preview inside the collapsible body', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(
     panel.includes("import { LUDI_ASYLI_FIGHTER_BASE } from '../game/combatEngine';"),
@@ -301,9 +297,8 @@ test('Wave 29 — OfficePracticesPanel renders the Psychiatrist live Ludi Asyli 
   assert.ok(previewBlock.includes('office-psych-arena-preview'), 'preview is gated on the Psychiatrist view');
   assert.equal(body.split('data-testid="office-psych-arena-preview"').length - 1, 1);
   assert.ok(panel.includes('hidden={!open}'), 'the body stays hidden when the card is collapsed');
-});
-
-test('Wave 29 — PolityView’s asylum list shows the effective psych state with a per-inmate test id', async () => {
+}],
+  ['Wave 29 — PolityView’s asylum list shows the effective psych state with a per-inmate test id', async () => {
   const polity = await read('src/components/PolityView.tsx');
   assert.ok(
     polity.includes("import { psychStateLabel, stateOf } from '../game/officePractices';"),
@@ -331,4 +326,32 @@ test('Wave 29 — PolityView’s asylum list shows the effective psych state wit
   const stateCall = polity.indexOf('const psychState = stateOf(campaign, inmate.id);');
   const testId = polity.indexOf('data-testid={`inmate-psych-state-${inmate.id}`}');
   assert.ok(listStart >= 0 && stateCall > listStart && testId > stateCall, 'state is computed inside the asylum list');
+}],
+];
+
+
+
+
+
+
+
+
+test('wave29AsylumPreview.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave29AsylumPreview.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,10 +1,12 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('OfficePracticesPanel derives aether capacity, sanitized stock, pips and headroom from the engine', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['OfficePracticesPanel derives aether capacity, sanitized stock, pips and headroom from the engine', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(
     panel.includes("import { aetherCapacity } from '../game/diplomacyEngine';"),
@@ -20,9 +22,8 @@ test('OfficePracticesPanel derives aether capacity, sanitized stock, pips and he
   ]) {
     assert.ok(panel.includes(token), `panel computes ${token}`);
   }
-});
-
-test('OfficePracticesPanel renders aether pips only inside the Libitinarius view body', async () => {
+}],
+  ['OfficePracticesPanel renders aether pips only inside the Libitinarius view body', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   const bodyStart = panel.indexOf('id={`office-practice-body-${view.id}`}');
   assert.ok(bodyStart >= 0, 'view body is present');
@@ -56,9 +57,8 @@ test('OfficePracticesPanel renders aether pips only inside the Libitinarius view
   ]) {
     assert.ok(pipsBlock.includes(token), `aether strip includes ${token}`);
   }
-});
-
-test('PolityView Rehabilitation button blocks repeat care for the same inmate cycle and keeps the callback wired', async () => {
+}],
+  ['PolityView Rehabilitation button blocks repeat care for the same inmate cycle and keeps the callback wired', async () => {
   const polity = await read('src/components/PolityView.tsx');
   const testId = 'data-testid={`inmate-rehabilitate-${inmate.id}`}';
   const testIdAt = polity.indexOf(testId);
@@ -83,4 +83,27 @@ test('PolityView Rehabilitation button blocks repeat care for the same inmate cy
   ]) {
     assert.ok(button.includes(token), `Rehabilitation button includes ${token}`);
   }
+}],
+];
+
+
+
+test('wave24CareClarityUi.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave24CareClarityUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

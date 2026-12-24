@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,7 +105,8 @@ function passAllVettingInquiries(initial: CampaignState): CampaignState {
 // 1. 5-Stage Progression, Citizenship Landing, first_arena, and Stat Floors
 // ============================================================================
 
-test('5-stage ProgressionStage advances vetting -> citizen (20% Dom) -> magistrate -> domus -> hegemon without skipping citizen', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['5-stage ProgressionStage advances vetting -> citizen (20% Dom) -> magistrate -> domus -> hegemon without skipping citizen', () => {
   // Stage 1: vetting
   let state = createInitialCampaign(BASE_PROFILE);
   assert.equal(deriveProgressionStage(state), 'vetting');
@@ -206,9 +208,8 @@ test('5-stage ProgressionStage advances vetting -> citizen (20% Dom) -> magistra
 
   const hegemonByOffice: CampaignState = { ...state, currentOfficeId: 'scientist' };
   assert.equal(deriveProgressionStage(hegemonByOffice), 'hegemon');
-});
-
-test('first_arena objective ignores legacy auto-tournaments and completes strictly on gladiatorWins > 0', () => {
+}],
+  ['first_arena objective ignores legacy auto-tournaments and completes strictly on gladiatorWins > 0', () => {
   let state = completeVettingDuel(passAllVettingInquiries(createInitialCampaign(BASE_PROFILE)));
   const withAutoTournamentsOnly: CampaignState = {
     ...state,
@@ -236,9 +237,8 @@ test('first_arena objective ignores legacy auto-tournaments and completes strict
   assert.equal(state.gladiatorWins, 1);
   const postWinObj = getCampaignObjectives(state).find((o) => o.id === 'first_arena');
   assert.equal(postWinObj?.done, true, 'first_arena must complete once gladiatorWins > 0');
-});
-
-test('INT >= 5 and CHA >= 5 playable stat floors prevent courtship and office soft-locks across roles, traits, and seeds', () => {
+}],
+  ['INT >= 5 and CHA >= 5 playable stat floors prevent courtship and office soft-locks across roles, traits, and seeds', () => {
   const traitIds = CHARACTER_TRAITS.map((t) => t.id);
   for (const role of CITIZEN_ROLES) {
     // Test deterministic unrolled baseline with lowest-INT/CHA traits
@@ -284,13 +284,8 @@ test('INT >= 5 and CHA >= 5 playable stat floors prevent courtship and office so
     }
   }
   assert.ok(traitIds.length >= 6);
-});
-
-// ============================================================================
-// 2. Save-Tampering & Stage-Gating Enforcement
-// ============================================================================
-
-test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage and clamps tampered theaters & grants', () => {
+}],
+  ['coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage and clamps tampered theaters & grants', () => {
   const unvetted = createInitialCampaign(BASE_PROFILE);
 
   // Tamper 1: unvetted save claiming hegemon stage, wartable theater, and permanent grant
@@ -377,9 +372,8 @@ test('coerceSavePayload (via parseImportedSaveJson) recomputes progressionStage 
   assert.equal(nonVettingCombat.ok, true);
   assert.equal(nonVettingCombat.payload?.combat, null);
   assert.equal(nonVettingCombat.payload?.theater, 'world3d');
-});
-
-test('canPerformStageGatedAction and canLaunchCombatMission block out-of-stage actions', () => {
+}],
+  ['canPerformStageGatedAction and canLaunchCombatMission block out-of-stage actions', () => {
   const unvetted = createInitialCampaign(BASE_PROFILE);
   const tamperedImperatorUnvetted: CampaignState = {
     ...unvetted,
@@ -428,13 +422,8 @@ test('canPerformStageGatedAction and canLaunchCombatMission block out-of-stage a
     canPerformStageGatedAction(hegemonImperator, 'declare_war', 'wartable').allowed,
     true
   );
-});
-
-// ============================================================================
-// 3. getCharacterPortrait Across All 17 Character Groups & Disk Assets
-// ============================================================================
-
-test('getCharacterPortrait resolves all 17 character groups and variants to valid, existing ASSET_PATHS files', () => {
+}],
+  ['getCharacterPortrait resolves all 17 character groups and variants to valid, existing ASSET_PATHS files', () => {
   const validAssetUrls = new Set<string>(Object.values(ASSET_PATHS));
   const assertValidPortrait = (url: string, label: string) => {
     assert.ok(validAssetUrls.has(url), `${label}: "${url}" is not in ASSET_PATHS`);
@@ -538,13 +527,8 @@ test('getCharacterPortrait resolves all 17 character groups and variants to vali
   for (const archetype of ['Examinator Proctor', 'Barbarian Warlord', 'Regulator Enforcer', 'Murmillo']) {
     assertValidPortrait(getCharacterPortrait('enemy', { archetype }), `enemy(${archetype})`);
   }
-});
-
-// ============================================================================
-// 4. Atlantis Doctrine Invariants
-// ============================================================================
-
-test('Atlantis doctrine invariants: ch3_iron_throne, apotheosis_divus, proclaimDivus, audienceEngine, and §A.5 vs §A.10', () => {
+}],
+  ['Atlantis doctrine invariants: ch3_iron_throne, apotheosis_divus, proclaimDivus, audienceEngine, and §A.5 vs §A.10', () => {
   // 1) ch3_iron_throne preserves Markus Vellus's Shadow Chancery
   const ch3 = NARRATIVE_CHAPTERS.find((c) => c.id === 'ch_3_betrayal');
   assert.ok(ch3, 'ch_3_betrayal chapter must exist');
@@ -655,13 +639,8 @@ test('Atlantis doctrine invariants: ch3_iron_throne, apotheosis_divus, proclaimD
   assert.ok(secA5 && secA10, 'both §A.5 and §A.10 must be codified separately');
   assert.match(secA5!.law, /40%.*30%.*20%.*10%/);
   assert.match(secA10!.law, /Markus Vellus.*Manus Velium.*§2\.10.*50%.*25%.*15%.*10%/i);
-});
-
-// ============================================================================
-// AP Combat: every mission type runs through the real tactical engine
-// ============================================================================
-
-test('all five mission types run AP combat: 6x5 deployment, movement, ability, enemy turn', () => {
+}],
+  ['all five mission types run AP combat: 6x5 deployment, movement, ability, enemy turn', () => {
   const citizen = completeVettingDuel(passAllVettingInquiries(createInitialCampaign(BASE_PROFILE)));
   const nation = citizen.nations[0];
   const missions = ['vetting_duel', 'brawl', 'gladiator_games', 'siege', 'assassination'] as const;
@@ -748,4 +727,48 @@ test('all five mission types run AP combat: 6x5 deployment, movement, ability, e
       assert.equal(refreshedHero.hasMoved, false);
     }
   }
+}],
+];
+
+
+
+// ============================================================================
+// 2. Save-Tampering & Stage-Gating Enforcement
+// ============================================================================
+
+
+
+// ============================================================================
+// 3. getCharacterPortrait Across All 17 Character Groups & Disk Assets
+// ============================================================================
+
+
+// ============================================================================
+// 4. Atlantis Doctrine Invariants
+// ============================================================================
+
+
+// ============================================================================
+// AP Combat: every mission type runs through the real tactical engine
+// ============================================================================
+
+
+test('overhaulAcceptance.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'overhaulAcceptance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

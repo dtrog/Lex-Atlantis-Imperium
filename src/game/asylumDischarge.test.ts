@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -34,7 +35,8 @@ function inmate(over: Partial<AsylumInmate>): AsylumInmate {
   };
 }
 
-test('W2-PSYCH-01 — a steady, whole inmate is discharged and returns to the household as the same heir', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W2-PSYCH-01 — a steady, whole inmate is discharged and returns to the household as the same heir', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), dynasty: { ...createInitialCampaign(PROFILE).dynasty, heirs: [] } };
   const withInmate: CampaignState = { ...base, asylumInmates: [inmate({})] };
 
@@ -74,9 +76,8 @@ test('W2-PSYCH-01 — a steady, whole inmate is discharged and returns to the ho
     ['inm2'],
     'the spectacle list is derived from asylumInmates and drops the discharged id'
   );
-});
-
-test('W2-PSYCH-01 — below the band and enslaved inmates are refused with the state untouched', () => {
+}],
+  ['W2-PSYCH-01 — below the band and enslaved inmates are refused with the state untouched', () => {
   const base = createInitialCampaign(PROFILE);
   const below: CampaignState = {
     ...base,
@@ -109,9 +110,8 @@ test('W2-PSYCH-01 — below the band and enslaved inmates are refused with the s
   assert.match(feralRefused.message, /not steady/);
 
   assert.equal(dischargeInmate(base, 'ghost').ok, false);
-});
-
-test('W2-PSYCH-01 — a legacy save with no psychState reads steady and discharges', () => {
+}],
+  ['W2-PSYCH-01 — a legacy save with no psychState reads steady and discharges', () => {
   const base = createInitialCampaign(PROFILE);
   const legacy: CampaignState = {
     ...base,
@@ -125,9 +125,8 @@ test('W2-PSYCH-01 — a legacy save with no psychState reads steady and discharg
   const returned = res.state.dynasty.heirs.find((h) => h.id === 'heir_legacy');
   assert.ok(returned);
   assert.equal(returned.psychState, 'steady');
-});
-
-test('W2-PSYCH-01 — citizens and spouses return to their own roster, not to somebody else’s', () => {
+}],
+  ['W2-PSYCH-01 — citizens and spouses return to their own roster, not to somebody else’s', () => {
   const base = createInitialCampaign(PROFILE);
   const citizenInmate: CampaignState = {
     ...base,
@@ -156,9 +155,8 @@ test('W2-PSYCH-01 — citizens and spouses return to their own roster, not to so
     assert.equal(spouse.state.asylumInmates.length, 0);
     assert.equal(spouse.state.dynasty.heirs.length, base.dynasty.heirs.length, 'no stray heir is created for a spouse');
   }
-});
-
-test('W2-PSYCH-87-01 — the same heir walks out: the full record survives admission, care and discharge', () => {
+}],
+  ['W2-PSYCH-87-01 — the same heir walks out: the full record survives admission, care and discharge', () => {
   const base = createInitialCampaign(PROFILE);
   const seededHeir: DynastyHeir = {
     id: 'heir_snapshot',
@@ -272,9 +270,8 @@ test('W2-PSYCH-87-01 — the same heir walks out: the full record survives admis
     return rest;
   };
   assert.deepEqual(withoutCondition(returned), withoutCondition(preCollapse));
-});
-
-test('W2-PSYCH-87-01 — an inmate with no heirSnapshot keeps the legacy minimal rebuild', () => {
+}],
+  ['W2-PSYCH-87-01 — an inmate with no heirSnapshot keeps the legacy minimal rebuild', () => {
   const base = createInitialCampaign(PROFILE);
   const legacy: CampaignState = {
     ...base,
@@ -314,9 +311,8 @@ test('W2-PSYCH-87-01 — an inmate with no heirSnapshot keeps the legacy minimal
   assert.equal(rebuilt.persona, undefined, 'the legacy rebuild invents no persona');
   assert.equal(rebuilt.combatXp, undefined);
   assert.equal(rebuilt.madchen, undefined);
-});
-
-test('W2-PSYCH-87-01 — the Psychiatrist operative collapse also carries the heir snapshot', () => {
+}],
+  ['W2-PSYCH-87-01 — the Psychiatrist operative collapse also carries the heir snapshot', () => {
   const base = createInitialCampaign(PROFILE);
   const heir: DynastyHeir = {
     id: 'heir_operative_snapshot',
@@ -354,4 +350,31 @@ test('W2-PSYCH-87-01 — the Psychiatrist operative collapse also carries the he
   assert.equal(state.dynasty.heirs.length, 0, 'the broken heir leaves the roster');
   assert.equal(state.asylumInmates.length, 1, 'the operative commits one inmate');
   assert.deepEqual(state.asylumInmates[0].heirSnapshot, heir, 'the operative inmate carries the pre-collapse record');
+}],
+];
+
+
+
+
+
+
+
+test('asylumDischarge.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'asylumDischarge.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

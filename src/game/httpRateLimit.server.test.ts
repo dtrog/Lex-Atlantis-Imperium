@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import net from 'node:net';
@@ -128,94 +129,123 @@ function rawHttpRequest(port: number, requestLine: string, body = ''): Promise<R
   });
 }
 
-test(
-  'H12: the real server charges every alias to the LLM tier',
-  { timeout: 90_000 },
-  async () => {
-    const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
-      cwd: process.cwd(),
-      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    try {
-      const port = await waitForPort(child);
-      const base = `http://127.0.0.1:${port}`;
+// Both real-server cases keep their original 90s per-case watchdog; the aggregate
+// registration owns the sum of both boot budgets (2 × 90s + margin).
+const CASES: Array<[caseName: string, run: () => void | Promise<void>, timeoutMs?: number]> = [
+  ['H12: the real server charges every alias to the LLM tier', async () => {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    const port = await waitForPort(child);
+    const base = `http://127.0.0.1:${port}`;
 
-      // Tier-header matrix: GET only, so no POST handler (and no provider) is reached.
-      // 8 LLM-bucket takes, 4 general-bucket takes — both far below their limits.
-      const matrix: Array<{ path: string; limit: string; status: number }> = [
-        { path: '/api/chat', limit: '12', status: 404 },
-        { path: '/API/CHAT', limit: '12', status: 404 },
-        { path: '/api/chat/', limit: '12', status: 404 },
-        { path: '/api/chat?x=1', limit: '12', status: 404 },
-        { path: '/API/CHAT/?x=1', limit: '12', status: 404 },
-        { path: '/api//chat', limit: '12', status: 404 },
-        { path: '/Api/Audience/', limit: '12', status: 404 },
-        { path: '/api/geopolitics-news/AUTO/', limit: '12', status: 404 },
-        { path: '/api/docs', limit: '60', status: 200 },
-        { path: '/API/DOCS', limit: '60', status: 200 },
-        { path: '/api/llm-config', limit: '60', status: 200 },
-        { path: '/API/LLM-CONFIG/', limit: '60', status: 200 },
-      ];
-      for (const row of matrix) {
-        const res = await fetch(`${base}${row.path}`);
-        const body = await res.text();
-        assert.equal(res.headers.get('ratelimit-limit'), row.limit, `RateLimit-Limit for ${row.path}`);
-        assert.equal(res.status, row.status, `status for ${row.path}: ${body.slice(0, 200)}`);
-      }
-
-      // Spend-free handler-reach proof: `{}` has no `message`, so the chat handler
-      // returns 400 before the provider-config check and before any provider call.
-      for (const path of ['/API/CHAT', '/api/chat/']) {
-        const res = await fetch(`${base}${path}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: '{}',
-        });
-        const body = await res.json();
-        assert.equal(res.headers.get('ratelimit-limit'), '12', `RateLimit-Limit for POST ${path}`);
-        assert.equal(res.status, 400, `status for POST ${path}`);
-        assert.deepEqual(body, { error: 'Message text is required.' });
-      }
-    } finally {
-      await stopServer(child);
+    // Tier-header matrix: GET only, so no POST handler (and no provider) is reached.
+    // 8 LLM-bucket takes, 4 general-bucket takes — both far below their limits.
+    const matrix: Array<{ path: string; limit: string; status: number }> = [
+      { path: '/api/chat', limit: '12', status: 404 },
+      { path: '/API/CHAT', limit: '12', status: 404 },
+      { path: '/api/chat/', limit: '12', status: 404 },
+      { path: '/api/chat?x=1', limit: '12', status: 404 },
+      { path: '/API/CHAT/?x=1', limit: '12', status: 404 },
+      { path: '/api//chat', limit: '12', status: 404 },
+      { path: '/Api/Audience/', limit: '12', status: 404 },
+      { path: '/api/geopolitics-news/AUTO/', limit: '12', status: 404 },
+      { path: '/api/docs', limit: '60', status: 200 },
+      { path: '/API/DOCS', limit: '60', status: 200 },
+      { path: '/api/llm-config', limit: '60', status: 200 },
+      { path: '/API/LLM-CONFIG/', limit: '60', status: 200 },
+    ];
+    for (const row of matrix) {
+      const res = await fetch(`${base}${row.path}`);
+      const body = await res.text();
+      assert.equal(res.headers.get('ratelimit-limit'), row.limit, `RateLimit-Limit for ${row.path}`);
+      assert.equal(res.status, row.status, `status for ${row.path}: ${body.slice(0, 200)}`);
     }
-  },
-);
 
-test(
-  'H16: absolute-form request targets are charged the LLM tier and reach the chat handler',
-  { timeout: 90_000 },
-  async () => {
-    const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
-      cwd: process.cwd(),
-      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    try {
-      const port = await waitForPort(child);
-      // Spend-free: `{}` is rejected by the `/api/chat` handler with 400 before any
-      // provider-config check or provider call; never send a non-empty `message`.
-      for (const target of [
-        `http://127.0.0.1:${port}/api/chat`,
-        `HTTP://127.0.0.1:${port}/API/CHAT/?x=1`,
-      ]) {
-        const res = await rawHttpRequest(port, `POST ${target} HTTP/1.1`, '{}');
-        assert.equal(res.headers['ratelimit-limit'], '12', `RateLimit-Limit for POST ${target}`);
-        assert.equal(res.status, 400, `status for POST ${target}: ${res.body.slice(0, 200)}`);
-        assert.deepEqual(JSON.parse(res.body), { error: 'Message text is required.' });
-      }
-      // Absolute-form general routes stay on the general bucket.
-      for (const target of [
-        `http://127.0.0.1:${port}/api/docs`,
-        `http://127.0.0.1:${port}/api/llm-config`,
-      ]) {
-        const res = await rawHttpRequest(port, `GET ${target} HTTP/1.1`);
-        assert.equal(res.headers['ratelimit-limit'], '60', `RateLimit-Limit for GET ${target}`);
-        assert.equal(res.status, 200, `status for GET ${target}`);
-      }
-    } finally {
-      await stopServer(child);
+    // Spend-free handler-reach proof: `{}` has no `message`, so the chat handler
+    // returns 400 before the provider-config check and before any provider call.
+    for (const path of ['/API/CHAT', '/api/chat/']) {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      const body = await res.json();
+      assert.equal(res.headers.get('ratelimit-limit'), '12', `RateLimit-Limit for POST ${path}`);
+      assert.equal(res.status, 400, `status for POST ${path}`);
+      assert.deepEqual(body, { error: 'Message text is required.' });
     }
-  },
-);
+  } finally {
+    await stopServer(child);
+  }
+  }, 90000],
+  ['H16: absolute-form request targets are charged the LLM tier and reach the chat handler', async () => {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DISABLE_HMR: 'true' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    const port = await waitForPort(child);
+    // Spend-free: `{}` is rejected by the `/api/chat` handler with 400 before any
+    // provider-config check or provider call; never send a non-empty `message`.
+    for (const target of [
+      `http://127.0.0.1:${port}/api/chat`,
+      `HTTP://127.0.0.1:${port}/API/CHAT/?x=1`,
+    ]) {
+      const res = await rawHttpRequest(port, `POST ${target} HTTP/1.1`, '{}');
+      assert.equal(res.headers['ratelimit-limit'], '12', `RateLimit-Limit for POST ${target}`);
+      assert.equal(res.status, 400, `status for POST ${target}: ${res.body.slice(0, 200)}`);
+      assert.deepEqual(JSON.parse(res.body), { error: 'Message text is required.' });
+    }
+    // Absolute-form general routes stay on the general bucket.
+    for (const target of [
+      `http://127.0.0.1:${port}/api/docs`,
+      `http://127.0.0.1:${port}/api/llm-config`,
+    ]) {
+      const res = await rawHttpRequest(port, `GET ${target} HTTP/1.1`);
+      assert.equal(res.headers['ratelimit-limit'], '60', `RateLimit-Limit for GET ${target}`);
+      assert.equal(res.status, 200, `status for GET ${target}`);
+    }
+  } finally {
+    await stopServer(child);
+  }
+  }, 90000],
+];
+
+test('src/game/httpRateLimit.server.test.ts — 2 cases', { timeout: 210000 }, async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run, timeoutMs] of CASES) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      if (timeoutMs === undefined) {
+        await run();
+      } else {
+        // The per-case watchdog mirrors the original test(name, { timeout }, fn) guard:
+        // the aggregate registration has one outer budget so both server boots are covered.
+        await Promise.race([
+          run(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`case timed out after ${timeoutMs}ms`)), timeoutMs);
+          }),
+        ]);
+      }
+    } catch (error) {
+      failures.push({ caseName, error });
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'src/game/httpRateLimit.server.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

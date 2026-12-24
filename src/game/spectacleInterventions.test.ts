@@ -1,15 +1,20 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCombatEncounter } from './combatEngine';
 import { createInitialCampaign } from './strategyEngine';
 import {
   doseCombatEffect,
+  SPECTACLE_DOSE_CAP,
+  SPECTACLE_DOSE_GAIN_MULTIPLIERS,
   SPECTACLE_INTERVENTION_COSTS,
   interventionEntry,
   interventionUsed,
   spectacleBuyMob,
   spectacleBeastUnleashed,
   spectacleDose,
+  spectacleDoseCount,
+  spectacleDoseRoll,
   spectacleInterventionAvailable,
   spectacleMobBought,
   spectacleSabotage,
@@ -89,7 +94,8 @@ function makeSpectacleCombat(campaign: CampaignState) {
   });
 }
 
-test('spectacleDose buffs the fighter and drains vice stock with addiction', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['spectacleDose buffs the fighter and drains vice stock with addiction', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const before = combat.units.find((u) => u.faction === 'player')!;
@@ -106,9 +112,8 @@ test('spectacleDose buffs the fighter and drains vice stock with addiction', () 
     'the heir accrues dependence'
   );
   assert.ok(res.combat.logs[0].text.includes('soma'), 'the exchange is logged');
-});
-
-test('spectacleDose refuses when the vice supply is empty', () => {
+}],
+  ['spectacleDose refuses when the vice supply is empty', () => {
   const campaign = makeSpectacleCampaign();
   const empty: CampaignState = {
     ...campaign,
@@ -118,9 +123,8 @@ test('spectacleDose refuses when the vice supply is empty', () => {
   const res = spectacleDose(empty, combat, 'soma');
   assert.equal(res.ok, false);
   assert.match(res.message, /No soma in the vice supply/i);
-});
-
-test('spectacleSabotage debuffs the opponent and costs DA and suspicion', () => {
+}],
+  ['spectacleSabotage debuffs the opponent and costs DA and suspicion', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const before = combat.units.find((u) => u.faction === 'enemy')!;
@@ -135,9 +139,8 @@ test('spectacleSabotage debuffs the opponent and costs DA and suspicion', () => 
   assert.equal(res.campaign.imperialSuspicion, (campaign.imperialSuspicion ?? 0) + 3, 'sabotage raises suspicion');
   assert.ok(res.campaign.ethicalScore < campaign.ethicalScore, 'sabotage stains ethics');
   assert.match(res.combat.logs[0].text, /doctored water bucket/i, 'the sabotage is logged');
-});
-
-test('spectacleSabotage refuses the comfort method when the district is closed', () => {
+}],
+  ['spectacleSabotage refuses the comfort method when the district is closed', () => {
   const campaign = makeSpectacleCampaign();
   const closed: CampaignState = {
     ...campaign,
@@ -147,9 +150,8 @@ test('spectacleSabotage refuses the comfort method when the district is closed',
   const res = spectacleSabotage(closed, combat, 'comfort');
   assert.equal(res.ok, false);
   assert.match(res.message, /comfort district is closed/i);
-});
-
-test("dosing the player's Mädchen builds her dependence like any other heir", () => {
+}],
+  ["dosing the player's Mädchen builds her dependence like any other heir", () => {
   const base = makeSpectacleCampaign();
   const heir = {
     ...base.dynasty.heirs[0],
@@ -174,9 +176,8 @@ test("dosing the player's Mädchen builds her dependence like any other heir", (
     (res.campaign.dynasty.heirs[0].drugAddiction ?? 0) > 0,
     'the Mädchen accrues dependence like any child on the sand'
   );
-});
-
-test('a dose that fells the fighter settles the card immediately', () => {
+}],
+  ['a dose that fells the fighter settles the card immediately', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = {
     ...base,
@@ -200,9 +201,8 @@ test('a dose that fells the fighter settles the card immediately', () => {
   assert.equal(res.ok, true, res.message);
   assert.equal(res.combat.phase, 'defeat', 'the sand has settled when the fighter drops');
   assert.equal(res.combat.units.find((u) => u.faction === 'player')?.hp, 0);
-});
-
-test('spectacleSabotage with the comfort district costs 150 DA and weakens the opponent', () => {
+}],
+  ['spectacleSabotage with the comfort district costs 150 DA and weakens the opponent', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = {
     ...base,
@@ -218,9 +218,8 @@ test('spectacleSabotage with the comfort district costs 150 DA and weakens the o
   const after = res.combat.units.find((u) => u.id === enemy.id)!;
   assert.ok(after.attack < enemy.attack, 'comfort distraction costs the opponent attack');
   assert.ok(after.hp < enemy.hp, 'and bloodies them');
-});
-
-test('spectacleDose with alcohol costs 25 DA and consumes tavern stock', () => {
+}],
+  ['spectacleDose with alcohol costs 25 DA and consumes tavern stock', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = {
     ...base,
@@ -232,49 +231,32 @@ test('spectacleDose with alcohol costs 25 DA and consumes tavern stock', () => {
   assert.equal(res.ok, true, res.message);
   assert.equal(res.campaign.dinarii, 100 - 25, 'a round costs 25 DA');
   assert.equal(res.campaign.tavernState?.stock, 2, 'one drink is consumed');
-});
-
-test('spectacleDose refuses a dry tavern', () => {
+}],
+  ['spectacleDose refuses a dry tavern', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = { ...base, dinarii: 100, tavernState: { ...base.tavernState!, stock: 0 } };
   const combat = makeSpectacleCombat(campaign);
   const res = spectacleDose(campaign, combat, 'alcohol');
   assert.equal(res.ok, false);
   assert.match(res.message, /tavern is dry/i);
-});
-
-test('spectacleDose is refused once the bout has settled', () => {
+}],
+  ['spectacleDose is refused once the bout has settled', () => {
   const campaign = makeSpectacleCampaign();
   let combat = makeSpectacleCombat(campaign);
   combat = { ...combat, phase: 'victory' as const };
   const res = spectacleDose(campaign, combat, 'soma');
   assert.equal(res.ok, false);
   assert.match(res.message, /already settled/i);
-});
-
-test('spectacleSabotage is refused when no opponent remains on the sand', () => {
+}],
+  ['spectacleSabotage is refused when no opponent remains on the sand', () => {
   const campaign = makeSpectacleCampaign();
   let combat = makeSpectacleCombat(campaign);
   combat = { ...combat, units: combat.units.filter((u) => u.faction === 'player') };
   const res = spectacleSabotage(campaign, combat, 'chemical');
   assert.equal(res.ok, false);
   assert.match(res.message, /No opponent/i);
-});
-
-// ---------------------------------------------------------------------------
-// The sovereign's showman verbs (A-11, A-12)
-// ---------------------------------------------------------------------------
-
-function victoryCombat(campaign: CampaignState) {
-  const combat = makeSpectacleCombat(campaign);
-  return {
-    ...combat,
-    phase: 'victory' as const,
-    units: combat.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
-  };
-}
-
-test('spectacleUnleashBeast looses one wolf for 180 DA, +3 suspicion and −4 ethics (A-11)', () => {
+}],
+  ['spectacleUnleashBeast looses one wolf for 180 DA, +3 suspicion and −4 ethics (A-11)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const enemiesBefore = combat.units.filter((u) => u.faction === 'enemy').length;
@@ -302,9 +284,8 @@ test('spectacleUnleashBeast looses one wolf for 180 DA, +3 suspicion and −4 et
   assert.match(twice.message, /already been loosed/i);
   assert.deepEqual(twice.campaign, res.campaign, 'a refusal changes nothing');
   assert.deepEqual(twice.combat, res.combat);
-});
-
-test('spectacleUnleashBeast prices each beast and scales the chimera', () => {
+}],
+  ['spectacleUnleashBeast prices each beast and scales the chimera', () => {
   const campaign = { ...makeSpectacleCampaign(), dinarii: 1000 };
   const chimera = spectacleUnleashBeast(campaign, makeSpectacleCombat(campaign), 'chimera');
   assert.equal(chimera.ok, true, chimera.message);
@@ -319,9 +300,8 @@ test('spectacleUnleashBeast prices each beast and scales the chimera', () => {
   assert.equal(lion.campaign.dinarii, 1000 - SPECTACLE_INTERVENTION_COSTS.unleash_lion);
   const lionUnit = lion.combat.units.find((u) => u.faction === 'enemy' && u.id.startsWith('beast_unleashed_'))!;
   assert.deepEqual([lionUnit.hp, lionUnit.attack, lionUnit.armor], [88, 19, 3]);
-});
-
-test('spectacleUnleashBeast refuses without coin, after the card, or with no open sand (A-11)', () => {
+}],
+  ['spectacleUnleashBeast refuses without coin, after the card, or with no open sand (A-11)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
 
@@ -344,9 +324,8 @@ test('spectacleUnleashBeast refuses without coin, after the card, or with no ope
   const full = spectacleUnleashBeast(campaign, cramped, 'wolf');
   assert.equal(full.ok, false);
   assert.match(full.message, /No open sand/i);
-});
-
-test('spectacleBuyMob: laurels cost 150 DA and warm ethics once per bout (A-11)', () => {
+}],
+  ['spectacleBuyMob: laurels cost 150 DA and warm ethics once per bout (A-11)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const first = spectacleBuyMob(campaign, combat, 'laurels');
@@ -362,9 +341,8 @@ test('spectacleBuyMob: laurels cost 150 DA and warm ethics once per bout (A-11)'
   const chant = spectacleBuyMob(first.campaign, first.combat, 'chant');
   assert.equal(chant.ok, true, 'chant is a separate once-per-bout purchase');
   assert.equal(chant.campaign.dinarii, first.campaign.dinarii - SPECTACLE_INTERVENTION_COSTS.mob_chant);
-});
-
-test('spectacleBuyMob: chant costs 250 DA, +2 suspicion and +1 AP clamped at maxAp (A-11)', () => {
+}],
+  ['spectacleBuyMob: chant costs 250 DA, +2 suspicion and +1 AP clamped at maxAp (A-11)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const fighter = combat.units.find((u) => u.faction === 'player')!;
@@ -391,9 +369,8 @@ test('spectacleBuyMob: chant costs 250 DA, +2 suspicion and +1 AP clamped at max
   const twice = spectacleBuyMob(res.campaign, res.combat, 'chant');
   assert.equal(twice.ok, false);
   assert.match(twice.message, /already chanted/i);
-});
-
-test('F2: the buy_mob guard survives log eviction and a mid-bout save', () => {
+}],
+  ['F2: the buy_mob guard survives log eviction and a mid-bout save', () => {
   for (const kind of ['laurels', 'chant'] as const) {
     const campaign = makeSpectacleCampaign();
     const combat = makeSpectacleCombat(campaign);
@@ -439,9 +416,8 @@ test('F2: the buy_mob guard survives log eviction and a mid-bout save', () => {
       assert.equal(spectacleMobBought(reloaded, 'chant'), false);
     }
   }
-});
-
-test('spectacleVerdict refuses before the victory and after the thumbs (A-12)', () => {
+}],
+  ['spectacleVerdict refuses before the victory and after the thumbs (A-12)', () => {
   const campaign = makeSpectacleCampaign();
   const live = makeSpectacleCombat(campaign);
   const early = spectacleVerdict(campaign, live, 'spare');
@@ -455,9 +431,8 @@ test('spectacleVerdict refuses before the victory and after the thumbs (A-12)', 
   const second = spectacleVerdict(first.campaign, first.combat, 'spare');
   assert.equal(second.ok, false);
   assert.match(second.message, /already been given/i);
-});
-
-test('Wave 88 — a house-show dose charges the sovereign playerAddiction and feeds the overdose roll', () => {
+}],
+  ['Wave 88 — a house-show dose charges the sovereign playerAddiction and feeds the overdose roll', () => {
   const campaign = makeSpectacleCampaign();
   const soma = doseCombatEffect('soma').addiction;
   assert.equal(soma, 10, 'the soma dose charges the Cursus 10-point addiction');
@@ -509,9 +484,8 @@ test('Wave 88 — a house-show dose charges the sovereign playerAddiction and fe
   assert.equal(boutRes.ok, true, boutRes.message);
   assert.equal(boutRes.campaign.viceState!.playerAddiction, 7, 'a spectator-bout dose leaves playerAddiction alone');
   assert.ok((boutRes.campaign.dynasty.heirs[0].drugAddiction ?? 0) > 0, 'the heir still accrues the dependence');
-});
-
-test('a slay verdict stains the throne and queues the body without changing combat.phase (A-12)', () => {
+}],
+  ['a slay verdict stains the throne and queues the body without changing combat.phase (A-12)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = victoryCombat(campaign);
   const fallen = combat.units.find((u) => u.faction === 'enemy' && u.hp <= 0)!;
@@ -529,9 +503,8 @@ test('a slay verdict stains the throne and queues the body without changing comb
   assert.equal(remains[remains.length - 1].name, fallen.name, 'it records the enemy the sand already killed');
   assert.match(remains[remains.length - 1].cause, /thumbs on the sand/i);
   assert.equal(fallen.hp <= 0, true, 'who died does not change');
-});
-
-test('a spare verdict under a pragmatic Imperator buys suspicion relief; a sadistic one refuses it (A-12)', () => {
+}],
+  ['a spare verdict under a pragmatic Imperator buys suspicion relief; a sadistic one refuses it (A-12)', () => {
   const campaign = { ...makeSpectacleCampaign(), imperatorWickedness: 0, imperialSuspicion: 20 };
   const pragmatic = spectacleVerdict(campaign, victoryCombat(campaign), 'spare');
   assert.equal(pragmatic.ok, true, pragmatic.message);
@@ -550,9 +523,8 @@ test('a spare verdict under a pragmatic Imperator buys suspicion relief; a sadis
     'no suspicion relief under a sadistic Imperator'
   );
   assert.match(sadistic.message, /lip curls/i);
-});
-
-test('spectacleInterventionAvailable reports cost, phase and once-per-bout with a reason', () => {
+}],
+  ['spectacleInterventionAvailable reports cost, phase and once-per-bout with a reason', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeSpectacleCombat(campaign);
   const empty: ReturnType<typeof interventionEntry>[] = [];
@@ -584,21 +556,8 @@ test('spectacleInterventionAvailable reports cost, phase and once-per-bout with 
   assert.equal(spectacleInterventionAvailable(campaign, combat, empty, 'sabotage_chemical').cost, 120);
   assert.equal(spectacleInterventionAvailable(campaign, combat, empty, 'sabotage_comfort').cost, 150);
   assert.equal(spectacleBeastUnleashed(combat), false);
-});
-
-// ---------------------------------------------------------------------------
-// Wave 7 — house cards with a live arenaShow and no spectatorBout
-// ---------------------------------------------------------------------------
-
-function makeHouseShow(campaign: CampaignState): CombatState {
-  const ready = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
-  const started = startArenaShow(ready, campaign);
-  assert.ok(started.arenaShow, 'the house card starts a real-time show');
-  assert.equal(started.spectatorBout, undefined, 'a house card has no spectatorBout');
-  return started;
-}
-
-test('house arenaShow is a valid spectacle: dose prefers the living hero and uses a synthetic house identity', () => {
+}],
+  ['house arenaShow is a valid spectacle: dose prefers the living hero and uses a synthetic house identity', () => {
   const campaign = makeSpectacleCampaign();
   let combat = makeHouseShow(campaign);
   const heroBefore = combat.units.find((u) => u.id === 'hero')!;
@@ -649,9 +608,8 @@ test('house arenaShow is a valid spectacle: dose prefers the living hero and use
   const refused = spectacleDose(campaign, noHouse, 'soma');
   assert.equal(refused.ok, false);
   assert.match(refused.message, /Your fighter is not on the sand/i);
-});
-
-test('house arenaShow is a valid spectacle: alcohol still costs DA and consumes tavern stock', () => {
+}],
+  ['house arenaShow is a valid spectacle: alcohol still costs DA and consumes tavern stock', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = {
     ...base,
@@ -665,9 +623,8 @@ test('house arenaShow is a valid spectacle: alcohol still costs DA and consumes 
   assert.equal(res.campaign.dinarii, 100 - 25);
   assert.equal(res.campaign.tavernState?.stock, 1);
   assert.notEqual(res.combat.units.find((u) => u.id === 'hero')!.attack, before.attack);
-});
-
-test('house arenaShow sabotage still targets the first living enemy and charges the usual costs', () => {
+}],
+  ['house arenaShow sabotage still targets the first living enemy and charges the usual costs', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeHouseShow(campaign);
   const targetBefore = combat.units.find((u) => u.faction === 'enemy' && u.hp > 0)!;
@@ -680,9 +637,8 @@ test('house arenaShow sabotage still targets the first living enemy and charges 
   assert.equal(res.campaign.dinarii, campaign.dinarii - 120);
   assert.equal(res.campaign.imperialSuspicion, (campaign.imperialSuspicion ?? 0) + 3);
   assert.ok(res.combat.arenaShow, 'the runtime is untouched by the stat change');
-});
-
-test('spectacleInterventionAvailable accepts a live arenaShow without spectatorBout (and still denies no-show cards)', () => {
+}],
+  ['spectacleInterventionAvailable accepts a live arenaShow without spectatorBout (and still denies no-show cards)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = makeHouseShow(campaign);
   const ledger = [] as ReturnType<typeof interventionEntry>[];
@@ -712,9 +668,8 @@ test('spectacleInterventionAvailable accepts a live arenaShow without spectatorB
   assert.equal(deniedBeast.ok, false);
   const deniedMob = spectacleBuyMob(campaign, plain, 'laurels');
   assert.equal(deniedMob.ok, false);
-});
-
-test('spectacleBuyMob on a house show also stamps the 12 s teamBuff for both laurels and chant', () => {
+}],
+  ['spectacleBuyMob on a house show also stamps the 12 s teamBuff for both laurels and chant', () => {
   const campaign = makeSpectacleCampaign();
   const live = makeHouseShow(campaign);
   const played = advanceArenaShow(campaign, live, 500);
@@ -760,9 +715,8 @@ test('spectacleBuyMob on a house show also stamps the 12 s teamBuff for both lau
   assert.equal(oldMob.ok, true, oldMob.message);
   assert.equal(oldMob.combat.arenaShow, undefined);
   assert.equal(oldMob.combat.spectacleMobBought?.includes('laurels'), true);
-});
-
-test('the mob teamBuff is consumed by the next advance and expires after 12 s', () => {
+}],
+  ['the mob teamBuff is consumed by the next advance and expires after 12 s', () => {
   const campaign = makeSpectacleCampaign();
   // Make the roster unkillable for 12 s so the show does not finish and clear the buff first.
   const live = {
@@ -795,9 +749,8 @@ test('the mob teamBuff is consumed by the next advance and expires after 12 s', 
   assert.ok(atDeadline.combat.arenaShow!.teamBuff, 'now === expiresAt is still active');
   const expired = advanceArenaShow(atDeadline.campaign, atDeadline.combat, 50);
   assert.equal(expired.combat.arenaShow!.teamBuff, null, 'the buff expires once now > 12000');
-});
-
-test('spectacleUnleashBeast works on a house show and the engine lazily creates the new fighter', () => {
+}],
+  ['spectacleUnleashBeast works on a house show and the engine lazily creates the new fighter', () => {
   const campaign = makeSpectacleCampaign();
   const live = makeHouseShow(campaign);
   const before = live.units.length;
@@ -825,9 +778,8 @@ test('spectacleUnleashBeast works on a house show and the engine lazily creates 
     spectacleInterventionAvailable(res.campaign, res.combat, ledger, 'unleash_beast').available,
     false
   );
-});
-
-test('a lethal dose on a house show settles as a real fall: enemy tickets pay and the show ends in defeat', () => {
+}],
+  ['a lethal dose on a house show settles as a real fall: enemy tickets pay and the show ends in defeat', () => {
   const base = makeSpectacleCampaign();
   const campaign: CampaignState = {
     ...base,
@@ -888,9 +840,8 @@ test('a lethal dose on a house show settles as a real fall: enemy tickets pay an
   assert.ok(defeat, 'the overdose now emits a defeat event');
   assert.equal(defeat!.unitId, 'hero');
   assert.equal(defeat!.attackerId, undefined);
-});
-
-test('sabotage that fells the last enemy is a real fall: house tickets pay, then victory', () => {
+}],
+  ['sabotage that fells the last enemy is a real fall: house tickets pay, then victory', () => {
   const campaign = makeSpectacleCampaign();
   let live = makeHouseShow(campaign);
   const enemyId = live.units.find((u) => u.faction === 'enemy')!.id;
@@ -924,9 +875,8 @@ test('sabotage that fells the last enemy is a real fall: house tickets pay, then
   assert.equal(finished.combat.arenaShow!.lastFall?.victimId, enemyId);
   assert.ok(finished.combat.arenaShow!.handledDeaths?.includes(enemyId));
   assert.ok(finished.events.some((event) => event.kind === 'defeat' && event.unitId === enemyId));
-});
-
-test('the thumbs work on a finished house show with no spectatorBout (and still need victory)', () => {
+}],
+  ['the thumbs work on a finished house show with no spectatorBout (and still need victory)', () => {
   const campaign = makeSpectacleCampaign();
   const live = makeHouseShow(campaign);
   const early = spectacleVerdict(campaign, live, 'spare');
@@ -951,9 +901,8 @@ test('the thumbs work on a finished house show with no spectatorBout (and still 
   const denied = spectacleVerdict({ ...campaign }, { ...plain, phase: 'victory' }, 'slay');
   assert.equal(denied.ok, false);
   assert.match(denied.message, /No spectacle fight/i);
-});
-
-test('arenaShow beast spawn uses Euclidean clearance from players and enemies, deterministically', () => {
+}],
+  ['arenaShow beast spawn uses Euclidean clearance from players and enemies, deterministically', () => {
   const campaign = makeSpectacleCampaign();
   const base = makeHouseShow(campaign);
   // Keep only one player (the hero) so the clearance geometry is unambiguous.
@@ -1005,9 +954,8 @@ test('arenaShow beast spawn uses Euclidean clearance from players and enemies, d
   const none = spectacleUnleashBeast(campaign, blocked, 'wolf');
   assert.equal(none.ok, false);
   assert.match(none.message, /No open sand/i);
-});
-
-test('a humiliate verdict dresses every fallen opponent with a random prop and records no body (m06832)', () => {
+}],
+  ['a humiliate verdict dresses every fallen opponent with a random prop and records no body (m06832)', () => {
   const campaign = makeSpectacleCampaign();
   const combat = victoryCombat(campaign);
   const fallen = combat.units.filter((unit) => unit.faction === 'enemy' && unit.hp <= 0);
@@ -1034,4 +982,319 @@ test('a humiliate verdict dresses every fallen opponent with a random prop and r
   const second = spectacleVerdict(res.campaign, res.combat, 'slay');
   assert.equal(second.ok, false);
   assert.match(second.message, /already been given/i);
+}],
+  ['Wave 94 — same-turn doses climb 0→1→2→3 and the fourth is refused at the per-bout cap', () => {
+  const campaign = makeSpectacleCampaign();
+  // Turn 4 of a fresh show: none of the three soma doses is an overdose, so
+  // the ladder itself is what the stats show.
+  const show: CombatState = { ...makeHouseShow(campaign), turn: 4 };
+  const heroBefore = heroOf(show);
+  assert.equal(SPECTACLE_DOSE_CAP, 3);
+  assert.equal(spectacleDoseCount(show, 'hero', 'soma'), 0, 'a fresh show reads zero doses');
+  assert.equal(spectacleDoseCount(show, 'companion', 'soma'), 0, 'another fighter has its own counter');
+  assert.equal(spectacleDoseCount(show, 'hero', 'nectar'), 0, 'another substance has its own counter');
+
+  const first = spectacleDose(campaign, show, 'soma');
+  assert.equal(first.ok, true, first.message);
+  assert.equal(spectacleDoseCount(first.combat, 'hero', 'soma'), 1);
+  assert.equal(heroOf(first.combat).attack, heroBefore.attack + 3, 'dose 1 takes the full rung');
+  assert.equal(heroOf(first.combat).maxHp, heroBefore.maxHp + 4);
+  assert.equal(
+    first.campaign.viceState!.substances.soma.stock,
+    campaign.viceState!.substances.soma.stock - 1
+  );
+
+  const second = spectacleDose(first.campaign, first.combat, 'soma');
+  assert.equal(second.ok, true, second.message);
+  assert.equal(spectacleDoseCount(second.combat, 'hero', 'soma'), 2);
+  assert.equal(heroOf(second.combat).attack, heroBefore.attack + 5, 'dose 2 rounds +3 × 0.5 to +2');
+  assert.equal(heroOf(second.combat).maxHp, heroBefore.maxHp + 6, 'dose 2 rounds +4 × 0.5 to +2');
+  assert.equal(heroOf(second.combat).hp, heroOf(second.combat).maxHp, 'HP stays clamped to maxHp');
+
+  const third = spectacleDose(second.campaign, second.combat, 'soma');
+  assert.equal(third.ok, true, third.message);
+  assert.equal(spectacleDoseCount(third.combat, 'hero', 'soma'), 3);
+  assert.equal(heroOf(third.combat).attack, heroBefore.attack + 6, 'dose 3 rounds +3 × 0.25 to +1');
+  assert.equal(heroOf(third.combat).maxHp, heroBefore.maxHp + 7, 'dose 3 rounds +4 × 0.25 to +1');
+  assert.equal(heroOf(third.combat).hp, heroOf(third.combat).maxHp);
+  assert.equal(third.campaign.viceState!.playerAddiction, 30, 'habit charges the full 10 on every accepted dose');
+  assert.equal(
+    third.campaign.viceState!.substances.soma.stock,
+    campaign.viceState!.substances.soma.stock - 3
+  );
+  assert.equal(third.combat.arenaShow!.finished, false, 'three tolerated doses do not settle the show');
+  assert.equal(third.combat.phase, show.phase, 'a non-lethal ladder leaves the phase alone');
+
+  const refused = spectacleDose(third.campaign, third.combat, 'soma');
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /reached the soma dose cap \(3\/3 this bout\)/);
+  assert.equal(refused.campaign, third.campaign, 'a refusal never touches the stock or the habit');
+  assert.equal(refused.combat, third.combat, 'a refusal leaves the runtime untouched');
+  assert.equal(spectacleDoseCount(refused.combat, 'hero', 'soma'), 3);
+  assert.deepEqual(heroOf(refused.combat), heroOf(third.combat));
+}],
+  ['Wave 94 — the pure dose roll changes with the prior-dose count on identical fixed inputs', () => {
+  const campaign = makeSpectacleCampaign();
+  const combat: CombatState = { ...makeHouseShow(campaign), turn: 4 };
+  const fighter = { kind: 'player', id: 'hero' };
+  const r1 = spectacleDoseRoll(campaign, combat, fighter, 'soma', 0);
+  const r2 = spectacleDoseRoll(campaign, combat, fighter, 'soma', 1);
+  const r3 = spectacleDoseRoll(campaign, combat, fighter, 'soma', 2);
+  assert.notEqual(r1.seed, r2.seed);
+  assert.notEqual(r2.seed, r3.seed);
+  assert.notEqual(r1.roll, r2.roll, 'same turn and inputs: dose 2 must not replay the dose-1 roll');
+  assert.notEqual(r2.roll, r3.roll);
+  assert.equal(r1.risk, 18);
+  assert.equal(r2.risk, 26, '+8 risk per prior dose of the same compound');
+  assert.equal(r3.risk, 34);
+  assert.deepEqual(spectacleDoseRoll(campaign, combat, fighter, 'soma', 0), r1, 'deterministic for the same inputs');
+  assert.equal(r1.overdosed, false);
+  assert.equal(r3.overdosed, false);
+  // The default priorDoses argument reads the runtime count.
+  const stored: CombatState = {
+    ...combat,
+    arenaShow: { ...combat.arenaShow!, spectacleDoseCounts: { 'hero::soma': 1 } },
+  };
+  assert.deepEqual(spectacleDoseRoll(campaign, stored, fighter, 'soma'), r2);
+  // Turn 1's second soma rung is a hot dose at 27% — the widened ladder can flip the roll.
+  const turnOneSecond = spectacleDoseRoll(campaign, { ...combat, turn: 1 }, fighter, 'soma', 1);
+  assert.equal(turnOneSecond.overdosed, true);
+}],
+  ['Wave 94 — tolerance ladder: dose gains halve per rung (1, 0.5, 0.25) while habit, ethics and negatives stay full', () => {
+  const campaign = makeSpectacleCampaign();
+  const show: CombatState = { ...makeHouseShow(campaign), turn: 4 };
+  assert.deepEqual([...SPECTACLE_DOSE_GAIN_MULTIPLIERS], [1, 0.5, 0.25]);
+  const start = heroOf(show);
+  const ethicsBefore = campaign.ethicalScore;
+
+  const d1 = spectacleDose(campaign, show, 'soma');
+  assert.equal(d1.ok, true, d1.message);
+  assert.equal(heroOf(d1.combat).attack, start.attack + 3);
+  assert.equal(heroOf(d1.combat).maxHp, start.maxHp + 4);
+  assert.equal(heroOf(d1.combat).hp, start.hp + 4);
+  assert.equal(d1.campaign.viceState!.playerAddiction, 10);
+  assert.equal(d1.campaign.ethicalScore, ethicsBefore - 3);
+
+  const d2 = spectacleDose(d1.campaign, d1.combat, 'soma');
+  assert.equal(d2.ok, true, d2.message);
+  assert.equal(heroOf(d2.combat).attack, start.attack + 5);
+  assert.equal(heroOf(d2.combat).maxHp, start.maxHp + 6);
+  assert.equal(heroOf(d2.combat).hp, start.hp + 6);
+  assert.equal(d2.campaign.viceState!.playerAddiction, 20, 'full +10 habit on dose 2');
+  assert.equal(d2.campaign.ethicalScore, ethicsBefore - 6, 'full ethics penalty on dose 2');
+
+  const d3 = spectacleDose(d2.campaign, d2.combat, 'soma');
+  assert.equal(d3.ok, true, d3.message);
+  assert.equal(heroOf(d3.combat).attack, start.attack + 6);
+  assert.equal(heroOf(d3.combat).maxHp, start.maxHp + 7);
+  assert.equal(heroOf(d3.combat).hp, start.hp + 7);
+  assert.equal(d3.campaign.viceState!.playerAddiction, 30, 'full +10 habit on dose 3');
+  assert.equal(d3.campaign.ethicalScore, ethicsBefore - 9, 'full ethics penalty on dose 3');
+
+  // A negative stat gain is never softened: dust's −6 maxHp applies in full on
+  // both the first and the second rung (turn 3: neither dose overdoses).
+  const dustCampaign: CampaignState = {
+    ...makeSpectacleCampaign(),
+    viceState: {
+      ...campaign.viceState!,
+      substances: {
+        ...campaign.viceState!.substances,
+        dust: { ...campaign.viceState!.substances.dust, stock: 3 },
+      },
+    },
+  };
+  const dustStart = heroOf(makeHouseShow(dustCampaign));
+  const dust1 = spectacleDose(dustCampaign, { ...makeHouseShow(dustCampaign), turn: 3 }, 'dust');
+  assert.equal(dust1.ok, true, dust1.message);
+  assert.equal(heroOf(dust1.combat).attack, dustStart.attack + 5);
+  assert.equal(heroOf(dust1.combat).maxHp, dustStart.maxHp - 6);
+  const dust2 = spectacleDose(dust1.campaign, dust1.combat, 'dust');
+  assert.equal(dust2.ok, true, dust2.message);
+  assert.equal(heroOf(dust2.combat).attack, dustStart.attack + 8, 'dose 2 attack gain rounds +5 × 0.5 to +3');
+  assert.equal(heroOf(dust2.combat).maxHp, dustStart.maxHp - 12, 'the −6 maxHp is not halved');
+  assert.equal(dust2.campaign.viceState!.playerAddiction, 28, 'full 14 habit per dust dose');
+}],
+  ['Wave 94 — an overdose in the ladder keeps its full −6 attack / −12 HP hit and clamps HP at 0', () => {
+  const campaign = makeSpectacleCampaign();
+  const show: CombatState = { ...makeHouseShow(campaign), turn: 1 };
+  const start = heroOf(show);
+  const d1 = spectacleDose(campaign, show, 'soma');
+  assert.equal(d1.ok, true, d1.message);
+  assert.equal(/hot dose/.test(d1.message), false, 'turn 1, dose 1 is tolerated');
+  const h1 = heroOf(d1.combat);
+  assert.equal(h1.attack, start.attack + 3);
+  assert.equal(h1.maxHp, start.maxHp + 4);
+
+  const d2 = spectacleDose(d1.campaign, d1.combat, 'soma');
+  assert.equal(d2.ok, true, d2.message);
+  assert.match(d2.message, /hot dose and collapses/);
+  const h2 = heroOf(d2.combat);
+  assert.equal(h2.attack, h1.attack - 6, 'the overdose attack penalty is not halved');
+  assert.equal(h2.maxHp, h1.maxHp, 'an overdosed dose grants no maxHp gain at all');
+  assert.equal(h2.hp, h1.hp - 12, 'the full −12 HP lands');
+  assert.equal(d2.campaign.viceState!.playerAddiction, 20, 'habit still charges the full 10 on an overdose');
+  assert.equal(d2.combat.arenaShow!.finished, false);
+  assert.equal(d2.combat.phase, show.phase);
+
+  // HP floor: the hero is on the brink before the second, hot dose.
+  const brink: CombatState = {
+    ...d1.combat,
+    units: d1.combat.units.map((u) => (u.id === 'hero' ? { ...u, hp: 5 } : u)),
+  };
+  const down = spectacleDose(d1.campaign, brink, 'soma');
+  assert.equal(down.ok, true, down.message);
+  assert.match(down.message, /hot dose and collapses/);
+  const hDown = heroOf(down.combat);
+  assert.equal(hDown.hp, 0, 'HP clamps to 0, never negative');
+  assert.equal(hDown.attack, h1.attack - 6);
+  assert.equal(hDown.maxHp, h1.maxHp);
+  assert.equal(
+    down.combat.arenaShow!.finished,
+    false,
+    'a house-show overdose stays for the next engine tick to settle through handledDeaths'
+  );
+}],
+  ['Wave 94 — dose counts live on the arena runtime: sanitised on advance, capped, and reset on a new show', () => {
+  const campaign = makeSpectacleCampaign();
+  const fresh = makeHouseShow(campaign);
+  assert.deepEqual(fresh.arenaShow!.spectacleDoseCounts, {}, 'a new show starts with an empty dose map');
+  assert.equal(spectacleDoseCount(fresh, 'hero', 'soma'), 0);
+
+  // A charge made through the engine survives an engine tick.
+  const dosed = spectacleDose(campaign, fresh, 'nectar');
+  assert.equal(dosed.ok, true, dosed.message);
+  const ticked = advanceArenaShow(dosed.campaign, dosed.combat, 50);
+  assert.equal(ticked.combat.arenaShow!.spectacleDoseCounts!['hero::nectar'], 1);
+  assert.equal(spectacleDoseCount(ticked.combat, 'hero', 'nectar'), 1);
+  const again = spectacleDose(ticked.campaign, ticked.combat, 'nectar');
+  assert.equal(again.ok, true, again.message);
+  assert.equal(spectacleDoseCount(again.combat, 'hero', 'nectar'), 2, 'the count survives the tick and keeps climbing');
+
+  // A tampered save is sanitised by the same advance that rebuilds the runtime.
+  const tampered: CombatState = {
+    ...fresh,
+    arenaShow: {
+      ...fresh.arenaShow!,
+      spectacleDoseCounts: {
+        'hero::soma': 99,
+        'hero::alcohol': 1.9,
+        'hero::nectar': -4,
+        'hero::dust': Number.NaN,
+        'hero::alcohol!': '2' as unknown as number,
+        'ghost::soma': 2,
+        constructor: 5,
+      },
+    },
+  };
+  assert.equal(spectacleDoseCount(tampered, 'hero', 'soma'), 3, 'reads clamp a past-cap count to the cap');
+  assert.equal(spectacleDoseCount(tampered, 'hero', 'alcohol'), 1, 'reads floor a fractional count');
+  assert.equal(spectacleDoseCount(tampered, 'hero', 'nectar'), 0, 'reads drop a negative count');
+  assert.equal(spectacleDoseCount(tampered, 'hero', 'dust'), 0, 'reads drop a non-finite count');
+
+  const stepped = advanceArenaShow(campaign, tampered, 50);
+  assert.deepEqual(
+    stepped.combat.arenaShow!.spectacleDoseCounts,
+    { 'hero::soma': 3, 'hero::alcohol': 1, 'ghost::soma': 2 },
+    'advance drops garbage and prototype keys, floors fractions and caps at 3'
+  );
+  const capped = spectacleDose(stepped.campaign, stepped.combat, 'soma');
+  assert.equal(capped.ok, false);
+  assert.match(capped.message, /reached the soma dose cap \(3\/3 this bout\)/);
+
+  const nextShow = makeHouseShow(campaign);
+  assert.deepEqual(nextShow.arenaShow!.spectacleDoseCounts, {}, 'a new show resets every dose count');
+  assert.equal(spectacleDoseCount(nextShow, 'hero', 'soma'), 0);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// The sovereign's showman verbs (A-11, A-12)
+// ---------------------------------------------------------------------------
+
+function victoryCombat(campaign: CampaignState) {
+  const combat = makeSpectacleCombat(campaign);
+  return {
+    ...combat,
+    phase: 'victory' as const,
+    units: combat.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+  };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 7 — house cards with a live arenaShow and no spectatorBout
+// ---------------------------------------------------------------------------
+
+function makeHouseShow(campaign: CampaignState): CombatState {
+  const ready = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
+  const started = startArenaShow(ready, campaign);
+  assert.ok(started.arenaShow, 'the house card starts a real-time show');
+  assert.equal(started.spectatorBout, undefined, 'a house card has no spectatorBout');
+  return started;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Wave 94 — W2-CHEM-ARENA-TOLERANCE-91: per-dose seed, tolerance ladder,
+// per-bout arena dose cap
+// ---------------------------------------------------------------------------
+
+function heroOf(combat: CombatState) {
+  return combat.units.find((u) => u.id === 'hero')!;
+}
+
+
+
+
+
+
+test('spectacleInterventions.test.ts — 39 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'spectacleInterventions.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

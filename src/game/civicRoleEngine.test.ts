@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -160,7 +161,8 @@ function signed(value: number): string {
 // 1. Office mapping & role catalog
 // ---------------------------------------------------------------------------
 
-test('every doctrinal office maps to exactly one civic role (total mapping)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every doctrinal office maps to exactly one civic role (total mapping)', () => {
   assert.equal(Object.keys(EXPECTED_OFFICE_ROLE).length, 22);
   const officeIds = DOCTRINAL_OFFICES.map((office) => office.id).sort();
   assert.deepEqual(officeIds, Object.keys(EXPECTED_OFFICE_ROLE).sort());
@@ -185,9 +187,8 @@ test('every doctrinal office maps to exactly one civic role (total mapping)', ()
       `unknown office ${String(unknown)} falls back to citizen`
     );
   }
-});
-
-test('seven roles: distinct metadata, 3 duties each, 2 authored choices each, unique ids and rank gates', () => {
+}],
+  ['seven roles: distinct metadata, 3 duties each, 2 authored choices each, unique ids and rank gates', () => {
   assert.deepEqual(
     CIVIC_ROLES.map((role) => role.id),
     [...CIVIC_ROLE_IDS]
@@ -335,9 +336,8 @@ test('seven roles: distinct metadata, 3 duties each, 2 authored choices each, un
     .duties.map((duty) => `${duty.scene} ${duty.description} ${duty.choices.map((c) => c.outcome).join(' ')}`)
     .join(' ');
   assert.match(envoyText, /academy|scholarly|letter|exchange|tables|treatises/i);
-});
-
-test('civic duty text stays local and clean: no world map, invasion, conquest, attack, raid or siege content', () => {
+}],
+  ['civic duty text stays local and clean: no world map, invasion, conquest, attack, raid or siege content', () => {
   const texts: string[] = [];
   for (const role of CIVIC_ROLES) {
     texts.push(role.id, role.name, role.latin, role.verb, role.summary, role.accent);
@@ -392,13 +392,8 @@ test('civic duty text stays local and clean: no world map, invasion, conquest, a
   // Sanity: the forbidden-term scan really does see the authored fields.
   assert.ok(texts.some((text) => text.includes('The Water Rota')));
   assert.ok(texts.length > 250);
-});
-
-// ---------------------------------------------------------------------------
-// 2. Rank thresholds, labels, finite safety
-// ---------------------------------------------------------------------------
-
-test('rank thresholds: [0,30,70,120,180] drives rank 1..5; finite and negative input is safe', () => {
+}],
+  ['rank thresholds: [0,30,70,120,180] drives rank 1..5; finite and negative input is safe', () => {
   assert.deepEqual([...CIVIC_ROLE_RANK_XP], [0, 30, 70, 120, 180]);
   assert.deepEqual([...CIVIC_ROLE_RANK_LABELS], ['I', 'II', 'III', 'IV', 'V']);
   assert.equal(CIVIC_ROLE_MAX_XP, 999999);
@@ -458,9 +453,8 @@ test('rank thresholds: [0,30,70,120,180] drives rank 1..5; finite and negative i
   assert.equal(getCivicDuty('constructor'), undefined);
   assert.equal(getCivicDuty(undefined as unknown as string), undefined);
   assert.equal(getCivicDuty('citizen-water-rota')?.title, 'The Water Rota');
-});
-
-test('read helpers: XP/trust defaults, clamps, explicit role override and progress band math', () => {
+}],
+  ['read helpers: XP/trust defaults, clamps, explicit role override and progress band math', () => {
   const base = makeCampaign({ currentOfficeId: 'civis' });
   assert.equal(civicRoleXp(base), 0);
   assert.equal(civicRoleTrust(base), 40);
@@ -556,13 +550,8 @@ test('read helpers: XP/trust defaults, clamps, explicit role override and progre
     { xp: 250, trust: 77, rank: 5, xpIntoRank: 70, xpForNextRank: null }
   );
   assert.equal(at(50).role.id, 'citizen');
-});
-
-// ---------------------------------------------------------------------------
-// 3. Role switching & duty lists
-// ---------------------------------------------------------------------------
-
-test('civicRoleDuties lists only the current role, in post order, with lock states and readable reasons', () => {
+}],
+  ['civicRoleDuties lists only the current role, in post order, with lock states and readable reasons', () => {
   const camp = roleCampaign('civis', { xp: 0 });
   const views = civicRoleDuties(camp);
   assert.deepEqual(
@@ -592,9 +581,8 @@ test('civicRoleDuties lists only the current role, in post order, with lock stat
       );
     }
   }
-});
-
-test('switching office switches currentCivicRole and the duty list (civis→citizen, vetting_agent→vetting_agent, imperator→steward, …)', () => {
+}],
+  ['switching office switches currentCivicRole and the duty list (civis→citizen, vetting_agent→vetting_agent, imperator→steward, …)', () => {
   const cases: Array<[DoctrinalOfficeId, CivicRoleId]> = [
     ['civis', 'citizen'],
     ['vetting_agent', 'vetting_agent'],
@@ -646,13 +634,8 @@ test('switching office switches currentCivicRole and the duty list (civis→citi
   assert.equal(civicRoleXp(backToCitizen), 16);
   assert.equal(civicDutyAvailability(backToCitizen, 'citizen-water-rota').available, false);
   assert.equal(civicDutyAvailability(backToCitizen, 'citizen-tenement-repairs').available, true);
-});
-
-// ---------------------------------------------------------------------------
-// 4. performCivicRoleDuty — success path, locks, effects, purity
-// ---------------------------------------------------------------------------
-
-test('performCivicRoleDuty success: XP/trust/effects, lastResult, prepended chronicle, message — and no input mutation', () => {
+}],
+  ['performCivicRoleDuty success: XP/trust/effects, lastResult, prepended chronicle, message — and no input mutation', () => {
   const camp = roleCampaign('civis');
   const snapshot = structuredClone(camp);
   const beforeChronicle = camp.polityChronicle;
@@ -740,9 +723,8 @@ test('performCivicRoleDuty success: XP/trust/effects, lastResult, prepended chro
     ...restBefore
   } = camp;
   assert.deepEqual(restNext, restBefore);
-});
-
-test('every authored choice: perform applies its declared xp/trust/effect deltas to a fresh campaign', () => {
+}],
+  ['every authored choice: perform applies its declared xp/trust/effect deltas to a fresh campaign', () => {
   for (const duty of CIVIC_DUTIES) {
     const roleId = duty.roleId;
     const officeId = OFFICE_FOR_ROLE[roleId];
@@ -800,9 +782,8 @@ test('every authored choice: perform applies its declared xp/trust/effect deltas
       assert.equal(result.state.polityChronicle[0].id.startsWith('civic_1_'), true);
     }
   }
-});
-
-test('once-per-cycle lock: repeat refused with same reference; other duties and the next cycle reopen', () => {
+}],
+  ['once-per-cycle lock: repeat refused with same reference; other duties and the next cycle reopen', () => {
   const start = roleCampaign('civis');
   const first = performCivicRoleDuty(start, 'citizen-water-rota', 'carry-the-third-bucket');
   assert.equal(first.ok, true);
@@ -889,9 +870,8 @@ test('once-per-cycle lock: repeat refused with same reference; other duties and 
     civicRole: { xpByRole: {}, trustByRole: {}, dutyCycles: { 'citizen-water-rota': 3 }, lastResult: null },
   });
   assert.equal(civicDutyAvailability(futureLock, 'citizen-water-rota').available, true);
-});
-
-test('the chronicle entry is prepended newest-first and the list is capped at 24', () => {
+}],
+  ['the chronicle entry is prepended newest-first and the list is capped at 24', () => {
   const oldEntry = (index: number): PolityChronicleEntry => ({
     id: `old_${index}`,
     cycle: 1,
@@ -930,9 +910,8 @@ test('the chronicle entry is prepended newest-first and the list is capped at 24
   assert.equal(grown.state.polityChronicle.length, 3);
   assert.deepEqual(grown.state.polityChronicle.slice(1), short);
   assert.equal(grown.state.polityChronicle[0].id.endsWith('_2'), true);
-});
-
-test('rank-2 duty is locked below rank II and unlocks when XP reaches the rank-II threshold (30 XP)', () => {
+}],
+  ['rank-2 duty is locked below rank II and unlocks when XP reaches the rank-II threshold (30 XP)', () => {
   // Thresholds [0, 30, 70, 120, 180]: rank II begins at 30 XP (rank III at 70).
   // Lead confirmed the "70" line in the brief's testing note was a typo.
   const at29 = roleCampaign('civis', { xp: 29 });
@@ -1009,9 +988,8 @@ test('rank-2 duty is locked below rank II and unlocks when XP reaches the rank-I
     assert.equal(wrongChoice.ok, false);
     assert.equal(wrongChoice.state, low);
   }
-});
-
-test('refusals: wrong role, unknown duty/choice, non-string ids and invalid cycles fail safely with a clear message', () => {
+}],
+  ['refusals: wrong role, unknown duty/choice, non-string ids and invalid cycles fail safely with a clear message', () => {
   const camp = roleCampaign('civis');
 
   // Wrong role: valid vetting duty attempted while the current role is Citizen.
@@ -1114,13 +1092,8 @@ test('refusals: wrong role, unknown duty/choice, non-string ids and invalid cycl
   const zeroDone = performCivicRoleDuty(zeroCycle, 'citizen-water-rota', 'carry-the-third-bucket');
   assert.equal(zeroDone.ok, true);
   assert.equal(zeroDone.state.civicRole?.dutyCycles?.['citizen-water-rota'], 0);
-});
-
-// ---------------------------------------------------------------------------
-// 5. Choice affordability, clamping and floors
-// ---------------------------------------------------------------------------
-
-test('dinarii affordability: negative-cost choices refuse an overdrawn purse and apply exactly when covered', () => {
+}],
+  ['dinarii affordability: negative-cost choices refuse an overdrawn purse and apply exactly when covered', () => {
   // The Leaking Landing / patch-and-pitch costs 3 DA.
   const poor = roleCampaign('civis', { dinarii: 2 });
   const rows = civicDutyChoicesAvailable(poor, 'citizen-tenement-repairs');
@@ -1197,9 +1170,8 @@ test('dinarii affordability: negative-cost choices refuse an overdrawn purse and
   const nanFixed = performCivicRoleDuty(nanPurse, 'citizen-water-rota', 'sell-your-turn');
   assert.equal(nanFixed.ok, true);
   assert.equal(nanFixed.state.dinarii, 6);
-});
-
-test('clamping: ethicalScore [-100,100], dominance [0,100], trust [0,100], XP [0,999999]', () => {
+}],
+  ['clamping: ethicalScore [-100,100], dominance [0,100], trust [0,100], XP [0,999999]', () => {
   // Envoy rank-2 fair exchange: +26 XP, +8 trust, -3 DA, +2 ethical.
   const envoy = roleCampaign('diplomat', {
     xp: 70,
@@ -1294,13 +1266,8 @@ test('clamping: ethicalScore [-100,100], dominance [0,100], trust [0,100], XP [0
   assert.equal(assigned.state.dominance, 42);
   assert.equal(assigned.xpGained, 10);
   assert.equal(assigned.trustGained, -4);
-});
-
-// ---------------------------------------------------------------------------
-// 6. normalizer
-// ---------------------------------------------------------------------------
-
-test('normalizeCivicRoleState returns a fresh sane empty state for missing or non-object junk', () => {
+}],
+  ['normalizeCivicRoleState returns a fresh sane empty state for missing or non-object junk', () => {
   for (const junk of [
     undefined,
     null,
@@ -1333,9 +1300,8 @@ test('normalizeCivicRoleState returns a fresh sane empty state for missing or no
   assert.deepEqual(normalizeCivicRoleState(initial), initial);
   // A normalized state is always defined with all four keys.
   assert.deepEqual(Object.keys(initial).sort(), ['dutyCycles', 'lastResult', 'trustByRole', 'xpByRole']);
-});
-
-test('normalizeCivicRoleState keeps only known role ids and duty ids, clamps xp/trust and repairs cycles', () => {
+}],
+  ['normalizeCivicRoleState keeps only known role ids and duty ids, clamps xp/trust and repairs cycles', () => {
   const rawXp = JSON.parse(
     '{"citizen": 12, "envoy": 9999999, "warden": -5, "legifer": "30", "steward": null, "bogus_role": 77, "__proto__": 500, "constructor": 9}'
   );
@@ -1414,9 +1380,8 @@ test('normalizeCivicRoleState keeps only known role ids and duty ids, clamps xp/
   // Only own role keys count, even if the map has a polluted prototype.
   const polluted = JSON.parse('{"__proto__": {"citizen": 50}, "warden": 10}');
   assert.deepEqual(normalizeCivicRoleState({ xpByRole: polluted }).xpByRole, { warden: 10 });
-});
-
-test('normalizeCivicRoleState validates lastResult against known duties/choices and drops mismatches', () => {
+}],
+  ['normalizeCivicRoleState validates lastResult against known duties/choices and drops mismatches', () => {
   const choice = getCivicDuty('citizen-water-rota')?.choices[1];
   assert.ok(choice);
   const valid = {
@@ -1481,9 +1446,8 @@ test('normalizeCivicRoleState validates lastResult against known duties/choices 
   assert.deepEqual(combined.trustByRole, {});
   assert.deepEqual(combined.dutyCycles, {});
   assert.deepEqual(normalizeCivicRoleState(combined), combined);
-});
-
-test('normalizeCivicRoleState never throws, even on adversarial getters/proxies', () => {
+}],
+  ['normalizeCivicRoleState never throws, even on adversarial getters/proxies', () => {
   const throwing = {
     get xpByRole(): unknown {
       throw new Error('boom');
@@ -1516,13 +1480,8 @@ test('normalizeCivicRoleState never throws, even on adversarial getters/proxies'
     dutyCycles: {},
     lastResult: null,
   });
-});
-
-// ---------------------------------------------------------------------------
-// 7. Integration with the campaign/save lifecycle
-// ---------------------------------------------------------------------------
-
-test('createInitialCampaign initializes civicRole; perform → JSON round-trip → normalizeCampaign preserves standing and locks', () => {
+}],
+  ['createInitialCampaign initializes civicRole; perform → JSON round-trip → normalizeCampaign preserves standing and locks', () => {
   const fresh = createInitialCampaign(PROFILE);
   assert.deepEqual(fresh.civicRole, createInitialCivicRoleState());
   assert.equal(civicRoleXp(fresh), 0);
@@ -1604,9 +1563,8 @@ test('createInitialCampaign initializes civicRole; perform → JSON round-trip �
   assert.equal(sanitized.currentOfficeId, fresh.currentOfficeId);
   assert.equal(sanitized.dinarii, fresh.dinarii);
   assert.equal(civicDutyAvailability(sanitized, 'citizen-water-rota').available, true);
-});
-
-test('engine source stays pure: no React/Three/DOM imports, no randomness, no wall-clock reads', () => {
+}],
+  ['engine source stays pure: no React/Three/DOM imports, no randomness, no wall-clock reads', () => {
   const source = readFileSync(new URL('./civicRoleEngine.ts', import.meta.url), 'utf8');
   assert.equal(source.length > 10000, true, 'read the real engine source');
   assert.equal(
@@ -1622,12 +1580,8 @@ test('engine source stays pure: no React/Three/DOM imports, no randomness, no wa
   assert.equal(/\bMath\.random\s*\(/.test(source), false, 'no randomness');
   assert.equal(/\bDate\.now\s*\(|\bnew\s+Date\s*\(/.test(source), false, 'no wall-clock reads');
   assert.equal(/\brequire\s*\(/.test(source), false, 'no CommonJS require');
-});
-
-// ---------------------------------------------------------------------------
-// W2-PK-03 Neighbourly Dividend — trust >= 60 pays +2 DA on trust-earning choices
-// ---------------------------------------------------------------------------
-test('civicTrustDividend helper: threshold and positive-trust gate', () => {
+}],
+  ['civicTrustDividend helper: threshold and positive-trust gate', () => {
   const at60 = roleCampaign('civis', { trust: 60 });
   assert.equal(civicTrustDividend(at60, 'citizen', 1), 2);
   assert.equal(civicTrustDividend(at60, 'citizen', 0), 0);
@@ -1636,9 +1590,8 @@ test('civicTrustDividend helper: threshold and positive-trust gate', () => {
   assert.equal(civicTrustDividend(at5999, 'citizen', 6), 0);
   const atDefault = roleCampaign('civis');
   assert.equal(civicTrustDividend(atDefault, 'citizen', 6), 0);
-});
-
-test('performCivicRoleDuty pays the dividend at trust 60 and not below, message included', () => {
+}],
+  ['performCivicRoleDuty pays the dividend at trust 60 and not below, message included', () => {
   const camp = roleCampaign('civis', { trust: 60 });
   const res = performCivicRoleDuty(camp, 'citizen-water-rota', 'carry-the-third-bucket');
   assert.equal(res.ok, true);
@@ -1649,9 +1602,8 @@ test('performCivicRoleDuty pays the dividend at trust 60 and not below, message 
   const resBelow = performCivicRoleDuty(below, 'citizen-water-rota', 'carry-the-third-bucket');
   assert.equal(resBelow.ok, true);
   assert.equal(resBelow.state.dinarii, 100);
-});
-
-test('Neighbourly Dividend across all seven roles: trust-earning choices pay authored+2 at trust 60, negative/zero choices never do', () => {
+}],
+  ['Neighbourly Dividend across all seven roles: trust-earning choices pay authored+2 at trust 60, negative/zero choices never do', () => {
   const offices: DoctrinalOfficeId[] = [
     'civis',
     'vetting_agent',
@@ -1689,10 +1641,81 @@ test('Neighbourly Dividend across all seven roles: trust-earning choices pay aut
     }
   }
   assert.ok(paid >= 7, 'every role has at least one trust-earning choice');
-});
-
-test('W2-PK-03: CivicRolePanel discloses the dividend on exactly the eligible choices', () => {
+}],
+  ['W2-PK-03: CivicRolePanel discloses the dividend on exactly the eligible choices', () => {
   const panel = readFileSync(new URL('../components/CivicRolePanel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /civicTrustDividend,/);
   assert.match(panel, /data-testid=\{`civic-trust-dividend-\$\{choice\.id\}`\}/);
+}],
+];
+
+
+
+// ---------------------------------------------------------------------------
+// 2. Rank thresholds, labels, finite safety
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// 3. Role switching & duty lists
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// 4. performCivicRoleDuty — success path, locks, effects, purity
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// 5. Choice affordability, clamping and floors
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// 6. normalizer
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// 7. Integration with the campaign/save lifecycle
+// ---------------------------------------------------------------------------
+
+
+
+// ---------------------------------------------------------------------------
+// W2-PK-03 Neighbourly Dividend — trust >= 60 pays +2 DA on trust-earning choices
+// ---------------------------------------------------------------------------
+
+
+
+
+test('civicRoleEngine.test.ts — 25 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicRoleEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

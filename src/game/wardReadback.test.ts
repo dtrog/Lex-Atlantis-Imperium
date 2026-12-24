@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 82 — Asylum Isle dossier readback ("The ward reads back").
  *
@@ -46,7 +47,8 @@ const ward = (inmates: AsylumInmate[], overrides: Partial<CampaignState> = {}): 
   ...overrides,
 });
 
-test('Wave 82 — an empty ward shows no phantom states and keeps the standing dossier wording', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Wave 82 — an empty ward shows no phantom states and keeps the standing dossier wording', () => {
   const tally = psychWardTally(ward([]));
   assert.equal(tally.held, 0);
   assert.deepEqual(tally.counts, { steady: 0, feral: 0, serene: 0, devout: 0, lucid: 0 });
@@ -56,9 +58,8 @@ test('Wave 82 — an empty ward shows no phantom states and keeps the standing d
     tally.medicusStatsLine,
     'Medicus Animi · Catharsis / Aversion / Conditioning · Asylum Isle'
   );
-});
-
-test('Wave 82 — the tally names only non-zero states, altered minds first and steady last', () => {
+}],
+  ['Wave 82 — the tally names only non-zero states, altered minds first and steady last', () => {
   const tally = psychWardTally(
     ward([
       inmate('a', { psychState: 'steady' }),
@@ -76,9 +77,8 @@ test('Wave 82 — the tally names only non-zero states, altered minds first and 
   assert.equal(tally.medicusStatsLine, 'Medicus Animi · 3 held · the sand reads: feral 1 · serene 1 · steady 1');
   assert.equal(tally.summary.includes('devout'), false, 'zero-count states are omitted');
   assert.equal(tally.summary.includes('lucid'), false, 'zero-count states are omitted');
-});
-
-test('Wave 82 — every present state appears once, in the shared PSYCH_STATES order', () => {
+}],
+  ['Wave 82 — every present state appears once, in the shared PSYCH_STATES order', () => {
   const tally = psychWardTally(
     ward([
       inmate('s', { psychState: 'steady' }),
@@ -89,9 +89,8 @@ test('Wave 82 — every present state appears once, in the shared PSYCH_STATES o
     ])
   );
   assert.equal(tally.summary, 'feral 1 · serene 1 · devout 1 · lucid 1 · steady 1');
-});
-
-test('Wave 82 — an enslaved inmate is tallied by the twin condition the arena reads', () => {
+}],
+  ['Wave 82 — an enslaved inmate is tallied by the twin condition the arena reads', () => {
   const campaign = ward(
     [inmate('i_twin', { enslaved: true, psychState: 'steady' })],
     {
@@ -106,9 +105,8 @@ test('Wave 82 — an enslaved inmate is tallied by the twin condition the arena 
   assert.equal(tally.counts.feral, 1);
   assert.equal(tally.counts.steady, 0);
   assert.equal(tally.summary, 'feral 1');
-});
-
-test('Wave 82 — corrupt ward entries still count as held but read as steady', () => {
+}],
+  ['Wave 82 — corrupt ward entries still count as held but read as steady', () => {
   const campaign = ward(
     [inmate('ok', { psychState: 'serene' }), null as unknown as AsylumInmate, {} as AsylumInmate]
   );
@@ -117,9 +115,8 @@ test('Wave 82 — corrupt ward entries still count as held but read as steady', 
   assert.equal(tally.counts.serene, 1);
   assert.equal(tally.counts.steady, 2);
   assert.equal(tally.summary, 'serene 1 · steady 2');
-});
-
-test('Wave 82 — a real Polity treatment changes what the dossiers read', () => {
+}],
+  ['Wave 82 — a real Polity treatment changes what the dossiers read', () => {
   const before = ward(
     [inmate('i1', { psychState: 'steady' }), inmate('i2', { psychState: 'steady' })],
     { ethicalScore: 0 }
@@ -151,9 +148,8 @@ test('Wave 82 — a real Polity treatment changes what the dossiers read', () =>
   const caredTally = psychWardTally(cared.state);
   assert.equal(caredTally.summary, 'feral 1 · serene 1');
   assert.equal(caredTally.counts.steady, 0, 'no steady mind remains, so steady is not printed');
-});
-
-test('Wave 82 — the world dossiers render the tally and recompute with the campaign', async () => {
+}],
+  ['Wave 82 — the world dossiers render the tally and recompute with the campaign', async () => {
   const view = await readFile(
     new URL('../components/ImperiumWorld3DView.tsx', import.meta.url),
     'utf8'
@@ -181,4 +177,31 @@ test('Wave 82 — the world dossiers render the tally and recompute with the cam
   const engine = await readFile(new URL('./officePractices.ts', import.meta.url), 'utf8');
   assert.ok(engine.includes("PSYCH_STATE_LABELS[state].split(' — ')[0].toLowerCase()"), 'tally word comes from PSYCH_STATE_LABELS');
   assert.ok(engine.includes('export function psychWardTally(campaign: CampaignState): PsychWardTally'), 'pure helper exported next to stateOf');
+}],
+];
+
+
+
+
+
+
+
+test('wardReadback.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wardReadback.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

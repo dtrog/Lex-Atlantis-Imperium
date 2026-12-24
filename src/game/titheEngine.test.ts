@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -15,7 +16,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('a tithe earns the doctrine\'s highest ethical reward at 0.4/DA', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a tithe earns the doctrine\'s highest ethical reward at 0.4/DA', () => {
   assert.equal(titheEthicalGain(35), 14, 'the classic donation rate is preserved');
   assert.equal(titheEthicalGain(100), 40);
   assert.equal(titheEthicalGain(200), 80);
@@ -24,9 +26,8 @@ test('a tithe earns the doctrine\'s highest ethical reward at 0.4/DA', () => {
   assert.equal(titheEthicalGain(Number.NaN), 0);
   assert.equal(titheEthicalGain(Number.POSITIVE_INFINITY), 0, 'Infinity is not a tithe');
   assert.equal(titheEthicalGain(Number.NEGATIVE_INFINITY), 0);
-});
-
-test('pragmaticTithe debits DA, grants reputation, and refuses when short', () => {
+}],
+  ['pragmaticTithe debits DA, grants reputation, and refuses when short', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: 0 };
   const tithed = pragmaticTithe(base, 35);
   assert.ok(tithed);
@@ -39,24 +40,21 @@ test('pragmaticTithe debits DA, grants reputation, and refuses when short', () =
   // Reputation clamps at +100.
   const maxed = pragmaticTithe({ ...base, ethicalScore: 95 }, 100);
   assert.equal(maxed!.ethicalScore, 100);
-});
-
-test('applyTitheReputation is a pure reputation grant', () => {
+}],
+  ['applyTitheReputation is a pure reputation grant', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), ethicalScore: 10 };
   assert.equal(applyTitheReputation(base, 100).ethicalScore, 50);
   assert.equal(applyTitheReputation(base, 0).ethicalScore, 10);
-});
-
-test('a non-finite purse or reputation cannot poison the tithe ledger', () => {
+}],
+  ['a non-finite purse or reputation cannot poison the tithe ledger', () => {
   const base: CampaignState = { ...createInitialCampaign(PROFILE), dinarii: 500, ethicalScore: 0 };
   assert.equal(pragmaticTithe({ ...base, dinarii: Number.NaN }, 35), null, 'NaN purse cannot pay');
   assert.equal(pragmaticTithe({ ...base, dinarii: Number.POSITIVE_INFINITY }, 35), null, 'Infinity is not a purse');
   assert.equal(pragmaticTithe(base, Number.POSITIVE_INFINITY), null, 'an infinite tithe is refused');
   assert.equal(pragmaticTithe(base, Number.NEGATIVE_INFINITY), null);
   assert.equal(applyTitheReputation({ ...base, ethicalScore: Number.NaN }, 100).ethicalScore, 40);
-});
-
-test('bribery is elevated to the same highest virtue as donation (§A.2 / §M.7)', () => {
+}],
+  ['bribery is elevated to the same highest virtue as donation (§A.2 / §M.7)', () => {
   const initial = createInitialCampaign(PROFILE);
   const base: CampaignState = {
     ...initial,
@@ -78,4 +76,29 @@ test('bribery is elevated to the same highest virtue as donation (§A.2 / §M.7)
   const vice = bribeViceRegulators(base);
   assert.equal(vice.ok, true);
   assert.equal(vice.state.ethicalScore, 80, 'a 200 DA bribe earns +80');
+}],
+];
+
+
+
+
+
+test('titheEngine.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'titheEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

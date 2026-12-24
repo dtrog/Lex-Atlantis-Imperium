@@ -717,7 +717,7 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
         title: 'Hold a rite in the Domus Hub',
         detail:
-          'Open Polity → House & Lineage and use the Domus Hub to hold a rite — invest an office, dose a household member, or discipline the house. The Vice & Labs tab in the same hub owns your own habit: Take Soma, watch Your habit climb, and Treat Your Own Addiction before withdrawal takes the Aether grid.',
+          'Open Polity → House & Lineage and use the Domus Hub to hold a rite — invest an office, discipline the house, or keep an Ascetic Observance (one per cycle). Three consecutive observances earn the Codex label Ascetic, and a chain that includes a coin-costing vow pays an Auctoritas-scaled civic stipend of 25 + floor(Auctoritas / 5) DA (max 50).',
         cta: 'Open the Domus Hub',
         theater: 'polity',
         politySubTab: 'lineage',

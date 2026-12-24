@@ -25,6 +25,48 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export const PROPAGANDA_LOG_LIMIT = 40;
 export const ZERSETZUNG_LOG_LIMIT = 40;
 
+/**
+ * Wave 96 (W2-PROP-04) — what the city believes after an arena verdict.
+ * The sovereign's thumb is propaganda by deed: a killing feeds fear, mercy
+ * feeds trust, and a public humiliation feeds resentment. Applied once, at
+ * settlement, by `applyArenaOutcomePost`; never at the moment of the thumb.
+ */
+export const VERDICT_BELIEF_DELTAS: Readonly<Record<'slay' | 'spare' | 'humiliate', Readonly<PropagandaBelief>>> = {
+  slay: { trust: 0, fear: 2, resentment: 0 },
+  spare: { trust: 2, fear: 0, resentment: 0 },
+  humiliate: { trust: 0, fear: 0, resentment: 2 },
+};
+
+/** The belief move for a known verdict, or null for an absent/unknown one. */
+export function verdictBeliefDelta(verdict: unknown): PropagandaBelief | null {
+  if (verdict === 'slay' || verdict === 'spare' || verdict === 'humiliate') {
+    return { ...VERDICT_BELIEF_DELTAS[verdict] };
+  }
+  return null;
+}
+
+/**
+ * Add a belief delta to the city's standing belief, clamped −100..100.
+ * Tolerates a legacy save with no `propagandaBelief` (starts from zero) and
+ * corrupt or non-finite stored values (treated as zero) without throwing.
+ */
+export function addPropagandaBelief(
+  current: PropagandaBelief | null | undefined,
+  delta: Partial<PropagandaBelief> | null | undefined,
+): PropagandaBelief {
+  const base = current ?? { trust: 0, fear: 0, resentment: 0 };
+  const axis = (from: unknown, by: unknown): number => {
+    const start = typeof from === 'number' && Number.isFinite(from) ? clamp(from, -100, 100) : 0;
+    const move = typeof by === 'number' && Number.isFinite(by) ? by : 0;
+    return clamp(start + move, -100, 100);
+  };
+  return {
+    trust: axis(base.trust, delta?.trust),
+    fear: axis(base.fear, delta?.fear),
+    resentment: axis(base.resentment, delta?.resentment),
+  };
+}
+
 export interface PropagandaTechniqueDef {
   id: string;
   name: string;

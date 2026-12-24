@@ -432,12 +432,12 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     id: 'arena-real-time-strike-timing',
     doc: 'docs/arena-breeding-gambling.md',
     includes: [
-      '| Attack wind-up | **`220 ms`** melee, **`360 ms`** ranged, **`+70 ms`** for a power strike |',
+      '| Attack contact key | **`260 ms`** slash, **`249.6 ms`** thrust, **`286 ms`** cleave, **`322.4 ms`** slam/cast/`bolt`, **`270.4 ms`** beast claw, **`260 ms`** beast bite — read from the authored attack-clip contact keys (`contactMsForShowStyle`); a power strike lands on the same key (no extra wind-up) |',
       '| Power strike | every **`4`** attacks for humanoids, every **`3`** for beasts and casters; **`×1.5`** damage and **`×1.35`** cooldown |',
       '| Elemental follow-through | Superconduct stuns **`1200 ms`**; Overload splashes **`8`** damage within **`0.9`** grid units |',
     ],
     owner: 'src/game/arenaShow.ts',
-    note: 'Strike wind-ups (220/360/70 ms), power-strike cadence and multipliers, Superconduct 1200 ms stun, and Overload 8-damage / 0.9-unit splash match arenaShow.',
+    note: 'Strike contact keys (260/249.6/286/322.4/270.4/260 ms, read from the authored attack-clip keys), power-strike cadence and multipliers, Superconduct 1200 ms stun, and Overload 8-damage / 0.9-unit splash match arenaShow.',
   },
   {
     id: 'arena-real-time-hazards',

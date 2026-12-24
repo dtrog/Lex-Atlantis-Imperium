@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 7 — every arena launcher opens the one real-time auto-resolved show.
  *
@@ -26,7 +27,8 @@ const makeCampaign = () =>
     sigilId: 'aquila',
   });
 
-test('non-arena missions still open with the NPC ally exchange', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['non-arena missions still open with the NPC ally exchange', () => {
   const campaign = makeCampaign();
   const combat = createCombatEncounter(campaign.nations[0], 'brawl', campaign, {});
   assert.deepEqual(combat.lastActionEvents ?? [], [], 'the encounter starts without a stream');
@@ -36,9 +38,8 @@ test('non-arena missions still open with the NPC ally exchange', () => {
     'non-arena opening ally/NPC exchange still exists and is captured by App'
   );
   assert.equal(started.arenaShow, undefined, 'non-arena combat is never turned into a show');
-});
-
-test('every arena card shape starts a real-time show runtime (house, retinue, named bout)', () => {
+}],
+  ['every arena card shape starts a real-time show runtime (house, retinue, named bout)', () => {
   for (const opts of [
     {},
     { spectator: true },
@@ -67,9 +68,8 @@ test('every arena card shape starts a real-time show runtime (house, retinue, na
     );
     assert.equal(startArenaShow(started, campaign), started, 'startArenaShow is idempotent');
   }
-});
-
-test('source: all arena-show missions, including the vetting trial, start through the six show calls and never the ally turn', async () => {
+}],
+  ['source: all arena-show missions, including the vetting trial, start through the six show calls and never the ally turn', async () => {
   const source = await readFile(path.join(here, '..', 'App.tsx'), 'utf8');
   assert.match(source, /from '\.\/game\/arenaShow'/);
   assert.equal(
@@ -97,9 +97,8 @@ test('source: all arena-show missions, including the vetting trial, start throug
     false,
     'no launcher sets combat straight from executeNpcAlliesTurn and drops its events'
   );
-});
-
-test('Wave 7: arena launch sequence brands/stipulates before the show starts, then clears telemetry', async () => {
+}],
+  ['Wave 7: arena launch sequence brands/stipulates before the show starts, then clears telemetry', async () => {
   const source = await readFile(path.join(here, '..', 'App.tsx'), 'utf8');
   assert.equal(
     (source.match(/brandChallengerChampion\(encounter, launch\.challengerName\)/g) ?? []).length,
@@ -143,5 +142,29 @@ test('Wave 7: arena launch sequence brands/stipulates before the show starts, th
   assert.ok(
     (source.match(/setSpectacleLedger\(\[\]\);/g) ?? []).length >= 6,
     'every arena launch clears the intervention ledger'
+  );
+}],
+];
+
+
+
+
+test('arenaOpeningTelemetry.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaOpeningTelemetry.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

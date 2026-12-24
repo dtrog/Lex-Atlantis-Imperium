@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
@@ -40,7 +41,8 @@ function assertFiniteTransforms(root: THREE.Object3D, label: string) {
   });
 }
 
-test('every torture technique has a complete, finite scene config', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['every torture technique has a complete, finite scene config', () => {
   assert.equal(TORTURE_TECHNIQUES.length, 10);
   for (const technique of TORTURE_TECHNIQUES) {
     const cfg = techniqueSceneConfig(technique.id);
@@ -84,9 +86,8 @@ test('every torture technique has a complete, finite scene config', () => {
   const fallback = techniqueSceneConfig('__unknown_technique__');
   assert.equal(fallback.device, 'table');
   assert.equal(techniqueNarration(fallback, Number.NaN).beat, 'presentation');
-});
-
-test('device techniques stage the prisoner onto their device geometry', () => {
+}],
+  ['device techniques stage the prisoner onto their device geometry', () => {
   const cases: Array<{
     id: string;
     device: string;
@@ -138,9 +139,8 @@ test('device techniques stage the prisoner onto their device geometry', () => {
     clearRigRestCache(rig);
     rig.dispose();
   }
-});
-
-test('wheel prisoner stays locked to the rim angle', () => {
+}],
+  ['wheel prisoner stays locked to the rim angle', () => {
   const cfg = techniqueSceneConfig('the_wheel');
   const rigA = buildArticulatedHumanoid({ archetype: 'barbarian_raider', scale: 0.96 });
   const rigB = buildArticulatedHumanoid({ archetype: 'barbarian_raider', scale: 0.96 });
@@ -154,9 +154,8 @@ test('wheel prisoner stays locked to the rim angle', () => {
   clearRigRestCache(rigB);
   rigA.dispose();
   rigB.dispose();
-});
-
-test('sequence timeline advances, clamps dt, and breaks on cue', () => {
+}],
+  ['sequence timeline advances, clamps dt, and breaks on cue', () => {
   const cfg = techniqueSceneConfig('the_wheel');
   const state = createTortureSequenceState(1000);
   let now = 1000;
@@ -188,9 +187,8 @@ test('sequence timeline advances, clamps dt, and breaks on cue', () => {
   assert.equal(attackVariantForDevice('rack'), 'thrust');
   assert.equal(attackVariantForDevice('coil'), 'cast');
   assert.equal(attackVariantForDevice('table'), 'slash');
-});
-
-test('posing after the animator preserves hit recoil and defeat collapse', () => {
+}],
+  ['posing after the animator preserves hit recoil and defeat collapse', () => {
   const cfg = techniqueSceneConfig('iron_chair');
   const rig = buildArticulatedHumanoid({ archetype: 'barbarian_raider', scale: 0.96 });
   const ctrl = createActorAnimController(rig, { phaseOffset: 0.7 });
@@ -220,9 +218,8 @@ test('posing after the animator preserves hit recoil and defeat collapse', () =>
 
   clearRigRestCache(rig);
   rig.dispose();
-});
-
-test('examiner walks to the operating handle and stays finite', () => {
+}],
+  ['examiner walks to the operating handle and stays finite', () => {
   const cfg = techniqueSceneConfig('kubark_debility');
   const rig = buildArticulatedHumanoid({ archetype: 'praetorian', scale: 1.06 });
   const ctrl = createActorAnimController(rig, { phaseOffset: 0.2 });
@@ -236,9 +233,8 @@ test('examiner walks to the operating handle and stays finite', () => {
   assertFiniteTransforms(rig.root, 'examiner');
   clearRigRestCache(rig);
   rig.dispose();
-});
-
-test('camera shots are finite, framed on the prisoner, and reduced-motion still', () => {
+}],
+  ['camera shots are finite, framed on the prisoner, and reduced-motion still', () => {
   const cfg = techniqueSceneConfig('mirror_soul');
   for (const shot of ['wide', 'process', 'close', 'low', 'overhead'] as const) {
     const normal = cameraForShot(shot, cfg.prisonerPos, 1.5, 0.5, false);
@@ -253,9 +249,8 @@ test('camera shots are finite, framed on the prisoner, and reduced-motion still'
       `${shot}: reduced motion only removes drift`,
     );
   }
-});
-
-test('torture stage builds all devices, animates only the active one, and disposes cleanly', () => {
+}],
+  ['torture stage builds all devices, animates only the active one, and disposes cleanly', () => {
   const stage = buildTortureStage();
   const wheelCfg = techniqueSceneConfig('the_wheel');
   const rackCfg = techniqueSceneConfig('kubark_debility');
@@ -282,4 +277,32 @@ test('torture stage builds all devices, animates only the active one, and dispos
   stage.dispose();
   other.dispose();
   assertFiniteTransforms(stage.group, 'stage');
+}],
+];
+
+
+
+
+
+
+
+
+test('torture3dScene.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'torture3dScene.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,10 +1,12 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('OfficePracticesPanel renders five offices with target selectors and protocol buttons from the pure view', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['OfficePracticesPanel renders five offices with target selectors and protocol buttons from the pure view', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   assert.ok(panel.includes("OFFICE_PRACTICE_IDS.map((id) => officePracticeView(campaign, id))"), 'views come from the engine');
   for (const token of [
@@ -65,9 +67,8 @@ test('OfficePracticesPanel renders five offices with target selectors and protoc
   assert.equal(panel.includes('Feral: +15% attack'), false, 'old hard-coded legend literal is gone');
   assert.equal(panel.includes('Serene: +8 shield'), false, 'old hard-coded legend literal is gone');
   assert.equal(panel.includes('Lucid: +5% attack and +3 shield'), false, 'old hard-coded legend literal is gone');
-});
-
-test('OfficePracticesPanel uses the compact accordion, per-office art and officeHeld lock state', async () => {
+}],
+  ['OfficePracticesPanel uses the compact accordion, per-office art and officeHeld lock state', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
   // Art: each office has its own ASSET_PATHS image and the audit strip uses the
   // Markus Vellus plate.
@@ -132,9 +133,8 @@ test('OfficePracticesPanel uses the compact accordion, per-office art and office
   assert.ok(panel.includes('title={tooltip}'), 'protocol tooltip is wired');
   assert.ok(panel.includes('const tooltip = protocolTooltip(protocol);'));
   assert.ok(panel.includes('return `${protocol.available ? protocol.effect : `${protocol.reason} ${protocol.effect}`} — ${audit}`;'));
-});
-
-test('OfficePracticesPanel shows the wave 22 crests and the Chancery’s Purse UI', async () => {
+}],
+  ['OfficePracticesPanel shows the wave 22 crests and the Chancery’s Purse UI', async () => {
   const panel = await read('src/components/OfficePracticesPanel.tsx');
 
   // Audit strip: the editorial Markus art is retained alongside the new 80x80
@@ -198,9 +198,8 @@ test('OfficePracticesPanel shows the wave 22 crests and the Chancery’s Purse U
   assert.ok(panel.includes('`His purse · +${CHANCERY_PURSE_DA} DA`'), 'in-power purse chip names the stipend');
   assert.ok(panel.includes("'Marked in the margin'"), 'advisory purse chip fallback copy');
   assert.ok(panel.includes('chanceryChoiceProtocolId(view.id, campaign.cycle)'));
-});
-
-test('PolityView mounts OfficePracticesPanel full-width after the callings panel and forwards the callback', async () => {
+}],
+  ['PolityView mounts OfficePracticesPanel full-width after the callings panel and forwards the callback', async () => {
   const polity = await read('src/components/PolityView.tsx');
   assert.ok(polity.includes("import { OfficePracticesPanel } from './OfficePracticesPanel';"));
   assert.ok(polity.includes('onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;'));
@@ -216,9 +215,8 @@ test('PolityView mounts OfficePracticesPanel full-width after the callings panel
   );
   const before = polity.slice(0, practiceIndex);
   assert.ok(before.lastIndexOf('<div className="lg:col-span-12">') > before.indexOf('<ArenaCallingsPanel'), 'practica gets its own full-width cell');
-});
-
-test('App forwards office practices to the engine and applies psych states to both spectator launch paths before boons', async () => {
+}],
+  ['App forwards office practices to the engine and applies psych states to both spectator launch paths before boons', async () => {
   const app = await read('src/App.tsx');
   assert.ok(app.includes("import { applySubjectPsychologyToEncounter, performOfficePractice } from './game/officePractices';"));
   assert.ok(app.includes('onPerformOfficePractice={performOfficePracticeAction}'));
@@ -263,4 +261,29 @@ test('App forwards office practices to the engine and applies psych states to bo
       `${name} applies psychology after the encounter exists`
     );
   }
+}],
+];
+
+
+
+
+
+test('officePracticesUi.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'officePracticesUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

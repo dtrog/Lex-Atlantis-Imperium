@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -5,7 +6,8 @@ import { getMoodConfig, MUSIC_MOODS } from './musicEngine';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 
-test('world3d and combat music carry the hostile crowd ambience layer', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['world3d and combat music carry the hostile crowd ambience layer', () => {
   for (const mood of ['world3d', 'combat'] as const) {
     const cfg = getMoodConfig(mood);
     assert.ok((cfg.ambience ?? 0) > 0.2, `${mood} has a hostile ambience bed`);
@@ -17,9 +19,8 @@ test('world3d and combat music carry the hostile crowd ambience layer', () => {
   const music = read('src/game/musicEngine.ts');
   assert.ok(music.includes('private crowdSwell('));
   assert.ok(music.includes('private ironClank('));
-});
-
-test('battle transition, ink outlines and gothic arena dressing are wired in the live world', () => {
+}],
+  ['battle transition, ink outlines and gothic arena dressing are wired in the live world', () => {
   const world = read('src/components/ImperiumWorld3DView.tsx');
   for (const token of [
     'addInkOutline',
@@ -48,9 +49,8 @@ test('battle transition, ink outlines and gothic arena dressing are wired in the
   const app = read('src/App.tsx');
   assert.ok(app.includes('<BattleTransition'), 'App mounts BattleTransition');
   assert.ok(app.includes('audioEngine.playBattleCall()'), 'battle transition sounds its war call');
-});
-
-test('examinator speech approach and verdict SFX are wired through the deterministic engine callbacks', () => {
+}],
+  ['examinator speech approach and verdict SFX are wired through the deterministic engine callbacks', () => {
   const app = read('src/App.tsx');
   assert.ok(app.includes('audioEngine.playVettingVerdict(result.accepted)'));
   assert.ok(app.includes("onLaunchVettingDuel={() =>"));
@@ -60,9 +60,8 @@ test('examinator speech approach and verdict SFX are wired through the determini
   const world = read('src/components/ImperiumWorld3DView.tsx');
   assert.ok(world.includes('VETTING_AGENT_INTERACT_RADIUS = 4.4'));
   assert.ok(world.includes('nearExaminatorRef.current = nextNearExaminator'));
-});
-
-test('the world cue bus, hostile chords and louder score are wired', () => {
+}],
+  ['the world cue bus, hostile chords and louder score are wired', () => {
   const world = read('src/components/ImperiumWorld3DView.tsx');
   const audio = read('src/game/audio.ts');
   const music = read('src/game/musicEngine.ts');
@@ -79,9 +78,8 @@ test('the world cue bus, hostile chords and louder score are wired', () => {
   assert.ok(music.includes('this.barIndex'), 'four-bar harmony advances');
   const worldAudioTest = read('src/game/worldAudio.test.ts');
   assert.ok(worldAudioTest.includes('examinatorSting'));
-});
-
-test('Wave 2 audio remainder: whisper, crowd verdict/humour, Cursus audio and ducking are wired', () => {
+}],
+  ['Wave 2 audio remainder: whisper, crowd verdict/humour, Cursus audio and ducking are wired', () => {
   const audio = read('src/game/audio.ts');
   const music = read('src/game/musicEngine.ts');
   const arenaAudioSrc = read('src/game/arenaAudio.ts');
@@ -127,4 +125,29 @@ test('Wave 2 audio remainder: whisper, crowd verdict/humour, Cursus audio and du
 
   // The new focused suite pins the whisper + duck contract.
   assert.ok(read('src/game/audioEngine.test.ts').includes('playWhisper'));
+}],
+];
+
+
+
+
+
+test('civicAtmosphere.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicAtmosphere.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

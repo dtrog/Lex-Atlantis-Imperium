@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCombatEncounter } from './combatEngine';
@@ -47,7 +48,8 @@ const TEST_PROFILE = {
   traitIds: ['shadow_fingered' as const, 'ruthless_machiavellian' as const],
 };
 
-test('Multi-slot save, load, overwrite, and delete persist complete campaign & combat state', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Multi-slot save, load, overwrite, and delete persist complete campaign & combat state', () => {
   const storage = createMemoryStorage();
   assert.equal(hasAnySavedGame(storage), false);
 
@@ -111,9 +113,8 @@ test('Multi-slot save, load, overwrite, and delete persist complete campaign & c
   // Delete slot_1
   assert.equal(deleteSaveSlot('slot_1', storage), true);
   assert.equal(loadGameFromSlot('slot_1', storage), null);
-});
-
-test('Portable JSON export and import round-trip validly and reject corrupt data', () => {
+}],
+  ['Portable JSON export and import round-trip validly and reject corrupt data', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const campaign = {
     ...base,
@@ -143,9 +144,8 @@ test('Portable JSON export and import round-trip validly and reject corrupt data
 
   const malformed = parseImportedSaveJson('{broken json');
   assert.equal(malformed.ok, false);
-});
-
-test('A legacy save missing newer stat counters is repaired instead of poisoning arithmetic', () => {
+}],
+  ['A legacy save missing newer stat counters is repaired instead of poisoning arithmetic', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const legacyStats: Partial<CampaignState['stats']> = {
     ...campaign.stats,
@@ -185,9 +185,8 @@ test('A legacy save missing newer stat counters is repaired instead of poisoning
   const loaded = loadGameFromSlot('slot_1', storage);
   assert.ok(loaded);
   assert.equal(loaded.campaign.stats.manipulationsPulled + 1, 1);
-});
-
-test('Autosave writes the archive once and retires the redundant legacy mirror', () => {
+}],
+  ['Autosave writes the archive once and retires the redundant legacy mirror', () => {
   const map = new Map<string, string>();
   const writes: string[] = [];
   const storage: StorageLike = {
@@ -208,9 +207,8 @@ test('Autosave writes the archive once and retires the redundant legacy mirror',
   assert.deepEqual(writes, [SAVE_ARCHIVE_KEY], 'only the archive is written per autosave');
   assert.equal(map.has(LEGACY_AUTOSAVE_KEY), false, 'the stale v1 mirror is removed after a successful archive write');
   assert.ok(loadGameFromSlot('autosave', storage));
-});
-
-test('A legacy-only v1 autosave still migrates before the mirror is retired', () => {
+}],
+  ['A legacy-only v1 autosave still migrates before the mirror is retired', () => {
   const storage = createMemoryStorage();
   const campaign = { ...createInitialCampaign(TEST_PROFILE), cycle: 4, dinarii: 321 };
   storage.setItem(LEGACY_AUTOSAVE_KEY, JSON.stringify(campaign));
@@ -220,9 +218,8 @@ test('A legacy-only v1 autosave still migrates before the mirror is retired', ()
   assert.equal(slots[0].slotId, 'autosave');
   assert.equal(slots[0].dinarii, 321);
   assert.equal(loadGameFromSlot('autosave', storage)?.campaign.cycle, 4);
-});
-
-test('A corrupt archive with no valid slot falls back to the v1 autosave mirror', () => {
+}],
+  ['A corrupt archive with no valid slot falls back to the v1 autosave mirror', () => {
   const storage = createMemoryStorage();
   const campaign = { ...createInitialCampaign(TEST_PROFILE), cycle: 6 };
   storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify({ autosave: { payload: { campaign: { nope: true } } } }));
@@ -232,9 +229,8 @@ test('A corrupt archive with no valid slot falls back to the v1 autosave mirror'
   assert.equal(slots.length, 1, 'the legacy mirror rescues an unusable archive');
   assert.equal(slots[0].slotId, 'autosave');
   assert.equal(loadGameFromSlot('autosave', storage)?.campaign.cycle, 6);
-});
-
-test('A pre-feature save missing pets/culturaeEntries still loads and is repaired', () => {
+}],
+  ['A pre-feature save missing pets/culturaeEntries still loads and is repaired', () => {
   const storage = createMemoryStorage();
   const base = createInitialCampaign(TEST_PROFILE);
   const older = { ...base } as Partial<CampaignState>;
@@ -250,23 +246,8 @@ test('A pre-feature save missing pets/culturaeEntries still loads and is repaire
   const imported = parseImportedSaveJson(JSON.stringify(older));
   assert.equal(imported.ok, true);
   assert.deepEqual(imported.payload?.campaign.pets, []);
-});
-
-/** Collect every non-finite number in a campaign tree (NaN/Infinity poison). */
-function collectNonFiniteNumbers(value: unknown, path = 'campaign', out: string[] = []): string[] {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) out.push(path);
-  } else if (Array.isArray(value)) {
-    value.forEach((item, index) => collectNonFiniteNumbers(item, `${path}[${index}]`, out));
-  } else if (value && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      collectNonFiniteNumbers(nested, `${path}.${key}`, out);
-    }
-  }
-  return out;
-}
-
-test('A save-schema migration chain upgrades v1 and v2 documents to the current schema', () => {
+}],
+  ['A save-schema migration chain upgrades v1 and v2 documents to the current schema', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   assert.equal(detectSaveVersion(campaign), 1, 'a bare CampaignState is schema v1');
 
@@ -307,9 +288,8 @@ test('A save-schema migration chain upgrades v1 and v2 documents to the current 
   if (!ancient.ok) assert.match(ancient.error, /Unsupported save schema version/);
   const fractional = migrateSave(campaign, 1.5);
   assert.equal(fractional.ok, false);
-});
-
-test('An old-shape save missing fields, with wrong types and null numbers, loads into a valid defaulted state', () => {
+}],
+  ['An old-shape save missing fields, with wrong types and null numbers, loads into a valid defaulted state', () => {
   const storage = createMemoryStorage();
   const base = createInitialCampaign(TEST_PROFILE);
   const legacy = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
@@ -504,9 +484,8 @@ test('An old-shape save missing fields, with wrong types and null numbers, loads
   const imported = parseImportedSaveJson(JSON.stringify(legacy));
   assert.equal(imported.ok, true);
   assert.equal(imported.payload?.version, SAVE_SCHEMA_VERSION);
-});
-
-test('A save from a future schema is rejected with a clear message and ignored by the archive', () => {
+}],
+  ['A save from a future schema is rejected with a clear message and ignored by the archive', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const futureVersion = SAVE_SCHEMA_VERSION + 1;
   const futureSave = {
@@ -553,9 +532,8 @@ test('A save from a future schema is rejected with a clear message and ignored b
   );
   assert.ok(loadGameFromSlot('slot_1', storage));
   assert.equal(loadGameFromSlot('autosave', storage), null);
-});
-
-test('Corrupt archives and corrupt payloads fall back safely without throwing', () => {
+}],
+  ['Corrupt archives and corrupt payloads fall back safely without throwing', () => {
   for (const garbage of [
     '',
     '{',
@@ -582,9 +560,8 @@ test('Corrupt archives and corrupt payloads fall back safely without throwing', 
     JSON.stringify({ ...createInitialCampaign(TEST_PROFILE), cycle: 2 })
   );
   assert.equal(loadGameFromSlot('autosave', rescued)?.campaign.cycle, 2);
-});
-
-test('v2 archives read through migration and are rewritten in the current schema without changing keys', () => {
+}],
+  ['v2 archives read through migration and are rewritten in the current schema without changing keys', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);
   storage.setItem(
@@ -617,9 +594,8 @@ test('v2 archives read through migration and are rewritten in the current schema
   // Persisted key names are contractual — old clients and the v1 mirror rely on them.
   assert.equal(SAVE_ARCHIVE_KEY, 'lex_atlantis_imperium_slots_v2');
   assert.equal(LEGACY_AUTOSAVE_KEY, 'lex_atlantis_imperium_save_v2');
-});
-
-test('Normalized defaults are fresh per campaign, not shared mutable literals', () => {
+}],
+  ['Normalized defaults are fresh per campaign, not shared mutable literals', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const first = normalizeCampaign(base);
   const second = normalizeCampaign(base);
@@ -631,9 +607,8 @@ test('Normalized defaults are fresh per campaign, not shared mutable literals', 
   assert.equal(second.unlockedSkillIds.length, 0);
   assert.equal(second.stats.siegesWon, 0);
   assert.equal(second.powerPlants.length, 0);
-});
-
-test('malformed nested collections are repaired (or rejected cleanly) and never throw', () => {
+}],
+  ['malformed nested collections are repaired (or rejected cleanly) and never throw', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
 
   // A truncated swarm/agent/tournament must not crash the normalizer.
@@ -662,9 +637,8 @@ test('malformed nested collections are repaired (or rejected cleanly) and never 
   const rejected = parseImportedSaveJson(JSON.stringify({ version: SAVE_SCHEMA_VERSION, campaign: brokenWorld }));
   assert.equal(rejected.ok, false);
   assert.equal(rejected.payload, null);
-});
-
-test('one unreadable slot does not hide or delete its valid siblings', () => {
+}],
+  ['one unreadable slot does not hide or delete its valid siblings', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);
   const v2Payload = {
@@ -696,9 +670,8 @@ test('one unreadable slot does not hide or delete its valid siblings', () => {
   assert.equal(saved.ok, true);
   const raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, unknown>;
   assert.deepEqual(Object.keys(raw).sort(), ['autosave', 'slot_2']);
-});
-
-test('a future-schema slot is preserved verbatim when an unrelated slot is saved or deleted', () => {
+}],
+  ['a future-schema slot is preserved verbatim when an unrelated slot is saved or deleted', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);
   const futureVersion = SAVE_SCHEMA_VERSION + 1;
@@ -742,9 +715,8 @@ test('a future-schema slot is preserved verbatim when an unrelated slot is saved
   saveGameToSlot('autosave', campaign, null, 'polity', [], 'overwrite', storage);
   raw = JSON.parse(storage.getItem(SAVE_ARCHIVE_KEY)!) as Record<string, any>;
   assert.equal(raw.autosave.payload.version, SAVE_SCHEMA_VERSION);
-});
-
-test('an unversioned v2 envelope is detected, migrated and loads', () => {
+}],
+  ['an unversioned v2 envelope is detected, migrated and loads', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const unversioned = {
     savedAt: '2024-05-05T00:00:00.000Z',
@@ -764,9 +736,8 @@ test('an unversioned v2 envelope is detected, migrated and loads', () => {
   const storage = createMemoryStorage();
   storage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify({ slot_1: { payload: unversioned } }));
   assert.ok(loadGameFromSlot('slot_1', storage));
-});
-
-test('an unparseable savedAt sorts last instead of masquerading as the newest save', () => {
+}],
+  ['an unparseable savedAt sorts last instead of masquerading as the newest save', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);
   const basePayload = {
@@ -785,9 +756,8 @@ test('an unparseable savedAt sorts last instead of masquerading as the newest sa
     })
   );
   assert.equal(loadMostRecentSave(storage)?.label, 'dated 2020');
-});
-
-test('slot extraLaws are adopted as customImperialLaws when the campaign has none', () => {
+}],
+  ['slot extraLaws are adopted as customImperialLaws when the campaign has none', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const extraLaws = [{ id: 'law_extra_1', clauseCode: '§T.1' } as unknown as import('./types').ImperialLaw];
   const storage = createMemoryStorage();
@@ -809,9 +779,8 @@ test('slot extraLaws are adopted as customImperialLaws when the campaign has non
   );
   const loaded = loadGameFromSlot('slot_1', storage);
   assert.deepEqual(loaded?.campaign.customImperialLaws, extraLaws);
-});
-
-test('arena records share one finite normalizer during save repair', () => {
+}],
+  ['arena records share one finite normalizer during save repair', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const repaired = normalizeCampaign({
     ...campaign,
@@ -831,9 +800,8 @@ test('arena records share one finite normalizer during save repair', () => {
   assert.equal(repaired.arenaRecord?.crowdBoredom, 0);
   assert.equal(repaired.arenaRecord?.humiliations, 0);
   assert.equal(repaired.arenaRecord?.demandsFulfilled, 0);
-});
-
-test('save loader recomputes progressionStage and clamps tampered locked theaters', () => {
+}],
+  ['save loader recomputes progressionStage and clamps tampered locked theaters', () => {
   const unvetted = createInitialCampaign(TEST_PROFILE);
   const tamperedPayload = {
     version: SAVE_SCHEMA_VERSION,
@@ -860,9 +828,8 @@ test('save loader recomputes progressionStage and clamps tampered locked theater
     'world3d',
     'a legacy wartable theater on an unvetted save redirects into the now-open 3D city'
   );
-});
-
-test('save → load round-trip preserves the fully normalized campaign', () => {
+}],
+  ['save → load round-trip preserves the fully normalized campaign', () => {
   const storage = createMemoryStorage();
   const campaign = createInitialCampaign(TEST_PROFILE);
   const expected = normalizeCampaign(campaign);
@@ -878,9 +845,8 @@ test('save → load round-trip preserves the fully normalized campaign', () => {
     JSON.parse(JSON.stringify(loaded!.campaign)),
     JSON.parse(JSON.stringify(expected))
   );
-});
-
-test('a forged Imperator office is demoted when its prerequisite chain is incomplete', () => {
+}],
+  ['a forged Imperator office is demoted when its prerequisite chain is incomplete', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const vetted = {
     ...base,
@@ -938,9 +904,8 @@ test('a forged Imperator office is demoted when its prerequisite chain is incomp
     'imperator',
   ]);
   assert.equal(repairedLegit.currentOfficeId, 'imperator', 'a legitimate ascent is preserved');
-});
-
-test('a truncated Trial of Spirit docket is discarded so the canonical four inquiries govern', () => {
+}],
+  ['a truncated Trial of Spirit docket is discarded so the canonical four inquiries govern', () => {
   const base = createInitialCampaign(TEST_PROFILE);
 
   // An emptied docket would make `every([])` true and let the duel alone grant
@@ -973,9 +938,8 @@ test('a truncated Trial of Spirit docket is discarded so the canonical four inqu
   const valid = normalizeCampaignState(base);
   assert.equal(valid.vetting.inquiries?.length, 4);
   assert.ok(valid.vetting.inquiries?.every((inquiry) => inquiry.options.length >= 2));
-});
-
-test('corrupt live-news events are repaired so counter-actions cannot poison nation metrics', () => {
+}],
+  ['corrupt live-news events are repaired so counter-actions cannot poison nation metrics', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const broken = {
     ...base,
@@ -1008,9 +972,8 @@ test('corrupt live-news events are repaired so counter-actions cannot poison nat
   assert.ok(event.linkedMission, 'the linked mandate survives');
   assert.equal(event.linkedMission!.missionType, 'siege');
   assert.equal(event.linkedMission!.bonusDinarii, 100);
-});
-
-test('inventory, equipped gear, rival factions, trade routes and standing missions are repaired', () => {
+}],
+  ['inventory, equipped gear, rival factions, trade routes and standing missions are repaired', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const broken = {
     ...base,
@@ -1064,9 +1027,8 @@ test('inventory, equipped gear, rival factions, trade routes and standing missio
   assert.equal(repaired.standingMissions[0].missionType, 'siege');
   assert.equal(repaired.standingMissions[0].bonusDinarii, 100);
   assert.equal(repaired.standingMissions[0].source, 'markus');
-});
-
-test('nation records with rotten numbers/strings are repaired into engine-safe values', () => {
+}],
+  ['nation records with rotten numbers/strings are repaired into engine-safe values', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const broken = {
     ...base,
@@ -1114,9 +1076,8 @@ test('nation records with rotten numbers/strings are repaired into engine-safe v
       assert.ok(Number.isFinite(nation[field]), `${nation.id}.${field} is finite`);
     }
   }
-});
-
-test('legacy autonomous agents gain a finite Luck stat and stay idempotent', () => {
+}],
+  ['legacy autonomous agents gain a finite Luck stat and stay idempotent', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   // The fixed seed agents carry the classic six attributes but no Luck; also
   // simulate a corrupt agent whose stats block was lost entirely.
@@ -1158,9 +1119,8 @@ test('legacy autonomous agents gain a finite Luck stat and stay idempotent', () 
   // A second normalization (as on the next save/load) makes no further changes.
   const twice = normalizeCampaign(JSON.parse(JSON.stringify(once)) as CampaignState);
   assert.deepEqual(JSON.parse(JSON.stringify(twice)), JSON.parse(JSON.stringify(once)));
-});
-
-test('forged Trial of Spirit completion (emptied docket or no duel) cannot unlock citizenship or office', () => {
+}],
+  ['forged Trial of Spirit completion (emptied docket or no duel) cannot unlock citizenship or office', () => {
   const base = createInitialCampaign(TEST_PROFILE);
 
   // A hand-edited save that claims completion, an emptied inquiry docket and a
@@ -1238,9 +1198,8 @@ test('forged Trial of Spirit completion (emptied docket or no duel) cannot unloc
   assert.equal(repairedForgedLegacy.vetting.completed, false);
   assert.equal(repairedForgedLegacy.currentOfficeId, 'aspirans');
   assert.equal(repairedForgedLegacy.activeAuthorityGrant, null);
-});
-
-test('a docket that reuses inquiry ids is discarded as corrupt', () => {
+}],
+  ['a docket that reuses inquiry ids is discarded as corrupt', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const docket = base.vetting.inquiries ?? [];
   assert.ok(docket.length === 4, 'the seeded docket has four inquiries');
@@ -1260,9 +1219,8 @@ test('a docket that reuses inquiry ids is discarded as corrupt', () => {
   // A well-formed four-inquiry docket is preserved.
   const preserved = normalizeCampaignState(base);
   assert.equal(preserved.vetting.inquiries?.length, 4);
-});
-
-test('a forged, expired or orphaned authority grant cannot survive normalization', () => {
+}],
+  ['a forged, expired or orphaned authority grant cannot survive normalization', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const vetted = {
     ...base,
@@ -1317,9 +1275,8 @@ test('a forged, expired or orphaned authority grant cannot survive normalization
     missionId: 'mission_live',
     expiresCycle: 9,
   });
-});
-
-test('normalizing an already-repaired campaign is idempotent', () => {
+}],
+  ['normalizing an already-repaired campaign is idempotent', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const nasty = {
     ...base,
@@ -1354,9 +1311,8 @@ test('normalizing an already-repaired campaign is idempotent', () => {
   );
   assert.equal(once.activeAuthorityGrant, null);
   assert.equal(once.currentOfficeId, 'civis', 'the forged throne is demoted');
-});
-
-test('a slave object missing stats/name/origin/gender is repaired into engine-safe defaults', () => {
+}],
+  ['a slave object missing stats/name/origin/gender is repaired into engine-safe defaults', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const broken = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
   broken.slaves = [{ id: 'slave_missing_fields' }];
@@ -1376,9 +1332,8 @@ test('a slave object missing stats/name/origin/gender is repaired into engine-sa
   for (const stat of ['might', 'agility', 'intellect', 'charisma', 'cunning', 'resilience'] as const) {
     assert.ok(Number.isFinite(slave.stats[stat]), `stats.${stat} is finite`);
   }
-});
-
-test('older saves with duplicate slave instance ids collapse to the first slave', () => {
+}],
+  ['older saves with duplicate slave instance ids collapse to the first slave', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   const broken = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
   const first = {
@@ -1411,9 +1366,8 @@ test('older saves with duplicate slave instance ids collapse to the first slave'
     twice.slaves.map((slave) => slave.id),
     ['slave_7_0', 'slave_7_1']
   );
-});
-
-test('legacy saves without a slave-slot cursor get the safe post-history base', () => {
+}],
+  ['legacy saves without a slave-slot cursor get the safe post-history base', () => {
   const campaign = createInitialCampaign(TEST_PROFILE);
   assert.equal(campaign.nextSlaveSlot, 0, 'fresh campaigns allocate from slot 0');
   const stripped = JSON.parse(JSON.stringify(campaign)) as Record<string, unknown>;
@@ -1429,9 +1383,8 @@ test('legacy saves without a slave-slot cursor get the safe post-history base', 
   );
   assert.equal(normalizeCampaign({ ...campaign, nextSlaveSlot: -4 }).nextSlaveSlot, 0);
   assert.equal(normalizeCampaign({ ...campaign, nextSlaveSlot: 12.9 }).nextSlaveSlot, 12);
-});
-
-test('audience cadence and the Chancery ledger repair from old or hostile saves', () => {
+}],
+  ['audience cadence and the Chancery ledger repair from old or hostile saves', () => {
   const base = createInitialCampaign(TEST_PROFILE);
 
   const garbage = normalizeCampaign({
@@ -1462,9 +1415,8 @@ test('audience cadence and the Chancery ledger repair from old or hostile saves'
   assert.equal(old.markusDispleasure, 0);
   assert.notEqual(old.lastAudienceCycle, undefined);
   assert.notEqual(old.markusDispleasure, undefined);
-});
-
-test('census and damnatio are top-level optional fields repaired by the normalizer (T10/D11)', () => {
+}],
+  ['census and damnatio are top-level optional fields repaired by the normalizer (T10/D11)', () => {
   const base = createInitialCampaign(TEST_PROFILE);
 
   // A pre-census save: both fields are absent in the file, both are defined in memory.
@@ -1543,9 +1495,8 @@ test('census and damnatio are top-level optional fields repaired by the normaliz
   assert.equal(deriveProgressionStage(loaded), deriveProgressionStage(oldSave));
   assert.equal(loaded.census?.lastCensusCycle, 0, 'the gate is grandfathered for an uncensused save');
   assert.deepEqual(loaded.damnatio, []);
-});
-
-test('garbage companion saves clamp tamed/dosed/stats so the Domus can render', () => {
+}],
+  ['garbage companion saves clamp tamed/dosed/stats so the Domus can render', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const hound = base.pets.find((p) => p.id === 'beast_molossian_hound')!;
   const corrupt = {
@@ -1580,9 +1531,8 @@ test('garbage companion saves clamp tamed/dosed/stats so the Domus can render', 
   assert.deepEqual(repaired.pets[1].dosed, [{ substance: 'soma', cycle: 2 }]);
   assert.equal(repaired.pets[1].stats.attack, 14);
   assert.ok(Number.isFinite(repaired.pets[1].stats.maxHp));
-});
-
-test('legacy kind-only absolution migrates to a deed-id snapshot on load', () => {
+}],
+  ['legacy kind-only absolution migrates to a deed-id snapshot on load', () => {
   let state = createInitialCampaign(TEST_PROFILE);
   state = recordDeed(state, 'torture', 'A graded act.');
   state = recordDeed(state, 'torture', 'Another graded act.');
@@ -1600,9 +1550,8 @@ test('legacy kind-only absolution migrates to a deed-id snapshot on load', () =>
   const after = recordDeed(loaded, 'torture', 'A third graded act.');
   assert.ok(computeBrands(after).includes('Torturer'), 'the old kind list grants no future immunity');
   assert.equal(after.notoriety, 11, 'the new −22 deed counts in full (22 / 2)');
-});
-
-test('W2-PSYCH-87-01 — normalizeCampaign keeps an inmate heirSnapshot intact through a save round-trip', () => {
+}],
+  ['W2-PSYCH-87-01 — normalizeCampaign keeps an inmate heirSnapshot intact through a save round-trip', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const heirSnapshot: DynastyHeir = {
     id: 'heir_snapshot_save',
@@ -1664,9 +1613,8 @@ test('W2-PSYCH-87-01 — normalizeCampaign keeps an inmate heirSnapshot intact t
   assert.equal(loaded.asylumInmates[0].heirSnapshot?.combatXp, 80);
   assert.equal(loaded.asylumInmates[0].heirSnapshot?.madchen?.graduated, true);
   assert.equal(loaded.asylumInmates[0].heirSnapshot?.isDesignatedHeir, true);
-});
-
-test('ascetic vow and auctoritas survive the save → load round-trip (Wave 89, W2-PK-01)', () => {
+}],
+  ['ascetic vow and auctoritas survive the save → load round-trip (Wave 89, W2-PK-01)', () => {
   const storage = createMemoryStorage();
   const campaign: CampaignState = {
     ...createInitialCampaign(TEST_PROFILE),
@@ -1704,9 +1652,8 @@ test('ascetic vow and auctoritas survive the save → load round-trip (Wave 89, 
   } as unknown as CampaignState);
   assert.deepEqual(garbage.asceticVow, { streak: 0, total: 0, lastCycle: -1 });
   assert.equal(garbage.auctoritas, 0);
-});
-
-test('war-captive drugAddiction is typed, survives normalizeCampaign and clamps to 0–100 (Wave 91)', () => {
+}],
+  ['war-captive drugAddiction is typed, survives normalizeCampaign and clamps to 0–100 (Wave 91)', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const captive = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
@@ -1744,4 +1691,109 @@ test('war-captive drugAddiction is typed, survives normalizeCampaign and clamps 
   const loaded = loadGameFromSlot('slot_1', storage);
   assert.equal(loaded!.campaign.prisoners[0].drugAddiction, 37);
   assert.equal(loaded!.campaign.prisoners[1].drugAddiction, 100);
+}],
+  ['lastCoercedCycle is optional, survives normalization and drops corrupt values (Wave 94)', () => {
+  const base = createInitialCampaign(TEST_PROFILE);
+
+  // A legacy save written before the coercion stamp existed loads with no
+  // stamp, so the first coercion is still allowed.
+  const legacy = JSON.parse(JSON.stringify(base)) as CampaignState;
+  delete legacy.autonomousAgents[0].relationship.lastCoercedCycle;
+  const normalizedLegacy = normalizeCampaign(legacy);
+  assert.equal('lastCoercedCycle' in normalizedLegacy.autonomousAgents[0].relationship, false);
+
+  // A stamped citizen keeps their stamp across normalize + save/load.
+  const stamped = JSON.parse(JSON.stringify(base)) as CampaignState;
+  stamped.autonomousAgents[0].relationship.lastCoercedCycle = 7;
+  const storage = createMemoryStorage();
+  saveGameToSlot('slot_1', stamped, null, 'polity', [], 'coercion ledger', storage);
+  const loaded = loadGameFromSlot('slot_1', storage);
+  assert.equal(loaded!.campaign.autonomousAgents[0].relationship.lastCoercedCycle, 7);
+  assert.equal('lastCoercedCycle' in loaded!.campaign.autonomousAgents[1].relationship, false);
+
+  // Corrupt non-finite values are dropped rather than persisted as NaN/∞/strings.
+  const corruptValues: unknown[] = [Number.NaN, Number.POSITIVE_INFINITY, '7'];
+  for (const bad of corruptValues) {
+    const corrupt = JSON.parse(JSON.stringify(base)) as CampaignState;
+    corrupt.autonomousAgents[0].relationship.lastCoercedCycle = bad as number;
+    const repaired = normalizeCampaign(corrupt);
+    assert.equal('lastCoercedCycle' in repaired.autonomousAgents[0].relationship, false);
+  }
+}],
+];
+
+
+
+
+
+
+
+/** Collect every non-finite number in a campaign tree (NaN/Infinity poison). */
+function collectNonFiniteNumbers(value: unknown, path = 'campaign', out: string[] = []): string[] {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) out.push(path);
+  } else if (Array.isArray(value)) {
+    value.forEach((item, index) => collectNonFiniteNumbers(item, `${path}[${index}]`, out));
+  } else if (value && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      collectNonFiniteNumbers(nested, `${path}.${key}`, out);
+    }
+  }
+  return out;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('saveSystem.test.ts — 43 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'saveSystem.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

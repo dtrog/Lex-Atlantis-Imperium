@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Civic/office guide-domain parity checks: every non-pure registry row owned by
  * `docs/office-practica.md` (Wave 92 split of `docParityRegistry.test.ts`,
@@ -3276,10 +3277,13 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
 };
 
 // Each guide-domain file owns its non-pure engine checks; rows tested elsewhere are skipped here.
-for (const entry of DOC_PARITY_REGISTRY) {
-  const check = ENGINE_CHECKS[entry.id];
-  if (!check) continue;
-  test(`doc parity: ${entry.id}`, () => {
+const parityCase = (caseName: string): [caseName: string, run: () => void] => {
+  const entryId = caseName.slice('doc parity: '.length);
+  const entry = DOC_PARITY_REGISTRY.find((candidate) => candidate.id === entryId);
+  const check = entry ? ENGINE_CHECKS[entry.id] : undefined;
+  if (!entry || !check) throw new Error(`registry entry ${entryId} is not owned by the ${'civic'} guide domain`);
+
+  return [caseName, () => {
     const doc = source(entry.doc);
     for (const pattern of entry.patterns ?? []) {
       assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
@@ -3289,5 +3293,60 @@ for (const entry of DOC_PARITY_REGISTRY) {
     }
     assert.ok(check, `registry entry ${entry.id} has an engine check`);
     check(doc);
+  }];
+};
+
+// One literal table row per civic guide row owned by this file, in registry order.
+const CASES: Array<[caseName: string, run: () => void]> = [
+  parityCase('doc parity: office-practica-gate-and-common-contract'),
+  parityCase('doc parity: office-practica-costs'),
+  parityCase('doc parity: office-practica-eugenicist-protocols'),
+  parityCase('doc parity: office-practica-chemist-protocols'),
+  parityCase('doc parity: office-practica-psychiatrist-protocols'),
+  parityCase('doc parity: office-practica-executioner-protocols'),
+  parityCase('doc parity: office-practica-libitinarius-protocols'),
+  parityCase('doc parity: office-practica-subject-lists'),
+  parityCase('doc parity: office-practica-psych-arena'),
+  parityCase('doc parity: office-practica-ui'),
+  parityCase('doc parity: office-practica-app-wiring'),
+  parityCase('doc parity: office-practica-save-compatibility'),
+  parityCase('doc parity: world3d-office-pavilions'),
+  parityCase('doc parity: office-practica-chancery-audit'),
+  parityCase('doc parity: office-practica-wave18-art'),
+  parityCase('doc parity: office-practica-wave18-ui'),
+  parityCase('doc parity: libitinarius-remains-legibility'),
+  parityCase('doc parity: office-practica-chancery-purse'),
+  parityCase('doc parity: office-practica-wave22-crests'),
+  parityCase('doc parity: office-practica-wave22-animation'),
+  parityCase('doc parity: wave-22-cross-links'),
+  parityCase('doc parity: office-practica-wave24-care-cap'),
+  parityCase('doc parity: office-practica-wave40-twin-care'),
+  parityCase('doc parity: office-practica-wave24-chemist-price'),
+  parityCase('doc parity: office-practica-wave24-eugenicist-strains'),
+  parityCase('doc parity: office-practica-wave24-aether-pips'),
+  parityCase('doc parity: wave-24-cross-links'),
+  parityCase('doc parity: office-practica-wave26-fineprint'),
+  parityCase('doc parity: office-practica-wave29-psych-preview'),
+  parityCase('doc parity: office-practica-wave34-docket-ledger'),
+  parityCase('doc parity: office-practica-wave38-outcome-preview'),
+];
+
+test('docParityCivic.test.ts — 31 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
   });
-}
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'docParityCivic.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
+});

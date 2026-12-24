@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -75,7 +76,8 @@ function makeTournament(): ArenaTournament {
   };
 }
 
-test('the circuit advances by wins and pays a rising purse bonus', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the circuit advances by wins and pays a rising purse bonus', () => {
   assert.equal(getArenaCircuitRank(withRecord(0)).id, 'infima');
   assert.equal(getArenaCircuitRank(withRecord(3)).id, 'media');
   assert.equal(getArenaCircuitRank(withRecord(8)).id, 'summa');
@@ -86,16 +88,14 @@ test('the circuit advances by wins and pays a rising purse bonus', () => {
   assert.ok(ARENA_CIRCUIT_RANKS.length >= 4);
   assert.equal(nextCircuitRank(withRecord(0))?.winsNeeded, 3);
   assert.equal(nextCircuitRank(withRecord(15)), null);
-});
-
-test('normalizeArenaRecord fills new counters for old saves', () => {
+}],
+  ['normalizeArenaRecord fills new counters for old saves', () => {
   const record = normalizeArenaRecord({ tournamentsHeld: 2, tournamentsWon: 1, spectacleHigh: 40, crowdFervor: 10 });
   assert.equal(record.demandsFulfilled, 0);
   assert.equal(record.demandsFailed, 0);
   assert.equal(record.humiliations, 0);
-});
-
-test('advanceArenaCircuit records wins and holds on a normalized record', () => {
+}],
+  ['advanceArenaCircuit records wins and holds on a normalized record', () => {
   const won = advanceArenaCircuit(withRecord(2), 1);
   assert.equal(won.tournamentsWon, 3);
   assert.equal(won.tournamentsHeld, 3);
@@ -113,9 +113,8 @@ test('advanceArenaCircuit records wins and holds on a normalized record', () => 
   assert.equal(fresh.tournamentsWon, 1);
   assert.equal(fresh.tournamentsHeld, 1);
   assert.equal(fresh.crowdFervor, 0, 'missing record is normalized');
-});
-
-test('a sadistic Imperator issues monstrous or humiliating demands', () => {
+}],
+  ['a sadistic Imperator issues monstrous or humiliating demands', () => {
   const base = arenaReady(createInitialCampaign(PROFILE));
   const sadistic: CampaignState = {
     ...base,
@@ -131,17 +130,15 @@ test('a sadistic Imperator issues monstrous or humiliating demands', () => {
 
   const stepped = stepArenaDemand({ ...sadistic, imperatorArenaDemand: null });
   assert.ok(stepped.imperatorArenaDemand, 'stepArenaDemand should install a fresh demand');
-});
-
-test('no arena demand is issued before the Arena unlocks at Stage 3', () => {
+}],
+  ['no arena demand is issued before the Arena unlocks at Stage 3', () => {
   const base = createInitialCampaign(PROFILE);
   const early: CampaignState = { ...base, cycle: 9, imperatorWickedness: 95 };
   const stepped = stepArenaDemand(early);
   assert.equal(stepped.imperatorArenaDemand ?? null, null, 'the throne waits for the sand to open');
   assert.equal(stepped, early, 'the pre-arena state is untouched');
-});
-
-test('an unanswered demand expires and raises suspicion', () => {
+}],
+  ['an unanswered demand expires and raises suspicion', () => {
   const base = arenaReady(createInitialCampaign(PROFILE));
   const demand: ImperatorArenaDemand = {
     id: 'demand_old',
@@ -167,9 +164,8 @@ test('an unanswered demand expires and raises suspicion', () => {
   assert.equal(next.imperatorArenaDemand, null);
   assert.equal(next.imperialSuspicion, 19);
   assert.equal(next.arenaRecord?.demandsFailed, 1);
-});
-
-test('generated demands always target a playable spectacle bracket and are reachable', () => {
+}],
+  ['generated demands always target a playable spectacle bracket and are reachable', () => {
   const base = createInitialCampaign(PROFILE);
   const playable = new Set([
     'ludi_asyli',
@@ -208,9 +204,8 @@ test('generated demands always target a playable spectacle bracket and are reach
     assert.equal(outcome?.matched, true, `demand ${demand.id} is unreachable at the settlement ceiling`);
   }
   assert.ok(seen > 0, 'expected the sadistic throne to issue demands');
-});
-
-test('demand evaluation checks bracket, tags and spectacle', () => {
+}],
+  ['demand evaluation checks bracket, tags and spectacle', () => {
   const base = createInitialCampaign(PROFILE);
   const demand: ImperatorArenaDemand = {
     id: 'demand_test',
@@ -239,9 +234,8 @@ test('demand evaluation checks bracket, tags and spectacle', () => {
 
   const missingTag = evaluateArenaDemand(campaign, tournament.category, 55, ['champion']);
   assert.equal(missingTag!.matched, false);
-});
-
-test('demand evaluation rejects a wrong bracket and accepts any-category demands', () => {
+}],
+  ['demand evaluation rejects a wrong bracket and accepts any-category demands', () => {
   const base = createInitialCampaign(PROFILE);
   const demand: ImperatorArenaDemand = {
     id: 'demand_test',
@@ -264,9 +258,8 @@ test('demand evaluation rejects a wrong bracket and accepts any-category demands
   assert.equal(anyMatch!.matched, true);
   assert.equal(anyMatch!.rewardDinarii, anyDemand.rewardDinarii);
   assert.equal(anyMatch!.suspicionDelta, -Math.round(anyDemand.suspicionOnFail / 2));
-});
-
-test('a benevolent Imperator issues demands only occasionally, and never monstrous ones', () => {
+}],
+  ['a benevolent Imperator issues demands only occasionally, and never monstrous ones', () => {
   const base = arenaReady(createInitialCampaign(PROFILE));
   let issued = 0;
   let passed = 0;
@@ -287,9 +280,8 @@ test('a benevolent Imperator issues demands only occasionally, and never monstro
   }
   assert.ok(passed > 0, 'a benevolent throne sometimes issues no demand at all');
   assert.ok(issued > 0, '...but still issues demands sometimes');
-});
-
-test('fulfilling a demand pays the purse and cools imperial suspicion', () => {
+}],
+  ['fulfilling a demand pays the purse and cools imperial suspicion', () => {
   const base = createInitialCampaign(PROFILE);
   const demand: ImperatorArenaDemand = {
     id: 'demand_test',
@@ -314,9 +306,8 @@ test('fulfilling a demand pays the purse and cools imperial suspicion', () => {
   assert.ok(outcome?.matched, 'a clean victory at the ceiling satisfies any-category demand');
   assert.equal(outcome!.suspicionDelta, -Math.round(demand.suspicionOnFail / 2), 'fulfilment cools suspicion');
   assert.equal(campaign.imperialSuspicion + outcome!.suspicionDelta, 45);
-});
-
-test('named demands ask for the card that bears their name (Wave 32)', () => {
+}],
+  ['named demands ask for the card that bears their name (Wave 32)', () => {
   const base = createInitialCampaign(PROFILE);
   const byTitle = new Map<string, string>();
   for (let cycle = 1; cycle <= 200; cycle += 1) {
@@ -335,4 +326,36 @@ test('named demands ask for the card that bears their name (Wave 32)', () => {
   assert.equal(byTitle.get('The Colossus Trial'), 'hybrid_spectacle');
   assert.equal(byTitle.get('The Monstrum Edict'), 'monstrum_match');
   assert.equal(byTitle.get('A Useful Monster'), 'hybrid_spectacle');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaCircuitEngine.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaCircuitEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

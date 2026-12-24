@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 3 settlement coverage: the crowd's demand payout and the arena bout
  * ledger, both wired into `applyArenaOutcomePost` (strategyEngine).
@@ -89,7 +90,8 @@ function sovereignVictoryPurse(outcome: CombatOutcome): number {
   return outcome.dinariiEarned + 85 + (outcome.circuitBonus ?? 0);
 }
 
-test('a met crowd demand pays dinarii, fervor and fame once and records a met bout', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a met crowd demand pays dinarii, fervor and fame once and records a met bout', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -131,9 +133,8 @@ test('a met crowd demand pays dinarii, fervor and fame once and records a met bo
   assert.equal(bout.purse, outcome.dinariiEarned, 'the row stores the base purse, not the bonus');
   assert.equal(bout.spectacle, 30, 'an ungraded card stores the legacy spectacle (30 + 0 combos)');
   assert.equal(bout.grade, null);
-});
-
-test('a failed crowd demand adds boredom only and records an unmet bout', () => {
+}],
+  ['a failed crowd demand adds boredom only and records an unmet bout', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -161,9 +162,8 @@ test('a failed crowd demand adds boredom only and records an unmet bout', () => 
   const bout = onlyBout(after);
   assert.equal(bout.crowdDemandMet, false);
   assert.equal(bout.victory, true);
-});
-
-test('a defeat still appends a ledger row and pays no victory rewards', () => {
+}],
+  ['a defeat still appends a ledger row and pays no victory rewards', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -194,9 +194,8 @@ test('a defeat still appends a ledger row and pays no victory rewards', () => {
   assert.equal(bout.crowdDemandMet, false);
   assert.equal(bout.purse, 0);
   assert.equal(bout.spectacle, 30);
-});
-
-test('the bout ledger keeps the last six bouts newest-first', () => {
+}],
+  ['the bout ledger keeps the last six bouts newest-first', () => {
   let campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -224,9 +223,8 @@ test('the bout ledger keeps the last six bouts newest-first', () => {
     bouts.every((b) => b.victory && b.crowdDemandMet),
     'every stored bout keeps its own verdict'
   );
-});
-
-test('a legacy outcome without a demand still appends a row and moves no purse', () => {
+}],
+  ['a legacy outcome without a demand still appends a row and moves no purse', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -257,9 +255,8 @@ test('a legacy outcome without a demand still appends a row and moves no purse',
   assert.equal(bout.crowdDemandMet, false, 'a legacy bout is recorded as unmet, not missing');
   assert.equal(bout.victory, true);
   assert.equal(bout.purse, outcome.dinariiEarned);
-});
-
-test('a corrupt record and corrupt counters never put NaN in the ledger', () => {
+}],
+  ['a corrupt record and corrupt counters never put NaN in the ledger', () => {
   const base = createInitialCampaign(defaultProfile);
   const corruptCounters = {
     tournamentsHeld: Number.NaN,
@@ -298,9 +295,8 @@ test('a corrupt record and corrupt counters never put NaN in the ledger', () => 
   assert.ok(Number.isFinite(bout.purse) && bout.purse >= 0, 'the row purse is finite');
   assert.equal(bout.spectacle, 30, 'a corrupt spectacle falls back to the legacy value');
   assert.equal(bout.cycle, 1, 'a corrupt campaign cycle falls back to 1');
-});
-
-test('a graded bout stores its grade and graded spectacle, keeping the purse base-only', () => {
+}],
+  ['a graded bout stores its grade and graded spectacle, keeping the purse base-only', () => {
   const campaign: CampaignState = {
     ...createInitialCampaign(defaultProfile),
     arenaRecord: lowSandRecord(),
@@ -342,4 +338,31 @@ test('a graded bout stores its grade and graded spectacle, keeping the purse bas
   assert.equal(bout.spectacle, grade.spectacle);
   assert.equal(bout.purse, base.dinariiEarned, 'the graded bonus never inflates the ledger purse');
   assert.equal(bout.crowdDemandMet, true);
+}],
+];
+
+
+
+
+
+
+
+test('arenaDemandSettlement.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaDemandSettlement.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

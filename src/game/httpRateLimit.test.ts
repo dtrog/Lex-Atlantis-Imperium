@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +28,8 @@ function fakeClock(startMs = 0) {
   };
 }
 
-test('H1: GENERAL_LIMIT admits a full burst of 60 and denies the 61st with Retry-After 1', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['H1: GENERAL_LIMIT admits a full burst of 60 and denies the 61st with Retry-After 1', () => {
   const bucket = createTokenBucket(GENERAL_LIMIT, () => 0);
   const decisions: RateLimitDecision[] = [];
   for (let i = 0; i < 60; i += 1) decisions.push(bucket.take('10.0.0.7'));
@@ -48,9 +50,8 @@ test('H1: GENERAL_LIMIT admits a full burst of 60 and denies the 61st with Retry
   assert.equal(denied.remaining, 0);
   assert.equal(denied.retryAfterSeconds, 1);
   assert.equal(denied.resetSeconds, 1);
-});
-
-test('H2: exactly 1,000 ms at 1/s admits exactly one more request', () => {
+}],
+  ['H2: exactly 1,000 ms at 1/s admits exactly one more request', () => {
   // 999 ms in a single step: not a full token at 1/s.
   const early = fakeClock();
   const earlyBucket = createTokenBucket(GENERAL_LIMIT, early.now);
@@ -66,9 +67,8 @@ test('H2: exactly 1,000 ms at 1/s admits exactly one more request', () => {
   clock.advance(1000);
   assert.equal(bucket.take('peer').allowed, true, '1,000 ms refills exactly one token');
   assert.equal(bucket.take('peer').allowed, false, 'and only one');
-});
-
-test('H3: an hour of idleness never refills past the capacity ceiling', () => {
+}],
+  ['H3: an hour of idleness never refills past the capacity ceiling', () => {
   const clock = fakeClock();
   const bucket = createTokenBucket(GENERAL_LIMIT, clock.now);
   for (let i = 0; i < 60; i += 1) bucket.take('peer');
@@ -79,16 +79,14 @@ test('H3: an hour of idleness never refills past the capacity ceiling', () => {
     if (bucket.take('peer').allowed) allowed += 1;
   }
   assert.equal(allowed, 60, 'still capped at capacity, not 3,600');
-});
-
-test('H4: an exhausted key does not throttle a different key', () => {
+}],
+  ['H4: an exhausted key does not throttle a different key', () => {
   const bucket = createTokenBucket(LLM_LIMIT, () => 0);
   for (let i = 0; i < 12; i += 1) assert.equal(bucket.take('10.0.0.9').allowed, true);
   assert.equal(bucket.take('10.0.0.9').allowed, false);
   assert.equal(bucket.take('10.0.0.10').allowed, true, 'a fresh IP keeps its own full bucket');
-});
-
-test('H5: the housekeeping sweep evicts keys idle longer than RATE_LIMIT_IDLE_MS', () => {
+}],
+  ['H5: the housekeeping sweep evicts keys idle longer than RATE_LIMIT_IDLE_MS', () => {
   const clock = fakeClock();
   const bucket = createTokenBucket(GENERAL_LIMIT, clock.now);
   bucket.take('idle-peer');
@@ -98,9 +96,8 @@ test('H5: the housekeeping sweep evicts keys idle longer than RATE_LIMIT_IDLE_MS
   clock.advance(RATE_LIMIT_IDLE_MS + 1);
   bucket.take('active-peer');
   assert.equal(bucket.size(), 1, 'the idle key is gone, the active one survives');
-});
-
-test('H6: route tiers match exact, query-stripped paths', () => {
+}],
+  ['H6: route tiers match exact, query-stripped paths', () => {
   assert.equal(isLlmRoute('/api/swarm-deliberate'), true);
   assert.equal(isLlmRoute('/api/architect-propose'), true);
   assert.equal(isLlmRoute('/api/geopolitics-news/auto'), true);
@@ -111,9 +108,8 @@ test('H6: route tiers match exact, query-stripped paths', () => {
   assert.equal(isLlmRoute('/api/chat'), true);
   assert.equal(isLlmRoute(''), false);
   assert.equal(LLM_ROUTES.size, 18);
-});
-
-test('H7: loopback detection accepts every loopback spelling and rejects LAN addresses', () => {
+}],
+  ['H7: loopback detection accepts every loopback spelling and rejects LAN addresses', () => {
   const accepted = [
     '127.0.0.1',
     '127.0.0.2',
@@ -150,9 +146,8 @@ test('H7: loopback detection accepts every loopback spelling and rejects LAN add
   }
   assert.equal(isLoopbackAddress(null), false);
   assert.equal(isLoopbackAddress(undefined), false);
-});
-
-test('H8: decision math floors remaining, zeroes reset when a token is available', () => {
+}],
+  ['H8: decision math floors remaining, zeroes reset when a token is available', () => {
   const clock = fakeClock();
   const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0.5 }, clock.now);
 
@@ -178,18 +173,16 @@ test('H8: decision math floors remaining, zeroes reset when a token is available
   assert.equal(partial.remaining, 0, 'floor(0.5) is reported as 0');
   assert.equal(partial.resetSeconds, 1);
   assert.equal(partial.retryAfterSeconds, 1);
-});
-
-test('H9: the limiter module is timer-free, RNG-free and express-free', () => {
+}],
+  ['H9: the limiter module is timer-free, RNG-free and express-free', () => {
   const source = readFileSync(join(process.cwd(), 'src/game/httpRateLimit.ts'), 'utf8');
   assert.doesNotMatch(source, /setTimeout/);
   assert.doesNotMatch(source, /setInterval/);
   assert.doesNotMatch(source, /Math\.random/);
   assert.doesNotMatch(source, /from\s+['"]express['"]/);
   assert.doesNotMatch(source, /from\s+['"]node:http['"]/);
-});
-
-test('H10: canonicalRoutePath folds case, trailing slashes, duplicate slashes, query and fragment', () => {
+}],
+  ['H10: canonicalRoutePath folds case, trailing slashes, duplicate slashes, query and fragment', () => {
   assert.equal(canonicalRoutePath('/API/CHAT'), '/api/chat');
   assert.equal(canonicalRoutePath('/api/chat/'), '/api/chat');
   assert.equal(canonicalRoutePath('/api/chat?x=1'), '/api/chat');
@@ -212,9 +205,8 @@ test('H10: canonicalRoutePath folds case, trailing slashes, duplicate slashes, q
   assert.equal(canonicalRoutePath('http://host/api//chat'), '/api/chat');
   assert.equal(canonicalRoutePath('http://host'), '');
   assert.equal(canonicalRoutePath('http://host?x=1'), '');
-});
-
-test('H11: isLlmRoute matches every alias of the 18 paid routes and keeps general routes general', () => {
+}],
+  ['H11: isLlmRoute matches every alias of the 18 paid routes and keeps general routes general', () => {
   for (const route of LLM_ROUTES) {
     assert.equal(isLlmRoute(route), true, route);
     assert.equal(isLlmRoute(route.toUpperCase()), true, `${route.toUpperCase()}`);
@@ -253,9 +245,8 @@ test('H11: isLlmRoute matches every alias of the 18 paid routes and keeps genera
   assert.equal(isLlmRoute('http://host/api/chat/extra'), false);
   assert.equal(isLlmRoute('http://host'), false);
   assert.equal(LLM_ROUTES.size, 18);
-});
-
-test('H13: the tracked-key map is hard-capped at MAX_TRACKED_KEYS under a flood of distinct active keys', () => {
+}],
+  ['H13: the tracked-key map is hard-capped at MAX_TRACKED_KEYS under a flood of distinct active keys', () => {
   assert.equal(MAX_TRACKED_KEYS, 512);
   const clock = fakeClock(1_000_000);
   const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0 }, clock.now);
@@ -269,9 +260,8 @@ test('H13: the tracked-key map is hard-capped at MAX_TRACKED_KEYS under a flood 
   // FRESH bucket (capacity 2 -> remaining 1) instead of the survivor's remaining 0.
   assert.equal(bucket.take('10.1.0.0').remaining, 1);
   assert.equal(bucket.size(), MAX_TRACKED_KEYS);
-});
-
-test('H14: at the cap the idle sweep runs first, then the least-recently-seen key is evicted', () => {
+}],
+  ['H14: at the cap the idle sweep runs first, then the least-recently-seen key is evicted', () => {
   // (a) least-recently-SEEN, not oldest-inserted:
   const clock = fakeClock(0);
   const bucket = createTokenBucket({ capacity: 3, refillPerSecond: 0 }, clock.now);
@@ -294,9 +284,8 @@ test('H14: at the cap the idle sweep runs first, then the least-recently-seen ke
   clock2.advance(RATE_LIMIT_IDLE_MS + 1);
   assert.equal(bucket2.take('new-peer').allowed, true);
   assert.equal(bucket2.size(), 1, 'all 512 idle keys were swept, none needed active eviction');
-});
-
-test('H15: LLM_ROUTES is exactly the POST /api route table minus /api/llm-config', () => {
+}],
+  ['H15: LLM_ROUTES is exactly the POST /api route table minus /api/llm-config', () => {
   const serverSource = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
   const postRoutes = [...serverSource.matchAll(/app\.post\('(\/api\/[^']+)'/g)].map((m) => m[1]);
   assert.equal(postRoutes.length, 19);
@@ -306,9 +295,8 @@ test('H15: LLM_ROUTES is exactly the POST /api route table minus /api/llm-config
   );
   assert.equal(LLM_ROUTES.has('/api/llm-config'), false);
   assert.equal(isLlmRoute('/api/docs'), false); // the only other /api GET
-});
-
-test('the bucket key is the peer socket address and never a forwarding header', () => {
+}],
+  ['the bucket key is the peer socket address and never a forwarding header', () => {
   // A request object carrying a spoofed forwarding hint: the helper ignores it.
   const spoofed = {
     ip: '203.0.113.9',
@@ -322,4 +310,39 @@ test('the bucket key is the peer socket address and never a forwarding header', 
 
   // And a spoofed loopback header cannot make a LAN peer look local.
   assert.equal(isLoopbackAddress(clientAddress(spoofed)), false);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('httpRateLimit.test.ts — 15 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'httpRateLimit.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

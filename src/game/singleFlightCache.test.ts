@@ -1,10 +1,12 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSingleFlightCache } from './singleFlightCache';
 
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test('concurrent callers share one in-flight load and later reads hit the cache', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['concurrent callers share one in-flight load and later reads hit the cache', async () => {
   const cache = createSingleFlightCache<string, string>(8);
   let loads = 0;
   const load = async () => {
@@ -21,9 +23,8 @@ test('concurrent callers share one in-flight load and later reads hit the cache'
   assert.equal(await cache.run('auto_2', load), 'news-payload');
   assert.equal(loads, 1, 'a resolved value is served from the cache');
   assert.equal(cache.size, 1);
-});
-
-test('failed loads are not cached, and the next caller can retry', async () => {
+}],
+  ['failed loads are not cached, and the next caller can retry', async () => {
   const cache = createSingleFlightCache<string, string>(8);
   let loads = 0;
   const failing = async () => {
@@ -39,9 +40,8 @@ test('failed loads are not cached, and the next caller can retry', async () => {
   };
   assert.equal(await cache.run('auto_5', succeeding), 'recovered');
   assert.equal(loads, 2, 'the rejected in-flight entry was cleared');
-});
-
-test('the cache is bounded and evicts the oldest successful entry first', async () => {
+}],
+  ['the cache is bounded and evicts the oldest successful entry first', async () => {
   const cache = createSingleFlightCache<string, number>(3);
   for (let i = 0; i < 5; i += 1) {
     await cache.run(`key_${i}`, async () => i);
@@ -51,9 +51,8 @@ test('the cache is bounded and evicts the oldest successful entry first', async 
   assert.equal(cache.get('key_1'), undefined);
   assert.equal(cache.get('key_2'), 2);
   assert.equal(cache.get('key_4'), 4);
-});
-
-test('a cached undefined value is still a cache hit', async () => {
+}],
+  ['a cached undefined value is still a cache hit', async () => {
   const cache = createSingleFlightCache<string, string | undefined>(8);
   let loads = 0;
   const load = async () => {
@@ -64,9 +63,8 @@ test('a cached undefined value is still a cache hit', async () => {
   assert.equal(await cache.run('auto_9', load), undefined);
   assert.equal(loads, 1, 'the cached undefined was served without a second load');
   assert.equal(cache.size, 1);
-});
-
-test('a shouldCache veto leaves the value uncached and retryable', async () => {
+}],
+  ['a shouldCache veto leaves the value uncached and retryable', async () => {
   const cache = createSingleFlightCache<string, { error?: string }>(8);
   let loads = 0;
   const notConfigured = async () => {
@@ -80,4 +78,29 @@ test('a shouldCache veto leaves the value uncached and retryable', async () => {
 
   await cache.run('auto_8', notConfigured, (v) => !v.error);
   assert.equal(loads, 2, 'the endpoint is retried on the next request');
+}],
+];
+
+
+
+
+
+test('singleFlightCache.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'singleFlightCache.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

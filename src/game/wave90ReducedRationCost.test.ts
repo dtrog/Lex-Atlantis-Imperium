@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Wave 90 — W2-ECON-03: the reduced-ration choice carries a recurring per-cycle
  * cost. A half-starved working slave (`rations: 'reduced'`) banks half the
@@ -61,16 +62,16 @@ const advanceTenCycles = (policy: 'all_full' | 'all_reduced'): CampaignState => 
 
 const GRAIN_VALUE_DA = SLAVE_GRAIN_PRICE / SLAVE_GRAIN_BATCH;
 
-test('reduced rations halve a working slave’s income every cycle', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['reduced rations halve a working slave’s income every cycle', () => {
   assert.equal(SLAVE_REDUCED_RATION_INCOME_DIVISOR, 2, 'the reduced-ration income divisor');
   const full = basePen().slaves[0];
   assert.equal(slaveIncome(full), 4, 'workRate 40 on full rations: 2 + floor(40 / 20) = 4 DA');
   assert.equal(slaveIncome({ ...full, rations: 'reduced' }), 2, 'reduced rations: floor(4 / 2) = 2 DA');
   assert.equal(slaveIncome({ ...full, rations: 'reduced', workRate: 100 }), 3, 'workRate 100: floor(7 / 2) = 3 DA');
   assert.equal(slaveIncome({ ...full, working: false, rations: 'reduced' }), 0, 'idle slaves still earn nothing');
-});
-
-test('ten cycles: all_full comes out ahead of all_reduced net of grain value', () => {
+}],
+  ['ten cycles: all_full comes out ahead of all_reduced net of grain value', () => {
   const start = basePen();
   const full = advanceTenCycles('all_full');
   const reduced = advanceTenCycles('all_reduced');
@@ -97,4 +98,26 @@ test('ten cycles: all_full comes out ahead of all_reduced net of grain value', (
     `all_full must out-earn all_reduced net of grain value: ${fullNet} vs ${reducedNet}`
   );
   assert.equal(fullNet - reducedNet, 4, 'all_full is ahead by 4 DA over ten cycles');
+}],
+];
+
+
+test('wave90ReducedRationCost.test.ts — 2 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave90ReducedRationCost.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

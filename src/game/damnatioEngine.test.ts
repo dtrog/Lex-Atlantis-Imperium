@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,7 +64,8 @@ function targetFaction(campaign: CampaignState) {
   return faction;
 }
 
-test('D1 office gate: only the Archivist, Custos Umbrae or Imperator may strike', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['D1 office gate: only the Archivist, Custos Umbrae or Imperator may strike', () => {
   const archivist = vettedCampaign();
   assert.equal(damnatioEligibility(archivist, TARGET).eligible, true);
   assert.equal(damnatioEligibility(vettedCampaign({ currentOfficeId: 'custos_umbrae' }), TARGET).eligible, true);
@@ -85,9 +87,8 @@ test('D1 office gate: only the Archivist, Custos Umbrae or Imperator may strike'
     },
   });
   assert.equal(damnatioEligibility(granted, TARGET).eligible, false);
-});
-
-test('D2 one strike per cycle, and the next cycle allows another', () => {
+}],
+  ['D2 one strike per cycle, and the next cycle allows another', () => {
   const first = applyDamnatio(vettedCampaign(), TARGET);
   assert.equal(first.ok, true);
 
@@ -98,9 +99,8 @@ test('D2 one strike per cycle, and the next cycle allows another', () => {
 
   const nextCycle = applyDamnatio({ ...first.state, cycle: 6 }, 'atlantic_hawks');
   assert.equal(nextCycle.ok, true);
-});
-
-test('D3 cost and conservation: 150 DA moves from the purse to the fiscus', () => {
+}],
+  ['D3 cost and conservation: 150 DA moves from the purse to the fiscus', () => {
   const start = vettedCampaign();
   const res = applyDamnatio(start, TARGET);
   assert.equal(res.ok, true);
@@ -117,9 +117,8 @@ test('D3 cost and conservation: 150 DA moves from the purse to the fiscus', () =
   const poor = applyDamnatio(vettedCampaign({ dinarii: 100 }), TARGET);
   assert.equal(poor.ok, false);
   assert.match(poor.message, /150 DA; your purse holds 100/);
-});
-
-test('D4 strike effects: standing, Opposition, ethics, shadow and debt', () => {
+}],
+  ['D4 strike effects: standing, Opposition, ethics, shadow and debt', () => {
   const start = vettedCampaign();
   const res = applyDamnatio(start, TARGET);
   const faction = targetFaction(res.state);
@@ -131,16 +130,14 @@ test('D4 strike effects: standing, Opposition, ethics, shadow and debt', () => {
 
   const indebted = vettedCampaign({ alignment: { ...start.alignment, ethicalDebt: 30 } });
   assert.equal(applyDamnatio(indebted, TARGET).state.alignment.ethicalDebt, 30, 'ethical debt clamps at 30');
-});
-
-test('D5 not public yet: the strike records no deed and moves no notoriety', () => {
+}],
+  ['D5 not public yet: the strike records no deed and moves no notoriety', () => {
   const start = vettedCampaign();
   const res = applyDamnatio(start, TARGET);
   assert.deepEqual(res.state.deeds, start.deeds);
   assert.equal(res.state.notoriety, start.notoriety);
-});
-
-test('D6 the lacuna: up to three entries naming the target are erased, newest first', () => {
+}],
+  ['D6 the lacuna: up to three entries naming the target are erased, newest first', () => {
   const start = vettedCampaign({
     polityChronicle: [
       chronicleEntry('c1', { headline: 'Audience: High Commissioner Astrid Lindholm petitions' }),
@@ -166,9 +163,8 @@ test('D6 the lacuna: up to three entries naming the target are erased, newest fi
   assert.deepEqual(clean.state.damnatio?.[0].erasedEntryIds, []);
   assert.equal(clean.state.polityChronicle.length, 2);
   assert.equal(clean.state.polityChronicle[0].headline, 'Damnatio Memoriae: a name struck from the record');
-});
-
-test('D7 the Witness Chain record is complete and deterministic', () => {
+}],
+  ['D7 the Witness Chain record is complete and deterministic', () => {
   const start = vettedCampaign({
     polityChronicle: [chronicleEntry('c1', { headline: 'Astrid Lindholm speaks' })],
   });
@@ -189,9 +185,8 @@ test('D7 the Witness Chain record is complete and deterministic', () => {
   const source = readFileSync(join(process.cwd(), 'src/game/damnatioEngine.ts'), 'utf8');
   assert.doesNotMatch(source, /Math\.random/);
   assert.doesNotMatch(source, /Date\.now/);
-});
-
-test('D8 exposure: four cycles later the chain restores the name and brands the sovereign', () => {
+}],
+  ['D8 exposure: four cycles later the chain restores the name and brands the sovereign', () => {
   const start = vettedCampaign();
   const struck = applyDamnatio(start, TARGET);
   const record = struck.state.damnatio?.[0];
@@ -217,9 +212,8 @@ test('D8 exposure: four cycles later the chain restores the name and brands the 
   const view = damnatioStrikes(surfaced)[0];
   assert.equal(view.status, 'exposed');
   assert.equal(view.cyclesRemaining, 0);
-});
-
-test('D9 the shield: under State Control ≥ 70 the chain stays silent for ever', () => {
+}],
+  ['D9 the shield: under State Control ≥ 70 the chain stays silent for ever', () => {
   const shieldedCampaign = vettedCampaign({ stateControl: DAMNATIO_STATE_CONTROL_SHIELD });
   const shielded = applyDamnatio(shieldedCampaign, TARGET);
   assert.equal(shielded.ok, true);
@@ -232,9 +226,8 @@ test('D9 the shield: under State Control ≥ 70 the chain stays silent for ever'
   const twentyLater = stepDamnatio({ ...shielded.state, cycle: 25 });
   assert.equal(twentyLater.damnatio?.[0].exposed, false);
   assert.equal(targetFaction(twentyLater).influence, targetFaction(shieldedCampaign).influence - 25);
-});
-
-test('D10 idempotence: an exposed record is never processed twice', () => {
+}],
+  ['D10 idempotence: an exposed record is never processed twice', () => {
   const struck = applyDamnatio(vettedCampaign(), TARGET).state;
   const once = stepDamnatio({ ...struck, cycle: 9 });
   const twice = stepDamnatio(once);
@@ -245,9 +238,8 @@ test('D10 idempotence: an exposed record is never processed twice', () => {
     twice.polityChronicle.filter((entry) => entry.headline.includes('Witness Chain')).length,
     1
   );
-});
-
-test('D12 ending and target guards: no strike after the reign, no unknown name', () => {
+}],
+  ['D12 ending and target guards: no strike after the reign, no unknown name', () => {
   const ended = { ...vettedCampaign(), endingReached: 'codex_infamiae_exile' as const };
   const refused = applyDamnatio(ended, TARGET);
   assert.equal(refused.ok, false);
@@ -270,9 +262,8 @@ test('D12 ending and target guards: no strike after the reign, no unknown name',
     ),
   });
   assert.equal(damnatioEligibility(spent, TARGET).eligible, false);
-});
-
-test('the strike ledger is capped, newest first', () => {
+}],
+  ['the strike ledger is capped, newest first', () => {
   let state = vettedCampaign({ dinarii: 100_000 });
   const factionIds = state.rivalFactions.map((faction) => faction.id);
   for (let i = 0; i < DAMNATIO_MAX_RECORDS + 1; i += 1) {
@@ -291,9 +282,8 @@ test('the strike ledger is capped, newest first', () => {
   }
   assert.equal(state.damnatio?.length, DAMNATIO_MAX_RECORDS);
   assert.equal(state.damnatio?.[0].cycle, state.cycle, 'newest first');
-});
-
-test('the targets list carries the leader, standing and the first refusal reason', () => {
+}],
+  ['the targets list carries the leader, standing and the first refusal reason', () => {
   const targets = damnatioTargets(vettedCampaign({ currentOfficeId: 'civis' }));
   assert.ok(targets.length >= 3);
   const geneva = targets.find((target) => target.factionId === TARGET);
@@ -302,4 +292,37 @@ test('the targets list carries the leader, standing and the first refusal reason
   assert.equal(geneva.influence, 78);
   assert.equal(geneva.eligible, false);
   assert.match(geneva.reasons[0], /Archivist, the Custos Umbrae or the Imperator/);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('damnatioEngine.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'damnatioEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

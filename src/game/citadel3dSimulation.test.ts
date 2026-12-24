@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -20,7 +21,8 @@ const defaultProfile = {
   sigilId: 'aquila' as const,
 };
 
-test('createCitadelSimulation populates Sovereign, Sentinels, Archivist/Citizen, and Hostiles with Threat Simulacrum fallback', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['createCitadelSimulation populates Sovereign, Sentinels, Archivist/Citizen, and Hostiles with Threat Simulacrum fallback', () => {
   const campaign = createInitialCampaign(defaultProfile);
   campaign.visualTheme = 'cyber_cyan';
   const sim = createCitadelSimulation(campaign);
@@ -53,9 +55,8 @@ test('createCitadelSimulation populates Sovereign, Sentinels, Archivist/Citizen,
   assert.equal(hostiles.length, 1);
   assert.equal(hostiles[0].isSimulacrum, true);
   assert.equal(hostiles[0].isHologram, true);
-});
-
-test('Citadel actor placements and clampCourtyardPosition satisfy plinth, buttress, and pylon clearances', () => {
+}],
+  ['Citadel actor placements and clampCourtyardPosition satisfy plinth, buttress, and pylon clearances', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const sim = createCitadelSimulation(campaign);
   const pylons = computePylonPositions(campaign.nations);
@@ -120,9 +121,8 @@ test('Citadel actor placements and clampCourtyardPosition satisfy plinth, buttre
       );
     }
   }
-});
-
-test('stepCitadelSimulation keeps the Citadel a non-combat diorama', () => {
+}],
+  ['stepCitadelSimulation keeps the Citadel a non-combat diorama', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const sim = createCitadelSimulation(campaign);
 
@@ -136,9 +136,8 @@ test('stepCitadelSimulation keeps the Citadel a non-combat diorama', () => {
     false,
     'no actor enters a combat animation state',
   );
-});
-
-test('reset, campaign sync, and raycast click thresholds remain deterministic', () => {
+}],
+  ['reset, campaign sync, and raycast click thresholds remain deterministic', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const sim = createCitadelSimulation(campaign);
   const sov = sim.actors.find((a) => a.id === 'citadel_sovereign')!;
@@ -178,4 +177,28 @@ test('reset, campaign sync, and raycast click thresholds remain deterministic', 
   assert.equal(isRaycastClick(4, 3), false);
   assert.equal(isRaycastClick(12, -4), false);
   assert.equal(isRaycastClick(Number.NaN, 0), false);
+}],
+];
+
+
+
+
+test('citadel3dSimulation.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'citadel3dSimulation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -80,34 +81,31 @@ function withHousehold(base: CampaignState, resilience: number, cunning: number)
   };
 }
 
-test('only a hardened consort tolerates the Undertaker', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['only a hardened consort tolerates the Undertaker', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(spouseToleratesUndertaking(withHousehold(base, 8, 6)), true, 'resilience + cunning ≥ 12');
   assert.equal(spouseToleratesUndertaking(withHousehold(base, 5, 5)), false, 'the tender-hearted buckle');
-});
-
-test('being the Undertaker pays, stains the sovereign, and darkens the heirs', () => {
+}],
+  ['being the Undertaker pays, stains the sovereign, and darkens the heirs', () => {
   const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
   const state = stepUndertakerLife({ ...base, currentOfficeId: 'libitinarius' });
   assert.equal(state.dinarii, base.dinarii + UNDERTAKER_WAGE, 'the trade is highly paid');
   assert.equal(state.undertakerStigma, UNDERTAKER_STIGMA_GAIN, 'the stain begins');
   assert.equal(state.dynasty.heirs[0].psyche, 95, 'the heir sees too much');
   assert.ok(state.spouseState!.grievance > 30, 'the household bears the extra work');
-});
-
-test('a hardened consort bears the work; a tender one buckles harder', () => {
+}],
+  ['a hardened consort bears the work; a tender one buckles harder', () => {
   const base = createInitialCampaign(PROFILE);
   const hardened = stepUndertakerLife({ ...withHousehold(base, 8, 6), currentOfficeId: 'libitinarius' });
   const tender = stepUndertakerLife({ ...withHousehold(base, 5, 5), currentOfficeId: 'libitinarius' });
   assert.ok(hardened.spouseState!.grievance < tender.spouseState!.grievance);
-});
-
-test('relinquishing the office lets the stain fade', () => {
+}],
+  ['relinquishing the office lets the stain fade', () => {
   const base = { ...createInitialCampaign(PROFILE), undertakerStigma: 20, currentOfficeId: 'civis' as const };
   assert.equal(stepUndertakerLife(base).undertakerStigma, 20 - UNDERTAKER_STIGMA_DECAY);
-});
-
-test('an heir broken by the toll develops Corpse dread', () => {
+}],
+  ['an heir broken by the toll develops Corpse dread', () => {
   const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
   const near = {
     ...base,
@@ -117,9 +115,8 @@ test('an heir broken by the toll develops Corpse dread', () => {
   const next = stepUndertakerLife(near);
   assert.equal(next.dynasty.heirs[0].psyche, 33);
   assert.equal(next.dynasty.heirs[0].disorder, HEIR_DISORDER);
-});
-
-test('the Undertaker’s ethics bleed is capped at −2 after the stigma gain (Wave 19)', () => {
+}],
+  ['the Undertaker’s ethics bleed is capped at −2 after the stigma gain (Wave 19)', () => {
   const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
   const bereaved = (undertakerStigma: number, ethicalScore = 0): CampaignState => ({
     ...base,
@@ -155,9 +152,8 @@ test('the Undertaker’s ethics bleed is capped at −2 after the stigma gain (W
   assert.equal(floored.ethicalScore, -100, 'the −2 bleed cannot push below −100');
   const ceiling = stepUndertakerLife(bereaved(95, 100));
   assert.equal(ceiling.ethicalScore, 98, 'the −2 bleed applies even at the top of the scale');
-});
-
-test('the psychiatrist mends an heir broken by the Undertaker’s toll', () => {
+}],
+  ['the psychiatrist mends an heir broken by the Undertaker’s toll', () => {
   const base = withHousehold(createInitialCampaign(PROFILE), 5, 5);
   const troubled: CampaignState = {
     ...base,
@@ -169,4 +165,31 @@ test('the psychiatrist mends an heir broken by the Undertaker’s toll', () => {
   const heir = stepped.dynasty.heirs[0];
   assert.equal(heir.disorder, null, 'the psychiatrist mends the heir');
   assert.ok((heir.psyche ?? 0) > 20, 'their psyche recovers');
+}],
+];
+
+
+
+
+
+
+
+test('undertakerLifeEngine.test.ts — 7 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'undertakerLifeEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

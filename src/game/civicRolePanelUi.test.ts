@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +14,8 @@ const read = (rel: string) => readFile(path.join(here, '..', rel), 'utf8');
  * against without needing a DOM harness or a React renderer.
  */
 
-test('CivicRolePanel exports the frozen props contract and reads the engine without writing', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['CivicRolePanel exports the frozen props contract and reads the engine without writing', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   assert.match(src, /export interface CivicRolePanelProps \{/);
@@ -70,9 +72,8 @@ test('CivicRolePanel exports the frozen props contract and reads the engine with
   );
   assert.match(src, /const \[expandedDutyId, setExpandedDutyId\] = useState<string \| null>\(null\);/);
   assert.equal(/useState[^\n]*(?:Result|XP|Trust|Progress)/i.test(src), false);
-});
-
-test('CivicRolePanel renders the role header, rank numeral, XP progressbar, trust meter and duty count', async () => {
+}],
+  ['CivicRolePanel renders the role header, rank numeral, XP progressbar, trust meter and duty count', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   // Header: Civic Role · verb, name, latin, summary.
@@ -110,9 +111,8 @@ test('CivicRolePanel renders the role header, rank numeral, XP progressbar, trus
   assert.ok(src.includes('data-testid="civic-role-duty-count"'));
   assert.ok(src.includes('{sealedCount}/{totalDuties} sealed'));
   assert.ok(src.includes('dutyEntries.filter((entry) => entry.completedThisCycle).length'));
-});
-
-test('CivicRolePanel lays out one duty card per engine duty with status pills and disabled reasons', async () => {
+}],
+  ['CivicRolePanel lays out one duty card per engine duty with status pills and disabled reasons', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   // Responsive three-card grid, keyed by duty id, with the skill's container hook.
@@ -154,9 +154,8 @@ test('CivicRolePanel lays out one duty card per engine duty with status pills an
   assert.ok(src.includes('entry.reason ||'));
   assert.ok(src.includes('Sealed this cycle — this duty reopens next cycle.'));
   assert.ok(src.includes('Locked — your role has not yet reached the required rank.'));
-});
-
-test('CivicRolePanel expands a ready duty into an accessible decision region with choice buttons', async () => {
+}],
+  ['CivicRolePanel expands a ready duty into an accessible decision region with choice buttons', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   // Every real button carries type="button".
@@ -207,9 +206,8 @@ test('CivicRolePanel expands a ready duty into an accessible decision region wit
   assert.ok(src.includes('onClick={() => onPerformDuty(duty.id, choice.id)}'));
   assert.equal(src.includes('xpGained'), false);
   assert.equal(src.includes('trustGained'), false);
-});
-
-test('CivicRolePanel expands focusDutyId when ready and closes the decision panel on Escape', async () => {
+}],
+  ['CivicRolePanel expands focusDutyId when ready and closes the decision panel on Escape', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   // Parent focus: only re-expand when the requested id changes, and only for a ready duty.
@@ -245,9 +243,8 @@ test('CivicRolePanel expands focusDutyId when ready and closes the decision pane
     src.includes('return entry && !entry.locked && !entry.completedThisCycle ? current : null;')
   );
   assert.ok(src.includes('}, [campaign]);'));
-});
-
-test('CivicRolePanel announces the engine lastResult for the matching duty and cycle', async () => {
+}],
+  ['CivicRolePanel announces the engine lastResult for the matching duty and cycle', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   assert.ok(src.includes('const lastResult = campaign.civicRole?.lastResult ?? null;'));
@@ -269,9 +266,8 @@ test('CivicRolePanel announces the engine lastResult for the matching duty and c
   assert.ok(src.includes('{showResult && recentResult && ('));
   assert.equal(src.includes('setLastResult'), false, 'no local result state shadows the engine');
   assert.equal(src.includes('useOptimistic'), false, 'no optimistic effect state');
-});
-
-test('CivicRolePanel stays in the gothic/cyber-Roman palette with no icon or UI dependencies', async () => {
+}],
+  ['CivicRolePanel stays in the gothic/cyber-Roman palette with no icon or UI dependencies', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   for (const token of [
@@ -294,9 +290,8 @@ test('CivicRolePanel stays in the gothic/cyber-Roman palette with no icon or UI 
   assert.equal(src.includes('lucide-react'), false, 'no icon library');
   assert.equal(src.includes('react-icons'), false, 'no icon library');
   assert.equal(/from '(?!react'|\.\.\/game\/civicRoleEngine'|\.\.\/game\/types')[^']+'/.test(src), false);
-});
-
-test('the rank-locked next-step row still offers Advance Cycle (Wave 91, GP-09)', async () => {
+}],
+  ['the rank-locked next-step row still offers Advance Cycle (Wave 91, GP-09)', async () => {
   const src = await read('components/CivicRolePanel.tsx');
 
   // Three post-result branches: next ready, all sealed, rank-locked. Each one
@@ -312,4 +307,32 @@ test('the rank-locked next-step row still offers Advance Cycle (Wave 91, GP-09)'
   assert.ok(advanceAt > 0, 'the rank-locked row carries the Advance Cycle button');
   assert.ok(advanceAt < 900, 'the button belongs to the same next-step row, not a later one');
   assert.match(lockedBranch.slice(0, advanceAt + 200), /onClick=\{onAdvanceCycle\}/);
+}],
+];
+
+
+
+
+
+
+
+
+test('civicRolePanelUi.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'civicRolePanelUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

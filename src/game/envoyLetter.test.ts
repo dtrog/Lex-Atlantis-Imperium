@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -98,7 +99,8 @@ function pendingTribute(id: string): WorldDispatch {
   };
 }
 
-test('a triumph sends a letter from the most admiring attending envoy', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a triumph sends a letter from the most admiring attending envoy', () => {
   const campaign = arenaCampaign();
   const letter = planEnvoyLetter(campaign, { victory: true, spectacle: 90 });
   assert.ok(letter && letter.kind === 'envoy_letter');
@@ -115,18 +117,16 @@ test('a triumph sends a letter from the most admiring attending envoy', () => {
   assert.equal(new Set(letter.responses.map((response) => response.id)).size, 3);
   assert.deepEqual(planEnvoyLetter(campaign, { victory: true, spectacle: 90 }), letter, 'deterministic');
   assert.equal(letter.title.includes('Europan'), true, 'the letter names the court');
-});
-
-test('a disgrace sends a letter from the most scornful attending envoy', () => {
+}],
+  ['a disgrace sends a letter from the most scornful attending envoy', () => {
   const letter = planEnvoyLetter(arenaCampaign(), { victory: false, spectacle: 10 });
   assert.ok(letter && letter.kind === 'envoy_letter');
   assert.equal(letter.payload.tone, 'disgrace');
   assert.equal(letter.payload.nationId, 'north_atlantic', 'the lowest-standing attendee writes');
   assert.equal(letter.source, 'nation');
   assert.equal(letter.responses.length, 3);
-});
-
-test('all five tones compose a valid letter with three responses', () => {
+}],
+  ['all five tones compose a valid letter with three responses', () => {
   const cases: Array<[ArenaDiplomacyResult, EnvoyLetterTone]> = [
     [{ victory: true, spectacle: 80 }, 'triumph'],
     [{ victory: true, spectacle: 50 }, 'win'],
@@ -149,18 +149,16 @@ test('all five tones compose a valid letter with three responses', () => {
     assert.equal(normalized.dispatches.length, 1, `${tone} normalizes`);
     assert.deepEqual(JSON.parse(JSON.stringify(letter)), letter, `${tone} round-trips`);
   }
-});
-
-test('a malformed envoy_letter is dropped by the normalizer', () => {
+}],
+  ['a malformed envoy_letter is dropped by the normalizer', () => {
   const good = planEnvoyLetter(arenaCampaign(), { victory: true, spectacle: 90 })!;
   const badTone = { ...good, payload: { ...good.payload, tone: 'bogus' } };
   const badNation = { ...good, payload: { ...good.payload, nationId: '' } };
   const base = ensureLivingWorld(arenaCampaign());
   assert.equal(normalizeLivingWorld({ ...base, dispatches: [badTone] }).dispatches.length, 0);
   assert.equal(normalizeLivingWorld({ ...base, dispatches: [badNation] }).dispatches.length, 0);
-});
-
-test('no second letter while one is pending and none past the pending cap', () => {
+}],
+  ['no second letter while one is pending and none past the pending cap', () => {
   const campaign = arenaCampaign();
   const letter = planEnvoyLetter(campaign, { victory: true, spectacle: 90 })!;
   const withLetter = appendEnvoyLetter(campaign, letter);
@@ -176,9 +174,8 @@ test('no second letter while one is pending and none past the pending cap', () =
     },
   };
   assert.equal(planEnvoyLetter(threePending, { victory: true, spectacle: 90 }), null, 'pending cap');
-});
-
-test('applyArenaDiplomacy appends the letter and bumps seq alongside the relation shifts', () => {
+}],
+  ['applyArenaDiplomacy appends the letter and bumps seq alongside the relation shifts', () => {
   const campaign = arenaCampaign();
   const beforeSeq = ensureLivingWorld(campaign).seq;
   const next = applyArenaDiplomacy(campaign, { victory: true, spectacle: 90 });
@@ -193,9 +190,8 @@ test('applyArenaDiplomacy appends the letter and bumps seq alongside the relatio
   const after = applyArenaDiplomacy(next, { victory: true, spectacle: 90 });
   const letters = ensureLivingWorld(after).dispatches.filter((d) => d.kind === 'envoy_letter');
   assert.equal(letters.length, 1, 'no second letter while the first is pending');
-});
-
-test('accepting the homage applies the letter effects once and resolves the dispatch', () => {
+}],
+  ['accepting the homage applies the letter effects once and resolves the dispatch', () => {
   const campaign = arenaCampaign();
   const next = applyArenaDiplomacy(campaign, { victory: true, spectacle: 90 });
   const state = ensureLivingWorld(next);
@@ -215,18 +211,16 @@ test('accepting the homage applies the letter effects once and resolves the disp
   const again = respondToWorldDispatch(result.state, letter.id, 'accept_homage', DEFAULT_LIVING_WORLD_DEPS);
   assert.equal(again.ok, false, 'an answered letter cannot be answered twice');
   assert.equal(again.state, result.state);
-});
-
-test('a costly answer is refused when the purse is short', () => {
+}],
+  ['a costly answer is refused when the purse is short', () => {
   const campaign = { ...arenaCampaign(), dinarii: 10 };
   const next = applyArenaDiplomacy(campaign, { victory: false, spectacle: 10 });
   const letter = ensureLivingWorld(next).dispatches.find((d) => d.kind === 'envoy_letter')!;
   const result = respondToWorldDispatch(next, letter.id, 'appease', DEFAULT_LIVING_WORLD_DEPS);
   assert.equal(result.ok, false);
   assert.equal(result.state, next, 'a refused answer leaves the campaign untouched');
-});
-
-test('an unanswered envoy letter lapses at its expiry and costs relation once', () => {
+}],
+  ['an unanswered envoy letter lapses at its expiry and costs relation once', () => {
   const campaign = arenaCampaign();
   const next = applyArenaDiplomacy(campaign, { victory: true, spectacle: 90 });
   const state = ensureLivingWorld(next);
@@ -258,13 +252,42 @@ test('an unanswered envoy letter lapses at its expiry and costs relation once', 
     1,
     'one lapsed record'
   );
-});
-
-test('only an attending envoy can write: no attendees means no letter', () => {
+}],
+  ['only an attending envoy can write: no attendees means no letter', () => {
   const campaign = {
     ...baseCampaign(),
     nations: baseCampaign().nations.map((nation) => ({ ...nation, stance: 'subjugated' as const })),
   };
   assert.deepEqual(arenaEnvoys(campaign), []);
   assert.equal(planEnvoyLetter(campaign, { victory: true, spectacle: 90 }), null);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+test('envoyLetter.test.ts — 10 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'envoyLetter.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

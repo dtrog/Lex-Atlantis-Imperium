@@ -335,6 +335,8 @@ export interface CitizenRelationship {
   bondStatus: BondStatus;
   owedFavors: number;
   lastInteraction: string;
+  /** Cycle in which the player last extorted or pickpocketed this citizen (once per cycle). */
+  lastCoercedCycle?: number;
 }
 
 export type HeirDoctrineFocus = 'Martial' | 'Jurisprudence' | 'Intrigue' | 'Commerce';
@@ -353,6 +355,8 @@ export interface InterrogationState {
   charges: string[];
   interrogator: string;
   resolved: boolean;
+  /** Cycle in which a resolved interrogation closed; absent on old saves. */
+  resolvedCycle?: number;
 }
 
 export type AccusationTargetKind = 'agent' | 'heir';
@@ -2362,7 +2366,7 @@ export interface PolityChronicleEntry {
   cycle: number;
   tick: number;
   speakers: string[];
-  kind: 'collaboration' | 'civic_life' | 'mission_complete' | 'council_vote' | 'vetting';
+  kind: 'collaboration' | 'civic_life' | 'mission_complete' | 'council_vote' | 'vetting' | 'arena';
   headline: string;
   body: string;
   clauseRef?: string;
@@ -2620,6 +2624,47 @@ export interface CombatVisualEvent {
 }
 
 export type SpectacleVerdict = 'spare' | 'slay' | 'humiliate';
+/** Wave 96 (W2-PSY-91A) — one remembered victory verdict (chronological, capped at 3). */
+export interface ArenaVerdictHistoryEntry {
+  cycle: number;
+  choice: SpectacleVerdict;
+  /** The fallen fighter the thumb was given to (or "the fallen opponent"). */
+  victimName: string;
+}
+/** The three crowd counters, as a plain snapshot (pre-verdict / post-verdict). */
+export interface VerdictCrowdSnapshot {
+  fervor: number;
+  boredom: number;
+  bloodlust: number;
+}
+/**
+ * Wave 96 (W2-PSY-91A) — the resolved favour payout of one thumb.
+ * Computed by `verdictPayout` (verdictMemory.ts), stamped on the combat when
+ * `spectacleVerdict` fires, and re-read by `deriveCrowd`, the buttons' price
+ * faces and the post-click receipt so all three agree by construction.
+ */
+export interface VerdictPayout {
+  choice: SpectacleVerdict;
+  /** Consecutive prior thumbs of the same kind (0..3) that selected the satiety step. */
+  streak: number;
+  /** Satiety favour step for this thumb on this streak (humiliate/slay 16/14 → 10 → 6 → 4). */
+  satiety: number;
+  /** The thumb the tiers were chanting for; null when no crowd was supplied. */
+  chant: SpectacleVerdict | null;
+  chantLine: string | null;
+  chantMatched: boolean;
+  /** +6 when the chant is obeyed, −4 when it is ignored, 0 when there is no crowd. */
+  chantFavour: number;
+  /** Nominal favour: satiety + chantFavour, before the 0..100 clamp. */
+  favour: number;
+  /** Nominal crowd-counter deltas for this thumb (boredom/bloodlust). */
+  boredom: number;
+  bloodlust: number;
+  /** What the meter actually takes after clamping from the pre-verdict crowd. */
+  applied: VerdictCrowdSnapshot;
+  before: VerdictCrowdSnapshot | null;
+  after: VerdictCrowdSnapshot | null;
+}
 export type HumiliationPropId = 'pacifier_scepter' | 'rubber_chicken' | 'pram_of_the_fallen' | 'cap_and_bells' | 'diaper_of_shame';
 export interface SpectacleHumiliation {
   unitId: string;
@@ -2668,6 +2713,8 @@ export interface CombatState {
   spectacle?: boolean;
   /** The sovereign's thumbs, once per bout; survives a mid-bout save so it cannot be spent twice. */
   spectacleVerdict?: SpectacleVerdict;
+  /** Wave 96 (W2-PSY-91A) — the favour payout stamped when the thumb was given (legacy bouts omit it). */
+  spectacleVerdictPayout?: VerdictPayout;
   /** Random comedy rigs assigned by a humiliation verdict, one per fallen opponent. */
   spectacleHumiliations?: SpectacleHumiliation[];
   /**
@@ -3532,6 +3579,12 @@ export interface CampaignState {
   arenaFallen?: ArenaFallRecord[];
   /** Lifetime arena performance and crowd popularity. */
   arenaRecord?: ArenaRecord;
+  /**
+   * Wave 96 (W2-PSY-91A) — the last three victory verdicts (oldest → newest),
+   * the memory behind verdict satiety. Absent on legacy saves; every reader
+   * goes through `normalizeVerdictHistory`.
+   */
+  arenaVerdictHistory?: ArenaVerdictHistoryEntry[];
   /**
    * Ludus Magni — the recurring patron season (Wave 6). Absent on legacy
    * saves; every reader goes through `ensureArenaSeason`/selectors.

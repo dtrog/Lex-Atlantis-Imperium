@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -21,34 +22,32 @@ import {
   weaknessExposure,
 } from './attributes';
 
-test('statValue and luckOf fall back safely on partial or non-finite records', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['statValue and luckOf fall back safely on partial or non-finite records', () => {
   assert.equal(statValue(undefined, 'might'), 6);
   assert.equal(statValue({ might: Number.NaN }, 'might', 5), 5);
   assert.equal(statValue({ might: 11 }, 'might'), 11);
   assert.equal(luckOf(undefined), LUCK_NEUTRAL);
   assert.equal(luckOf({ might: 9 }), LUCK_NEUTRAL);
   assert.equal(luckOf({ luck: 10 }), 10);
-});
-
-test('luckBias scales linearly from neutral 6 and clamps at +/- 0.10', () => {
+}],
+  ['luckBias scales linearly from neutral 6 and clamps at +/- 0.10', () => {
   assert.equal(luckBias(undefined), 0);
   assert.equal(luckBias({ luck: LUCK_NEUTRAL }), 0);
   assert.ok(Math.abs(luckBias({ luck: 8 }) - 0.05) < 1e-9);
   assert.ok(Math.abs(luckBias({ luck: 4 }) + 0.05) < 1e-9);
   assert.equal(luckBias({ luck: 12 }), LUCK_BIAS_CAP);
   assert.equal(luckBias({ luck: 1 }), -LUCK_BIAS_CAP);
-});
-
-test('favourRoll tilts rolls toward the favoured side and clamps to [0, 1)', () => {
+}],
+  ['favourRoll tilts rolls toward the favoured side and clamps to [0, 1)', () => {
   assert.equal(favourRoll(0.5, 0, true), 0.5);
   assert.equal(favourRoll(0.5, 0, false), 0.5);
   assert.ok(Math.abs(favourRoll(0.5, 0.05, true) - 0.45) < 1e-9);
   assert.ok(Math.abs(favourRoll(0.5, 0.05, false) - 0.55) < 1e-9);
   assert.equal(favourRoll(0.02, 0.1, true), 0);
   assert.equal(favourRoll(0.98, 0.1, false), 0.999999);
-});
-
-test('courtshipGate and friendshipGate enforce Intellect and Charisma floors', () => {
+}],
+  ['courtshipGate and friendshipGate enforce Intellect and Charisma floors', () => {
   const lowInt = courtshipGate({ intellect: COURTSHIP_MIN_INTELLECT - 1, charisma: 9 }, 'Livia', 'Valerius');
   assert.equal(lowInt.allowed, false);
   assert.match(lowInt.reason, /Intellect/);
@@ -68,9 +67,8 @@ test('courtshipGate and friendshipGate enforce Intellect and Charisma floors', (
     friendshipGate({ intellect: FRIENDSHIP_MIN_INTELLECT, charisma: FRIENDSHIP_MIN_CHARISMA }, 'Cassian').allowed,
     true
   );
-});
-
-test('officeAttributeShortfalls checks rank-3+ Intellect, Political Charisma, and Imperator Charisma', () => {
+}],
+  ['officeAttributeShortfalls checks rank-3+ Intellect, Political Charisma, and Imperator Charisma', () => {
   assert.deepEqual(officeAttributeShortfalls('civis', 2, { intellect: 3, charisma: 3 }), []);
 
   const lowIntRank3 = officeAttributeShortfalls('scientist', 3, {
@@ -98,11 +96,36 @@ test('officeAttributeShortfalls checks rank-3+ Intellect, Political Charisma, an
     officeAttributeShortfalls('imperator', 8, { intellect: 8, charisma: IMPERATOR_MIN_CHARISMA }),
     []
   );
-});
-
-test('weaknessExposure is zero at or above Might 5 and +0.1 per point below', () => {
+}],
+  ['weaknessExposure is zero at or above Might 5 and +0.1 per point below', () => {
   assert.equal(weaknessExposure({ might: MIGHT_WEAK_THRESHOLD }), 0);
   assert.equal(weaknessExposure({ might: 9 }), 0);
   assert.ok(Math.abs(weaknessExposure({ might: 4 }) - 0.1) < 1e-9);
   assert.ok(Math.abs(weaknessExposure({ might: 3 }) - 0.2) < 1e-9);
+}],
+];
+
+
+
+
+
+
+test('attributes.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'attributes.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

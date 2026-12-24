@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +25,8 @@ function colorsOf(object: THREE.Object3D | undefined): Float32Array {
   return attr.array as Float32Array;
 }
 
-test('crowdFlashIntensity is a bounded pure envelope that strengthens with crowd fervor', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['crowdFlashIntensity is a bounded pure envelope that strengthens with crowd fervor', () => {
   // Outside the flash window => exactly zero, regardless of phase wrap.
   for (const cycle of [0.3, 0.7, 1.3, 2.9, 0.099]) {
     assert.equal(crowdFlashIntensity(cycle, 0.2), 0);
@@ -60,9 +62,8 @@ test('crowdFlashIntensity is a bounded pure envelope that strengthens with crowd
   // Reduced-motion motive rate is slower.
   assert.ok(sandMoteMotionScale(true) > 0 && sandMoteMotionScale(true) < sandMoteMotionScale(false));
   assert.equal(sandMoteMotionScale(false), 1);
-});
-
-test('stadium adds bounded camera-flash and sand-mote layers (full and low fidelity) without disposables leaks', () => {
+}],
+  ['stadium adds bounded camera-flash and sand-mote layers (full and low fidelity) without disposables leaks', () => {
   // --- Full fidelity ---
   const fullScene = new THREE.Scene();
   const full = buildArenaStadium(fullScene, { crowdFervor: 0.7 });
@@ -244,9 +245,8 @@ test('stadium adds bounded camera-flash and sand-mote layers (full and low fidel
   reduced.dispose();
   assert.equal(driftScene.children.length, 0);
   assert.equal(reducedScene.children.length, 0);
-});
-
-test('arena ritual-level wiring dims the seal and rune hoops in the clean theatre and clears them for the fatality', async () => {
+}],
+  ['arena ritual-level wiring dims the seal and rune hoops in the clean theatre and clears them for the fatality', async () => {
   const env = await readFile(new URL('../components/scene3d/arenaEnvironment.ts', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
   assert.match(env, /setRitualLevel\?\(level: number\): void;/, 'the stadium handle exposes the ritual control');
@@ -258,14 +258,37 @@ test('arena ritual-level wiring dims the seal and rune hoops in the clean theatr
   assert.ok(ui.includes('fatalityCine ? 0 : arenaTheatre && !battleIntelOpen ? 0.08 : 1'), 'zero during the kill; 8% for the clean show; full when HUD or tactical');
   assert.ok(ui.includes("containerRef.current?.setAttribute('data-arena-ritual-level', String(level));"), 'the chosen level is observable for the E2E proof');
   assert.ok(ui.includes('fatalityCine, arenaTheatre, battleIntelOpen, loadEpoch'), 'effect re-applies when the cinematic or show chrome changes');
-});
-
-
-test('the clean fight theatre hides in-world nameplates and selection discs, then restores them outside the clean show', async () => {
+}],
+  ['the clean fight theatre hides in-world nameplates and selection discs, then restores them outside the clean show', async () => {
   const ui = await readFile(new URL('../components/CombatArena3D.tsx', import.meta.url), 'utf8');
   assert.ok(ui.includes('const theatreMarkersHiddenRef = useRef(false);'), 'the marker visibility state is tracked');
   assert.ok(ui.includes('if (arenaTheatreCleanRef.current) {\n          for (const marker of actor.markers) marker.visible = false;'), 'clean theatre suppresses sprite markers');
   assert.ok(ui.includes("container.setAttribute('data-arena-inworld-markers', 'hidden');"), 'the hidden state is observable in the browser proof');
   assert.ok(ui.includes('for (const marker of actor.markers) marker.visible = true;'), 'opening the HUD restores the marker affordances');
   assert.ok(ui.includes("'data-arena-inworld-markers',"), 'the diagnostic attribute is part of effect cleanup');
+}],
+];
+
+
+
+
+
+test('arenaAtmosphere.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaAtmosphere.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

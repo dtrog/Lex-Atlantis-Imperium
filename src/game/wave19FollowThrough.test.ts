@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -43,7 +44,8 @@ function torturerWith(...inmates: AsylumInmate[]): CampaignState {
   };
 }
 
-test('Libitinarius practice subjects carry remains kind, cause and cycle (Wave 19)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Libitinarius practice subjects carry remains kind, cause and cycle (Wave 19)', () => {
   const view = officePracticeView(
     withRemains([
       {
@@ -73,9 +75,8 @@ test('Libitinarius practice subjects carry remains kind, cause and cycle (Wave 1
       { id: 'rem_spouse', name: 'Livia', detail: 'awaiting the rites · Spouse · Poison · cycle 4' },
     ]
   );
-});
-
-test('damaged remains records fall back to a readable cause and cycle', () => {
+}],
+  ['damaged remains records fall back to a readable cause and cycle', () => {
   const view = officePracticeView(
     withRemains([
       { id: 'rem_bad', name: '', kind: 'other', cause: '', cycle: Number.NaN, location: '' },
@@ -83,9 +84,8 @@ test('damaged remains records fall back to a readable cause and cycle', () => {
     'libitinarius'
   );
   assert.equal(view.subjects[0].detail, 'awaiting the rites · Other · cause unknown · cycle 0');
-});
-
-test('enslaving a feral inmate carries the psych state onto the slave and steadies the record', () => {
+}],
+  ['enslaving a feral inmate carries the psych state onto the slave and steadies the record', () => {
   const source = inmate({ psychState: 'feral' });
   const before = torturerWith(source);
 
@@ -129,9 +129,8 @@ test('enslaving a feral inmate carries the psych state onto the slave and steadi
     23,
     'the enslaved inmate preserves their Feral condition when fielded by the asylum path'
   );
-});
-
-test('enslaving an inmate with no psych state omits the field; an explicit steady state travels', () => {
+}],
+  ['enslaving an inmate with no psych state omits the field; an explicit steady state travels', () => {
   const unset = inmate({ id: 'inmate_unset' });
   const unsetResult = enslaveInmate(torturerWith(unset), unset.id);
   assert.equal(unsetResult.ok, true, unsetResult.message);
@@ -156,9 +155,8 @@ test('enslaving an inmate with no psych state omits the field; an explicit stead
     'steady',
     'an explicit steady state is carried over'
   );
-});
-
-test('legacy save: an enslaved feral inmate keeps Feral when the twin slave has no carried state yet', () => {
+}],
+  ['legacy save: an enslaved feral inmate keeps Feral when the twin slave has no carried state yet', () => {
   const source = inmate({ id: 'legacy_inmate' });
   const base = enslaveInmate(torturerWith(source), source.id).state;
   assert.equal(
@@ -179,4 +177,29 @@ test('legacy save: an enslaved feral inmate keeps Feral when the twin slave has 
   } as unknown as CombatState;
   const boosted = applySubjectPsychologyToEncounter(combat, legacy, source.id);
   assert.equal(boosted.units[0].attack, 23, 'the legacy inmate still fights Feral');
+}],
+];
+
+
+
+
+
+test('wave19FollowThrough.test.ts — 5 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave19FollowThrough.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

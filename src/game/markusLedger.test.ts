@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceGlobalCycle, createInitialCampaign } from './strategyEngine';
@@ -37,27 +38,25 @@ function inPower(overrides: Partial<CampaignState> = {}): CampaignState {
   };
 }
 
-test('the ledger is inert until Markus holds the seat', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the ledger is inert until Markus holds the seat', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(isMarkusInPower(base), false);
   assert.equal(stepMarkusLedger(base), base, 'a campaign without a takeover is returned untouched');
-});
-
-test('a taken-over campaign pays rent each cycle', () => {
+}],
+  ['a taken-over campaign pays rent each cycle', () => {
   const next = stepMarkusLedger(inPower({ markusDispleasure: 10 }));
   assert.equal(next.markusDispleasure, 13);
-});
-
-test('a levy at 60 collects 40 DA, +5 suspicion and writes the ledger down to 40', () => {
+}],
+  ['a levy at 60 collects 40 DA, +5 suspicion and writes the ledger down to 40', () => {
   const before = inPower({ markusDispleasure: 58, dinarii: 1000, imperialSuspicion: 10 });
   const after = stepMarkusLedger(before);
   assert.equal(after.markusDispleasure, 40);
   assert.equal(after.dinarii, 960);
   assert.equal(after.imperialSuspicion, 15);
   assert.match(after.markusBriefing, /Chancery’s Due is collected/);
-});
-
-test('a purge at 100 removes the least loyal agent, once, and sets no ending', () => {
+}],
+  ['a purge at 100 removes the least loyal agent, once, and sets no ending', () => {
   const before = inPower({
     markusDispleasure: 98,
     autonomousAgents: [agent('a1', 'Livia', 70), agent('a2', 'Brutus', 20)],
@@ -79,23 +78,20 @@ test('a purge at 100 removes the least loyal agent, once, and sets no ending', (
   assert.equal(after.dominance, 45, 'exactly one −5 dominance hit');
   assert.equal(after.imperialSuspicion, 20);
   assert.equal(after.endingReached ?? null, null, 'the purge never ends the campaign');
-});
-
-test('a purge with no agents still takes the documented −5 dominance exactly once', () => {
+}],
+  ['a purge with no agents still takes the documented −5 dominance exactly once', () => {
   const before = inPower({ markusDispleasure: 99, autonomousAgents: [], dominance: 50 });
   const after = stepMarkusLedger(before);
   assert.equal(after.dominance, 45);
   assert.equal(after.markusDispleasure, 60);
   assert.match(after.markusBriefing, /nameless clerk/);
-});
-
-test('the meter is clamped before the thresholds, so an out-of-range save still collects', () => {
+}],
+  ['the meter is clamped before the thresholds, so an out-of-range save still collects', () => {
   const after = stepMarkusLedger(inPower({ markusDispleasure: 500, autonomousAgents: [] }));
   assert.equal(after.markusDispleasure, 60, 'clamped to 100, then purged — not skipped');
   assert.equal(after.dominance, 45);
-});
-
-test('the purge is deterministic: the same fixture always loses the same agent', () => {
+}],
+  ['the purge is deterministic: the same fixture always loses the same agent', () => {
   const fixture = () =>
     inPower({
       markusDispleasure: 98,
@@ -108,16 +104,14 @@ test('the purge is deterministic: the same fixture always loses the same agent',
     second.autonomousAgents.map((a) => a.id)
   );
   assert.equal(first.autonomousAgents.length, 2, 'exactly one agent is purged');
-});
-
-test('a graded verdict maps to a documented ledger delta', () => {
+}],
+  ['a graded verdict maps to a documented ledger delta', () => {
   assert.deepEqual(MARKUS_APPROVAL_DELTA, { approve: -6, disapprove: 8, neutral: 2 });
   assert.equal(markusApprovalDelta('disapprove'), 8);
   assert.equal(markusApprovalDelta('approve'), -6);
   assert.equal(markusApprovalDelta('neutral'), 2);
-});
-
-test('the standing tier is qualitative, monotonic and clamped', () => {
+}],
+  ['the standing tier is qualitative, monotonic and clamped', () => {
   assert.equal(markusStandingTier(0), 'quiet');
   assert.equal(markusStandingTier(19), 'quiet');
   assert.equal(markusStandingTier(20), 'noted');
@@ -127,9 +121,8 @@ test('the standing tier is qualitative, monotonic and clamped', () => {
   assert.equal(markusStandingTier(60), 'levying', '60 is the levy threshold, not a purge');
   assert.equal(markusStandingTier(1e9), 'levying');
   assert.equal(markusStandingTier(Number.NaN), 'quiet');
-});
-
-test('a purge is imminent only at the purge threshold and only in power', () => {
+}],
+  ['a purge is imminent only at the purge threshold and only in power', () => {
   assert.equal(markusPurgeImminent(inPower({ markusDispleasure: 99 })), false);
   assert.equal(markusPurgeImminent(inPower({ markusDispleasure: 60 })), false, 'levying is not purging');
   assert.equal(markusPurgeImminent(inPower({ markusDispleasure: 100 })), true);
@@ -140,14 +133,12 @@ test('a purge is imminent only at the purge threshold and only in power', () => 
     markusPurgeImminent(inPower({ markusDispleasure: undefined } as Partial<CampaignState>)),
     false
   );
-});
-
-test('an ended campaign is not charged rent', () => {
+}],
+  ['an ended campaign is not charged rent', () => {
   const ended = inPower({ endingReached: 'companion_exile' });
   assert.equal(stepMarkusLedger(ended), ended);
-});
-
-test('the cycle pipeline settles the ledger without losing the cycle', () => {
+}],
+  ['the cycle pipeline settles the ledger without losing the cycle', () => {
   const start = inPower({
     markusDispleasure: 97,
     autonomousAgents: [agent('a1', 'Livia', 70), agent('a2', 'Brutus', 20)],
@@ -157,9 +148,8 @@ test('the cycle pipeline settles the ledger without losing the cycle', () => {
   assert.equal(out.markusDispleasure, 60);
   assert.match(out.markusBriefing, /closes an account/);
   assert.equal(out.endingReached ?? null, null);
-});
-
-test('25 takeover cycles stay bounded and collect at least one levy', () => {
+}],
+  ['25 takeover cycles stay bounded and collect at least one levy', () => {
   let campaign = inPower({ markusDispleasure: 0 });
   let sawLevy = false;
   for (let cycle = 0; cycle < 25; cycle += 1) {
@@ -170,4 +160,37 @@ test('25 takeover cycles stay bounded and collect at least one levy', () => {
     if (/Chancery’s Due/.test(campaign.markusBriefing)) sawLevy = true;
   }
   assert.ok(sawLevy, 'at least one levy is collected within 25 cycles');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('markusLedger.test.ts — 13 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'markusLedger.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

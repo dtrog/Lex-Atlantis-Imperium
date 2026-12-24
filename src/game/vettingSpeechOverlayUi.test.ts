@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -75,7 +76,8 @@ function decodeHtml(html: string): string {
 
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
-test('exports the frozen props contract and imports only React, CampaignState, the read helper and portraits', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['exports the frozen props contract and imports only React, CampaignState, the read helper and portraits', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
 
   assert.match(src, /export interface VettingSpeechOverlayProps \{/);
@@ -136,9 +138,8 @@ test('exports the frozen props contract and imports only React, CampaignState, t
   assert.equal(src.includes('Math.random'), false);
   assert.equal(src.includes('getRandomValues'), false);
   assert.match(src, /const \[verdict, setVerdict\] = useState<FieldVerdict \| null>\(null\);/);
-});
-
-test('hides when the trial is completed and derives pending inquiries through the shared engine', async () => {
+}],
+  ['hides when the trial is completed and derives pending inquiries through the shared engine', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
 
   assert.ok(src.includes('resolveVettingInquiries(campaign)'));
@@ -158,9 +159,8 @@ test('hides when the trial is completed and derives pending inquiries through th
     renderOverlay({ vetting: { completed: true, passedInquiryIds: PASSED_ALL, duelWon: true } }),
     ''
   );
-});
-
-test('near the agent, the field balloon shows the current inquiry, progress, beak and one reply per option', () => {
+}],
+  ['near the agent, the field balloon shows the current inquiry, progress, beak and one reply per option', () => {
   const html = renderOverlay({ nearAgent: true });
   const text = decodeHtml(html);
   const first = VETTING_INQUIRIES[0];
@@ -226,9 +226,8 @@ test('near the agent, the field balloon shows the current inquiry, progress, bea
   );
   assert.ok(decodeHtml(second).includes('Inquiry 2 of 4'));
   assert.ok(decodeHtml(second).includes(VETTING_INQUIRIES[1].question));
-});
-
-test('far from the agent, only the compact approach cue renders — never the replies or the duel CTA', async () => {
+}],
+  ['far from the agent, only the compact approach cue renders — never the replies or the duel CTA', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
   const far = renderOverlay({ nearAgent: false });
   const text = decodeHtml(far);
@@ -271,9 +270,8 @@ test('far from the agent, only the compact approach cue renders — never the re
   assert.equal(farBranch.includes('options.map'), false);
   assert.equal(farBranch.includes('onAnswerVetting'), false);
   assert.equal(farBranch.includes('onLaunchVettingDuel'), false);
-});
-
-test('a reply calls onAnswerVetting(inquiryId, idx) once, then holds the verdict behind Continue', async () => {
+}],
+  ['a reply calls onAnswerVetting(inquiryId, idx) once, then holds the verdict behind Continue', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
 
   // Exactly one call into the parent, with the live pending inquiry id and the clicked index.
@@ -348,9 +346,8 @@ test('a reply calls onAnswerVetting(inquiryId, idx) once, then holds the verdict
   assert.ok(src.includes('if (campaign.vetting.completed) return null;'));
   assert.ok(src.includes("const nextPending = inquiries.find("));
   assert.ok(src.includes('q.id !== inquiry.id && !campaign.vetting.passedInquiryIds.includes(q.id)'));
-});
-
-test('once every inquiry is passed, the duel balloon offers the Regula Octava CTA; a won duel offers no second CTA', async () => {
+}],
+  ['once every inquiry is passed, the duel balloon offers the Regula Octava CTA; a won duel offers no second CTA', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
   const passed = { passedInquiryIds: PASSED_ALL };
 
@@ -396,9 +393,8 @@ test('once every inquiry is passed, the duel balloon offers the Regula Octava CT
   assert.ok(duelBranchAt > 0 && ctaAt > duelBranchAt, 'CTA lives in the all-passed, duel-not-won branch');
   assert.ok(sealAt > ctaAt, 'seal fallback comes after the duel branch');
   assert.ok(src.includes('!campaign.vetting.duelWon'));
-});
-
-test('the field speech is accessible, non-modal and motion-safe, with no timers or key listeners', async () => {
+}],
+  ['the field speech is accessible, non-modal and motion-safe, with no timers or key listeners', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
   const near = renderOverlay({ nearAgent: true });
 
@@ -459,9 +455,8 @@ test('the field speech is accessible, non-modal and motion-safe, with no timers 
   assert.ok(src.includes('motion-safe:animate-pulse'));
   assert.equal(src.replaceAll('motion-safe:animate-pulse', '').includes('animate-'), false);
   assert.ok(src.includes('motion-reduce:transition-none'));
-});
-
-test('the overlay is positioned for the 3D viewport, keeps the world visible and stays on the game palette', async () => {
+}],
+  ['the overlay is positioned for the 3D viewport, keeps the world visible and stays on the game palette', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
 
   // Frozen root contract: absolute top band, pointer-events pass through to the world.
@@ -504,9 +499,8 @@ test('the overlay is positioned for the 3D viewport, keeps the world visible and
   // The portrait asset is the shared 2D one from the game's asset map.
   assert.ok(src.includes('ASSET_PATHS.examinatorPortrait'));
   assert.ok(src.includes('import { ASSET_PATHS } from \'../game/data\''));
-});
-
-test('the two in-world speech bubbles are non-modal world overlays and leave WASD live', async () => {
+}],
+  ['the two in-world speech bubbles are non-modal world overlays and leave WASD live', async () => {
   const src = await read('components/VettingSpeechOverlay.tsx');
   assert.equal(
     (src.match(/data-world-overlay="true"/g) ?? []).length,
@@ -531,5 +525,34 @@ test('the two in-world speech bubbles are non-modal world overlays and leave WAS
     world.includes("document.querySelector('[role=\"dialog\"]')"),
     false,
     'no unconditional dialog guard remains in the keyboard handler',
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+test('vettingSpeechOverlayUi.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'vettingSpeechOverlayUi.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -25,7 +26,8 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-test('Interactive Demo Walkthrough executes every feature suite with 100% assertion coverage', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Interactive Demo Walkthrough executes every feature suite with 100% assertion coverage', () => {
   const storage = createMemoryStorage();
   let campaign = createInitialCampaign(DEMO_PROFILE);
   let combat = null;
@@ -63,10 +65,8 @@ test('Interactive Demo Walkthrough executes every feature suite with 100% assert
   assert.equal(report.allPassed, true);
   assert.equal(report.coveragePercent, 100);
   assert.ok(report.totalAssertions >= 45, 'At least 45 concrete feature assertions verified');
-});
-
-
-test('the demo can be run on either the good or the evil path at random', () => {
+}],
+  ['the demo can be run on either the good or the evil path at random', () => {
   const paths = new Set<string>();
   for (let i = 0; i < 40; i += 1) paths.add(randomDemoMoralPath());
   assert.ok(paths.has('good') || paths.has('evil'), 'a path is always chosen');
@@ -93,9 +93,8 @@ test('the demo can be run on either the good or the evil path at random', () => 
       );
     }
   }
-});
-
-test('the two arena demo flows drive the real-time show engine, not manual AP combat', () => {
+}],
+  ['the two arena demo flows drive the real-time show engine, not manual AP combat', () => {
   const storage = createMemoryStorage();
   let campaign = createInitialCampaign(DEMO_PROFILE);
   let combat: import('./types').CombatState | null = null;
@@ -141,9 +140,8 @@ test('the two arena demo flows drive the real-time show engine, not manual AP co
     const copy = `${step.title} ${step.narration} ${step.coveredFeatures.join(' ')}`;
     assert.equal(/3D AP|Turn-Based AP|AP Combat/i.test(copy), false, `${id} no longer advertises AP controls`);
   }
-});
-
-test('the demo polity step refuses a same-cycle tick instead of minting coin (Wave 91, RT88-03)', () => {
+}],
+  ['the demo polity step refuses a same-cycle tick instead of minting coin (Wave 91, RT88-03)', () => {
   const storage = createMemoryStorage();
   let campaign = createInitialCampaign(DEMO_PROFILE);
   let combat: import('./types').CombatState | null = null;
@@ -169,4 +167,29 @@ test('the demo polity step refuses a same-cycle tick instead of minting coin (Wa
   assert.ok(guarded, 'the demo names the guard');
   assert.equal(guarded!.passed, true);
   assert.match(step.narration, /cycle guard/i);
+}],
+];
+
+
+
+
+
+test('demoWalkthrough.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'demoWalkthrough.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

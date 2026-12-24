@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -25,7 +26,8 @@ const PROFILE = {
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 5000 });
 
-test('beasts can be armed for the arena', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['beasts can be armed for the arena', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const arm = BEAST_ARMS[0];
@@ -34,18 +36,16 @@ test('beasts can be armed for the arena', () => {
   const armed = res.state.pets.find((b) => b.id === hound.id)!;
   assert.ok(armed.equipped?.includes(arm.id));
   assert.ok(armed.stats.attack > hound.stats.attack, 'attack rises with arming');
-});
-
-test('chemical, genetic and radioactive exposure mutates a beast', () => {
+}],
+  ['chemical, genetic and radioactive exposure mutates a beast', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const res = exposeBeast(state, hound.id, 'radioactive');
   assert.equal(res.ok, true);
   const mutated = res.state.pets.find((b) => b.id === hound.id)!;
   assert.ok((mutated.mutations?.length ?? 0) > 0, 'a mutation is recorded');
-});
-
-test('arming never claws back spliced stats already above the arm caps', () => {
+}],
+  ['arming never claws back spliced stats already above the arm caps', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const spliced = {
@@ -63,9 +63,8 @@ test('arming never claws back spliced stats already above the arm caps', () => {
   assert.ok(armed.stats.attack >= 44, `attack fell to ${armed.stats.attack}`);
   assert.ok(armed.stats.armor >= 13, `armour fell to ${armed.stats.armor}`);
   assert.ok(armed.stats.maxHp >= 168, `max HP fell to ${armed.stats.maxHp}`);
-});
-
-test('cross-species breeding yields a mutated chimera', () => {
+}],
+  ['cross-species breeding yields a mutated chimera', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const panther = state.pets.find((b) => b.id === 'beast_caspian_panther')!;
@@ -83,9 +82,8 @@ test('cross-species breeding yields a mutated chimera', () => {
     tamed.remains?.length ?? 0,
     'beast × beast cross-breeding leaves no remains'
   );
-});
-
-test('a chimera of spliced champions is not capped below its parents', () => {
+}],
+  ['a chimera of spliced champions is not capped below its parents', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const panther = state.pets.find((b) => b.id === 'beast_caspian_panther')!;
@@ -108,9 +106,8 @@ test('a chimera of spliced champions is not capped below its parents', () => {
   assert.ok(chimera.stats.attack >= 40, `attack fell to ${chimera.stats.attack}`);
   assert.ok(chimera.stats.maxHp >= 160, `max HP fell to ${chimera.stats.maxHp}`);
   assert.ok(chimera.stats.armor >= 13, `armour fell to ${chimera.stats.armor}`);
-});
-
-test('beasts can be sold or traded for coin', () => {
+}],
+  ['beasts can be sold or traded for coin', () => {
   const state = rich();
   const wolf = state.pets.find((b) => b.id === 'beast_alpine_wolf')!;
   const sold = sellBeast(state, wolf.id);
@@ -123,9 +120,8 @@ test('beasts can be sold or traded for coin', () => {
   const traded = tradeBeast(state, panther.id, nation.id);
   assert.equal(traded.ok, true);
   assert.ok(traded.state.dinarii > state.dinarii);
-});
-
-test('cloned war-stock cannot be resold for profit', () => {
+}],
+  ['cloned war-stock cannot be resold for profit', () => {
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const lab: CampaignState = {
@@ -157,16 +153,15 @@ test('cloned war-stock cannot be resold for profit', () => {
   const second = cloneBeast({ ...cloned.state, dinarii: 5000, energyStockpile: 300 }, clone.id);
   assert.equal(second.ok, true, second.message);
   assert.equal(second.state.pets[second.state.pets.length - 1].cloneOf, hound.id);
-});
-
-test('beast appearance is derived from species and mutations', () => {
+}],
+  ['beast appearance is derived from species and mutations', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const plain = beastAppearance(hound);
   const mutated = beastAppearance({ ...hound, mutations: ['radioactive'] });
   assert.notEqual(plain.furColor, mutated.furColor, 'radioactive mutation changes the fur colour');
-});
-test('generation and blights change the visible phenotype', () => {
+}],
+  ['generation and blights change the visible phenotype', () => {
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
   const normal = beastAppearance(hound);
@@ -182,10 +177,8 @@ test('generation and blights change the visible phenotype', () => {
   assert.ok(inbred.scale < firstGeneration.scale, 'inbred stock has a smaller rig');
   assert.ok(blighted.furColor !== normal.furColor, 'blight desaturates the fur');
   assert.ok(radioactive.emissiveColor !== undefined, 'radioactive stock glows');
-});
-
-
-test('genetic splicing research unlocks reliable beast modification', async () => {
+}],
+  ['genetic splicing research unlocks reliable beast modification', async () => {
   const mod = await import('./beastLabEngine');
   const state = rich();
   const hound = state.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -199,9 +192,8 @@ test('genetic splicing research unlocks reliable beast modification', async () =
   const spliced = res.state.pets.find((b) => b.id === hound.id)!;
   assert.ok(spliced.mutations?.includes('genetic_splice'));
   assert.ok(spliced.stats.attack > hound.stats.attack);
-});
-
-test('beasts can be hybrid-bred with slaves, children and spouses once the tech is researched', async () => {
+}],
+  ['beasts can be hybrid-bred with slaves, children and spouses once the tech is researched', async () => {
   const mod = await import('./beastLabEngine');
   const { welcomeHeir, proposeMarriage } = await import('./lifeSimEngine');
   const { triggerChildMisbehavior } = await import('./strategyEngine');
@@ -345,9 +337,8 @@ test('beasts can be hybrid-bred with slaves, children and spouses once the tech 
   assert.equal(res.state.slaves.some((s) => s.id === slave.id), false, 'the sentient is consumed');
   const hybrid = res.state.pets[res.state.pets.length - 1];
   assert.ok(hybrid.mutations?.includes('sentient_hybrid'));
-});
-
-test('sentient splice reports the applied ledger and leaves one body for the Undertaker', async () => {
+}],
+  ['sentient splice reports the applied ledger and leaves one body for the Undertaker', async () => {
   const mod = await import('./beastLabEngine');
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -406,9 +397,8 @@ test('sentient splice reports the applied ledger and leaves one body for the Und
   );
   if (!bred.ok) assert.fail(bred.message);
   assert.equal(bred.state.remains?.length ?? 0, 0, 'cross-breeding leaves no remains');
-});
-
-test('the menagerie spans lycanthropy, the animal kingdom and myth', async () => {
+}],
+  ['the menagerie spans lycanthropy, the animal kingdom and myth', async () => {
   const { createInitialBeasts } = await import('./lifeSimEngine');
   const { COMBAT_ABILITIES } = await import('./data');
   const beasts = createInitialBeasts();
@@ -423,9 +413,8 @@ test('the menagerie spans lycanthropy, the animal kingdom and myth', async () =>
     assert.ok(COMBAT_ABILITIES[beast.abilityId], `${beast.id} has a valid ability`);
   }
   assert.equal(new Set(beasts.map((b) => b.id)).size, beasts.length, 'beast ids are unique');
-});
-
-test('bred and mutated beasts can be cloned, and form the Legio Superorganico', async () => {
+}],
+  ['bred and mutated beasts can be cloned, and form the Legio Superorganico', async () => {
   const mod = await import('./beastLabEngine');
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -457,9 +446,8 @@ test('bred and mutated beasts can be cloned, and form the Legio Superorganico', 
   assert.equal(deployed.ok, true);
   assert.ok(deployed.state.nations.find((n) => n.id === target.id)!.stability < target.stability);
   assert.ok(deployed.state.pets.filter((b) => mod.isLegionReady(b)).length < withMutant.pets.filter((b) => mod.isLegionReady(b)).length, 'the legion is consumed');
-});
-
-test('a starving Legio turns to cannibalism on enemies and civilians', async () => {
+}],
+  ['a starving Legio turns to cannibalism on enemies and civilians', async () => {
   const mod = await import('./beastLabEngine');
   const base = rich();
   const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
@@ -503,17 +491,15 @@ test('a starving Legio turns to cannibalism on enemies and civilians', async () 
   assert.equal(released.ok, true);
   assert.equal(released.state.pets.length, 0, 'the released legion is spent');
   assert.equal(released.state.legioHunger, 0);
-});
-
-test('hashString diverges for distinct same-length keys and is stable', () => {
+}],
+  ['hashString diverges for distinct same-length keys and is stable', () => {
   const a = 'beast_key_alpha';
   const b = 'beast_key_bravo';
   assert.equal(a.length, b.length, 'keys share a length');
   assert.notEqual(hashString(a), hashString(b), 'distinct same-length keys hash differently');
   assert.equal(hashString(a), hashString(a), 'hashing is deterministic');
-});
-
-test('exposure rolls hash the beast id, so same-length ids diverge', () => {
+}],
+  ['exposure rolls hash the beast id, so same-length ids diverge', () => {
   const idA = 'beast_lab_alpha'; // equal length…
   const idB = 'beast_lab_bravo'; // …but distinct content
   assert.equal(idA.length, idB.length, 'the two keys share a length');
@@ -535,9 +521,8 @@ test('exposure rolls hash the beast id, so same-length ids diverge', () => {
   };
 
   assert.notDeepEqual(trace(beastA), trace(beastB), 'same-length ids must not share an exposure trace');
-});
-
-test('consuming a slave or spouse clears the active battle slot and spouse ledger', async () => {
+}],
+  ['consuming a slave or spouse clears the active battle slot and spouse ledger', async () => {
   const mod = await import('./beastLabEngine');
   const { initialSpouseState } = await import('./spouseDynamics');
   const base = rich();
@@ -569,4 +554,42 @@ test('consuming a slave or spouse clears the active battle slot and spouse ledge
   const withoutSpouse = mod.consumeSentient(state, spouse.id, 'spouse', 'slain in the games');
   assert.equal(withoutSpouse.dynasty.spouseAgentId, null);
   assert.equal(withoutSpouse.spouseState, null, 'the spouse grievance ledger dies with the consort');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('beastLabEngine.test.ts — 18 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'beastLabEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

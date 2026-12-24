@@ -484,6 +484,9 @@ export function interactWithCitizen(
   let nextDebt = campaign.alignment.ethicalDebt;
   let nextAffinity = agent.relationship.affinity;
   let nextFavors = agent.relationship.owedFavors;
+  let nextCoercedCycle = agent.relationship.lastCoercedCycle;
+  // DA actually taken from the target's purse by pickpocket / extort this call.
+  let coercedTake = 0;
   // A truncated save may omit the mission record or carry a non-finite
   // progress; keep the ledger finite instead of propagating NaN.
   const agentMission = agent.activeMission;
@@ -581,16 +584,32 @@ export function interactWithCitizen(
       summary = `${agent.name} got the better of you in the brawl (Might+Brawling ${power} vs ${enemyMight}; lost ${loss} DA, +1 Brawling learned, -12 Ethical Score).`;
     }
   } else if (action === 'pickpocket') {
+    if (agent.relationship.lastCoercedCycle === campaign.cycle) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name} has already been preyed on this cycle — their purse is off-limits until the next cycle.`,
+      };
+    }
+    const loot = Math.min(80, Math.max(0, agent.dinarii));
+    if (loot <= 0) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name}'s purse is empty — there is nothing to steal this cycle.`,
+      };
+    }
     const stealthPower =
       campaign.characterStats.cunning * 5 +
       campaign.civicSkills.stealthThievery * 7 +
       campaign.characterStats.agility * 3;
-    const difficulty = agent.role === 'custos_umbrae' ? 72 : 52;
+    const difficulty = 60 + (agent.stats?.cunning ?? 5) * 6;
     nextEthical = clampEthics(nextEthical - 16);
-    nextSkills.stealthThievery += 1;
+    nextCoercedCycle = campaign.cycle;
     if (stealthPower >= difficulty) {
-      const loot = 80;
+      coercedTake = loot;
       nextDinarii += loot;
+      nextSkills.stealthThievery += 1;
       nextStats.theftsPulled += 1;
       headline = `Silent Pickpocket on ${agent.name}`;
       summary = `You lifted ${loot} DA right out of ${agent.name}'s purse undetected (+1 Stealth/Thievery, -16 Ethical Score).`;
@@ -604,13 +623,30 @@ export function interactWithCitizen(
       summary = `${agent.name} caught your hand in their pouch! Fined ${fine} DA (-26 Affinity, -16 Ethical Score, +2 Ethical Debt).`;
     }
   } else if (action === 'extort') {
-    nextDinarii += 115;
+    if (agent.relationship.lastCoercedCycle === campaign.cycle) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name} has already been preyed on this cycle — their purse is off-limits until the next cycle.`,
+      };
+    }
+    const tribute = Math.min(115, Math.max(0, agent.dinarii));
+    if (tribute <= 0) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name}'s purse is empty — there is nothing to extort this cycle.`,
+      };
+    }
+    coercedTake = tribute;
+    nextDinarii += tribute;
     nextAffinity = clampAff(nextAffinity - 30);
     nextEthical = clampEthics(nextEthical - 24);
     nextDebt = Math.min(30, nextDebt + 2);
+    nextCoercedCycle = campaign.cycle;
     nextStats.manipulationsPulled += 1;
     headline = `Ruthless Extortion of ${agent.name}`;
-    summary = `You ruthlessly terrorized and extorted ${agent.name} for +115 DA (-30 Affinity -> ${computeBondStatus(nextAffinity)}, -24 Ethical Score).`;
+    summary = `You ruthlessly terrorized and extorted ${agent.name} for +${tribute} DA (-30 Affinity -> ${computeBondStatus(nextAffinity)}, -24 Ethical Score).`;
   }
 
   const entry: PolityChronicleEntry = {
@@ -678,7 +714,9 @@ export function interactWithCitizen(
                 bondStatus: computeBondStatus(nextAffinity),
                 owedFavors: nextFavors,
                 lastInteraction: headline,
+                ...(nextCoercedCycle !== undefined ? { lastCoercedCycle: nextCoercedCycle } : {}),
               },
+              dinarii: Math.max(0, a.dinarii - coercedTake),
             }
           : a
       ),
@@ -691,7 +729,7 @@ export function interactWithCitizen(
               category: 'Exemplum Infamiae',
               clauseRef: '§8.6 / §M.8',
               encounteredIn: agent.location,
-              summary: `Forum bards whisper in dread of how ${campaign.profile.name} ruthlessly extorted ${agent.name} for 115 DA.`,
+              summary: `Forum bards whisper in dread of how ${campaign.profile.name} ruthlessly extorted ${agent.name} for ${coercedTake} DA.`,
               fullLoreExplanation: `Recorded in Cycle ${campaign.cycle} as an Exemplum Infamiae (§14.2): ${campaign.profile.name} cast aside Ethica Interna and coerced ${agent.name} into tribute. Fear now precedes their footsteps across the Imperium.`,
             })
           : action === 'swear_bond'
@@ -980,6 +1018,7 @@ export function proposeMarriage(
       ...a,
       loyalty: Math.min(100, a.loyalty + 14),
       relationship: {
+        ...a.relationship,
         affinity: nextAffinity,
         bondStatus: 'Sworn Partner' as BondStatus,
         owedFavors: a.relationship.owedFavors + 2,

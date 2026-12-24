@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Ludus Magni — the Patron Season (Wave 6) engine tests.
  *
@@ -197,7 +198,8 @@ function cardOutcome(
 // Constants
 // ---------------------------------------------------------------------------
 
-test('season constants match the contract', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['season constants match the contract', () => {
   assert.equal(ARENA_SEASON_PROGRAMME_CYCLES, 3);
   assert.equal(ARENA_SEASON_RIVAL_COUNT, 4);
   assert.equal(ARENA_SEASON_CHAMPION_PURSE, 150);
@@ -206,13 +208,8 @@ test('season constants match the contract', () => {
   assert.equal(ARENA_SEASON_RUNNER_UP_FERVOR, 2);
   assert.equal(ARENA_SEASON_FORFEIT_FERVOR, -5);
   assert.equal(ARENA_SEASON_HONOUR_CAP, 6);
-});
-
-// ---------------------------------------------------------------------------
-// normalizeArenaSeason
-// ---------------------------------------------------------------------------
-
-test('normalizeArenaSeason returns undefined for missing/invalid input and never throws', () => {
+}],
+  ['normalizeArenaSeason returns undefined for missing/invalid input and never throws', () => {
   const junk: unknown[] = [
     undefined,
     null,
@@ -243,9 +240,8 @@ test('normalizeArenaSeason returns undefined for missing/invalid input and never
     },
   };
   assert.equal(normalizeArenaSeason(throwing), undefined, 'throwing getter is contained');
-});
-
-test('normalizeArenaSeason repairs core fields and strips unknown extras', () => {
+}],
+  ['normalizeArenaSeason repairs core fields and strips unknown extras', () => {
   const normalized = normalizeArenaSeason({
     version: 7,
     seasonIndex: 4.9,
@@ -287,9 +283,8 @@ test('normalizeArenaSeason repairs core fields and strips unknown extras', () =>
   assert.deepEqual(normalized.honours, []);
   assert.equal('unknown' in normalized, false);
   assert.deepEqual(normalizeArenaSeason(normalized), normalized, 'idempotent');
-});
-
-test('normalizeArenaSeason repairs rivals, drops unusable entries and caps the roster', () => {
+}],
+  ['normalizeArenaSeason repairs rivals, drops unusable entries and caps the roster', () => {
   const good = {
     id: 'rival_a',
     agentId: ' agent_a ',
@@ -359,9 +354,8 @@ test('normalizeArenaSeason repairs rivals, drops unusable entries and caps the r
   assert.equal(b.titles.length, 8, 'titles capped at eight');
   assert.equal(b.seasonLaurels, 0);
   assert.deepEqual(normalizeArenaSeason(normalized), normalized, 'idempotent');
-});
-
-test('normalizeArenaSeason repairs patron requests, clamps numbers, drops dangling live cards', () => {
+}],
+  ['normalizeArenaSeason repairs patron requests, clamps numbers, drops dangling live cards', () => {
   const c = opened();
   const season = stateOf(c);
   const base = season.patronRequests[0];
@@ -413,9 +407,8 @@ test('normalizeArenaSeason repairs patron requests, clamps numbers, drops dangli
   assert.ok(extra);
   assert.equal('junk' in extra, false);
   assert.deepEqual(normalizeArenaSeason(normalized), normalized, 'idempotent');
-});
-
-test('normalizeArenaSeason caps the request ledger at eight and live cards at four', () => {
+}],
+  ['normalizeArenaSeason caps the request ledger at eight and live cards at four', () => {
   const c = opened();
   const season = stateOf(c);
   const base = season.patronRequests[0];
@@ -449,9 +442,8 @@ test('normalizeArenaSeason caps the request ledger at eight and live cards at fo
   const live = normalized.patronRequests.filter((r) => r.status === 'open' || r.status === 'staged');
   assert.ok(live.length <= 4, 'live cards capped at four');
   assert.ok(live.some((r) => r.id === 'req_7'), 'newer live cards are kept over older ones');
-});
-
-test('normalizeArenaSeason validates the finale and repairs recap/result/honours', () => {
+}],
+  ['normalizeArenaSeason validates the finale and repairs recap/result/honours', () => {
   const season = stateOf(opened());
   const rivalId = season.rivals[0].id;
   const withFinale = normalizeArenaSeason({
@@ -528,9 +520,8 @@ test('normalizeArenaSeason validates the finale and repairs recap/result/honours
   ]);
   assert.equal(normalizeArenaSeason({ seasonIndex: 1, lastResult: 'nope', lastSeason: 4 })?.lastResult, null);
   assert.equal(normalizeArenaSeason({ seasonIndex: 1, lastResult: 'nope', lastSeason: 4 })?.lastSeason, null);
-});
-
-test('normalizeArenaSeason keeps honours newest-first capped at six', () => {
+}],
+  ['normalizeArenaSeason keeps honours newest-first capped at six', () => {
   const honours = Array.from({ length: 9 }, (_, i) => ({
     seasonIndex: i + 1,
     title: `T${i + 1}`,
@@ -544,9 +535,8 @@ test('normalizeArenaSeason keeps honours newest-first capped at six', () => {
     normalized.honours.map((h) => h.title),
     ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
   );
-});
-
-test('normalizeArenaSeason is the identity on an engine-produced state, pure and idempotent', () => {
+}],
+  ['normalizeArenaSeason is the identity on an engine-produced state, pure and idempotent', () => {
   const c = opened();
   const before = clone(c.arenaSeason);
   const normalized = normalizeArenaSeason(c.arenaSeason);
@@ -558,13 +548,8 @@ test('normalizeArenaSeason is the identity on an engine-produced state, pure and
   const clean = normalizeArenaSeason(extra);
   assert.deepEqual(clean, c.arenaSeason);
   assert.equal('junkField' in clean!, false);
-});
-
-// ---------------------------------------------------------------------------
-// openArenaSeason
-// ---------------------------------------------------------------------------
-
-test('openArenaSeason is gated at magistrate and refuses a live season', () => {
+}],
+  ['openArenaSeason is gated at magistrate and refuses a live season', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(base.vetting.completed, false);
   const refused = openArenaSeason(base);
@@ -581,9 +566,8 @@ test('openArenaSeason is gated at magistrate and refuses a live season', () => {
   const final = enterFinale();
   assert.equal(final.arenaSeason!.phase, 'finale');
   assert.equal(openArenaSeason(final).ok, false, 'a live finale is still a live season');
-});
-
-test('openArenaSeason creates a deterministic four-rival programme with showcases and cards', () => {
+}],
+  ['openArenaSeason creates a deterministic four-rival programme with showcases and cards', () => {
   const c = magistrate();
   const snapshot = clone(c);
   const res = openArenaSeason(c);
@@ -628,9 +612,8 @@ test('openArenaSeason creates a deterministic four-rival programme with showcase
   const second = openArenaSeason(magistrate());
   assert.deepEqual(stateOf(second.campaign), state, 'same input -> identical season');
   assert.notEqual(res.campaign, c);
-});
-
-test('openArenaSeason may recycle a closed season: career and titles survive, season counters reset', () => {
+}],
+  ['openArenaSeason may recycle a closed season: career and titles survive, season counters reset', () => {
   const c = opened();
   const closedState: ArenaSeasonState = {
     ...stateOf(c),
@@ -702,13 +685,8 @@ test('openArenaSeason may recycle a closed season: career and titles survive, se
   }
   assert.equal(state.patronRequests.length, 2);
   assert.ok(state.patronRequests.every((r) => r.cycle === 7 && r.status === 'open'));
-});
-
-// ---------------------------------------------------------------------------
-// stepArenaSeason
-// ---------------------------------------------------------------------------
-
-test('stepArenaSeason is inert below magistrate and opens Season 1 at magistrate', () => {
+}],
+  ['stepArenaSeason is inert below magistrate and opens Season 1 at magistrate', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(stepArenaSeason(base), base, 'citizen return is the same campaign');
   assert.equal(base.arenaSeason, undefined);
@@ -722,9 +700,8 @@ test('stepArenaSeason is inert below magistrate and opens Season 1 at magistrate
   assert.equal(stateOf(after).rivals.length, 4);
   assert.equal(stateOf(after).patronRequests.length, 2);
   assert.equal(after.cycle, c.cycle, 'open does not advance the clock');
-});
-
-test('stepArenaSeason has a walkover guard for any repeat call in the same cycle', () => {
+}],
+  ['stepArenaSeason has a walkover guard for any repeat call in the same cycle', () => {
   const c = opened();
   assert.equal(stepArenaSeason(c), c, 'same-cycle programme step returns the same object');
   const c1: CampaignState = { ...c, cycle: c.cycle + 1 };
@@ -732,9 +709,8 @@ test('stepArenaSeason has a walkover guard for any repeat call in the same cycle
   assert.notEqual(stepped, c1);
   assert.equal(stepArenaSeason(stepped), stepped, 'repeat call for the new cycle is identical');
   assert.equal(stateOf(stepped).lastStepCycle, c1.cycle);
-});
-
-test('stepArenaSeason at C+1 lapses cards once, showcases rivals, posts fresh cards and seeds ledgers', () => {
+}],
+  ['stepArenaSeason at C+1 lapses cards once, showcases rivals, posts fresh cards and seeds ledgers', () => {
   const c = opened();
   assert.equal(c.livingWorld?.relations.length ?? 0, 0, 'fixture starts with an empty living world');
   assert.equal(c.livingWorld?.bonds.length ?? 0, 0);
@@ -776,9 +752,8 @@ test('stepArenaSeason at C+1 lapses cards once, showcases rivals, posts fresh ca
   assert.equal(replay, stepped, 'same-cycle replay is inert');
   assert.equal(loyaltyOf(replay, reqAgent.patronId), 38, 'no double lapse');
   assert.equal(relationTo(replay, reqNation.patronId), relationBefore - 2);
-});
-
-test('stepArenaSeason at C+2 posts round 3 cards; at C+3 it turns the top two into the Grand Munus', () => {
+}],
+  ['stepArenaSeason at C+2 posts round 3 cards; at C+3 it turns the top two into the Grand Munus', () => {
   const c = opened();
   const c4: CampaignState = { ...c, cycle: c.cycle + 1 };
   const s4 = stepArenaSeason(c4);
@@ -826,9 +801,8 @@ test('stepArenaSeason at C+2 posts round 3 cards; at C+3 it turns the top two in
   // No further showcase happens on the qualification step.
   const rivalShowcases = state.rivals.map((r) => r.showcaseCycle);
   assert.ok(rivalShowcases.every((cycle) => cycle === c.cycle + 2));
-});
-
-test('stepArenaSeason closes a non-qualifier immediately and carries the crown to the top rival', () => {
+}],
+  ['stepArenaSeason closes a non-qualifier immediately and carries the crown to the top rival', () => {
   const c = opened();
   const at = c.arenaSeason!.startCycle + ARENA_SEASON_PROGRAMME_CYCLES;
   const stepped = stepArenaSeason({ ...c, cycle: at, arenaSeason: { ...c.arenaSeason!, laurels: 0 } });
@@ -869,9 +843,8 @@ test('stepArenaSeason closes a non-qualifier immediately and carries the crown t
   assert.deepEqual(nextState.lastSeason, state.lastSeason);
   assert.deepEqual(nextState.honours, state.honours);
   assert.ok(nextState.rivals.find((r) => r.id === topRival!.id)!.titles.includes('Ludus Magnus, Season 1'));
-});
-
-test('stepArenaSeason lets a magistrate proclaim after close via openArenaSeason directly', () => {
+}],
+  ['stepArenaSeason lets a magistrate proclaim after close via openArenaSeason directly', () => {
   const closed = stepArenaSeason({
     ...opened(),
     cycle: 6,
@@ -885,9 +858,8 @@ test('stepArenaSeason lets a magistrate proclaim after close via openArenaSeason
   assert.equal(stateOf(reopened.campaign).startCycle, closed.cycle);
   assert.equal(stateOf(reopened.campaign).lastStepCycle, closed.cycle);
   assert.equal(stateOf(reopened.campaign).patronRequests.length, 2);
-});
-
-test('in the finale, cycles inside the window only stamp the step; expiry forfeits and opens the next season', () => {
+}],
+  ['in the finale, cycles inside the window only stamp the step; expiry forfeits and opens the next season', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const finale = state.finale!;
@@ -943,9 +915,8 @@ test('in the finale, cycles inside the window only stamp the step; expiry forfei
   assert.equal(stateOf(s2).phase, 'programme');
   assert.equal(stateOf(s2).lastStepCycle, at + 4);
   assert.equal(stateOf(s2).patronRequests.filter((r) => r.cycle === at + 4).length, 2);
-});
-
-test('a forfeit with a live lingering card lapses it unpaid before opening the next season', () => {
+}],
+  ['a forfeit with a live lingering card lapses it unpaid before opening the next season', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const lingering: ArenaPatronRequest = {
@@ -971,13 +942,8 @@ test('a forfeit with a live lingering card lapses it unpaid before opening the n
   assert.equal(loyaltyOf(forfeited, agent.patronId), 38, 'lingering live card lapses once at forfeit');
   assert.equal(stateOf(forfeited).seasonIndex, 2);
   assert.equal(stateOf(forfeited).lastSeason?.forfeited, true);
-});
-
-// ---------------------------------------------------------------------------
-// stageArenaSeasonCard
-// ---------------------------------------------------------------------------
-
-test('stageArenaSeasonCard is gated, validates the request and flips it to staged', () => {
+}],
+  ['stageArenaSeasonCard is gated, validates the request and flips it to staged', () => {
   const citizen = createInitialCampaign(PROFILE);
   const gated = stageArenaSeasonCard(citizen, { kind: 'patron', requestId: 'x' });
   assert.equal(gated.ok, false);
@@ -1024,9 +990,8 @@ test('stageArenaSeasonCard is gated, validates the request and flips it to stage
   const unknown = stageArenaSeasonCard(c, { kind: 'patron', requestId: 'nope' });
   assert.equal(unknown.ok, false);
   assert.equal(unknown.campaign, c);
-});
-
-test('stageArenaSeasonCard rejects expired and non-open patron cards', () => {
+}],
+  ['stageArenaSeasonCard rejects expired and non-open patron cards', () => {
   const c = opened();
   const request = agentRequest(c);
   const expired = patchRequest(c, request.id, { expiresCycle: c.cycle - 1 });
@@ -1061,9 +1026,8 @@ test('stageArenaSeasonCard rejects expired and non-open patron cards', () => {
   const lateRes = stageArenaSeasonCard(late, { kind: 'patron', requestId: lateRequest.id });
   assert.equal(lateRes.ok, false, 'programme-only guard');
   assert.equal(lateRes.campaign, late);
-});
-
-test('stageArenaSeasonCard stages the finale with the finale banner and no request id', () => {
+}],
+  ['stageArenaSeasonCard stages the finale with the finale banner and no request id', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const finale = state.finale!;
@@ -1099,13 +1063,8 @@ test('stageArenaSeasonCard stages the finale with the finale banner and no reque
   assert.equal(stateOf(settled).phase, 'closed');
   const afterRes = stageArenaSeasonCard(settled, { kind: 'finale' });
   assert.equal(afterRes.ok, false);
-});
-
-// ---------------------------------------------------------------------------
-// recordArenaSeasonBout — guards and the laurel table
-// ---------------------------------------------------------------------------
-
-test('recordArenaSeasonBout ignores non-arena, spectator, cinematic, stateless and below-magistrate outcomes', () => {
+}],
+  ['recordArenaSeasonBout ignores non-arena, spectator, cinematic, stateless and below-magistrate outcomes', () => {
   const c = opened();
   assert.equal(recordArenaSeasonBout(c, outcome({ missionType: 'brawl' })), c);
   assert.equal(recordArenaSeasonBout(c, outcome({ spectator: true })), c);
@@ -1124,9 +1083,8 @@ test('recordArenaSeasonBout ignores non-arena, spectator, cinematic, stateless a
   assert.equal(stateOf(closed).phase, 'closed');
   const afterClosed = recordArenaSeasonBout(closed, outcome({ victory: true, spectacle: 100, crowdDemandMet: true }));
   assert.deepEqual(stateOf(afterClosed), stateOf(closed), 'closed cards earn no laurels or counters');
-});
-
-test('programme laurels follow the literal table regardless of W/L', () => {
+}],
+  ['programme laurels follow the literal table regardless of W/L', () => {
   const c = opened();
   const cases: Array<{
     name: string;
@@ -1204,9 +1162,8 @@ test('programme laurels follow the literal table regardless of W/L', () => {
     assert.ok(Number.isFinite(state.playerSeasonWins));
     assert.equal(state.rivals.length, 4, 'roster never changes without a rival on the card');
   }
-});
-
-test('legacy outcomes with no grade fall back to the numeric spectacle thresholds', () => {
+}],
+  ['legacy outcomes with no grade fall back to the numeric spectacle thresholds', () => {
   const c = opened();
   const win = recordArenaSeasonBout(c, outcome({ victory: true, spectacle: 60 }));
   assert.equal(stateOf(win).laurels, 4);
@@ -1216,18 +1173,16 @@ test('legacy outcomes with no grade fall back to the numeric spectacle threshold
   const lowCombos = recordArenaSeasonBout(c, outcome({ victory: true, combosTriggered: 0 }));
   // Legacy display = 30 < 60 -> just the win's three laurels.
   assert.equal(stateOf(lowCombos).laurels, 3);
-});
-
-test('programme wins increment playerSeasonWins only on a win', () => {
+}],
+  ['programme wins increment playerSeasonWins only on a win', () => {
   const c = opened();
   const loss = recordArenaSeasonBout(c, outcome({ victory: false, spectacle: 90, crowdDemandMet: true }));
   assert.equal(stateOf(loss).playerSeasonWins, 0);
   assert.equal(stateOf(loss).laurels, 3, 'loss: good + magnificent + crowd');
   const win = recordArenaSeasonBout(c, outcome({ victory: true, spectacle: 90 }));
   assert.equal(stateOf(win).playerSeasonWins, 1);
-});
-
-test('a programme stipend victory pays the catalog stipend once and records it in the recap', () => {
+}],
+  ['a programme stipend victory pays the catalog stipend once and records it in the recap', () => {
   for (const stipulation of ARENA_STIPULATIONS) {
     const c = opened();
     const stipend = arenaStipulationStipend(stipulation.id, true);
@@ -1254,9 +1209,8 @@ test('a programme stipend victory pays the catalog stipend once and records it i
     outcome({ victory: true, spectacle: 50, arenaStipulation: 'bogus' as never })
   );
   assert.equal(unknown.dinarii, c.dinarii);
-});
-
-test('rival career W-L moves for player-card appearances but rivals never earn laurels', () => {
+}],
+  ['rival career W-L moves for player-card appearances but rivals never earn laurels', () => {
   const c = opened();
   const rival = stateOf(c).rivals[0];
   const opponent = opponentFromRival(rival, false);
@@ -1284,13 +1238,8 @@ test('rival career W-L moves for player-card appearances but rivals never earn l
   const ghost = opponentFromRival({ ...rival, id: 'rival_ghost' }, false);
   const unknown = recordArenaSeasonBout(c, outcome({ arenaOpponent: ghost }));
   assert.deepEqual(stateOf(unknown).rivals, stateOf(c).rivals, 'unknown rival id is ignored');
-});
-
-// ---------------------------------------------------------------------------
-// Patron settlement
-// ---------------------------------------------------------------------------
-
-test('met patron card pays once, raises favor and adds the +1 patron laurel', () => {
+}],
+  ['met patron card pays once, raises favor and adds the +1 patron laurel', () => {
   let c = opened();
   const request = agentRequest(c);
   c = patchRequest(c, request.id, { condition: 'victory', minSpectacle: 0 });
@@ -1326,9 +1275,8 @@ test('met patron card pays once, raises favor and adds the +1 patron laurel', ()
   assert.equal(replayed.arenaSeason!.laurels, after.arenaSeason!.laurels);
   assert.deepEqual(stateOf(replayed).patronRequests, stateOf(after).patronRequests);
   assert.deepEqual(stateOf(replayed).rivals, stateOf(after).rivals);
-});
-
-test('a nation patron success moves the throne relation and a failed card costs two favor', () => {
+}],
+  ['a nation patron success moves the throne relation and a failed card costs two favor', () => {
   const c = opened();
   const request = nationRequest(c);
   const tuned = patchRequest(c, request.id, { condition: 'victory', minSpectacle: 0 });
@@ -1360,9 +1308,8 @@ test('a nation patron success moves the throne relation and a failed card costs 
   );
   assert.equal(stateOf(failAfter).laurels, 3, 'win 3 only: spectacle 50 not good, no patron bonus');
   assert.equal(stateOf(failAfter).playerSeasonWins, 1);
-});
-
-test('a patron failure on defeat costs favor, pays nothing, and a good defeat still earns its laurels', () => {
+}],
+  ['a patron failure on defeat costs favor, pays nothing, and a good defeat still earns its laurels', () => {
   let c = opened();
   const request = agentRequest(c);
   c = patchRequest(c, request.id, { condition: 'victory' });
@@ -1379,9 +1326,8 @@ test('a patron failure on defeat costs favor, pays nothing, and a good defeat st
   assert.equal(after.dinarii, before.dinarii);
   assert.equal(state.laurels, 1, 'good spectacle on a defeat is +1; no win or patron laurels');
   assert.equal(state.playerSeasonWins, 0);
-});
-
-test('a resolved or lapsed patron card is never paid again even with a fresh card object', () => {
+}],
+  ['a resolved or lapsed patron card is never paid again even with a fresh card object', () => {
   const c = opened();
   const request = agentRequest(c);
   const tuned = patchRequest(c, request.id, { condition: 'victory' });
@@ -1393,13 +1339,8 @@ test('a resolved or lapsed patron card is never paid again even with a fresh car
   const lapsed = patchRequest(after, request.id, { status: 'lapsed' });
   const withCard = recordArenaSeasonBout(lapsed, out);
   assert.equal(withCard, lapsed, 'lapsed card cannot be settled by a late outcome');
-});
-
-// ---------------------------------------------------------------------------
-// Finale settlement
-// ---------------------------------------------------------------------------
-
-test('a finale win crowns the champion, pays the purse and world effects exactly once', () => {
+}],
+  ['a finale win crowns the champion, pays the purse and world effects exactly once', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const stage = stageFinale(final);
@@ -1470,9 +1411,8 @@ test('a finale win crowns the champion, pays the purse and world effects exactly
   assert.deepEqual(stateOf(next).honours, finalState.honours);
   assert.equal(stateOf(next).lastSeason?.champion, true);
   assert.equal(stateOf(next).lastResult, null);
-});
-
-test('a finale defeat is the paid runner-up, crowns the rival and still writes the world effects', () => {
+}],
+  ['a finale defeat is the paid runner-up, crowns the rival and still writes the world effects', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const res = stageFinale(final);
@@ -1513,9 +1453,8 @@ test('a finale defeat is the paid runner-up, crowns the rival and still writes t
 
   const replay = recordArenaSeasonBout(after, out);
   assert.equal(replay, after, 'no second runner-up purse or honour');
-});
-
-test('finale honours are newest-first, capped at six; rival titles are capped at eight', () => {
+}],
+  ['finale honours are newest-first, capped at six; rival titles are capped at eight', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const res = stageFinale(final);
@@ -1545,9 +1484,8 @@ test('finale honours are newest-first, capped at six; rival titles are capped at
   assert.equal(crowned.titles.length, 8, 'titles capped at eight');
   assert.ok(crowned.titles.includes(`Ludus Magnus, Season ${state.seasonIndex}`), 'new title kept');
   assert.equal(crowned.titles.includes('Old Title 1'), false, 'oldest title dropped');
-});
-
-test('finale settlement seeds the living-world ledgers before its first write', () => {
+}],
+  ['finale settlement seeds the living-world ledgers before its first write', () => {
   // A manually offered finale on a freshly opened season (no step has seeded yet).
   const base = opened();
   const rival = stateOf(base).rivals[0];
@@ -1570,13 +1508,8 @@ test('finale settlement seeds the living-world ledgers before its first write', 
   const after = recordArenaSeasonBout(res.campaign, cardOutcome(res.launch!, { victory: true, spectacle: 70 }));
   assert.ok((after.livingWorld?.relations.length ?? 0) > 0, 'nation pair relations seeded');
   assert.ok((after.livingWorld?.bonds.length ?? 0) > 0, 'character bonds seeded');
-});
-
-// ---------------------------------------------------------------------------
-// Selectors
-// ---------------------------------------------------------------------------
-
-test('arenaSeasonStandings ranks laurels, then wins, player before rivals, then roster order', () => {
+}],
+  ['arenaSeasonStandings ranks laurels, then wins, player before rivals, then roster order', () => {
   const c = opened();
   const state = stateOf(c);
   const [r0, r1, r2, r3] = state.rivals;
@@ -1628,9 +1561,8 @@ test('arenaSeasonStandings ranks laurels, then wins, player before rivals, then 
 
   assert.deepEqual(arenaSeasonStandings(null as unknown as ArenaSeasonState), []);
   assert.deepEqual(arenaSeasonStandings({ seasonIndex: 0 } as unknown as ArenaSeasonState), []);
-});
-
-test('arenaSeasonNextAction reports the single next step across the lifecycle', () => {
+}],
+  ['arenaSeasonNextAction reports the single next step across the lifecycle', () => {
   assert.equal(arenaSeasonNextAction(magistrate()).kind, 'open');
   const c = opened();
   const firstOpen = stateOf(c).patronRequests.find((r) => r.status === 'open')!;
@@ -1668,9 +1600,8 @@ test('arenaSeasonNextAction reports the single next step across the lifecycle', 
   const closedAction = arenaSeasonNextAction(closed);
   assert.equal(closedAction.kind, 'closed');
   assert.ok(closedAction.label.length > 0 && closedAction.detail.length > 0);
-});
-
-test('arenaSeasonFinaleRival returns only the offered finale headliner', () => {
+}],
+  ['arenaSeasonFinaleRival returns only the offered finale headliner', () => {
   assert.equal(arenaSeasonFinaleRival(magistrate()), null);
   const c = opened();
   assert.equal(arenaSeasonFinaleRival(c), null);
@@ -1684,9 +1615,8 @@ test('arenaSeasonFinaleRival returns only the offered finale headliner', () => {
   });
   assert.equal(stateOf(closed).phase, 'programme', 'expired finale recycled into a new season');
   assert.equal(arenaSeasonFinaleRival(closed), null);
-});
-
-test('arenaSeasonFinaleRival tolerates a finale that names a missing rival', () => {
+}],
+  ['arenaSeasonFinaleRival tolerates a finale that names a missing rival', () => {
   const final = enterFinale();
   const state = stateOf(final);
   const broken: CampaignState = {
@@ -1698,13 +1628,8 @@ test('arenaSeasonFinaleRival tolerates a finale that names a missing rival', () 
   };
   // The normalizer drops a finale whose rival is not on the roster.
   assert.equal(arenaSeasonFinaleRival(broken), null);
-});
-
-// ---------------------------------------------------------------------------
-// Full lifecycle and once-only end-to-end checks
-// ---------------------------------------------------------------------------
-
-test('full lifecycle: programme → qualification → finale win → closed → next season', () => {
+}],
+  ['full lifecycle: programme → qualification → finale win → closed → next season', () => {
   let c = opened();
   const start = c.arenaSeason!.startCycle;
   const openIds = c.arenaSeason!.rivals.map((r) => r.id);
@@ -1786,9 +1711,8 @@ test('full lifecycle: programme → qualification → finale win → closed → 
   assert.ok(s2.patronRequests.every((r) => r.cycle === cycleAtWin && r.status === 'open'));
   // A second step for the same cycle is inert.
   assert.equal(stepArenaSeason(season2), season2);
-});
-
-test('malformed numeric outcomes never leak NaN or Infinity into the season state', () => {
+}],
+  ['malformed numeric outcomes never leak NaN or Infinity into the season state', () => {
   const c = opened();
   const rival = c.arenaSeason!.rivals[0];
   const nasty = outcome({
@@ -1814,9 +1738,8 @@ test('malformed numeric outcomes never leak NaN or Infinity into the season stat
   assert.ok(Number.isFinite(state.lastResult!.cycle));
   // The repaired state still normalizes to itself.
   assert.deepEqual(normalizeArenaSeason(state), state);
-});
-
-test('the engine never mutates its inputs', () => {
+}],
+  ['the engine never mutates its inputs', () => {
   const c = opened();
   const snapshot = clone(c);
   stepArenaSeason({ ...c, cycle: c.cycle + 1 });
@@ -1827,4 +1750,104 @@ test('the engine never mutates its inputs', () => {
   arenaSeasonFinaleRival(c);
   normalizeArenaSeason(stateOf(c));
   assert.deepEqual(c, snapshot);
+}],
+];
+
+// ---------------------------------------------------------------------------
+// normalizeArenaSeason
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// openArenaSeason
+// ---------------------------------------------------------------------------
+
+
+
+
+// ---------------------------------------------------------------------------
+// stepArenaSeason
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// stageArenaSeasonCard
+// ---------------------------------------------------------------------------
+
+
+
+
+// ---------------------------------------------------------------------------
+// recordArenaSeasonBout — guards and the laurel table
+// ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Patron settlement
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Finale settlement
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Selectors
+// ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Full lifecycle and once-only end-to-end checks
+// ---------------------------------------------------------------------------
+
+
+
+
+test('arenaSeason.test.ts — 44 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaSeason.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

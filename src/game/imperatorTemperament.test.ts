@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -18,20 +19,19 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-test('the Imperator begins with a deterministic, bounded temperament', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Imperator begins with a deterministic, bounded temperament', () => {
   const a = initialImperatorWickedness(PROFILE);
   const b = initialImperatorWickedness(PROFILE);
   assert.equal(a, b, 'deterministic per profile');
   assert.ok(a >= -45 && a <= 45, `bounded start, got ${a}`);
-});
-
-test('getImperatorMood buckets benevolent, pragmatic and sadistic', () => {
+}],
+  ['getImperatorMood buckets benevolent, pragmatic and sadistic', () => {
   assert.equal(getImperatorMood(-60), 'benevolent');
   assert.equal(getImperatorMood(0), 'pragmatic');
   assert.equal(getImperatorMood(70), 'sadistic');
-});
-
-test('a threatened Imperium makes the Imperator crueller', () => {
+}],
+  ['a threatened Imperium makes the Imperator crueller', () => {
   const base = createInitialCampaign(PROFILE);
   const threatened: CampaignState = {
     ...base,
@@ -43,9 +43,8 @@ test('a threatened Imperium makes the Imperator crueller', () => {
   const next = stepImperatorTemperament(threatened);
   assert.ok(imperatorWickedness(next) > 0, 'hostile nations + high opposition should raise wickedness');
   assert.ok(imperatorWickedness(next) < 100, 'a homeostat steps toward the target, not to 100 in one cycle');
-});
-
-test('the sovereign\'s virtue no longer bends the throne (§0.5)', () => {
+}],
+  ['the sovereign\'s virtue no longer bends the throne (§0.5)', () => {
   const base = createInitialCampaign(PROFILE);
   const world = {
     oppositionPower: 20,
@@ -59,9 +58,8 @@ test('the sovereign\'s virtue no longer bends the throne (§0.5)', () => {
     imperatorWickedness(stepImperatorTemperament(good)),
     imperatorWickedness(stepImperatorTemperament(evil))
   );
-});
-
-test('the homeostat moves by a bounded step, both up and down', () => {
+}],
+  ['the homeostat moves by a bounded step, both up and down', () => {
   const base = createInitialCampaign(PROFILE);
 
   const hostile: CampaignState = {
@@ -83,9 +81,8 @@ test('the homeostat moves by a bounded step, both up and down', () => {
     nations: base.nations.map((n) => ({ ...n, stance: 'neutral' as const })),
   };
   assert.equal(imperatorWickedness(stepImperatorTemperament(peaceful)), -4, 'peace steps -4, not to the target at once');
-});
-
-test('wickedness stays clamped to -100..100 across extreme worlds', () => {
+}],
+  ['wickedness stays clamped to -100..100 across extreme worlds', () => {
   const base = createInitialCampaign(PROFILE);
 
   const hostile: CampaignState = {
@@ -109,4 +106,30 @@ test('wickedness stays clamped to -100..100 across extreme worlds', () => {
   };
   const next2 = imperatorWickedness(stepImperatorTemperament(peaceful));
   assert.ok(next2 >= -100 && next2 <= 100, `lower clamp holds, got ${next2}`);
+}],
+];
+
+
+
+
+
+
+test('imperatorTemperament.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'imperatorTemperament.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

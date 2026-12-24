@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -84,7 +85,8 @@ const lowGrit = heir({
   stats: { might: 2, agility: 3, intellect: 5, charisma: 5, cunning: 4, resilience: 3 },
 });
 
-test('the Mädchen Yard is walkable, inside the shore margin, and clear of the Marble and the arena', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the Mädchen Yard is walkable, inside the shore margin, and clear of the Marble and the arena', () => {
   assert.equal(MADCHEN_YARD_LABEL, 'Mädchen · Training Yard');
   assert.equal(MADCHEN_DRILLMASTER_NAME, 'Drillmaster Vibia Ferox');
   assert.equal(MADCHEN_YARD_SITE.x, 8.15);
@@ -121,9 +123,8 @@ test('the Mädchen Yard is walkable, inside the shore margin, and clear of the M
     assert.equal(isWalkableWorldPoint(x, z), true);
     assert.ok(Math.hypot(x - MADCHEN_YARD_SITE.x, z - MADCHEN_YARD_SITE.z) < MADCHEN_YARD_INTERACT_RADIUS);
   }
-});
-
-test('the yard roll is empty, waits for candidates, and only names heirs who clear the grit standard', () => {
+}],
+  ['the yard roll is empty, waits for candidates, and only names heirs who clear the grit standard', () => {
   const fresh = createInitialCampaign(PROFILE);
   const empty = madchenYardBoard(fresh);
   assert.equal(empty.enrolled, 0);
@@ -147,9 +148,8 @@ test('the yard roll is empty, waits for candidates, and only names heirs who cle
   assert.match(madchenYardTrainerLine(withCandidate), /Send her to me/);
   assert.match(madchenYardStatsLine(withCandidate), /On the roll: 0 · Elite: 0 · Candidates: 1/);
   assert.match(madchenYardBlurb(withCandidate), /Aemilia Vex|1 heir of the house/);
-});
-
-test('the yard speaks the live Mädchen roll — training, graduation, Elite label and candidates', () => {
+}],
+  ['the yard speaks the live Mädchen roll — training, graduation, Elite label and candidates', () => {
   const state = withHeirs([training, graduate, candidate, male, lowGrit]);
   const board = madchenYardBoard(state);
   assert.equal(board.enrolled, 2);
@@ -182,9 +182,8 @@ test('the yard speaks the live Mädchen roll — training, graduation, Elite lab
   assert.match(madchenYardTrainerLine(allGraduated), /Claudia Vex carries the Elite mark now/);
   assert.match(madchenYardTrainerLine(allGraduated), /nothing left to teach/);
   assert.doesNotMatch(madchenYardTrainerLine(allGraduated), /roll is empty/);
-});
-
-test('the world view carries the yard, its GLB slot, landmark, entities and board (source pins)', async () => {
+}],
+  ['the world view carries the yard, its GLB slot, landmark, entities and board (source pins)', async () => {
   const world = await readWorld();
   assert.match(world, /from '\.\.\/game\/madchenYardStory'/);
   assert.match(world, /export type WorldLandmarkId = BaseWorldLandmarkId \| 'aether' \| 'madchen';/);
@@ -208,4 +207,28 @@ test('the world view carries the yard, its GLB slot, landmark, entities and boar
   // The yard ships the Blender-built Vanguard, with the procedural Mädchen
   // rig as the load-failure fallback.
   assert.ok(existsSync(new URL('../../public/models/madchen_vanguard.glb', import.meta.url)));
+}],
+];
+
+
+
+
+test('madchenYardStory.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'madchenYardStory.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

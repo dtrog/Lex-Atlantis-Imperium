@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -31,7 +32,8 @@ function citizenCampaign() {
   return completeVettingDuel(state);
 }
 
-test('a clean new campaign opens the 3D city and the 2D trial is read-only', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['a clean new campaign opens the 3D city and the 2D trial is read-only', async () => {
   const app = await read('App.tsx');
   const start = app.slice(app.indexOf('const startNewCampaign'), app.indexOf('const resumeSavedCampaign'));
   assert.ok(start.includes("setTheater('world3d')"), 'startNewCampaign must land on 3D Imperium');
@@ -46,9 +48,8 @@ test('a clean new campaign opens the 3D city and the 2D trial is read-only', asy
   assert.equal(trial.includes('onAnswerVetting('), false, 'the 2D docket must not answer inquiries');
   assert.equal(trial.includes('vetting-duel-cta"'), false, 'the 2D docket must not launch the duel');
   assert.equal(trial.includes('vetting-duel-cta`'), false, 'the 2D docket must not launch the duel');
-});
-
-test('the won Regula Octava reveals the civic role and returns to the street', async () => {
+}],
+  ['the won Regula Octava reveals the civic role and returns to the street', async () => {
   const app = await read('App.tsx');
   const conclude = app.slice(app.indexOf('const handleConcludeCombat'), app.indexOf('const handleSetArenaShowPlan'));
   assert.ok(conclude.includes("combat.missionType === 'brawl' || combat.missionType === 'gladiator_games'"), 'brawl/games keep their Polity fallback');
@@ -89,9 +90,8 @@ test('the won Regula Octava reveals the civic role and returns to the street', a
   assert.match(html, /The Leaking Landing/);
   assert.match(html, /Lamps Over the Night Market/);
   assert.match(html, /Walk the Civic Quarter/);
-});
-
-test('after sealing a duty the Next step points at the next ready post in 3D', () => {
+}],
+  ['after sealing a duty the Next step points at the next ready post in 3D', () => {
   const citizen = citizenCampaign();
   const ready = civicRoleDuties(citizen).find(
     (entry) => !entry.locked && !entry.completedThisCycle && !entry.reason,
@@ -109,9 +109,8 @@ test('after sealing a duty the Next step points at the next ready post in 3D', (
   assert.match(step.title, /^Take Post /);
   assert.match(step.title, new RegExp(expected!.duty.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.equal(step.cta, `Take Post ${['I', 'II', 'III'][expected!.index]}`);
-});
-
-test('TTS wiring voices the Trial, the dossier Speak button and the first gesture', async () => {
+}],
+  ['TTS wiring voices the Trial, the dossier Speak button and the first gesture', async () => {
   const app = await read('App.tsx');
   const overlay = await read('components/VettingSpeechOverlay.tsx');
   const world = await read('components/ImperiumWorld3DView.tsx');
@@ -121,4 +120,28 @@ test('TTS wiring voices the Trial, the dossier Speak button and the first gestur
   assert.ok(overlay.includes('All four inquiries are recorded. Only the sand remains.'), 'the duel call is voiced');
   assert.ok(world.includes('data-testid="world3d-voice-dossier"'), 'the dossier exposes one explicit Speak button');
   assert.ok(world.includes('voiceSpeakerForEntity(selectedEntity.id)'), 'the dossier casts by entity');
+}],
+];
+
+
+
+
+test('worldFirstOnboarding.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'worldFirstOnboarding.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

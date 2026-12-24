@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -55,7 +56,8 @@ const domus = (heirs: DynastyHeir[]): CampaignState => {
   };
 };
 
-test('first_research opens the tech tree only for an Archivist office holder', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['first_research opens the tech tree only for an Archivist office holder', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(hasResearchInstrument(base), false);
   assert.equal(deriveProgressionStage(base), 'vetting');
@@ -93,9 +95,8 @@ test('first_research opens the tech tree only for an Archivist office holder', (
   assert.equal(scienceResearch!.opensTechTree, true);
   assert.equal(scienceResearch!.anchor, undefined);
   assert.equal(scienceResearch!.cta, 'Open the Tech Tree');
-});
-
-test('first_research keeps its done state but never auto-opens the tech tree for a Citizen', () => {
+}],
+  ['first_research keeps its done state but never auto-opens the tech tree for a Citizen', () => {
   const base = createInitialCampaign(PROFILE);
   const citizenWithTech: CampaignState = {
     ...base,
@@ -107,9 +108,8 @@ test('first_research keeps its done state but never auto-opens the tech tree for
   assert.ok(research);
   assert.equal(research!.done, true);
   assert.equal(research!.opensTechTree, false);
-});
-
-test('a Domus with an eligible daughter invites her to the Atlantis Mädchen', () => {
+}],
+  ['a Domus with an eligible daughter invites her to the Atlantis Mädchen', () => {
   const campaign = domus([heir()]);
   assert.equal(deriveProgressionStage(campaign), 'domus');
   const guided = getGuidedNextStep(campaign);
@@ -119,9 +119,8 @@ test('a Domus with an eligible daughter invites her to the Atlantis Mädchen', (
   assert.equal(guided.theater, 'polity');
   assert.equal(guided.politySubTab, 'lineage');
   assert.equal(guided.anchor, 'domus-heir-card');
-});
-
-test('an enrolled daughter between drills shows the Mädchen drilling step', () => {
+}],
+  ['an enrolled daughter between drills shows the Mädchen drilling step', () => {
   const campaign = domus([
     heir({ madchen: { enrolled: true, trainingCycles: 2, graduated: false } }),
   ]);
@@ -131,9 +130,8 @@ test('an enrolled daughter between drills shows the Mädchen drilling step', () 
   assert.equal(guided.cta, 'Open the Heir Card');
   assert.equal(guided.politySubTab, 'lineage');
   assert.equal(guided.anchor, 'domus-heir-card');
-});
-
-test('a graduate is not sent back to the camps; the Mädchen Dossier takes the next step', () => {
+}],
+  ['a graduate is not sent back to the camps; the Mädchen Dossier takes the next step', () => {
   const graduated = domus([
     heir({
       id: 'heir_grad',
@@ -157,18 +155,16 @@ test('a graduate is not sent back to the camps; the Mädchen Dossier takes the n
     }),
   ]);
   assert.equal(getGuidedNextStep(ineligible).title, 'Hold a rite in the Domus Hub');
-});
-
-test('the no-heir Domus step is unchanged and has no anchor', () => {
+}],
+  ['the no-heir Domus step is unchanged and has no anchor', () => {
   const campaign = domus([]);
   const guided = getGuidedNextStep(campaign);
   assert.equal(guided.title, 'Welcome & Tutor an Imperial Heir');
   assert.equal(guided.cta, 'Open Domus & Lineage');
   assert.equal(guided.politySubTab, 'lineage');
   assert.equal(guided.anchor, undefined);
-});
-
-test('a fresh Citizen CTA lands on the role panel and the first ready duty', () => {
+}],
+  ['a fresh Citizen CTA lands on the role panel and the first ready duty', () => {
   const base = createInitialCampaign(PROFILE);
   const citizen: CampaignState = {
     ...base,
@@ -186,9 +182,8 @@ test('a fresh Citizen CTA lands on the role panel and the first ready duty', () 
   assert.ok(dutyObjective);
   assert.equal(dutyObjective!.anchor, 'civic-role-panel');
   assert.equal(dutyObjective!.focusDutyId, 'citizen-water-rota');
-});
-
-test('a sealed Citizen post points at the next sealed entry in the same role', () => {
+}],
+  ['a sealed Citizen post points at the next sealed entry in the same role', () => {
   const base = createInitialCampaign(PROFILE);
   const sealed: CampaignState = {
     ...base,
@@ -218,9 +213,8 @@ test('a sealed Citizen post points at the next sealed entry in the same role', (
   assert.ok(dutyObjective);
   assert.equal(dutyObjective!.anchor, 'civic-role-panel');
   assert.equal(dutyObjective!.focusDutyId, 'citizen-tenement-repairs');
-});
-
-test('a rank-locked Citizen guide names Advance Cycle and the XP still needed (GP-09)', () => {
+}],
+  ['a rank-locked Citizen guide names Advance Cycle and the XP still needed (GP-09)', () => {
   const base = createInitialCampaign(PROFILE);
   const rankLocked: CampaignState = {
     ...base,
@@ -261,9 +255,8 @@ test('a rank-locked Citizen guide names Advance Cycle and the XP still needed (G
   assert.match(guided.detail, /you hold 20 XP/);
   assert.match(guided.detail, /Advance Cycle/);
   assert.doesNotMatch(guided.title, /Spend|Claim Your First Office/);
-});
-
-test('a Magistrate CTA lands on the role panel and its first ready duty', () => {
+}],
+  ['a Magistrate CTA lands on the role panel and its first ready duty', () => {
   const base = createInitialCampaign(PROFILE);
   const magistrate: CampaignState = {
     ...base,
@@ -277,7 +270,37 @@ test('a Magistrate CTA lands on the role panel and its first ready duty', () => 
   assert.equal(guided.cta, 'Open Civic Duties');
   assert.equal(guided.anchor, 'civic-role-panel');
   assert.equal(guided.focusDutyId, 'vetting-agent-residency-claim');
-});
+}],
+  ['a Magistrate with all three duties sealed is sent to the first Arena show', () => {
+  const campaign = sealedMagistrate();
+  assert.equal(deriveProgressionStage(campaign), 'magistrate');
+  assert.ok(civicRoleDuties(campaign).every((entry) => entry.completedThisCycle));
+  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, false);
+  const guided = getGuidedNextStep(campaign);
+  assert.equal(guided.cta, 'Open the Arena');
+  assert.equal(guided.theater, 'polity');
+  assert.equal(guided.politySubTab, 'arena');
+  assert.doesNotMatch(guided.title, /^Serve as /);
+}],
+  ['after the first Arena show, a sealed Magistrate is sent to court a citizen for a Domus', () => {
+  const campaign = sealedMagistrate(1);
+  assert.equal(deriveProgressionStage(campaign), 'magistrate');
+  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, true);
+  const guided = getGuidedNextStep(campaign);
+  assert.match(guided.title, /Domus|court/i);
+  assert.equal(guided.theater, 'polity');
+  assert.equal(guided.politySubTab, 'citizens');
+}],
+];
+
+
+
+
+
+
+
+
+
 
 /** Magistrate (Vetting Agent) whose three current-cycle duties are all sealed. */
 const sealedMagistrate = (gladiatorWins = 0): CampaignState => {
@@ -317,24 +340,24 @@ const sealedMagistrate = (gladiatorWins = 0): CampaignState => {
   };
 };
 
-test('a Magistrate with all three duties sealed is sent to the first Arena show', () => {
-  const campaign = sealedMagistrate();
-  assert.equal(deriveProgressionStage(campaign), 'magistrate');
-  assert.ok(civicRoleDuties(campaign).every((entry) => entry.completedThisCycle));
-  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, false);
-  const guided = getGuidedNextStep(campaign);
-  assert.equal(guided.cta, 'Open the Arena');
-  assert.equal(guided.theater, 'polity');
-  assert.equal(guided.politySubTab, 'arena');
-  assert.doesNotMatch(guided.title, /^Serve as /);
-});
 
-test('after the first Arena show, a sealed Magistrate is sent to court a citizen for a Domus', () => {
-  const campaign = sealedMagistrate(1);
-  assert.equal(deriveProgressionStage(campaign), 'magistrate');
-  assert.equal(getCampaignObjectives(campaign).find((o) => o.id === 'first_arena')!.done, true);
-  const guided = getGuidedNextStep(campaign);
-  assert.match(guided.title, /Domus|court/i);
-  assert.equal(guided.theater, 'polity');
-  assert.equal(guided.politySubTab, 'citizens');
+
+test('progressionGuideLayers.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'progressionGuideLayers.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

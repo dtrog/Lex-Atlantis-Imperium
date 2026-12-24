@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,7 +80,8 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-test('courtLedgerFor reads a missing living world, absent pair and legacy save as empty Neutral', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['courtLedgerFor reads a missing living world, absent pair and legacy save as empty Neutral', () => {
   for (const source of [
     campaign(undefined),
     campaign('not-a-world'),
@@ -111,9 +113,8 @@ test('courtLedgerFor reads a missing living world, absent pair and legacy save a
   const corruptId = courtLedgerFor(campaign(), 42 as unknown as string);
   assert.equal(corruptId.nationId, '');
   assert.equal(corruptId.standing, 0);
-});
-
-test('courtLedgerFor ignores other pairs and matches nationRelationValue', () => {
+}],
+  ['courtLedgerFor ignores other pairs and matches nationRelationValue', () => {
   const source = campaign(
     world({
       relations: [
@@ -133,9 +134,8 @@ test('courtLedgerFor ignores other pairs and matches nationRelationValue', () =>
     nationRelationValue(ensureLivingWorld(paired), WORLD_PLAYER_ACTOR_ID, 'n1')
   );
   assert.equal(courtLedgerFor(paired, 'n1').hasPair, true);
-});
-
-test('courtLedgerFor clamps finite standing and sanitizes corrupt values', () => {
+}],
+  ['courtLedgerFor clamps finite standing and sanitizes corrupt values', () => {
   const high = courtLedgerFor(campaign(world({ relations: [relation({ value: 250 })] })), 'n1');
   assert.equal(high.standing, 100);
   assert.equal(high.mood, 'admiring');
@@ -184,9 +184,8 @@ test('courtLedgerFor clamps finite standing and sanitizes corrupt values', () =>
   assert.equal(corrupt.atWarWithName, null);
   assert.equal(corrupt.warSinceCycle, null);
   assert.equal(corrupt.lastEventCycle, 0);
-});
-
-test('courtLedgerFor mood bands match the envoy bands at every boundary', () => {
+}],
+  ['courtLedgerFor mood bands match the envoy bands at every boundary', () => {
   const cases: Array<[number, string, string]> = [
     [100, 'admiring', 'Admiring'],
     [35, 'admiring', 'Admiring'],
@@ -208,9 +207,8 @@ test('courtLedgerFor mood bands match the envoy bands at every boundary', () => 
     assert.equal(ledger.mood, mood, `mood at ${value}`);
     assert.equal(ledger.moodLabel, moodLabel, `label at ${value}`);
   }
-});
-
-test('courtLedgerFor exposes casus belli, foreign war and pair cycles', () => {
+}],
+  ['courtLedgerFor exposes casus belli, foreign war and pair cycles', () => {
   const ledger = courtLedgerFor(
     campaign(
       world({
@@ -253,9 +251,8 @@ test('courtLedgerFor exposes casus belli, foreign war and pair cycles', () => {
   assert.equal(blank.casusBelli, null);
   assert.equal(blank.atWarWith, null);
   assert.equal(blank.atWarWithName, null);
-});
-
-test('lastConsequence picks the newest touching history entry via nation participants', () => {
+}],
+  ['lastConsequence picks the newest touching history entry via nation participants', () => {
   const source = campaign(
     world({
       history: [
@@ -329,9 +326,8 @@ test('lastConsequence picks the newest touching history entry via nation partici
     'n1'
   );
   assert.equal(reversed.lastConsequence?.id, 'newest');
-});
-
-test('lastConsequence resolves payload nation ids and ignores unrelated entries', () => {
+}],
+  ['lastConsequence resolves payload nation ids and ignores unrelated entries', () => {
   const payloads: Array<[Record<string, unknown>, string]> = [
     [{ nationId: 'n1' }, 'tribute'],
     [{ aggressorId: 'n1', defenderId: 'n2' }, 'aggressor'],
@@ -423,9 +419,8 @@ test('lastConsequence resolves payload nation ids and ignores unrelated entries'
     ).lastConsequence,
     null
   );
-});
-
-test('courtLedgerFor is pure, never mutates its input and tolerates frozen saves', () => {
+}],
+  ['courtLedgerFor is pure, never mutates its input and tolerates frozen saves', () => {
   const source = campaign(
     world({
       relations: [
@@ -454,9 +449,8 @@ test('courtLedgerFor is pure, never mutates its input and tolerates frozen saves
   const second = courtLedgerFor(source, 'n1');
   assert.deepEqual(first, second);
   assert.equal(JSON.stringify(source), snapshot);
-});
-
-test('WarTableView composes the Court Ledger selector as a read-only dossier strip', () => {
+}],
+  ['WarTableView composes the Court Ledger selector as a read-only dossier strip', () => {
   const root = process.cwd();
   const view = readFileSync(join(root, 'src/components/WarTableView.tsx'), 'utf8');
   const selector = readFileSync(join(root, 'src/game/courtLedger.ts'), 'utf8');
@@ -492,4 +486,33 @@ test('WarTableView composes the Court Ledger selector as a read-only dossier str
   // The selector itself is engine-only and free of React / persistence hooks.
   assert.doesNotMatch(selector, /from 'react'|localStorage|fetch\(|addEventListener/);
   assert.match(selector, /export function courtLedgerFor\(/);
+}],
+];
+
+
+
+
+
+
+
+
+
+test('wave42CourtLedger.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'wave42CourtLedger.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

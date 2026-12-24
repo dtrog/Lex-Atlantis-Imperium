@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -59,7 +60,8 @@ function career(partial: Partial<ArenaCareer> = {}): ArenaCareer {
   };
 }
 
-test('normalizeArenaFallen keeps valid names, repairs stats, collapses duplicates and caps the wall', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['normalizeArenaFallen keeps valid names, repairs stats, collapses duplicates and caps the wall', () => {
   const normalized = normalizeArenaFallen([
     fall(),
     fall({ name: 'Duplicate Brutus' }),
@@ -82,9 +84,8 @@ test('normalizeArenaFallen keeps valid names, repairs stats, collapses duplicate
   const capped = normalizeArenaFallen(many);
   assert.equal(capped.length, ARENA_FALLEN_LIMIT);
   assert.equal(capped[0].fighterKey, 'slave:s0');
-});
-
-test('recordArenaFallen remembers only the fallen and snapshots their latest career and byname', () => {
+}],
+  ['recordArenaFallen remembers only the fallen and snapshots their latest career and byname', () => {
   const campaign: CampaignState = { ...baseCampaign(5), arenaCareers: { [PET_KEY]: career() } };
   const outcome = {
     victory: false,
@@ -132,9 +133,8 @@ test('recordArenaFallen remembers only the fallen and snapshots their latest car
     bestStreak: 0,
     fellCycle: 5,
   });
-});
-
-test('the wall caps at 24 names, newest first, dropping the oldest', () => {
+}],
+  ['the wall caps at 24 names, newest first, dropping the oldest', () => {
   const existing: ArenaFallRecord[] = [];
   for (let i = 0; i < ARENA_FALLEN_LIMIT; i += 1) {
     existing.push(fall({ fighterKey: `slave:old${i}`, name: `Old ${i}` }));
@@ -152,9 +152,8 @@ test('the wall caps at 24 names, newest first, dropping the oldest', () => {
   assert.equal(next.arenaFallen?.[1].fighterKey, 'slave:new2');
   assert.equal(next.arenaFallen?.some((entry) => entry.fighterKey === 'slave:old23'), false, 'oldest drop off');
   assert.equal(next.arenaFallen?.some((entry) => entry.fighterKey === 'slave:old0'), true);
-});
-
-test('arenaFallenFervor is +1 per carved name, capped at 5', () => {
+}],
+  ['arenaFallenFervor is +1 per carved name, capped at 5', () => {
   assert.equal(ARENA_FALLEN_FERVOR_CAP, 5);
   const names = (n: number): ArenaFallRecord[] =>
     Array.from({ length: n }, (_, i) => fall({ fighterKey: `slave:s${i}`, name: `S${i}` }));
@@ -162,9 +161,8 @@ test('arenaFallenFervor is +1 per carved name, capped at 5', () => {
     const campaign: CampaignState = { ...baseCampaign(), arenaFallen: names(count) };
     assert.equal(arenaFallenFervor(campaign), expected, `${count} names → +${expected} fervor`);
   }
-});
-
-test('the Wall of Names opens the crowd with legacy fervor on top of gear and bynames', () => {
+}],
+  ['the Wall of Names opens the crowd with legacy fervor on top of gear and bynames', () => {
   const plain = baseCampaign();
   const three: CampaignState = { ...plain, arenaFallen: [fall(), fall({ fighterKey: 'slave:s1' }), fall({ fighterKey: 'slave:s2' })] };
   const eight: CampaignState = {
@@ -183,9 +181,8 @@ test('the Wall of Names opens the crowd with legacy fervor on top of gear and by
   const plainCombatCrowd = createCrowd(plain, undefined, combat);
   const warmCombatCrowd = createCrowd(three, undefined, combat);
   assert.equal(warmCombatCrowd.fervor, plainCombatCrowd.fervor + 3);
-});
-
-test('a fallen house fighter is carved on the wall by applyCombatOutcome; legacy outcomes leave it empty', () => {
+}],
+  ['a fallen house fighter is carved on the wall by applyCombatOutcome; legacy outcomes leave it empty', () => {
   const campaign = baseCampaign(3);
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   // Synthetic victory: the enemies and the beast are at 0 HP, the hero stands.
@@ -220,18 +217,16 @@ test('a fallen house fighter is carved on the wall by applyCombatOutcome; legacy
   delete legacy.arenaFighters;
   const legacySettled = applyCombatOutcome(campaign, legacy as never);
   assert.equal(legacySettled.arenaFallen, undefined);
-});
-
-test('arenaFallenKeySet reads the carved fighter keys', () => {
+}],
+  ['arenaFallenKeySet reads the carved fighter keys', () => {
   assert.deepEqual([...arenaFallenKeySet(baseCampaign())], []);
   const set = arenaFallenKeySet({
     ...baseCampaign(),
     arenaFallen: [fall(), fall({ fighterKey: 'slave:s1', name: 'Daga' })],
   });
   assert.deepEqual([...set].sort(), [PET_KEY, 'slave:s1'].sort());
-});
-
-test('a fresh fall releases the fighter gear (+ hybrid twin), wounds and training marker after the wall snapshot', () => {
+}],
+  ['a fresh fall releases the fighter gear (+ hybrid twin), wounds and training marker after the wall snapshot', () => {
   const otherKey = 'slave:s1';
   const campaign: CampaignState = {
     ...baseCampaign(5),
@@ -296,9 +291,8 @@ test('a fresh fall releases the fighter gear (+ hybrid twin), wounds and trainin
   // Pruning with no matches keeps the same reference.
   assert.equal(pruneFallenFighterState(campaign, []), campaign);
   assert.equal(pruneFallenFighterState(campaign, ['slave:ghost']), campaign);
-});
-
-test('pruneFallenFighterState treats beast:/hybrid: fittings as twins and leaves other state intact', () => {
+}],
+  ['pruneFallenFighterState treats beast:/hybrid: fittings as twins and leaves other state intact', () => {
   const hybridKey = `hybrid:${PET}`;
   const otherKey = 'slave:s1';
   const campaign: CampaignState = {
@@ -326,9 +320,8 @@ test('pruneFallenFighterState treats beast:/hybrid: fittings as twins and leaves
   // No-op paths return the same reference.
   assert.equal(pruneFallenFighterState(pruned, [hybridKey]), pruned);
   assert.equal(pruneFallenFighterState(pruned, ['beast:nobody']), pruned);
-});
-
-test('normalizeArenaFallen skips corrupt leading rows instead of letting them evict valid names', () => {
+}],
+  ['normalizeArenaFallen skips corrupt leading rows instead of letting them evict valid names', () => {
   const raw: unknown[] = [];
   for (let i = 0; i < ARENA_FALLEN_LIMIT * 2 + 5; i += 1) raw.push(null, 'bad', { fighterKey: '' });
   for (let i = 0; i < ARENA_FALLEN_LIMIT + 5; i += 1) {
@@ -338,9 +331,8 @@ test('normalizeArenaFallen skips corrupt leading rows instead of letting them ev
   assert.equal(normalized.length, ARENA_FALLEN_LIMIT);
   assert.equal(normalized[0].fighterKey, 'slave:valid0', 'the first valid name survives corrupt leading rows');
   assert.equal(normalized[ARENA_FALLEN_LIMIT - 1].fighterKey, `slave:valid${ARENA_FALLEN_LIMIT - 1}`);
-});
-
-test('ridicule-bout victims (ally:bout_*) never enter careers, the wall or wounds', () => {
+}],
+  ['ridicule-bout victims (ally:bout_*) never enter careers, the wall or wounds', () => {
   const campaign = baseCampaign(5);
   const victimKey = 'ally:bout_inmate_1';
   const victimReport = {
@@ -388,9 +380,8 @@ test('ridicule-bout victims (ally:bout_*) never enter careers, the wall or wound
   const withWall = recordArenaFallen(withCareer, mixed);
   assert.deepEqual((withWall.arenaFallen ?? []).map((entry) => entry.fighterKey), [PET_KEY]);
   assert.equal(withWall.arenaWounds, undefined, 'no wound rows were added for either fighter on a loss');
-});
-
-test('buildCombatOutcome leaves ally_bout_* ridicule units out of the arena fighter report', () => {
+}],
+  ['buildCombatOutcome leaves ally_bout_* ridicule units out of the arena fighter report', () => {
   const campaign = baseCampaign(3);
   const combat = createCombatEncounter(campaign.nations[0], 'gladiator_games', campaign);
   const template = combat.units.find((unit) => unit.faction === 'player');
@@ -420,4 +411,36 @@ test('buildCombatOutcome leaves ally_bout_* ridicule units out of the arena figh
   assert.equal(JSON.stringify(settled.arenaFallen ?? []).includes('ally:bout_'), false);
   assert.equal(JSON.stringify(settled.arenaWounds ?? []).includes('ally:bout_'), false);
   assert.ok(settled.arenaFallen?.some((entry) => entry.fighterKey === PET_KEY), 'the beast is carved');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+test('arenaFallen.test.ts — 12 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaFallen.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

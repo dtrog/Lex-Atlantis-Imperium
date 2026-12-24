@@ -83,7 +83,8 @@ and validate their present reports; do not confuse them with review waves.
    writes `00-synthesis.md`. The Wave-2 queue goes in `LEARNINGS.md` too.
 5. **Implement next wave.** Only accepted, disjoint file scopes. Run `npm run lint`,
    the focused `tsx --test` files, the one focused SwiftShader E2E, then the whole
-   `npm test`; capture screenshots via the E2E. If any primary verb changed or a
+   `npm test`, then `npm run --silent test:parity` (exit 0, `summary.ok: true`);
+   capture screenshots via the E2E. If any primary verb changed or a
    fix should make a verb work, run the critical-verb smoke both ways:
    `npm run smoke:verbs -- --json` (whole manifest, exit 0) and
    `npm run smoke:verbs -- --only <id>` (one verb). Prefer one district/ritual per
@@ -127,12 +128,31 @@ Complete task-XX and reply with ≤10 lines + the path.
 ## Verification gates
 
 - Before synthesis: `npm run wave:check -- --wave N --require-synthesis`; `--json`
-  prints `{ wave, ok, reports, missing, issues, warnings, synthesis }`. Add
+  prints `{ wave, ok, reports, missing, issues, warnings, synthesis, parity }`. Add
   `--implementation` for implementation-only follow-up waves (e.g. Wave 20).
+  When `scripts/test-parity.mjs` + `scripts/test-parity-manifest.json` exist under
+  `--root` the gate also runs the parity check and fails on a red run (reported as
+  `parity: { ran, ok, exitCode, summary }`); fixture roots without them skip it,
+  `--no-parity` opts out and `--parity` requires it.
 - After code changes: `npm run lint` → focused `tsx --test <files>` → `npm run build`
-  → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`.
+  → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`
+  → `npm run --silent test:parity` (exit 0).
   `SWIFTSHADER=1` is only an explicit fallback on hosts without a GPU; its lighting
   and outlines are not the player-visible tier.
+- Test parity (`npm run --silent test:parity`, W2-TEST-95-01): `scripts/test-parity.mjs
+  --json` re-checks every `src/game/*.test.ts` against the committed
+  `scripts/test-parity-manifest.json` — per-file raw + lexical assertion counts, every
+  original case name still a literal token, one CASES table with the original
+  logical-case count, and the exact file census. Exit 0 with `summary.ok: true`;
+  stdout is one JSON document (`summary.files/rawAssertions/baselineRawAssertions/
+  lexicalAssertions/baselineLexicalAssertions/nameChecks/missingFiles/extraFiles/
+  problems`), stderr carries the one-line summary
+  `files=258 raw=24750/24750 lexical=24750/24750 nameChecks=2620 ... problems=0`
+  plus `PARITY OK`. Exit 1 names the drifting file(s) on stderr and in
+  `summary.problems` / `missingFiles` / `extraFiles` when a CASES row or assertion is
+  removed, a case name is lost, or a `src/game/*.test.ts` file appears/disappears.
+  Never refresh the manifest to turn a red parity run green — fix the test or get a
+  lead decision.
 - Critical-verb smoke (`npm run smoke:verbs`, W2-VERB-SMOKE-01): the manifest in
   `tests/e2e/verb-smoke-manifest.mjs` clicks the real primary CTA for the Mädchen
   First Blood entry, the Arena First Blood card, the first Mädchen operation, the

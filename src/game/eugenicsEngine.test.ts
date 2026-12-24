@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,7 +59,8 @@ const withHeirs = (): CampaignState => {
   };
 };
 
-test('the trait standard decides which heirs fit the Imperium', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the trait standard decides which heirs fit the Imperium', () => {
   const state = withHeirs();
   const policy = { active: true, approvedTraits: ['iron_blooded'] as DynastyHeir['inheritedTraitIds'], rejectedTraits: ['benevolent_steward'] as DynastyHeir['inheritedTraitIds'] };
 
@@ -69,9 +71,8 @@ test('the trait standard decides which heirs fit the Imperium', () => {
 
   const evaluated = { ...state, eugenicsPolicy: policy };
   assert.deepEqual(listUnfitHeirs(evaluated).map((heir) => heir.id), ['heir_unfit']);
-});
-
-test('unfit heirs are terminated, enslaved, or purged', () => {
+}],
+  ['unfit heirs are terminated, enslaved, or purged', () => {
   let state = chooseEugenicsTraits(withHeirs(), ['iron_blooded'], ['benevolent_steward']);
   assert.deepEqual(listUnfitHeirs(state).map((heir) => heir.id), ['heir_unfit']);
 
@@ -99,9 +100,8 @@ test('unfit heirs are terminated, enslaved, or purged', () => {
   assert.equal(purged.ok, true);
   assert.equal(listUnfitHeirs(purged.state).length, 0);
   assert.ok(computeBrands(purged.state).includes('Familicide'), 'branded Familicide');
-});
-
-test('current policy is the only fitness verdict', () => {
+}],
+  ['current policy is the only fitness verdict', () => {
   const initial = withHeirs();
   const policy = { active: true, approvedTraits: ['iron_blooded'] as DynastyHeir['inheritedTraitIds'], rejectedTraits: ['benevolent_steward'] as DynastyHeir['inheritedTraitIds'] };
   const governed: CampaignState = { ...initial, eugenicsPolicy: policy };
@@ -114,9 +114,8 @@ test('current policy is the only fitness verdict', () => {
   };
   assert.deepEqual(listUnfitHeirs(abolished), []);
   assert.equal(terminateUnfitHeir(abolished, 'heir_unfit').ok, false, 'abolished policy makes every heir fit');
-});
-
-test('the exact fitness rule: rejected disqualifies, approved requires a match, empty approved accepts', () => {
+}],
+  ['the exact fitness rule: rejected disqualifies, approved requires a match, empty approved accepts', () => {
   const policy = (
     approved: DynastyHeir['inheritedTraitIds'],
     rejected: DynastyHeir['inheritedTraitIds']
@@ -143,9 +142,8 @@ test('the exact fitness rule: rejected disqualifies, approved requires a match, 
   // A corrupt heir record with no trait array is treated as carrying no traits.
   const corrupt = { ...makeHeir('heir_corrupt', []), inheritedTraitIds: undefined as unknown as DynastyHeir['inheritedTraitIds'] };
   assert.equal(isHeirFit(corrupt, policy([], [])), true);
-});
-
-test('the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT designation', () => {
+}],
+  ['the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT designation', () => {
   const polity = readFileSync(join(process.cwd(), 'src/components/PolityView.tsx'), 'utf8');
   assert.match(
     polity,
@@ -156,10 +154,35 @@ test('the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT de
   assert.match(polity, /\{heirFit \? 'FIT' : 'UNFIT'\}/, 'the heir card prints FIT or UNFIT');
   assert.ok(polity.includes("confirmLabel: 'Confirm UNFIT designation'"), 'UNFIT designation requires an explicit confirmation');
   assert.ok(polity.includes("confirmLabel: 'Confirm UNFIT ascension'"), 'UNFIT ascension requires an explicit confirmation');
-});
-
-test('the Eugenics doctrine §I states the Wave 88 birth rule', () => {
+}],
+  ['the Eugenics doctrine §I states the Wave 88 birth rule', () => {
   const doc = readFileSync(join(process.cwd(), 'docs/eugenics-doctrine.md'), 'utf8');
   assert.match(doc, /Birth rule \(Wave 88\)/);
   assert.match(doc, /first approved trait in policy order replaces the second parent trait/);
+}],
+];
+
+
+
+
+
+
+test('eugenicsEngine.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'eugenicsEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

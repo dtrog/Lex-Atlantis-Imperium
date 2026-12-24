@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -68,7 +69,8 @@ function standing(campaign: CampaignState, nationId: string): number {
   return state.relations.find((r) => r.pairKey === worldPairKey(PLAYER, nationId))?.value ?? 0;
 }
 
-test('arenaEnvoys deterministically seats up to three engaged, non-subjugated courts', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['arenaEnvoys deterministically seats up to three engaged, non-subjugated courts', () => {
   const campaign = withStandings(baseCampaign(), {
     europa: 40,
     north_atlantic: -60,
@@ -101,17 +103,15 @@ test('arenaEnvoys deterministically seats up to three engaged, non-subjugated co
     reduced.map((envoy) => envoy.nationId),
     ['north_atlantic', 'eurasia', 'mediterranean']
   );
-});
-
-test('arenaEnvoys is safe on a legacy campaign with no living world and on missing nations', () => {
+}],
+  ['arenaEnvoys is safe on a legacy campaign with no living world and on missing nations', () => {
   const legacy = { ...createInitialCampaign(PROFILE), livingWorld: undefined };
   const envoys = arenaEnvoys(legacy);
   assert.equal(envoys.length, ARENA_ENVOY_COUNT);
   assert.ok(envoys.every((envoy) => envoy.standing === 0 && envoy.mood === 'neutral'));
   assert.deepEqual(arenaEnvoys({ ...legacy, nations: [] }), []);
-});
-
-test('arenaImpression follows the documented thresholds at both sides', () => {
+}],
+  ['arenaImpression follows the documented thresholds at both sides', () => {
   assert.equal(arenaImpression({ victory: true, spectacle: ARENA_DIPLOMACY_TRIUMPH_SPECTACLE }), 'triumph');
   assert.equal(arenaImpression({ victory: true, spectacle: 64 }), 'win');
   assert.equal(arenaImpression({ victory: true, spectacle: ARENA_DIPLOMACY_WIN_SPECTACLE }), 'win');
@@ -124,9 +124,8 @@ test('arenaImpression follows the documented thresholds at both sides', () => {
   assert.equal(arenaImpression({ victory: false, spectacle: Number.POSITIVE_INFINITY }), 'disgrace');
   assert.equal(arenaImpression({ victory: false, spectacle: 1000 }), 'brave_loss', 'values are clamped to 100');
   assert.equal(arenaImpression({ victory: true, spectacle: -5 }), 'dull_win');
-});
-
-test('the impression table is the single source of relation deltas', () => {
+}],
+  ['the impression table is the single source of relation deltas', () => {
   assert.deepEqual(ARENA_DIPLOMACY_DELTAS, {
     triumph: 6,
     win: 3,
@@ -134,9 +133,8 @@ test('the impression table is the single source of relation deltas', () => {
     brave_loss: -2,
     disgrace: -5,
   } as Record<ArenaImpression, number>);
-});
-
-test('arenaDiplomacyShifts gives every attending envoy the same impression delta', () => {
+}],
+  ['arenaDiplomacyShifts gives every attending envoy the same impression delta', () => {
   const campaign = withStandings(baseCampaign(), {
     europa: 40,
     north_atlantic: -60,
@@ -151,9 +149,8 @@ test('arenaDiplomacyShifts gives every attending envoy the same impression delta
     attendees.map((envoy) => [envoy.nationId, 6])
   );
   assert.ok(shifts.every((shift) => shift.impression === 'triumph'));
-});
-
-test('applyArenaDiplomacy moves only the attending courts through the resolver', () => {
+}],
+  ['applyArenaDiplomacy moves only the attending courts through the resolver', () => {
   const campaign = withStandings(baseCampaign(), {
     europa: 40,
     north_atlantic: -60,
@@ -171,9 +168,8 @@ test('applyArenaDiplomacy moves only the attending courts through the resolver',
   const nearCap = withStandings(baseCampaign(), { europa: 98 });
   const capped = applyArenaDiplomacy(nearCap, { victory: true, spectacle: 90 });
   assert.equal(standing(capped, 'europa'), 100);
-});
-
-test('applyArenaDiplomacy seeds relation records on a legacy campaign with no living world', () => {
+}],
+  ['applyArenaDiplomacy seeds relation records on a legacy campaign with no living world', () => {
   const legacy = { ...createInitialCampaign(PROFILE), cycle: 6, livingWorld: undefined };
   const envoys = arenaEnvoys(legacy);
   const next = applyArenaDiplomacy(legacy, { victory: true, spectacle: 80 });
@@ -182,9 +178,8 @@ test('applyArenaDiplomacy seeds relation records on a legacy campaign with no li
   for (const envoy of envoys) {
     assert.equal(standing(next, envoy.nationId), ARENA_DIPLOMACY_DELTAS.triumph);
   }
-});
-
-test('a graded arena outcome moves the ledger; an ungraded legacy outcome does not', () => {
+}],
+  ['a graded arena outcome moves the ledger; an ungraded legacy outcome does not', () => {
   const campaign = withStandings(baseCampaign(), {
     europa: 40,
     north_atlantic: -60,
@@ -216,5 +211,33 @@ test('a graded arena outcome moves the ledger; an ungraded legacy outcome does n
     standing(settled, 'mediterranean'),
     standing(campaign, 'mediterranean'),
     'a non-attending court is not moved'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+test('arenaDiplomacy.test.ts — 8 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaDiplomacy.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,7 +24,8 @@ function between(source: string, startAnchor: string, endAnchor: string): string
   return source.slice(from, to);
 }
 
-test('CouncilView sends the shared world card with its /api/audience request', async () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['CouncilView sends the shared world card with its /api/audience request', async () => {
   const view = await read('src/components/CouncilView.tsx');
   assert.match(view, /import \{[^}]*\bbuildAiContextCard\b[^}]*\} from '\.\.\/game\/aiContext';/);
   const request = between(
@@ -37,9 +39,8 @@ test('CouncilView sends the shared world card with its /api/audience request', a
   assert.ok(request.includes('nations: campaign.nations.map'));
   // The catch still adjudicates locally through the deterministic council engine.
   assert.ok(view.includes('const localOutcome = buildFallbackAudienceOutcome('));
-});
-
-test('SwarmCommandPanel sends the shared world card and keeps the legacy campaignSummary', async () => {
+}],
+  ['SwarmCommandPanel sends the shared world card and keeps the legacy campaignSummary', async () => {
   const panel = await read('src/components/SwarmCommandPanel.tsx');
   assert.match(panel, /import \{ buildAiContextCard \} from '\.\.\/game\/aiContext';/);
   const request = between(
@@ -53,16 +54,14 @@ test('SwarmCommandPanel sends the shared world card and keeps the legacy campaig
   // A deterministic 200 payload from the server is applied through the normal
   // deliberation path and announced as deterministic, not as a live ensemble.
   assert.ok(panel.includes("data.provider === 'deterministic-fallback'"));
-});
-
-test('SwarmCommandPanel still runs the offline protocol when no provider is configured', async () => {
+}],
+  ['SwarmCommandPanel still runs the offline protocol when no provider is configured', async () => {
   const panel = await read('src/components/SwarmCommandPanel.tsx');
   const offline = between(panel, 'if (!res.ok || data.error)', '} else {');
   assert.ok(offline.includes('onStepSwarms()'));
   assert.match(offline, /deterministic offline Swarm deliberation/);
-});
-
-test('/api/audience accepts, clamps and injects campaignContext while keeping its deterministic fallback', async () => {
+}],
+  ['/api/audience accepts, clamps and injects campaignContext while keeping its deterministic fallback', async () => {
   const server = await read('server.ts');
   assert.match(
     server,
@@ -79,9 +78,8 @@ test('/api/audience accepts, clamps and injects campaignContext while keeping it
   assert.ok(route.includes('buildFallbackAudienceOutcome('), 'deterministic council fallback is preserved');
   assert.ok(route.includes("'deterministic'"), 'no-provider path still answers deterministically');
   assert.ok(route.includes("'deterministic-fallback'"), 'failed LLM path answers deterministically');
-});
-
-test('/api/swarm-deliberate accepts, clamps and injects campaignContext, keeping campaignSummary', async () => {
+}],
+  ['/api/swarm-deliberate accepts, clamps and injects campaignContext, keeping campaignSummary', async () => {
   const server = await read('server.ts');
   const route = between(server, "app.post('/api/swarm-deliberate'", "app.use('/api', (_req, res) =>");
   assert.ok(route.includes("campaignContext = ''"), 'campaignContext is an optional request field');
@@ -99,9 +97,8 @@ test('/api/swarm-deliberate accepts, clamps and injects campaignContext, keeping
   assert.ok(route.includes("provider: 'deterministic-fallback'"));
   // Unconfigured keeps the existing 503 offline protocol the panel handles.
   assert.ok(route.includes('Using deterministic offline Swarm protocol.'));
-});
-
-test('the swarm offline fallback votes EQUIVOCATE so a quorum holds any proposal', async () => {
+}],
+  ['the swarm offline fallback votes EQUIVOCATE so a quorum holds any proposal', async () => {
   const server = await read('server.ts');
   const turn = between(server, 'function offlineSwarmTurn(', 'function swarmDeliberationPayload(');
   assert.ok(turn.includes("vote: 'EQUIVOCATE'"));
@@ -109,4 +106,30 @@ test('the swarm offline fallback votes EQUIVOCATE so a quorum holds any proposal
   const shaper = between(server, 'function swarmDeliberationPayload(', 'function getProviderMeta(');
   assert.ok(shaper.includes('approvals >= Math.ceil((2 * turns.length) / 3)'));
   assert.ok(shaper.includes('totalVoters: turns.length'));
+}],
+];
+
+
+
+
+
+
+test('aiRouteContracts.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'aiRouteContracts.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCombatOutcome, createInitialCampaign } from './strategyEngine';
@@ -57,7 +58,8 @@ const withHeir = (): CampaignState => {
   return { ...base, dynasty: { ...base.dynasty, heirs: [heir()] } };
 };
 
-test('the player can assume either trade; a child-heir of any gender can be sent (no discrimination)', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['the player can assume either trade; a child-heir of any gender can be sent (no discrimination)', () => {
   const merc = takeUpWarProfession(readyCampaign(), 'mercenary', 'player');
   assert.equal(merc.ok, true);
   assert.equal(warProfessionals(merc.state)[0].profession, 'mercenary');
@@ -66,18 +68,16 @@ test('the player can assume either trade; a child-heir of any gender can be sent
   assert.equal(sent.ok, true);
   assert.equal(warProfessionals(sent.state)[0].profession, 'gladiator');
   assert.equal(warProfessionals(sent.state)[0].targetKind, 'heir');
-});
-
-test('idle professionals become combat-ready without an auto-resolved bout', () => {
+}],
+  ['idle professionals become combat-ready without an auto-resolved bout', () => {
   const base = takeUpWarProfession(readyCampaign(), 'gladiator', 'player').state;
   const hot: CampaignState = { ...base, warProfessionals: warProfessionals(base).map((p) => ({ ...p, bloodlust: 95 })) };
   const next = stepWarProfessions(hot);
   assert.equal(warProfessionals(next)[0].bloodlust, 100, 'readiness is preserved at full bloodlust');
   assert.equal(warProfessionals(next)[0].fights, 0, 'the cycle does not resolve a hidden bout');
   assert.match(next.markusBriefing, /ready for a 3D AP contract|No bout was auto-resolved/i);
-});
-
-test('a completed 3D arena contract credits fights, pay, glory and bloodlust', () => {
+}],
+  ['a completed 3D arena contract credits fights, pay, glory and bloodlust', () => {
   const enlisted = takeUpWarProfession(readyCampaign(), 'gladiator', 'player').state;
   const withBlood: CampaignState = {
     ...enlisted,
@@ -125,9 +125,8 @@ test('a completed 3D arena contract credits fights, pay, glory and bloodlust', (
     1,
     'an enlisted heir of any gender also settles the contract'
   );
-});
-
-test('spectator retinue engagements credit only the professionals who actually deployed', () => {
+}],
+  ['spectator retinue engagements credit only the professionals who actually deployed', () => {
   // The sovereign is in the stands; only the enlisted heir takes the sand.
   let state = takeUpWarProfession(withHeir(), 'gladiator', 'player').state;
   state = takeUpWarProfession(state, 'gladiator', 'heir', 'heir_war').state;
@@ -168,9 +167,8 @@ test('spectator retinue engagements credit only the professionals who actually d
     0,
     'spectacle bouts are not enlistment contracts'
   );
-});
-
-test('a graduated Mädchen earns the elite +30 DA / +5 Glory contract bonus', () => {
+}],
+  ['a graduated Mädchen earns the elite +30 DA / +5 Glory contract bonus', () => {
   const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
   const graduated: CampaignState = {
     ...enlisted,
@@ -220,9 +218,8 @@ test('a graduated Mädchen earns the elite +30 DA / +5 Glory contract bonus', ()
     GLADIATOR_PAY + MADCHEN_CONTRACT_BONUS_DA,
     'the elite DA rate is paid on defeat too'
   );
-});
-
-test('a contract whose fighter has left the roster closes as dead', () => {
+}],
+  ['a contract whose fighter has left the roster closes as dead', () => {
   const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
   const orphaned: CampaignState = {
     ...enlisted,
@@ -230,9 +227,8 @@ test('a contract whose fighter has left the roster closes as dead', () => {
   };
   const stepped = stepWarProfessions(orphaned);
   assert.equal(warProfessionals(stepped)[0].status, 'dead');
-});
-
-test('a consort contract closes as dead once the spouse has left the roster', () => {
+}],
+  ['a consort contract closes as dead once the spouse has left the roster', () => {
   const base = readyCampaign();
   const spouseAgent = base.autonomousAgents[0];
   const married: CampaignState = {
@@ -249,9 +245,8 @@ test('a consort contract closes as dead once the spouse has left the roster', ()
   };
   const stepped = stepWarProfessions(widowed);
   assert.equal(warProfessionals(stepped)[0].status, 'dead');
-});
-
-test('a legacy consort name without an agent id cannot be enlisted', () => {
+}],
+  ['a legacy consort name without an agent id cannot be enlisted', () => {
   const legacy: CampaignState = {
     ...withHeir(),
     dynasty: { ...withHeir().dynasty, spouseName: 'Livia Vex', spouseAgentId: null },
@@ -259,9 +254,8 @@ test('a legacy consort name without an agent id cannot be enlisted', () => {
   const res = takeUpWarProfession(legacy, 'gladiator', 'spouse');
   assert.equal(res.ok, false);
   assert.match(res.message, /no consort/i);
-});
-
-test('an enlisted heir deploys into 3D arena battles but not street brawls', () => {
+}],
+  ['an enlisted heir deploys into 3D arena battles but not street brawls', () => {
   const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
   const nation = enlisted.nations[0];
 
@@ -319,5 +313,34 @@ test('an enlisted heir deploys into 3D arena battles but not street brawls', () 
     arenaDoubled.units.filter((u) => u.id === 'ally_heir_war').length,
     1,
     'the same fighter must not deploy twice'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+test('warProfessionEngine.test.ts — 9 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'warProfessionEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

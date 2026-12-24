@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -13,7 +14,8 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const],
 };
 
-test('addMaintenance pushes an obligation with a unique id and zero missed cycles', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['addMaintenance pushes an obligation with a unique id and zero missed cycles', () => {
   const base = createInitialCampaign(PROFILE);
   assert.equal(base.maintenanceObligations, undefined, 'absent obligations default to []');
 
@@ -27,9 +29,8 @@ test('addMaintenance pushes an obligation with a unique id and zero missed cycle
   const second = addMaintenance(first, { id: 'm1', kind: 'reform', costPerCycle: 20, label: 'Council upkeep' });
   assert.equal(second.maintenanceObligations?.length, 2);
   assert.notEqual(second.maintenanceObligations![1].id, second.maintenanceObligations![0].id);
-});
-
-test('applyMaintenance deducts the treasury for funded obligations and resets missed cycles', () => {
+}],
+  ['applyMaintenance deducts the treasury for funded obligations and resets missed cycles', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     imperialTreasury: 500,
@@ -43,9 +44,8 @@ test('applyMaintenance deducts the treasury for funded obligations and resets mi
   assert.equal(res.state.oppositionPower, 30, 'funded obligations raise no opposition');
   assert.equal(res.notices.length, 1);
   assert.ok(res.notices[0].includes('Aqueducts'));
-});
-
-test('applyMaintenance decays underfunded obligations into opposition after two missed cycles', () => {
+}],
+  ['applyMaintenance decays underfunded obligations into opposition after two missed cycles', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     imperialTreasury: 0,
@@ -64,9 +64,8 @@ test('applyMaintenance decays underfunded obligations into opposition after two 
   assert.equal(twice.state.maintenanceObligations![0].missedCycles, 2);
   assert.equal(twice.state.oppositionPower, 30 + 5 + 2);
   assert.ok(twice.notices.some((n) => n.includes('fell into ruin; the people remember.')));
-});
-
-test('applyMaintenance clamps opposition decay at 100', () => {
+}],
+  ['applyMaintenance clamps opposition decay at 100', () => {
   const base: CampaignState = {
     ...createInitialCampaign(PROFILE),
     imperialTreasury: 0,
@@ -76,4 +75,28 @@ test('applyMaintenance clamps opposition decay at 100', () => {
   state = applyMaintenance(state).state; // miss 1 — silent
   const res = applyMaintenance(state); // miss 2 — +7 would exceed 100
   assert.equal(res.state.oppositionPower, 100, 'opposition clamps at 100');
+}],
+];
+
+
+
+
+test('maintenance.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'maintenance.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

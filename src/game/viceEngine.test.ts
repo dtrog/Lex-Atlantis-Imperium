@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
@@ -45,7 +46,8 @@ function withHousehold(base: CampaignState): CampaignState {
   };
 }
 
-test('vice availability follows the Imperator temperament', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['vice availability follows the Imperator temperament', () => {
   const base = createInitialCampaign(PROFILE);
   const sadistic = initialViceState({ ...base, imperatorWickedness: 80 });
   const benevolent = initialViceState({ ...base, imperatorWickedness: -80 });
@@ -53,9 +55,8 @@ test('vice availability follows the Imperator temperament', () => {
   assert.ok(sadistic.dealers > benevolent.dealers);
   assert.equal(benevolent.comfortDistrict, false);
   assert.equal(benevolent.dealers, 0);
-});
-
-test('a chemist can build a lab, assign labour, produce and sell', () => {
+}],
+  ['a chemist can build a lab, assign labour, produce and sell', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   const built = buildDrugLab(campaign);
   assert.equal(built.ok, true, built.message);
@@ -76,9 +77,8 @@ test('a chemist can build a lab, assign labour, produce and sell', () => {
   const sold = sellSubstance(bought.state, 'soma', 2);
   assert.equal(sold.ok, true);
   assert.ok(sold.state.viceState!.heat > stepped.viceState!.heat);
-});
-
-test('family can be dosed, addicted and treated; regulators can be bribed', () => {
+}],
+  ['family can be dosed, addicted and treated; regulators can be bribed', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   const topUp = buySubstance(campaign, 'nectar', 3);
   assert.equal(topUp.ok, true);
@@ -96,9 +96,8 @@ test('family can be dosed, addicted and treated; regulators can be bribed', () =
   const bribed = bribeViceRegulators(campaign);
   assert.equal(bribed.ok, true);
   assert.ok(bribed.state.viceState!.heat < heat);
-});
-
-test('dosing/treating a spouse with no spouse state is refused, not redirected to a slave', () => {
+}],
+  ['dosing/treating a spouse with no spouse state is refused, not redirected to a slave', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const noSpouse: CampaignState = {
     ...household,
@@ -116,9 +115,8 @@ test('dosing/treating a spouse with no spouse state is refused, not redirected t
   assert.equal(treated.ok, false, 'there is no spouse to treat');
   assert.equal(treated.state.dinarii, noSpouse.dinarii, 'no treatment fee is charged');
   assert.equal(treated.state.slaves[0].drugAddiction, 10, 'a slave is not treated in their place');
-});
-
-test('non-finite quantities cannot poison the vice economy with NaN', () => {
+}],
+  ['non-finite quantities cannot poison the vice economy with NaN', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const bought = buySubstance(household, 'soma', Number.NaN);
   assert.equal(bought.ok, false, 'a NaN purchase is refused');
@@ -130,9 +128,8 @@ test('non-finite quantities cannot poison the vice economy with NaN', () => {
   assert.equal(sold.state.dinarii, household.dinarii);
   assert.ok(Number.isFinite(sold.state.dinarii));
   assert.equal(sold.state.viceState!.substances.soma.stock, household.viceState!.substances.soma.stock);
-});
-
-test('non-finite in-memory dinarii, comfort fervor and slave health are repaired each cycle', () => {
+}],
+  ['non-finite in-memory dinarii, comfort fervor and slave health are repaired each cycle', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   const labId = campaign.drugLabs![0].id;
@@ -161,9 +158,8 @@ test('non-finite in-memory dinarii, comfort fervor and slave health are repaired
     0,
     'non-finite health is treated as dead stock'
   );
-});
-
-test('corrupt drug labs and market listings are repaired into engine-safe shapes', () => {
+}],
+  ['corrupt drug labs and market listings are repaired into engine-safe shapes', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const corrupt = {
     ...base,
@@ -179,9 +175,8 @@ test('corrupt drug labs and market listings are repaired into engine-safe shapes
   assert.deepEqual(normalized.drugLabs![0].assignedHeirIds, []);
   assert.equal(normalized.drugLabs![0].produces, 'soma');
   assert.doesNotThrow(() => stepVice(normalized), 'stepVice must survive repaired labs');
-});
-
-test('stepVice does not crash on a lab producing an unknown substance', () => {
+}],
+  ['stepVice does not crash on a lab producing an unknown substance', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const built = buildDrugLab(household).state;
   const labId = built.drugLabs![0].id;
@@ -208,9 +203,8 @@ test('stepVice does not crash on a lab producing an unknown substance', () => {
     1,
     'the worker assignment survives the skipped cycle'
   );
-});
-
-test('the vice money printer is closed: a buy -> sell round trip is a loss', () => {
+}],
+  ['the vice money printer is closed: a buy -> sell round trip is a loss', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const start = household.dinarii;
   const bought = buySubstance(household, 'soma', 5);
@@ -218,9 +212,8 @@ test('the vice money printer is closed: a buy -> sell round trip is a loss', () 
   const sold = sellSubstance(bought.state, 'soma', 5);
   assert.equal(sold.ok, true, sold.message);
   assert.ok(sold.state.dinarii < start, 'selling back cannot exceed the purchase price');
-});
-
-test('street price moves with supply: buying lifts it, selling crashes it', () => {
+}],
+  ['street price moves with supply: buying lifts it, selling crashes it', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const basePrice = household.viceState!.substances.soma.price;
   const bought = buySubstance(household, 'soma', 5);
@@ -234,9 +227,8 @@ test('street price moves with supply: buying lifts it, selling crashes it', () =
     sold.state.viceState!.substances.soma.price < boughtPrice,
     'flooding the market crashes the price'
   );
-});
-
-test('a large buy cannot pump the street price and resell at a profit', () => {
+}],
+  ['a large buy cannot pump the street price and resell at a profit', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const start = household.dinarii;
   const bought = buySubstance(household, 'soma', 100);
@@ -251,9 +243,8 @@ test('a large buy cannot pump the street price and resell at a profit', () => {
     'sell revenue is the average pre/post price times the 0.72 spread (floored at the 0.6x band)'
   );
   assert.ok(sold.state.dinarii < start, 'a 100-unit round trip is a loss — no price-pump printer');
-});
-
-test('single-unit round trips are losses for every compound', () => {
+}],
+  ['single-unit round trips are losses for every compound', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   for (const id of ['soma', 'nectar', 'dust'] as const) {
     const bought = buySubstance(household, id, 1);
@@ -262,9 +253,8 @@ test('single-unit round trips are losses for every compound', () => {
     assert.equal(sold.ok, true, `${id}: ${sold.message}`);
     assert.ok(sold.state.dinarii < household.dinarii, `${id}: a 1-unit round trip is a loss`);
   }
-});
-
-test('selling vice lowers Ethical Score; it is not a virtue printer', () => {
+}],
+  ['selling vice lowers Ethical Score; it is not a virtue printer', () => {
   const household = withHousehold(createInitialCampaign(PROFILE));
   const bought = buySubstance(household, 'soma', 5);
   assert.equal(bought.ok, true, bought.message);
@@ -274,9 +264,8 @@ test('selling vice lowers Ethical Score; it is not a virtue printer', () => {
     sold.state.ethicalScore < bought.state.ethicalScore,
     'the compound trade stains the seller (morality is negative)'
   );
-});
-
-test('one worker can only run one lab: assignment moves between laboratories', () => {
+}],
+  ['one worker can only run one lab: assignment moves between laboratories', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   campaign = buildDrugLab(campaign).state;
@@ -290,9 +279,8 @@ test('one worker can only run one lab: assignment moves between laboratories', (
   assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labA.id)!.assignedSlaveIds, [], 'old lab loses the worker');
   assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labB.id)!.assignedSlaveIds, ['slave_vice_1']);
   assert.equal(moved.state.slaves[0].assignedLabId, labB.id, 'the slave points at the new lab');
-});
-
-test('auto assignment cycles through unassigned workers instead of rejecting repeats', () => {
+}],
+  ['auto assignment cycles through unassigned workers instead of rejecting repeats', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = {
     ...campaign,
@@ -319,9 +307,8 @@ test('auto assignment cycles through unassigned workers instead of rejecting rep
   );
   const third = assignLabWorker(second.state, labId, 'slave');
   assert.equal(third.ok, false, 'once every slave is assigned, the action refuses');
-});
-
-test('legacy saves with one worker in two labs are deduplicated on the next cycle', () => {
+}],
+  ['legacy saves with one worker in two labs are deduplicated on the next cycle', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   campaign = buildDrugLab(campaign).state;
@@ -335,9 +322,8 @@ test('legacy saves with one worker in two labs are deduplicated on the next cycl
   const idsB = stepped.drugLabs!.find((l) => l.id === labB.id)!.assignedSlaveIds;
   assert.deepEqual(idsA, ['slave_vice_1'], 'the first lab keeps the worker');
   assert.deepEqual(idsB, [], 'the duplicate assignment is stripped from the later lab');
-});
-
-test('a dead or sold lab worker is pruned and stops producing', () => {
+}],
+  ['a dead or sold lab worker is pruned and stops producing', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   const labId = campaign.drugLabs![0].id;
@@ -358,9 +344,8 @@ test('a dead or sold lab worker is pruned and stops producing', () => {
   const steppedDead = stepVice({ ...deadInRoster, cycle: 2 });
   assert.equal(steppedDead.viceState!.substances.soma.stock, beforeStep, 'a health-0 worker produces nothing');
   assert.deepEqual(steppedDead.drugLabs![0].assignedSlaveIds, [], 'the dead id is pruned');
-});
-
-test('a spouse can be moved between labs without being duplicated', () => {
+}],
+  ['a spouse can be moved between labs without being duplicated', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   campaign = buildDrugLab(campaign).state;
@@ -376,9 +361,8 @@ test('a spouse can be moved between labs without being duplicated', () => {
   assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labA.id)!.assignedSpouseIds, [], 'the old lab loses the spouse');
   assert.deepEqual(moved.state.drugLabs!.find((l) => l.id === labB.id)!.assignedSpouseIds, [spouseId]);
   assert.equal(moved.state.ethicalScore, first.state.ethicalScore, 'moving an already-assigned spouse is not a fresh outrage');
-});
-
-test('a lab worker cannot be assigned twice; production counts unique workers', () => {
+}],
+  ['a lab worker cannot be assigned twice; production counts unique workers', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = buildDrugLab(campaign).state;
   const labId = campaign.drugLabs![0].id;
@@ -403,9 +387,8 @@ test('a lab worker cannot be assigned twice; production counts unique workers', 
     cleanStep.viceState!.substances.soma.stock,
     'a duplicated worker id scales production as a single worker, not two'
   );
-});
-
-test("the player's own habit can be taken, relieved, treated and refused when broke", () => {
+}],
+  ["the player's own habit can be taken, relieved, treated and refused when broke", () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = {
     ...campaign,
@@ -431,9 +414,8 @@ test("the player's own habit can be taken, relieved, treated and refused when br
   assert.equal(broke.state.dinarii, 0);
   assert.equal(broke.state.viceState!.playerAddiction, 8);
   assert.match(broke.message, /150 DA/);
-});
-
-test("a sovereign without supply withdraws and drains the Aether Grid; supply or a clean slate costs nothing", () => {
+}],
+  ["a sovereign without supply withdraws and drains the Aether Grid; supply or a clean slate costs nothing", () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = {
     ...campaign,
@@ -476,9 +458,8 @@ test("a sovereign without supply withdraws and drains the Aether Grid; supply or
   assert.equal(clean.viceState!.playerAddiction, 0);
   assert.equal(clean.viceState!.playerWithdrawal, 0);
   assert.equal(clean.energyStockpile, 100);
-});
-
-test('withdrawal energy cost scales with habit and a corrupt player habit is repaired', () => {
+}],
+  ['withdrawal energy cost scales with habit and a corrupt player habit is repaired', () => {
   assert.equal(playerWithdrawalEnergyCost(100, 0), 0, 'no withdrawal, no cost');
   assert.equal(playerWithdrawalEnergyCost(100, 3), 5, 'one energy per 20 habit');
   assert.equal(playerWithdrawalEnergyCost(8, 3), 1, 'a single unsupplied cycle is still felt');
@@ -526,9 +507,8 @@ test('withdrawal energy cost scales with habit and a corrupt player habit is rep
   const normalized = normalizeCampaign(corrupt);
   assert.equal(normalized.viceState!.playerAddiction, 0);
   assert.equal(normalized.viceState!.playerWithdrawal, 0);
-});
-
-test('Wave 88 — the shared dependence helper starts undefined at 0, caps at 100 and preserves siblings', () => {
+}],
+  ['Wave 88 — the shared dependence helper starts undefined at 0, caps at 100 and preserves siblings', () => {
   assert.equal(CHEMIST_DOSE_DEPENDENCE, 12);
   assert.equal(doseDependence(undefined, CHEMIST_DOSE_DEPENDENCE), CHEMIST_DOSE_DEPENDENCE);
   assert.equal(doseDependence(Number.NaN, 10), 10, 'a corrupt dependence starts at 0');
@@ -542,9 +522,8 @@ test('Wave 88 — the shared dependence helper starts undefined at 0, caps at 10
   assert.equal(after.id, 's1');
   assert.equal(before.drugAddiction, undefined, 'the helper returns a new object and never mutates its subject');
   assert.equal(addDrugDependence(after, 14).drugAddiction, 26, 'doses accumulate in the shared ledger');
-});
-
-test('W2-CHEM-TARGET-87: dosing picks the selected slave; an unknown id fails instead of dosing slaves[0]', () => {
+}],
+  ['W2-CHEM-TARGET-87: dosing picks the selected slave; an unknown id fails instead of dosing slaves[0]', () => {
   let campaign = withHousehold(createInitialCampaign(PROFILE));
   campaign = {
     ...campaign,
@@ -599,9 +578,8 @@ test('W2-CHEM-TARGET-87: dosing picks the selected slave; an unknown id fails in
     0,
     'no slave is dosed when no id is given'
   );
-});
-
-test('W2-CHEM-TARGET-87: an unknown heir id fails like an unknown slave id', () => {
+}],
+  ['W2-CHEM-TARGET-87: an unknown heir id fails like an unknown slave id', () => {
   const heir = (id: string, name: string): DynastyHeir => ({
     id, name, gender: 'male',
     stats: { might: 5, agility: 5, intellect: 6, charisma: 4, cunning: 5, resilience: 5 },
@@ -640,9 +618,8 @@ test('W2-CHEM-TARGET-87: an unknown heir id fails like an unknown slave id', () 
     campaign.viceState!.substances.soma.stock,
     'no dose is spent when the heir id is unknown'
   );
-});
-
-test("W2-PK-02: the sovereign's dose pays a real Aether high once per cycle; a second dose in the same cycle does not stack it", () => {
+}],
+  ["W2-PK-02: the sovereign's dose pays a real Aether high once per cycle; a second dose in the same cycle does not stack it", () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const campaign: CampaignState = {
     ...base,
@@ -685,9 +662,8 @@ test("W2-PK-02: the sovereign's dose pays a real Aether high once per cycle; a s
   }
   assert.ok(PLAYER_DOSE_HIGH_ENERGY.dust > PLAYER_DOSE_HIGH_ENERGY.nectar, 'dust is the strongest high');
   assert.ok(PLAYER_DOSE_HIGH_ENERGY.nectar > PLAYER_DOSE_HIGH_ENERGY.soma, 'soma is the mildest high');
-});
-
-test('W2-PK-02: the high is bounded by the Aether Grid capacity', () => {
+}],
+  ['W2-PK-02: the high is bounded by the Aether Grid capacity', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const at = (energyStockpile: number, researchedTechs: string[] = []) =>
     consumeSubstance(
@@ -721,9 +697,8 @@ test('W2-PK-02: the high is bounded by the Aether Grid capacity', () => {
 
   const extended = at(498, ['void_capacitor']);
   assert.equal(extended.state.energyStockpile, 500, 'void_capacitor raises the bound to 500 (only 2 of 14 paid)');
-});
-
-test('W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the existing withdrawal crash', () => {
+}],
+  ['W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the existing withdrawal crash', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const campaign: CampaignState = {
     ...base,
@@ -751,9 +726,8 @@ test('W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the ex
   assert.equal(redosed.ok, true, redosed.message);
   assert.equal(redosed.state.energyStockpile, crash.energyStockpile + PLAYER_DOSE_HIGH_ENERGY.soma, 'a new cycle opens a new high');
   assert.equal(redosed.state.viceState!.playerWithdrawal, 0, 'the dose eases the withdrawal as before');
-});
-
-test('W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN', () => {
+}],
+  ['W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN', () => {
   const base = withHousehold(createInitialCampaign(PROFILE));
   const corrupt: CampaignState = {
     ...base,
@@ -772,4 +746,53 @@ test('W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose n
   assert.ok(Number.isFinite(dosed.state.energyStockpile), 'a NaN stockpile is repaired, not propagated');
   assert.equal(dosed.state.energyStockpile, PLAYER_DOSE_HIGH_ENERGY.soma, 'a corrupt grid reads as empty, then the high lands');
   assert.equal(dosed.state.viceState!.playerAddiction, 8, 'a NaN habit reads as zero before the dose adds 8');
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('viceEngine.test.ts — 29 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'viceEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

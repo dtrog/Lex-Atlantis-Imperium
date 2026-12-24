@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
@@ -95,7 +96,8 @@ function wrap(overrides: Record<string, unknown> = {}): Record<string, unknown> 
   };
 }
 
-test('an absent or garbage living world reads as the empty container', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['an absent or garbage living world reads as the empty container', () => {
   assert.deepEqual(createEmptyLivingWorld(), EMPTY);
   const garbage: unknown[] = [
     undefined,
@@ -115,9 +117,8 @@ test('an absent or garbage living world reads as the empty container', () => {
   campaign.livingWorld = undefined;
   assert.deepEqual(ensureLivingWorld(campaign), EMPTY);
   assert.deepEqual(ensureLivingWorld({} as CampaignState), EMPTY);
-});
-
-test('createInitialCampaign seeds a pristine living world the save registry preserves', () => {
+}],
+  ['createInitialCampaign seeds a pristine living world the save registry preserves', () => {
   const campaign = createInitialCampaign(PROFILE);
   assert.deepEqual(campaign.livingWorld, EMPTY);
 
@@ -132,9 +133,8 @@ test('createInitialCampaign seeds a pristine living world the save registry pres
   const repaired = normalizeCampaign(legacy as unknown as CampaignState);
   assert.deepEqual(repaired.livingWorld, EMPTY);
   assert.deepEqual(Object.keys(repaired).sort(), Object.keys(normalized).sort());
-});
-
-test('version is forced to 1 and every counter is a clamped integer', () => {
+}],
+  ['version is forced to 1 and every counter is a clamped integer', () => {
   const state = normalizeLivingWorld({ version: 9, seq: -4.7, lastStepCycle: 'x' });
   assert.equal(state.version, 1);
   assert.equal(state.seq, 0);
@@ -164,9 +164,8 @@ test('version is forced to 1 and every counter is a clamped integer', () => {
   assert.equal(dispatch.seed, 4294967295);
   assert.deepEqual(dispatch.participants, []);
   assert.deepEqual(dispatch.linkedRouteIds, ['a']);
-});
-
-test('unknown dispatch kinds, sources and statuses are dropped', () => {
+}],
+  ['unknown dispatch kinds, sources and statuses are dropped', () => {
   const state = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -188,9 +187,8 @@ test('unknown dispatch kinds, sources and statuses are dropped', () => {
     ['keep', 'dupe']
   );
   assert.equal(state.dispatches[1].title, 'first');
-});
-
-test('responses stay within 2..4, ids are unique and chosen ids must exist', () => {
+}],
+  ['responses stay within 2..4, ids are unique and chosen ids must exist', () => {
   const [six] = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -261,9 +259,8 @@ test('responses stay within 2..4, ids are unique and chosen ids must exist', () 
     costs.responses.map((response) => response.requiresDinarii),
     [0, 100_000]
   );
-});
-
-test('kind-specific payloads are validated before a dispatch is kept', () => {
+}],
+  ['kind-specific payloads are validated before a dispatch is kept', () => {
   const state = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -370,9 +367,8 @@ test('kind-specific payloads are validated before a dispatch is kept', () => {
     assert.equal(raid.payload.targetId, null);
     assert.equal(raid.payload.targetKind, 'data_sanctuary');
   }
-});
-
-test('arrays are capped at their documented sizes, keeping the newest', () => {
+}],
+  ['arrays are capped at their documented sizes, keeping the newest', () => {
   const dispatches = Array.from({ length: 12 }, (_, index) =>
     rawDispatch({
       id: `active-${index}`,
@@ -421,9 +417,8 @@ test('arrays are capped at their documented sizes, keeping the newest', () => {
     lastCycle: 0,
   }));
   assert.equal(normalizeLivingWorld(wrap({ bonds })).bonds.length, 32);
-});
-
-test('relations and bonds are canonical, de-duped and clamped', () => {
+}],
+  ['relations and bonds are canonical, de-duped and clamped', () => {
   const state = normalizeLivingWorld(
     wrap({
       relations: [
@@ -469,9 +464,8 @@ test('relations and bonds are canonical, de-duped and clamped', () => {
   assert.equal(state.bonds[0].value, 100);
   assert.equal(state.bonds[0].lastCycle, 0);
   assert.equal(state.bonds[1].value, 5);
-});
-
-test('normalization is idempotent and survives a JSON round-trip', () => {
+}],
+  ['normalization is idempotent and survives a JSON round-trip', () => {
   const effects = {
     player: {
       dinarii: -90,
@@ -554,9 +548,8 @@ test('normalization is idempotent and survives a JSON round-trip', () => {
     ['set_trade_route', 'issue_standing_mission', 'launch_arena_bout']
   );
   assert.deepEqual(dispatch.responses[1].effects, {});
-});
-
-test('repairing a living world never applies its stored effects', () => {
+}],
+  ['repairing a living world never applies its stored effects', () => {
   const campaign = createInitialCampaign(PROFILE);
   campaign.livingWorld = normalizeLivingWorld(
     wrap({
@@ -593,9 +586,8 @@ test('repairing a living world never applies its stored effects', () => {
   assert.deepEqual(repaired.livingWorld?.relations, []);
   assert.equal(repaired.livingWorld?.dispatches.length, 1);
   assert.equal(repaired.livingWorld?.dispatches[0].status, 'pending');
-});
-
-test('selectors are pure, total and resolve pair values by canonical key', () => {
+}],
+  ['selectors are pure, total and resolve pair values by canonical key', () => {
   const state = normalizeLivingWorld(
     wrap({
       dispatches: [
@@ -643,9 +635,8 @@ test('selectors are pure, total and resolve pair values by canonical key', () =>
   assert.deepEqual(activeWorldDispatches(legacy), []);
   assert.equal(pendingWorldDispatchCount(legacy), 0);
   assert.equal(worldDispatchById(legacy, 'anything'), null);
-});
-
-test('normalizeArenaRecord backfills arenaFame for legacy records and clamps it', () => {
+}],
+  ['normalizeArenaRecord backfills arenaFame for legacy records and clamps it', () => {
   assert.equal(normalizeArenaRecord(undefined).arenaFame, 0);
   assert.equal(
     normalizeArenaRecord({
@@ -676,18 +667,8 @@ test('normalizeArenaRecord backfills arenaFame for legacy records and clamps it'
     } as ArenaRecord).arenaFame,
     0
   );
-});
-
-// ---------------------------------------------------------------------------
-// Living-world save compatibility (W-10, W-11 — extends the schema seed cases)
-// ---------------------------------------------------------------------------
-
-const DEPS: LivingWorldDeps = {
-  stage: 'magistrate',
-  createStandingMission: () => null,
-};
-
-test('plural effect groups are stored, normalized and survive a JSON round-trip', () => {
+}],
+  ['plural effect groups are stored, normalized and survive a JSON round-trip', () => {
   const extras = {
     agent: { agentId: 'ag1', loyalty: 4 },
     bond: { aId: 'ag1', bId: 'ag2', delta: -3 },
@@ -723,9 +704,8 @@ test('plural effect groups are stored, normalized and survive a JSON round-trip'
   // The groups are part of the persisted record, not a render-time invention.
   assert.deepEqual(JSON.parse(JSON.stringify(kept)), kept);
   assert.deepEqual(normalizeLivingWorld(JSON.parse(JSON.stringify(state))), state);
-});
-
-test('a resolved living world re-normalizes to itself (save → load is a no-op)', () => {
+}],
+  ['a resolved living world re-normalizes to itself (save → load is a no-op)', () => {
   const campaign = createInitialCampaign(PROFILE);
   campaign.cycle = 3;
   campaign.dinarii = 500;
@@ -747,9 +727,8 @@ test('a resolved living world re-normalizes to itself (save → load is a no-op)
   assert.deepEqual(reloaded.livingWorld, result.state.livingWorld);
   assert.deepEqual(JSON.parse(JSON.stringify(result.state.livingWorld)), result.state.livingWorld);
   assert.deepEqual(normalizeCampaign(reloaded).livingWorld, reloaded.livingWorld);
-});
-
-test('a corrupt stored effect cannot inject NaN through a resolve', () => {
+}],
+  ['a corrupt stored effect cannot inject NaN through a resolve', () => {
   const campaign = createInitialCampaign(PROFILE);
   campaign.cycle = 2;
   campaign.dinarii = 500;
@@ -784,9 +763,8 @@ test('a corrupt stored effect cannot inject NaN through a resolve', () => {
 
   // And the repaired save itself loads without a throw.
   assert.deepEqual(normalizeCampaign(result.state).livingWorld, state);
-});
-
-test('a legacy save steps into a seeded living world that then round-trips', () => {
+}],
+  ['a legacy save steps into a seeded living world that then round-trips', () => {
   const legacy = createInitialCampaign(PROFILE);
   delete legacy.livingWorld;
   legacy.cycle = 6;
@@ -801,4 +779,49 @@ test('a legacy save steps into a seeded living world that then round-trips', () 
   assert.equal(state.lastStepCycle, 6);
   assert.deepEqual(normalizeCampaign(stepped).livingWorld, state);
   assert.deepEqual(normalizeLivingWorld(JSON.parse(JSON.stringify(state))), state);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------------------------------------------------------------------------
+// Living-world save compatibility (W-10, W-11 — extends the schema seed cases)
+// ---------------------------------------------------------------------------
+
+const DEPS: LivingWorldDeps = {
+  stage: 'magistrate',
+  createStandingMission: () => null,
+};
+
+
+
+
+
+test('livingWorldSave.test.ts — 16 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'livingWorldSave.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

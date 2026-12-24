@@ -39,6 +39,14 @@ export interface VerdictCameraInput {
   lineupSpread: number;
   /** Viewport aspect (camera.aspect). Clamped to [minAspect, maxAspect]. */
   aspect?: number;
+  /**
+   * Wave 95 (W2-VERDICT-SAFE-FRAME-01) — opt-in poster-safe framing. When
+   * present the planner lifts the lens/target together and, if needed, backs
+   * off or widens so every supplied world point sits below the type band and
+   * inside the side/bottom margins. Omitted ⇒ the legacy shot numbers are
+   * returned bit-for-bit (pinned by the 5000-plan sweep).
+   */
+  poster?: VerdictPosterSpec;
 }
 
 export interface VerdictCameraVec3 {
@@ -61,7 +69,63 @@ export interface VerdictCameraShot {
   topFrustumClearanceDeg: number;
   /** Worst horizontal frame fraction over every actor torso corner (≤ 1 is inside the frame). */
   worstActorFrameFraction: number;
+  /** Vertical lift (m) added to both lens and target for the poster band (0 without a poster spec). */
+  posterLiftM: number;
+  /** Projected extents of the poster points at this shot, in [0,1] viewport shares (null without a poster spec). */
+  posterExtent: VerdictPosterExtent | null;
 }
+
+/** Screen-space box of the sampled figure points, in viewport shares: x 0 = left, y 0 = top. */
+export interface VerdictPosterExtent {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * W2-VERDICT-SAFE-FRAME-01 — the verdict poster contract. The wave-94 audit
+ * measured the strike type stack reaching 334–371 px of a 900 px frame
+ * (37–41%) while the attacker's raised arm/blade sat underneath it, and the
+ * condemned body ran off the right edge. The band is therefore a hard
+ * ceiling on the type block, and the camera keeps the sampled figures wholly
+ * below it with a measurable gap.
+ */
+export interface VerdictPosterSpec {
+  /** World points (m) sampled off the rendered figures; all must land inside the safe picture. */
+  points: VerdictCameraVec3[];
+  /** Share of the viewport height reserved at the top for the strike type stack (≤ 0.34). */
+  topShare: number;
+  /** Share reserved for the smaller wind-up card; defaults to topShare. */
+  establishTopShare?: number;
+  /** Share of viewport height kept clear between the band and the top-most figure point. */
+  gapShare?: number;
+  /** Share of viewport width kept clear at each side edge. */
+  sideMarginShare?: number;
+  /** Share of viewport height kept clear at the bottom edge. */
+  bottomShare?: number;
+}
+
+/**
+ * The shared poster contract consumed by CombatArena3D (camera + overlay) and
+ * the unit tests. Shares are of the viewport; at the audited 1440×900 frame
+ * 0.34 = 306 px, gap 0.02 = 18 px, side 0.04 = 57.6 px, bottom 0.04 = 36 px —
+ * every one clears the 16 px safety margin with room to spare.
+ */
+export const VERDICT_POSTER = {
+  /** Hard ceiling from the wave-94 audit: 34% of a 900 px frame = 306 px. */
+  maxBandShare: 0.34,
+  /** Reserved band per verdict kind; the JSX type stack is sized in vh to fit inside it. */
+  bandShare: { fatality: 0.266, humiliation: 0.328 },
+  /** The wind-up card is only the kicker + wind-up line. */
+  establishTopShare: 0.2,
+  gapShare: 0.02,
+  sideMarginShare: 0.04,
+  bottomShare: 0.04,
+  /** Minimum clearance (px) required at the 1440×900 reference frame. */
+  minMarginPx: 16,
+  reference: { width: 1440, height: 900 },
+} as const;
 
 export interface VerdictCameraPlan {
   mid: { x: number; z: number };
@@ -248,12 +312,174 @@ function worstActorFrameFraction(
   return worst;
 }
 
+/**
+ * Project one world point through the verdict camera (pinhole, vertical fov,
+ * no roll, up = +Y). Returns viewport shares: x 0 = left edge, y 0 = top edge.
+ * Null when the point is on or behind the lens plane.
+ */
+export function projectVerdictPoint(
+  pos: VerdictCameraVec3,
+  target: VerdictCameraVec3,
+  fovDeg: number,
+  aspect: number,
+  point: VerdictCameraVec3,
+): { x: number; y: number } | null {
+  const fx = target.x - pos.x;
+  const fy = target.y - pos.y;
+  const fz = target.z - pos.z;
+  const flen = Math.hypot(fx, fy, fz) || 1;
+  const nfx = fx / flen;
+  const nfy = fy / flen;
+  const nfz = fz / flen;
+  // right = normalize(forward × up), up = right × forward (matches THREE lookAt with up=+Y).
+  let rx = nfy * 0 - nfz * 1;
+  let ry = nfz * 0 - nfx * 0;
+  let rz = nfx * 1 - nfy * 0;
+  const rlen = Math.hypot(rx, ry, rz);
+  if (rlen < 1e-9) {
+    rx = 1;
+    ry = 0;
+    rz = 0;
+  } else {
+    rx /= rlen;
+    ry /= rlen;
+    rz /= rlen;
+  }
+  const ux = ry * nfz - rz * nfy;
+  const uy = rz * nfx - rx * nfz;
+  const uz = rx * nfy - ry * nfx;
+  const vx = point.x - pos.x;
+  const vy = point.y - pos.y;
+  const vz = point.z - pos.z;
+  const depth = vx * nfx + vy * nfy + vz * nfz;
+  if (!(depth > 1e-6)) return null;
+  const tanHalf = Math.tan((fovDeg / 2) * RAD);
+  const ndcX = (vx * rx + vy * ry + vz * rz) / (depth * tanHalf * aspect);
+  const ndcY = (vx * ux + vy * uy + vz * uz) / (depth * tanHalf);
+  return { x: ndcX * 0.5 + 0.5, y: 1 - (ndcY * 0.5 + 0.5) };
+}
+
+/** Screen-space extent of every poster point; null when any point falls on/behind the lens. */
+export function verdictPosterExtent(
+  pos: VerdictCameraVec3,
+  target: VerdictCameraVec3,
+  fovDeg: number,
+  aspect: number,
+  points: VerdictCameraVec3[],
+): VerdictPosterExtent | null {
+  if (points.length === 0) return null;
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const point of points) {
+    const p = projectVerdictPoint(pos, target, fovDeg, aspect, point);
+    if (!p) return null;
+    if (p.x < left) left = p.x;
+    if (p.x > right) right = p.x;
+    if (p.y < top) top = p.y;
+    if (p.y > bottom) bottom = p.y;
+  }
+  return { left, right, top, bottom };
+}
+
+interface PosterTuning {
+  topShare: number;
+  gapShare: number;
+  sideMarginShare: number;
+  bottomShare: number;
+}
+
+function posterTuning(poster: VerdictPosterSpec, defaultTop: number): PosterTuning {
+  return {
+    topShare: Math.min(VERDICT_POSTER.maxBandShare, Math.max(0, defaultTop)),
+    gapShare: Math.max(0, poster.gapShare ?? VERDICT_POSTER.gapShare),
+    sideMarginShare: Math.max(0, poster.sideMarginShare ?? VERDICT_POSTER.sideMarginShare),
+    bottomShare: Math.max(0, poster.bottomShare ?? VERDICT_POSTER.bottomShare),
+  };
+}
+
+/**
+ * Poster-safe shot: keep the legacy design distance/fov as the starting point,
+ * then (1) bisect the vertical lift that lands the top-most figure point
+ * exactly on band + gap (raising lens and target together leaves the view
+ * direction — and therefore the top-frustum clearance — untouched), and
+ * (2) if the rest of the figure then spills past the side/bottom margins,
+ * back off toward the sand limit and only then widen up to `fovCeiling`.
+ */
+function fitPosterShot(
+  placed: { x: number; z: number; rotatedDeg: number },
+  distance: number,
+  fovDeg: number,
+  spec: ShotSpec,
+  input: VerdictCameraInput,
+  aspect: number,
+  poster: VerdictPosterSpec,
+  tuning: PosterTuning,
+  fovCeiling: number,
+): { placed: { x: number; z: number; rotatedDeg: number }; distance: number; fovDeg: number; lift: number; extent: VerdictPosterExtent | null } {
+  const requiredTop = tuning.topShare + tuning.gapShare;
+  const baseTargetY = input.midHeight + spec.targetRise;
+  const maxLiftM = 9;
+  let lift = 0;
+  let extent: VerdictPosterExtent | null = null;
+  const evalAt = (l: number): VerdictPosterExtent | null =>
+    verdictPosterExtent(
+      { x: placed.x, y: baseTargetY + spec.rise + l, z: placed.z },
+      { x: input.midX, y: baseTargetY + l, z: input.midZ },
+      fovDeg,
+      aspect,
+      poster.points,
+    );
+  for (let guard = 0; guard < 700; guard += 1) {
+    const atZero = evalAt(0);
+    if (atZero && atZero.top >= requiredTop - 1e-9) {
+      lift = 0;
+      extent = atZero;
+    } else {
+      let lo = 0;
+      let hi = maxLiftM;
+      for (let it = 0; it < 42; it += 1) {
+        const mid = (lo + hi) / 2;
+        const e = evalAt(mid);
+        if (!e || e.top < requiredTop) lo = mid;
+        else hi = mid;
+      }
+      lift = hi;
+      extent = evalAt(lift);
+    }
+    // `top >= requiredTop` is the hard poster contract (figures wholly below
+    // the band). A top *lower* than the band (i.e. a larger share) is fine —
+    // a wide establish shot simply leaves open cavea above the figures; the
+    // old snug upper-bound drove wide 3-victim shots to a fisheye fov of 90°.
+    const fitted =
+      extent !== null &&
+      extent.top >= requiredTop - 1e-4 &&
+      extent.bottom <= 1 - tuning.bottomShare + 1e-6 &&
+      extent.left >= tuning.sideMarginShare - 1e-6 &&
+      extent.right <= 1 - tuning.sideMarginShare + 1e-6;
+    if (fitted) break;
+    if (distance < VERDICT_CAMERA.maxHorizontalRadius - 1e-9) {
+      distance = Math.min(VERDICT_CAMERA.maxHorizontalRadius, distance + 0.1);
+      placed = placeOnSand(input.midX, input.midZ, input.sideX, input.sideZ, distance, VERDICT_CAMERA.maxHorizontalRadius);
+    } else if (fovDeg < fovCeiling - 1e-9) {
+      fovDeg = Math.min(fovCeiling, fovDeg + 0.25);
+    } else {
+      break;
+    }
+  }
+  return { placed, distance, fovDeg, lift, extent };
+}
+
 function buildShot(
   spec: ShotSpec,
   input: VerdictCameraInput,
   aspect: number,
   halfSpan: number,
   offsets: number[],
+  poster: VerdictPosterSpec | null = null,
+  topShare = 0,
+  fovCeiling: number = VERDICT_CAMERA.maxFovDeg,
 ): VerdictCameraShot {
   const targetY = input.midHeight + spec.targetRise;
   const camY = targetY + spec.rise;
@@ -270,29 +496,60 @@ function buildShot(
   let fovDeg = spec.fovDeg;
   let placed = placeOnSand(input.midX, input.midZ, input.sideX, input.sideZ, distance, VERDICT_CAMERA.maxHorizontalRadius);
   let worst = worstActorFrameFraction(placed, target, fovDeg, aspect, input, offsets);
-  for (let guard = 0; worst > VERDICT_CAMERA.frameShare + 1e-9 && guard < 600; guard += 1) {
-    if (distance < VERDICT_CAMERA.maxHorizontalRadius - 1e-9) {
-      distance = Math.min(VERDICT_CAMERA.maxHorizontalRadius, distance + 0.1);
-      placed = placeOnSand(input.midX, input.midZ, input.sideX, input.sideZ, distance, VERDICT_CAMERA.maxHorizontalRadius);
-    } else if (fovDeg < VERDICT_CAMERA.maxFovDeg) {
-      // A wider lens at the same height only raises the top-frustum clearance.
-      fovDeg = Math.min(VERDICT_CAMERA.maxFovDeg, fovDeg + 0.25);
-    } else {
-      break;
-    }
+  let lift = 0;
+  let extent: VerdictPosterExtent | null = null;
+  if (poster && poster.points.length > 0) {
+    const tuning = posterTuning(poster, topShare);
+    // Legacy torso fit first (unchanged rule), then the poster fit on top of it.
+    const legacy = (): void => {
+      for (let guard = 0; worst > VERDICT_CAMERA.frameShare + 1e-9 && guard < 600; guard += 1) {
+        if (distance < VERDICT_CAMERA.maxHorizontalRadius - 1e-9) {
+          distance = Math.min(VERDICT_CAMERA.maxHorizontalRadius, distance + 0.1);
+          placed = placeOnSand(input.midX, input.midZ, input.sideX, input.sideZ, distance, VERDICT_CAMERA.maxHorizontalRadius);
+        } else if (fovDeg < VERDICT_CAMERA.maxFovDeg) {
+          fovDeg = Math.min(VERDICT_CAMERA.maxFovDeg, fovDeg + 0.25);
+        } else {
+          break;
+        }
+        worst = worstActorFrameFraction(placed, target, fovDeg, aspect, input, offsets);
+      }
+    };
+    legacy();
+    const fitted = fitPosterShot(placed, distance, fovDeg, spec, input, aspect, poster, tuning, Math.max(fovCeiling, fovDeg));
+    placed = fitted.placed;
+    distance = fitted.distance;
+    fovDeg = fitted.fovDeg;
+    lift = fitted.lift;
+    extent = fitted.extent;
     worst = worstActorFrameFraction(placed, target, fovDeg, aspect, input, offsets);
+  } else {
+    for (let guard = 0; worst > VERDICT_CAMERA.frameShare + 1e-9 && guard < 600; guard += 1) {
+      if (distance < VERDICT_CAMERA.maxHorizontalRadius - 1e-9) {
+        distance = Math.min(VERDICT_CAMERA.maxHorizontalRadius, distance + 0.1);
+        placed = placeOnSand(input.midX, input.midZ, input.sideX, input.sideZ, distance, VERDICT_CAMERA.maxHorizontalRadius);
+      } else if (fovDeg < VERDICT_CAMERA.maxFovDeg) {
+        // A wider lens at the same height only raises the top-frustum clearance.
+        fovDeg = Math.min(VERDICT_CAMERA.maxFovDeg, fovDeg + 0.25);
+      } else {
+        break;
+      }
+      worst = worstActorFrameFraction(placed, target, fovDeg, aspect, input, offsets);
+    }
   }
-  const pos: VerdictCameraVec3 = { x: placed.x, y: camY, z: placed.z };
-  const measured = measureVerdictCamera(pos, target, fovDeg);
+  const pos: VerdictCameraVec3 = { x: placed.x, y: camY + lift, z: placed.z };
+  const finalTarget: VerdictCameraVec3 = { x: target.x, y: target.y + lift, z: target.z };
+  const measured = measureVerdictCamera(pos, finalTarget, fovDeg);
   return {
     pos,
-    target,
+    target: finalTarget,
     fovDeg,
     horizontalDistance: measured.horizontalDistance,
     horizontalRadius: measured.horizontalRadius,
     rotatedInwardDeg: placed.rotatedDeg,
     topFrustumClearanceDeg: measured.topFrustumClearanceDeg,
     worstActorFrameFraction: worst,
+    posterLiftM: lift,
+    posterExtent: extent,
   };
 }
 
@@ -308,8 +565,16 @@ export function planVerdictCamera(input: VerdictCameraInput): VerdictCameraPlan 
   const rawAspect = Number.isFinite(input.aspect) ? (input.aspect as number) : 16 / 9;
   const aspect = Math.min(VERDICT_CAMERA.maxAspect, Math.max(VERDICT_CAMERA.minAspect, rawAspect));
   const offsets = verdictLineupOffsets(spread);
-  const establish = buildShot(VERDICT_CAMERA.establish, input, aspect, halfSpan, offsets);
-  const strike = buildShot(VERDICT_CAMERA.strike, input, aspect, halfSpan, offsets);
+  const poster = input.poster && input.poster.points.length > 0 ? input.poster : null;
+  const establishTop = poster ? (poster.establishTopShare ?? poster.topShare) : 0;
+  const establish = buildShot(VERDICT_CAMERA.establish, input, aspect, halfSpan, offsets, poster, establishTop, VERDICT_CAMERA.maxFovDeg);
+  // The wave-94 audit + existing e2e require the strike lens to tighten or hold,
+  // never widen past the planned establish lens.
+  const strikeCeiling = Math.min(
+    VERDICT_CAMERA.maxFovDeg,
+    Math.max(VERDICT_CAMERA.strike.fovDeg, establish.fovDeg),
+  );
+  const strike = buildShot(VERDICT_CAMERA.strike, input, aspect, halfSpan, offsets, poster, poster ? poster.topShare : 0, strikeCeiling);
 
   let pathMinClearanceDeg = Infinity;
   let pathMinAt = 0;
@@ -369,4 +634,63 @@ export function describeVerdictCameraStage(stage: 'wind-up' | 'strike', pos: Ver
     clearanceDeg: Number(m.topFrustumClearanceDeg.toFixed(2)),
     fov: Number(fovDeg.toFixed(1)),
   });
+}
+
+/**
+ * W2-VERDICT-SAFE-FRAME-01 — deterministic layout for the "attacker executes
+ * victim" line. Wave-94 P0 #4: a long heir name ran off the fixed tracking
+ * line. The line is wrapped greedily to at most `maxLines` and the font is
+ * shrunk (never below `minFontPx`) until every line fits `maxWidthPx` by a
+ * conservative uppercase-display advance estimate (0.72 em glyph + 0.14 em
+ * tracking, 0.34 em space). Words are copied verbatim — no truncation and no
+ * invented Latin. Pure math so it is unit-testable without a DOM.
+ */
+export interface VerdictDuelLayout {
+  fontSizePx: number;
+  lines: string[];
+}
+
+const DUEL_GLYPH_EM = 0.72;
+const DUEL_TRACKING_EM = 0.14;
+const DUEL_SPACE_EM = 0.34;
+
+function duelTextWidthEm(text: string): number {
+  let width = 0;
+  for (const ch of text) width += ch === ' ' ? DUEL_SPACE_EM : DUEL_GLYPH_EM + DUEL_TRACKING_EM;
+  return width;
+}
+
+export function layoutVerdictDuel(
+  attacker: string,
+  verb: string,
+  victim: string,
+  options: { maxWidthPx: number; maxFontPx: number; minFontPx?: number; maxLines?: number },
+): VerdictDuelLayout {
+  const maxWidthPx = Math.max(40, options.maxWidthPx);
+  const maxFontPx = Math.max(6, options.maxFontPx);
+  const minFontPx = Math.min(maxFontPx, Math.max(6, options.minFontPx ?? 11));
+  const maxLines = Math.max(1, Math.floor(options.maxLines ?? 2));
+  const tokens = `${attacker} ${verb} ${victim}`.trim().split(/\s+/).filter(Boolean);
+  const wrap = (fontPx: number): string[] => {
+    const lines: string[] = [];
+    let current = '';
+    for (const token of tokens) {
+      const candidate = current ? `${current} ${token}` : token;
+      if (current && duelTextWidthEm(candidate) * fontPx > maxWidthPx) {
+        lines.push(current);
+        current = token;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+  for (let fontPx = maxFontPx; fontPx >= minFontPx - 1e-9; fontPx -= 0.5) {
+    const lines = wrap(fontPx);
+    if (lines.length <= maxLines && lines.every((line) => duelTextWidthEm(line) * fontPx <= maxWidthPx)) {
+      return { fontSizePx: Math.round(fontPx * 10) / 10, lines };
+    }
+  }
+  return { fontSizePx: minFontPx, lines: wrap(minFontPx) };
 }

@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canLaunchCombatMission } from './actionGating';
@@ -36,11 +37,19 @@ function runTrial(campaign: CampaignState): { combat: CombatState; campaign: Cam
   }
   assert.equal(combat.arenaShow?.finished, true, 'the trial show terminates within its budget');
   assert.equal(combat.phase, 'victory', 'fresh trial retinue beats the three-enemy house card');
-  assert.equal(combat.arenaShow?.elapsedMs, elapsedMs, 'the trial uses the regular real-time tick');
+  // Wave 95 (W2-ARENA-CONTACT-01): the engine clock stops on the tick the last
+  // enemy falls, and that tick can now land mid-way through the caller's
+  // 100 ms chunk (contact is the attack clip's own key, not a fixed 220 ms).
+  const engineElapsed = combat.arenaShow?.elapsedMs ?? -1;
+  assert.ok(
+    engineElapsed <= elapsedMs && engineElapsed > elapsedMs - 100,
+    `the trial uses the regular real-time tick (engine ${engineElapsed} vs caller ${elapsedMs})`,
+  );
   return { combat, campaign: state, elapsedMs };
 }
 
-test('Trial of the Thumb is an optional, once-per-campaign vetting gate that never opens the regular arena early', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['Trial of the Thumb is an optional, once-per-campaign vetting gate that never opens the regular arena early', () => {
   const fresh = freshCampaign();
   assert.equal(fresh.vetting.completed, false);
   assert.equal(canLaunchCombatMission(fresh, 'arena_trial').allowed, true);
@@ -59,9 +68,8 @@ test('Trial of the Thumb is an optional, once-per-campaign vetting gate that nev
   assert.equal(afterSkip.arenaTrial, undefined);
   assert.equal(skipped.vetting.completed, false);
   assert.equal(recordArenaTrialVerdict(skipped, 'spared'), skipped, 'a second verdict cannot replace the ledger');
-});
-
-test('the real three-enemy trial finishes on its own clock and slay is refused without a remain or a verdict', () => {
+}],
+  ['the real three-enemy trial finishes on its own clock and slay is refused without a remain or a verdict', () => {
   const fresh = freshCampaign();
   const { combat, elapsedMs } = runTrial(fresh);
   assert.ok(elapsedMs > 0 && elapsedMs <= 20_000, `trial elapsed ${elapsedMs}ms`);
@@ -79,9 +87,8 @@ test('the real three-enemy trial finishes on its own clock and slay is refused w
   assert.equal(refused.combat.units.filter((u) => u.faction === 'enemy').map((u) => u.hp).join(','), enemyHp.join(','));
   assert.equal(refused.campaign.remains?.length ?? 0, remainsBefore);
   assert.equal(arenaTrialLedger(refused.campaign), null);
-});
-
-test('spare and humiliate complete the trial once with no purse, XP, conquest, career or remains', () => {
+}],
+  ['spare and humiliate complete the trial once with no purse, XP, conquest, career or remains', () => {
   for (const choice of ['spared', 'humiliated'] as const) {
     const fresh = freshCampaign();
     const { combat, campaign } = runTrial(fresh);
@@ -109,13 +116,36 @@ test('spare and humiliate complete the trial once with no purse, XP, conquest, c
     assert.equal(after.nations[0].garrisonPower, verdict.campaign.nations[0].garrisonPower);
     assert.equal(after.vetting.completed, false);
   }
-});
-
-test('trial ledgers are backward-safe through save normalisation and invalid shapes cannot grant a completion', () => {
+}],
+  ['trial ledgers are backward-safe through save normalisation and invalid shapes cannot grant a completion', () => {
   assert.equal(normalizeArenaTrialLedger(undefined), null);
   assert.equal(normalizeArenaTrialLedger({ completed: true, verdict: 'slain', cycle: 4 }), null);
   assert.deepEqual(normalizeArenaTrialLedger({ completed: 1, verdict: 'humiliated', cycle: 3.9 }), { completed: true, verdict: 'humiliated', cycle: 3 });
   const fresh = freshCampaign();
   const saved = recordArenaTrialVerdict(fresh, 'spared');
   assert.deepEqual(saved.vetting.arenaTrial, normalizeArenaTrialLedger(saved.vetting.arenaTrial));
+}],
+];
+
+
+
+
+test('arenaTrial.test.ts — 4 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'arenaTrial.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

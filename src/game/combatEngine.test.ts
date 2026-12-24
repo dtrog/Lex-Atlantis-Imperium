@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -31,16 +32,16 @@ const defaultProfile = {
   sigilId: 'aquila' as const,
 };
 
-test('resolveElementalCombo triggers all four elemental combo reactions accurately', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['resolveElementalCombo triggers all four elemental combo reactions accurately', () => {
   assert.equal(resolveElementalCombo('oiled', 'volt')?.comboId, 'overload');
   assert.equal(resolveElementalCombo('charged', 'pyro')?.comboId, 'overload');
   assert.equal(resolveElementalCombo('frosted', 'pyro')?.comboId, 'thermal_shatter');
   assert.equal(resolveElementalCombo('charged', 'cryo')?.comboId, 'superconduct');
   assert.equal(resolveElementalCombo('oiled', 'void')?.comboId, 'lex_annihilation');
   assert.equal(resolveElementalCombo(null, 'pyro'), null);
-});
-
-test('high ground and exposed vulnerability boost tactical attack preview damage', () => {
+}],
+  ['high ground and exposed vulnerability boost tactical attack preview damage', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'assassination', campaign);
@@ -91,9 +92,8 @@ test('high ground and exposed vulnerability boost tactical attack preview damage
   const buffedState = activateCompanionGuidance(state, campaign.profile.companionId);
   assert.equal(buffedState.companionBuffActive, true);
   assert.ok(buffedState.exposedEnemyIds.length > 0);
-});
-
-test('elemental combo detonates on primed regulator and updates combat counters', () => {
+}],
+  ['elemental combo detonates on primed regulator and updates combat counters', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'assassination', campaign);
@@ -108,9 +108,8 @@ test('elemental combo detonates on primed regulator and updates combat counters'
   assert.equal(afterAttack.lastComboBanner, 'OVERLOAD DETONATION!');
   const regAfter = afterAttack.units.find((u) => u.id === 'enemy_regulator')!;
   assert.equal(regAfter.prime, null);
-});
-
-test('movement, enemy turn resolution, and AI tactical advice work deterministically', () => {
+}],
+  ['movement, enemy turn resolution, and AI tactical advice work deterministically', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   let state = createCombatEncounter(nation, 'siege', campaign);
@@ -136,9 +135,8 @@ test('movement, enemy turn resolution, and AI tactical advice work deterministic
   assert.equal(outcome.victory, true);
   assert.ok(outcome.lootDrop !== null);
   assert.ok(outcome.dinariiEarned > 200);
-});
-
-test('all five mission types initialize 3D visual archetypes and gladiator_games increments gladiatorWins', () => {
+}],
+  ['all five mission types initialize 3D visual archetypes and gladiator_games increments gladiatorWins', () => {
   const campaign = createInitialCampaign(defaultProfile);
   const nation = campaign.nations[0];
   const missionTypes = ['vetting_duel', 'brawl', 'gladiator_games', 'siege', 'assassination'] as const;
@@ -168,9 +166,8 @@ test('all five mission types initialize 3D visual archetypes and gladiator_games
   const gladOutcome = buildCombatOutcome(gladWon, campaign);
   const nextCampaign = applyCombatOutcome(campaign, gladOutcome);
   assert.equal(nextCampaign.gladiatorWins, campaign.gladiatorWins + 1);
-});
-
-test('spectator engagements field the retinue without the sovereign and resolve autonomously', () => {
+}],
+  ['spectator engagements field the retinue without the sovereign and resolve autonomously', () => {
   const base = createInitialCampaign(defaultProfile);
   const heir = {
     id: 'heir_spectator',
@@ -253,9 +250,8 @@ test('spectator engagements field the retinue without the sovereign and resolve 
   } else {
     assert.match(after.markusBriefing, /fighters were carried off the sand/i);
   }
-});
-
-test('ridicule bouts field a single involuntary fighter against category opponents and settle lethally', () => {
+}],
+  ['ridicule bouts field a single involuntary fighter against category opponents and settle lethally', () => {
   const base = createInitialCampaign(defaultProfile);
   const campaign = {
     ...base,
@@ -362,9 +358,8 @@ test('ridicule bouts field a single involuntary fighter against category opponen
   assert.equal((afterWin.remains ?? []).length, (campaign.remains ?? []).length);
   assert.equal(afterWin.dinarii, campaign.dinarii + wonOutcome.dinariiEarned);
   assert.match(afterWin.markusBriefing, /survived the Ludi Asyli card/i);
-});
-
-test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () => {
+}],
+  ["the player's Mädchen fights an Unterkind as a first-kill spectacle", () => {
   const base = createInitialCampaign(defaultProfile);
   const madchenHeir = {
     id: 'heir_madchen',
@@ -461,9 +456,8 @@ test("the player's Mädchen fights an Unterkind as a first-kill spectacle", () =
   assert.equal(afterLoss.dynasty.heirs.length, 0, 'the fallen Mädchen leaves the dynasty');
   assert.ok((afterLoss.remains ?? []).some((r) => r.kind === 'heir'), 'her body queues for the Undertaker');
   assert.match(afterLoss.markusBriefing, /sand takes even the elite/i);
-});
-
-test('own-roster spectacle bouts field the player fighter and pay their category purses', () => {
+}],
+  ['own-roster spectacle bouts field the player fighter and pay their category purses', () => {
   const base = createInitialCampaign(defaultProfile);
   const heir = {
     id: 'heir_own_spectacle',
@@ -567,9 +561,8 @@ test('own-roster spectacle bouts field the player fighter and pay their category
     const outcome = buildCombatOutcome(won, campaign);
     assert.equal(outcome.dinariiEarned, c.purse, `${c.category} purse`);
   }
-});
-
-test('Wave 31 cards — the Gilded Pram, Red Sand Mandate and Colossus Trial field their fighter and pay their purses', () => {
+}],
+  ['Wave 31 cards — the Gilded Pram, Red Sand Mandate and Colossus Trial field their fighter and pay their purses', () => {
   const base = createInitialCampaign(defaultProfile);
   const slave = {
     id: 'slave_pram',
@@ -623,9 +616,8 @@ test('Wave 31 cards — the Gilded Pram, Red Sand Mandate and Colossus Trial fie
     const outcome = buildCombatOutcome(won, campaign);
     assert.equal(outcome.dinariiEarned, c.purse, `${c.category} purse`);
   }
-});
-
-test('own-beast spectacle preserves mutation colours and applies fitted arena gear', () => {
+}],
+  ['own-beast spectacle preserves mutation colours and applies fitted arena gear', () => {
   const base = createInitialCampaign(defaultProfile);
   const activePet = base.pets.find((p) => p.id === base.activePetId && p.tamed);
   assert.ok(activePet, 'the default campaign has an active tamed beast');
@@ -648,9 +640,8 @@ test('own-beast spectacle preserves mutation colours and applies fitted arena ge
   assert.deepEqual(ally!.beastColors, beastAppearance(mutated), 'the card keeps mutation-aware colours');
   const live = getFighterCombatStats(campaign, 'beast', mutated.id)!;
   assert.equal(ally!.attack, live.attack + 8, 'the fitted gladius adds +8 attack');
-});
-
-test('a spectacle card fields only its single fighter, never a stationed swarm', () => {
+}],
+  ['a spectacle card fields only its single fighter, never a stationed swarm', () => {
   const base = createInitialCampaign(defaultProfile);
   const swarm = base.swarms?.[0];
   assert.ok(swarm, 'the default campaign fields a swarm');
@@ -672,9 +663,8 @@ test('a spectacle card fields only its single fighter, never a stationed swarm',
   assert.equal(allies.length, 1, 'no swarm retinue joins a ridicule card');
   assert.equal(state.swarmOverwatchCharges, 0);
   assert.deepEqual(state.exposedEnemyIds, [], 'no recon exposure on a single-fighter card');
-});
-
-test('the Supplicium Gallinaceum card fields its rooster riot, resolves, and pays 120 DA', () => {
+}],
+  ['the Supplicium Gallinaceum card fields its rooster riot, resolves, and pays 120 DA', () => {
   const base = createInitialCampaign(defaultProfile);
   const campaign: CampaignState = {
     ...base,
@@ -750,9 +740,8 @@ test('the Supplicium Gallinaceum card fields its rooster riot, resolves, and pay
     'the body queues for the Undertaker'
   );
   assert.ok(afterLoss.ethicalScore <= campaign.ethicalScore - 16);
-});
-
-test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () => {
+}],
+  ['BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () => {
   assert.deepEqual(BOUT_PURSES, {
     monstrum_match: 180,
     ludi_asyli: 110,
@@ -781,9 +770,8 @@ test('BOUT_PURSES and BOUT_TITLES match the documented card table exactly', () =
     cruelty_match: 'The Red Sand Mandate — the Blood Game',
     hybrid_spectacle: "The Colossus Trial — the Hybrid's Champion",
   });
-});
-
-test('buildCombatOutcome reports the arena circuit purse bonus the settlement will pay', () => {
+}],
+  ['buildCombatOutcome reports the arena circuit purse bonus the settlement will pay', () => {
   const base = createInitialCampaign(defaultProfile);
   const record: ArenaRecord = {
     tournamentsHeld: 8,
@@ -818,9 +806,8 @@ test('buildCombatOutcome reports the arena circuit purse bonus the settlement wi
     0,
     'fixed spectacle purses receive no circuit bonus'
   );
-});
-
-test('a spectacle card pays its fixed purse even when combos detonate, while sovereign cards keep combo bonuses', () => {
+}],
+  ['a spectacle card pays its fixed purse even when combos detonate, while sovereign cards keep combo bonuses', () => {
   const base = createInitialCampaign(defaultProfile);
   const nation = base.nations[0];
   const card = createCombatEncounter(nation, 'gladiator_games', base, {
@@ -840,9 +827,8 @@ test('a spectacle card pays its fixed purse even when combos detonate, while sov
 
   const sovereign = { ...createCombatEncounter(nation, 'gladiator_games', base), phase: 'victory' as const, combosTriggered: 4, enemiesDefeated: 3 };
   assert.equal(buildCombatOutcome(sovereign, base).dinariiEarned, 230 + 4 * 35, 'sovereign cards still pay combo bonuses');
-});
-
-test('the active beast deploys with live combat-XP stats and its fitted arena gear', () => {
+}],
+  ['the active beast deploys with live combat-XP stats and its fitted arena gear', () => {
   const base = createInitialCampaign(defaultProfile);
   const pet = base.pets.find((p) => p.id === base.activePetId && p.tamed)!;
   const leveled: CampaignState = {
@@ -857,9 +843,8 @@ test('the active beast deploys with live combat-XP stats and its fitted arena ge
   assert.ok(live.attack > pet.stats.attack, 'combat level 2 raises the beast attack');
   assert.equal(unit.attack, live.attack + 8, 'live attack plus the fitted gladius');
   assert.equal(unit.maxHp, live.maxHp, 'live max HP from progression');
-});
-
-test('fitted arena gear applies to the active ally, armed slave, and contracted professional', () => {
+}],
+  ['fitted arena gear applies to the active ally, armed slave, and contracted professional', () => {
   const base = createInitialCampaign(defaultProfile);
   const heir = {
     id: 'heir_gear',
@@ -945,9 +930,8 @@ test('fitted arena gear applies to the active ally, armed slave, and contracted 
   assert.equal(slaveUnit.attack, getFighterCombatStats(campaign, 'slave', slave.id)!.attack + 12);
   const spouseUnit = state.units.find((u) => u.id === `ally_${spouseAgent.id}`)!;
   assert.equal(spouseUnit.attack, getFighterCombatStats(campaign, 'spouse', spouseAgent.id)!.attack + 7);
-});
-
-test('Ludi Monstrorum fields a tier-2+ spliced slave against a chimeric horror', () => {
+}],
+  ['Ludi Monstrorum fields a tier-2+ spliced slave against a chimeric horror', () => {
   const base = createInitialCampaign(defaultProfile);
   const slave = { ...base.slaves[0], geneticTier: 2, health: 80 };
   const campaign: CampaignState = {
@@ -971,9 +955,8 @@ test('Ludi Monstrorum fields a tier-2+ spliced slave against a chimeric horror',
   const won = { ...state, phase: 'victory' as const };
   const outcome = buildCombatOutcome(won, campaign);
   assert.equal(outcome.dinariiEarned, 180, 'the Ludi Monstrorum purse is 180 DA');
-});
-
-test('a Mädchen can take her first blood against an arena-supplied Unterkind', () => {
+}],
+  ['a Mädchen can take her first blood against an arena-supplied Unterkind', () => {
   const base = createInitialCampaign(defaultProfile);
   const heir = {
     id: 'heir_madchen',
@@ -1023,5 +1006,45 @@ test('a Mädchen can take her first blood against an arena-supplied Unterkind', 
   assert.ok(
     (after.remains ?? []).some((r) => r.name === 'Unterkind Orphan'),
     'the body is queued for the Libitinarius'
+  );
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+test('combatEngine.test.ts — 20 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'combatEngine.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
   );
 });

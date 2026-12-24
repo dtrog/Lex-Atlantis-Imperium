@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +35,8 @@ function jpegSize(buf: Buffer): [number, number] {
   throw new Error('no JPEG SOF segment found');
 }
 
-test('W87 skyline facade manifest is one well-formed sheet with explicit markers', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['W87 skyline facade manifest is one well-formed sheet with explicit markers', () => {
   assert.deepEqual([...WAVE87_TEXTURE_KEYS], ['skylineGothicFacade']);
   assert.equal(SPEC.id, 'skyline-gothic-facade');
   assert.equal(SPEC.url, '/textures/skyline_gothic_facade.jpg');
@@ -46,9 +48,8 @@ test('W87 skyline facade manifest is one well-formed sheet with explicit markers
   assert.ok(SPEC.anisotropy > 0 && SPEC.anisotropy <= 4);
   assert.equal(SPEC.wrap, 'repeat');
   assert.ok(SPEC.purpose.length > 20, 'the manifest documents its purpose');
-});
-
-test('W87 skyline facade sheet exists, is 768x1536 and <= 900,000 bytes', () => {
+}],
+  ['W87 skyline facade sheet exists, is 768x1536 and <= 900,000 bytes', () => {
   const path = join(ROOT, 'public', SPEC.url.replace(/^\//, ''));
   assert.ok(existsSync(path), `missing ${path}`);
   const bytes = statSync(path).size;
@@ -57,9 +58,8 @@ test('W87 skyline facade sheet exists, is 768x1536 and <= 900,000 bytes', () => 
   const [width, height] = jpegSize(readFileSync(path));
   assert.equal(width, 768);
   assert.equal(height, 1536);
-});
-
-test('W87 skyline facade is wired into the shared skyline material and the E2E marker', () => {
+}],
+  ['W87 skyline facade is wired into the shared skyline material and the E2E marker', () => {
   const view = readFileSync(join(ROOT, 'src/components/ImperiumWorld3DView.tsx'), 'utf8');
   assert.ok(view.includes("from './world3d/worldTexturesWave87'"), 'the view imports the Wave 87 manifest');
   assert.ok(view.includes("loadWorldTexture('skylineGothicFacade'"), 'the loader is called for the skyline sheet');
@@ -78,4 +78,27 @@ test('W87 skyline facade is wired into the shared skyline material and the E2E m
   const gimp = readFileSync(join(ROOT, 'scripts/gimp/skyline_facade_atlas.py'), 'utf8');
   assert.ok(gimp.includes('source_a_768x1376.jpg'), 'the GIMP script names its source plate');
   assert.ok(gimp.includes('900_000'), 'the GIMP script enforces the byte cap');
+}],
+];
+
+
+
+test('skylineFacade.test.ts — 3 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'skylineFacade.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

@@ -27,7 +27,11 @@ import { ARENA_CAMERA_ANCHORS } from './scene3d/arenaEnvironment';
 import { madchenBloodlust, madchenBloodlustTier } from '../game/madchenOperations';
 import {
   describeVerdictCameraStage,
+  layoutVerdictDuel,
   planVerdictCamera,
+  VERDICT_POSTER,
+  verdictPosterExtent,
+  type VerdictCameraVec3,
 } from '../game/arenaVerdictCamera';
 import {
   IMPERATOR_OBJECT_NAME,
@@ -67,6 +71,7 @@ import type {
   SpectacleGrade,
   SpectacleInterventionEntry,
   TerrainType,
+  VerdictPayout,
 } from '../game/types';
 import { CinematicOverlay } from './CinematicOverlay';
 import { ElementIcon, TerrainBadgeIcon } from './GothicIcons';
@@ -74,13 +79,17 @@ import { BOUT_PURSES, BOUT_TITLES, buildCombatOutcome } from '../game/combatEngi
 import { getImperatorMood } from '../game/imperatorTemperament';
 import { VISIBLE_BARKER_LINES, barkerLines } from '../game/arenaBarker';
 import { crowdVerdict, deriveCrowd, stadiumFervor } from '../game/crowdMoodEngine';
+import { normalizeVerdictHistory, verdictPayout } from '../game/verdictMemory';
 import { computeBrands } from '../game/deedsEngine';
 import {
   SPECTACLE_BEASTS,
+  SPECTACLE_DOSE_CAP,
   SPECTACLE_INTERVENTION_COSTS,
   spectacleInterventionAvailable,
+  spectacleDoseCount,
   spectacleMobBought,
   type SpectacleBeast,
+  type SpectacleSubstance,
 } from '../game/spectacleInterventions';
 import {
   WAGER_LIMITS,
@@ -115,15 +124,24 @@ import {
 import { arenaAudio } from '../game/arenaAudio';
 import { arenaCrowdForVerdict } from '../game/arenaAudio';
 import {
+  ATTACK_CLIP_DURATION_SECONDS,
   FATALITY_ATTACK_DURATION,
   FATALITY_ATTACK_START,
+  contactSeconds,
+  contactVariantForStyle,
   finisherContactCues,
   finisherImpactDelay,
+  finisherSoundTimeline,
+  resolveArenaAttackVariant,
   resolveFinisherStyle,
   type FatalityStyleId,
 } from '../game/arenaFinisher';
 import { humiliationProp } from '../game/arenaHumiliation';
-import { skeletalAttackLeadSeconds, type VerdictClipName } from './world3d/skinnedCastAnimation';
+import {
+  skeletalAttackLeadSeconds,
+  type SkinnedAnimatorProbe,
+  type VerdictClipName,
+} from './world3d/skinnedCastAnimation';
 import type { ArenaWeaponId, HumiliationPropId } from '../game/types';
 
 /**
@@ -165,6 +183,154 @@ function verdictFigureScreenRect(
   const y1 = Math.min(Math.round(view.top + view.height), Math.round(maxY + pad));
   if (x1 - x0 < 2 || y1 - y0 < 2) return null;
   return `${x0},${y0},${x1 - x0},${y1 - y0}`;
+}
+
+/** Wave 95 — the verdict contact anchor: torso bones first, then head. */
+const VERDICT_CONTACT_BONES = ['chest', 'spine', 'neck', 'head'] as const;
+
+interface VerdictContactAnchor {
+  root: THREE.Object3D;
+  /** Latest sampled world point (updated every frame through the strike beat). */
+  point: THREE.Vector3;
+  scratch: THREE.Vector3;
+  /** Bone that carried the sample, or `fallback` if the rig exposed none. */
+  bone: string;
+}
+
+/**
+ * W2-ARENA-CONTACT-01 — read the contact anchor off the fallen victim's
+ * actual posed rig (the same named bones `verdictFigureScreenRect` and the
+ * skeletal flinch channels use), never a fixed height above the root. The
+ * old `victimSpot.y + 1.25` floated in front of a body already pitched down
+ * by the defeat hold. Returns the bone name that produced the sample.
+ */
+function sampleVerdictContactPoint(root: THREE.Object3D, out: THREE.Vector3): string | null {
+  const posed = root.getObjectByName('hires_cast_override') ?? root;
+  for (const name of VERDICT_CONTACT_BONES) {
+    const bone = posed.getObjectByName(name);
+    if (!bone) continue;
+    bone.getWorldPosition(out);
+    if (Number.isFinite(out.x) && Number.isFinite(out.y) && Number.isFinite(out.z)) return name;
+  }
+  return null;
+}
+
+/**
+ * Re-sample the anchor from the live pose and mirror it to the DOM:
+ * world point, viewport point, the victim's screen rect and whether the
+ * anchor sits inside it. Called at the strike beat and after every skeletal
+ * update until the verdict releases the stage.
+ */
+function reportVerdictContact(
+  host: HTMLElement | null,
+  camera: THREE.Camera,
+  anchor: VerdictContactAnchor,
+  view: { left: number; top: number; width: number; height: number } | null,
+): void {
+  if (!host) return;
+  const bone = sampleVerdictContactPoint(anchor.root, anchor.scratch);
+  if (bone) {
+    anchor.bone = bone;
+    anchor.point.copy(anchor.scratch);
+  }
+  host.setAttribute('data-arena-verdict-contact-bone', anchor.bone);
+  host.setAttribute(
+    'data-arena-verdict-contact-point',
+    `${anchor.point.x.toFixed(3)},${anchor.point.y.toFixed(3)},${anchor.point.z.toFixed(3)}`,
+  );
+  if (!view) return;
+  camera.updateMatrixWorld();
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  anchor.scratch.copy(anchor.point).project(camera);
+  const sx = view.left + (anchor.scratch.x * 0.5 + 0.5) * view.width;
+  const sy = view.top + (-anchor.scratch.y * 0.5 + 0.5) * view.height;
+  host.setAttribute(
+    'data-arena-verdict-contact-screen',
+    `${Math.round(sx * 10) / 10},${Math.round(sy * 10) / 10}`,
+  );
+  const rect = verdictFigureScreenRect(camera, anchor.root, view);
+  if (!rect) {
+    host.removeAttribute('data-arena-verdict-contact-rect');
+    host.removeAttribute('data-arena-verdict-contact-inside-rect');
+    return;
+  }
+  host.setAttribute('data-arena-verdict-contact-rect', rect);
+  // Same rect under the established name: verdicts whose rig has no high-res
+  // verdict clip (fallback families) previously exposed no victim rect at all.
+  host.setAttribute('data-arena-verdict-victim-rect', rect);
+  const [rx, ry, rw, rh] = rect.split(',').map(Number);
+  const inside = sx >= rx && sx <= rx + rw && sy >= ry && sy <= ry + rh;
+  host.setAttribute('data-arena-verdict-contact-inside-rect', inside ? 'true' : 'false');
+}
+
+/**
+ * Wave 95 (W2-VERDICT-SAFE-FRAME-01) — world-space silhouette samples for the
+ * verdict poster framing. Every actor contributes the union of its posed
+ * skeleton box (SkinnedMesh bones, world metres) and any rigid gear parented
+ * to it (weapon meshes, world-transformed geometry bounds), padded for the
+ * raised blade, a flinch's drift and the mockery pram. The pure planner
+ * projects the eight corners of each box; nothing here is a CSS guess.
+ */
+function sampleVerdictPosterPoints(
+  figures: Array<{ root: THREE.Object3D; isAttacker: boolean }>,
+  humiliation: boolean,
+): VerdictCameraVec3[] {
+  const points: VerdictCameraVec3[] = [];
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  const corner = new THREE.Vector3();
+  const pushBox = (minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number): void => {
+    for (const x of [minX, maxX]) {
+      for (const y of [minY, maxY]) {
+        for (const z of [minZ, maxZ]) points.push({ x, y, z });
+      }
+    }
+  };
+  for (const { root, isAttacker } of figures) {
+    box.makeEmpty();
+    root.updateWorldMatrix(true, true);
+    root.traverse((obj) => {
+      const skinned = obj as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh && skinned.skeleton) {
+        for (const bone of skinned.skeleton.bones) {
+          bone.getWorldPosition(v);
+          box.expandByPoint(v);
+        }
+      }
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh && !skinned.isSkinnedMesh) {
+        const geo = mesh.geometry;
+        if (geo) {
+          if (!geo.boundingBox) geo.computeBoundingBox();
+          const bb = geo.boundingBox;
+          if (bb) {
+            for (const x of [bb.min.x, bb.max.x]) {
+              for (const y of [bb.min.y, bb.max.y]) {
+                for (const z of [bb.min.z, bb.max.z]) {
+                  corner.set(x, y, z).applyMatrix4(mesh.matrixWorld);
+                  box.expandByPoint(corner);
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+    root.getWorldPosition(v);
+    const cx = v.x;
+    const cz = v.z;
+    // Conservative floor: raised overhead weapon for the attacker, the mock
+    // pram / a last-breath rise for a condemned victim.
+    const reach = isAttacker ? 1.05 : humiliation ? 0.95 : 0.85;
+    const topFloor = isAttacker ? 2.55 : humiliation ? 1.75 : 1.05;
+    const minX = Math.min(box.isEmpty() ? cx - reach : box.min.x - 0.3, cx - reach);
+    const maxX = Math.max(box.isEmpty() ? cx + reach : box.max.x + 0.3, cx + reach);
+    const minZ = Math.min(box.isEmpty() ? cz - reach : box.min.z - 0.3, cz - reach);
+    const maxZ = Math.max(box.isEmpty() ? cz + reach : box.max.z + 0.3, cz + reach);
+    const maxY = Math.max(box.isEmpty() ? 0 : box.max.y + 0.25, topFloor);
+    pushBox(minX, maxX, -0.02, maxY, minZ, maxZ);
+  }
+  return points;
 }
 
 export interface CombatArena3DProps {
@@ -460,6 +626,26 @@ const BARKER_SPEAKER_CLASS: Record<'praeco' | 'crowd' | 'imperator', string> = {
 
 const signed = (value: number): string => (value >= 0 ? `+${value}` : `${value}`);
 
+/**
+ * Wave 96 (W2-PSY-91A) — one line naming the favour arithmetic of a thumb,
+ * e.g. "favour +22 · satiety +16 · chant +6". The buttons, the chant banner
+ * and the receipt all read the same `VerdictPayout` the engine stamps.
+ */
+function verdictFavourLine(payout: VerdictPayout): string {
+  const parts = [`favour ${signed(payout.favour)}`, `satiety ${signed(payout.satiety)}`];
+  if (payout.chant) {
+    parts.push(
+      payout.chantMatched
+        ? `chant +${payout.chantFavour}`
+        : `chant −${Math.abs(payout.chantFavour)} ignored`,
+    );
+  }
+  if (payout.before && payout.after && payout.applied.fervor !== payout.favour) {
+    parts.push(`applied ${signed(payout.applied.fervor)} (capped)`);
+  }
+  return parts.join(' · ');
+}
+
 /** True on touch-first / coarse-pointer devices (safe in SSR and headless). */
 function isCoarsePointer(): boolean {
   try {
@@ -722,45 +908,19 @@ function resolveAttackVariant(
   isMelee: boolean,
   isAoE: boolean,
   hasCombo: boolean,
+  attackStyle?: string,
 ): AttackVariant {
-  const abilityId = ability?.id;
-  const label = `${ability?.name ?? ''} ${eventLabel ?? ''}`.toLowerCase();
-
-  if (unit && isBeastCombatUnit(unit)) {
-    if (abilityId === 'beast_pounce' || /pounce|leap/.test(label)) return 'bite';
-    if (abilityId === 'beast_maul' || /maul|claw|rend|rake|bite|fang/.test(label)) return 'claw';
-    if (abilityId === 'beast_charge' || /charge|gore|slam|stomp/.test(label)) return 'slam';
-    if (abilityId === 'beast_firebreath' || abilityId === 'beast_venom' || /breath|spit|venom/.test(label)) {
-      return 'cast';
-    }
-    return isMelee ? 'claw' : 'cast';
-  }
-
-  if (hasCombo) return 'combo';
-  if (ability?.healsTarget || ability?.grantsShield) return 'cast';
-  if (isAoE) return 'slam';
-  if (abilityId === 'bolter_shot' || abilityId === 'ally_spear') return 'thrust';
-  if (abilityId === 'void_stiletto') return 'overhead';
-  if (abilityId === 'promethium_salvo' || abilityId === 'orbital_lance') return 'slam';
-  if (abilityId && /igniter|sanction|edict|arc|proof|breach|decree/.test(abilityId)) {
-    return 'cast';
-  }
-
-  const weapon = unit ? resolveUnitLoadout(unit, campaign).weapon : 'none';
-  switch (weapon) {
-    case 'sword':
-      return isMelee ? 'slash' : 'overhead';
-    case 'trident':
-      return 'thrust';
-    case 'axe':
-    case 'halberd':
-      return 'cleave';
-    case 'staff':
-    case 'scroll':
-      return 'cast';
-    default:
-      return isMelee ? 'slash' : 'cast';
-  }
+  return resolveArenaAttackVariant({
+    attackStyle,
+    isBeast: Boolean(unit && isBeastCombatUnit(unit)),
+    abilityId: ability?.id,
+    label: `${ability?.name ?? ''} ${eventLabel ?? ''}`.toLowerCase(),
+    isMelee,
+    isAoE,
+    hasCombo,
+    isSupport: Boolean(ability?.healsTarget || ability?.grantsShield),
+    weapon: unit ? resolveUnitLoadout(unit, campaign).weapon : 'none',
+  });
 }
 
 /**
@@ -1441,6 +1601,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const [paused, setPaused] = useState<boolean>(false);
   const cameraPreset = arenaPrefs.preset;
   const speed = arenaPrefs.speed;
+  // The render loop closes over its first render's state; mirror the show
+  // speed so the animation clock follows the 1×/2× toggle live (Wave 95).
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
   const [webglError, setWebglError] = useState<string | null>(null);
   // The title card no longer eats the first exchange: auto-play waits for it,
   // and reduced motion skips it entirely.
@@ -1492,8 +1656,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const verdictHeadRootRef = useRef<THREE.Object3D | null>(null);
   const verdictHeadBaselineRef = useRef<number | null>(null);
   const verdictViewRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  /** Wave 95 — sampled verdict contact anchor, live from the strike beat on. */
+  const verdictContactRef = useRef<VerdictContactAnchor | null>(null);
   const lastSpectacleVerdictRef = useRef(combat.spectacleVerdict);
   const lastSpectacleEpochRef = useRef(loadEpoch);
+  /** Wave 95 (W2-ANIM-MOTION-PROOF-01) — additive, read-only verdict beat
+   * markers feeding the per-frame data-animation-phase + window.__arenaAnimProbe. */
+  const verdictBeatRef = useRef<'none' | 'wind-up' | 'strike' | 'settled' | 'restored'>('none');
+  const verdictSettledRef = useRef(false);
+  const verdictRestoredUntilRef = useRef(0);
+  /** Show-clock time at which the mixer first reported the verdict clip `held`; -1 while not held. */
+  const verdictHeldSinceRef = useRef(-1);
   const humiliationPropsRef = useRef<THREE.Object3D[]>([]);
   const trialVerdictAutoOpenedRef = useRef<string | null>(null);
 
@@ -1585,6 +1758,18 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   );
   const barkerFeed = useMemo(() => barkerLines(narrativeInput), [narrativeInput]);
   const crowd = useMemo(() => deriveCrowd(narrativeInput), [narrativeInput]);
+  // Wave 96 (W2-PSY-91A) — the thumb remembers. The live price faces read the
+  // same pure `verdictPayout` math the engine stamps on the bout when the thumb
+  // falls: the satiety ladder from the last three verdicts + the pre-thumb chant.
+  const verdictPreviews = useMemo(() => {
+    const recentChoices = normalizeVerdictHistory(campaign.arenaVerdictHistory).map((entry) => entry.choice);
+    const input = { recentChoices, crowd, demand: combat.crowdDemand ?? null };
+    return {
+      spare: verdictPayout('spare', input),
+      slay: verdictPayout('slay', input),
+      humiliate: verdictPayout('humiliate', input),
+    };
+  }, [campaign.arenaVerdictHistory, crowd, combat.crowdDemand]);
   const crowdView = useMemo(() => crowdVerdict(crowd), [crowd]);
   const crowdIntensity = useMemo(
     () => Math.max(0, Math.min(1, stadiumFervor(crowd))),
@@ -1756,9 +1941,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   useEffect(() => {
     if (!arenaShow) return;
     if (combat.phase !== 'victory' && combat.phase !== 'defeat') return;
+    // Wave 96 (W2-AUDIO-16) — the verdict card is the only place the thumbs
+    // choice can be made, so the terminal horn must not fire while a
+    // spectacle verdict is pending (the card owns the sound; the bed keeps
+    // running). On 'slay' / 'humiliate' the finisher score takes over and
+    // plays nothing here; only 'spare' keeps today's victory fanfare.
+    if (combat.phase === 'victory' && combat.spectacle && !combat.spectacleVerdict) return;
     const key = `${combat.phase}|${arenaShow.elapsedMs}`;
     if (arenaTerminalRef.current === key) return;
     arenaTerminalRef.current = key;
+    const verdict = combat.spectacleVerdict;
+    if (combat.phase === 'victory' && combat.spectacle && verdict !== 'spare') return;
     try {
       arenaAudio.stopArenaAmbience();
       arenaAudio.playArenaHorn(combat.phase === 'victory' ? 'victory' : 'defeat');
@@ -1766,7 +1959,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     } catch {
       // Sound is a nicety.
     }
-  }, [arenaShow, combat.phase]);
+  }, [arenaShow, combat.phase, combat.spectacle, combat.spectacleVerdict]);
 
   // Wave 2 — the mob answers a slipping verdict: a restless cavea murmurs, a
   // bored cavea starts to boo. Rising bands stay with the existing cheer/surge
@@ -2340,6 +2533,58 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       lastRenderDuration = t1 - t0;
     };
 
+    // Wave 95 (W2-ANIM-MOTION-PROOF-01) — read-only animation probe. One
+    // JSON-safe read of what the live mixers are actually doing; it mirrors
+    // HighResCastLibrary.updateAnimations' aggregation (playing wins over held)
+    // and never writes to the scene, the controllers or the DOM.
+    const animProbe = () => {
+      const library = ctx.highResCast;
+      const animators: Array<SkinnedAnimatorProbe & {
+        unitId: string; modelId: ArenaActor['skeletalModelId'];
+      }> = [];
+      if (library) {
+        for (const [unitId, actor] of actors) {
+          const described = library.describeAnimator(actor.rig.root);
+          if (!described) continue;
+          animators.push({ unitId, modelId: actor.skeletalModelId ?? null, ...described });
+        }
+      }
+      let verdictName: string | null = null;
+      let verdictTime = 0;
+      let verdictState: 'idle' | 'playing' | 'held' = 'idle';
+      let verdictCount = 0;
+      for (const animator of animators) {
+        if (!animator.verdict) continue;
+        verdictCount += 1;
+        if (!verdictName) {
+          verdictName = animator.verdict;
+          verdictTime = animator.verdictTime;
+        }
+        if (animator.verdictState === 'playing') verdictState = 'playing';
+        else if (animator.verdictState === 'held' && verdictState === 'idle') verdictState = 'held';
+      }
+      const bearer = verdictClipRef.current;
+      if (bearer && library) {
+        const bearerTime = library.verdictClipTime(bearer.root);
+        if (bearerTime !== null) verdictTime = bearerTime;
+      }
+      return {
+        t: performance.now(),
+        phase: container.getAttribute('data-animation-phase'),
+        beat: verdictBeatRef.current,
+        reduced: prefersReducedMotion(),
+        showSpeed: arenaShowLiveRef.current ? speedRef.current : 1,
+        animators,
+        verdict: {
+          name: verdictName,
+          time: verdictTime,
+          state: verdictState,
+          count: verdictCount,
+        },
+      };
+    };
+    (window as unknown as { __arenaAnimProbe?: unknown }).__arenaAnimProbe = animProbe;
+
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       // Software WebGL: throttle to the last frame cost, but never gate real
@@ -2368,7 +2613,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // The slayed opponent's fall also hangs in slow motion for a beat; the
       // same animDt feeds the skinned mixer and the VFX timeline.
       const fatalitySlow = !reduced && performance.now() < fatalitySlowUntilRef.current;
-      const animDt = finisherSlow || fatalitySlow ? dt * FINISHER_SLOWMO : dt;
+      const scaledAnimDt = finisherSlow || fatalitySlow ? dt * FINISHER_SLOWMO : dt;
+      // Wave 95 (W2-ARENA-CONTACT-01) — the 2× show speed scales the engine
+      // accumulator and must scale the animation clock with it. Otherwise the
+      // same swing reaches its authored contact key twice as late in engine
+      // time and the hit reaction lands after the blade. The verdict / hold
+      // clocks (show not live) keep their existing 1× choreography.
+      const showSpeed = arenaShowLiveRef.current ? speedRef.current : 1;
+      const animDt = scaledAnimDt * showSpeed;
       // Wave 8 — the Action director keeps easing (more slowly under reduced
       // motion) while it follows living fighters; preset snaps still finish
       // immediately under reduced motion.
@@ -2414,7 +2666,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           theatreMarkersHiddenRef.current = false;
           container.setAttribute('data-arena-inworld-markers', 'visible');
         }
-        actor.ctrl.update(animDt, clock.elapsed, reduced);
+        // ActorAnimController clamps one step to 50 ms. Under 2× a slow frame
+        // (e.g. 30 fps → 66 ms) would silently fall back to 1× clip time, so
+        // split the frame into controller-sized steps; the pose and state
+        // still land exactly on `animDt` of animation time.
+        let remainingAnim = animDt;
+        while (remainingAnim > 1e-6) {
+          const animStep = Math.min(0.05, remainingAnim);
+          actor.ctrl.update(animStep, clock.elapsed, reduced);
+          remainingAnim -= animStep;
+        }
         // Safety net: a trail is only meaningful during a swing. If the beat
         // queue was starved (software-GL stall, hit interrupting the wind-up)
         // this guarantees the ribbon is hidden again.
@@ -2517,6 +2778,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         container.setAttribute('data-battle-skeletal-states', JSON.stringify(skeletal.states));
         if (verdictClipRef.current) {
           container.setAttribute('data-arena-verdict-clip-state', skeletal.verdictClipState);
+          // Wave 95 — live clip time straight from the verdict action, written
+          // only when the displayed millisecond changes.
+          const clipTime = ctx.highResCast?.verdictClipTime(verdictClipRef.current.root);
+          if (clipTime !== null && clipTime !== undefined) {
+            const clipTimeText = clipTime.toFixed(3);
+            if (container.getAttribute('data-arena-verdict-clip-time') !== clipTimeText) {
+              container.setAttribute('data-arena-verdict-clip-time', clipTimeText);
+            }
+          }
         }
         if (verdictHeadRootRef.current) {
           const headY = ctx.highResCast?.sampleBoneWorldY(verdictHeadRootRef.current);
@@ -2529,6 +2799,61 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           const rect = verdictFigureScreenRect(camera, verdictClipRef.current.root, viewRect);
           if (rect) container.setAttribute('data-arena-verdict-victim-rect', rect);
           else container.removeAttribute('data-arena-verdict-victim-rect');
+        }
+      }
+      // Wave 95 (W2-ARENA-CONTACT-01) — after every skeletal update, re-read
+      // the verdict's contact anchor from the fallen body's current pose so
+      // the exposed point / screen position / inside-rect answer follow the
+      // body through the strike beat (flinch + last_breath), not a frozen
+      // pre-strike snapshot.
+      const contactAnchor = verdictContactRef.current;
+      if (contactAnchor) {
+        reportVerdictContact(container, camera, contactAnchor, verdictViewRef.current);
+      }
+
+      // Wave 95 (W2-ANIM-MOTION-PROOF-01) — animation-truth phase. Derived every
+      // frame from the mixer's real output (movingCount / verdictClipState)
+      // plus the verdict beat markers. Accepted order: wind-up →
+      // verdict-playing → strike → verdict-held → settled → restored. The
+      // strike-settled beat still fires at strikeDelay+0.85 (camera push); the
+      // 1.60/1.70 s clip only reaches `held` at strikeDelay+1.15/1.25, so the
+      // `settled` *label* waits for the held mixer frame plus a 0.25 s dwell.
+      // Nothing here drives the camera, the clip or the engine — it is a label.
+      if (skeletal) {
+        const mixerAdvancing = skeletal.animatorCount > 0 && skeletal.movingCount > 0;
+        const beat = verdictBeatRef.current;
+        let phase: string;
+        if (skeletal.animatorCount === 0) {
+          phase = 'idle';
+        } else if (verdictClipRef.current) {
+          if (skeletal.verdictClipState === 'held') {
+            if (verdictHeldSinceRef.current < 0) verdictHeldSinceRef.current = clock.elapsed;
+            phase = verdictSettledRef.current && clock.elapsed - verdictHeldSinceRef.current >= 0.25
+              ? 'settled'
+              : 'verdict-held';
+          } else {
+            verdictHeldSinceRef.current = -1;
+            if (skeletal.verdictClipState !== 'playing' || !mixerAdvancing) phase = 'verdict-stalled';
+            else if (beat === 'strike' || beat === 'settled') phase = 'strike';
+            else phase = 'verdict-playing';
+          }
+        } else if (beat === 'strike' || beat === 'settled') {
+          phase = verdictSettledRef.current ? 'settled' : 'strike';
+        } else if (beat === 'wind-up') {
+          // Pre-clip wind-up: the beat is the truth here (the companion clip
+          // has not started yet, so verdictClipState is still `idle`).
+          phase = 'wind-up';
+        } else if (beat === 'restored' && clock.elapsed < verdictRestoredUntilRef.current) {
+          phase = 'restored';
+        } else {
+          if (beat === 'restored') {
+            verdictBeatRef.current = 'none';
+            verdictSettledRef.current = false;
+          }
+          phase = mixerAdvancing ? 'show' : 'show-stalled';
+        }
+        if (container.getAttribute('data-animation-phase') !== phase) {
+          container.setAttribute('data-animation-phase', phase);
         }
       }
 
@@ -2703,6 +3028,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       ctx.highResCast?.dispose();
       ctx.highResCast = undefined;
       ctx.refreshHighRes = undefined;
+      const probeWindow = window as unknown as { __arenaAnimProbe?: unknown };
+      if (probeWindow.__arenaAnimProbe === animProbe) delete probeWindow.__arenaAnimProbe;
+      verdictBeatRef.current = 'none';
+      verdictSettledRef.current = false;
+      verdictRestoredUntilRef.current = 0;
+      verdictHeldSinceRef.current = -1;
       for (const attr of [
         'data-battle-highres-eligible',
         'data-battle-highres-applied',
@@ -2713,6 +3044,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         'data-battle-skeletal-moving',
         'data-battle-skeletal-motion',
         'data-battle-skeletal-states',
+        'data-animation-phase',
+        'data-arena-verdict-clip',
+        'data-arena-verdict-clip-state',
+        'data-arena-verdict-clip-time',
         'data-arena-ritual-level',
         'data-arena-inworld-markers',
       ]) container.removeAttribute(attr);
@@ -3186,6 +3521,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               isMelee,
               Boolean(ev.isAoE),
               comboUnits.has(ev.unitId),
+              ev.attackStyle,
             );
             const power = Math.min(
               2.6,
@@ -3204,6 +3540,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               variant,
               forceRestart: true,
             });
+            // Wave 95 (W2-ARENA-CONTACT-01) — wall-clock time from this swing's
+            // start to its authored contact key: the same fraction the engine's
+            // `hit` is scheduled on, measured in animation time and divided by
+            // the show speed because the animation clock now scales with it.
+            const showSpeedNow =
+              arenaShowLiveRef.current && speedRef.current > 0 ? speedRef.current : 1;
+            const contactDelay = Math.max(
+              0.03,
+              contactSeconds(
+                variant,
+                actor ? actor.ctrl.getSnapshot().stateDuration : ATTACK_CLIP_DURATION_SECONDS,
+                unit && isBeastCombatUnit(unit) ? 'quadruped' : 'humanoid',
+              ) / showSpeedNow,
+            );
             if (actor) {
               const attackDuration = actor.ctrl.getSnapshot().stateDuration;
               // Sheathe the trail once the swing settles — from the render-clock
@@ -3224,7 +3574,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 const attackerFeet = fromTilePos;
                 const fallbackChest = dest;
                 ctx.pendingFx.push({
-                  at: ctx.elapsed + Math.max(0.08, attackDuration * 0.4),
+                  at: ctx.elapsed + contactDelay,
                   run: () => {
                     const attacker = actors.get(ev.unitId);
                     const liveTarget = ev.targetUnitId ? actors.get(ev.targetUnitId) : undefined;
@@ -3277,22 +3627,48 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 });
               }
             }
+            // The strike's own VFX belong to the contact frame too, not to the
+            // moment the swing was announced (P0-1: arc at t=0, every hit burst
+            // at attackDuration·0.4 = 208 ms).
             if (isMelee) {
-              vfx.spawnSlashArc({ origin: dest, element: elem, scale: 1.25 });
+              ctx.pendingFx.push({
+                at: ctx.elapsed + contactDelay,
+                run: () => {
+                  vfx.spawnSlashArc({ origin: dest, element: elem, scale: 1.25 });
+                },
+              });
             } else {
-              vfx.spawnProjectile({
-                from: origin,
-                to: dest,
-                element: elem,
-                arcHeight: ev.isAoE ? 1.5 : 0.75,
-                spawnHitBurstOnImpact: true,
+              // The bolt arrives on the contact frame: launch it one short
+              // flight before the key (mid-cast), so the travel time is the
+              // cast's remaining lead instead of extra lag after the hit.
+              // Launching at t=0 was the Wave-94 finding; launching at the key
+              // with an auto flight would land the burst after the reaction.
+              const flight = Math.min(0.18, Math.max(0.06, contactDelay * 0.5));
+              ctx.pendingFx.push({
+                at: ctx.elapsed + Math.max(0, contactDelay - flight),
+                run: () => {
+                  vfx.spawnProjectile({
+                    from: origin,
+                    to: dest,
+                    element: elem,
+                    arcHeight: ev.isAoE ? 1.5 : 0.75,
+                    duration: flight,
+                    spawnHitBurstOnImpact: true,
+                  });
+                },
               });
             }
             if (ev.isAoE) {
-              vfx.spawnShockwaveRing({
-                position: tilePos.clone().add(new THREE.Vector3(0, 0.08, 0)),
-                element: elem,
-                maxRadius: 2.8,
+              const ringPos = tilePos.clone().add(new THREE.Vector3(0, 0.08, 0));
+              ctx.pendingFx.push({
+                at: ctx.elapsed + contactDelay,
+                run: () => {
+                  vfx.spawnShockwaveRing({
+                    position: ringPos,
+                    element: elem,
+                    maxRadius: 2.8,
+                  });
+                },
               });
             }
             break;
@@ -3699,6 +4075,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     });
     const strikeDelay = finisherImpactDelay(finisher);
     const resolveDelay = strikeDelay + 1.95;
+    // Wave 96 (W2-AUDIO-16) — the finisher's score is a pure timeline keyed
+    // off the resolved strike delay (s = round(strikeDelay * 1000) ms). Every
+    // cue offset below comes from finisherSoundTimeline, never from a literal.
+    const s = Math.round(strikeDelay * 1000);
+    const sound = finisherSoundTimeline(finisher.id, cineKind, humTargets[0]?.propId);
+    containerRef.current?.setAttribute('data-arena-audio-beats', '');
+    // Wave 95 — reset the animation-truth beat markers for this verdict cine.
+    verdictBeatRef.current = 'wind-up';
+    verdictSettledRef.current = false;
+    verdictRestoredUntilRef.current = 0;
+    verdictHeldSinceRef.current = -1;
 
     const token = ++fatalityTokenRef.current;
     const reduced = prefersReducedMotion();
@@ -3799,6 +4186,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       for (const marker of saved.actor.markers) marker.visible = false;
       saved.actor.rig.root.visible = saved.actor === attacker || cineVictims.includes(saved.actor);
     }
+    // W2-VERDICT-SAFE-FRAME-01 — silhouette samples for the verdict poster.
+    // Taken after the restage so the solver fits the figures the audience
+    // actually sees at the strike, not the pre-cinematic scatter.
+    const posterPoints = sampleVerdictPosterPoints(
+      [
+        { root: attacker.rig.root, isAttacker: true },
+        ...cineVictims.map((actor) => ({ root: actor.rig.root, isAttacker: false })),
+      ],
+      cineKind === 'humiliation',
+    );
     // Wind-up baseline for "The Last Breath": world Y of the condemned head in
     // the held defeat pose, read before any verdict clip can move it.
     verdictHeadRootRef.current = victim.rig.root;
@@ -3814,8 +4211,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     mid.y = 0;
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
     if (side.dot(ctx.camera.position.clone().sub(mid)) < 0) side.negate();
-    const hitPoint = victimSpot.clone();
-    hitPoint.y = victim.isBeast ? 1.05 : 1.25;
     const midHeight = victim.isBeast ? 0.95 : 1.05;
     const lineupSpread = cineVictims.length - 1;
     // Wave two — "the house answers the verdict". The verdict camera is planned
@@ -3833,6 +4228,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       midHeight,
       lineupSpread,
       aspect: ctx.camera.aspect,
+      poster: {
+        points: posterPoints,
+        topShare: VERDICT_POSTER.bandShare[cineKind],
+        establishTopShare: VERDICT_POSTER.establishTopShare,
+        gapShare: VERDICT_POSTER.gapShare,
+        sideMarginShare: VERDICT_POSTER.sideMarginShare,
+        bottomShare: VERDICT_POSTER.bottomShare,
+      },
     });
     const establish = new THREE.Vector3(verdictCam.establish.pos.x, verdictCam.establish.pos.y, verdictCam.establish.pos.z);
     const establishTarget = new THREE.Vector3(verdictCam.establish.target.x, verdictCam.establish.target.y, verdictCam.establish.target.z);
@@ -4022,6 +4425,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       });
       if (cineKind === 'fatality') attacker.ctrl.setWeaponTrail(true);
       if (!reduced) ctx.vfx.spawnGroundDust({ position: attackerSpot, radius: 0.7 });
+      // Wave 96 — the wind-up riser: the timeline's riser lead minus the real
+      // attack start (imperial 362 − 50 = 312 ms; every style stays ≤ 500 ms).
+      try {
+        const riserCue = sound.find((cue) => cue.beat === 'riser');
+        if (riserCue) arenaAudio.playArenaCue('swing_riser', { volume: riserCue.volume, delayMs: Math.max(0, riserCue.atMs - Math.round(attackStart * 1000)) });
+      } catch { /* sound is a nicety */ }
     });
 
     // Wave 93 — "The Last Breath": the condemned pushes up on a companion,
@@ -4068,18 +4477,58 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Beat 2 - the killing blow. The title lands on the selected clip's own
     // contact key (overhead .56 / cleave .55 / thrust .48 / bite .50), not early.
     beat(strikeDelay, () => {
-      // Give the contact frame its blow: the style's cue stack lands with the VFX.
+      verdictBeatRef.current = 'strike';
+      // Wave 96 (W2-AUDIO-16) — the strike beat schedules the whole 0–480 ms
+      // subtree on the audio clock (contact stack with per-cue gain and 18 ms
+      // stagger, then apex / hush / fall / clatter, or the mockery prop /
+      // laugh / razz / fall). Offsets are cue.atMs − s; nothing is literal.
       try {
-        for (const cue of finisherContactCues(finisher.id, cineKind)) arenaAudio.playArenaCue(cue);
+        for (const cue of sound.filter((entry) => entry.atMs >= s && entry.atMs < s + 620)) {
+          arenaAudio.playArenaCue(cue.cue, { volume: cue.volume, delayMs: cue.atMs - s });
+        }
       } catch {
         /* sound is a nicety */
       }
+      if (cineKind === 'fatality') {
+        try { arenaAudio.stopArenaAmbience(); } catch { /* sound is a nicety */ }
+      }
+      containerRef.current?.setAttribute(
+        'data-arena-audio-beats',
+        cineKind === 'fatality' ? 'riser,contact,apex,hush,fall,clatter' : 'riser,prop,laugh,razz,fall',
+      );
       setFatalityCine((current) =>
         current
           ? { ...current, stage: 'strike', reaction: cineKind === 'humiliation' ? 'laugh' : 'cheer' }
           : current
       );
       fatalitySlowUntilRef.current = performance.now() + 1700;
+      // Wave 95 (W2-ARENA-CONTACT-01) — the strike's spatial anchor is a
+      // point sampled off the fallen victim's posed torso/head right here,
+      // then re-sampled every frame through the strike beat. The old fixed
+      // `victimSpot.y + 1.25` floated in front of the body once the defeat
+      // hold pitched it down to the sand.
+      let contactAnchor = verdictContactRef.current;
+      if (!contactAnchor || contactAnchor.root !== victim.rig.root) {
+        contactAnchor = {
+          root: victim.rig.root,
+          point: new THREE.Vector3(
+            victimSpot.x,
+            victimSpot.y + (victim.isBeast ? 0.55 : 0.6),
+            victimSpot.z,
+          ),
+          scratch: new THREE.Vector3(),
+          bone: 'fallback',
+        };
+        verdictContactRef.current = contactAnchor;
+      }
+      if (!verdictViewRef.current) {
+        const contactView = containerRef.current?.getBoundingClientRect();
+        verdictViewRef.current = contactView
+          ? { left: contactView.left, top: contactView.top, width: contactView.width, height: contactView.height }
+          : null;
+      }
+      reportVerdictContact(containerRef.current, ctx.camera, contactAnchor, verdictViewRef.current);
+      const contactPoint = contactAnchor.point;
       if (cineKind === 'humiliation') {
         // The mockery rigs pop on at the strike. No blade, no blood: pink
         // confetti lands over the already fallen. Do not play the upright hit
@@ -4115,11 +4564,6 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         // The tiers answer the thumb at the contact beat: a wave and a laugh.
         // Mockery answers with the double-back laugh, not the stately victory ola.
         ctx.stadium.triggerCrowdWave?.('laugh');
-        try {
-          arenaAudio.playArenaCrowd('laugh');
-        } catch {
-          /* sound is a nicety */
-        }
         return;
       }
       // If the bout already left the victim in defeat, keep that pose. A hit
@@ -4135,7 +4579,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       if (!reduced) {
         if (finisher.slashScale > 0) {
           ctx.vfx.spawnSlashArc({
-            origin: hitPoint,
+            origin: contactPoint,
             directionYaw: attackerYaw,
             element: finisher.element,
             color: finisher.accent,
@@ -4144,15 +4588,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           });
         }
         ctx.vfx.spawnHitBurst({
-          position: hitPoint,
+          position: contactPoint,
           element: finisher.element,
           color: finisher.accent,
           count: finisher.burstCount,
           speed: 4.2,
           duration: 0.55,
         });
-        ctx.vfx.spawnClashSparks({ position: hitPoint, element: finisher.element, power: 2.6, direction: dir.clone() });
-        ctx.vfx.spawnBloodMist({ position: hitPoint, power: 1.7 });
+        ctx.vfx.spawnClashSparks({ position: contactPoint, element: finisher.element, power: 2.6, direction: dir.clone() });
+        ctx.vfx.spawnBloodMist({ position: contactPoint, power: 1.7 });
         ctx.shakeStrength = Math.max(ctx.shakeStrength, 2.6);
         ctx.shakeUntil = ctx.elapsed + 0.32;
         ctx.desiredCamPos.copy(strikePos);
@@ -4163,22 +4607,64 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       // The tiers answer the thumb at the contact beat: a wave and a cheer.
       // The fatality keeps the original full-lap victory ola.
       ctx.stadium.triggerCrowdWave?.('cheer');
-      try {
-        arenaAudio.playArenaCrowd('cheer');
-      } catch {
-        /* sound is a nicety */
-      }
     });
+
+    // Wave 96 (W2-AUDIO-16) — the cadence hand-over: the brass sting lands
+    // from its own beat (strike + 0.62 s, delayMs 0) and appends ',sting' to
+    // the DOM beat list. The humiliation run has no sting; its razz was
+    // already scheduled on the strike beat's audio clock.
+    const stingCue = sound.find((cue) => cue.beat === 'sting');
+    if (stingCue) {
+      beat(strikeDelay + 0.62, () => {
+        try {
+          arenaAudio.playArenaCue('brass_sting', { volume: stingCue.volume });
+        } catch {
+          /* sound is a nicety */
+        }
+        containerRef.current?.setAttribute(
+          'data-arena-audio-beats',
+          'riser,contact,apex,hush,fall,clatter,sting',
+        );
+      });
+    }
 
     // Diagnostics only — once the push-in has settled (~0.85 s at the render
     // loop's lerp rate), record the real strike camera state for live checks.
     beat(strikeDelay + 0.85, () => {
+      // Wave 95 — the animation-truth beat marker (set before the reduced
+      // motion early-return: the timeline still settles without a camera push).
+      verdictBeatRef.current = 'settled';
+      verdictSettledRef.current = true;
       reportFallenPose();
       if (reduced) return;
       containerRef.current?.setAttribute(
         'data-arena-verdict-camera',
         describeVerdictCameraStage('strike', ctx.camera.position, ctx.controls.target, ctx.camera.fov),
       );
+      // Diagnostics only — where the poster band ends and the real projected
+      // silhouettes sit, so a live check can prove the gap without reading CSS.
+      const extent = verdictPosterExtent(
+        ctx.camera.position,
+        ctx.controls.target,
+        ctx.camera.fov,
+        ctx.camera.aspect,
+        posterPoints,
+      );
+      const view = verdictViewRef.current;
+      if (extent && view) {
+        const band = VERDICT_POSTER.bandShare[cineKind];
+        containerRef.current?.setAttribute(
+          'data-arena-verdict-poster-fit',
+          JSON.stringify({
+            band: Number(band.toFixed(3)),
+            top: Number(extent.top.toFixed(3)),
+            gapPx: Math.round((extent.top - band) * view.height),
+            leftPx: Math.round(extent.left * view.width),
+            rightPx: Math.round((1 - extent.right) * view.width),
+            bottomPx: Math.round((1 - extent.bottom) * view.height),
+          }),
+        );
+      }
     });
 
     // Beat 3 - the body drops; the second, wider gold ring sells the arena hit.
@@ -4210,27 +4696,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         maxRadius: 2.25,
         duration: 0.62,
       });
-      ctx.vfx.spawnBloodMist({ position: hitPoint, power: 1.1 });
+      ctx.vfx.spawnBloodMist({ position: verdictContactRef.current?.point ?? victimSpot, power: 1.1 });
       ctx.vfx.spawnGroundDust({ position: victimSpot, radius: 1.15 });
     });
 
     // Final beat - give the arena, camera, cast and verdict buttons back.
     beat(resolveDelay, () => {
+      verdictBeatRef.current = 'restored';
+      verdictRestoredUntilRef.current = ctx.elapsed + 0.9;
       clearHumiliationProps();
       for (const actor of cineVictims) ctx.highResCast?.releaseVerdictClip(actor.rig.root);
       verdictClipRef.current = null;
       verdictHeadRootRef.current = null;
       verdictHeadBaselineRef.current = null;
       verdictViewRef.current = null;
+      verdictContactRef.current = null;
       containerRef.current?.removeAttribute('data-arena-verdict-clip');
       containerRef.current?.removeAttribute('data-arena-verdict-clip-state');
+      containerRef.current?.removeAttribute('data-arena-verdict-clip-time');
       containerRef.current?.removeAttribute('data-arena-verdict-head-y');
       containerRef.current?.removeAttribute('data-arena-verdict-head-baseline');
       containerRef.current?.removeAttribute('data-arena-verdict-victim-rect');
+      containerRef.current?.removeAttribute('data-arena-verdict-contact-bone');
+      containerRef.current?.removeAttribute('data-arena-verdict-contact-point');
+      containerRef.current?.removeAttribute('data-arena-verdict-contact-screen');
+      containerRef.current?.removeAttribute('data-arena-verdict-contact-rect');
+      containerRef.current?.removeAttribute('data-arena-verdict-contact-inside-rect');
       containerRef.current?.removeAttribute('data-arena-cinematic-gear');
       containerRef.current?.removeAttribute('data-arena-verdict-camera');
       containerRef.current?.removeAttribute('data-arena-verdict-fallen');
       containerRef.current?.removeAttribute('data-arena-verdict-flinch');
+      containerRef.current?.removeAttribute('data-arena-verdict-poster-fit');
       fatalitySlowUntilRef.current = 0;
       finisherCamRef.current = 0;
       for (const saved of savedActors) {
@@ -4262,6 +4758,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       ctx.desiredTarget.copy(savedCamera.desiredTarget);
       ctx.desiredFov = savedCamera.desiredFov;
       ctx.cameraAnimating = savedCamera.cameraAnimating;
+      // Wave 96 — the bed returns with the arena: only the fatality stopped it
+      // at the strike (the humiliation run never stopped the room).
+      if (cineKind === 'fatality') {
+        try { arenaAudio.startArenaAmbience(crowdIntensityRef.current); } catch { /* sound is a nicety */ }
+      }
       setFatalityCine(null);
       setArenaOverlay(previousOverlay);
     });
@@ -4503,6 +5004,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     combat.units.find((u) => u.faction === 'player');
   const spectacleLeadName =
     combat.spectatorBout?.fighter.name ?? arenaShowLeader?.name ?? 'your champion';
+  // Wave 94 — the dose ladder is keyed to the fighter the engine actually
+  // doses; legacy spectator bouts have no runtime counts and read as 0.
+  const spectacleDoseLeadId = combat.spectatorBout
+    ? combat.spectatorBout.fighter.kind === 'madchen'
+      ? combat.spectatorBout.fighter.heirId ?? combat.spectatorBout.fighter.id
+      : combat.spectatorBout.fighter.id
+    : arenaShowLeader?.id ?? '';
+  const spectacleDosesUsed = (substance: SpectacleSubstance) =>
+    spectacleDoseCount(combat, spectacleDoseLeadId, substance);
   // The engine sabotages the first *living* opponent; the label must name the
   // same target or the player cannot tell who was poisoned.
   const spectacleSabotageTargetName =
@@ -4523,6 +5033,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     ? Math.min(100, madchenBloodlust(madchenMeterHeir) + madchenFallenEnemies * 10)
     : 0;
   const madchenBloodlustState = madchenBloodlustTier(madchenBloodlustValue);
+  // Wave 95 (task-45 handoff) — First Blood caption for a Mädchen bout against
+  // the Ludi's male Unterkind: the bout is terminal the moment it reaches
+  // `victory`, but the verdict settlement (which stamps `firstBloodCycle`) may
+  // not have run yet and `spectacleVerdict` can still be undefined on the
+  // MORS frame. Derive "sealed" from the bout itself so the HUD stops saying
+  // "awaits" on the terminal frame and never pre-empts the live bout.
+  const madchenFirstBloodSealed =
+    combat.phase === 'victory' &&
+    combat.spectatorBout?.category === 'unterkind_practice' &&
+    combat.spectatorBout?.victim?.gender === 'male' &&
+    madchenBoutFighter !== undefined;
   const spectacleResultLine =
     combat.phase === 'victory'
       ? isOwnSpectacle
@@ -4548,6 +5069,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     Math.min(100, (campaign.arenaRecord?.arenaFame ?? 0) + (grade?.fameDelta ?? 0)),
   );
   const verdictGiven = Boolean(combat.spectacleVerdict);
+  const verdictReceipt =
+    verdictGiven &&
+    combat.spectacleVerdictPayout &&
+    combat.spectacleVerdictPayout.choice === combat.spectacleVerdict
+      ? combat.spectacleVerdictPayout
+      : null;
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
 
@@ -4901,7 +5428,27 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         <div className="space-y-3">
           <p className="font-mono-num text-[10px] text-[#A39887]">Dose {spectacleLeadName} or sabotage {spectacleSabotageTargetName} — the mob howls either way.</p>
           <div className="flex flex-wrap gap-1.5">
-            {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => (<button key={substance} type="button" data-testid={`arena-overlay-dose-${substance}`} onClick={() => onSpectacleDose(substance)} className={`${overlayChrome} border-[#3DA68F] bg-[#132622] text-[#7CE0C9]`}>{substance} · {substance === 'alcohol' ? '25 DA' : 'supply'}</button>))}
+            {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
+              const used = spectacleDosesUsed(substance);
+              const capped = used >= SPECTACLE_DOSE_CAP;
+              return (
+                <button
+                  key={substance}
+                  type="button"
+                  data-testid={`arena-overlay-dose-${substance}`}
+                  onClick={() => onSpectacleDose(substance)}
+                  disabled={capped}
+                  title={
+                    capped
+                      ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
+                      : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
+                  }
+                  className={`${overlayChrome} border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:cursor-not-allowed disabled:opacity-40`}
+                >
+                  {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
+                </button>
+              );
+            })}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(['chemical', 'alcohol', 'comfort'] as const).map((method) => (<button key={method} type="button" data-testid={`arena-overlay-sabotage-${method}`} onClick={() => onSpectacleSabotage(method)} className={`${overlayChrome} border-[#7A3030] bg-[#1F1215] text-[#F08E8E]`}>{method} · {method === 'comfort' ? '150 DA' : '120 DA'}</button>))}
@@ -4946,6 +5493,43 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   // usable floor), so the wager, interventions, verdict and conclude CTA are
   // always reachable. Safe-area insets keep the bill clear of notches and home
   // indicators; `dvh` tracks a moving browser chrome.
+  // W2-VERDICT-SAFE-FRAME-01 — the strike poster lives in a measured top band
+  // (VERDICT_POSTER.bandShare). Its duel line is wrapped/shrunk here so a long
+  // heir name is set in full without running off the viewport.
+  const verdictDuelVerb = fatalityCine?.kind === 'humiliation' ? 'humbles' : 'executes';
+  const verdictDuelLayout = fatalityCine?.stage === 'strike'
+    ? layoutVerdictDuel(fatalityCine.attackerName, verdictDuelVerb, fatalityCine.victimName, {
+        maxWidthPx:
+          Math.max(240, (typeof window === 'undefined' ? 1440 : window.innerWidth) * (1 - 2 * VERDICT_POSTER.sideMarginShare)),
+        maxFontPx: Math.min((typeof window === 'undefined' ? 900 : window.innerHeight) * 0.024, 24),
+        minFontPx: 11,
+        maxLines: 2,
+      })
+    : null;
+  const renderVerdictDuel = (testId: string, verbClass: string) => {
+    if (!verdictDuelLayout) return null;
+    return (
+      <div
+        data-testid={testId}
+        className="font-display uppercase tracking-[0.16em] text-[#F5DBA0] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]"
+        style={{ fontSize: `${verdictDuelLayout.fontSizePx}px`, lineHeight: 1.2 }}
+      >
+        {verdictDuelLayout.lines.map((line, lineIndex) => (
+          <span key={lineIndex} style={{ display: 'block' }}>
+            {line.split(new RegExp(`(${verdictDuelVerb})`, 'i')).map((part, partIndex) =>
+              part.toLowerCase() === verdictDuelVerb ? (
+                <span key={partIndex} className={verbClass}>{part}</span>
+              ) : (
+                <span key={partIndex}>{part}</span>
+              ),
+            )}
+            {' '}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <div
       ref={arenaRootRef}
@@ -5205,16 +5789,27 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               </span>
             </div>
           ) : (
-            <div className="absolute inset-x-0 top-[7vh] flex flex-col items-center gap-2 text-center">
-              <div data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-flare' : 'arena-fatality-flare'} className={`h-[2px] w-[min(760px,74vw)] origin-center bg-gradient-to-r from-transparent ${fatalityCine.kind === 'humiliation' ? 'via-[#FFB3D6] shadow-[0_0_28px_rgba(255,139,209,0.9)]' : 'via-[#F1C36A] shadow-[0_0_28px_rgba(255,183,73,0.9)]'} to-transparent`}></div>
-              <div data-testid="arena-fatality-move" data-cine-kind={fatalityCine.kind} className={`font-display text-[clamp(15px,1.9vw,27px)] uppercase tracking-[0.3em] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] ${fatalityCine.kind === 'humiliation' ? 'text-[#FFD0E6]' : 'text-[#F3C36B]'}`}>
+            <div
+              data-testid="arena-verdict-poster"
+              data-band-share={VERDICT_POSTER.bandShare[fatalityCine.kind]}
+              className="absolute inset-x-0 top-0 flex flex-col items-center justify-start text-center"
+              style={{
+                height: `${(VERDICT_POSTER.bandShare[fatalityCine.kind] * 100).toFixed(1)}vh`,
+                paddingTop: '1.1vh',
+                gap: '0.5vh',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-flare' : 'arena-fatality-flare'} className={`h-[2px] w-[min(760px,74vw)] shrink-0 origin-center bg-gradient-to-r from-transparent ${fatalityCine.kind === 'humiliation' ? 'via-[#FFB3D6] shadow-[0_0_28px_rgba(255,139,209,0.9)]' : 'via-[#F1C36A] shadow-[0_0_28px_rgba(255,183,73,0.9)]'} to-transparent`}></div>
+              <div data-testid="arena-fatality-move" data-cine-kind={fatalityCine.kind} className={`font-display uppercase tracking-[0.3em] drop-shadow-[0_3px_12px_rgba(0,0,0,.95)] ${fatalityCine.kind === 'humiliation' ? 'text-[#FFD0E6]' : 'text-[#F3C36B]'}`} style={{ fontSize: 'min(2.4vh, 27px)', lineHeight: 1.15 }}>
                 {fatalityCine.moveName}
               </div>
               <div
                 data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-word' : 'arena-fatality-word'}
                 className="font-display pb-1 font-black uppercase leading-[0.88] tracking-[0.02em]"
                 style={{
-                  fontSize: fatalityCine.kind === 'humiliation' ? 'clamp(48px, 9.6vw, 156px)' : 'clamp(58px, 13vw, 190px)',
+                  fontSize: fatalityCine.kind === 'humiliation' ? 'min(9.6vw, 11vh, 156px)' : 'min(13vw, 13.2vh, 190px)',
+                  lineHeight: 0.88,
                   backgroundImage: fatalityCine.kind === 'humiliation' ? 'linear-gradient(180deg, #FFF6E6 0%, #FFE29A 30%, #FF9BD1 68%, #B44BD6 100%)' : 'linear-gradient(180deg, #FFF4CF 0%, #F0C35C 42%, #D06232 70%, #8E2022 100%)',
                   WebkitBackgroundClip: 'text',
                   backgroundClip: 'text',
@@ -5226,21 +5821,17 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 {fatalityCine.kind === 'humiliation' ? 'HUMILIATION' : 'FATALITY'}
               </div>
               {fatalityCine.kind === 'humiliation' ? (
-                <div className="flex flex-col items-center gap-2">
-                  <div data-testid="arena-humiliation-props" className="font-display text-[clamp(16px,2.2vw,30px)] uppercase tracking-[0.14em] text-[#FFE6A8] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
+                <div className="flex flex-col items-center" style={{ gap: '0.4vh' }}>
+                  <div data-testid="arena-humiliation-props" className="font-display uppercase tracking-[0.14em] text-[#FFE6A8] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]" style={{ fontSize: 'min(2.2vw, 2.5vh, 30px)', lineHeight: 1.15 }}>
                     {fatalityCine.propLabel}
                   </div>
-                  <div data-testid="arena-humiliation-duel" className="font-display text-[clamp(13px,1.6vw,22px)] uppercase tracking-[0.16em] text-[#F5DBA0] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
-                    {fatalityCine.attackerName} <span className="text-[#FF9BD1]">humbles</span> {fatalityCine.victimName}
-                  </div>
-                  <div data-testid="arena-humiliation-crowd" className="font-mono-num text-[clamp(12px,1.4vw,19px)] italic text-[#FFB3D6] drop-shadow-[0_3px_10px_rgba(0,0,0,.95)]">
+                  {renderVerdictDuel('arena-humiliation-duel', 'text-[#FF9BD1]')}
+                  <div data-testid="arena-humiliation-crowd" className="font-mono-num italic text-[#FFB3D6] drop-shadow-[0_3px_10px_rgba(0,0,0,.95)]" style={{ fontSize: 'min(1.4vw, 2vh, 19px)', lineHeight: 1.2 }}>
                     The crowd roars with laughter — “{fatalityCine.crowdLine}”
                   </div>
                 </div>
               ) : (
-                <div data-testid="arena-fatality-duel" className="font-display text-[clamp(14px,1.8vw,24px)] uppercase tracking-[0.16em] text-[#F5DBA0] drop-shadow-[0_4px_14px_rgba(0,0,0,.95)]">
-                  {fatalityCine.attackerName} <span className="text-[#E9875B]">executes</span> {fatalityCine.victimName}
-                </div>
+                renderVerdictDuel('arena-fatality-duel', 'text-[#E9875B]')
               )}
             </div>
           )}
@@ -5311,9 +5902,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 <div className="h-full transition-all" style={{ width: `${madchenBloodlustValue}%`, background: madchenBloodlustState.colour }} />
               </div>
               <div className="mt-0.5 text-[9px] font-mono-num uppercase tracking-wider text-[#A39887]">
-                {madchenMeterHeir?.madchen?.firstBloodCycle === undefined
-                  ? 'First blood awaits'
-                  : `First blood · cycle ${madchenMeterHeir.madchen.firstBloodCycle}`}
+                {madchenMeterHeir?.madchen?.firstBloodCycle !== undefined
+                  ? `First blood · cycle ${madchenMeterHeir.madchen.firstBloodCycle}`
+                  : madchenFirstBloodSealed
+                    ? 'First blood sealed'
+                    : 'First blood awaits'}
               </div>
             </div>
           )}
@@ -6755,17 +7348,27 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#7CE0C9] mr-1">
                   Dose {spectacleLeadName}:
                 </span>
-                {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => (
-                  <button
-                    key={substance}
-                    type="button"
-                    data-testid={`spectacle-dose-${substance}`}
-                    onClick={() => onSpectacleDose(substance)}
-                    className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors"
-                  >
-                    {substance} · {substance === 'alcohol' ? '25 DA' : 'supply'}
-                  </button>
-                ))}
+                {(['alcohol', 'soma', 'nectar', 'dust'] as const).map((substance) => {
+                  const used = spectacleDosesUsed(substance);
+                  const capped = used >= SPECTACLE_DOSE_CAP;
+                  return (
+                    <button
+                      key={substance}
+                      type="button"
+                      data-testid={`spectacle-dose-${substance}`}
+                      onClick={() => onSpectacleDose(substance)}
+                      disabled={capped}
+                      title={
+                        capped
+                          ? `${substance} dose cap reached this bout (${used}/${SPECTACLE_DOSE_CAP}).`
+                          : `Dose ${used + 1} of ${SPECTACLE_DOSE_CAP} for ${spectacleLeadName}.`
+                      }
+                      className="px-2.5 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#132622]"
+                    >
+                      {substance} · Dose {used}/{SPECTACLE_DOSE_CAP} · {substance === 'alcohol' ? '25 DA' : 'supply'}
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#F08E8E] mr-1">
@@ -6948,54 +7551,149 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               )}
               <div data-arena-theatre-actions='true' className="flex flex-col items-center gap-2">
               {combat.phase === 'victory' && onSpectacleVerdict && (
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
-                    The Thumbs:
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="spectacle-verdict-spare"
-                    disabled={verdictGiven}
-                    title={
-                      verdictGiven
-                        ? 'The thumbs have already been given.'
-                        : 'Spare the fallen: +4 Ethics, −2 Dominance, −4 Suspicion unless the Imperator is sadistic.'
-                    }
-                    onClick={() => onSpectacleVerdict('spare')}
-                    className="px-3 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    spare · +4 ethics
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="spectacle-verdict-slay"
-                    disabled={verdictGiven || isArenaTrial}
-                    title={
-                      verdictGiven
-                        ? 'The thumbs have already been given.'
-                        : isArenaTrial
-                          ? 'Trial of the Thumb is nonlethal: the slay thumb is refused. Spare the fallen or humiliate them.'
-                          : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius.'
-                    }
-                    onClick={() => onSpectacleVerdict('slay')}
-                    className="px-3 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {isArenaTrial ? 'slay · forbidden in trial' : 'slay · −6 ethics'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="spectacle-verdict-humiliate"
-                    disabled={verdictGiven}
-                    title={
-                      verdictGiven
-                        ? 'The thumbs have already been given.'
-                        : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. On the next arena card the rivals\' side enters shaken: −2 attack, −1 armour. Spectacle rises.'
-                    }
-                    onClick={() => onSpectacleVerdict('humiliate')}
-                    className="px-3 py-1 rounded border border-[#D77AA8] bg-[#2A1524] text-[#FFB3D6] text-[10px] font-display uppercase hover:bg-[#3A1D32] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    humiliate · rivals −2 atk / −1 arm
-                  </button>
+                <div className="flex flex-col items-center gap-1.5">
+                  {!verdictGiven && verdictPreviews.humiliate.chant && (
+                    <div
+                      data-testid="spectacle-verdict-chant"
+                      data-chant={verdictPreviews.humiliate.chant}
+                      data-chant-favour={verdictPreviews.humiliate.chantFavour}
+                      className="max-w-2xl rounded border border-[#D4A44A]/50 bg-[#1A1409]/85 px-3 py-1.5 text-center font-mono-num text-[11px] text-[#F5DBA0]"
+                    >
+                      <span className="uppercase tracking-wider text-[#C89B54]">The tiers chant</span>{' '}
+                      <span className="text-[#F5DBA0]">“{verdictPreviews.humiliate.chantLine}”</span>{' '}
+                      <span className="text-[#C6BAA6]">
+                        — obey the pre-thumb chant for +6 favour; ignore it and pay −4.
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#C89B54] mr-1">
+                      The Thumbs:
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="spectacle-verdict-spare"
+                      data-favour={verdictGiven ? undefined : verdictPreviews.spare.favour}
+                      data-satiety={verdictGiven ? undefined : verdictPreviews.spare.satiety}
+                      data-chant={verdictGiven ? undefined : verdictPreviews.spare.chant}
+                      data-chant-favour={verdictGiven ? undefined : verdictPreviews.spare.chantFavour}
+                      disabled={verdictGiven}
+                      title={
+                        verdictGiven
+                          ? 'The thumbs have already been given.'
+                          : 'Spare the fallen: +4 Ethics, −2 Dominance, and −4 Suspicion unless the Imperator is sadistic. Favour pays −10 satiety, plus +6 when the tiers chant for mercy (−4 when they do not).'
+                      }
+                      onClick={() => onSpectacleVerdict('spare')}
+                      className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] text-[10px] font-display uppercase hover:bg-[#1B3530] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <span>
+                        spare · +4 ethics · −2 dominance
+                        {spectacleMood === 'sadistic' ? '' : ' · −4 suspicion'}
+                      </span>
+                      {!verdictGiven && (
+                        <span
+                          data-testid="spectacle-verdict-spare-favour"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#9AD8C9]"
+                        >
+                          {verdictFavourLine(verdictPreviews.spare)}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="spectacle-verdict-slay"
+                      data-favour={verdictGiven || isArenaTrial ? undefined : verdictPreviews.slay.favour}
+                      data-satiety={verdictGiven || isArenaTrial ? undefined : verdictPreviews.slay.satiety}
+                      data-chant={verdictGiven || isArenaTrial ? undefined : verdictPreviews.slay.chant}
+                      data-chant-favour={verdictGiven || isArenaTrial ? undefined : verdictPreviews.slay.chantFavour}
+                      disabled={verdictGiven || isArenaTrial}
+                      title={
+                        verdictGiven
+                          ? 'The thumbs have already been given.'
+                          : isArenaTrial
+                            ? 'Trial of the Thumb is nonlethal: the slay thumb is refused. Spare the fallen or humiliate them.'
+                            : 'Slay the fallen: −6 Ethics, +3 Tyranny, and the body queued for the Libitinarius. Favour pays satiety +14 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers bay for blood (−4 when they do not).'
+                      }
+                      onClick={() => onSpectacleVerdict('slay')}
+                      className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#7A3030] bg-[#1F1215] text-[#F08E8E] text-[10px] font-display uppercase hover:bg-[#2A181B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <span>{isArenaTrial ? 'slay · forbidden in trial' : 'slay · −6 ethics · +3 tyranny'}</span>
+                      {!verdictGiven && !isArenaTrial && (
+                        <span
+                          data-testid="spectacle-verdict-slay-favour"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#F2B6B6]"
+                        >
+                          {verdictFavourLine(verdictPreviews.slay)}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="spectacle-verdict-humiliate"
+                      data-favour={verdictGiven ? undefined : verdictPreviews.humiliate.favour}
+                      data-satiety={verdictGiven ? undefined : verdictPreviews.humiliate.satiety}
+                      data-chant={verdictGiven ? undefined : verdictPreviews.humiliate.chant}
+                      data-chant-favour={verdictGiven ? undefined : verdictPreviews.humiliate.chantFavour}
+                      disabled={verdictGiven}
+                      title={
+                        verdictGiven
+                          ? 'The thumbs have already been given.'
+                          : 'Humiliate the fallen: dress them in random comedy rigs, spare their blood, and let the crowd roar with laughter. On the next arena card the rivals\' side enters shaken: −2 attack, −1 armour. Spectacle rises. Favour pays satiety +16 → +10 → +6 → +4 as the mob sates, plus +6 when the tiers want a jest (−4 when they do not).'
+                      }
+                      onClick={() => onSpectacleVerdict('humiliate')}
+                      className="flex flex-col items-center gap-0.5 px-3 py-1 rounded border border-[#D77AA8] bg-[#2A1524] text-[#FFB3D6] text-[10px] font-display uppercase hover:bg-[#3A1D32] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <span>humiliate · rivals −2 atk / −1 arm</span>
+                      {!verdictGiven && (
+                        <span
+                          data-testid="spectacle-verdict-humiliate-favour"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#FFD0E6]"
+                        >
+                          {verdictFavourLine(verdictPreviews.humiliate)}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {combat.phase === 'victory' && verdictReceipt && (
+                <div
+                  data-testid="spectacle-verdict-receipt"
+                  data-verdict={verdictReceipt.choice}
+                  data-streak={verdictReceipt.streak}
+                  data-satiety={verdictReceipt.satiety}
+                  data-chant={verdictReceipt.chant ?? ''}
+                  data-chant-matched={verdictReceipt.chantMatched ? 'true' : 'false'}
+                  data-chant-favour={verdictReceipt.chantFavour}
+                  data-favour={verdictReceipt.favour}
+                  data-applied-favour={verdictReceipt.applied.fervor}
+                  data-favour-before={verdictReceipt.before?.fervor ?? ''}
+                  data-favour-after={verdictReceipt.after?.fervor ?? ''}
+                  className="w-full max-w-2xl rounded border border-[#5B4830] bg-[#0B0A0C]/92 px-4 py-2 text-center font-mono-num text-[11px] text-[#EAE1D0] space-y-0.5"
+                >
+                  <div className="uppercase tracking-wider text-[#C89B54]">
+                    The verdict receipt · {verdictReceipt.choice} · the mob remembers
+                  </div>
+                  <div data-testid="spectacle-verdict-receipt-favour" className="text-[#F5DBA0]">
+                    favour {signed(verdictReceipt.favour)} = satiety {signed(verdictReceipt.satiety)} (streak{' '}
+                    {verdictReceipt.streak})
+                    {verdictReceipt.chant
+                      ? verdictReceipt.chantMatched
+                        ? ` + ${verdictReceipt.chantFavour} chant obeyed (“${verdictReceipt.chantLine}”)`
+                        : ` − ${Math.abs(verdictReceipt.chantFavour)} chant ignored (they chanted “${verdictReceipt.chantLine}”)`
+                      : ''}
+                    {verdictReceipt.applied.fervor !== verdictReceipt.favour
+                      ? ` · applied ${signed(verdictReceipt.applied.fervor)} — the meter holds 0–100`
+                      : ''}
+                  </div>
+                  {verdictReceipt.before && verdictReceipt.after && (
+                    <div data-testid="spectacle-verdict-receipt-crowd" className="text-[10px] text-[#C6BAA6]">
+                      Crowd favour {verdictReceipt.before.fervor} → {verdictReceipt.after.fervor} · boredom{' '}
+                      {verdictReceipt.before.boredom} → {verdictReceipt.after.boredom} · bloodlust{' '}
+                      {verdictReceipt.before.bloodlust} → {verdictReceipt.after.bloodlust} · repeat{' '}
+                      {verdictReceipt.choice} sates from here.
+                    </div>
+                  )}
                 </div>
               )}
               {combat.phase === 'victory' && combat.spectacleVerdict === 'humiliate' && combat.spectacleHumiliations && combat.spectacleHumiliations.length > 0 && (
