@@ -464,6 +464,24 @@ export type CitizenInteractionKind =
   | 'pickpocket'
   | 'extort';
 
+/**
+ * Wave 102 (A2) — the price of repairing Ethics rises with the deficit.
+ * At or above zero a tithe pays the unified 0.4/DA rate (35 DA → 14 Ethical
+ * Score). Below zero the same 35 DA buys less: gain is scaled by
+ * 10 / (10 + |min(0, ethicalScore)|), rounded, and never falls below 1.
+ * So one restored point costs 2.5 DA at 0, 5 DA at −10, 17.5 DA at −50 and
+ * 35 DA at −100. Manipulation's Ethical Debt is a lien: the tithe services
+ * the debt first and restores no Ethical Score while any debt stands.
+ */
+export function ethicsRepairGain(amount: number, ethicalScore: number): number {
+  const base = titheEthicalGain(amount);
+  if (base <= 0) return 0;
+  const score = Number.isFinite(ethicalScore) ? ethicalScore : 0;
+  const deficit = Math.max(0, -score);
+  if (deficit <= 0) return base;
+  return Math.max(1, Math.round((base * 10) / (10 + deficit)));
+}
+
 export function interactWithCitizen(
   campaign: CampaignState,
   agentId: string,
@@ -514,12 +532,25 @@ export function interactWithCitizen(
     }
     nextDinarii -= cost;
     nextAffinity = clampAff(nextAffinity + 15);
-    // §A.2 Pragmatic Tithe — the highest ethical reward for a donation, at the
-    // unified 0.4/DA rate (35 DA → +14).
-    nextEthical = clampEthics(nextEthical + titheEthicalGain(cost));
-    nextDebt = Math.max(0, nextDebt - 2);
-    headline = `Veritas Donation (§A.2) to ${agent.name}`;
-    summary = `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +14 Ethical Score, -2 Ethical Debt).`;
+    if (nextDebt > 0) {
+      // Wave 102 (A2): an Ethical Debt is a lien on reputation. The tithe
+      // services the lien first — no Ethical Score is restored while it stands.
+      const debtBefore = nextDebt;
+      nextDebt = Math.max(0, nextDebt - 2);
+      headline = `Veritas Donation (§A.2) to ${agent.name} — Debt Serviced`;
+      summary = `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, Ethical Debt ${debtBefore}→${nextDebt}; the tithe restores no Ethical Score while the debt stands).`;
+    } else {
+      // §A.2 Pragmatic Tithe — the highest ethical reward for a donation, at the
+      // unified 0.4/DA rate (35 DA → +14) when sound; Wave 102 (A2) prices the
+      // repair by the deficit (a −50 deficit yields +2, −100 yields +1).
+      const gain = ethicsRepairGain(cost, nextEthical);
+      const deficit = Math.max(0, -nextEthical);
+      nextEthical = clampEthics(nextEthical + gain);
+      headline = `Veritas Donation (§A.2) to ${agent.name}`;
+      summary = deficit > 0
+        ? `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +${gain} Ethical Score at a −${deficit} deficit, no Ethical Debt standing).`
+        : `Donated ${cost} Veritas Denarii to ${agent.name}'s civic fund (+15 Affinity, +${gain} Ethical Score, no Ethical Debt standing).`;
+    }
   } else if (action === 'aid_mission') {
     if (!agentMission) {
       return { state: campaign, success: false, summary: `${agent.name} has no active mission to aid.` };
@@ -572,8 +603,12 @@ export function interactWithCitizen(
       nextSkills.persuasion += 1;
       nextAffinity = clampAff(nextAffinity - 6);
       nextStats.manipulationsPulled += 1;
+      // Wave 102 (A2): every successful manipulation accrues one Ethical Debt
+      // (capped at 30). Debt is the lien that blocks a tithe from restoring
+      // Ethics until serviced; 24 unpaid manipulations reach Infamia.
+      nextDebt = Math.min(30, nextDebt + 1);
       headline = `Art of Suggestion (§13.9) on ${agent.name}`;
-      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and ${purse} DA (-11 Ethical Score, +1 Persuasion).`;
+      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and ${purse} DA (-11 Ethical Score, +1 Ethical Debt, +1 Persuasion).`;
     } else {
       success = false;
       nextAffinity = clampAff(nextAffinity - 16);
