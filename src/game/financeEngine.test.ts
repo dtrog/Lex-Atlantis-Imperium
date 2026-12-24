@@ -1,7 +1,7 @@
 // @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createInitialCampaign } from './strategyEngine';
+import { advanceGlobalCycle, createInitialCampaign } from './strategyEngine';
 import {
   borrowPersonal,
   repayPersonalDebt,
@@ -21,6 +21,9 @@ import {
   censusTributum,
   CENSUS_CAPITIS,
   CENSUS_TRIBUTUM_RATE,
+  personalUpkeep,
+  chargePersonalUpkeep,
+  HOUSEHOLD_UPKEEP_PER_CYCLE,
 } from './financeEngine';
 import type { CampaignState } from './types';
 
@@ -408,6 +411,91 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(stepImperialFinance(plain).imperialTreasury, stepImperialFinance(withCensus).imperialTreasury);
   assert.equal(stepImperialFinance(plain).dinarii, stepImperialFinance(withCensus).dinarii);
 }],
+  ['W2-ECON-98-01 personalUpkeep is a deterministic flat 300 DA integer for every campaign', () => {
+  const seed = createInitialCampaign(PROFILE);
+  assert.equal(HOUSEHOLD_UPKEEP_PER_CYCLE, 300);
+  assert.equal(personalUpkeep(seed), 300);
+  assert.ok(personalUpkeep(seed) > 0, 'the court is not free to hold');
+  assert.ok(Number.isInteger(personalUpkeep(seed)), 'whole DA, never a fraction');
+  assert.ok(Number.isFinite(personalUpkeep(seed)));
+  const rich: CampaignState = { ...seed, dinarii: 100_000, dominance: 100, imperialTreasury: 50_000 };
+  assert.equal(personalUpkeep(rich), 300, 'flat: rank, Dominance and purse do not change the bill');
+  assert.equal(personalUpkeep(seed), personalUpkeep(seed), 'deterministic');
+  assert.equal(seed.dinarii, 460, 'seed starting purse untouched');
+}],
+  ['W2-ECON-98-01 advanceGlobalCycle applies one household charge (dinarii 100_000 → 100_068)', () => {
+  const seed = createInitialCampaign(PROFILE);
+  const big: CampaignState = { ...seed, dinarii: 100_000 };
+  const upkeep = personalUpkeep(big);
+  assert.ok(upkeep > 0);
+  assert.equal(big.dinarii - chargePersonalUpkeep(big).dinarii, upkeep, 'deduction alone lowers dinarii by exactly personalUpkeep');
+
+  const after = advanceGlobalCycle(big);
+  // The untouched seed's gross idle inflow is 368 DA (460 → 828 before this
+  // wave); the settlement hands that over and the household takes 300 once.
+  assert.equal(after.dinarii, 100_068, '100,000 + 368 − 300 = 100,068');
+  assert.equal(100_000 + 368 - after.dinarii, upkeep, 'the settlement is lowered by exactly the 300 DA charge');
+  assert.ok(after.dinarii <= 100_000 + 368 - upkeep, 'the charge is applied by the cycle, not just computed');
+  const richer = advanceGlobalCycle({ ...seed, dinarii: 100_000 + upkeep });
+  assert.equal(richer.dinarii, after.dinarii + upkeep, 'exactly one 300 DA charge per cycle, not two');
+}],
+  ['W2-ECON-98-01 40 and 60 idle cycles: upkeep halves the faucet without ever going broke', () => {
+  let state = createInitialCampaign(PROFILE);
+  assert.equal(state.dinarii, 460, 'seed starting purse untouched');
+  let min = state.dinarii;
+  let at40 = 0;
+  let at60 = 0;
+  for (let i = 1; i <= 60; i++) {
+    state = advanceGlobalCycle(state);
+    assert.ok(state.dinarii >= 300, `dinarii ${state.dinarii} stays ≥ 300 at cycle ${state.cycle}`);
+    assert.ok(Number.isFinite(state.dinarii), 'purse stays finite');
+    min = Math.min(min, state.dinarii);
+    if (i === 40) at40 = state.dinarii;
+    if (i === 60) at60 = state.dinarii;
+  }
+  assert.equal(at40, 8126, 'exact idle purse after 40 cycles with the 300 DA flat charge');
+  assert.ok(at40 - 460 <= 9833, '40-cycle idle gain ≤ 9,833 (at most half of the old +19,666 faucet)');
+  assert.equal(at60, 11388, 'exact idle purse after 60 cycles');
+  assert.ok(min >= 300, 'never goes broke');
+}],
+  ['W2-ECON-98-01 household upkeep floors at zero for broke and corrupt purses', () => {
+  const base = createInitialCampaign(PROFILE);
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: 0 }).dinarii, 0, '0 DA purse stays 0');
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: 50 }).dinarii, 0, '50 DA purse floors at 0');
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: -200 }).dinarii, 0, 'negative purse is repaired to 0');
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: Number.NaN }).dinarii, 0, 'NaN purse is repaired to 0');
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: Number.POSITIVE_INFINITY }).dinarii, 0);
+  assert.equal(chargePersonalUpkeep({ ...base, dinarii: Number.NEGATIVE_INFINITY }).dinarii, 0);
+
+  const broke: CampaignState = { ...base, dinarii: 0, personalDebt: 400, imperialDebt: 1000 };
+  const chargedBroke = chargePersonalUpkeep(broke);
+  assert.equal(chargedBroke, broke, 'a zero purse is a no-op: no debt is created');
+  assert.equal(chargedBroke.personalDebt, 400);
+  assert.equal(chargedBroke.imperialDebt, 1000);
+
+  for (const purse of [0, 50, -200, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const state: CampaignState = { ...base, dinarii: purse, personalDebt: 0, imperialDebt: 0 };
+    const swept = advanceGlobalCycle(state);
+    assert.ok(
+      Number.isFinite(swept.dinarii) && swept.dinarii >= 0,
+      `one cycle on dinarii ${purse} leaves a finite non-negative purse (got ${swept.dinarii})`
+    );
+    assert.equal(swept.personalDebt, 0, `dinarii ${purse}: no personal debt created`);
+    assert.equal(swept.imperialDebt, 0, `dinarii ${purse}: no imperial debt created`);
+  }
+}],
+  ['W2-ECON-98-01 the deduction alone leaves fiscus, AMS, dominance, polityTick and debts untouched', () => {
+  const base = createInitialCampaign(PROFILE);
+  const state: CampaignState = { ...base, dinarii: 100_000, personalDebt: 120, imperialDebt: 340 };
+  const after = chargePersonalUpkeep(state);
+  assert.equal(after.dinarii, 100_000 - personalUpkeep(state));
+  for (const key of ['imperialTreasury', 'amsTreasury', 'dominance', 'polityTick', 'personalDebt', 'imperialDebt', 'ethicalScore', 'cycle'] as const) {
+    assert.equal(after[key], state[key], `${key} unchanged by the deduction alone`);
+  }
+  const { dinarii: _before, ...restBefore } = state;
+  const { dinarii: _after, ...restAfter } = after;
+  assert.deepEqual(restAfter, restBefore, 'no field other than dinarii is written by the charge');
+}],
 ];
 
 
@@ -424,7 +512,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('financeEngine.test.ts — 15 cases', async () => {
+test('financeEngine.test.ts — 20 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

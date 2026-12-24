@@ -11,6 +11,7 @@ import type { CampaignState, DrugLab, Slave, SubstanceId, ViceState } from './ty
 import { canUseStageGatedFeature } from './actionGating';
 import { pragmaticTithe } from './titheEngine';
 import { aetherCapacity } from './diplomacyEngine';
+import { voidEmptyCupOnDose } from './asceticEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -498,13 +499,17 @@ export function consumeSubstance(
         lastPlayerDoseCycle: state.cycle,
       },
     };
+    // W2-CHEM-EMPTY-CUP-98 — a player dose taken after the Empty Cup voids
+    // this cycle's vow (a no-op when no Empty Cup is on the ledger).
+    const voided = voidEmptyCupOnDose(state);
+    const doseMessage =
+      doseHigh > 0
+        ? 'You take the ' + label + '. The edges of the world soften — your thoughts quicken (+' + doseHigh + ' Aether).'
+        : 'You take the ' + label + '. The edges of the world soften.';
     return {
-      state,
+      state: voided.state,
       ok: true,
-      message:
-        doseHigh > 0
-          ? 'You take the ' + label + '. The edges of the world soften — your thoughts quicken (+' + doseHigh + ' Aether).'
-          : 'You take the ' + label + '. The edges of the world soften.',
+      message: voided.voided ? doseMessage + ' ' + voided.message : doseMessage,
     };
   }
 

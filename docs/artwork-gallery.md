@@ -348,11 +348,11 @@ The Wave 18 editorial plates for the five playable Doctrinal Offices and the Sha
 > *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
 
 ### 1. One Adaptive Web Audio System (Mute Anytime via `[M]`)
-- **Ambient Music Director (`src/game/musicEngine.ts`):** Continuous five-layer procedural composer (`AmbientMusicDirector`) transitioning across **9 theater moods** (`MUSIC_MOODS`). The active theater selects the score automatically; no separate music player is required.
+- **Ambient Music Director (`src/game/musicEngine.ts`):** Continuous nine-layer procedural composer (`AmbientMusicDirector`) transitioning across **9 theater moods** (`MUSIC_MOODS`). The active theater selects the score automatically; no separate music player is required. Each mood plays into its own pair of mood buses, so a mood change **crossfades** to the new key instead of leaving old chords ringing; drums stay dry.
 
 ### 2. The Nine Procedural Theater Moods (`MUSIC_MOODS`)
 
-Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**Aeolian** `[0,2,3,5,7,8,10]`, **Dorian** `[0,2,3,5,7,9,10]`, or **Phrygian** `[0,1,3,5,7,8,10]`), tempo (`tempoBpm`), 8th-note percussion grid (`percussionPattern`), and five-layer mix (`pad`, `choir`, `harp`, `drums`, `bell`):
+Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**Aeolian** `[0,2,3,5,7,8,10]`, **Dorian** `[0,2,3,5,7,9,10]`, or **Phrygian** `[0,1,3,5,7,8,10]`), tempo (`tempoBpm`), 8th-note percussion grid (`percussionPattern`), and nine-layer mix (`pad`, `choir`, `harp`, `drums`, `bell`, `bass`, `counter`, `brass`, `metal`):
 
 | Theater Key | Imperial Movement | Scale | Tonic MIDI | Tempo | Dominant Sonic Character |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -362,14 +362,16 @@ Each theater configures a low MIDI tonic (`rootMidi`), classical modal scale (**
 | `combat` | **Cruor** | Phrygian | `40` (E2) | `92 BPM` | Relentless arena drums (`0.90`, `[1,0,1,1,1,0,1,1]`) and Phrygian tension |
 | `council` | **Concilium** | Aeolian | `41` (F2) | `58 BPM` | Heavy Basilica organ (`0.60`), liturgical choir (`0.55`), judicial bell (`0.35`) |
 | `codex` | **Arcana** | Dorian | `43` (G2) | `50 BPM` | Contemplative archival harp (`0.55`) and soft chime accents (`0.40`) |
-| `world3d` | **Orbis** | Aeolian | `36` (C2) | `52 BPM` | Wide geopolitical horizon bed with measured planetary pulse — pad (`0.50`), choir (`0.35`), harp (`0.30`), drums (`0.20`), bell (`0.25`) |
+| `world3d` | **Vigil of Ash** | Phrygian | `37` (C#2) | `62 BPM` | Low, chromatic, choir-heavy watch — pad (`0.58`), choir (`0.55`), harp (`0.12`), drums (`0.42`), bell (`0.35`), bass (`0.50`), counter (`0.14`), ambience `0.34` |
 | `armory` | **Ferraria** | Phrygian | `38` (D2) | `62 BPM` | Forge-hammer percussion (`0.40`) over dark brass drone |
 | `skills` | **Discipulus** | Dorian | `39` (D#2) | `58 BPM` | Scholarly harp arpeggios (`0.35`) and balanced choir pad |
 
 ### 3. Deterministic Synthesis & Signal Chain
 - **Pitch Conversion:** `noteToFreq(midi) = 440 × 2^((midi - 69) / 12)`.
 - **Deterministic PRNG (`mulberry32`):** Generates reproducible melodic contours (`buildPattern(seed, scaleLength, length)`) while mutating the seed on live theater transitions (`setMood`).
-- **5-Layer Scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) **Pad (`sine`)** 4-note triad on step `0` (`6.4 s`); (2) **Choir (`triangle`)** fifth-degree swell on step `4` (`5.0 s`); (3) **Harp** probabilistic scale arpeggio; (4) **Drums** sub-frequency taiko hits; (5) **Bell** high metallic harmonic accent — routed into a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet gain) for Basilica stone resonance.
+- **Chord cycles:** `MOOD_CHORD_PROGRESSIONS` gives every one of the nine moods a four-bar progression inside its own scale (for example combat i → ♭II → ♭vii → i, world3d `[0,1,7,12] → [1,5,8,13] → [0,3,7,12] → [10,13,17,22]`).
+- **Four-phrase form:** statement → answer → lull → full return. The counter-melody answers only in phrases 1 and 3; a short brass call (fifth, fifth, root) closes bar 3 of each answering phrase; percussion thins to a lull in phrase 2 and finishes each phrase with a rising fill; the eight-note plucked motif is answered backwards in the even bars and replaced every four phrases.
+- **Nine-layer scheduler (`90 ms` poll, `0.35 s` lookahead):** (1) bowed **pad** on one chord per bar, sent through a `0.32 s` feedback delay bus (`0.28` feedback, `0.40` wet, `1800 Hz` damping so repeats never mask the plucks); (2) low-string **bass** on the chord's own bass, following the optional `bassPattern`; (3) **choir** swell on the off-bar; (4) plucked **harp** motif; (5) triangle **counter-melody**; (6) short brass calls; (7) accented skin **drums** with fills; (8) struck **anvil** (`metal`, armed in wartable, combat and armory); (9) rare bronze **bell** with inharmonic partials. The world and combat moods add a crowd swell and distant iron clank from the `ambience` bed.
 
 ### 4. Playback Controls
 The score starts after the first user gesture, follows theater changes automatically, and shares the global **[M]** mute control with interface effects. The deterministic unit suite is `src/game/musicEngine.test.ts`.

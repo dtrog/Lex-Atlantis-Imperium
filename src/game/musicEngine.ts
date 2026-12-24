@@ -26,8 +26,14 @@ export interface MoodConfig {
     harp: number; // 0..1 melodic arpeggio
     drums: number; // 0..1 taiko pulse
     bell: number; // 0..1 occasional bell accent
+    bass: number; // 0..1 bowed low strings under the harmony
+    counter: number; // 0..1 slow counter-melody, only in the answering phrases
+    brass: number; // 0..1 short calls that close a phrase
+    metal: number; // 0..1 struck anvil accents
   };
   percussionPattern: number[]; // 1 = hit on that 8th-note step
+  /** Bass attacks per 8th-note step; a single held note per bar when omitted. */
+  bassPattern?: number[];
   /** 0..1 hostile crowd / iron ambience bed (world and battle moods). */
   ambience?: number;
 }
@@ -43,7 +49,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 33,
     scale: PHRYGIAN,
     tempoBpm: 44,
-    layers: { pad: 0.5, choir: 0.3, harp: 0.25, drums: 0.1, bell: 0.3 },
+    layers: { pad: 0.5, choir: 0.3, harp: 0.25, drums: 0.1, bell: 0.3, bass: 0.35, counter: 0.2, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
   },
   polity: {
@@ -51,7 +57,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 36,
     scale: AEOLIAN,
     tempoBpm: 54,
-    layers: { pad: 0.55, choir: 0.45, harp: 0.35, drums: 0.15, bell: 0.2 },
+    layers: { pad: 0.55, choir: 0.45, harp: 0.35, drums: 0.15, bell: 0.2, bass: 0.35, counter: 0.3, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 0, 0, 1, 0, 0, 0],
   },
   wartable: {
@@ -59,16 +65,18 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 38,
     scale: DORIAN,
     tempoBpm: 66,
-    layers: { pad: 0.5, choir: 0.25, harp: 0.2, drums: 0.55, bell: 0.1 },
+    layers: { pad: 0.5, choir: 0.25, harp: 0.2, drums: 0.55, bell: 0.1, bass: 0.5, counter: 0.2, brass: 0.3, metal: 0.2 },
     percussionPattern: [1, 0, 1, 0, 1, 0, 1, 1],
+    bassPattern: [1, 0, 0, 0, 1, 0, 0, 0],
   },
   combat: {
     name: 'Cruor',
     rootMidi: 40,
     scale: PHRYGIAN,
     tempoBpm: 92,
-    layers: { pad: 0.45, choir: 0.15, harp: 0.1, drums: 0.9, bell: 0.05 },
+    layers: { pad: 0.45, choir: 0.15, harp: 0.1, drums: 0.9, bell: 0.05, bass: 0.6, counter: 0.22, brass: 0.35, metal: 0.35 },
     percussionPattern: [1, 0, 1, 1, 1, 0, 1, 1],
+    bassPattern: [1, 0, 0, 1, 0, 0, 1, 0],
     ambience: 0.28,
   },
   council: {
@@ -76,7 +84,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 41,
     scale: AEOLIAN,
     tempoBpm: 58,
-    layers: { pad: 0.6, choir: 0.55, harp: 0.2, drums: 0.1, bell: 0.35 },
+    layers: { pad: 0.6, choir: 0.55, harp: 0.2, drums: 0.1, bell: 0.35, bass: 0.35, counter: 0.25, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
   },
   codex: {
@@ -84,7 +92,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 43,
     scale: DORIAN,
     tempoBpm: 50,
-    layers: { pad: 0.45, choir: 0.25, harp: 0.55, drums: 0.05, bell: 0.4 },
+    layers: { pad: 0.45, choir: 0.25, harp: 0.55, drums: 0.05, bell: 0.4, bass: 0.25, counter: 0.3, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
   },
   world3d: {
@@ -92,7 +100,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 37,
     scale: PHRYGIAN,
     tempoBpm: 62,
-    layers: { pad: 0.58, choir: 0.55, harp: 0.12, drums: 0.42, bell: 0.35 },
+    layers: { pad: 0.58, choir: 0.55, harp: 0.12, drums: 0.42, bell: 0.35, bass: 0.5, counter: 0.14, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 1, 1, 0, 1, 1, 0],
     ambience: 0.34,
   },
@@ -101,7 +109,7 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 38,
     scale: PHRYGIAN,
     tempoBpm: 62,
-    layers: { pad: 0.45, choir: 0.2, harp: 0.2, drums: 0.4, bell: 0.15 },
+    layers: { pad: 0.45, choir: 0.2, harp: 0.2, drums: 0.4, bell: 0.15, bass: 0.4, counter: 0.15, brass: 0, metal: 0.45 },
     percussionPattern: [1, 0, 1, 0, 0, 0, 1, 0],
   },
   skills: {
@@ -109,16 +117,16 @@ export const MUSIC_MOODS: Record<MusicMood, MoodConfig> = {
     rootMidi: 39,
     scale: DORIAN,
     tempoBpm: 58,
-    layers: { pad: 0.45, choir: 0.3, harp: 0.35, drums: 0.15, bell: 0.2 },
+    layers: { pad: 0.45, choir: 0.3, harp: 0.35, drums: 0.15, bell: 0.2, bass: 0.3, counter: 0.3, brass: 0, metal: 0 },
     percussionPattern: [1, 0, 0, 0, 0, 0, 0, 0],
   },
 };
 
 /**
- * Four-bar chord cycles for the two hostile moods. Offsets are semitones from
+ * Four-bar chord cycles. Offsets are semitones from
  * the mood root: world3d is C# Phrygian i(add ♭2) → ♭II → i → ♭vii→i; combat is
- * E Phrygian i → ♭II → ♭vii → i. Other moods keep the original root/third/fifth
- * triad from their own scale.
+ * E Phrygian i → ♭II → ♭vii → i. The calmer moods move through gentler
+ * four-bar turns inside their own scale.
  */
 export const MOOD_CHORD_PROGRESSIONS: Partial<Record<MusicMood, number[][]>> = {
   world3d: [
@@ -133,7 +141,17 @@ export const MOOD_CHORD_PROGRESSIONS: Partial<Record<MusicMood, number[][]>> = {
     [10, 13, 17],
     [0, 3, 7],
   ],
+  title: [[0, 3, 7, 12], [1, 5, 8, 13], [0, 3, 7, 12], [-2, 1, 5, 10]],
+  polity: [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]],
+  wartable: [[0, 3, 7, 12], [0, 5, 9, 12], [-2, 2, 5, 10], [0, 3, 7, 12]],
+  council: [[0, 3, 7, 12], [0, 5, 8, 12], [-4, 0, 3, 8], [-2, 2, 5, 10]],
+  codex: [[0, 3, 7, 12], [0, 5, 9, 12], [3, 7, 10, 15], [0, 3, 7, 10]],
+  armory: [[0, 3, 7, 12], [0, 3, 7, 12], [1, 5, 8, 13], [0, 3, 7, 12]],
+  skills: [[0, 3, 7, 12], [0, 5, 9, 12], [-2, 2, 5, 10], [0, 3, 7, 12]],
 };
+
+/** Drum accents per 8th-note step: a strong one, a lesser four, soft ghosts. */
+const DRUM_ACCENTS = [1, 0.4, 0.62, 0.45, 0.82, 0.4, 0.6, 0.5];
 
 export function getMoodConfig(mood: MusicMood): MoodConfig {
   return MUSIC_MOODS[mood] ?? MUSIC_MOODS.polity;
@@ -170,6 +188,11 @@ export class AmbientMusicDirector {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private padBus: GainNode | null = null;
+  // Each mood plays into its own pair of buses, so a mood change crossfades
+  // instead of leaving old chords ringing in the new key. Drums stay dry.
+  private moodBus: GainNode | null = null;
+  private drumBus: GainNode | null = null;
+  private busTimers = new Set<ReturnType<typeof setTimeout>>();
   private muted = false;
   private started = false;
   private mood: MusicMood = 'title';
@@ -179,6 +202,7 @@ export class AmbientMusicDirector {
   private seed = 7;
   private noiseBuffer: AudioBuffer | null = null;
   private barIndex = 0;
+  private phraseIndex = 0;
   // Score ducking: a 0..1 multiplier on the 0.55 master, self-restored after
   // the hold. Requests arrive from audioEngine.duckMusic (battle call, verdict,
   // whisper, arena horns / crowd).
@@ -211,17 +235,24 @@ export class AmbientMusicDirector {
     feedback.gain.value = 0.28;
     const wet = this.ctx.createGain();
     wet.gain.value = 0.4;
-    delay.connect(feedback);
+    // Each echo loses its top, like stone, so repeats never mask the plucks.
+    const damp = this.ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 1800;
+    delay.connect(damp);
+    damp.connect(feedback);
     feedback.connect(delay);
     delay.connect(wet);
     wet.connect(this.master);
     // Route the pad bus through the Basilica feedback-delay bus as well, so the
     // documented stone-resonance tail is actually audible (dry + wet paths).
     this.padBus.connect(delay);
+    this.openMoodBuses(0.05);
 
     this.started = true;
     this.nextStepTime = this.ctx.currentTime + 0.2;
     this.barIndex = 0;
+    this.phraseIndex = 0;
     this.duckLevel = 1;
     this.duckUntil = 0;
     this.clearDuckTimer();
@@ -241,6 +272,38 @@ export class AmbientMusicDirector {
     this.ctx = null;
     this.master = null;
     this.padBus = null;
+    this.moodBus = null;
+    this.drumBus = null;
+    for (const timer of this.busTimers) clearTimeout(timer);
+    this.busTimers.clear();
+    this.noiseBuffer = null;
+  }
+
+  /** Fade the current mood's buses out and open a fresh pair that fades in. */
+  private openMoodBuses(fadeSeconds: number): void {
+    const { ctx, master, padBus } = this;
+    if (!ctx || !master || !padBus) return;
+    const now = ctx.currentTime;
+    const old = [this.moodBus, this.drumBus].filter((bus): bus is GainNode => bus !== null);
+    if (old.length > 0) {
+      for (const bus of old) bus.gain.setTargetAtTime(0, now, fadeSeconds);
+      const timer = setTimeout(() => {
+        this.busTimers.delete(timer);
+        for (const bus of old) bus.disconnect();
+      }, fadeSeconds * 8000);
+      (timer as unknown as { unref?: () => void }).unref?.();
+      this.busTimers.add(timer);
+    }
+    const open = (target: AudioNode): GainNode => {
+      const bus = ctx.createGain();
+      bus.gain.value = 0.0001;
+      bus.gain.setValueAtTime(0.0001, now);
+      bus.gain.setTargetAtTime(1, now, fadeSeconds);
+      bus.connect(target);
+      return bus;
+    };
+    this.moodBus = open(padBus);
+    this.drumBus = open(master);
   }
 
   public setMuted(muted: boolean): void {
@@ -324,6 +387,9 @@ export class AmbientMusicDirector {
     this.seed = mulberry32(this.seed ^ mood.length * 1013)() * 100000;
     this.stepIndex = 0;
     this.barIndex = 0;
+    this.phraseIndex = 0;
+    // Battle cuts in quickly; every other room dissolves.
+    if (this.started) this.openMoodBuses(mood === 'combat' ? 0.18 : 0.5);
   }
 
   private scheduler(): void {
@@ -349,44 +415,77 @@ export class AmbientMusicDirector {
     const ctx = this.ctx;
     if (!ctx) return;
     const cfg = getMoodConfig(this.mood);
-    const scale = cfg.scale;
+    const { scale, layers, rootMidi } = cfg;
     const rand = mulberry32(this.seed + Math.floor(time * 1000));
+    const stepDur = 60 / cfg.tempoBpm / 2;
+    const barDur = stepDur * 8;
+    const bar = this.barIndex;
+    // Four-phrase form: statement, answer (counter-melody), lull, full return.
+    const phrase = this.phraseIndex % 4;
+    const answering = phrase === 1 || phrase === 3;
+    const lull = phrase === 2;
+    const progression = MOOD_CHORD_PROGRESSIONS[this.mood];
+    const chord = progression
+      ? progression[bar % progression.length]
+      : [0, scale[2], scale[4], 12];
 
-    // Pad chord every 8 steps (once per bar): world3d / combat cycle four
-    // bars (Phrygian ♭2 included); the other moods keep their root/third/fifth.
-    if (step === 0 && cfg.layers.pad > 0.02) {
-      const progression = MOOD_CHORD_PROGRESSIONS[this.mood];
-      const offsets = progression
-        ? progression[this.barIndex % progression.length]
-        : [0, scale[2], scale[4], 12];
-      const chord = offsets.map((offset) => cfg.rootMidi + offset);
-      chord.forEach((m, i) => {
-        this.tone(noteToFreq(m), 6.4, 'sine', 0.05 * cfg.layers.pad, time + i * 0.02, 0.9);
-      });
-      this.barIndex = (this.barIndex + 1) % 4;
+    // Bowed pad, one chord per bar; it lets go as the next one enters.
+    if (step === 0 && layers.pad > 0.02) {
+      this.strings(chord.map((offset) => rootMidi + offset), barDur * 1.3, 0.042 * layers.pad, time, 520 + (answering ? 260 : 0));
     }
 
-    // Choir swell on the off-bar.
-    if (step === 4 && cfg.layers.choir > 0.02) {
-      const choirNote = cfg.rootMidi + scale[4] + 12;
-      this.tone(noteToFreq(choirNote), 5.0, 'triangle', 0.035 * cfg.layers.choir, time, 1.4);
+    // Low strings on the chord's own bass, folded to stay near the tonic.
+    const bassHit = cfg.bassPattern ? cfg.bassPattern[step] : step === 0 ? 1 : 0;
+    if (bassHit && layers.bass > 0.02 && !(lull && step !== 0)) {
+      const bassMidi = rootMidi + (chord[0] > 5 ? chord[0] - 12 : chord[0]);
+      const hits = cfg.bassPattern?.filter(Boolean).length ?? 1;
+      this.bass(bassMidi, (barDur / hits) * 0.95, 0.11 * layers.bass * (step === 0 ? 1 : 0.75), time);
     }
 
-    // Harp arpeggio: probabilistic notes on eighth steps.
-    if (cfg.layers.harp > 0.02 && rand() < 0.55 + cfg.layers.harp * 0.3) {
-      const degree = Math.floor(rand() * scale.length);
-      const octave = rand() < 0.35 ? 24 : 12;
-      this.tone(noteToFreq(cfg.rootMidi + 12 + scale[degree] + octave), 0.5, 'triangle', 0.03 * cfg.layers.harp, time, 0.5);
+    // Choir swell on the off-bar, always on a chord tone.
+    if (step === 4 && layers.choir > 0.02) {
+      const vowel = bar % 2 === 0 ? 640 : 480;
+      this.choir(rootMidi + 12 + (chord[2] % 12), Math.min(5, barDur * 1.2), 0.12 * layers.choir, time, vowel);
     }
 
-    // Percussion from the mood's pattern.
-    if (cfg.percussionPattern[step] && cfg.layers.drums > 0.02) {
-      this.drum(time, cfg.layers.drums);
+    // Plucked line: one motif, answered backwards in the even bars and
+    // replaced every four phrases. Strong steps land on the chord.
+    const motif = buildPattern(this.seed + Math.floor(this.phraseIndex / 4) * 97, scale.length, 8);
+    const degree = motif[bar % 2 === 0 ? step : 7 - step];
+    if (layers.harp > 0.02 && rand() < (lull ? 0.3 : 0.45) + layers.harp * 0.35) {
+      const offset = step % 4 === 0 ? (chord[degree % chord.length] + 12) % 12 : scale[degree];
+      this.pluck(rootMidi + 24 + offset + (degree > 4 ? 12 : 0), 0.05 * layers.harp * (step % 2 === 0 ? 1 : 0.7), time + rand() * 0.012);
     }
 
-    // Bell accent, rare.
-    if (rand() < 0.06 && cfg.layers.bell > 0.02) {
-      this.tone(noteToFreq(cfg.rootMidi + 24 + scale[Math.floor(rand() * scale.length)]), 1.6, 'sine', 0.03 * cfg.layers.bell, time, 0.4);
+    // Counter-melody: long notes that move against the bass, half a bar apart.
+    if (answering && (step === 2 || step === 6) && layers.counter > 0.02) {
+      const voice = chord[(chord.length - 1 - bar + (step === 6 ? 1 : 0) + chord.length * 4) % chord.length];
+      this.tone(noteToFreq(rootMidi + 24 + ((voice + 12) % 12)), stepDur * 4.4, 'triangle', 0.045 * layers.counter, time, stepDur * 0.8);
+    }
+
+    // Short brass call closing the answering phrases: fifth, fifth, root.
+    if (answering && bar === 3 && step >= 4 && step <= 6 && layers.brass > 0.02) {
+      this.brass(rootMidi + (step === 6 ? 24 : 19), step === 6 ? stepDur * 1.8 : stepDur * 0.7, 0.075 * layers.brass, time);
+    }
+
+    // Percussion: accents, a thinned lull and a rising fill into each new phrase.
+    if (layers.drums > 0.02) {
+      const fill = bar === 3 && step >= 5 && !lull && layers.drums >= 0.4;
+      if ((cfg.percussionPattern[step] && !(lull && step % 4 !== 0)) || fill) {
+        const accent = fill ? 0.45 + (step - 5) * 0.15 : DRUM_ACCENTS[step];
+        this.drum(time + rand() * 0.006, layers.drums * accent, fill ? 1.5 - (step - 5) * 0.12 : step % 4 === 0 ? 1 : 1.25);
+      }
+    }
+    if (layers.metal > 0.02 && !lull && ((bar % 2 === 1 && step === 4) || (bar === 2 && step === 6))) {
+      this.anvil(time, layers.metal);
+    }
+
+    // Bell accent, rare: struck bronze with inharmonic partials.
+    if (rand() < 0.06 && layers.bell > 0.02) {
+      const bell = noteToFreq(rootMidi + 24 + ((chord[Math.floor(rand() * chord.length)] + 12) % 12));
+      this.tone(bell, 2.4, 'sine', 0.03 * layers.bell, time, 0.006);
+      this.tone(bell * 2.76, 1.1, 'sine', 0.012 * layers.bell, time, 0.004);
+      this.tone(bell * 5.4, 0.4, 'sine', 0.006 * layers.bell, time, 0.003);
     }
 
     // Hostile city breath: a slow crowd swell and the occasional far-off iron clank.
@@ -396,12 +495,15 @@ export class AmbientMusicDirector {
       if (step === 5 && rand() < 0.62) this.ironClank(time, ambience);
       if (step === 2 && rand() < 0.3) this.ironClank(time + 0.11, ambience * 0.7);
     }
+
+    if (step === 7) {
+      this.barIndex = (this.barIndex + 1) % 4;
+      if (this.barIndex === 0) this.phraseIndex += 1;
+    }
   }
 
-  /** A breath of a thousand throats behind the walls (filtered noise swell). */
-  private crowdSwell(when: number, amount: number): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.padBus) return;
+  /** One seeded noise loop shared by the crowd breath and the drum skins. */
+  private noise(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuffer) {
       const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -409,8 +511,15 @@ export class AmbientMusicDirector {
       for (let i = 0; i < data.length; i += 1) data[i] = (rand() * 2 - 1) * 0.55;
       this.noiseBuffer = buffer;
     }
+    return this.noiseBuffer;
+  }
+
+  /** A breath of a thousand throats behind the walls (filtered noise swell). */
+  private crowdSwell(when: number, amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.moodBus) return;
     const source = ctx.createBufferSource();
-    source.buffer = this.noiseBuffer;
+    source.buffer = this.noise(ctx);
     source.loop = true;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -419,13 +528,14 @@ export class AmbientMusicDirector {
     filter.frequency.linearRampToValueAtTime(470, when + 1.8);
     filter.frequency.exponentialRampToValueAtTime(290, when + 3.3);
     const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.linearRampToValueAtTime(0.085 * amount, when + 0.85);
     gain.gain.linearRampToValueAtTime(0.06 * amount, when + 2.0);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 3.5);
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.padBus);
+    gain.connect(this.moodBus);
     source.start(when);
     source.stop(when + 3.7);
   }
@@ -437,37 +547,144 @@ export class AmbientMusicDirector {
     this.tone(690, 0.26, 'sawtooth', 0.008 * amount, when + 0.1, 0.012);
   }
 
+  /**
+   * One enveloped voice: detuned oscillators through a shared filter. Every
+   * pitched instrument below is a setting of this.
+   */
+  private voice(
+    midis: number[],
+    dur: number,
+    peak: number,
+    when: number,
+    opts: {
+      waves: OscillatorType[];
+      detune: number;
+      attack: number;
+      filter: BiquadFilterType;
+      from: number;
+      to: number;
+      q?: number;
+      hold?: number;
+    },
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.moodBus) return;
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    filter.type = opts.filter;
+    filter.Q.value = opts.q ?? 0.7;
+    filter.frequency.setValueAtTime(opts.from, when);
+    filter.frequency.linearRampToValueAtTime(opts.to, when + dur * 0.45);
+    gain.gain.value = 0.0001;
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), when + opts.attack);
+    if (opts.hold) gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak * 0.8), when + dur * opts.hold);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    filter.connect(gain);
+    gain.connect(this.moodBus);
+    for (const midi of midis) {
+      opts.waves.forEach((wave, i) => {
+        const osc = ctx.createOscillator();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(noteToFreq(midi), when);
+        osc.detune.value = opts.detune * (i - (opts.waves.length - 1) / 2);
+        osc.connect(filter);
+        osc.start(when);
+        osc.stop(when + dur + 0.05);
+      });
+    }
+  }
+
+  private strings(midis: number[], dur: number, peak: number, when: number, bright: number): void {
+    this.voice(midis, dur, peak, when, {
+      waves: ['sawtooth', 'triangle'], detune: 11, attack: dur * 0.22, filter: 'lowpass', from: 260, to: bright, hold: 0.7,
+    });
+  }
+
+  private bass(midi: number, dur: number, peak: number, when: number): void {
+    this.voice([midi], dur, peak, when, {
+      waves: ['sawtooth', 'sine'], detune: 5, attack: 0.05, filter: 'lowpass', from: 420, to: 220, hold: 0.6,
+    });
+  }
+
+  private choir(midi: number, dur: number, peak: number, when: number, vowel: number): void {
+    this.voice([midi], dur, peak, when, {
+      waves: ['sawtooth', 'sawtooth', 'sawtooth'], detune: 9, attack: dur * 0.35, filter: 'bandpass', from: vowel * 0.85, to: vowel, q: 2.6, hold: 0.65,
+    });
+  }
+
+  private brass(midi: number, dur: number, peak: number, when: number): void {
+    this.voice([midi], dur, peak, when, {
+      waves: ['sawtooth', 'sawtooth'], detune: 7, attack: 0.03, filter: 'lowpass', from: 500, to: 1500, hold: 0.6,
+    });
+  }
+
+  private pluck(midi: number, peak: number, when: number): void {
+    this.voice([midi], 0.9, peak, when, {
+      waves: ['triangle', 'sawtooth'], detune: 4, attack: 0.006, filter: 'lowpass', from: 2400, to: 700,
+    });
+  }
+
   private tone(freq: number, dur: number, type: OscillatorType, peak: number, when: number, attack = 0.02): void {
     const ctx = this.ctx;
-    if (!ctx || !this.padBus) return;
+    if (!ctx || !this.moodBus) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, when);
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak * 2.0), when + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(gain);
-    gain.connect(this.padBus);
+    gain.connect(this.moodBus);
     osc.start(when);
     osc.stop(when + dur + 0.05);
   }
 
-  private drum(when: number, intensity: number): void {
+  /** Skin drum: a pitched body plus a short noise slap. `pitch` raises the tom. */
+  private drum(when: number, intensity: number, pitch = 1): void {
     const ctx = this.ctx;
-    if (!ctx || !this.padBus) return;
+    if (!ctx || !this.drumBus) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    const dur = 0.34 / pitch;
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(120, when);
-    osc.frequency.exponentialRampToValueAtTime(42, when + 0.18);
+    osc.frequency.setValueAtTime(120 * pitch, when);
+    osc.frequency.exponentialRampToValueAtTime(46 * pitch, when + 0.16);
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(0.12 * intensity, when + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    gain.gain.linearRampToValueAtTime(0.15 * intensity, when + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(gain);
-    gain.connect(this.padBus);
+    gain.connect(this.drumBus);
     osc.start(when);
-    osc.stop(when + 0.26);
+    osc.stop(when + dur + 0.04);
+
+    const skin = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const slap = ctx.createGain();
+    skin.buffer = this.noise(ctx);
+    skin.loop = true;
+    filter.type = 'bandpass';
+    filter.Q.value = 0.8;
+    filter.frequency.setValueAtTime(700 * pitch, when);
+    slap.gain.value = 0.0001;
+    slap.gain.setValueAtTime(0.0001, when);
+    slap.gain.linearRampToValueAtTime(0.09 * intensity * intensity, when + 0.003);
+    slap.gain.exponentialRampToValueAtTime(0.0001, when + 0.07);
+    skin.connect(filter);
+    filter.connect(slap);
+    slap.connect(this.drumBus);
+    skin.start(when, (when * 0.37) % 1.8);
+    skin.stop(when + 0.1);
+  }
+
+  /** Hammer on the anvil: three inharmonic partials, bright and short. */
+  private anvil(when: number, amount: number): void {
+    this.tone(1046, 0.32, 'triangle', 0.02 * amount, when, 0.003);
+    this.tone(2637, 0.22, 'sine', 0.013 * amount, when, 0.002);
+    this.tone(4310, 0.1, 'sine', 0.008 * amount, when, 0.002);
   }
 }
 

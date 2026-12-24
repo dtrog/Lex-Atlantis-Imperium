@@ -98,10 +98,10 @@ export function skeletalAttackLeadSeconds(
 
 const CLIP_SAMPLES: Record<SkeletalClipName, number> = {
   idle: 17,
-  move: 17,
-  attack: 17,
-  block: 13,
-  hit: 11,
+  move: 37,
+  attack: 33,
+  block: 19,
+  hit: 19,
   defeat: 17,
 };
 
@@ -115,6 +115,11 @@ export interface SkinnedCastClips {
   animatedBones: string[];
   trackCount: number;
   sampleBone: string;
+  /** Hip travel per action, applied to the root bone beside the
+   * quaternion-only clips so bent knees lower the body onto planted feet. */
+  rootMotion: Record<string, RootMotion>;
+  /** Ground speed (rig units per second) at which `move` does not skate. */
+  strideSpeed: number;
 }
 
 export interface SkeletalController {
@@ -157,119 +162,214 @@ function keyed(p: number, frames: [number, number][]): number {
   return frames[frames.length - 1][1];
 }
 
-function humanAttackPose(variant: SkeletalAttackVariant, p: number): Pose {
-  const pose: Pose = {};
-  const a = TAU * p;
-  if (variant === 'salute') {
-    const raise = keyed(p, [[0, 0], [0.22, 1], [0.74, 1], [1, 0]]);
-    add(pose, 'spine', -0.16 * raise, 0, 0);
-    add(pose, 'chest', -0.12 * raise, 0, 0);
-    add(pose, 'head', -0.22 * raise, 0, 0);
-    add(pose, 'upperArmR', -2.35 * raise, 0, -0.16 * raise);
-    add(pose, 'foreArmR', -0.28 * raise, 0, 0);
-    add(pose, 'upperArmL', -0.35 * raise, 0, 0.18 * raise);
-    add(pose, 'cape', 0.10 * raise, 0, 0);
-    return pose;
-  }
-  if (variant === 'cast') {
-    const invoke = keyed(p, [[0, 0], [0.35, 0.75], [0.62, 1], [0.85, 0.25], [1, 0]]);
-    add(pose, 'spine', -0.18 * invoke, 0, 0);
-    add(pose, 'chest', -0.14 * invoke, 0.08 * invoke, 0);
-    add(pose, 'head', -0.18 * invoke, 0, 0);
-    add(pose, 'upperArmL', -1.65 * invoke, 0, 0.72 * invoke);
-    add(pose, 'foreArmL', -0.42 * invoke, 0, 0);
-    add(pose, 'handL', -0.35 * invoke, 0, 0);
-    add(pose, 'upperArmR', -0.55 * invoke, 0, -0.28 * invoke);
-    add(pose, 'cape', 0.16 * invoke, 0, 0);
-    return pose;
-  }
-  if (variant === 'combo') {
-    const first = keyed(p, [[0, 0], [0.16, 0.65], [0.34, -1], [0.50, 0.25], [1, 0]]);
-    const second = keyed(p, [[0, 0], [0.42, 0], [0.50, 0.8], [0.68, -1], [0.86, 0], [1, 0]]);
-    add(pose, 'pelvis', 0, 0.42 * first - 0.48 * second, 0);
-    add(pose, 'spine', 0.08 * Math.abs(first + second), 0.50 * first - 0.55 * second, 0);
-    add(pose, 'chest', 0, 0.55 * first - 0.50 * second, 0.12 * second);
-    add(pose, 'upperArmR', 1.05 * first + 0.75 * second, 0, -0.55 * first + 0.45 * second);
-    add(pose, 'foreArmR', -0.55 * Math.max(first, second), 0, 0);
-    add(pose, 'upperArmL', 0.35 * first - 0.75 * second, 0, 0.30 * first);
-    add(pose, 'thighL', -0.24 * Math.abs(first), 0, 0);
-    add(pose, 'thighR', 0.26 * Math.abs(second), 0, 0);
-    add(pose, 'cape', 0.20 * Math.sin(a), 0.22 * (first - second), 0);
-    return pose;
-  }
-  if (variant === 'thrust') {
-    const drive = keyed(p, [[0, 0], [0.26, -0.45], [0.48, 1], [0.72, 0.45], [1, 0]]);
-    add(pose, 'pelvis', 0.20 * drive, -0.24 * drive, 0);
-    add(pose, 'spine', 0.18 * drive, 0.28 * drive, 0);
-    add(pose, 'chest', 0.12 * drive, 0.32 * drive, 0);
-    add(pose, 'head', 0, -0.12 * drive, 0);
-    add(pose, 'upperArmR', -1.85 * drive, 0, -0.22 * drive);
-    add(pose, 'foreArmR', -0.28 * Math.max(0, -drive), 0, 0);
-    add(pose, 'handR', -0.20 * drive, 0, 0);
-    add(pose, 'upperArmL', 0.42 * drive, 0, 0.24 * drive);
-    add(pose, 'thighL', -0.38 * Math.max(0, drive), 0, 0);
-    add(pose, 'thighR', 0.42 * Math.max(0, drive), 0, 0);
-    add(pose, 'cape', 0.22 * drive, 0.10 * drive, 0);
-    return pose;
-  }
-  if (variant === 'slam' || variant === 'overhead') {
-    const overhead = variant === 'overhead';
-    const peak = overhead ? 0.56 : 0.62;
-    const smash = keyed(p, [[0, 0], [0.30, -1], [peak, 1], [0.82, 0.35], [1, 0]]);
-    add(pose, 'pelvis', 0.10 * smash, 0, 0);
-    add(pose, 'spine', -0.42 * smash, 0, 0);
-    add(pose, 'chest', -0.30 * smash, 0, 0);
-    add(pose, 'neck', 0.22 * smash, 0, 0);
-    add(pose, 'head', 0.24 * smash, 0, 0);
-    add(pose, 'upperArmR', 1.55 * smash, 0, -0.12 * smash);
-    add(pose, 'upperArmL', (overhead ? 0.55 : 1.55) * smash, 0, 0.12 * smash);
-    add(pose, 'foreArmR', -0.35 * Math.max(0, -smash), 0, 0);
-    add(pose, 'foreArmL', -0.35 * Math.max(0, -smash), 0, 0);
-    add(pose, 'thighL', -0.22 * Math.max(0, smash), 0, 0);
-    add(pose, 'thighR', 0.26 * Math.max(0, smash), 0, 0);
-    add(pose, 'cape', -0.24 * smash, 0, 0);
-    return pose;
-  }
-  if (variant === 'cleave') {
-    const cut = keyed(p, [[0, 0], [0.30, -1], [0.55, 1], [0.78, 0.30], [1, 0]]);
-    add(pose, 'pelvis', 0.04 * cut, 0.62 * cut, 0);
-    add(pose, 'spine', 0.10 * cut, 0.72 * cut, -0.26 * cut);
-    add(pose, 'chest', 0.08 * cut, 0.76 * cut, -0.30 * cut);
-    add(pose, 'head', 0, -0.24 * cut, 0.16 * cut);
-    add(pose, 'upperArmR', 1.25 * cut, 0, 0.72 * cut);
-    add(pose, 'foreArmR', -0.40 * Math.max(0, -cut), 0, 0);
-    add(pose, 'upperArmL', -0.30 * cut, 0, -0.35 * cut);
-    add(pose, 'thighL', -0.30 * Math.max(0, cut), 0, 0);
-    add(pose, 'thighR', 0.34 * Math.max(0, cut), 0, 0);
-    add(pose, 'cape', 0.24 * cut, 0.28 * cut, 0);
-    return pose;
-  }
-  // Horizontal slash (also the humanoid fallback for claw and bite).
-  const arm = keyed(p, [[0, 0], [0.26, 0.90], [0.50, -1.20], [0.72, -0.35], [1, 0]]);
-  const fore = keyed(p, [[0, 0], [0.26, -1.05], [0.50, -0.25], [0.72, -0.50], [1, 0]]);
-  const twist = keyed(p, [[0, 0], [0.26, 0.48], [0.50, -0.62], [0.72, -0.16], [1, 0]]);
-  const lean = keyed(p, [[0, 0], [0.26, -0.08], [0.50, 0.24], [0.72, 0.10], [1, 0]]);
-  add(pose, 'pelvis', 0.03 * Math.sin(Math.PI * p), twist * 0.65, 0);
-  add(pose, 'spine', lean, twist, 0);
-  add(pose, 'chest', lean * 0.55, twist * 0.8, 0.03 * Math.sin(Math.PI * p));
-  add(pose, 'neck', -0.03 * Math.sin(Math.PI * p), -twist * 0.35, 0);
-  add(pose, 'head', 0.02 * Math.sin(Math.PI * p), -twist * 0.25, 0);
-  add(pose, 'upperArmL', arm * 0.35, 0, 0.12);
-  add(pose, 'upperArmR', arm, 0, -0.35 * arm);
-  add(pose, 'foreArmL', fore * 0.35, 0, 0);
-  add(pose, 'foreArmR', fore - 0.06, 0, 0);
-  add(pose, 'handL', 0.12 * Math.sin(Math.PI * p), 0, 0);
-  add(pose, 'handR', 0.22 * Math.sin(Math.PI * p), 0, 0);
-  add(pose, 'thighL', -0.24 * Math.sin(Math.PI * p), 0, 0.025);
-  add(pose, 'thighR', 0.20 * Math.sin(Math.PI * p), 0, -0.025);
-  add(pose, 'shinL', 0.27 * Math.sin(Math.PI * p), 0, 0);
-  add(pose, 'shinR', 0.10 * Math.sin(Math.PI * p), 0, 0);
-  add(pose, 'cape', 0.14 * Math.sin(a), twist * 0.45, 0.035 * Math.sin(a));
-  return pose;
+/** Monotone cubic through authored keys: it stops only at true extremes, so a
+ * sweep carries its speed through the contact key into the follow-through. */
+function flow(p: number, keys: readonly (readonly [number, number])[]): number {
+  const last = keys.length - 1;
+  if (p <= keys[0][0]) return keys[0][1];
+  if (p >= keys[last][0]) return keys[last][1];
+  let i = 0;
+  while (p > keys[i + 1][0]) i += 1;
+  const slope = (k: number): number => (keys[k + 1][1] - keys[k][1]) / (keys[k + 1][0] - keys[k][0]);
+  const tangent = (k: number): number => {
+    if (k === 0 || k === last) return 0;
+    const before = slope(k - 1);
+    const after = slope(k);
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  };
+  const h = keys[i + 1][0] - keys[i][0];
+  const u = (p - keys[i][0]) / h;
+  return hermite(u, keys[i][1], keys[i + 1][1], tangent(i) * h, tangent(i + 1) * h);
 }
 
-function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'slash'): Pose {
-  const pose: Pose = {};
+function hermite(u: number, from: number, to: number, slopeIn: number, slopeOut: number): number {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * from + (u3 - 2 * u2 + u) * slopeIn
+    + (3 * u2 - 2 * u3) * to + (u3 - u2) * slopeOut;
+}
+
+/** Smooth 0 → 1 → 0 pulse between two times. */
+function bell(p: number, from: number, to: number): number {
+  return p <= from || p >= to ? 0 : Math.sin((Math.PI * (p - from)) / (to - from)) ** 2;
+}
+
+/** Where a sole goes, in leg lengths from its rest spot. Positive pitch rolls
+ * over the toe (heel up), negative rocks on the heel (toe up). */
+interface FootGoal {
+  x?: number;
+  z?: number;
+  lift?: number;
+  pitch?: number;
+  yaw?: number;
+  /** Airborne paw: never pulls the body down to keep it in reach. */
+  free?: boolean;
+}
+type LegSlot = 'L' | 'R' | 'frontL' | 'frontR' | 'rearL' | 'rearR';
+/** Joint angles plus the hip offset and foot goals the leg solver plants. */
+interface Motion {
+  pose: Pose;
+  hip: A3;
+  feet: Partial<Record<LegSlot, FootGoal>>;
+  /** 0..1 per arm: how far the sculpted rest arm is first straightened, so a
+   * strike reads the same on rigs exported with different arm poses. */
+  arms: { L: number; R: number };
+}
+
+function newMotion(): Motion {
+  return { pose: {}, hip: [0, 0, 0], feet: {}, arms: { L: 0, R: 0 } };
+}
+
+/** Arm in body terms: raise forwards, spread outwards, bend the elbow. */
+function arm(pose: Pose, side: 'L' | 'R', raise: number, spread: number, bend: number): void {
+  const out = side === 'L' ? 1 : -1;
+  add(pose, 'upperArm' + side, -raise, 0, out * spread);
+  add(pose, 'foreArm' + side, -bend, 0, 0);
+}
+
+/** One planted-and-swinging foot. Phase 0 is touchdown; the sole travels back
+ * at constant speed through stance, so it does not skate. */
+function stepFoot(phase: number, reach: number, duty: number, height: number, roll: readonly (readonly [number, number])[]): FootGoal {
+  const q = phase - Math.floor(phase);
+  const pitch = flow(q, roll);
+  if (q < duty) return { z: STANCE_BIAS + reach * (1 - (2 * q) / duty), pitch };
+  const u = (q - duty) / (1 - duty);
+  const slope = (-2 * reach * (1 - duty)) / duty;
+  return { z: STANCE_BIAS + hermite(u, -reach, reach, slope, slope), lift: height * Math.sin(Math.PI * u) ** 2, pitch };
+}
+
+/** Stance is centred behind the hip: heel lands close, toe leaves far back. */
+const STANCE_BIAS = -0.09;
+const WALK_REACH = 0.45;
+const WALK_DUTY = 0.6;
+const TROT_REACH = 0.36;
+const TROT_DUTY = 0.54;
+/** Heel strike, foot flat, heel rise, toe-off, clearance, toe up again. */
+const WALK_ROLL = [[0, -0.24], [0.10, 0], [0.36, 0], [0.60, 0.54], [0.66, 0.56], [0.82, 0.05], [0.94, -0.24], [1, -0.24]] as const;
+const PAW_ROLL = [[0, 0], [0.34, 0], [0.54, 0.24], [0.70, 0.34], [0.92, 0], [1, 0]] as const;
+
+type Beats = readonly number[];
+interface Strike {
+  /** Key times for the arm; hips and chest run ahead of it. */
+  times?: Beats;
+  hand?: 'L';
+  /** Front-foot step and rear-heel lift. */
+  step: number;
+  heel: number;
+  /** Torso turn (positive drives the right shoulder forward) and lean. */
+  turn: Beats;
+  lean: Beats;
+  /** Hip travel in leg lengths. */
+  drive: Beats;
+  drop: Beats;
+  raise: Beats;
+  spread: Beats;
+  bend: Beats;
+  /** Guard arm: raise, spread, bend. */
+  guard: [Beats, Beats, Beats];
+}
+const GUARD: Strike['guard'] = [[0.85, 0.70, 0.75], [-0.05, 0.10, 0.05], [1.70, 1.85, 1.75]];
+/** Beats are wind-up, contact, follow-through. */
+const STRIKES: Record<Exclude<SkeletalAttackVariant, 'claw' | 'bite' | 'salute'>, Strike> = {
+  slash: {
+    step: 0.42, heel: 0.45, turn: [-0.85, 0.55, 0.80], lean: [-0.04, 0.20, 0.24],
+    drive: [-0.06, 0.22, 0.24], drop: [-0.06, -0.11, -0.12],
+    raise: [1.35, 1.35, 0.70], spread: [0.95, 0.45, -0.85], bend: [1.70, 0.15, 0.55], guard: GUARD,
+  },
+  thrust: {
+    step: 0.62, heel: 0.65, turn: [-0.75, 0.70, 0.90], lean: [0.02, 0.26, 0.22],
+    drive: [-0.10, 0.36, 0.42], drop: [-0.09, -0.16, -0.16],
+    raise: [-0.45, 1.60, 0.95], spread: [0.15, -0.12, -0.05], bend: [1.90, 0.04, 0.60], guard: [[0.95, 0.25, 0.45], [0, 0.35, 0.25], [1.45, 1.20, 1.40]],
+  },
+  overhead: {
+    step: 0.44, heel: 0.55, turn: [-0.35, 0.30, 0.42], lean: [-0.22, 0.30, 0.44],
+    drive: [-0.07, 0.24, 0.26], drop: [-0.02, -0.13, -0.17],
+    raise: [2.65, 1.70, 0.45], spread: [0.20, 0.02, -0.30], bend: [1.50, 0.10, 0.42], guard: GUARD,
+  },
+  slam: {
+    step: 0.38, heel: 0.40, turn: [0, 0, 0], lean: [-0.28, 0.42, 0.58],
+    drive: [-0.08, 0.20, 0.22], drop: [0, -0.18, -0.24],
+    raise: [2.70, 1.75, 0.55], spread: [0.12, -0.12, -0.12], bend: [1.45, 0.12, 0.45], guard: [[2.70, 1.75, 0.55], [0.12, -0.12, -0.12], [1.45, 0.12, 0.45]],
+  },
+  cleave: {
+    step: 0.46, heel: 0.55, turn: [-1.15, 0.70, 1.15], lean: [0, 0.22, 0.26],
+    drive: [-0.08, 0.22, 0.25], drop: [-0.10, -0.15, -0.16],
+    raise: [1.35, 1.40, 1.15], spread: [1.35, 0.65, -1.00], bend: [0.95, 0.08, 0.70], guard: [[0.80, 0.90, 0.55], [-0.25, 0.30, 0.70], [1.60, 1.30, 1.10]],
+  },
+  cast: {
+    hand: 'L', step: 0.30, heel: 0.30, turn: [0.55, -0.40, -0.70], lean: [-0.08, 0.14, 0.10],
+    drive: [-0.07, 0.16, 0.19], drop: [-0.05, -0.08, -0.07],
+    raise: [0.55, 1.55, 0.75], spread: [0.25, 0, 0.05], bend: [2.05, 0.06, 0.30], guard: [[0.35, 0.10, 0.20], [0.30, 0.45, 0.35], [1.30, 1.10, 1.20]],
+  },
+  combo: {
+    times: [0.17, 0.34, 0.50, 0.68, 0.81],
+    step: 0.44, heel: 0.50, turn: [-0.60, 0.50, 0.85, -0.10, -0.45], lean: [0, 0.18, 0.10, 0.22, 0.18],
+    drive: [-0.05, 0.18, 0.14, 0.26, 0.24], drop: [-0.06, -0.11, -0.09, -0.14, -0.13],
+    raise: [1.25, 1.40, 1.15, 1.45, 1.20], spread: [0.75, 0.50, -0.85, 0, 0.70], bend: [1.60, 0.12, 1.30, 0.10, 0.55],
+    guard: [[0.85, 0.70, 0.85, 0.60, 0.70], [0, 0.10, 0, 0.25, 0.15], [1.70, 1.80, 1.65, 1.75, 1.70]],
+  },
+};
+
+function humanAttackPose(variant: SkeletalAttackVariant, p: number): Motion {
+  const motion = newMotion();
+  const { pose, hip, feet, arms } = motion;
+  const contact = SKELETAL_ATTACK_PEAK_FRACTION.humanoid[variant];
+  if (variant === 'salute') {
+    const raise = flow(p, [[0, 0], [0.12, -0.06], [contact, 1], [0.52, 0.97], [0.64, 0.96], [1, 0]]);
+    const chest = flow(p, [[0, 0], [contact - 0.08, 1], [0.74, 1], [0.96, 0], [1, 0]]);
+    add(pose, 'spine', -0.06 * chest, 0, 0);
+    add(pose, 'chest', -0.10 * chest, 0.10 * chest, 0);
+    add(pose, 'head', -0.14 * chest, -0.06 * chest, 0);
+    arm(pose, 'R', 2.35 * raise, 0.16 * raise, 0.20 * raise + 0.9 * bell(p, 0, contact));
+    arm(pose, 'L', -0.10 * chest, 0.10 * chest, 0.12 * chest);
+    add(pose, 'cape', 0.10 * chest, 0, 0);
+    hip[1] = 0.004 * chest;
+    feet.L = {};
+    feet.R = {};
+    arms.R = Math.max(0, Math.min(1, raise));
+    return motion;
+  }
+  const strike = STRIKES[variant === 'claw' || variant === 'bite' ? 'slash' : variant];
+  const times = strike.times ?? [contact * 0.54, contact, contact + 0.15];
+  // Kinetic chain: hips fire first, then chest, then the weapon arm.
+  const beat = (values: Beats, lead: number): number => flow(p, [
+    [0, 0], ...times.map((t, i): [number, number] => [t - lead, values[i]]), [1, 0],
+  ]);
+  const hipTurn = beat(strike.turn, 0.055);
+  const chestTurn = beat(strike.turn, 0.025);
+  const lean = beat(strike.lean, 0.025);
+  const lead = strike.hand ?? 'R';
+  const off = lead === 'R' ? 'L' : 'R';
+  add(pose, 'pelvis', 0.20 * lean, 0.40 * hipTurn, 0);
+  add(pose, 'spine', 0.45 * lean, 0.25 * chestTurn, 0);
+  add(pose, 'chest', 0.35 * lean, 0.35 * chestTurn, 0);
+  add(pose, 'neck', -0.30 * lean, -0.40 * chestTurn, 0);
+  add(pose, 'head', -0.45 * lean, -0.45 * chestTurn, 0);
+  arm(pose, lead, beat(strike.raise, 0), beat(strike.spread, 0), beat(strike.bend, 0.01));
+  arm(pose, off, beat(strike.guard[0], 0.02), beat(strike.guard[1], 0.02), beat(strike.guard[2], 0.02));
+  add(pose, 'hand' + lead, 0.22 * beat(strike.raise.map((_, i) => (i % 2 === 1 ? 1 : -1)), -0.015), 0, 0);
+  add(pose, 'cape', 0.10 * lean + 0.12 * beat(strike.drive, -0.06), -0.22 * beat(strike.turn, -0.05), 0);
+  arms.L = arms.R = flow(p, [[0, 0], [times[0], 1], [times[times.length - 1], 1], [1, 0]]);
+  hip[1] = beat(strike.drop, 0.02);
+  hip[2] = beat(strike.drive, 0.04);
+  // Rear foot stays planted and pushes; the front foot steps in and lands
+  // just before contact, then steps home.
+  const lift = times[0] * 0.55;
+  const land = times[1] - 0.045;
+  const leave = Math.min(0.84, times[times.length - 1] + 0.03);
+  feet.L = {
+    z: flow(p, [[0, 0], [lift, 0], [land, strike.step], [leave, strike.step], [0.985, 0], [1, 0]]),
+    lift: 0.13 * bell(p, lift, land) + 0.09 * bell(p, leave, 0.985),
+    pitch: -0.28 * bell(p, (lift + land) / 2, land + 0.03),
+  };
+  feet.R = { pitch: strike.heel * flow(p, [[0, 0], [times[0], 0.1], [times[1], 1], [leave, 0.9], [1, 0]]), yaw: -0.20 * flow(p, [[0, 0], [times[0], 1], [leave, 1], [1, 0]]) };
+  return motion;
+}
+
+function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'slash'): Motion {
+  if (clip === 'attack') return humanAttackPose(attackVariant, p);
+  const motion = newMotion();
+  const { pose, hip, feet, arms } = motion;
   const a = TAU * p;
   if (clip === 'idle') {
     const breath = Math.sin(a);
@@ -286,71 +386,81 @@ function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAtt
     add(pose, 'foreArmR', 0.040 * Math.sin(a + 1.2), 0, -0.010 * sway);
     add(pose, 'handL', 0.030 * Math.sin(a + 0.2), 0, 0.015 * sway);
     add(pose, 'handR', 0.030 * Math.sin(a + 0.6), 0, -0.015 * sway);
-    add(pose, 'thighL', 0.008 * sway, 0, 0.005 * sway);
-    add(pose, 'thighR', -0.008 * sway, 0, -0.005 * sway);
     add(pose, 'cape', 0.050 * Math.sin(a + 0.8) + 0.025 * Math.sin(2 * a + 0.3), 0.030 * sway, 0.025 * Math.sin(a + 0.8));
-    return pose;
+    // Weight drifts from foot to foot over planted soles.
+    hip[0] = 0.022 * sway;
+    hip[1] = -0.012 + 0.004 * breath;
+    feet.L = {};
+    feet.R = {};
+    return motion;
   }
   if (clip === 'move') {
-    const s = Math.sin(a);
-    add(pose, 'pelvis', 0.055, 0.080 * s, 0.030 * Math.cos(a));
-    add(pose, 'spine', 0.075, 0.070 * s, -0.022 * Math.cos(a));
-    add(pose, 'chest', 0.042, -0.070 * s, 0.018 * Math.cos(a));
-    add(pose, 'neck', -0.035, 0.018 * s, 0);
-    add(pose, 'head', -0.050, 0.040 * s, 0.010 * Math.cos(a));
-    add(pose, 'thighL', -0.56 * s, 0, 0.022);
-    add(pose, 'thighR', 0.56 * s, 0, -0.022);
-    add(pose, 'shinL', 0.58 * Math.max(0, s) + 0.04, 0, 0);
-    add(pose, 'shinR', 0.58 * Math.max(0, -s) + 0.04, 0, 0);
-    add(pose, 'footL', -0.15 * Math.max(0, s) + 0.06 * Math.min(0, s), 0, 0);
-    add(pose, 'footR', -0.15 * Math.max(0, -s) - 0.06 * Math.max(0, s), 0, 0);
-    add(pose, 'upperArmL', 0.48 * s, 0, 0.025);
-    add(pose, 'upperArmR', -0.48 * s, 0, -0.025);
-    add(pose, 'foreArmL', -0.27 - 0.11 * Math.max(0, s), 0, 0);
-    add(pose, 'foreArmR', -0.27 - 0.11 * Math.max(0, -s), 0, 0);
-    add(pose, 'handL', 0.05 * s, 0, 0);
-    add(pose, 'handR', -0.05 * s, 0, 0);
-    add(pose, 'cape', 0.12 + 0.12 * Math.sin(2 * a + 0.5), 0.055 * s, 0.045 * Math.cos(a));
-    return pose;
+    // p = 0 is left heel strike, 0.10 down, 0.30 passing, 0.40 up; the right
+    // side repeats half a cycle later. Arms trail the legs by 0.05 cycle.
+    const c = Math.cos(a);
+    const trunk = Math.cos(a - 0.25);
+    const swing = Math.cos(a - 0.05 * TAU);
+    add(pose, 'pelvis', 0.030, -0.100 * c, 0.050 * Math.sin(a));
+    add(pose, 'spine', 0.045, 0.100 * trunk, -0.040 * Math.sin(a));
+    add(pose, 'chest', 0.020 + 0.012 * Math.cos(2 * a), 0.110 * trunk, -0.015 * Math.sin(a));
+    add(pose, 'neck', -0.040, -0.050 * trunk, 0);
+    add(pose, 'head', -0.045 - 0.014 * Math.cos(2 * a - 0.5), -0.060 * trunk, 0.005 * Math.sin(a));
+    arm(pose, 'L', 0.05 - 0.42 * swing, 0.02, 0.26 - 0.16 * Math.cos(a - 0.09 * TAU));
+    arm(pose, 'R', 0.04 + 0.28 * swing, 0.02, 0.24 + 0.11 * Math.cos(a - 0.09 * TAU));
+    add(pose, 'handL', 0.07 * Math.sin(a - 0.4), 0, 0);
+    add(pose, 'handR', -0.05 * Math.sin(a - 0.4), 0, 0);
+    add(pose, 'cape', 0.12 + 0.05 * Math.cos(2 * a - 0.9), 0.050 * trunk, 0.030 * Math.sin(a - 0.4));
+    hip[0] = 0.028 * Math.sin(a - 0.15);
+    hip[1] = -0.030 - 0.022 * Math.cos(2 * (a - 0.12 * TAU));
+    feet.L = stepFoot(p, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL);
+    feet.R = stepFoot(p + 0.5, WALK_REACH, WALK_DUTY, 0.05, WALK_ROLL);
+    return motion;
   }
-  if (clip === 'attack') return humanAttackPose(attackVariant, p);
   if (clip === 'block') {
+    // Loops as a held guard; one shock per loop is soaked up by the knees.
     const breath = Math.sin(a);
-    add(pose, 'pelvis', 0.05, 0, 0);
-    add(pose, 'spine', 0.08, 0, 0.02 * breath);
-    add(pose, 'chest', 0.06 + 0.018 * breath, 0, 0.02 * breath);
-    add(pose, 'neck', -0.03, 0, 0);
-    add(pose, 'head', 0.03 + 0.01 * breath, 0.04 * breath, 0);
-    add(pose, 'upperArmL', -0.62 + 0.02 * breath, 0, -0.28);
-    add(pose, 'upperArmR', -0.62 + 0.02 * breath, 0, 0.28);
-    add(pose, 'foreArmL', -1.22, 0, -0.08);
-    add(pose, 'foreArmR', -1.22, 0, 0.08);
-    add(pose, 'handL', 0.08 * Math.sin(a + 0.4), 0, 0);
-    add(pose, 'handR', 0.08 * Math.sin(a + 0.4), 0, 0);
-    add(pose, 'thighL', -0.10, 0, 0.05);
-    add(pose, 'thighR', 0.08, 0, -0.05);
-    add(pose, 'shinL', 0.23, 0, 0);
-    add(pose, 'shinR', 0.18, 0, 0);
-    add(pose, 'cape', 0.055 + 0.02 * Math.sin(a + 0.5), 0, 0.02 * breath);
-    return pose;
+    const shock = flow(p, [[0, 0], [0.10, 0], [0.24, 1], [0.42, 0.35], [0.80, 0], [1, 0]]);
+    const late = flow(p, [[0, 0], [0.14, 0], [0.32, 1], [0.52, 0.3], [0.88, 0], [1, 0]]);
+    add(pose, 'pelvis', 0.05, -0.28 - 0.05 * shock, 0);
+    add(pose, 'spine', 0.12 - 0.10 * shock, -0.10 - 0.06 * shock, 0.01 * breath);
+    add(pose, 'chest', 0.08 + 0.015 * breath - 0.08 * shock, -0.08 - 0.05 * shock, 0);
+    add(pose, 'neck', -0.04, 0.18 + 0.04 * shock, 0);
+    add(pose, 'head', 0.06 + 0.12 * late, 0.24 + 0.04 * shock, 0);
+    arm(pose, 'L', 1.25 - 0.22 * shock, -0.22, 1.55 + 0.30 * shock);
+    arm(pose, 'R', 0.75 - 0.10 * shock, 0.12, 1.95 + 0.10 * late);
+    add(pose, 'handL', 0.05 * breath, 0, 0);
+    add(pose, 'handR', 0.05 * breath, 0, 0);
+    add(pose, 'cape', 0.06 - 0.12 * late, 0, 0.02 * breath);
+    arms.L = arms.R = 1;
+    hip[1] = -0.12 - 0.07 * shock + 0.004 * breath;
+    hip[2] = -0.02 - 0.09 * shock;
+    feet.L = { z: 0.26 };
+    feet.R = { z: -0.26, pitch: 0.12, yaw: -0.45 };
+    return motion;
   }
   if (clip === 'hit') {
-    const kick = keyed(p, [[0, 0], [0.2, 1], [0.55, 0.25], [1, 0]]);
-    add(pose, 'pelvis', -0.08 * kick, 0.10 * kick, 0.05 * kick);
-    add(pose, 'spine', -0.18 * kick, -0.18 * kick, 0.05 * kick);
-    add(pose, 'chest', -0.12 * kick, -0.08 * kick, 0.04 * kick);
-    add(pose, 'neck', -0.14 * kick, 0, 0.05 * kick);
-    add(pose, 'head', -0.20 * kick, 0.04 * kick, 0.07 * kick);
-    add(pose, 'upperArmL', 0.46 * kick, 0, 0.10 * kick);
-    add(pose, 'upperArmR', 0.34 * kick, 0, -0.10 * kick);
-    add(pose, 'foreArmL', -0.26 * kick, 0, 0);
-    add(pose, 'foreArmR', -0.20 * kick, 0, 0);
-    add(pose, 'thighL', -0.10 * kick, 0, 0.05 * kick);
-    add(pose, 'thighR', 0.14 * kick, 0, -0.05 * kick);
-    add(pose, 'shinL', 0.22 * kick, 0, 0);
-    add(pose, 'shinR', 0.16 * kick, 0, 0);
-    add(pose, 'cape', 0.16 * kick, 0.04 * kick, 0.03 * kick);
-    return pose;
+    // The chest takes the blow, the head whips after it, then a back step catches the weight.
+    const chest = flow(p, [[0, 0], [0.16, 1], [0.42, 0.42], [0.66, -0.10], [1, 0]]);
+    const head = flow(p, [[0, 0], [0.07, -0.25], [0.27, 1], [0.52, 0.10], [0.70, -0.16], [1, 0]]);
+    const body = flow(p, [[0, 0], [0.24, 1], [0.48, 0.75], [1, 0]]);
+    const limbs = flow(p, [[0, 0], [0.24, 1], [0.50, 0.45], [1, 0]]);
+    add(pose, 'pelvis', 0.10 * body, 0.14 * chest, 0.05 * chest);
+    add(pose, 'spine', -0.28 * chest, 0.18 * chest, 0.06 * chest);
+    add(pose, 'chest', -0.26 * chest, 0.20 * chest, 0.07 * chest);
+    add(pose, 'neck', -0.18 * head, -0.10 * chest, 0.05 * head);
+    add(pose, 'head', -0.34 * head, 0.16 * head, 0.12 * head);
+    arm(pose, 'L', 0.62 * limbs, 0.42 * limbs, 0.95 * limbs);
+    arm(pose, 'R', 0.35 * limbs, 0.50 * limbs, 0.80 * limbs);
+    add(pose, 'cape', -0.18 * chest + 0.16 * head, 0.05 * chest, 0.03 * chest);
+    hip[1] = -0.13 * body;
+    hip[2] = -0.20 * body;
+    feet.L = { pitch: -0.16 * body };
+    feet.R = {
+      z: -0.40 * flow(p, [[0, 0], [0.06, 0], [0.30, 1], [0.62, 1], [0.97, 0], [1, 0]]),
+      lift: 0.07 * bell(p, 0.06, 0.30) + 0.06 * bell(p, 0.62, 0.97),
+      yaw: -0.22 * body,
+    };
+    return motion;
   }
   const fall = keyed(p, [[0, 0], [0.18, 0.18], [0.62, 1], [1, 1]]);
   const settle = keyed(p, [[0, 0], [0.55, 0], [0.72, 1], [1, 1]]);
@@ -369,49 +479,67 @@ function humanPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAtt
   add(pose, 'shinL', 0.42 * settle, 0, 0);
   add(pose, 'shinR', 0.22 * settle, 0, 0);
   add(pose, 'cape', 0.25 * fall + 0.10 * settle, 0.05 * settle, 0.05 * settle);
-  return pose;
+  return motion;
 }
 
-function quadrupedAttackPose(variant: SkeletalAttackVariant, p: number): Pose {
-  const pose: Pose = {};
+function quadrupedAttackPose(variant: SkeletalAttackVariant, p: number): Motion {
+  const motion = newMotion();
+  const { pose, hip, feet } = motion;
   if (variant === 'bite') {
-    const lunge = keyed(p, [[0, 0], [0.30, -0.22], [0.50, 1], [0.72, 0.35], [1, 0]]);
-    const jaw = keyed(p, [[0, 0], [0.30, 0.65], [0.50, -0.25], [0.72, 0], [1, 0]]);
-    add(pose, 'root', -0.28 * lunge, 0.08 * lunge, 0);
-    add(pose, 'spine', -0.18 * lunge, 0.04 * lunge, 0);
-    add(pose, 'neck', -0.48 * lunge, 0, 0);
-    add(pose, 'head', -0.42 * lunge, 0, -0.08 * lunge);
+    const contact = SKELETAL_ATTACK_PEAK_FRACTION.quadruped.bite;
+    const drive = flow(p, [[0, 0], [0.26, -0.45], [contact, 1], [0.66, 0.80], [1, 0]]);
+    const neck = flow(p, [[0, 0], [0.30, -0.55], [contact, 1], [0.70, 0.55], [1, 0]]);
+    const jaw = flow(p, [[0, 0], [0.38, 1], [contact, -0.12], [0.72, 0], [1, 0]]);
+    const shake = bell(p, contact, 0.86) * Math.sin((p - contact) * 32);
+    add(pose, 'spine', 0.10 * drive, 0, 0.05 * shake);
+    add(pose, 'neck', 0.34 * neck, 0.18 * shake, 0);
+    add(pose, 'head', -0.30 * neck, 0.26 * shake, 0.14 * shake);
     add(pose, 'jaw', 0.62 * jaw, 0, 0);
-    add(pose, 'foreUpperL', -0.20 * lunge, 0, 0.04);
-    add(pose, 'foreUpperR', -0.20 * lunge, 0, -0.04);
-    add(pose, 'hindUpperL', 0.28 * lunge, 0, 0);
-    add(pose, 'hindUpperR', 0.28 * lunge, 0, 0);
-    add(pose, 'tail1', -0.16 * lunge, 0.16 * lunge, 0);
-    add(pose, 'tail2', 0, 0.16 * lunge, 0);
-    return pose;
+    add(pose, 'tail1', -0.22 * drive, 0.16 * drive, 0);
+    add(pose, 'tail2', 0, 0.16 * drive, 0);
+    hip[1] = flow(p, [[0, 0], [0.26, -0.16], [contact, -0.06], [0.70, -0.10], [1, 0]]);
+    hip[2] = 0.42 * drive;
+    const leap = flow(p, [[0, 0], [0.24, 0], [contact - 0.03, 0.62], [0.74, 0.62], [0.97, 0], [1, 0]]);
+    const air = 0.22 * bell(p, 0.24, contact - 0.03) + 0.12 * bell(p, 0.74, 0.97);
+    feet.frontL = { z: leap, lift: air };
+    feet.frontR = { z: 0.86 * leap, lift: air };
+    feet.rearL = feet.rearR = { pitch: 0.55 * Math.max(0, drive) };
+    return motion;
   }
-  // Raking claw (also the quadruped fallback for humanoid-only variants).
-  const rake = keyed(p, [[0, 0], [0.28, -0.45], [0.52, 1], [0.72, 0.25], [1, 0]]);
-  add(pose, 'root', -0.10 * rake, 0.12 * rake, 0);
-  add(pose, 'spine', 0.16 * rake, -0.08 * rake, 0);
-  add(pose, 'neck', -0.20 * rake, 0.08 * rake, 0);
-  add(pose, 'head', -0.18 * rake, 0.06 * rake, 0.10 * rake);
-  add(pose, 'jaw', 0.12 * Math.max(0, rake), 0, 0);
-  add(pose, 'foreUpperL', -1.05 * rake, 0, 0.28 * rake);
-  add(pose, 'foreUpperR', -0.82 * rake, 0, -0.24 * rake);
-  add(pose, 'foreLowerL', -0.42 * Math.max(0, rake), 0, 0);
-  add(pose, 'foreLowerR', -0.32 * Math.max(0, rake), 0, 0);
-  add(pose, 'forePawL', 0.30 * rake, 0, 0);
-  add(pose, 'forePawR', 0.24 * rake, 0, 0);
-  add(pose, 'hindUpperL', 0.30 * rake, 0, 0);
-  add(pose, 'hindUpperR', 0.26 * rake, 0, 0);
-  add(pose, 'tail1', -0.12 * rake, -0.20 * rake, 0.08 * rake);
+  // Raking claw (also the quadruped fallback for humanoid-only variants):
+  // sit back, rear off the hind legs, rake with the left paw, drop home.
+  const contact = SKELETAL_ATTACK_PEAK_FRACTION.quadruped.claw;
+  const rear = flow(p, [[0, 0], [0.18, -0.15], [contact - 0.07, 1], [0.66, 0.62], [0.90, 0], [1, 0]]);
+  const rake = flow(p, [[0, 0], [0.30, -0.55], [contact, 1], [0.68, 0.45], [1, 0]]);
+  const paw = (delay: number, reach: number, side: number): FootGoal => {
+    const q = p - delay;
+    return {
+      free: true,
+      x: side * flow(q, [[0, 0], [0.32, 0.35], [contact, 0], [0.70, -0.25], [0.92, 0], [1, 0]]),
+      z: reach * flow(q, [[0, 0], [0.30, 0.10], [contact, 1], [0.60, 0.55], [0.92, 0], [1, 0]]),
+      lift: flow(q, [[0, 0], [0.12, 0], [0.34, 0.95], [contact, 0.80], [0.72, 0.30], [0.92, 0], [1, 0]]),
+      pitch: flow(q, [[0, 0], [0.32, 0.9], [contact, -0.35], [0.70, 0.5], [0.92, 0], [1, 0]]),
+    };
+  };
+  add(pose, 'root', -0.34 * rear, 0, 0);
+  add(pose, 'spine', -0.06 * rear, -0.12 * rake, 0.06 * rake);
+  add(pose, 'neck', 0.16 * rear, 0.10 * rake, 0);
+  add(pose, 'head', 0.14 * rear, 0.08 * rake, 0.10 * rake);
+  add(pose, 'jaw', 0.34 * Math.max(0, rake), 0, 0);
+  add(pose, 'tail1', 0.26 * rear, -0.20 * rake, 0.08 * rake);
   add(pose, 'tail2', 0, -0.20 * rake, 0);
-  return pose;
+  hip[1] = flow(p, [[0, 0], [0.20, -0.14], [contact, -0.02], [0.72, -0.10], [1, 0]]);
+  hip[2] = flow(p, [[0, 0], [0.22, -0.16], [contact, 0.30], [0.66, 0.14], [1, 0]]);
+  feet.frontL = paw(0, 1.15, 1);
+  feet.frontR = paw(0.03, 0.80, -1);
+  feet.rearL = feet.rearR = { pitch: 0.40 * Math.max(0, rear) };
+  return motion;
 }
 
-function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'claw'): Pose {
-  const pose: Pose = {};
+function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: SkeletalAttackVariant = 'claw'): Motion {
+  if (clip === 'attack') return quadrupedAttackPose(attackVariant, p);
+  const motion = newMotion();
+  const { pose, hip, feet } = motion;
   const a = TAU * p;
   if (clip === 'idle') {
     const breath = Math.sin(a);
@@ -422,60 +550,61 @@ function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: Skeleta
     add(pose, 'tail1', 0.018 * breath, 0.18 * Math.sin(a + 0.4), 0.03 * Math.sin(a + 0.2));
     add(pose, 'tail2', 0, 0.23 * Math.sin(a + 0.8), 0.04 * Math.sin(a + 0.5));
     add(pose, 'tail3', 0, 0.30 * Math.sin(a + 1.2), 0.05 * Math.sin(a + 0.8));
-    add(pose, 'foreUpperL', 0.018 * breath, 0, 0);
-    add(pose, 'foreUpperR', 0.018 * breath, 0, 0);
-    return pose;
+    hip[0] = 0.014 * Math.sin(a + 0.6);
+    hip[1] = -0.012 + 0.006 * breath;
+    feet.frontL = feet.frontR = feet.rearL = feet.rearR = {};
+    return motion;
   }
   if (clip === 'move') {
+    // Trot: diagonal pairs land together, the hind paw a touch ahead.
     const s = Math.sin(a);
-    const liftL = Math.max(0, s);
-    const liftR = Math.max(0, -s);
-    add(pose, 'spine', 0.03 * Math.cos(2 * a), 0.05 * s, 0.035 * s);
-    add(pose, 'neck', -0.03, -0.035 * s, 0.02 * s);
-    add(pose, 'head', -0.02, -0.035 * s, 0.02 * s);
-    add(pose, 'jaw', 0.035, 0, 0);
-    add(pose, 'foreUpperL', 0.48 * s, 0, 0.025 * liftL);
-    add(pose, 'foreUpperR', -0.48 * s, 0, -0.025 * liftR);
-    add(pose, 'foreLowerL', -0.42 * liftL, 0, 0);
-    add(pose, 'foreLowerR', -0.42 * liftR, 0, 0);
-    add(pose, 'forePawL', 0.22 * liftL, 0, 0);
-    add(pose, 'forePawR', 0.22 * liftR, 0, 0);
-    add(pose, 'hindUpperL', -0.50 * s, 0, -0.025 * liftL);
-    add(pose, 'hindUpperR', 0.50 * s, 0, 0.025 * liftR);
-    add(pose, 'hindLowerL', -0.45 * liftL, 0, 0);
-    add(pose, 'hindLowerR', -0.45 * liftR, 0, 0);
-    add(pose, 'hindPawL', 0.24 * liftL, 0, 0);
-    add(pose, 'hindPawR', 0.24 * liftR, 0, 0);
-    add(pose, 'tail1', 0.02, 0.22 * Math.sin(a + 0.7), 0.08 * s);
-    add(pose, 'tail2', 0, 0.28 * Math.sin(a + 0.9), 0.04 * s);
-    add(pose, 'tail3', 0, 0.32 * Math.sin(a + 1.2), 0.04 * s);
-    return pose;
+    const bob = Math.cos(2 * (a - 0.10 * TAU));
+    add(pose, 'spine', 0.018 * Math.cos(2 * a), -0.035 * Math.cos(a), 0.030 * s);
+    add(pose, 'neck', 0.030 * bob, 0.020 * Math.cos(a), -0.015 * s);
+    add(pose, 'head', -0.02 - 0.040 * Math.cos(2 * a - 1.8), 0.020 * Math.cos(a), -0.015 * s);
+    add(pose, 'jaw', 0.06 + 0.03 * bob, 0, 0);
+    add(pose, 'tail1', 0.05 + 0.04 * bob, 0.16 * Math.sin(a + 0.7), 0.05 * s);
+    add(pose, 'tail2', 0.04 * Math.cos(2 * a - 2.2), 0.22 * Math.sin(a + 0.2), 0.04 * s);
+    add(pose, 'tail3', 0.05 * Math.cos(2 * a - 3), 0.28 * Math.sin(a - 0.4), 0.04 * s);
+    hip[1] = -0.055 - 0.026 * bob;
+    feet.frontL = stepFoot(p, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL);
+    feet.frontR = stepFoot(p + 0.5, TROT_REACH, TROT_DUTY, 0.08, PAW_ROLL);
+    feet.rearR = stepFoot(p + 0.03, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL);
+    feet.rearL = stepFoot(p + 0.53, TROT_REACH, TROT_DUTY, 0.07, PAW_ROLL);
+    return motion;
   }
-  if (clip === 'attack') return quadrupedAttackPose(attackVariant, p);
   if (clip === 'block') {
     const breath = Math.sin(a);
-    add(pose, 'spine', -0.05, 0, 0.02 * breath);
-    add(pose, 'neck', 0.12, 0, 0);
-    add(pose, 'head', 0.09, 0.03 * breath, 0);
-    add(pose, 'jaw', 0.02, 0, 0);
-    add(pose, 'foreUpperL', -0.16, 0, 0.07);
-    add(pose, 'foreUpperR', -0.16, 0, -0.07);
-    add(pose, 'hindUpperL', 0.10, 0, 0);
-    add(pose, 'hindUpperR', 0.10, 0, 0);
-    add(pose, 'tail1', 0.02 * breath, 0.06 * breath, 0);
-    return pose;
+    const shock = flow(p, [[0, 0], [0.10, 0], [0.26, 1], [0.80, 0], [1, 0]]);
+    add(pose, 'spine', 0.05 - 0.04 * shock, 0, 0.02 * breath);
+    add(pose, 'neck', 0.22 - 0.10 * shock, 0, 0);
+    add(pose, 'head', 0.10 + 0.10 * shock, 0.03 * breath, 0);
+    add(pose, 'jaw', 0.16 + 0.10 * shock, 0, 0);
+    add(pose, 'tail1', -0.20 + 0.02 * breath, 0.06 * breath, 0);
+    hip[1] = -0.15 - 0.07 * shock;
+    hip[2] = -0.10 - 0.10 * shock;
+    feet.frontL = { x: 0.08, z: 0.10 };
+    feet.frontR = { x: -0.08, z: 0.04 };
+    feet.rearL = { x: 0.05, z: -0.08 };
+    feet.rearR = { x: -0.05, z: -0.12 };
+    return motion;
   }
   if (clip === 'hit') {
-    const kick = keyed(p, [[0, 0], [0.2, 1], [0.55, 0.3], [1, 0]]);
-    add(pose, 'spine', 0.13 * kick, 0.10 * kick, 0.08 * kick);
-    add(pose, 'neck', 0.18 * kick, 0.08 * kick, 0.05 * kick);
-    add(pose, 'head', 0.15 * kick, 0.10 * kick, 0.05 * kick);
-    add(pose, 'jaw', 0.18 * kick, 0, 0);
-    add(pose, 'foreUpperL', -0.12 * kick, 0, 0.06 * kick);
-    add(pose, 'foreUpperR', 0.10 * kick, 0, -0.06 * kick);
-    add(pose, 'tail1', 0.15 * kick, 0.12 * kick, 0);
-    add(pose, 'tail2', 0.10 * kick, 0.10 * kick, 0);
-    return pose;
+    const body = flow(p, [[0, 0], [0.18, 1], [0.45, 0.55], [1, 0]]);
+    const head = flow(p, [[0, 0], [0.07, -0.2], [0.28, 1], [0.58, -0.12], [1, 0]]);
+    add(pose, 'spine', -0.07 * body, 0.16 * body, 0.12 * body);
+    add(pose, 'neck', -0.26 * head, 0.22 * head, 0.05 * head);
+    add(pose, 'head', -0.18 * head, 0.26 * head, 0.12 * head);
+    add(pose, 'jaw', 0.34 * body, 0, 0);
+    add(pose, 'tail1', -0.22 * body, 0.18 * head, 0);
+    add(pose, 'tail2', -0.10 * head, 0.14 * head, 0);
+    hip[0] = -0.10 * body;
+    hip[1] = -0.14 * body;
+    hip[2] = -0.24 * body;
+    feet.frontL = {};
+    feet.frontR = { z: -0.24 * flow(p, [[0, 0], [0.05, 0], [0.28, 1], [0.60, 1], [0.95, 0], [1, 0]]), lift: 0.12 * (bell(p, 0.05, 0.28) + bell(p, 0.60, 0.95)) };
+    feet.rearL = feet.rearR = {};
+    return motion;
   }
   const fall = keyed(p, [[0, 0], [0.18, 0.15], [0.65, 1], [1, 1]]);
   const settle = keyed(p, [[0, 0], [0.58, 0], [0.72, 1], [1, 1]]);
@@ -493,14 +622,33 @@ function quadrupedPose(clip: SkeletalClipName, p: number, attackVariant: Skeleta
   add(pose, 'tail1', 0.10 * settle, 0.22 * settle, 0.18 * settle);
   add(pose, 'tail2', 0, 0.22 * settle, 0.12 * settle);
   add(pose, 'tail3', 0, 0.18 * settle, 0.10 * settle);
-  return pose;
+  return motion;
+}
+
+interface RootMotion {
+  times: number[];
+  values: A3[];
+}
+
+/** Linear read of a hip-travel curve, matching the mixer's interpolation. */
+export function sampleRootMotion(track: RootMotion, time: number, out: THREE.Vector3): THREE.Vector3 {
+  const { times, values } = track;
+  let i = 0;
+  while (i < times.length - 2 && time > times[i + 1]) i += 1;
+  const u = THREE.MathUtils.clamp((time - times[i]) / (times[i + 1] - times[i]), 0, 1);
+  const [from, to] = [values[i], values[i + 1]];
+  return out.set(from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u, from[2] + (to[2] - from[2]) * u);
 }
 
 interface BoneRest {
   restLocal: THREE.Quaternion;
   inverseWorld: THREE.Quaternion;
+  parentWorld: THREE.Quaternion;
+  position: THREE.Vector3;
 }
 
+/** Legacy axis convention. Only `defeat` uses it: the Blender verdict clips are
+ * validated against exactly these held quaternions. */
 function makeQuaternion(rest: BoneRest, angles: A3): THREE.Quaternion {
   const axisX = X_AXIS.clone().applyQuaternion(rest.inverseWorld).normalize();
   const axisY = Y_AXIS.clone().applyQuaternion(rest.inverseWorld).normalize();
@@ -509,6 +657,125 @@ function makeQuaternion(rest: BoneRest, angles: A3): THREE.Quaternion {
   const qy = new THREE.Quaternion().setFromAxisAngle(axisY, angles[1]);
   const qz = new THREE.Quaternion().setFromAxisAngle(axisZ, angles[2]);
   return qx.multiply(qy).multiply(qz).multiply(rest.restLocal);
+}
+
+/** Pitch/twist/roll about the true rest-world axes, relative to the parent. */
+function turn(angles: A3 | undefined): THREE.Quaternion {
+  const q = new THREE.Quaternion();
+  if (!angles) return q;
+  return q.setFromAxisAngle(X_AXIS, angles[0])
+    .multiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, angles[1]))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(Z_AXIS, angles[2]));
+}
+
+function toLocal(rest: BoneRest, relative: THREE.Quaternion): THREE.Quaternion {
+  return rest.parentWorld.clone().invert().multiply(relative).multiply(rest.parentWorld).multiply(rest.restLocal);
+}
+
+/** Rotation carrying one limb direction onto another inside its hinge plane. */
+function hingeTurn(from: THREE.Vector3, fromSide: THREE.Vector3, to: THREE.Vector3, toSide: THREE.Vector3): THREE.Quaternion {
+  const basis = (dir: THREE.Vector3, side: THREE.Vector3): THREE.Quaternion => {
+    const y = dir.clone().normalize();
+    const x = side.clone().addScaledVector(y, -side.dot(y)).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+  };
+  return basis(to, toSide).multiply(basis(from, fromSide).invert());
+}
+
+interface Leg {
+  slot: LegSlot;
+  names: [string, string, string];
+  parent: string;
+  /** +1 when the joint folds forwards (knee), -1 when it folds back (hock). */
+  fold: number;
+  heel: number;
+}
+
+function legsFor(kind: SkeletalKind, rest: Map<string, BoneRest>): Leg[] {
+  if (kind === 'humanoid') {
+    return (['L', 'R'] as const).map((s) => ({ slot: s, names: ['thigh' + s, 'shin' + s, 'foot' + s], parent: 'pelvis', fold: 1, heel: 0.7 }));
+  }
+  // The shipped beast rigs name the head-end legs `hind*`: trust positions.
+  const headZ = rest.get('head')?.position.z ?? 0;
+  const away = (name: string): number => Math.abs((rest.get(name)?.position.z ?? 0) - headZ);
+  const front = away('foreUpperL') <= away('hindUpperL') ? 'fore' : 'hind';
+  const rear = front === 'fore' ? 'hind' : 'fore';
+  return ([['front', front], ['rear', rear]] as const).flatMap(([end, bone]) => (['L', 'R'] as const).map((s): Leg => ({
+    slot: `${end}${s}`, names: [bone + 'Upper' + s, bone + 'Lower' + s, bone + 'Paw' + s], parent: 'spine', fold: -1, heel: 0,
+  })));
+}
+
+/** Turn one authored motion sample into bone-relative rotations: straighten and
+ * pose the arms, then solve two-bone legs so soles stay where they were put.
+ * Returns the hip travel in rig units. */
+function resolveMotion(motion: Motion, rest: Map<string, BoneRest>, legs: Leg[], out: Map<string, THREE.Quaternion>): THREE.Vector3 {
+  for (const [name, angles] of Object.entries(motion.pose)) out.set(name, turn(angles));
+  for (const side of ['L', 'R'] as const) {
+    const weight = motion.arms[side];
+    const joints = ['upperArm' + side, 'foreArm' + side, 'hand' + side].map((name) => rest.get(name)?.position);
+    if (weight <= 0 || !joints[0] || !joints[1] || !joints[2]) continue;
+    const upper = joints[1].clone().sub(joints[0]);
+    const fore = joints[2].clone().sub(joints[1]);
+    if (upper.length() < 1e-4 || fore.length() < 1e-4) continue;
+    const down = new THREE.Vector3(0, -1, 0);
+    const straight = new THREE.Quaternion().setFromUnitVectors(upper.normalize(), down);
+    const unbend = new THREE.Quaternion().setFromUnitVectors(fore.normalize(), upper);
+    straight.slerp(new THREE.Quaternion(), 1 - weight);
+    unbend.slerp(new THREE.Quaternion(), 1 - weight);
+    const elbow = turn(motion.pose['foreArm' + side]);
+    out.set('upperArm' + side, turn(motion.pose['upperArm' + side]).multiply(straight));
+    out.set('foreArm' + side, straight.clone().invert().multiply(elbow).multiply(straight).multiply(unbend));
+  }
+  const hip = new THREE.Vector3();
+  const rootTurn = turn(motion.pose.root);
+  const rootAt = rest.get('root')?.position ?? new THREE.Vector3();
+  const plans = legs.flatMap((leg) => {
+    const goal = motion.feet[leg.slot];
+    const [top, mid, end] = leg.names.map((name) => rest.get(name)?.position);
+    const pivot = rest.get(leg.parent)?.position;
+    if (!goal || !top || !mid || !end || !pivot) return [];
+    const upper = mid.clone().sub(top);
+    const lower = end.clone().sub(mid);
+    if (upper.length() < 1e-4 || lower.length() < 1e-4) return [];
+    const length = upper.length() + lower.length();
+    const body = rootTurn.clone().multiply(turn(motion.pose[leg.parent]));
+    const socket = pivot.clone().sub(rootAt).applyQuaternion(rootTurn).add(rootAt).add(top.clone().sub(pivot).applyQuaternion(body));
+    const pitch = goal.pitch ?? 0;
+    const edge = new THREE.Vector3(end.x, 0, end.z + end.y * (pitch > 0 ? 1.7 : -leg.heel));
+    const ankle = end.clone().sub(edge).applyAxisAngle(X_AXIS, pitch).add(edge);
+    ankle.x += (goal.x ?? 0) * length;
+    ankle.y += (goal.lift ?? 0) * length;
+    ankle.z += (goal.z ?? 0) * length;
+    return [{ leg, goal, upper, lower, length, body, socket, ankle, pitch }];
+  });
+  if (plans.length === 0) return hip;
+  hip.fromArray(motion.hip).multiplyScalar(plans.reduce((sum, plan) => sum + plan.length, 0) / plans.length);
+  // Sink the body rather than let a straight leg drag its foot off the mark.
+  for (const { goal, socket, ankle, length } of plans) {
+    if (goal.free) continue;
+    const flat = Math.hypot(ankle.x - socket.x - hip.x, ankle.z - socket.z - hip.z);
+    hip.y = Math.min(hip.y, ankle.y - socket.y + Math.sqrt(Math.max(0, (0.997 * length) ** 2 - flat ** 2)));
+  }
+  for (const { leg, goal, upper, lower, length, body, socket, ankle, pitch } of plans) {
+    const sole = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, goal.yaw ?? 0);
+    const side = X_AXIS.clone().applyQuaternion(sole);
+    const span = ankle.clone().sub(socket).sub(hip);
+    const a = upper.length();
+    const b = lower.length();
+    const reach = THREE.MathUtils.clamp(span.length(), Math.abs(a - b) * 1.05, 0.997 * length);
+    span.normalize();
+    const along = (a * a - b * b + reach * reach) / (2 * reach);
+    const bow = side.clone().cross(span).normalize().multiplyScalar(-leg.fold * Math.sqrt(Math.max(0, a * a - along * along)));
+    const toMid = span.clone().multiplyScalar(along).add(bow);
+    const toEnd = span.clone().multiplyScalar(reach).sub(toMid);
+    const upperTurn = hingeTurn(upper, X_AXIS, toMid, side);
+    const lowerTurn = hingeTurn(lower, X_AXIS, toEnd, side);
+    sole.multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, pitch));
+    out.set(leg.names[0], body.clone().invert().multiply(upperTurn));
+    out.set(leg.names[1], upperTurn.clone().invert().multiply(lowerTurn));
+    out.set(leg.names[2], lowerTurn.clone().invert().multiply(sole));
+  }
+  return hip;
 }
 
 /** Build the six public states plus internal attack variants directly in
@@ -525,29 +792,58 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
   for (const [name, bone] of bones) {
     const q = new THREE.Quaternion();
     bone.getWorldQuaternion(q);
-    rest.set(name, { restLocal: bone.quaternion.clone(), inverseWorld: q.invert() });
+    const parentWorld = new THREE.Quaternion();
+    bone.parent?.getWorldQuaternion(parentWorld);
+    rest.set(name, {
+      restLocal: bone.quaternion.clone(), inverseWorld: q.invert(), parentWorld,
+      position: bone.getWorldPosition(new THREE.Vector3()),
+    });
   }
   const poseFn = kind === 'humanoid' ? humanPose : quadrupedPose;
   const clips = {} as Record<SkeletalClipName, THREE.AnimationClip>;
   const attackClips: Partial<Record<SkeletalAttackVariant, THREE.AnimationClip>> = {};
   const animatedBones = new Set<string>();
+  const legs = legsFor(kind, rest);
+  const rootMotion: Record<string, RootMotion> = {};
+  // Hip travel is solved in rig space but written to the root bone's parent space.
+  const toRootParent = new THREE.Matrix4();
+  const rootParent = bones.get('root')?.parent;
+  if (rootParent) toRootParent.copy(rootParent.matrixWorld).invert().setPosition(0, 0, 0);
   let trackCount = 0;
   for (const name of SKELETAL_CLIP_NAMES) {
     const variants: (SkeletalAttackVariant | undefined)[] = name === 'attack' ? SKELETAL_ATTACK_VARIANTS : [undefined];
     for (const variant of variants) {
     const frames = CLIP_SAMPLES[name];
+    const phases = Array.from({ length: frames }, (_, i) => i / (frames - 1));
+    if (variant) {
+      // Put a key exactly on contact so the peak never falls between samples.
+      const contact = SKELETAL_ATTACK_PEAK_FRACTION[kind][variant];
+      if (!phases.some((p) => Math.abs(p - contact) < 1e-6)) phases.push(contact);
+      phases.sort((left, right) => left - right);
+    }
     const times: number[] = [];
-    const values: number[][] = [];
+    const travel: A3[] = [];
     const tracks: THREE.KeyframeTrack[] = [];
     const perBoneValues = new Map<string, number[]>();
-    for (let i = 0; i < frames; i += 1) {
-      const p = i / (frames - 1);
+    for (const p of phases) {
       times.push(p * SKELETAL_CLIP_DURATIONS[name]);
-      const pose = poseFn(name, p, variant);
-      for (const [boneName, angles] of Object.entries(pose)) {
-        const r = rest.get(boneName);
-        if (!r) continue;
-        const q = makeQuaternion(r, angles);
+      const motion = poseFn(name, p, variant);
+      const turns = new Map<string, THREE.Quaternion>();
+      if (name === 'defeat') {
+        for (const [boneName, angles] of Object.entries(motion.pose)) {
+          const r = rest.get(boneName);
+          if (r) turns.set(boneName, makeQuaternion(r, angles));
+        }
+      } else {
+        const hip = resolveMotion(motion, rest, legs, turns).applyMatrix4(toRootParent);
+        travel.push([hip.x, hip.y, hip.z]);
+        for (const [boneName, relative] of turns) {
+          const r = rest.get(boneName);
+          if (r) turns.set(boneName, toLocal(r, relative));
+          else turns.delete(boneName);
+        }
+      }
+      for (const [boneName, q] of turns) {
         let arr = perBoneValues.get(boneName);
         if (!arr) {
           arr = [];
@@ -557,6 +853,7 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
         arr.push(q.x, q.y, q.z, q.w);
       }
     }
+    if (travel.length > 0) rootMotion[variant ? 'attack_' + variant : name] = { times, values: travel };
     for (const [boneName, arr] of perBoneValues) {
       if (arr.length !== times.length * 4) continue;
       tracks.push(new THREE.QuaternionKeyframeTrack(boneName + '.quaternion', times, arr));
@@ -576,7 +873,16 @@ export function buildSkinnedCastClips(root: THREE.Object3D, kind: SkeletalKind):
     }
   }
   const sampleBone = kind === 'humanoid' ? 'head' : 'tail1';
-  return { clips, attackClips, kind, animatedBones: [...animatedBones], trackCount, sampleBone };
+  const spans = legs.map(({ names }) => names.slice(1).reduce((sum, name, i) => {
+    const [from, to] = [rest.get(names[i])?.position, rest.get(name)?.position];
+    return from && to ? sum + from.distanceTo(to) : sum;
+  }, 0));
+  const legLength = spans.reduce((sum, span) => sum + span, 0) / spans.length;
+  const [reach, duty] = kind === 'humanoid' ? [WALK_REACH, WALK_DUTY] : [TROT_REACH, TROT_DUTY];
+  const strideSpeed = (2 * reach * legLength) / (duty * SKELETAL_CLIP_DURATIONS.move);
+  return {
+    clips, attackClips, kind, animatedBones: [...animatedBones], trackCount, sampleBone, rootMotion, strideSpeed,
+  };
 }
 
 /** Owns one AnimationMixer for one skinned clone and maps the existing
@@ -606,6 +912,12 @@ export class SkinnedCastAnimator {
   private lastStateTime = 0;
   private lastStateDuration = 0;
   private lastStateProgress = 0;
+  private readonly rootBone: THREE.Bone | null;
+  private readonly rootRest = new THREE.Vector3();
+  private readonly rootStep = new THREE.Vector3();
+  private readonly lastGround = new THREE.Vector3();
+  private groundKnown = false;
+  private stridePace = 1;
 
   constructor(
     private readonly cloneRoot: THREE.Object3D,
@@ -643,6 +955,10 @@ export class SkinnedCastAnimator {
     const found = cloneRoot.getObjectByName(clipSet.sampleBone);
     this.sampleBone = (found as THREE.Bone | null) && ((found as THREE.Bone).isBone) ? (found as THREE.Bone) : null;
     if (this.sampleBone) this.lastSample.copy(this.sampleBone.quaternion);
+
+    const rootBone = cloneRoot.getObjectByName('root') as THREE.Bone | undefined;
+    this.rootBone = rootBone?.isBone ? rootBone : null;
+    if (this.rootBone) this.rootRest.copy(this.rootBone.position);
 
     // Additive contact-flinch channels, layered after the mixer writes the
     // held defeat pose. Bones are cached once; rigs that lack a bone skip it.
@@ -769,6 +1085,39 @@ export class SkinnedCastAnimator {
     this.currentAction = actionName;
   }
 
+  /** Match walk cadence to the ground actually covered, so feet do not skate
+   * when a scene moves its actors faster or slower than the authored stride. */
+  private paceStride(dt: number, reducedMotion: boolean): void {
+    if (this.current !== 'move' || dt <= 0) {
+      if (this.current !== 'move') { this.groundKnown = false; this.stridePace = 1; }
+      return;
+    }
+    this.cloneRoot.getWorldPosition(this.sampleWorld);
+    const covered = Math.hypot(this.sampleWorld.x - this.lastGround.x, this.sampleWorld.z - this.lastGround.z);
+    const known = this.groundKnown;
+    this.lastGround.copy(this.sampleWorld);
+    this.groundKnown = true;
+    const natural = this.clipSet.strideSpeed * this.cloneRoot.getWorldScale(this.rootStep).y;
+    // Marching on the spot (or a rig without legs) keeps the authored cadence.
+    const wanted = !reducedMotion && known && natural > 0 && covered > 1e-4
+      ? THREE.MathUtils.clamp(covered / dt / natural, 0.6, 1.8) : 1;
+    this.stridePace += (wanted - this.stridePace) * Math.min(1, dt * 8);
+    this.actions.move.setEffectiveTimeScale(this.stridePace);
+  }
+
+  /** Lower and shift the body with the blended clips' hip travel. */
+  private applyRootMotion(): void {
+    if (!this.rootBone) return;
+    this.rootBone.position.copy(this.rootRest);
+    for (const [name, track] of Object.entries(this.clipSet.rootMotion)) {
+      const action = this.actions[name];
+      if (!action?.isScheduled() || !action.enabled) continue;
+      this.rootBone.position.addScaledVector(
+        sampleRootMotion(track, action.time, this.rootStep), action.getEffectiveWeight(),
+      );
+    }
+  }
+
   /** Advance mixer and return how far the sampled joint rotated this frame.
    * `verdictDt` is the unscaled arena clock used by the verdict clip while
    * the rest of the cast runs on the slow-motion `dt`. */
@@ -812,7 +1161,9 @@ export class SkinnedCastAnimator {
     for (const entry of this.flinchBones) {
       entry.bone.quaternion.copy(entry.base);
     }
+    this.paceStride(dt, reducedMotion);
     this.mixer.update(dt);
+    this.applyRootMotion();
     // Post-strike twitch: same additive pitch as the procedural rig, applied
     // on top of the clamped defeat pose. The mixer rewrites animated bone
     // quaternions every frame, so this never accumulates across frames.

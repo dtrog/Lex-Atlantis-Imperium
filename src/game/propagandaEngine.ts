@@ -46,6 +46,25 @@ export function verdictBeliefDelta(verdict: unknown): PropagandaBelief | null {
 }
 
 /**
+ * Wave 99 (exploits lane) — the Forum's belief line for an arena verdict,
+ * authored per verdict so the Veteran Citizen can say what the city now
+ * believes. Null for an absent or unknown verdict; never invents a belief.
+ */
+export const VERDICT_BELIEF_LINES: Readonly<Record<'slay' | 'spare' | 'humiliate', string>> = {
+  slay: 'The city holds its breath; fear rises in the Forum.',
+  spare: 'The city breathes easier; trust rises in the Forum.',
+  humiliate: 'The city laughs, and mutters behind their hand; resentment rises in the Forum.',
+};
+
+/** The authored belief sentence for a known verdict, or null otherwise. */
+export function verdictBeliefLine(verdict: unknown): string | null {
+  if (verdict === 'slay' || verdict === 'spare' || verdict === 'humiliate') {
+    return VERDICT_BELIEF_LINES[verdict];
+  }
+  return null;
+}
+
+/**
  * Add a belief delta to the city's standing belief, clamped −100..100.
  * Tolerates a legacy save with no `propagandaBelief` (starts from zero) and
  * corrupt or non-finite stored values (treated as zero) without throwing.
@@ -387,6 +406,23 @@ export function applyZersetzung(
   if (!ZERSETZUNG_TARGET_KINDS.includes(targetKind)) {
     return { state: campaign, ok: false, message: 'Unknown Zersetzung target.' };
   }
+  // Wave 99 (exploits lane): one rival-legation Zersetzung per cycle. A
+  // second strike on a rival in the same cycle is refused before any Dinarii
+  // are spent or any record is written; the legation is watching until the
+  // next cycle. Other target kinds are unaffected.
+  const lastRivalStrike = campaign.stats?.rivalStrikeCycle;
+  if (
+    targetKind === 'rival_faction' &&
+    typeof lastRivalStrike === 'number' &&
+    Number.isFinite(lastRivalStrike) &&
+    lastRivalStrike === campaign.cycle
+  ) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'A rival legation was already decomposed this cycle — the legation is watching until the next cycle.',
+    };
+  }
   if (!Number.isFinite(campaign.dinarii) || campaign.dinarii < technique.costDinarii) {
     return { state: campaign, ok: false, message: `Requires ${technique.costDinarii} DA.` };
   }
@@ -530,6 +566,7 @@ export function applyZersetzung(
         ...state.stats,
         schemesExecuted: priorSchemes + 1,
         rivalSchemesExecuted: priorRivalSchemes + 1,
+        rivalStrikeCycle: campaign.cycle,
       },
     };
   }

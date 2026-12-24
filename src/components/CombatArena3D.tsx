@@ -42,6 +42,7 @@ import {
 import {
   HighResCastLibrary,
   attachHighResClone,
+  highResCastHeight,
   liftArenaGearToHighRes,
   type HighResModelId,
 } from './world3d/livingCast';
@@ -79,7 +80,11 @@ import { BOUT_PURSES, BOUT_TITLES, buildCombatOutcome } from '../game/combatEngi
 import { getImperatorMood } from '../game/imperatorTemperament';
 import { VISIBLE_BARKER_LINES, barkerLines } from '../game/arenaBarker';
 import { crowdVerdict, deriveCrowd, stadiumFervor } from '../game/crowdMoodEngine';
-import { normalizeVerdictHistory, verdictPayout } from '../game/verdictMemory';
+import {
+  VERDICT_CHANT_LINES,
+  normalizeVerdictHistory,
+  verdictPayout,
+} from '../game/verdictMemory';
 import { computeBrands } from '../game/deedsEngine';
 import {
   SPECTACLE_BEASTS,
@@ -102,6 +107,7 @@ import { arenaTitle, nextArenaMilestone, recentBouts } from '../game/arenaCareer
 import { crowdDemandPayout, evaluateCrowdDemand } from '../game/crowdDemand';
 import { challengeStakeLabel, challengeTargetLabel } from '../game/championCourt';
 import { arenaStipulationById } from '../game/arenaStipulations';
+import { PATRON_DEFIANCE_FAVOR, stagedPatronAsk } from '../game/arenaPatronage';
 import { worldDispatchById } from '../game/livingWorld/model';
 import { arenaEnvoys } from '../game/arenaDiplomacy';
 import { arenaGearSummaryForCombat, arenaGearWeaponKind, arenaWeaponForUnit } from '../game/arenaGear';
@@ -924,15 +930,22 @@ function resolveAttackVariant(
 }
 
 /**
- * Skinned Amphitheatrum pass — pick one of the seven rigged high-resolution
- * GLBs for a battle unit. The siege turret is deliberately excluded: its
- * procedural dual mortar barrels are gameplay-readable artillery, not a person.
+ * Skinned Amphitheatrum pass — pick one of the rigged high-resolution GLBs for
+ * a battle unit. The siege turret is deliberately excluded: its procedural
+ * dual mortar barrels are gameplay-readable artillery, not a person.
+ *
+ * Immersive cast (docs/art/immersive-cast/brief.json runtime_mapping): six new
+ * adult characters are cast by archetype and recorded gender. `verdictSafe`
+ * is passed true by spectator bouts (the arena show), which run the Slay /
+ * humiliate ceremony and need a verdict clip: those bouts keep the classic
+ * verdict-capable cast so a fatality victim never loses its last_breath clip.
  */
 export function skeletalModelForCombatUnit(
   unit: CombatUnit,
   campaign: CampaignState,
   isBeast: boolean,
   isTurret: boolean,
+  verdictSafe = false,
 ): HighResModelId | null {
   if (isTurret) return null;
   if (isBeast) {
@@ -945,6 +958,38 @@ export function skeletalModelForCombatUnit(
   // corrupted offspring of Eugenics practice, not a single sex: let their
   // recorded gender pick the bespoke heir art (the First Blood victim is male).
   if (/mädchen|maedchen/i.test(unit.roleTag)) return 'heir_female';
+  if (!verdictSafe) {
+    // Immersive cast runtime mapping. Pinned by tests: female citizen ->
+    // vanguard, male spouse -> citizen, slave_* -> executioner (except a male
+    // slave_* fighter, checked before the archetype rules), heirs unchanged.
+    if (unit.id.startsWith('slave_') && gender === 'male') return 'retiarius_netcaster';
+    switch (archetype) {
+      case 'murmillo':
+      case 'sentinel':
+        return gender === 'female' ? 'praetoria_sentinel' : 'murmillo_bulwark';
+      case 'retiarius':
+        return gender === 'female' ? 'speculatrix_shade' : 'retiarius_netcaster';
+      case 'barbarian_warlord':
+        return 'barbarian_warlord';
+      case 'barbarian_raider':
+        if (unit.id.startsWith('slave_')) break;
+        return gender === 'female' ? 'praetoria_sentinel' : 'barbarian_warlord';
+      case 'praetorian':
+      case 'citadel_sentinel':
+        if (gender === 'female') return 'praetoria_sentinel';
+        break;
+      case 'speculatrix':
+        return 'speculatrix_shade';
+      case 'shadow_agent':
+      case 'infiltrator':
+        if (gender !== 'male') return 'speculatrix_shade';
+        break;
+      case 'spouse':
+        return gender === 'female' ? 'matrona_consort' : 'citizen';
+      default:
+        break;
+    }
+  }
   switch (archetype) {
     case 'imperator':
     case 'praetorian':
@@ -2452,12 +2497,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       };
       for (const actor of actors.values()) {
         if (!actor.skeletalModelId) continue;
-        const desiredHeight =
-          actor.skeletalModelId === 'lion'
-            ? 2.03 * actor.rig.scale
-            : actor.skeletalModelId === 'hound'
-              ? 1.70 * actor.rig.scale
-              : 1.85 * actor.rig.scale;
+        const desiredHeight = highResCastHeight(actor.skeletalModelId, actor.rig.scale);
         attachHighResActor(
           actor,
           actor.rig.root,
@@ -3286,6 +3326,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               campaign,
               isBeast,
               isTurretCombatUnit(unit),
+              Boolean(combat.spectacle),
             ),
             skeletalHologram:
               !isBeast &&
@@ -3459,7 +3500,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         // Wave 7 — one procedural cue per real-time visual event (safe no-op
         // without Web Audio); the AudioEngine mute is respected inside.
         try {
-          arenaAudio.playArenaVisualEvent(ev);
+          arenaAudio.playArenaVisualEvent(ev, { includeMove: true });
         } catch {
           // Sound is a nicety.
         }
@@ -5076,6 +5117,20 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       ? combat.spectacleVerdictPayout
       : null;
   const verdictSated = (verdictReceipt?.streak ?? 0) > 0;
+  // W2-PSY-98A — the staged patron ask, but only when the staged card is the
+  // one being fought (the same `patronRequestId` season settlement keys on).
+  // A staged request for a different card is not this bout's ask.
+  const stagedPatronAskView = useMemo(() => stagedPatronAsk(campaign), [campaign]);
+  const patronAsk =
+    stagedPatronAskView && combat.arenaSeasonCard?.patronRequestId === stagedPatronAskView.requestId
+      ? stagedPatronAskView
+      : null;
+  // The patron's refusal price lands only on the named thumb, and only while
+  // it differs from the tiers' pre-thumb chant (obeying the chant is no refusal).
+  const patronNamedThumb =
+    patronAsk?.requiredVerdict && !verdictGiven && patronAsk.requiredVerdict !== verdictPreviews.humiliate.chant
+      ? patronAsk.requiredVerdict
+      : null;
   const beastAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'unleash_beast');
   const mobAvailability = spectacleInterventionAvailable(campaign, combat, ledger, 'buy_mob');
 
@@ -5132,6 +5187,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const crowdDemand = combat.crowdDemand;
   const crowdDemandView = crowdDemand ? evaluateCrowdDemand(combat) : null;
   const terminalPhase = combat.phase === 'victory' || combat.phase === 'defeat';
+  // W2-ONB-99-01 — an arena show's verdict is not done until the thumb is on
+  // the record. Every victory where the thumbs are actually offered (the
+  // verdict card renders on `combat.spectacle && onSpectacleVerdict`) keeps
+  // both exits — the gold-header Return and the outcome button — closed until
+  // the sovereign has answered. The trial keeps its own, stricter wording.
+  const verdictThumbDue =
+    combat.phase === 'victory' &&
+    !verdictGiven &&
+    Boolean(combat.spectacle) &&
+    Boolean(onSpectacleVerdict);
+  const verdictGateTitle = !verdictThumbDue
+    ? undefined
+    : isArenaTrial
+      ? 'Give the trial thumb — spare or humiliate — before leaving the sand.'
+      : 'Give the thumb — spare, slay or humiliate — before leaving the sand.';
   const crowdDemandPayoutView =
     crowdDemand && terminalPhase
       ? crowdDemandPayout(crowdDemand, crowdDemandView?.met ?? false)
@@ -5479,16 +5549,18 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     </div>
   ) : null;
 
-  // A trial ends with the thumbs in front of the sovereign, not hidden behind
-  // a notification button. Open once at terminal; closing it by hand stays closed.
+  // W2-ONB-99-01 — every arena show (and the trial) ends with the verdict
+  // sheet in front of the sovereign, not hidden behind a notification button.
+  // Open once at terminal for victory or defeat; closing it by hand stays
+  // closed (the Verdict chip in the gold header reopens it).
   useEffect(() => {
-    if (!isArenaTrial || !hasArenaShow || !arenaShow?.finished) return;
+    if (!hasArenaShow || !arenaShow?.finished) return;
     if (combat.phase !== 'victory' && combat.phase !== 'defeat') return;
     const key = `${loadEpoch}:${combat.missionType}:${combat.phase}`;
     if (trialVerdictAutoOpenedRef.current === key) return;
     trialVerdictAutoOpenedRef.current = key;
     setArenaOverlay('verdict');
-  }, [isArenaTrial, hasArenaShow, arenaShow?.finished, combat.missionType, combat.phase, loadEpoch]);
+  }, [hasArenaShow, arenaShow?.finished, combat.missionType, combat.phase, loadEpoch]);
 
   // Short/narrow watch screens: the whole show scrolls (the stage keeps a
   // usable floor), so the wager, interventions, verdict and conclude CTA are
@@ -5809,7 +5881,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 data-testid={fatalityCine.kind === 'humiliation' ? 'arena-humiliation-word' : 'arena-fatality-word'}
                 className="font-display pb-1 font-black uppercase leading-[0.88] tracking-[0.02em]"
                 style={{
-                  fontSize: fatalityCine.kind === 'humiliation' ? 'min(9.6vw, 11vh, 156px)' : 'min(13vw, 13.2vh, 190px)',
+                  // Wave-97 repair (V97-01): the death word is now the 4-letter MORS, which
+                  // the old 13.2vh cap painted at only 397×111 px on a 1440×900 frame. The
+                  // short word gets a length-aware cap (19vh → ~171 px → ~571×155 px at the
+                  // same frame) and still fills the reserved 26.6vh poster band; the
+                  // 11-letter HUMILIATION keeps its own, smaller cap untouched.
+                  fontSize: fatalityCine.kind === 'humiliation' ? 'min(9.6vw, 11vh, 156px)' : 'min(22vw, 19vh, 280px)',
                   lineHeight: 0.88,
                   backgroundImage: fatalityCine.kind === 'humiliation' ? 'linear-gradient(180deg, #FFF6E6 0%, #FFE29A 30%, #FF9BD1 68%, #B44BD6 100%)' : 'linear-gradient(180deg, #FFF4CF 0%, #F0C35C 42%, #D06232 70%, #8E2022 100%)',
                   WebkitBackgroundClip: 'text',
@@ -5849,6 +5926,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 : `${spectacleImperatorPresent ? 'IMPERATOR PRESENT' : 'IMPERATOR ABSENT'} · PURSE ${showPurse} DA · LETHAL CARD`}
             </p>
           </div>
+          {/* W2-PSY-98A — the clean theatre hides the crowd meter, the card
+              bill and the Barker's Box while the Intel drawer is closed, so
+              the two pressures that decide the thumb (the tiers' live chant
+              and the staged patron's ask) travel with the header instead.
+              Same pure sources as the meter and the bill; gone once the
+              thumb is recorded or the drawer exposes the full console. */}
+          {arenaTheatre && !battleIntelOpen && (verdictPreviews.humiliate.chant || patronAsk) && (
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 font-mono-num text-[10px] leading-tight">
+              {!terminalPhase && !verdictGiven && verdictPreviews.humiliate.chant && (
+                <span
+                  data-testid="arena-theatre-chant-forecast"
+                  data-chant={verdictPreviews.humiliate.chant}
+                  className="italic text-[#B9A98F]"
+                >
+                  {VERDICT_CHANT_LINES[verdictPreviews.humiliate.chant]}
+                </span>
+              )}
+              {patronAsk && (
+                <span
+                  data-testid="arena-theatre-patron-ask"
+                  data-request-id={patronAsk.requestId}
+                  className="text-[#E0B04E]"
+                >
+                  Patron {patronAsk.patronName}: {patronAsk.conditionLine}
+                  {patronAsk.requiredVerdict
+                    ? ` — defy the named thumb −${PATRON_DEFIANCE_FAVOR} favour`
+                    : ''}
+                </span>
+              )}
+            </div>
+          )}
           {isArenaTrial && (
             <div className="flex flex-wrap items-center gap-1.5" data-testid="arena-trial-controls">
               {trialCoachOpen && onPlaceArenaShowLiveBet && (
@@ -5997,8 +6105,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                     <button
                       type="button"
                       data-testid="arena-theatre-return"
-                      disabled={isArenaTrial && combat.phase === 'victory' && !verdictGiven}
-                      title={isArenaTrial && combat.phase === 'victory' && !verdictGiven ? 'Give the trial thumb — spare or humiliate — before leaving the sand.' : undefined}
+                      disabled={verdictThumbDue}
+                      title={verdictGateTitle}
                       onClick={onConcludeCombat}
                       className="px-2 py-1 rounded text-[10px] font-mono-num uppercase border bg-[#D4A44A] border-[#D4A44A] text-[#0D0B0E] hover:bg-[#E4B860] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
@@ -7090,6 +7198,21 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                       </span>
                       <span aria-hidden="true" className="text-[#5E5548]">·</span>
                       <span className="text-[#D4A44A]">{spectacleImperatorLine}</span>
+                      {patronAsk && (
+                        <>
+                          <span aria-hidden="true" className="text-[#5E5548]">·</span>
+                          <span
+                            data-testid="arena-stage-bill-patron"
+                            data-request-id={patronAsk.requestId}
+                            className="text-[#E0B04E]"
+                          >
+                            Patron {patronAsk.patronName}: {patronAsk.conditionLine}
+                            {patronAsk.requiredVerdict
+                              ? ` — defy the named thumb −${PATRON_DEFIANCE_FAVOR} favour`
+                              : ''}
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                   {/* The mob's live meter, folded onto one slim line: verdict, the
@@ -7130,6 +7253,15 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                         {crowdView.line}
                       </span>
                     </div>
+                    {!terminalPhase && !verdictGiven && verdictPreviews.humiliate.chant && (
+                      <div
+                        data-testid="crowd-chant-forecast"
+                        data-chant={verdictPreviews.humiliate.chant}
+                        className="mt-0.5 text-[10px] italic text-[#B9A98F]"
+                      >
+                        {VERDICT_CHANT_LINES[verdictPreviews.humiliate.chant]}
+                      </div>
+                    )}
                   </div>
                   {/* Wave 10 — the stage Crowd Surge pill. Only while the surge
                       is live and the stage HUD is showing (Action/Close/Top/
@@ -7553,6 +7685,25 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <div data-arena-theatre-actions='true' className="flex flex-col items-center gap-2">
               {combat.phase === 'victory' && onSpectacleVerdict && (
                 <div className="flex flex-col items-center gap-1.5">
+                  {patronAsk && (
+                    <div
+                      data-testid="spectacle-verdict-patron"
+                      data-request-id={patronAsk.requestId}
+                      data-required-verdict={patronAsk.requiredVerdict ?? ''}
+                      data-defiance-favor={patronAsk.requiredVerdict ? PATRON_DEFIANCE_FAVOR : undefined}
+                      className="max-w-2xl rounded border border-[#E0B04E]/60 bg-[#17110A]/90 px-3 py-1.5 text-center font-mono-num text-[11px] text-[#F5DBA0]"
+                    >
+                      <span className="uppercase tracking-wider text-[#C89B54]">
+                        {patronAsk.patronName} asks
+                      </span>{' '}
+                      <span>{patronAsk.conditionLine}.</span>{' '}
+                      {patronAsk.requiredVerdict && (
+                        <span className="text-[#C6BAA6]">
+                          Give the thumb they named, or the patron takes −{PATRON_DEFIANCE_FAVOR} favour.
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {!verdictGiven && verdictPreviews.humiliate.chant && (
                     <div
                       data-testid="spectacle-verdict-chant"
@@ -7599,6 +7750,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                           {verdictFavourLine(verdictPreviews.spare)}
                         </span>
                       )}
+                      {patronNamedThumb === 'spare' && (
+                        <span
+                          data-testid="spectacle-verdict-spare-patron"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
+                        >
+                          patron −{PATRON_DEFIANCE_FAVOR} if refused
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -7627,6 +7786,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                           {verdictFavourLine(verdictPreviews.slay)}
                         </span>
                       )}
+                      {patronNamedThumb === 'slay' && (
+                        <span
+                          data-testid="spectacle-verdict-slay-patron"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
+                        >
+                          patron −{PATRON_DEFIANCE_FAVOR} if refused
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -7651,6 +7818,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                           className="font-mono-num text-[9px] normal-case tracking-normal text-[#FFD0E6]"
                         >
                           {verdictFavourLine(verdictPreviews.humiliate)}
+                        </span>
+                      )}
+                      {patronNamedThumb === 'humiliate' && (
+                        <span
+                          data-testid="spectacle-verdict-humiliate-patron"
+                          className="font-mono-num text-[9px] normal-case tracking-normal text-[#E0B04E]"
+                        >
+                          patron −{PATRON_DEFIANCE_FAVOR} if refused
                         </span>
                       )}
                     </button>
@@ -7720,8 +7895,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               <button
                 type="button"
                 data-testid="combat-conclude"
-                disabled={isArenaTrial && combat.phase === 'victory' && !verdictGiven}
-                title={isArenaTrial && combat.phase === 'victory' && !verdictGiven ? 'Give the trial thumb — spare or humiliate — before leaving the sand.' : undefined}
+                disabled={verdictThumbDue}
+                title={verdictGateTitle}
                 onClick={onConcludeCombat}
                 className={`px-6 py-2.5 rounded font-display font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                   combat.phase === 'victory'

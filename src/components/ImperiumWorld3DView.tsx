@@ -167,6 +167,7 @@ import { createLivingAtmosphere } from './world3d/livingAtmosphere';
 import {
   HighResCastLibrary,
   attachHighResClone,
+  highResCastHeight,
   liftArenaGearToHighRes,
   resolveLivingRetinue,
   retinueFormationPoint,
@@ -2836,14 +2837,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       accent: string;
     }> = [
       { theta: 3.05, modelId: 'citizen', height: 1.86, gear: 'rubber_chicken', gearScale: 1.55, gearAt: [0.36, 1.02, 0.22], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
-      { theta: 3.34, modelId: 'vanguard', height: 1.8, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.36, 0.72, 0.15], sign: ['NO MERCY', 'LAUGH WHILE HE BLEEDS'], accent: '#e6b24a' },
+      { theta: 3.34, modelId: 'speculatrix_shade', height: 1.7511, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.35, 0.70, 0.146], sign: ['NO MERCY', 'LAUGH WHILE HE BLEEDS'], accent: '#e6b24a' },
       { theta: 3.66, modelId: 'citizen', height: 1.89, gear: 'cap_and_bells', gearScale: 1.05, gearAt: [0, 1.7, 0], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
-      { theta: 3.96, modelId: 'executioner', height: 1.95, gear: 'thorn_crown', gearScale: 1.05, gearAt: [0, 1.8, 0], sign: ['TEAR HIM APART', 'SIC SEMPER LUSOR'], accent: '#ea6652' },
-      { theta: 4.26, modelId: 'vanguard', height: 1.82, gear: 'gilded_manacles', gearScale: 1.25, gearAt: [0.31, 1.33, 0.16], sign: ['MAKE HIM DANCE', 'ANOTHER ROUND'], accent: '#e6b24a' },
+      { theta: 3.96, modelId: 'murmillo_bulwark', height: 1.94, gear: 'thorn_crown', gearScale: 1.05, gearAt: [0, 1.79, 0], sign: ['TEAR HIM APART', 'SIC SEMPER LUSOR'], accent: '#ea6652' },
+      { theta: 4.26, modelId: 'praetoria_sentinel', height: 1.9805, gear: 'gilded_manacles', gearScale: 1.25, gearAt: [0.337, 1.447, 0.174], sign: ['MAKE HIM DANCE', 'ANOTHER ROUND'], accent: '#e6b24a' },
       { theta: 5.12, modelId: 'citizen', height: 1.86, gear: 'shock_collar', gearScale: 1.15, gearAt: [0, 1.58, 0], sign: ['SHAME! SHAME!', 'THE LEDGER REMEMBERS'], accent: '#ea6652' },
-      { theta: 5.42, modelId: 'psychiatrist', height: 1.84, gear: 'rubber_chicken', gearScale: 1.65, gearAt: [0.36, 1.0, 0.22], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
-      { theta: 5.74, modelId: 'vanguard', height: 1.9, gear: 'wooden_rudis', gearScale: 1.05, gearAt: [0.33, 0.8, 0.16], sign: ['CRUSH THE CHAMPION', 'DEATH IS A SPECTACLE'], accent: '#e6b24a' },
-      { theta: 6.02, modelId: 'executioner', height: 1.96, gear: 'rubber_chicken', gearScale: 1.7, gearAt: [0.36, 1.02, 0.22], gearRot: [0, 0.05, -0.18], sign: ['LAUGH AT THE FALLEN', 'MORS VEL GLORIA'], accent: '#ea6652' },
+      { theta: 5.42, modelId: 'matrona_consort', height: 1.7208, gear: 'rubber_chicken', gearScale: 1.65, gearAt: [0.337, 0.935, 0.206], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
+      { theta: 5.74, modelId: 'barbarian_warlord', height: 2.02, gear: 'wooden_rudis', gearScale: 1.05, gearAt: [0.351, 0.851, 0.17], sign: ['CRUSH THE CHAMPION', 'DEATH IS A SPECTACLE'], accent: '#e6b24a' },
+      { theta: 6.02, modelId: 'retiarius_netcaster', height: 1.8, gear: 'rubber_chicken', gearScale: 1.7, gearAt: [0.331, 0.937, 0.202], gearRot: [0, 0.05, -0.18], sign: ['LAUGH AT THE FALLEN', 'MORS VEL GLORIA'], accent: '#ea6652' },
       { theta: 6.21, modelId: 'citizen', height: 1.86, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.36, 0.72, 0.15], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
     ];
     const arenaMobGearIds = new Set<string>();
@@ -2970,7 +2971,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       castShadow,
       receiveShadow,
     });
-    murmilloRig.root.userData.highResModel = 'executioner';
+    murmilloRig.root.userData.highResModel = 'murmillo_bulwark';
     const murmilloCtrl = createActorAnimController(murmilloRig, { phaseOffset: 0.15 });
     staticRigs.push(murmilloRig);
     actorRigById.set('murmillo', murmilloRig);
@@ -2980,7 +2981,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       castShadow,
       receiveShadow,
     });
-    retiariusRig.root.userData.highResModel = 'vanguard';
+    retiariusRig.root.userData.highResModel = 'retiarius_netcaster';
     const retiariusCtrl = createActorAnimController(retiariusRig, { phaseOffset: 0.55 });
     staticRigs.push(retiariusRig);
     actorRigById.set('retiarius', retiariusRig);
@@ -7582,8 +7583,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         if (!rig.root.visible || seen.has(rig.root)) continue;
         seen.add(rig.root);
         const modelId = (rig.root.userData.highResModel as HighResModelId | undefined) ?? (rig.kind === 'beast' ? 'hound' : 'citizen');
-        const desiredHeight =
-          modelId === 'lion' ? 2.03 * rig.scale : modelId === 'hound' ? 1.70 * rig.scale : 1.85 * rig.scale;
+        const desiredHeight = highResCastHeight(modelId, rig.scale);
         const heirBoutique = modelId === 'heir_female' || modelId === 'heir_male';
         if (attachHighResClone(rig.root, highResCast, modelId, {
           desiredHeight,

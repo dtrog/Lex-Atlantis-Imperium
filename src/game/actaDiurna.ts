@@ -22,6 +22,7 @@
  * who set it.
  */
 import { cityMoodLine, cityWarFooting } from './cityChronicle';
+import { verdictBeliefLine } from './propagandaEngine';
 import type { CampaignState } from './types';
 
 export const ACTA_DIURNA_ENTITY_ID = 'entity_acta_diurna';
@@ -198,6 +199,131 @@ export function verdictActa(verdict: unknown, input?: VerdictActaInput | null): 
 }
 
 /**
+ * Wave 99 (exploits lane) — the Acta face line that follows an arena verdict.
+ *
+ * The 140-character chronicle headline cannot be read on the 1.9 m bronze
+ * face; `verdictActaFace` authors a short, distinct act per verdict that fits
+ * the face's headline budget (ACTA_VERDICT_ACT_MAX = 44 code units, so the
+ * whole `CYCLE n — “…”` line stays within ACTA_FACE_LINE_MAX = 56):
+ *   - slay:      `The arena claims <victim>`
+ *   - spare:     `The sands spare <victim> — the thumbs turn up`
+ *   - humiliate: `The sands mock <victim> — the crowd howls`
+ * It always names the victim once and never uses an ellipsis: a long name is
+ * cut at a word boundary and dangling connectors are dropped. An unknown
+ * verdict, or a budget too small to name anyone, returns null so the caller
+ * keeps its ordinary clipped act.
+ */
+export const ACTA_VERDICT_ACT_MAX = 44;
+
+export type VerdictActVerdict = 'slay' | 'spare' | 'humiliate';
+
+const VERDICT_FACE_PREFIX: Readonly<Record<VerdictActVerdict, string>> = {
+  slay: 'The arena claims ',
+  spare: 'The sands spare ',
+  humiliate: 'The sands mock ',
+};
+
+const VERDICT_FACE_TAIL: Readonly<Record<VerdictActVerdict, string>> = {
+  slay: '',
+  spare: ' — the thumbs turn up',
+  humiliate: ' — the crowd howls',
+};
+
+/** Short face-only fallback when the authored long fallback cannot fit. */
+const VERDICT_FACE_SHORT_VICTIM = 'the foe';
+
+/** Words that must not be left dangling when a long victim name is cut. */
+const VICTIM_NAME_CONNECTORS = new Set([
+  'of', 'the', 'de', 'van', 'von', 'der', 'den', 'and', '&', 'ap', 'bin', 'ibn', 'al', 'di', 'da', 'du',
+  'del', 'della', 'la', 'le', 'el', 'y', 'e',
+]);
+
+/** Cut a victim name to `room` code units at a word boundary, with no ellipsis. */
+function clipVerdictVictimName(name: string, room: number): string {
+  if (room <= 0) return '';
+  if (name.length <= room) return name;
+  const head = name.slice(0, room);
+  let cut = head;
+  // Never end mid-word when there is a whole word to fall back to.
+  if (name.charAt(room) !== ' ') {
+    const space = head.lastIndexOf(' ');
+    if (space > 0) cut = head.slice(0, space);
+  }
+  cut = cut.replace(/[\s,;:.–—-]+$/u, '');
+  const words = cut.split(' ');
+  while (words.length > 1 && VICTIM_NAME_CONNECTORS.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  cut = words.join(' ').replace(/[\s,;:.–—-]+$/u, '');
+  if (!cut) cut = head.replace(/[\s,;:.–—-]+$/u, '') || name.slice(0, Math.max(1, room));
+  return cut;
+}
+
+export function verdictActaFace(
+  verdict: unknown,
+  input?: VerdictActaInput | null,
+  maxAct: number = ACTA_VERDICT_ACT_MAX,
+): string | null {
+  if (verdict !== 'slay' && verdict !== 'spare' && verdict !== 'humiliate') return null;
+  const limit = Math.trunc(Number(maxAct));
+  if (!Number.isFinite(limit)) return null;
+  const prefix = VERDICT_FACE_PREFIX[verdict];
+  const tail = VERDICT_FACE_TAIL[verdict];
+  const room = limit - prefix.length - tail.length;
+  if (room < 1) return null;
+  const rawName = oneLine(input?.victim);
+  const fallback = room >= VERDICT_ACTA_UNKNOWN_VICTIM.length ? VERDICT_ACTA_UNKNOWN_VICTIM : VERDICT_FACE_SHORT_VICTIM;
+  const name = rawName || fallback;
+  const victim = clipVerdictVictimName(name, room);
+  if (!victim || victim.length > room) return null;
+  return `${prefix}${victim}${tail}`;
+}
+
+/** The verdict carried by an `arena_verdict_*` chronicle id, or null. */
+export function verdictFromActId(id: unknown): VerdictActVerdict | null {
+  if (typeof id !== 'string' || !id.startsWith('arena_verdict_')) return null;
+  const token = id.slice(id.lastIndexOf('_') + 1);
+  return token === 'slay' || token === 'spare' || token === 'humiliate' ? token : null;
+}
+
+/** Best-effort victim name recovered from the long chronicle verdict act. */
+function verdictVictimFromActHeadline(verdict: VerdictActVerdict, headline: string): string | null {
+  let rest = '';
+  if (verdict === 'slay') {
+    const prefix = 'The arena claims ';
+    if (!headline.startsWith(prefix)) return null;
+    rest = headline.slice(prefix.length);
+    const tailAt = rest.indexOf(' — the crowd bays');
+    if (tailAt >= 0) rest = rest.slice(0, tailAt);
+  } else if (verdict === 'spare') {
+    const prefix = 'The sands spare ';
+    if (!headline.startsWith(prefix)) return null;
+    rest = headline.slice(prefix.length);
+    const tailAt = rest.indexOf(' — the thumbs turn up');
+    if (tailAt >= 0) rest = rest.slice(0, tailAt);
+  } else {
+    const prefix = 'The sands mock ';
+    if (!headline.startsWith(prefix)) return null;
+    rest = headline.slice(prefix.length);
+    const tailAt = rest.indexOf(' — the crowd howls');
+    if (tailAt < 0) return null;
+    rest = rest.slice(0, tailAt).replace(/ \(\+\d+ more\)$/u, '').replace(/ as .*$/u, '');
+  }
+  const victim = oneLine(rest);
+  return victim || null;
+}
+
+/** The face-fitting verdict act for the newest chronicle entry, when it is one. */
+function verdictFaceHeadline(campaign: CampaignState, budget: number): string | null {
+  const source = newestActaSource(campaign);
+  if (!source) return null;
+  const verdict = verdictFromActId(source.entry.id);
+  if (!verdict) return null;
+  const victim = verdictVictimFromActHeadline(verdict, source.rawHeadline);
+  return verdictActaFace(verdict, { victim }, budget);
+}
+
+/**
  * The newest usable act of `polityChronicle`. The array is newest-first (the
  * state prepends), so the first entry with a non-empty string headline wins;
  * corrupt entries (`null`, non-objects, `headline: null`, blank headlines) are
@@ -205,18 +331,35 @@ export function verdictActa(verdict: unknown, input?: VerdictActaInput | null): 
  * line, never rendered as `undefined`.
  */
 export function newestActaChronicle(campaign: CampaignState): ActaDiurnaChronicle | null {
+  const source = newestActaSource(campaign);
+  if (!source) return null;
+  return { cycle: source.cycle, headline: source.headline, clipped: source.clipped };
+}
+
+/** The raw newest usable chronicle entry plus its normalised, clipped view. */
+interface ActaChronicleSource {
+  entry: Record<string, unknown>;
+  cycle: number | null;
+  rawHeadline: string;
+  headline: string;
+  clipped: boolean;
+}
+
+function newestActaSource(campaign: CampaignState): ActaChronicleSource | null {
   const state = asRecord(campaign);
   const raw = state?.polityChronicle;
   if (!Array.isArray(raw)) return null;
   for (const candidate of raw) {
     const entry = asRecord(candidate);
     if (!entry) continue;
-    const headline = oneLine(entry.headline);
-    if (!headline) continue;
+    const rawHeadline = oneLine(entry.headline);
+    if (!rawHeadline) continue;
     const cycle = finiteNumber(entry.cycle);
-    const clip = clipActaHeadline(headline);
+    const clip = clipActaHeadline(rawHeadline);
     return {
+      entry,
       cycle: cycle === null ? null : Math.trunc(cycle),
+      rawHeadline,
       headline: clip.text,
       clipped: clip.clipped,
     };
@@ -330,7 +473,9 @@ export function actaDiurnaInscription(campaign: CampaignState): ActaDiurnaInscri
     const cycle = board.chronicle.cycle;
     const lead = cycle === null ? 'CYCLE — “' : `CYCLE ${cycle} — “`;
     const budget = Math.max(2, max - lead.length - 1);
-    actLine = `${lead}${clipActaHeadline(board.chronicle.headline, budget).text}”`;
+    // Wave 99: a verdict keeps its own short act (victim + outcome, no ellipsis).
+    const verdictAct = verdictFaceHeadline(campaign, budget);
+    actLine = `${lead}${verdictAct ?? clipActaHeadline(board.chronicle.headline, budget).text}”`;
   } else {
     const cycle = finiteNumber(asRecord(campaign)?.cycle);
     actLine =
@@ -386,7 +531,11 @@ export function actaDiurnaCrierLine(campaign: CampaignState): string {
 
 /** The veteran's dossier blurb — the in-world man and the crier line he speaks. */
 export function actaDiurnaVeteranBlurb(campaign: CampaignState): string {
-  return `A weathered veteran of the old campaigns, watching the Forum from the edge of the square, his coat older than most offices. He reads the Acta Diurna aloud for whoever stops. “Hear it, then: ${actaDiurnaCrierLine(campaign)}”`;
+  // Wave 99: after an arena verdict the veteran says what the city now believes.
+  const source = newestActaSource(campaign);
+  const verdict = source ? verdictFromActId(source.entry.id) : null;
+  const belief = verdict ? verdictBeliefLine(verdict) : null;
+  return `A weathered veteran of the old campaigns, watching the Forum from the edge of the square, his coat older than most offices. He reads the Acta Diurna aloud for whoever stops. “Hear it, then: ${actaDiurnaCrierLine(campaign)}${belief ? ` ${belief}` : ''}”`;
 }
 
 /** The board's own dossier blurb. */

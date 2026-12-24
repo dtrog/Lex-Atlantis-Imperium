@@ -44,7 +44,7 @@ try{
  assert.equal(verdict.phase,'victory','the Mädchen bout reaches a victory verdict'); assert.ok(verdict.elapsed>=13500&&verdict.elapsed<=17000,'first blood now fills the same ~15s arena card as other shows, got '+verdict.elapsed+'ms');
  assert.match(verdict.caption,/first blood sealed/i,'the terminal MORS frame no longer denies the sealed First Blood'); assert.ok(!/first blood awaits/i.test(verdict.caption),'the terminal meter caption never says First blood awaits');
  await shot('madchen-first-blood-verdict-live.png');
- await cdp.evaluate(()=>document.querySelector('[data-testid="arena-theatre-verdict-open"]')?.click()); await sleep(400);
+ await cdp.evaluate(()=>{const root=document.querySelector('[data-testid="combat-arena-3d"]'); if(root?.getAttribute('data-arena-overlay')!=='verdict') document.querySelector('[data-testid="arena-theatre-verdict-open"]')?.click();}); await sleep(400);
  const conclude=await cdp.evaluate(()=>{const b=document.querySelector('[data-testid="combat-conclude"]');if(!b)return 'none';return JSON.stringify({txt:b.textContent.replace(/\s+/g,' ').trim().slice(0,200),disabled:b.disabled});}); console.log('CONCLUDE',conclude);
  if(conclude!=='none') await cdp.evaluate(()=>document.querySelector('[data-testid="combat-conclude"]')?.click()); await sleep(1500);
  console.log('AFTER CONCLUDE',await cdp.evaluate(()=>{const r=document.querySelector('[data-testid="combat-arena-3d"]');const title=document.querySelector('[data-testid="polity-subtab-arena"]');return {arena:!!r,polity:!!title,body:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,400)}}));

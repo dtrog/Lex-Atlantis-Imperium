@@ -376,7 +376,12 @@ export const VERBS = [
         'the gladiator show never produced a verdict'
       );
       await sleep(300);
-      await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+      // Wave 99 — the verdict sheet opens by itself after every arena show and
+      // the header chip is a toggle: click it only when the sheet is closed.
+      const verdictAutoOpen = await driver.cdp.evaluate(
+        () => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict',
+      );
+      if (!verdictAutoOpen) await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
       await driver.waitFor(
         () => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict',
         3000,
@@ -724,4 +729,3 @@ export function guardFixtureCases() {
   ];
   return cases;
 }
-

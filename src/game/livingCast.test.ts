@@ -71,7 +71,7 @@ function campaignFixture(): CampaignState {
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
   const ids = Object.keys(HIGH_RES_CAST_MODELS).sort();
-  assert.deepEqual(ids, ['citizen', 'executioner', 'heir_female', 'heir_male', 'hound', 'lion', 'psychiatrist', 'scribe', 'vanguard']);
+  assert.deepEqual(ids, ['barbarian_warlord', 'citizen', 'executioner', 'heir_female', 'heir_male', 'hound', 'lion', 'matrona_consort', 'murmillo_bulwark', 'praetoria_sentinel', 'psychiatrist', 'retiarius_netcaster', 'scribe', 'speculatrix_shade', 'vanguard']);
   const seen = new Set<string>();
   for (const id of ids) {
     const model = HIGH_RES_CAST_MODELS[id as keyof typeof HIGH_RES_CAST_MODELS];

@@ -22,6 +22,7 @@ import {
   lapsePatronRequestEffect,
   patronRequestConditionLine,
   patronRequestEffect,
+  stagedPatronAsk,
 } from './arenaPatronage';
 import { ARENA_STIPULATIONS } from './arenaStipulations';
 import {
@@ -648,6 +649,43 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(board, /request\.condition === 'verdict'[\s\S]{0,80}refused −\$\{PATRON_DEFIANCE_FAVOR\}/, 'verdict rows show the refused −4 price');
   assert.match(board, /\{patronRequestConditionLine\(request\)\}/, 'the board renders the condition line that names the thumb');
 }],
+  ['W2-PSY-98A: stagedPatronAsk keys the one staged request by its id for the bout HUD', () => {
+  // No season, no requests: nothing to show.
+  assert.equal(stagedPatronAsk(baseCampaign()), null, 'a campaign without a season has no staged ask');
+  assert.equal(stagedPatronAsk(campaignWithRequests([])), null, 'an empty request list has no staged ask');
+  assert.equal(
+    stagedPatronAsk(campaignWithRequests([makeRequest({ id: 'r_open', status: 'open' })])),
+    null,
+    'an open (not yet staged) request is not on the sand'
+  );
+  const staged = makeRequest({
+    id: 'r_staged_verdict',
+    condition: 'verdict',
+    requiredVerdict: 'slay',
+    status: 'staged',
+  });
+  const campaign = campaignWithRequests([
+    makeRequest({ id: 'r_open', status: 'open' }),
+    staged,
+    makeRequest({ id: 'r_met', status: 'met' }),
+  ]);
+  const ask = stagedPatronAsk(campaign);
+  assert.ok(ask, 'a staged request yields an ask');
+  assert.equal(ask.requestId, 'r_staged_verdict', 'the ask is keyed by the request id the card carries');
+  assert.equal(ask.patronName, 'Aurelia Vex');
+  assert.equal(ask.conditionLine, patronRequestConditionLine(staged), 'the ask reuses the board condition line verbatim');
+  assert.equal(ask.requiredVerdict, 'slay', 'a verdict condition exposes its named thumb');
+  // Other conditions never name a thumb — even a legacy row with a stray field.
+  const crowdDemand = makeRequest({ id: 'r_crowd', condition: 'crowd_demand', status: 'staged' });
+  assert.equal(stagedPatronAsk(campaignWithRequests([crowdDemand]))?.requiredVerdict, null);
+  const legacy = makeRequest({ id: 'r_legacy', condition: 'verdict', status: 'staged' });
+  const legacyAsk = stagedPatronAsk(campaignWithRequests([legacy]));
+  assert.ok(legacyAsk && legacyAsk.requiredVerdict === null, 'a nameless verdict row has no named thumb');
+  assert.equal(legacyAsk.conditionLine, 'Win under The Burning Sand and give the thumb they ask');
+  // Read-only: the campaign's requests are untouched.
+  assert.equal(campaign.arenaSeason?.patronRequests[1].status, 'staged');
+  assert.deepEqual(campaign.arenaSeason?.patronRequests.map((r) => r.id), ['r_open', 'r_staged_verdict', 'r_met']);
+}],
 ];
 
 
@@ -663,7 +701,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('arenaPatronage.test.ts — 17 cases', async () => {
+test('arenaPatronage.test.ts — 18 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

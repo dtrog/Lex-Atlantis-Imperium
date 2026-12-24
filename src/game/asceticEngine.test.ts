@@ -20,13 +20,16 @@ import {
   asceticStipend,
   asceticStreak,
   asceticTitle,
+  asceticVowOf,
   canKeepAsceticObservance,
   canKeepObservance,
+  emptyCupBrokenThisCycle,
   keepObservance,
   normalizeAsceticAuctoritas,
   normalizeAsceticVow,
   reconcileAsceticVow,
   tookDoseThisCycle,
+  voidEmptyCupOnDose,
 } from './asceticEngine';
 import { deriveProgressionStage } from './progressionGuide';
 import { advanceGlobalCycle, createInitialCampaign } from './strategyEngine';
@@ -526,6 +529,132 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       assert.ok(o.summary.length > 0);
     }
   }],
+  ['W2-CHEM-EMPTY-CUP-98: a Domus dose after a kept Empty Cup voids the vow — +5 Auctoritas, the streak step and the snapshot undone', () => {
+    const start = baseCampaign({ cycle: 3, auctoritas: 20, vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true, duelWon: true }, dominance: 50 });
+    const kept = keepObservance(start, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(kept.ok, true, kept.message);
+    assert.equal(kept.state.auctoritas, 25, 'the kept cup pays its +5 as before');
+    assert.equal(asceticStreak(kept.state), 1);
+    assert.equal(asceticVowOf(kept.state).total, 1);
+    assert.equal(asceticVowOf(kept.state).emptyCupKeep?.cycle, 3, 'the keep carries the pre-vow snapshot');
+    assert.equal(emptyCupBrokenThisCycle(kept.state), false, 'no dose yet');
+
+    const dosed = consumeSubstance(kept.state, 'soma', 'player');
+    assert.equal(dosed.ok, true, dosed.message);
+    assert.match(dosed.message, /Vow of the Empty Cup/);
+    assert.match(dosed.message, /void/);
+    assert.equal(tookDoseThisCycle(dosed.state), true);
+    assert.equal(emptyCupBrokenThisCycle(dosed.state), false, 'the void is materialised, not left hanging');
+    assert.equal(dosed.state.auctoritas, 20, 'the +5 Auctoritas is taken back');
+    assert.equal(asceticStreak(dosed.state), 0);
+    assert.equal(asceticTitle(dosed.state), '');
+    assert.equal(asceticVowOf(dosed.state).total, 0, 'the lifetime count steps back too');
+    assert.equal(asceticVowOf(dosed.state).lastCycle, asceticVowOf(start).lastCycle);
+    assert.equal(asceticVowOf(dosed.state).emptyCupKeep, undefined, 'the snapshot is consumed by the void');
+    assert.equal(dosed.state.dinarii, kept.state.dinarii, 'the free cup cost no denarii');
+    assert.equal(dosed.state.viceState!.lastPlayerDoseCycle, 3, 'the dose stamp survives the restore');
+  }],
+  ['W2-CHEM-EMPTY-CUP-98: a dosed Empty Cup never advances the chain — one coin vow cannot draw the stipend through it', () => {
+    const base = baseCampaign({ cycle: 3, auctoritas: 20, vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true, duelWon: true }, dominance: 50 });
+    const alms = keepObservance(base, 'vow-of-alms');
+    assert.equal(alms.ok, true, alms.message);
+    assert.equal(alms.state.auctoritas, 28);
+    assert.equal(alms.state.dinarii, 470);
+    assert.equal(asceticVowOf(alms.state).streak, 1);
+    assert.equal(asceticVowOf(alms.state).coinVows, 1);
+
+    const cycle4 = { ...alms.state, cycle: 4 };
+    const alms2 = keepObservance(cycle4, 'vow-of-alms');
+    assert.equal(alms2.ok, true, alms2.message);
+    assert.equal(alms2.state.auctoritas, 36);
+    assert.equal(alms2.state.dinarii, 440);
+    assert.equal(asceticStreak(alms2.state), 2, 'a 2-cycle coin chain, no stipend yet');
+    assert.doesNotMatch(alms2.message, /pays/);
+
+    // The third cycle's Empty Cup does reach the stipend gate (coin vow in chain)…
+    const cycle5 = { ...alms2.state, cycle: 5 };
+    const cup = keepObservance(cycle5, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(cup.ok, true, cup.message);
+    assert.equal(asceticStreak(cup.state), 3);
+    assert.equal(asceticTitle(cup.state), ASCETIC_TITLE);
+    assert.equal(cup.state.auctoritas, 41);
+    assert.equal(cup.state.dinarii, 440 + asceticStipend(41), 'the cup keep drew the stipend');
+    assert.equal(cup.state.ethicalScore, base.ethicalScore + ASCETIC_REWARD_ETHICS);
+
+    // …but a dose in that same cycle voids the whole step: stipend, ethics, +5 and the streak step.
+    const dosed = consumeSubstance(cup.state, 'soma', 'player');
+    assert.equal(dosed.ok, true, dosed.message);
+    assert.equal(dosed.state.auctoritas, 36, 'back to the pre-cup 36');
+    assert.equal(dosed.state.dinarii, 440, 'the cup-drawn stipend is clawed back');
+    assert.equal(dosed.state.ethicalScore, base.ethicalScore - 2, 'the stipend +2 is clawed back; the dose\'s own -2 ethics stays');
+    assert.equal(asceticStreak(dosed.state), 2, 'only the two alms cycles count');
+    assert.equal(asceticTitle(dosed.state), '', 'not Ascetic through a dosed cup');
+    assert.equal(asceticVowOf(dosed.state).total, 2);
+    assert.equal(asceticVowOf(dosed.state).coinVows, 2, 'the coin-vow carry comes back');
+    assert.equal(asceticVowOf(dosed.state).emptyCupKeep, undefined);
+    assert.equal(canKeepObservance(dosed.state, EMPTY_CUP_OBSERVANCE_ID).ok, false, 'the cup with a dose taken this cycle stays refused');
+
+    // Only a clean vow lands the third cycle: the same-cycle alms advances 2 → 3 and draws the stipend once.
+    const clean = keepObservance(dosed.state, 'vow-of-alms');
+    assert.equal(clean.ok, true, clean.message);
+    assert.equal(asceticStreak(clean.state), 3);
+    assert.equal(asceticTitle(clean.state), ASCETIC_TITLE);
+    assert.equal(clean.state.auctoritas, 44);
+    assert.equal(clean.state.dinarii, 440 - 30 + asceticStipend(44), 'the alms cost its 30, then the chain stipend pays once');
+    assert.equal(clean.state.ethicalScore, base.ethicalScore, 'the dose -2 plus the clean stipend +2 nets to the starting score');
+  }],
+  ['W2-CHEM-EMPTY-CUP-98: a coin vow is untouched by a dose; a legacy broken cup settles before the next stamp; lapsed or corrupt snapshots never crash', () => {
+    const base = baseCampaign({ cycle: 3, auctoritas: 20, vetting: { ...createInitialCampaign(PROFILE).vetting, completed: true, duelWon: true }, dominance: 50 });
+    const alms = keepObservance(base, 'vow-of-alms');
+    const almsDosed = consumeSubstance(alms.state, 'soma', 'player');
+    assert.equal(almsDosed.ok, true, almsDosed.message);
+    assert.equal(almsDosed.state.auctoritas, 28, 'no Empty Cup on the ledger → no void');
+    assert.equal(asceticStreak(almsDosed.state), 1);
+    assert.equal(almsDosed.state.dinarii, 470);
+
+    // A legacy view (cup kept, dose stamped, void never materialised) is settled before stamping another vow.
+    const start = baseCampaign({ cycle: 3, auctoritas: 20 });
+    const cup = keepObservance(start, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(cup.ok, true, cup.message);
+    const stale = {
+      ...cup.state,
+      viceState: { ...cup.state.viceState!, lastPlayerDoseCycle: 3 },
+    };
+    assert.equal(tookDoseThisCycle(stale), true);
+    assert.equal(emptyCupBrokenThisCycle(stale), true);
+    const settled = keepObservance(stale, 'vow-of-alms');
+    assert.equal(settled.ok, true, settled.message);
+    assert.equal(settled.state.auctoritas, 28, 'cup +5 undone (back to 20), then alms +8');
+    assert.equal(asceticStreak(settled.state), 1);
+    assert.equal(settled.state.dinarii, 470);
+    assert.equal(asceticVowOf(settled.state).emptyCupKeep, undefined, 'only the cup owns a snapshot');
+
+    // A dose after a non-cup vow still voids nothing and the cup is refusal-free.
+    const noKeep = voidEmptyCupOnDose(settled.state);
+    assert.equal(noKeep.voided, false);
+    assert.equal(noKeep.state, settled.state);
+
+    // Corrupt snapshots are dropped by normalisation and never crash a later keep.
+    const corrupt = {
+      ...cup.state,
+      asceticVow: { ...asceticVowOf(cup.state), emptyCupKeep: { cycle: 3, streak: Number.NaN } },
+    } as unknown as CampaignState;
+    const cleaned = normalizeAsceticVow(corrupt.asceticVow);
+    assert.equal(cleaned.emptyCupKeep, undefined);
+    assert.equal(cleaned.streak, 1);
+    const afterCorrupt = keepObservance(normalizeCampaign(corrupt), 'vow-of-alms');
+    assert.equal(afterCorrupt.ok, false, 'the cup already marked this cycle; only the cup itself is settled by a broken dose');
+    const nextCycle = keepObservance({ ...normalizeCampaign(corrupt), cycle: 4 }, 'vow-of-alms');
+    assert.equal(nextCycle.ok, true, nextCycle.message);
+
+    // A lapsed chain strips the snapshot with the streak.
+    const lapsed = reconcileAsceticVow({ ...cup.state, cycle: 9 });
+    assert.equal(lapsed.asceticVow!.streak, 0);
+    assert.equal(normalizeAsceticVow(lapsed.asceticVow).emptyCupKeep, undefined);
+    assert.equal(tookDoseThisCycle({ ...cup.state, cycle: 9, viceState: { ...cup.state.viceState!, lastPlayerDoseCycle: 9 } }), true);
+    const lateDose = voidEmptyCupOnDose({ ...cup.state, cycle: 9, viceState: { ...cup.state.viceState!, lastPlayerDoseCycle: 9 } });
+    assert.equal(lateDose.voided, false, 'a cup kept last cycle is not voided by this cycle\'s dose');
+  }],
 ];
 
 
@@ -542,7 +671,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('asceticEngine.test.ts — 15 cases', async () => {
+test('asceticEngine.test.ts — 18 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

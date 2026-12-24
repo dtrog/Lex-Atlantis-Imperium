@@ -12,10 +12,13 @@ import {
   domesticPropagandaSummary,
   spreadPropaganda,
   applyZersetzung,
+  VERDICT_BELIEF_LINES,
+  verdictBeliefLine,
   adjustStateControl,
   zersetzungPsycheHit,
 } from './propagandaEngine';
 import { computeBrands } from './deedsEngine';
+import { spawnOperative, stepOperatives } from './operativeEngine';
 import type { CampaignState } from './types';
 
 const PROFILE = {
@@ -491,6 +494,81 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(decomposed.state.zersetzungRecords[0].id.startsWith('zers_'), 'newest record first');
   assert.equal(decomposed.state.zersetzungRecords[39].id, 'zers_seed_38', 'oldest records are trimmed');
 }],
+  ['Wave 99 — a rival legation is decomposed once per cycle, at full price only once', () => {
+  const base = rich();
+  const faction = base.rivalFactions.find((f) => !f.disenfranchised)!;
+  const state: CampaignState = {
+    ...base,
+    dinarii: 460,
+    currentOfficeId: 'custos_umbrae',
+    rivalFactions: base.rivalFactions.map((f) => (f.id === faction.id ? { ...f, influence: 78, disenfranchised: false } : f)),
+  };
+  const shadow = state.alignment.shadow;
+  const deed = state.deeds.length;
+  const record = state.zersetzungRecords?.length ?? 0;
+  const first = applyZersetzung(state, faction.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(first.ok, true, first.message);
+  let cur = first.state;
+  for (let i = 0; i < 6; i += 1) {
+    const again = applyZersetzung(cur, faction.id, 'rival_faction', 'simple_sabotage');
+    assert.equal(again.ok, false, 'second and later clicks in the same cycle are refused');
+    assert.match(again.message, /already decomposed this cycle/);
+    assert.equal(again.state, cur, 'refusal leaves the campaign untouched');
+  }
+  const f = cur.rivalFactions.find((x) => x.id === faction.id)!;
+  assert.equal(cur.dinarii, 415, 'only one 45 DA payment');
+  assert.equal(cur.alignment.shadow, shadow + 3, 'only one Shadow stain');
+  assert.equal(cur.stats.schemesExecuted, state.stats.schemesExecuted + 1);
+  assert.equal(cur.stats.rivalSchemesExecuted, state.stats.rivalSchemesExecuted + 1);
+  assert.equal(cur.stats.rivalStrikeCycle, cur.cycle);
+  assert.equal(cur.deeds.length, deed + 1);
+  assert.equal(cur.zersetzungRecords?.length ?? 0, record + 1);
+  assert.equal(f.influence, 69, 'only one -9 strike');
+  assert.equal(f.disenfranchised, false);
+  // Next cycle the legation is fair game again.
+  const next = applyZersetzung({ ...cur, cycle: cur.cycle + 1 }, faction.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(next.ok, true, next.message);
+  assert.equal(next.state.dinarii, 370);
+  // The lock is rival-only: decomposing a citizen is not blocked by it.
+  const citizen = { ...cur.autonomousAgents[0]!, id: 'agent_x' };
+  const other = applyZersetzung({ ...cur, autonomousAgents: [citizen] }, 'agent_x', 'agent', 'simple_sabotage');
+  assert.equal(other.ok, true, other.message);
+}],
+  ['Wave 99 — a Zersetzer stepping after a manual rival strike in the same cycle pays nothing', () => {
+  const before = spawnOperative({ ...rich(), currentOfficeId: 'custos_umbrae' }, 'zersetzung').state;
+  const faction = before.rivalFactions.find((f) => !f.disenfranchised)!;
+  const manual = applyZersetzung(before, faction.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(manual.ok, true, manual.message);
+  const struck = manual.state;
+  const snapshot = {
+    dinarii: struck.dinarii,
+    shadow: struck.alignment.shadow,
+    schemes: struck.stats.schemesExecuted,
+    rivalSchemes: struck.stats.rivalSchemesExecuted,
+    records: struck.zersetzungRecords?.length ?? 0,
+    influence: struck.rivalFactions.map((f) => f.influence),
+  };
+  const after = stepOperatives(struck);
+  assert.equal(after.dinarii, snapshot.dinarii, 'no 65 DA burn after the manual strike');
+  assert.equal(after.alignment.shadow, snapshot.shadow);
+  assert.equal(after.stats.schemesExecuted, snapshot.schemes);
+  assert.equal(after.stats.rivalSchemesExecuted, snapshot.rivalSchemes);
+  assert.equal(after.zersetzungRecords?.length ?? 0, snapshot.records);
+  assert.deepEqual(after.rivalFactions.map((f) => f.influence), snapshot.influence);
+  assert.match(after.operatives[0].lastResult, /already decomposed this cycle/);
+  const stripped: CampaignState = { ...after, operatives: struck.operatives };
+  assert.deepEqual(stripped, struck, 'nothing but the operative bookkeeping changes');
+}],
+  ['Wave 99 — each arena verdict carries its one-line belief consequence', () => {
+  assert.equal(verdictBeliefLine('slay'), VERDICT_BELIEF_LINES.slay);
+  assert.match(VERDICT_BELIEF_LINES.slay, /fear rises in the Forum/);
+  assert.match(VERDICT_BELIEF_LINES.spare, /trust rises in the Forum/);
+  assert.match(VERDICT_BELIEF_LINES.humiliate, /resentment rises in the Forum/);
+  assert.equal(verdictBeliefLine('unknown'), null);
+  assert.equal(verdictBeliefLine(undefined), null);
+  assert.equal(verdictBeliefLine(null), null);
+  assert.equal(verdictBeliefLine(7), null);
+}],
 ];
 
 
@@ -513,7 +591,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('propagandaEngine.test.ts — 21 cases', async () => {
+test('propagandaEngine.test.ts — 24 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

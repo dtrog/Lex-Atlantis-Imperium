@@ -543,17 +543,37 @@ export function interactWithCitizen(
     headline = `Sworn Bond Sealed with ${agent.name}`;
     summary = `You and ${agent.name} pledged lifelong loyalty in the Forum (+20 Affinity -> ${computeBondStatus(nextAffinity)}, +1 Owed Favor, +8 Ethical Score).`;
   } else if (action === 'manipulate') {
+    // Wave 99 (W2-CRIME-ECON-98A): Manipulate is a real coercion — once per
+    // citizen per cycle, paid out of the citizen's own purse (up to 55 DA).
+    // Both guards run before any ethics, favour or persuasion write.
+    if (agent.relationship.lastCoercedCycle === campaign.cycle) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name} has already been preyed on this cycle — their purse is off-limits until the next cycle.`,
+      };
+    }
+    const purse = Number.isFinite(agent.dinarii) ? Math.min(55, Math.max(0, agent.dinarii)) : 0;
+    if (purse <= 0) {
+      return {
+        state: campaign,
+        success: false,
+        summary: `${agent.name}'s purse is empty — there is nothing to manipulate out of them this cycle.`,
+      };
+    }
     const power = campaign.characterStats.charisma * 4 + campaign.civicSkills.persuasion * 6 + campaign.characterStats.cunning * 3;
     const threshold = 44 + Math.round(agent.ethicalScore * 0.25);
     nextEthical = clampEthics(nextEthical - 11);
-    nextSkills.persuasion += 1;
     if (power >= threshold) {
+      coercedTake = purse;
+      nextCoercedCycle = campaign.cycle;
       nextFavors += 1;
-      nextDinarii += 55;
+      nextDinarii += purse;
+      nextSkills.persuasion += 1;
       nextAffinity = clampAff(nextAffinity - 6);
       nextStats.manipulationsPulled += 1;
       headline = `Art of Suggestion (§13.9) on ${agent.name}`;
-      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and 55 DA (-11 Ethical Score, +1 Persuasion).`;
+      summary = `You subtly manipulated ${agent.name} into granting an Owed Favor and ${purse} DA (-11 Ethical Score, +1 Persuasion).`;
     } else {
       success = false;
       nextAffinity = clampAff(nextAffinity - 16);

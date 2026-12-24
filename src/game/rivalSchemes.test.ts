@@ -77,7 +77,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(operationsReason(fresh, 'consiliarius_ethicorum'), 'Requires 2 Sieges/Assassinations/Schemes (current: 0).');
   const first = applyZersetzung(fresh, fresh.rivalFactions[0].id, 'rival_faction', 'rumor_seeding');
   assert.equal(first.ok, true);
-  const second = applyZersetzung(first.state, fresh.rivalFactions[1].id, 'rival_faction', 'character_assassination');
+  const second = applyZersetzung({ ...first.state, cycle: first.state.cycle + 1 }, fresh.rivalFactions[1].id, 'rival_faction', 'character_assassination');
   assert.equal(second.ok, true, second.message);
   assert.equal(second.state.stats.schemesExecuted, 2);
   assert.equal(second.state.stats.rivalSchemesExecuted, 2);
@@ -105,7 +105,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['legacy saves recover rival schemes from Zersetzung history exactly once', () => {
   const fresh = readyForLegifer();
   const first = applyZersetzung(fresh, fresh.rivalFactions[0].id, 'rival_faction', 'rumor_seeding').state;
-  const second = applyZersetzung(first, fresh.rivalFactions[1].id, 'rival_faction', 'character_assassination').state;
+  const second = applyZersetzung({ ...first, cycle: first.cycle + 1 }, fresh.rivalFactions[1].id, 'rival_faction', 'character_assassination').state;
   assert.equal(second.stats.schemesExecuted, 2);
 
   // Simulate an old-build save: the two rival strikes exist in the durable

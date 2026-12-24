@@ -31,7 +31,13 @@ export type HighResModelId =
   | 'hound'
   | 'lion'
   | 'heir_female'
-  | 'heir_male';
+  | 'heir_male'
+  | 'murmillo_bulwark'
+  | 'retiarius_netcaster'
+  | 'barbarian_warlord'
+  | 'speculatrix_shade'
+  | 'praetoria_sentinel'
+  | 'matrona_consort';
 
 export interface HighResCastModelMeta {
   url: string;
@@ -51,7 +57,39 @@ export const HIGH_RES_CAST_MODELS: Record<HighResModelId, HighResCastModelMeta> 
   lion: { url: '/models/rigged/arena_lion_highres_rigged.glb', sourceUrl: '/models/arena_lion_highres.glb', label: 'Arena Lion' },
   heir_female: { url: '/models/rigged/heir_female_rigged.glb', sourceUrl: '/models/heir_female.glb', label: 'Imperial Heir · Daughter', verdictUrl: '/models/verdict/arena_lastbreath_heir_female.glb' },
   heir_male: { url: '/models/rigged/heir_male_rigged.glb', sourceUrl: '/models/heir_male.glb', label: 'Imperial Heir · Son', verdictUrl: '/models/verdict/arena_lastbreath_heir_male.glb' },
+  // Immersive cast (docs/art/immersive-cast/brief.json): three male and three
+  // female adult characters. They carry no verdict clip of their own — the
+  // arena show therefore keeps the verdict-capable cast (see
+  // skeletalModelForCombatUnit's `verdictSafe` flag in CombatArena3D).
+  murmillo_bulwark: { url: '/models/rigged/murmillo_bulwark_rigged.glb', sourceUrl: '/models/murmillo_bulwark.glb', label: 'Murmillo Bulwark' },
+  retiarius_netcaster: { url: '/models/rigged/retiarius_netcaster_rigged.glb', sourceUrl: '/models/retiarius_netcaster.glb', label: 'Retiarius Netcaster' },
+  barbarian_warlord: { url: '/models/rigged/barbarian_warlord_rigged.glb', sourceUrl: '/models/barbarian_warlord.glb', label: 'Barbarian Warlord' },
+  speculatrix_shade: { url: '/models/rigged/speculatrix_shade_rigged.glb', sourceUrl: '/models/speculatrix_shade.glb', label: 'Speculatrix Shade' },
+  praetoria_sentinel: { url: '/models/rigged/praetoria_sentinel_rigged.glb', sourceUrl: '/models/praetoria_sentinel.glb', label: 'Praetoria Sentinel' },
+  matrona_consort: { url: '/models/rigged/matrona_consort_rigged.glb', sourceUrl: '/models/matrona_consort.glb', label: 'Matrona Consort' },
 };
+
+/**
+ * Runtime body heights (metres at rig scale 1). The six immersive-cast
+ * characters keep the exported bbox height of their final GLB instead of the
+ * legacy flat 1.85 m, so their relative stature survives attachHighResClone.
+ * lion is 2.03 and hound 1.70 everywhere else in the world; old humanoids
+ * stay at the historical 1.85.
+ */
+export const HIGH_RES_CAST_DESIRED_HEIGHTS: Partial<Record<HighResModelId, number>> = {
+  lion: 2.03,
+  hound: 1.70,
+  murmillo_bulwark: 1.94,
+  retiarius_netcaster: 1.80,
+  barbarian_warlord: 2.02,
+  speculatrix_shade: 1.7511,
+  praetoria_sentinel: 1.9805,
+  matrona_consort: 1.7208,
+};
+export const HIGH_RES_CAST_DEFAULT_HEIGHT = 1.85;
+export function highResCastHeight(modelId: HighResModelId, rigScale: number): number {
+  return (HIGH_RES_CAST_DESIRED_HEIGHTS[modelId] ?? HIGH_RES_CAST_DEFAULT_HEIGHT) * rigScale;
+}
 
 /** Normalise one companion verdict GLB onto a rig: keep only quaternion tracks
  * that target bones existing here, require both authored clips and verify the

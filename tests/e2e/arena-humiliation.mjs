@@ -104,6 +104,41 @@ const snap = () => driver.cdp.evaluate(() => {
         receipt: r ? { shown: shown(r), verdict: a(r,'data-verdict'), satiety: Number(a(r,'data-satiety')), streak: Number(a(r,'data-streak')), chant: a(r,'data-chant'), chantMatched: a(r,'data-chant-matched'), chantFavour: Number(a(r,'data-chant-favour')), favour: Number(a(r,'data-favour')), appliedFavour: Number(a(r,'data-applied-favour')), before: a(r,'data-favour-before'), after: a(r,'data-favour-after'), favourText: q('spectacle-verdict-receipt-favour')?.textContent?.replace(/\s+/g,' ').trim() ?? null, crowdText: q('spectacle-verdict-receipt-crowd')?.textContent?.replace(/\s+/g,' ').trim() ?? null } : null,
       };
     })(),
+    // Wave 99 (W2-ONB-99-01) — the verdict gate that keeps both exits closed
+    // until the thumb is on the record.
+    gate: (() => {
+      const ret = q('arena-theatre-return');
+      const wide = (el) => Boolean(el && el.getBoundingClientRect().width > 10);
+      const concludes = Array.from(root?.querySelectorAll('[data-testid="combat-conclude"]') || []).filter(wide);
+      return {
+        returnDisabled: Boolean(ret && ret.disabled === true),
+        returnTitle: ret?.getAttribute('title') ?? null,
+        concludeDisabled: concludes.length > 0 && concludes.every((b) => b.disabled === true),
+        concludeTitle: concludes.map((b) => b.getAttribute('title') ?? null),
+      };
+    })(),
+    // Wave 99 (W2-PSY-98A) — the live chant forecast and the staged patron ask.
+    forecast: (() => {
+      const el = q('crowd-chant-forecast');
+      return el ? { shown: shown(el), chant: a(el, 'data-chant'), text: el.textContent?.replace(/\s+/g, ' ').trim() ?? null } : null;
+    })(),
+    theatreForecast: (() => {
+      const el = q('arena-theatre-chant-forecast');
+      return el ? { shown: shown(el), chant: a(el, 'data-chant'), text: el.textContent?.replace(/\s+/g, ' ').trim() ?? null } : null;
+    })(),
+    patron: (() => {
+      const el = q('spectacle-verdict-patron');
+      const bill = q('arena-stage-bill-patron');
+      const notes = ['spare', 'slay', 'humiliate'].map((id) => {
+        const n = q('spectacle-verdict-' + id + '-patron');
+        return { id, shown: shown(n), text: n?.textContent?.replace(/\s+/g, ' ').trim() ?? null };
+      });
+      return {
+        victory: el ? { shown: shown(el), requestId: a(el, 'data-request-id'), requiredVerdict: a(el, 'data-required-verdict'), text: el.textContent?.replace(/\s+/g, ' ').trim() ?? null } : null,
+        bill: bill ? { shown: shown(bill), requestId: a(bill, 'data-request-id'), text: bill.textContent?.replace(/\s+/g, ' ').trim() ?? null } : null,
+        notes,
+      };
+    })(),
     headerShown: shown(root?.querySelector('[data-arena-theatre-header="true"]')), railShown: shown(q('arena-fighter-rail')),
     stage: boxOf(q('arena-stage')), rootScroll: root ? { top:Math.round(root.scrollTop), height:Math.round(root.scrollHeight), client:Math.round(root.clientHeight) } : null, viewport:[innerWidth,innerHeight],
   };
@@ -189,16 +224,41 @@ try {
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') !== null, 5000, 100, 'show clock missing');
   await driver.waitFor(() => Number(document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') || 0) > 500, 12000, 100, 'show clock did not pass the intro');
   if (await driver.cdp.evaluate(() => document.querySelector('[data-testid="spectacle-speed"]')?.getAttribute('data-speed')) === '1') await driver.clickSelector('[data-testid="spectacle-speed"]');
+  // W2-PSY-98A — during the bout the crowd meter forecasts the chant in words.
+  phase = 'bout → live chant forecast';
+  const live = await snap();
+  const CHANT_LINES = { slay: 'the tiers bay for blood', humiliate: 'they want a jest', spare: 'they would see mercy' };
+  // The arena opens in the default clean real-time theatre: the crowd meter's
+  // forecast is mounted behind the clean theatre, and the compact header strip
+  // carries the same live forecast in words.
+  assert.ok(live.theatreForecast && live.theatreForecast.shown, 'the clean theatre header shows the live chant forecast during the bout: ' + JSON.stringify(live.theatreForecast));
+  assert.ok(['slay', 'humiliate', 'spare'].includes(live.theatreForecast.chant), 'the forecast names one of the three chants: ' + live.theatreForecast.chant);
+  assert.equal(live.theatreForecast.text, CHANT_LINES[live.theatreForecast.chant], 'the forecast prints the verbatim VERDICT_CHANT_LINES line');
+  assert.ok(!/\d/.test(live.theatreForecast.text || ''), 'the live forecast carries no digits: ' + live.theatreForecast.text);
+  assert.ok(live.forecast && ['slay', 'humiliate', 'spare'].includes(live.forecast.chant), 'the crowd meter forecast is mounted with the same chant: ' + JSON.stringify(live.forecast));
+  assert.equal(live.forecast.chant, live.theatreForecast.chant, 'header strip and crowd meter name the same chant');
+  assert.equal(live.forecast.text, live.theatreForecast.text, 'header strip and crowd meter print the same chant line');
+  assert.notEqual(live.overlay, 'verdict', 'the verdict sheet is not open while the bout is live');
+  console.log('LIVE FORECAST', JSON.stringify({ theatre: live.theatreForecast, meter: live.forecast }));
   phase = 'verdict → humiliate';
   await driver.waitFor(() => Boolean(document.querySelector('[data-testid="spectacle-verdict"]')), 90000, 250, 'the show never produced a verdict');
-  await sleep(300);
-  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2500, 80, 'verdict overlay did not open');
+  // W2-ONB-99-01 — every arena show now ends with the verdict sheet in front
+  // of the sovereign: wait for the auto-open, do not click the chip (it is a
+  // toggle and would close the drawer again).
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 4000, 60, 'verdict overlay did not auto-open on victory');
   await sleep(200);
   const opened = await snap();
   console.log('VERDICT OPEN', JSON.stringify({phase:opened.combatPhase, humBtn:opened.humBtn, grade:opened.grade, skinned:{eligible:opened.eligible,applied:opened.applied,meshes:opened.meshes,animators:opened.animators,bones:opened.bones}}));
   assert.equal(opened.combatPhase, 'victory', 'this run must reach a victory verdict to expose the player choice');
   assert.equal(opened.humBtn, true, 'Humiliate choice must be visible in the opened verdict');
+  assert.equal(opened.overlay, 'verdict', 'the victory verdict sheet auto-opened without a chip click');
+  assert.equal(opened.gate.returnDisabled, true, 'the gold Return is gated until a thumb falls');
+  assert.equal(opened.gate.returnTitle, 'Give the thumb — spare, slay or humiliate — before leaving the sand.', 'the gated Return carries the arena gate message');
+  assert.equal(opened.gate.concludeDisabled, true, 'the outcome combat-conclude is gated until a thumb falls');
+  assert.ok(opened.gate.concludeTitle.length >= 1 && opened.gate.concludeTitle.every((t) => t === 'Give the thumb — spare, slay or humiliate — before leaving the sand.'), 'every visible outcome CTA carries the gate message: ' + JSON.stringify(opened.gate.concludeTitle));
+  assert.equal(opened.forecast, null, 'the live chant forecast is hidden once the victory sheet owns the chant');
+  assert.equal(opened.patron.victory, null, 'a plain house card shows no patron ask');
+  assert.equal(opened.patron.bill, null, 'a plain house card shows no patron bill line');
   assert.ok(opened.chantBanner && opened.chantBanner.shown, 'the pre-thumb chant banner is visible before the thumb falls');
   assert.ok(['slay','humiliate','spare'].includes(opened.chantBanner.chant), 'the chant names one of the three thumbs: ' + opened.chantBanner.chant);
   assert.ok(opened.chantBanner.text && opened.chantBanner.text.includes('The tiers chant'), 'the banner shows the tiers chanting');
@@ -425,6 +485,8 @@ try {
   console.log('VERDICT MEMORY RESTORED', JSON.stringify({ receipt: rm }));
   assert.ok(restored.grade && Number(restored.grade) > gradeBefore, 'Humiliation must raise the show score: ' + gradeBefore + ' → ' + restored.grade);
   assert.ok(restored.stage.width >= 1300 && restored.stage.height >= 700, 'the restored verdict keeps the large stage');
+  assert.equal(restored.gate.returnDisabled, false, 'once the thumb is on the record the gold Return unlocks');
+  assert.equal(restored.gate.concludeDisabled, false, 'once the thumb is on the record combat-conclude unlocks');
   assert.equal(restored.rootScroll.height, restored.rootScroll.client, 'no root scroll after Humiliation');
   assert.ok(Math.abs(Number(restored.ritual) - 0.08) < 0.001, 'the clean show ritual returns to 8% afterward');
   assert.equal(restored.headerShown, true, 'header chrome returns after Humiliation');
@@ -526,11 +588,15 @@ try {
     await driver.waitFor(() => Number(document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-elapsed') || 0) > 500, 12000, 100, label + ': show clock did not pass the intro');
     if (await driver.cdp.evaluate(() => document.querySelector('[data-testid="spectacle-speed"]')?.getAttribute('data-speed')) === '1') await driver.clickSelector('[data-testid="spectacle-speed"]');
     await driver.waitFor(() => Boolean(document.querySelector('[data-testid="spectacle-verdict"]')), 90000, 250, label + ': show never produced a verdict');
-    await sleep(300);
-    await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
-    await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2500, 80, label + ': verdict overlay did not open');
+    // W2-ONB-99-01 — the drawer auto-opens on this show too; never click the toggle here.
+    await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 4000, 60, label + ': verdict overlay did not auto-open');
     await sleep(200);
-    return await snap();
+    const preSnap = await snap();
+    assert.equal(preSnap.overlay, 'verdict', label + ': the victory sheet auto-opened');
+    assert.equal(preSnap.gate.returnDisabled, true, label + ': the Return is gated before a thumb');
+    assert.equal(preSnap.gate.concludeDisabled, true, label + ': combat-conclude is gated before a thumb');
+    assert.equal(preSnap.forecast, null, label + ': the forecast is hidden on the victory sheet');
+    return preSnap;
   };
   const clickThumbAndAwaitReceipt = async (thumb, expected, label) => {
     phase = label + ' → ' + thumb;
@@ -555,7 +621,10 @@ try {
       return b.width > 2 && b.height > 2 && s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity || 1) > 0.02;
     }, 25000, 100, label + ': the receipt for ' + thumb + ' at satiety ' + expected.satiety + ' never appeared', [thumb, expected.satiety]);
     await sleep(350);
-    return await snap();
+    const postSnap = await snap();
+    assert.equal(postSnap.gate.returnDisabled, false, label + ': the Return unlocks once the thumb is recorded');
+    assert.equal(postSnap.gate.concludeDisabled, false, label + ': combat-conclude unlocks once the thumb is recorded');
+    return postSnap;
   };
   const assertReceiptGoneFaces = (snapObj, label) => {
     for (const key of ['hum', 'slay', 'spare']) {

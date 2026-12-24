@@ -21,8 +21,12 @@ import {
   clipActaHeadline,
   newestActaChronicle,
   newestPendingActaDispatch,
+  verdictActa,
+  verdictActaFace,
+  verdictFromActId,
 } from './actaDiurna';
 import { cityMoodLine, cityWarFooting, NO_HOSTILE_WAR_LINE } from './cityChronicle';
+import { verdictBeliefLine } from './propagandaEngine';
 import { createInitialCampaign } from './strategyEngine';
 import type { CampaignState, PolityChronicleEntry, WorldDispatch } from './types';
 
@@ -778,6 +782,103 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(world.includes("`Acta Diurna · Cycle ${acta.chronicle.cycle}`"), 'F-04: the header prints the act’s cycle');
   assert.equal(world.includes('The board writes nothing.'), false, 'F-04: the dossier footer stays in-world');
 }],
+  ['Wave 99 — the Acta face carries the arena verdict, names the victim once and stays ≤ 56 chars', () => {
+  const input = { fighter: 'Cassia Vex', victim: 'Brutus of the Sand', propLabel: 'Rubber Chicken', others: 1 };
+  const expected = {
+    slay: 'The arena claims Brutus of the Sand',
+    spare: 'The sands spare Brutus — the thumbs turn up',
+    humiliate: 'The sands mock Brutus — the crowd howls',
+  } as const;
+  for (const verdict of ['slay', 'spare', 'humiliate'] as const) {
+    assert.equal(verdictActaFace(verdict, input), expected[verdict]);
+    const entry: PolityChronicleEntry = {
+      id: `arena_verdict_7_3_${verdict}`,
+      cycle: 7,
+      tick: 3,
+      speakers: ['The Amphitheatrum'],
+      kind: 'arena',
+      headline: verdictActa(verdict, input)!,
+      body: '',
+      clauseRef: '§7.4',
+    };
+    const withVerdict: CampaignState = { ...base, cycle: 7, polityChronicle: [entry, ...base.polityChronicle] };
+    const line = actaDiurnaInscription(withVerdict).lines[0]!;
+    assert.equal(line, `CYCLE 7 — “${expected[verdict]}”`);
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `${verdict} face ${line.length} ≤ ${ACTA_FACE_LINE_MAX}`);
+    assert.ok(line.endsWith('”'));
+    assert.ok(!line.includes('…'));
+    assert.ok(line.includes('Brutus'));
+    assert.ok(!line.includes('Rubber Chicken'), 'the prop is not named');
+    assert.ok(!line.includes('(+1 more)'), 'the others count is not named');
+    assert.equal((line.match(/Brutus/g) ?? []).length, 1, 'the victim is named once');
+    assert.equal(verdictFromActId(entry.id), verdict);
+    const oldBlurb = actaDiurnaVeteranBlurb(base);
+    const newBlurb = actaDiurnaVeteranBlurb(withVerdict);
+    const belief = verdictBeliefLine(verdict)!;
+    assert.ok(newBlurb.includes(belief), 'the veteran repeats the verdict belief line');
+    assert.ok(!oldBlurb.includes(belief), 'no belief line without a verdict');
+    for (const other of ['slay', 'spare', 'humiliate'] as const) {
+      if (other !== verdict) assert.ok(!newBlurb.includes(verdictBeliefLine(other)!), 'only the verdict that landed is quoted');
+    }
+  }
+  assert.deepEqual(
+    (['slay', 'spare', 'humiliate'] as const).map((v) => [...verdictActa(v, input)!].length),
+    [67, 70, 94],
+    'verdictActa keeps its full-text length'
+  );
+}],
+  ['Wave 99 — a 60-character victim name still fits the Acta face and is clipped, not elided', () => {
+  const victim = 'Quintus Fabius Maximus Verrucosus Cunctator the Elder of Rome'.slice(0, 60);
+  assert.equal(victim.length, 60);
+  const input = { fighter: 'Cassia Vex', victim, propLabel: 'Rubber Chicken', others: 1 };
+  for (const verdict of ['slay', 'spare', 'humiliate'] as const) {
+    const withVerdict: CampaignState = {
+      ...base,
+      cycle: 7,
+      polityChronicle: [
+        {
+          id: `arena_verdict_7_4_${verdict}`,
+          cycle: 7,
+          tick: 4,
+          speakers: ['The Amphitheatrum'],
+          kind: 'arena',
+          headline: verdictActa(verdict, input)!,
+          body: '',
+          clauseRef: '§7.4',
+        },
+        ...base.polityChronicle,
+      ],
+    };
+    const line = actaDiurnaInscription(withVerdict).lines[0]!;
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `${verdict} face with a 60-char victim is ${line.length}`);
+    assert.ok(!line.includes('…'), 'clipped by word, not elided');
+    assert.ok(line.endsWith('”'));
+    assert.ok(line.includes('Quintus'), 'the victim is still named');
+    assert.equal((line.match(/Quintus/g) ?? []).length, 1, 'the victim is named once');
+    assert.ok(line.length > 'CYCLE 7 — “'.length + 1);
+  }
+  // A newer non-verdict arena entry drops the belief line again.
+  const later: CampaignState = {
+    ...base,
+    cycle: 8,
+    polityChronicle: [
+      {
+        id: 'arena_crowd_8_2',
+        cycle: 8,
+        tick: 2,
+        speakers: ['The crowd'],
+        kind: 'arena',
+        headline: 'The crowd bays for a name it already knows.',
+        body: '',
+        clauseRef: '§7.4',
+      },
+      ...base.polityChronicle,
+    ],
+  };
+  for (const v of ['slay', 'spare', 'humiliate'] as const) {
+    assert.ok(!actaDiurnaVeteranBlurb(later).includes(verdictBeliefLine(v)!));
+  }
+}],
 ];
 
 
@@ -840,6 +941,7 @@ const KEEP_CLEAR: Box[] = [
   { name: 'Amphitheatrum bowl', minX: 5.3, maxX: 15.1, minZ: 1.3, maxZ: 11.1 },
   { name: "Broker's Scale", minX: -4.1, maxX: -2.15, minZ: 8.65, maxZ: 9.35 },
   { name: 'The Nocturne', minX: -7.6, maxX: -3.8, minZ: 10.6, maxZ: 13.4 },
+
 ];
 
 
@@ -849,7 +951,7 @@ const KEEP_CLEAR: Box[] = [
 // ---------------------------------------------------------------------------
 
 
-test('actaDiurna.test.ts — 17 cases', async () => {
+test('actaDiurna.test.ts — 19 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

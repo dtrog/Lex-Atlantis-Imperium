@@ -23,6 +23,13 @@ import {
 } from './spectacleInterventions';
 import type { CampaignState, CombatState, DoctrinalOfficeId } from './types';
 import {
+  EMPTY_CUP_OBSERVANCE_ID,
+  asceticStreak,
+  asceticVowOf,
+  emptyCupBrokenThisCycle,
+  keepObservance,
+} from './asceticEngine';
+import {
   ARENA_SHOW_TEAM_BUFF_MS,
   advanceArenaShow,
   placeArenaShowLiveBet,
@@ -1205,6 +1212,79 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.deepEqual(nextShow.arenaShow!.spectacleDoseCounts, {}, 'a new show resets every dose count');
   assert.equal(spectacleDoseCount(nextShow, 'hero', 'soma'), 0);
 }],
+  ['W2-CHEM-EMPTY-CUP-98: a sand dose on your own house-show fighter voids the kept Empty Cup — the vow message reaches both the result and the combat log', () => {
+    const base = makeSpectacleCampaign();
+    const clean: CampaignState = {
+      ...base,
+      dominance: 50,
+      cycle: 4,
+      auctoritas: 20,
+      ethicalScore: 0,
+      asceticVow: { streak: 0, total: 0, lastCycle: -1 },
+    };
+    const kept = keepObservance(clean, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(kept.ok, true, kept.message);
+    assert.equal(kept.state.auctoritas, 25);
+    assert.equal(asceticStreak(kept.state), 1);
+    const beforeHabit = kept.state.viceState!.playerAddiction ?? 0;
+    const combat = makeHouseShow(kept.state);
+
+    const res = spectacleDose(kept.state, combat, 'soma');
+    assert.equal(res.ok, true, res.message);
+    assert.match(res.message, /Vow of the Empty Cup/);
+    assert.match(res.message, /void/);
+    assert.equal(res.campaign.auctoritas, 20, 'the Empty Cup +5 is undone');
+    assert.equal(asceticStreak(res.campaign), 0, 'the streak step is undone');
+    assert.equal(asceticVowOf(res.campaign).total, 0);
+    assert.equal(asceticVowOf(res.campaign).emptyCupKeep, undefined);
+    assert.equal(emptyCupBrokenThisCycle(res.campaign), false);
+    assert.equal(res.campaign.ethicalScore, -3, 'the cup draw had paid no ethics; the dose\'s own -3 ethics stays');
+    assert.equal(res.campaign.viceState!.lastPlayerDoseCycle, 4, 'the dose still stamps the cycle');
+    assert.ok(
+      (res.campaign.viceState!.playerAddiction ?? 0) > beforeHabit,
+      'the high still lands on the sovereign ledger'
+    );
+    assert.match(res.message, /The crowd smells the fix\./);
+    const log = res.combat.logs[0];
+    assert.ok(log, 'the dose writes a combat log entry');
+    assert.match(log.text, /Vow of the Empty Cup/);
+    assert.match(log.text, /dosed with soma/);
+    assert.equal(log.tone, 'combo', 'the overdose tone is untouched');
+  }],
+  ['W2-CHEM-EMPTY-CUP-98: sand alcohol does not void the Empty Cup, and dosing another household fighter never touches the sovereign vow', () => {
+    const base = makeSpectacleCampaign();
+    const clean: CampaignState = {
+      ...base,
+      dominance: 50,
+      cycle: 4,
+      auctoritas: 20,
+      ethicalScore: 0,
+      asceticVow: { streak: 0, total: 0, lastCycle: -1 },
+    };
+    const kept = keepObservance(clean, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(kept.ok, true, kept.message);
+
+    // Alcohol on your own fighter: a real dose effect, but not a dose for the ledger or the vow.
+    const house = spectacleDose(kept.state, makeHouseShow(kept.state), 'alcohol');
+    assert.equal(house.ok, true, house.message);
+    assert.doesNotMatch(house.message, /Vow of the Empty Cup/);
+    assert.equal(house.campaign.auctoritas, 25, 'the kept cup stands');
+    assert.equal(asceticStreak(house.campaign), 1);
+    assert.equal(asceticVowOf(house.campaign).emptyCupKeep?.cycle, 4);
+    assert.notEqual(house.campaign.viceState!.lastPlayerDoseCycle, 4, 'alcohol is not a dose for the cycle stamp');
+    assert.equal(house.campaign.ethicalScore, -1, 'the existing alcohol ethics effect still lands');
+
+    // Dosing the heir in a spectator bout is not the sovereign's dose: the cup stands.
+    const spectator = makeSpectacleCombat(kept.state);
+    const res = spectacleDose(kept.state, spectator, 'soma');
+    assert.equal(res.ok, true, res.message);
+    assert.doesNotMatch(res.message, /Vow of the Empty Cup/);
+    assert.equal(res.campaign.auctoritas, 25);
+    assert.equal(asceticStreak(res.campaign), 1);
+    assert.equal(asceticVowOf(res.campaign).emptyCupKeep?.cycle, 4);
+    assert.equal(emptyCupBrokenThisCycle(res.campaign), false);
+    assert.notEqual(res.campaign.viceState!.lastPlayerDoseCycle, 4);
+  }],
 ];
 
 
@@ -1279,7 +1359,7 @@ function heroOf(combat: CombatState) {
 
 
 
-test('spectacleInterventions.test.ts — 39 cases', async () => {
+test('spectacleInterventions.test.ts — 41 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

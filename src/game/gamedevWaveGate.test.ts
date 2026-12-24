@@ -44,7 +44,7 @@ const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, ASSET_FORGE_SEAT];
 // seat 03 and seat 19 into seat 06. Waves 87–90 keep the nineteen-seat roster.
 const CONSOLIDATED_91_SEATS = [...EXPANDED_SEATS];
 
-const report = (title = 'W2-FIXTURE-01 — A fixture task') => `# Wave 99 — Fixture Review
+const report = (title = 'W2-FIXTURE-01 — A fixture task', wave = 73) => `# Wave ${wave} — Fixture Review
 
 ## Verdict
 Pass. The fixture is long enough to clear the gate.
@@ -64,7 +64,9 @@ Pass. The fixture is long enough to clear the gate.
 - **Acceptance:** the fixture gate passes
 
 ## Confidence
-High for the fixture; no browser run.
+High for the fixture. Unverified: no browser run.
+
+Only file written is this report. No app/tests/git changes.
 `;
 
 function withRoot(files: Record<string, string>, wave: number, fn: (root: string) => void) {
@@ -88,6 +90,18 @@ function runGate(root: string, wave: number, ...extra: string[]) {
   return { status: result.status, parsed: JSON.parse(result.stdout) };
 }
 
+const fullFixture = (seats: string[], wave: number) =>
+  Object.fromEntries(seats.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, wave)]));
+
+const pad = (text: string, extraLines: number) => {
+  const footer = 'Only file written is this report. No app/tests/git changes.\n';
+  const filler = '- Reviewed fixture evidence line with no placeholder token.\n'.repeat(extraLines);
+  return text.replace(footer, `${filler}${footer}`);
+};
+
+const synthesis = (wave: number) =>
+  `# Wave ${wave} — Synthesis\n\n` + 'Accepted fixture content. '.repeat(15);
+
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['expanded review wave fails closed when seats are missing', () => {
   withRoot({ [EXPANDED_SEATS[0]]: report() }, 73, (root) => {
@@ -108,7 +122,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(parsed.missing.includes('17-wicked-sadistic-machiavellian-gamers.md'));
     assert.ok(parsed.missing.includes('18-psychiatrist.md'));
   });
-  const full = Object.fromEntries(EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
+  const full = Object.fromEntries(EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 74)]));
   withRoot(full, 74, (root) => {
     const { status, parsed } = runGate(root, 74);
     assert.equal(status, 0);
@@ -119,7 +133,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['wave 87 review waves require the 19th asset-forge seat and fail closed without it', () => {
   const eighteen = Object.fromEntries(
-    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 87)]),
   );
   withRoot(eighteen, 87, (root) => {
     const { status, parsed } = runGate(root, 87);
@@ -130,7 +144,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   });
 
   const nineteen = Object.fromEntries(
-    EXPANDED_87_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+    EXPANDED_87_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 87)]),
   );
   withRoot(nineteen, 87, (root) => {
     const { status, parsed } = runGate(root, 87);
@@ -143,7 +157,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['wave 86 keeps its eighteen-seat roster; the 19th seat is only required from wave 87', () => {
   const eighteen = Object.fromEntries(
-    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+    EXPANDED_74_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 86)]),
   );
   withRoot(eighteen, 86, (root) => {
     const { status, parsed } = runGate(root, 86);
@@ -155,7 +169,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['wave 91 consolidates the roster back to sixteen actors and keeps waves 87–90 at nineteen', () => {
   const sixteen = Object.fromEntries(
-    CONSOLIDATED_91_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]),
+    CONSOLIDATED_91_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 91)]),
   );
   withRoot(sixteen, 91, (root) => {
     const { status, parsed } = runGate(root, 91);
@@ -179,7 +193,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.deepEqual(parsed.missing, ['03-player-psychology-personas.md']);
   });
 
-  withRoot(sixteen, 90, (root) => {
+  const sixteenAt90 = Object.fromEntries(
+    CONSOLIDATED_91_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 90)]),
+  );
+  withRoot(sixteenAt90, 90, (root) => {
     const { status, parsed } = runGate(root, 90);
     assert.equal(status, 1);
     assert.equal(parsed.missing.length, 3);
@@ -230,7 +247,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   });
 }],
   ['an implementation wave declares itself and validates its present reports', () => {
-  withRoot({ '01-fix.md': report('W2-FIXTURE-01 — A landed implementation fix') }, 20, (root) => {
+  withRoot({ '01-fix.md': report('W2-FIXTURE-01 — A landed implementation fix', 20) }, 20, (root) => {
     const review = runGate(root, 20);
     assert.equal(review.status, 1, 'without --implementation the expanded review roster still fails closed');
     const run = runGate(root, 20, '--implementation');
@@ -248,6 +265,143 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(parsed.issues.some((issue: string) => issue.includes('duplicate Wave-2 task title')));
   });
 }],
+  ['report contract: headings-only stub fails naming H1, Unverified, footer and evidence anchor', () => {
+  const stub = `# Wave 98 Stub Review
+
+## Verdict
+Good.
+
+## Evidence inspected
+Nothing read. Filled after the read-only pass returns.
+
+## Findings
+No findings.
+
+## Wave-2 task
+### W2-STUB-01 — A stub task title that is long enough to pass the eighty character minimum check.
+- **Goal:** A concrete stub task description that clearly exceeds the minimum wave-two length check.
+- **Files:** src/game/fixture.ts
+- **Acceptance:** none yet
+
+## Confidence
+High.
+`;
+  const files = fullFixture(EXPANDED_SEATS, 98);
+  files[EXPANDED_SEATS[0]] = stub;
+  withRoot(files, 98, (root) => {
+    const { status, parsed } = runGate(root, 98);
+    assert.equal(status, 1);
+    assert.equal(parsed.ok, false);
+    assert.equal(parsed.issues.length, 5);
+    const first = parsed.issues.filter((issue: string) => issue.startsWith(`${EXPANDED_SEATS[0]}:`));
+    assert.ok(first.some((issue: string) => issue.includes('H1')));
+    assert.ok(first.some((issue: string) => issue.includes('Unverified')));
+    assert.ok(first.some((issue: string) => issue.includes('footer')));
+    assert.ok(first.some((issue: string) => issue.includes('evidence anchor')));
+    assert.ok(first.some((issue: string) => issue.includes('unfilled placeholder phrase')));
+  });
+}],
+  ['report contract: each single-clause removal fails exactly once', () => {
+  const mutations: Array<[string, (text: string) => string, string]> = [
+    ['H1', (text) => text.replace(/^# Wave 73 — Fixture Review/, '# Fixture Review'), 'H1'],
+    ['evidence anchor', (text) => text.replace('- src/game/fixture.ts:1 — a real anchor for the fixture.\n', ''), 'evidence anchor'],
+    ['Unverified', (text) => text.replace(' Unverified: no browser run.', ''), 'Unverified'],
+    ['footer', (text) => text.replace('Only file written is this report. No app/tests/git changes.\n', ''), 'footer'],
+  ];
+  for (const [label, mutate, needle] of mutations) {
+    const files = fullFixture(EXPANDED_SEATS, 73);
+    files[EXPANDED_SEATS[0]] = mutate(files[EXPANDED_SEATS[0]]);
+    withRoot(files, 73, (root) => {
+      const { status, parsed } = runGate(root, 73);
+      assert.equal(status, 1, `${label} removal fails the gate`);
+      assert.equal(parsed.issues.length, 1, `${label} removal fails exactly once`);
+      assert.ok(parsed.issues[0].startsWith(`${EXPANDED_SEATS[0]}:`), `${label}: ${parsed.issues[0]}`);
+      assert.ok(parsed.issues[0].includes(needle), `${label}: ${parsed.issues[0]}`);
+    });
+  }
+}],
+  ['report contract: unfilled placeholder phrase fails while lowercase and quoted prose passes', () => {
+  const files = fullFixture(EXPANDED_SEATS, 73);
+  files[EXPANDED_SEATS[0]] = files[EXPANDED_SEATS[0]].replace(
+    '- src/game/fixture.ts:1 — a real anchor for the fixture.',
+    '- probe: Filled after the read-only pass returns.\n- src/game/fixture.ts:1 — a real anchor for the fixture.',
+  );
+  withRoot(files, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
+    assert.equal(status, 1);
+    assert.equal(parsed.issues.length, 1);
+    assert.ok(parsed.issues[0].includes('unfilled placeholder phrase'));
+  });
+
+  const clean = fullFixture(EXPANDED_SEATS, 73);
+  clean[EXPANDED_SEATS[0]] = clean[EXPANDED_SEATS[0]].replace(
+    'High for the fixture. Unverified: no browser run.',
+    'High for the fixture. Unverified: no browser run. Lowercase todo tbd fixme are prose, and the quoted probe "Filled after the pass" / `lorem ipsum` is cited, not a placeholder.',
+  );
+  withRoot(clean, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.deepEqual(parsed.issues, []);
+  });
+}],
+  ['report contract: compliant sixteen-report fixture passes with no warnings', () => {
+  const files = Object.fromEntries(
+    EXPANDED_SEATS.map((file, i) => [file, pad(report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 73), 130)]),
+  );
+  files['00-synthesis.md'] = synthesis(73);
+  withRoot(files, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 16);
+    assert.deepEqual(parsed.issues, []);
+    assert.deepEqual(parsed.warnings, []);
+    assert.ok(parsed.reports.every((item: { lines: number }) => item.lines >= 150 && item.lines <= 250));
+  });
+}],
+  ['report contract: historical waves 87 and 91 still pass', () => {
+  const files87 = { ...fullFixture(EXPANDED_87_SEATS, 87), '00-synthesis.md': synthesis(87) };
+  withRoot(files87, 87, (root) => {
+    const { status, parsed } = runGate(root, 87);
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 19);
+    assert.deepEqual(parsed.issues, []);
+  });
+
+  const files91 = {
+    ...fullFixture(CONSOLIDATED_91_SEATS, 91),
+    '00-synthesis.md': synthesis(91),
+  };
+  withRoot(files91, 91, (root) => {
+    const { status, parsed } = runGate(root, 91, '--require-synthesis');
+    assert.equal(status, 0);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.reports.length, 16);
+    assert.deepEqual(parsed.issues, []);
+  });
+}],
+  ['report contract: line count outside 150–250 warns but does not fail', () => {
+  withRoot({ ...fullFixture(EXPANDED_SEATS, 73), '00-synthesis.md': synthesis(73) }, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
+    assert.equal(status, 0);
+    assert.deepEqual(parsed.issues, []);
+    assert.equal(parsed.warnings.length, 16);
+    assert.ok(parsed.warnings.every((warning: string) => warning.includes('outside 150–250')));
+  });
+
+  const longFiles = Object.fromEntries(
+    EXPANDED_SEATS.map((file, i) => [file, pad(report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`, 73), 240)]),
+  );
+  longFiles['00-synthesis.md'] = synthesis(73);
+  withRoot(longFiles, 73, (root) => {
+    const { status, parsed } = runGate(root, 73);
+    assert.equal(status, 0);
+    assert.deepEqual(parsed.issues, []);
+    assert.ok(parsed.warnings.some((warning: string) => warning.includes('outside 150–250')));
+  });
+}],
 ];
 
 
@@ -261,7 +415,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('gamedevWaveGate.test.ts — 12 cases', async () => {
+test('gamedevWaveGate.test.ts — 18 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

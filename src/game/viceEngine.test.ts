@@ -5,6 +5,13 @@ import { createInitialCampaign } from './strategyEngine';
 import { initialSpouseState } from './spouseDynamics';
 import { normalizeCampaign } from './saveSystem';
 import {
+  EMPTY_CUP_OBSERVANCE_ID,
+  asceticStreak,
+  asceticVowOf,
+  emptyCupBrokenThisCycle,
+  keepObservance,
+} from './asceticEngine';
+import {
   addDrugDependence, assignLabWorker, bribeViceRegulators, buildDrugLab, buySubstance, consumeSubstance,
   CHEMIST_DOSE_DEPENDENCE, doseDependence,
   initialViceState, PLAYER_DOSE_HIGH_ENERGY, playerWithdrawalEnergyCost, sellSubstance, stepVice, treatDrugAddiction,
@@ -747,6 +754,55 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(dosed.state.energyStockpile, PLAYER_DOSE_HIGH_ENERGY.soma, 'a corrupt grid reads as empty, then the high lands');
   assert.equal(dosed.state.viceState!.playerAddiction, 8, 'a NaN habit reads as zero before the dose adds 8');
 }],
+  ['W2-CHEM-EMPTY-CUP-98: a Domus dose voids a kept Empty Cup this cycle — the vow is undone, the high still lands', () => {
+    const start = withHousehold(createInitialCampaign(PROFILE));
+    const clean: CampaignState = {
+      ...start,
+      cycle: 6,
+      auctoritas: 20,
+      ethicalScore: 10,
+      asceticVow: { streak: 0, total: 0, lastCycle: -1 },
+    };
+    const kept = keepObservance(clean, EMPTY_CUP_OBSERVANCE_ID);
+    assert.equal(kept.ok, true, kept.message);
+    assert.equal(kept.state.auctoritas, 25);
+    assert.equal(asceticStreak(kept.state), 1);
+
+    const dosed = consumeSubstance(kept.state, 'soma', 'player');
+    assert.equal(dosed.ok, true, dosed.message);
+    assert.match(dosed.message, /You take the Soma/, 'the dose message is unchanged, the vow sentence appended');
+    assert.match(dosed.message, /Vow of the Empty Cup/);
+    assert.match(dosed.message, /void/);
+    assert.equal(dosed.state.auctoritas, 20, 'the Empty Cup +5 is undone');
+    assert.equal(asceticStreak(dosed.state), 0, 'the streak step is undone');
+    assert.equal(asceticVowOf(dosed.state).total, 0);
+    assert.equal(asceticVowOf(dosed.state).emptyCupKeep, undefined);
+    assert.equal(emptyCupBrokenThisCycle(dosed.state), false);
+    assert.equal(dosed.state.ethicalScore, 8, 'the free cup carried no ethics to claw back; the dose\'s own -2 stays');
+    assert.equal(dosed.state.viceState!.lastPlayerDoseCycle, 6, 'the dose still stamps this cycle');
+    assert.equal(dosed.state.viceState!.playerAddiction, 8, 'the high still lands: the dose is real');
+    assert.equal(dosed.state.viceState!.substances.soma.stock, kept.state.viceState!.substances.soma.stock - 1);
+  }],
+  ['W2-CHEM-EMPTY-CUP-98: only the Empty Cup is voided by a Domus dose — alms keeps its Auctoritas and streak', () => {
+    const start = withHousehold(createInitialCampaign(PROFILE));
+    const clean: CampaignState = {
+      ...start,
+      cycle: 6,
+      auctoritas: 20,
+      ethicalScore: 10,
+      asceticVow: { streak: 0, total: 0, lastCycle: -1 },
+    };
+    const alms = keepObservance(clean, 'vow-of-alms');
+    assert.equal(alms.ok, true, alms.message);
+    assert.equal(alms.state.auctoritas, 28);
+    const dosed = consumeSubstance(alms.state, 'soma', 'player');
+    assert.equal(dosed.ok, true, dosed.message);
+    assert.equal(dosed.state.auctoritas, 28, 'a coin vow is not voided by a dose');
+    assert.equal(asceticStreak(dosed.state), 1);
+    assert.equal(asceticVowOf(dosed.state).coinVows, 1);
+    assert.doesNotMatch(dosed.message, /Vow of the Empty Cup/);
+    assert.equal(emptyCupBrokenThisCycle(dosed.state), false);
+  }],
 ];
 
 
@@ -777,7 +833,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('viceEngine.test.ts — 29 cases', async () => {
+test('viceEngine.test.ts — 31 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

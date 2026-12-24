@@ -420,7 +420,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(arena.includes('arenaAudio.stopArenaAmbience()'));
   assert.ok(arena.includes("arenaAudio.playArenaHorn(combat.phase === 'victory' ? 'victory' : 'defeat')"));
   assert.ok(arena.includes("arenaAudio.playArenaCrowd(combat.phase === 'victory' ? 'cheer' : 'gasp')"));
-  assert.ok(arena.includes('arenaAudio.playArenaVisualEvent(ev)'));
+  assert.ok(arena.includes('arenaAudio.playArenaVisualEvent(ev, { includeMove: true })'));
   assert.ok(arena.includes('arenaAudio.playArenaIntervention(kind)'));
   assert.ok(arena.includes('arenaAudio.stopArenaAudio()'));
   assert.ok(arena.includes("arenaAudio.playArenaBet('stake')") === false, 'bet stake cue lives in App');

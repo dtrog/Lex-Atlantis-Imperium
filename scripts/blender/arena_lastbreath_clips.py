@@ -51,6 +51,16 @@ MAX_BYTES_PER_FILE = 120 * 1024
 MAX_TOTAL_BYTES = 600 * 1024
 SCHEMA = "lex-atlantis.arena-lastbreath-clips.v1"
 
+# Cape channel: the cape hangs from the chest.  Its rotation is NOT an additive
+# Euler offset (that made it inherit the whole torso pitch: authored FK peaked
+# at 112.9 deg on last_breath and 101.2 deg on shame_writhe).  Its local
+# quaternion is solved per frame in world space instead: the held DEFEAT_END
+# orientation, slerped CAPE_FOLLOW of the way toward the current root->chest
+# world delta.  See cape_local_quats(); verify_export() enforces the ceiling.
+CAPE_ANCESTORS = ("root", "pelvis", "spine", "chest")
+CAPE_FOLLOW = 0.12          # fraction of the torso world delta kept as lag
+CAPE_MAX_WORLD_TILT = 0.55  # rad (~31.5 deg) hard ceiling vs the held pose
+
 # slug -> read-only source rig (public/models/rigged/<source>_rigged.glb)
 RIGS = [
     ("citizen", "civic_citizen"),
@@ -225,7 +235,7 @@ def last_breath_offsets(t):
         "thighR": (-0.26 * rise, -0.04 * rise, -0.10 * rise),
         "shinR": (0.30 * rise + 0.24 * heel, 0.0, 0.0),
         "footR": (0.10 * rise + 0.38 * heel, 0.0, -0.08 * heel),
-        "cape": (0.38 * rise + 0.20 * whip, 0.08 * rise + 0.10 * whip, 0.10 * rise + 0.06 * whip),
+        # "cape" is solved in world space by cape_local_quats(), not here.
     }
 
 
@@ -275,8 +285,7 @@ def shame_writhe_offsets(t):
         "thighR": (-0.24 * rise, -0.04 * rise, -0.08 * rise),
         "shinR": (0.28 * rise, 0.0, 0.0),
         "footR": (0.10 * rise, 0.0, 0.0),
-        "cape": (0.36 * rise + 0.16 * flinch + 0.10 * roll, 0.08 * rise + 0.10 * roll,
-                 0.10 * rise + 0.08 * roll),
+        # "cape" is solved in world space by cape_local_quats(), not here.
     }
 
 
@@ -372,14 +381,75 @@ def read_accessor(doc, binary, accessor_index):
     return out
 
 
+def q_slerp(a, b, k):
+    """Shortest-arc spherical interpolation between unit quaternions a and b."""
+    dot = sum(x * y for x, y in zip(a, b))
+    if dot < 0.0:
+        b = tuple(-x for x in b)
+        dot = -dot
+    if dot > 0.9995:
+        return q_norm(tuple(x + (y - x) * k for x, y in zip(a, b)))
+    theta = math.acos(max(-1.0, min(1.0, dot)))
+    s = math.sin(theta)
+    w1 = math.sin((1.0 - k) * theta) / s
+    w2 = math.sin(k * theta) / s
+    return q_norm(tuple(x * w1 + y * w2 for x, y in zip(a, b)))
+
+
+def cape_local_quats(rest_local, rest_world, table, frames):
+    """Solve the cape's local rotation per frame so the cloth hangs with gravity.
+
+    The cape is parented to `chest` through root -> pelvis -> spine -> chest.
+    Instead of inheriting that chain's full pitch, its world orientation is
+    `slerp(identity, torso_world_delta, CAPE_FOLLOW) * held_cape_world`: the
+    held DEFEAT_END orientation with only a small follow-through of the torso.
+    The returned local quaternion is world_parent^-1 * wanted_world, so angle
+    from the held cape orientation is exactly CAPE_FOLLOW * torso delta.
+    """
+    if q_angle(q_norm(q_mul(rest_world["chest"], rest_local["cape"])), rest_world["cape"]) > 1e-3:
+        raise RuntimeError("cape is not a child of chest in this rig")
+
+    def parent_world(f):
+        w = None
+        for name in CAPE_ANCESTORS:
+            w = q_norm(q_mul(w, table[(name, f)])) if w is not None else table[(name, f)]
+        return w
+
+    hold_parent = parent_world(0)
+    hold_cape_world = q_norm(q_mul(hold_parent, table[("cape", 0)]))
+    hold_parent_inv = q_conj(hold_parent)
+    solved = {}
+    previous = None
+    for f in range(frames):
+        current_parent = parent_world(f)
+        delta = q_norm(q_mul(current_parent, hold_parent_inv))
+        lag = q_slerp((0.0, 0.0, 0.0, 1.0), delta, CAPE_FOLLOW)
+        wanted_world = q_norm(q_mul(lag, hold_cape_world))
+        local = q_norm(q_mul(q_conj(current_parent), wanted_world))
+        if previous is not None and sum(x * y for x, y in zip(local, previous)) < 0.0:
+            local = tuple(-x for x in local)
+        solved[f] = local
+        previous = local
+    return solved
+
+
 def authored_quats(rest_local, rest_world, clip, frames):
-    """Desired glTF-local quaternion per bone per frame for a clip."""
+    """Desired glTF-local quaternion per bone per frame for a clip.
+
+    Every channel comes from the rest-world Euler offset table except the
+    cape, which is re-solved as a world-space gravity hang (cape_local_quats).
+    At frame 0 and the last frame the torso delta is identity, so the solved
+    cape keys equal the held DEFEAT_END local quaternion exactly.
+    """
     table = {}
     for f in range(frames):
         t = f / float(FPS)
         pose = pose_at(clip, t)
         for name in BONE_NAMES:
             table[(name, f)] = make_quaternion(rest_local[name], rest_inverse_world(rest_world, name), pose[name])
+    solved = cape_local_quats(rest_local, rest_world, table, frames)
+    for f in range(frames):
+        table[("cape", f)] = solved[f]
     return table
 
 
@@ -410,6 +480,7 @@ def verify_export(out_path, rest_local, rest_world, authored, clip_meta):
         table = authored[clip_name]
         quat_tracks = 0
         track_peaks = {}
+        track_values = {}
         for channel in anim["channels"]:
             target = channel["target"]
             node_name = node_names[target["node"]]
@@ -424,6 +495,7 @@ def verify_export(out_path, rest_local, rest_world, authored, clip_meta):
             if len(times) != frames or len(values) != frames:
                 raise RuntimeError("%s clip %s bone %s: %d samples, expected %d" % (
                     out_path, clip_name, node_name, len(times), frames))
+            track_values[node_name] = [q_norm(tuple(v)) for v in values]
             if abs(times[0]) > 1e-5 or abs(times[-1] - seconds) > 1e-4:
                 raise RuntimeError("%s clip %s bone %s: times %.5f..%.5f, expected 0..%.2f" % (
                     out_path, clip_name, node_name, times[0], times[-1], seconds))
@@ -447,6 +519,30 @@ def verify_export(out_path, rest_local, rest_world, authored, clip_meta):
             if track_peaks.get(watch, 0.0) < 0.25:
                 raise RuntimeError("%s clip %s: peak excursion on %s is %.3f rad < 0.25" % (
                     out_path, clip_name, watch, track_peaks.get(watch, 0.0)))
+        # Cape world tilt gate: compose the exported root->pelvis->spine->chest
+        # rotation chain with the cape's own exported keys and measure how far
+        # the cloth turns away from its held DEFEAT_END orientation (frame 0).
+        # A cape that inherits the torso pitch fails this loudly.
+        missing = [name for name in CAPE_ANCESTORS + ("cape",) if name not in track_values]
+        if missing:
+            raise RuntimeError("%s clip %s: missing quaternion track(s) %r for the cape world test" % (
+                out_path, clip_name, missing))
+        ancestor_world = None
+        for name in CAPE_ANCESTORS:
+            local_track = track_values[name]
+            if ancestor_world is None:
+                ancestor_world = [q_norm(local_track[f]) for f in range(frames)]
+            else:
+                ancestor_world = [q_norm(q_mul(ancestor_world[f], local_track[f])) for f in range(frames)]
+        cape_world = [q_norm(q_mul(ancestor_world[f], track_values["cape"][f])) for f in range(frames)]
+        cape_peak_frame = max(range(frames), key=lambda f: q_angle(cape_world[f], cape_world[0]))
+        cape_tilt = q_angle(cape_world[cape_peak_frame], cape_world[0])
+        if cape_tilt > CAPE_MAX_WORLD_TILT:
+            raise RuntimeError(
+                "%s clip %s: cape world tilt peaks at %.3f rad (%.1f deg) at %.2f s > %.2f rad; "
+                "the cape is inheriting the torso pitch" % (
+                    out_path, clip_name, cape_tilt, math.degrees(cape_tilt),
+                    cape_peak_frame / float(FPS), CAPE_MAX_WORLD_TILT))
         measured.append({
             "name": clip_name,
             "seconds": round(seconds, 3),
@@ -457,6 +553,7 @@ def verify_export(out_path, rest_local, rest_world, authored, clip_meta):
             "channels": len(anim["channels"]),
             "contactSeconds": CONTACT_SECONDS,
             "peakRadians": {k: round(track_peaks[k], 4) for k in ("chest", "head", "upperArmR")},
+            "capeWorldTiltRadians": round(cape_tilt, 4),
             "endErrorRadians": 0.0,
         })
     if size > MAX_BYTES_PER_FILE:
@@ -632,6 +729,11 @@ def generate_rig(slug, source):
     })
     print("LASTBREATH_OK %s clips=%d tracks=%d bytes=%d" % (
         out_name, len(facts["clips"]), facts["clips"][0]["tracks"], facts["bytes"]), flush=True)
+    print("LASTBREATH_CAPE %s %s" % (
+        out_name,
+        " ".join("%s=%.4frad/%.1fdeg" % (
+            c["name"].replace("verdict_", ""), c["capeWorldTiltRadians"],
+            math.degrees(c["capeWorldTiltRadians"])) for c in facts["clips"])), flush=True)
     return facts
 
 
@@ -668,6 +770,8 @@ def manifest_from(files):
                         "fps": c["fps"],
                         "tracks": c["tracks"],
                         "contactSeconds": c["contactSeconds"],
+                        "peakRadians": c["peakRadians"],
+                        "capeWorldTiltRadians": c["capeWorldTiltRadians"],
                     }
                     for c in f["clips"]
                 ],

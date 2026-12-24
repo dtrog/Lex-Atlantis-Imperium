@@ -3,6 +3,7 @@ import { ASSET_PATHS } from '../game/data';
 import { ArtPlateStrip } from './ArtworkPanels';
 import { suspicionBand } from './suspicionBand';
 import { computeBrands } from '../game/deedsEngine';
+import { personalUpkeep } from '../game/financeEngine';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
 import {
@@ -1937,6 +1938,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   <div className="font-mono-num text-base text-[#F5DBA0]">{campaign.dinarii} DA</div>
                   <div className="text-[#A39887]">Personal Debt</div>
                   <div className={`font-mono-num text-sm ${campaign.personalDebt > 0 ? 'text-[#F08E8E]' : 'text-[#7CE0C9]'}`}>{campaign.personalDebt} DA</div>
+                  <div data-testid="polity-household-upkeep" className="text-[#A39887]">Household Upkeep <span className="font-mono-num text-[#F5DBA0]">{personalUpkeep(campaign)} DA</span>/cycle</div>
                 </div>
                 <div className="bg-[#141019] border border-[#4A3E33] rounded p-2.5 space-y-1">
                   <div className="text-[#A39887]">Imperial Fiscus</div>
@@ -3152,7 +3154,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       className="px-2.5 py-2 rounded border border-[#5E3A26] bg-[#211512] hover:border-[#E08A55] text-left text-xs text-[#EAE1D0]"
                     >
                       <div className="font-semibold text-[#E8A473]">Manipulate (§13.9)</div>
-                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor &amp; 55 DA · -11 Ethics</div>
+                      <div className="text-[10px] text-[#A39887]">CHA+PRS · +Favor &amp; up to 55 DA, once per cycle · -11 Ethics</div>
                     </button>
                     {canAccessStageFeature(campaign, 'alley_brawl') && (
                       <button

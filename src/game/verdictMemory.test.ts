@@ -28,6 +28,7 @@ import type {
   CombatState,
   CombatVisualEvent,
   CrowdDemand,
+  SpectacleVerdict,
   VerdictCrowdSnapshot,
 } from './types';
 
@@ -308,6 +309,26 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(jest.favour, 16 - 4, 'ignoring mercy for a mockery pays 12');
     assert.equal(blade.favour, 14 - 4, 'ignoring mercy for blood pays 10');
     assert.ok(mercy.favour > jest.favour && jest.favour > blade.favour, 'mercy 14 > mockery 12 > blade 10');
+    // W2-PSY-97A acceptance #2 — mercy has no ladder: obeying the cry stays the
+    // best-paid thumb whatever came before it.
+    const histories: SpectacleVerdict[][] = [
+      [],
+      ['humiliate'], ['humiliate', 'humiliate'], ['humiliate', 'humiliate', 'humiliate'],
+      ['slay'], ['slay', 'slay'], ['slay', 'slay', 'slay'],
+      ['spare'], ['spare', 'spare'],
+    ];
+    for (const recentChoices of histories) {
+      const mercyNow = verdictPayout('spare', { recentChoices, crowd: calm });
+      const mockery = verdictPayout('humiliate', { recentChoices, crowd: calm });
+      const blade = verdictPayout('slay', { recentChoices, crowd: calm });
+      assert.equal(mercyNow.satiety, 8, `satiety after ${JSON.stringify(recentChoices)}`);
+      assert.equal(mercyNow.favour, 14, `favour after ${JSON.stringify(recentChoices)}`);
+      assert.ok(
+        mercyNow.favour > Math.max(mockery.favour, blade.favour),
+        `mercy is strictly the best thumb after ${JSON.stringify(recentChoices)}`
+      );
+      assert.equal(mercyNow.favour, mercyNow.satiety + mercyNow.chantFavour);
+    }
     // Ignoring the cry for mercy still costs: the plain −10 satiety plus the −4 ignored chant.
     const bored = verdictPayout('spare', { crowd: snapshot({ fervor: 20, boredom: 70, bloodlust: 0 }) });
     assert.equal(bored.chant, 'humiliate');

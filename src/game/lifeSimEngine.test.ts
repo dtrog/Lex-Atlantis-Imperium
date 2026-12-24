@@ -730,6 +730,67 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(coercedAgentOf(caught.state).dinarii, 300, 'a caught thief lifts nothing');
   assert.equal(caught.state.dinarii, hardCampaign.dinarii - 45, 'the caught thief pays the 45 DA fine');
 }],
+  ['Wave 99 — manipulate takes at most the citizen’s purse and stamps the cycle', () => {
+  const thin = coercionCampaign({ dinarii: 40 });
+  const t = interactWithCitizen(thin, 'agent_livia', 'manipulate');
+  assert.equal(t.success, true, t.summary);
+  assert.equal(t.state.dinarii, thin.dinarii + 40, 'never more than the purse');
+  assert.equal(coercedAgentOf(t.state).dinarii, 0, 'the citizen is left with nothing');
+  assert.equal(coercedAgentOf(t.state).relationship.lastCoercedCycle, thin.cycle);
+  const rich = coercionCampaign({ dinarii: 300 });
+  const before = coercedAgentOf(rich);
+  const r = interactWithCitizen(rich, 'agent_livia', 'manipulate');
+  assert.equal(r.success, true, r.summary);
+  assert.equal(r.state.dinarii, rich.dinarii + 55, 'capped at 55 DA');
+  assert.equal(coercedAgentOf(r.state).dinarii, 245, 'the citizen really pays');
+  assert.equal(coercedAgentOf(r.state).relationship.owedFavors, before.relationship.owedFavors + 1);
+  assert.equal(r.state.civicSkills.persuasion, rich.civicSkills.persuasion + 1);
+  assert.equal(r.state.stats.manipulationsPulled, rich.stats.manipulationsPulled + 1);
+  assert.ok(r.state.ethicalScore < rich.ethicalScore, 'manipulation still costs Ethics');
+  assert.match(r.summary, /and 55 DA/);
+}],
+  ['Wave 99 — manipulation is a once-per-cycle lock shared with extortion', () => {
+  const baseCampaign = coercionCampaign({ dinarii: 300 });
+  const first = interactWithCitizen(baseCampaign, 'agent_livia', 'manipulate');
+  assert.equal(first.success, true, first.summary);
+  const second = interactWithCitizen(first.state, 'agent_livia', 'manipulate');
+  assert.equal(second.success, false);
+  assert.match(second.summary, /already been preyed on this cycle/);
+  assert.equal(second.state, first.state, 'a refused manipulation changes nothing');
+  const blockedExtort = interactWithCitizen(first.state, 'agent_livia', 'extort');
+  assert.equal(blockedExtort.success, false);
+  assert.match(blockedExtort.summary, /already been preyed on this cycle/);
+  const next = interactWithCitizen({ ...first.state, cycle: first.state.cycle + 1 }, 'agent_livia', 'manipulate');
+  assert.equal(next.success, true, 'the lock lifts next cycle');
+  // Extortion first locks manipulation too.
+  const e = interactWithCitizen(baseCampaign, 'agent_livia', 'extort');
+  assert.equal(e.success, true, e.summary);
+  const blockedManipulate = interactWithCitizen(e.state, 'agent_livia', 'manipulate');
+  assert.equal(blockedManipulate.success, false);
+  assert.match(blockedManipulate.summary, /already been preyed on this cycle/);
+  assert.equal(blockedManipulate.state, e.state);
+}],
+  ['Wave 99 — an empty purse refuses manipulation at no cost and a failed attempt grants no Persuasion', () => {
+  const dry = coercionCampaign({ dinarii: 0 });
+  const r = interactWithCitizen(dry, 'agent_livia', 'manipulate');
+  assert.equal(r.success, false);
+  assert.match(r.summary, /purse is empty/);
+  assert.equal(r.state, dry, 'refusal leaves the campaign untouched');
+  assert.equal(coercedAgentOf(r.state).relationship.lastCoercedCycle, undefined);
+  const weak = coercionCampaign({ ethicalScore: 90 }, {
+    ethicalScore: 50,
+    characterStats: { ...DEFAULT_STATS, charisma: 0, cunning: 0 },
+    civicSkills: { ...DEFAULT_SKILLS, persuasion: 0 },
+  });
+  const f = interactWithCitizen(weak, 'agent_livia', 'manipulate');
+  assert.equal(f.success, false, 'power 0 fails the roll');
+  assert.equal(f.state.civicSkills.persuasion, weak.civicSkills.persuasion, 'no Persuasion for a failure');
+  assert.ok(f.state.ethicalScore < weak.ethicalScore, 'failure still costs Ethics');
+  assert.equal(coercedAgentOf(f.state).relationship.owedFavors, 0);
+  assert.equal(coercedAgentOf(f.state).dinarii, 300, 'a failure takes no DA');
+  assert.equal(coercedAgentOf(f.state).relationship.lastCoercedCycle, undefined);
+  assert.equal(f.state.stats.manipulationsPulled, weak.stats.manipulationsPulled);
+}],
 ];
 
 
@@ -841,7 +902,7 @@ const coercedAgentOf = (state: CampaignState, id = 'agent_livia'): AutonomousAge
 
 
 
-test('lifeSimEngine.test.ts — 40 cases', async () => {
+test('lifeSimEngine.test.ts — 43 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

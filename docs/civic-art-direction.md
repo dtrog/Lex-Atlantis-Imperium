@@ -640,9 +640,9 @@ All audio stays procedural Web Audio; no asset files and no network. The changes
 
 ### The world mood — “Vigil of Ash”
 
-`MUSIC_MOODS.world3d` is now **Vigil of Ash**: `rootMidi: 37`, the **PHRYGIAN** scale (`[0, 1, 3, 5, 7, 8, 10]`), **62 BPM**, layers `{ pad: 0.58, choir: 0.55, harp: 0.12, drums: 0.42, bell: 0.35 }`, percussion pattern `[1, 0, 1, 1, 0, 1, 1, 0]` and **`ambience: 0.34`**. App calls `musicEngine.setMood(theater)`, so the city carries this low, chromatic, choir-heavy watch whenever `world3d` is on screen.
+`MUSIC_MOODS.world3d` is now **Vigil of Ash**: `rootMidi: 37`, the **PHRYGIAN** scale (`[0, 1, 3, 5, 7, 8, 10]`), **62 BPM**, layers `{ pad: 0.58, choir: 0.55, harp: 0.12, drums: 0.42, bell: 0.35, bass: 0.5, counter: 0.14 }`, percussion pattern `[1, 0, 1, 1, 0, 1, 1, 0]` and **`ambience: 0.34`**. App calls `musicEngine.setMood(theater)`, so the city carries this low, chromatic, choir-heavy watch whenever `world3d` is on screen.
 
-The combat mood **Cruor** (`rootMidi: 40`, PHRYGIAN, 92 BPM, drums `0.9`) gains the matching hostile bed at **`ambience: 0.28`**. All other moods are unchanged.
+The combat mood **Cruor** (`rootMidi: 40`, PHRYGIAN, 92 BPM, drums `0.9`) gains the matching hostile bed at **`ambience: 0.28`**. The other seven moods keep their names, scales, roots and tempos; a later score pass added the extra voices described next.
 
 ### The hostile bed
 
@@ -657,6 +657,12 @@ The ambience is a new optional `MoodConfig.ambience` (0–1) consumed in the com
 - **`audioEngine.playBattleCall()`** — the FF7-style battle call: a sawtooth brass plunge (`92 → 44 Hz`), a triangle sub (`138.5 → 69 Hz`), a rising sawtooth sweep (`277 → 554 Hz`) and a sine shimmer (`1108 → 277 Hz`). App fires it exactly on the non-combat → combat transition, alongside the `enter` transition.
 - **`audioEngine.playVettingVerdict(accepted)`** — the Gate's verdict. Accepted: a bright two-note seal (`554.37 → 622.25 Hz` sine, then `739.99 → 880 Hz` triangle). Refused: a low dissonant pair (`146.83 → 110 Hz` sawtooth and `155.56 → 103.83 Hz` square). Wired to both `onAnswerVetting` callbacks in `App.tsx` (the in-world overlay is the live one; the Polity docket is read-only).
 - **Relation to the arena audio.** The arena's own `arenaAudio.ts` cue system — the crowd-murmur bed driven by the live crowd meter, the war horn, the `ARENA_SFX_CUES` catalogue — is documented in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) and is unchanged by this pass. The new `musicEngine` ambience and the two `audioEngine` cues are the global score and field layer that sit beneath/alongside it; they do not replace the arena's live cues or its crowd-driven sound.
+
+### Enriched score and combat sound (immersive cast pass)
+
+The nine mood names, roots, tempos, scales, the 0.55 master, mute, ducking and the public functions are unchanged. The composer now adds four voices to the five older ones: a bowed low-string **bass** on the chord's bass, a slow **counter-melody** in the answering phrases, short **brass calls** (fifth, fifth, root) closing bar 3 of those phrases, and a struck **anvil** (`metal`, armed in `wartable`, `combat` and `armory`). Skin drums gain accent steps, a thinned lull and a rising fill into each new phrase; the plucked `harp` line plays one deterministic motif, answered backwards in the even bars and replaced every four phrases. `MOOD_CHORD_PROGRESSIONS` now gives all nine moods a four-bar chord cycle inside their own scale. The form is four phrases — statement, answer, lull, full return — and a mood change **crossfades**: each mood plays into its own pair of buses while the drums stay dry. The `0.32 s` feedback delay is damped at `1.8 kHz` and the pad also feeds it, so the stone tail is audible without masking the plucks.
+
+Combat sound (`src/game/arenaAudio.ts`) adds layered weapon swings, steel, shield, flesh and armour impacts that grow louder and lower with weapon weight, damage and power strikes, with a small pitch variation per hit. Footsteps gain a sandy scuff, the crowd gets stereo width and two more ambience voices. The 40-voice cap, the 0.55 master, mute and ducking hold; a delayed layer that could once leak at full gain and click is fixed (largest sample-to-sample jump in the fight render 0.327 before → 0.163 after). `CombatArena3D` now passes `includeMove: true` to `playArenaVisualEvent`, so `move_step` footsteps are heard in the arena show. Offline real-Web-Audio renders in headless Chrome measured 0 clipped samples and peaks of -17.4 dBFS (combat music), -18.6 (world music), -10.2 (fight effects) and -5.0 (six stacked cues plus music). No one has listened to the samples; the checks are numeric only.
 
 ### Voices — the cast speaks
 

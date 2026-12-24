@@ -23,7 +23,7 @@ const snap = () => driver.cdp.evaluate(() => {
   const verdictOpen = root?.querySelector('[data-testid="arena-theatre-verdict-open"]');
   const returnBtn = root?.querySelector('[data-testid="arena-theatre-return"]');
   return {
-    attrs: root ? Object.fromEntries(['data-combat-phase','data-arena-show','data-arena-elapsed','data-battle-fullscreen','data-battle-intel','data-arena-theatre'].map((k) => [k, root.getAttribute(k)])) : null,
+    attrs: root ? Object.fromEntries(['data-combat-phase','data-arena-show','data-arena-elapsed','data-battle-fullscreen','data-battle-intel','data-arena-theatre','data-arena-overlay'].map((k) => [k, root.getAttribute(k)])) : null,
     root: box(root), stage: box(stage), canvas: box(canvas), outcome: box(outcome),
     rootScroll: root ? { top: Math.round(root.scrollTop), height: Math.round(root.scrollHeight), client: Math.round(root.clientHeight) } : null,
     viewport: [innerWidth, innerHeight],
@@ -58,6 +58,9 @@ try {
   assert.equal(before.verdictVisible, false);
   phase = 'play through to the verdict';
   await driver.waitFor(() => Boolean(document.querySelector('[data-testid="spectacle-verdict"]')), 90000, 250, 'the show never produced a verdict');
+  // Wave 99 — the verdict sheet now opens by itself at the end of every arena
+  // show; wait for the auto-open effect before measuring the layout.
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 4000, 60, 'the verdict sheet did not auto-open after the show');
   await sleep(300);
   const after = await snap();
   assert.ok(after && after.attrs, 'battle host missing after the verdict');
@@ -65,36 +68,43 @@ try {
   assert.equal(after.attrs['data-arena-theatre'], 'true', 'theatre must survive the verdict');
   assert.equal(after.attrs['data-battle-fullscreen'], 'true', 'fullscreen state must survive the verdict');
   assert.equal(after.attrs['data-battle-intel'], 'closed');
-  assert.equal(after.verdictVisible, false, 'the default post-fight arena must not paint the verdict card over the 3D view');
-  assert.equal(after.concludeVisible, false, 'the in-flow conclude button stays folded by default');
+  assert.equal(after.attrs['data-arena-overlay'], 'verdict', 'the verdict side sheet auto-opens at the end of the show');
+  assert.equal(after.verdictVisible, true, 'the verdict card is readable inside the auto-opened side sheet');
+  assert.equal(after.concludeVisible, true, 'the conclusion action sits inside the auto-opened verdict sheet');
   assert.equal(after.oldHudToggle, false);
-  assert.equal(after.verdictOpenVisible, true, 'a Verdict overlay trigger must appear in the header after the fight');
+  assert.equal(after.verdictOpenVisible, true, 'a Verdict toggle must appear in the header after the fight');
+  assert.match(after.verdictOpenText || '', /Close Verdict/i, 'the header chip reads Close Verdict while the sheet is open: ' + JSON.stringify(after.verdictOpenText));
   assert.equal(after.returnVisible, true, 'a Return to Arena button must appear in the header after the fight');
   assert.equal(after.letterboxDisplay, 'none', 'the finisher letterbox black bands must be gone in clean theatre');
-  assert.ok(after.stage.width >= 1300 && after.stage.height >= 700, 'arena stage must not lose height to the result card, was ' + JSON.stringify(after.stage));
+  assert.ok(after.stage.width >= 1300 && after.stage.height >= 700, 'arena stage must not lose height to the side sheet, was ' + JSON.stringify(after.stage));
   assert.ok(after.stage.height >= before.stage.height - 40, 'stage must remain essentially as tall as before the verdict (before ' + before.stage.height + ' after ' + after.stage.height + ')');
   assert.equal(after.rootScroll.height, after.rootScroll.client, 'the verdict must not reintroduce root scrolling');
   assert.equal(after.rootScroll.top, 0);
   assert.equal(after.bodyOverflow, 'hidden');
-  assert.ok(!after.outcome || after.outcome.width === 0 || after.outcome.height === 0, 'no verdict overlay may cover the sand by default');
+  assert.ok(after.outcome && after.outcome.width <= 470 && after.outcome.right <= 1440 && after.outcome.bottom <= 900, 'verdict overlay must stay a slim side sheet: ' + JSON.stringify(after.outcome));
   assert.ok(after.returnText, 'return button must be labelled');
   await writeFile(OUT, await driver.cdp.captureScreenshot());
-  phase = 'open and close the post-fight verdict overlay';
-  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
-  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2000, 80, 'post-fight verdict overlay did not open');
-  await sleep(250);
-  const verdict = await snap();
-  assert.equal(verdict.verdictVisible, true, 'the verdict card must be readable inside its overlay');
-  assert.equal(verdict.concludeVisible, true, 'the conclusion action must be reachable inside the verdict overlay');
-  assert.ok(verdict.outcome && verdict.outcome.width <= 470 && verdict.outcome.right <= 1440 && verdict.outcome.bottom <= 900, 'verdict overlay must stay a slim side sheet: ' + JSON.stringify(verdict.outcome));
-  assert.ok(verdict.stage.height >= 700 && verdict.rootScroll.height === verdict.rootScroll.client, 'opening the verdict keeps the arena full-size and unscrolled');
-  await writeFile(OUT, await driver.cdp.captureScreenshot());
+  phase = 'close and reopen the post-fight verdict overlay';
   await driver.clickSelector('[data-testid="arena-overlay-close"]');
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'none', 2000, 80, 'post-fight verdict overlay did not close');
+  const closed = await snap();
+  assert.ok(closed.stage.height >= 700 && closed.rootScroll.height === closed.rootScroll.client, 'closing the verdict restores the uninterrupted arena');
+  assert.ok(['none', 'absent'].includes(closed.letterboxDisplay), 'no finisher letterbox may return after closing the verdict overlay');
+  assert.equal(closed.verdictVisible, false, 'the closed verdict sheet no longer paints the card');
+  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2000, 80, 'post-fight verdict overlay did not reopen');
+  await sleep(250);
+  const verdict = await snap();
+  assert.equal(verdict.verdictVisible, true, 'the verdict card must be readable again after reopening');
+  assert.equal(verdict.concludeVisible, true, 'the conclusion action must be reachable inside the reopened verdict overlay');
+  assert.ok(verdict.outcome && verdict.outcome.width <= 470 && verdict.outcome.right <= 1440 && verdict.outcome.bottom <= 900, 'reopened verdict overlay must stay a slim side sheet: ' + JSON.stringify(verdict.outcome));
+  assert.ok(verdict.stage.height >= 700 && verdict.rootScroll.height === verdict.rootScroll.client, 'reopening the verdict keeps the arena full-size and unscrolled');
+  await driver.clickSelector('[data-testid="arena-overlay-close"]');
+  await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'none', 2000, 80, 'post-fight verdict overlay did not close again');
   const again = await snap();
   assert.ok(again.stage.height >= 700 && again.rootScroll.height === again.rootScroll.client, 'closing the verdict restores the uninterrupted arena');
   assert.ok(['none', 'absent'].includes(again.letterboxDisplay), 'no finisher letterbox may return after closing the verdict overlay');
   await driver.clearErrorsAndAssertClean('post-fight theatre');
-  console.log('POSTFIGHT THEATRE', JSON.stringify({ phase: after.attrs['data-combat-phase'], elapsed: after.attrs['data-arena-elapsed'], stageBefore: before.stage, stageAfter: after.stage, defaultOutcomeVisible: after.verdictVisible, headerVerdictOpen: after.verdictOpenVisible, headerReturn: after.returnVisible, rootScrollAfter: after.rootScroll, letterboxAfter: after.letterboxDisplay, verdictOverlayRect: verdict.outcome, screenshot: 'arena-postfight-theatre-live.png' }));
+  console.log('POSTFIGHT THEATRE', JSON.stringify({ phase: after.attrs['data-combat-phase'], elapsed: after.attrs['data-arena-elapsed'], stageBefore: before.stage, stageAfter: after.stage, overlay: after.attrs['data-arena-overlay'], outcomeVisibleAfterVerdict: after.verdictVisible, headerVerdictOpen: after.verdictOpenVisible, headerReturn: after.returnVisible, rootScrollAfter: after.rootScroll, letterboxAfter: after.letterboxDisplay, verdictOverlayRect: verdict.outcome, screenshot: 'arena-postfight-theatre-live.png' }));
   console.log(JSON.stringify({ ok: true, screenshot: 'arena-postfight-theatre-live.png', stage: after.stage, outcome: after.outcome, letterbox: after.letterboxDisplay, rootScroll: after.rootScroll, phase: after.attrs['data-combat-phase'] }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

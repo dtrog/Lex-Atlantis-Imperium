@@ -94,18 +94,24 @@ and validate their present reports; do not confuse them with review waves.
 
 ## Report contract (freeze these headings)
 
-Every seat report starts with `# Wave N — <Seat> Review`, then:
+Every seat report starts with `# Wave N — <Seat> Review`. The gate enforces the `# Wave <N> — ` prefix for every seat report in a full review wave, then:
 
 1. `## Verdict` — one paragraph + a grade/conditional pass; no vague praise.
-2. `## Evidence inspected` — the actual files, images, commands and measurements.
+2. `## Evidence inspected` — the actual files, images, commands and measurements. Full review waves must include at least one executed-evidence `file:line` anchor.
 3. `## Findings` — a table with ID, severity (P0/P1/P2), evidence (`file:line` or
    command output), impact/repro, recommended fix. Include what is already strong.
 4. `## Wave-2 task` — **at least one concrete task** with goal, files, acceptance,
    out of scope, and a runner-up when relevant. One seat, one task is enough.
 5. `## Confidence` — high/medium/low and an explicit **Unverified** list (what you
-   did not run) + a read-only footer ("only file written is this report").
+   did not run) + a read-only footer ("only file written is this report" or "no app/tests/git changes").
 
-Aim for 150–250 lines. High signal beats prose. Never claim a test/browser/Blender
+Aim for 150–250 lines; the gate warns (does not fail) outside that range. Full review
+waves are machine-checked on the H1 prefix, evidence anchor, the word `Unverified`
+and the read-only footer. Placeholder marker words `TODO`, `TBD`, `FIXME` are checked
+uppercase-only (`todo`/`tbd`/`fixme` in prose pass), `{{…}}` and `[PLACEHOLDER]`
+always fail, and unfilled phrases ("Filled after", "to be filled", "lorem ipsum")
+fail outside quoted or code text. `--implementation` waves and historical waves
+already passing stay green. High signal beats prose. Never claim a test/browser/Blender
 run you did not perform. Evidence grammar: `file:line`, exact copy, measured
 numbers, or a URL/command. Use the template in
 [`docs/gamedev-team/REPORT_TEMPLATE.md`](../../../docs/gamedev-team/REPORT_TEMPLATE.md).

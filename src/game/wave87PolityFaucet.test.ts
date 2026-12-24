@@ -38,7 +38,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const advanced = advanceGlobalCycle(seed());
   assert.equal(advanced.cycle, 2);
   assert.equal(advanced.polityTick, 2);
-  assert.equal(advanced.dinarii, 828);
+  // 828 DA gross idle inflow − 300 DA household upkeep (W2-ECON-98-01) = 528 DA net.
+  assert.equal(advanced.dinarii, 528);
   assert.equal(advanced.amsTreasury, 141);
   assert.equal(advanced.dominance, 18);
 }],

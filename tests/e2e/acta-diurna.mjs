@@ -607,6 +607,25 @@ try {
   assert.ok(VERDICT_HEADLINE.includes('Decimus Varro'), 'the verdict act names the fallen victim');
   assert.ok(!verdictBoard.dossierText.includes('E2E_VERDICT_BODY'), 'the board never leaks the act body');
 
+  // W2-LORE-98-01 — the bronze face speaks the verdict as a whole sentence
+  // (victim named once, no ellipsis) and the Veteran repeats its belief line.
+  const verdictFace = await readActaFace();
+  const verdictFaceLine = 'CYCLE 38 — “The arena claims Decimus Varro”';
+  assert.equal(verdictFace.lines[0], verdictFaceLine, 'the bronze face carries the short verdict face');
+  assert.ok(verdictFace.lines[0].length <= 56, 'the verdict face fits the 56-char measure');
+  assert.ok(!verdictFace.lines.some((line) => line.includes('…')), 'the verdict face is cut by word, never elided');
+  assert.equal((verdictFaceLine.match(/Decimus Varro/g) || []).length, 1, 'the victim is named once on the face');
+  assert.equal(verdictFaceLine.includes('Aurelia Vex'), false, 'the fighter is not named on the bronze face');
+  assert.equal(verdictFace.key, verdictFace.lines.join('\n'), 'the face key follows the verdict lines');
+  const verdictVeteran = await selectEntity('entity_veteran_citizen');
+  assert.ok(
+    verdictVeteran.text.includes('The city holds its breath; fear rises in the Forum.'),
+    'the Veteran adds the verdict belief line to the crier blurb'
+  );
+  assert.ok(!verdictVeteran.text.includes('trust rises in the Forum'), 'only the landed verdict belief is quoted');
+  assert.ok(!verdictVeteran.text.includes('resentment rises in the Forum'), 'the other verdict beliefs stay out of the blurb');
+  await selectEntity('entity_acta_diurna');
+
   await driver.clearErrorsAndAssertClean('acta-diurna');
 
   result.steps.push({

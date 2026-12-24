@@ -9,6 +9,7 @@ import {
   stepOperatives,
 } from './operativeEngine';
 import { experimentGenetics } from './eugenicsGeneticsEngine';
+import { applyZersetzung } from './propagandaEngine';
 import { officePracticeView, performOfficePractice } from './officePractices';
 import type { AsylumInmate, CampaignState, DynastyHeir, Operative, Slave } from './types';
 
@@ -611,6 +612,39 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'the unsteady 100 patient is treated, not discharged unsteady'
   );
 }],
+  ['Wave 99 — a Zersetzer stepped after a manual rival strike in the same cycle pays nothing', () => {
+  const baseCampaign = rich();
+  const faction = baseCampaign.rivalFactions.find((f) => !f.disenfranchised)!;
+  const spawned = spawnOperative({ ...baseCampaign, currentOfficeId: 'custos_umbrae' }, 'zersetzung').state;
+  const manual = applyZersetzung(spawned, faction.id, 'rival_faction', 'simple_sabotage');
+  assert.equal(manual.ok, true, manual.message);
+  const before = manual.state;
+  const snapshot = {
+    dinarii: before.dinarii,
+    shadow: before.alignment.shadow,
+    schemes: before.stats.schemesExecuted,
+    rivalSchemes: before.stats.rivalSchemesExecuted,
+    records: before.zersetzungRecords?.length ?? 0,
+    influence: before.rivalFactions.map((f) => f.influence),
+    office: before.currentOfficeId,
+  };
+  const after = stepOperatives(before);
+  assert.equal(after.dinarii, snapshot.dinarii, 'no second charge in the same cycle');
+  assert.equal(after.alignment.shadow, snapshot.shadow);
+  assert.equal(after.stats.schemesExecuted, snapshot.schemes);
+  assert.equal(after.stats.rivalSchemesExecuted, snapshot.rivalSchemes);
+  assert.equal(after.zersetzungRecords?.length ?? 0, snapshot.records);
+  assert.deepEqual(after.rivalFactions.map((f) => f.influence), snapshot.influence);
+  assert.equal(after.currentOfficeId, snapshot.office, 'the sovereign seat is restored');
+  assert.match(after.operatives[0].lastResult, /already decomposed this cycle/);
+  assert.equal(after.operatives[0].missionsRun, before.operatives[0].missionsRun + 1, 'only the operative bookkeeping advances');
+  const stripped: CampaignState = { ...after, operatives: before.operatives };
+  assert.deepEqual(stripped, before, 'nothing else changes');
+  // Next cycle the same operative is free to act.
+  const next = stepOperatives({ ...after, cycle: after.cycle + 1 });
+  assert.equal(next.dinarii, after.dinarii - 65);
+  assert.equal(next.stats.rivalSchemesExecuted, after.stats.rivalSchemesExecuted + 1);
+}],
 ];
 
 
@@ -646,7 +680,7 @@ const asylumRow = (over: Partial<AsylumInmate>): AsylumInmate => ({
 
 
 
-test('operativeEngine.test.ts — 19 cases', async () => {
+test('operativeEngine.test.ts — 20 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

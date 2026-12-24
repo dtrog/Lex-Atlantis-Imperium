@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HUMILIATION_PROP_DEFS } from './arenaHumiliation';
+import { PATRON_DEFIANCE_FAVOR } from './arenaPatronage';
+import { VERDICT_CHANT_LINES } from './verdictMemory';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arenaSource = readFileSync(path.join(REPO_ROOT, 'src/components/CombatArena3D.tsx'), 'utf8');
@@ -111,9 +113,80 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       'the receipt header no longer prints the raw verdict enum',
     );
   }],
+  ['W2-PSY-98A the live chant forecast shows the tiers\' own line, never a number, before the victory sheet', () => {
+    const lines = arenaSource.split('\n');
+    const forecastAt = lines.findIndex((line) => line.includes('data-testid="crowd-chant-forecast"'));
+    assert.ok(forecastAt >= 0, 'the crowd meter carries the crowd-chant-forecast probe');
+    const victoryAt = lines.findIndex((line) => line.includes('data-testid="spectacle-verdict-patron"'));
+    assert.ok(victoryAt > forecastAt, 'the forecast sits in the bout HUD ahead of the victory sheet');
+    const forecastCloseAt = lines.findIndex((line, index) => index > forecastAt && line.trim() === '</div>');
+    assert.ok(forecastCloseAt > forecastAt, 'the forecast block closes after its chant line');
+    const forecastLines = lines.slice(forecastAt - 3, forecastCloseAt + 3);
+    const forecastSource = forecastLines.join('\n');
+    assert.ok(
+      forecastSource.includes('!terminalPhase && !verdictGiven'),
+      'the forecast is hidden once the bout is terminal (victory sheet owns the chant there)'
+    );
+    assert.ok(
+      forecastSource.includes('data-chant={verdictPreviews.humiliate.chant}'),
+      'data-chant is the verdictChant(crowd, combat.crowdDemand) preview, not a hardcoded thumb'
+    );
+    assert.ok(
+      forecastSource.includes('{VERDICT_CHANT_LINES[verdictPreviews.humiliate.chant]}'),
+      'the forecast text is the verbatim VERDICT_CHANT_LINES line for the predicted chant'
+    );
+    const visibleForecast = forecastLines.join('\n').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(!/\d/.test(visibleForecast), `the forecast carries no digits or arithmetic: "${visibleForecast.trim()}"`);
+    for (const line of Object.values(VERDICT_CHANT_LINES)) {
+      assert.ok(!/\d|−|\+/.test(line), `chant line "${line}" is words only`);
+    }
+    assert.deepEqual(VERDICT_CHANT_LINES, {
+      slay: 'the tiers bay for blood',
+      humiliate: 'they want a jest',
+      spare: 'they would see mercy',
+    });
+  }],
+  ['W2-PSY-98A the bout HUD and victory sheet show the patron ask from the staged request, with the refusal price read from the constant', () => {
+    assert.ok(
+      arenaSource.includes('data-testid="spectacle-verdict-patron"'),
+      'the victory sheet carries the patron ask probe'
+    );
+    assert.ok(
+      arenaSource.includes('data-testid="arena-stage-bill-patron"'),
+      'the card bill carries the patron ask probe'
+    );
+    assert.ok(
+      arenaSource.includes('{patronAsk.conditionLine}'),
+      'both asks print the selector\'s condition line (patronRequestConditionLine)'
+    );
+    assert.ok(
+      arenaSource.includes('Give the thumb they named, or the patron takes −{PATRON_DEFIANCE_FAVOR} favour.'),
+      'the victory sheet prints the −4 refusal price from PATRON_DEFIANCE_FAVOR, not a literal'
+    );
+    assert.ok(
+      arenaSource.includes('patron −{PATRON_DEFIANCE_FAVOR} if refused'),
+      'the named-thumb button carries the "patron −4 if refused" note'
+    );
+    assert.ok(
+      arenaSource.includes("patronNamedThumb === 'spare'") &&
+        arenaSource.includes("patronNamedThumb === 'slay'") &&
+        arenaSource.includes("patronNamedThumb === 'humiliate'"),
+      'the note sits on all three thumb buttons, gated by the named thumb'
+    );
+    const calls = arenaSource.match(/patronNamedThumb === '[a-z]+' && \(/g) ?? [];
+    assert.equal(calls.length, 3, 'exactly the three buttons carry the note');
+    assert.equal(PATRON_DEFIANCE_FAVOR, 4, 'the refusal price the UI prints is 4');
+    assert.ok(
+      arenaSource.includes('stagedPatronAskView && combat.arenaSeasonCard?.patronRequestId === stagedPatronAskView.requestId'),
+      'the ask is keyed to the card actually being fought by patronRequestId'
+    );
+    const billAt = arenaSource.indexOf('data-testid="arena-stage-bill-patron"');
+    const billSource = arenaSource.slice(billAt, billAt + 900);
+    assert.ok(!/−4(?![0-9])/.test(billSource.replace(/\$\{[^}]+\}/g, '')), 'the bill does not hardcode −4');
+  }],
 ];
 
-test('voiceProse.test.ts — 4 cases', async () => {
+test('voiceProse.test.ts — 6 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

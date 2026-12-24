@@ -32,6 +32,7 @@ import { recordArenaTrialVerdict } from './arenaTrial';
 import { recordDeed } from './deedsEngine';
 import { deriveCrowd } from './crowdMoodEngine';
 import { verdictActa } from './actaDiurna';
+import { voidEmptyCupOnDose } from './asceticEngine';
 import { VERDICT_HISTORY_CAP, normalizeVerdictHistory, verdictPayout } from './verdictMemory';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -337,15 +338,28 @@ export function spectacleDose(
 
   next = { ...next, ethicalScore: clamp(next.ethicalScore + baseEffect.ethics, -100, 100) };
 
+  // W2-CHEM-EMPTY-CUP-98 — a drug dose taken on the sand after the Empty Cup
+  // voids this cycle's vow exactly as a Domus dose does. Alcohol is not a dose
+  // for the ledger, and non-player fighters never touch the sovereign's vow.
+  let emptyCupVoidMessage = '';
+  if (fighter.kind === 'player' && substance !== 'alcohol') {
+    const voided = voidEmptyCupOnDose(next);
+    if (voided.voided) {
+      next = voided.state;
+      emptyCupVoidMessage = voided.message;
+    }
+  }
+
   const outcomeText = overdosed
     ? `${fighter.name} takes a hot dose and collapses, frothing on the sand.`
     : `${fighter.name} is dosed with ${substance}. The crowd smells the fix.`;
+  const doseText = emptyCupVoidMessage ? `${outcomeText} ${emptyCupVoidMessage}` : outcomeText;
 
   const nextCombat = mutateCombatUnit(
     combat,
     unit.id,
     { attack: attackDelta, maxHp: maxHpDelta, hp: hpDelta },
-    outcomeText,
+    doseText,
     overdosed ? 'warning' : 'combo'
   );
   // A lethal hot dose ends the card immediately — the sand has settled even if
@@ -374,7 +388,7 @@ export function spectacleDose(
     };
   }
 
-  return { campaign: next, combat: settledCombat, ok: true, message: outcomeText };
+  return { campaign: next, combat: settledCombat, ok: true, message: doseText };
 }
 
 /** Sabotage the opponent mid-spectacle with chemicals, drink, or the comfort district. */

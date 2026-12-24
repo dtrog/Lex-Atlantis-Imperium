@@ -71,6 +71,24 @@ export const ASCETIC_BENEDICTION_AUCTORITAS = 40;
 export const ASCETIC_BENEDICTION_LABEL = 'Benediction';
 export const EMPTY_CUP_OBSERVANCE_ID = 'vow-of-the-empty-cup';
 
+/**
+ * W2-CHEM-EMPTY-CUP-98 — what an Empty Cup keep changed, carried on the vow
+ * so a dose later in the same cycle can undo exactly the vow and nothing
+ * else: the pre-vow streak/total/lastCycle and coin-vow carry, plus the
+ * Auctoritas, denarii and ethics the keep itself actually moved (deltas, so
+ * the dose's own ethics penalty and any unrelated spending survive the void).
+ */
+export interface EmptyCupKeep {
+  cycle: number;
+  streak: number;
+  total: number;
+  lastCycle: number;
+  coinVows: number;
+  auctoritasDelta: number;
+  dinariiDelta: number;
+  ethicalDelta: number;
+}
+
 export interface AsceticVowState {
   streak: number;
   total: number;
@@ -81,6 +99,11 @@ export interface AsceticVowState {
    * missing value reads as 0.
    */
   coinVows?: number;
+  /**
+   * Present only while this cycle's kept vow is the Empty Cup; cleared when
+   * the vow is voided, replaced by the next vow, or the chain lapses.
+   */
+  emptyCupKeep?: EmptyCupKeep;
 }
 
 export interface AsceticCheck {
@@ -111,6 +134,23 @@ export function normalizeAsceticVow(value: unknown): AsceticVowState {
   const normalized: AsceticVowState = { streak, total, lastCycle };
   if (typeof raw.coinVows === 'number') {
     normalized.coinVows = Math.max(0, Math.floor(finite(raw.coinVows, 0)));
+  }
+  const keep = raw.emptyCupKeep;
+  if (typeof keep === 'object' && keep !== null && !Array.isArray(keep)) {
+    const k = keep as Record<string, unknown>;
+    const keys = ['cycle', 'streak', 'total', 'lastCycle', 'coinVows', 'auctoritasDelta', 'dinariiDelta', 'ethicalDelta'];
+    if (keys.every((key) => typeof k[key] === 'number' && Number.isFinite(k[key] as number))) {
+      normalized.emptyCupKeep = {
+        cycle: Math.max(-1, Math.floor(k.cycle as number)),
+        streak: Math.max(0, Math.floor(k.streak as number)),
+        total: Math.max(0, Math.floor(k.total as number)),
+        lastCycle: Math.max(-1, Math.floor(k.lastCycle as number)),
+        coinVows: Math.max(0, Math.floor(k.coinVows as number)),
+        auctoritasDelta: clamp(Math.round(k.auctoritasDelta as number), 0, ASCETIC_AUCTORITAS_MAX),
+        dinariiDelta: k.dinariiDelta as number,
+        ethicalDelta: k.ethicalDelta as number,
+      };
+    }
   }
   return normalized;
 }
@@ -170,6 +210,55 @@ export function tookDoseThisCycle(campaign: CampaignState): boolean {
   return typeof last === 'number' && Number.isFinite(last) && last === campaign.cycle;
 }
 
+/**
+ * Single source of truth for W2-CHEM-EMPTY-CUP-98: the Empty Cup was kept in
+ * this cycle and a dose has been taken since. Both orders read this — the
+ * dose call sites materialise the void with `voidEmptyCupOnDose`, and
+ * `keepObservance` settles any broken Empty Cup before it stamps a new vow.
+ */
+export function emptyCupBrokenThisCycle(campaign: CampaignState): boolean {
+  const keep = asceticVowOf(campaign).emptyCupKeep;
+  return Boolean(keep && keep.cycle === campaign.cycle && tookDoseThisCycle(campaign));
+}
+
+/**
+ * W2-CHEM-EMPTY-CUP-98 — a dose taken after the Empty Cup voids that cycle's
+ * vow: the keep's own deltas are subtracted and the streak metadata is
+ * restored, so the +5 Auctoritas, the streak step and any stipend the vow
+ * drew (or set up — the coin-vow carry comes back) are undone while the
+ * dose's ethics penalty and unrelated purse changes survive. No-op unless
+ * the Empty Cup is kept this cycle and a dose has been taken since.
+ */
+export function voidEmptyCupOnDose(campaign: CampaignState): {
+  state: CampaignState;
+  voided: boolean;
+  message: string;
+} {
+  if (!emptyCupBrokenThisCycle(campaign)) return { state: campaign, voided: false, message: '' };
+  const keep = asceticVowOf(campaign).emptyCupKeep!;
+  const restored: AsceticVowState = {
+    streak: keep.streak,
+    total: keep.total,
+    lastCycle: keep.lastCycle,
+    ...(keep.coinVows > 0 ? { coinVows: keep.coinVows } : {}),
+  };
+  const dinariiNow = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  const ethicsNow = Number.isFinite(campaign.ethicalScore) ? campaign.ethicalScore : 0;
+  const state: CampaignState = {
+    ...campaign,
+    auctoritas: clamp(asceticAuctoritas(campaign) - keep.auctoritasDelta, 0, ASCETIC_AUCTORITAS_MAX),
+    dinarii: Math.max(0, dinariiNow - keep.dinariiDelta),
+    ethicalScore: clamp(ethicsNow - keep.ethicalDelta, -100, 100),
+    asceticVow: restored,
+  };
+  return {
+    state,
+    voided: true,
+    message:
+      'The Vow of the Empty Cup is broken: this cycle’s vow is void — its Auctoritas, its streak step and any stipend it drew are undone.',
+  };
+}
+
 function observanceById(id: string): AsceticObservance | undefined {
   return OBSERVANCES.find((observance) => observance.id === id);
 }
@@ -221,16 +310,21 @@ export function keepObservance(
   campaign: CampaignState,
   id: string
 ): { state: CampaignState; ok: boolean; message: string } {
-  const check = canKeepObservance(campaign, id);
+  // A broken Empty Cup is settled before anything is stamped (same rule the
+  // dose call sites materialise). Refusals still return the caller's reference.
+  const base = emptyCupBrokenThisCycle(campaign) ? voidEmptyCupOnDose(campaign).state : campaign;
+  const check = canKeepObservance(base, id);
   if (!check.ok) return { state: campaign, ok: false, message: check.message };
   const observance = observanceById(id)!;
-  const vow = asceticVowOf(campaign);
-  const liveStreak = asceticStreak(campaign);
+  const vow = asceticVowOf(base);
+  const liveStreak = asceticStreak(base);
   const streak = liveStreak + 1;
   const total = vow.total + 1;
-  const dinariiBefore = Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0;
+  const dinariiBefore = Number.isFinite(base.dinarii) ? base.dinarii : 0;
+  const auctoritasBefore = asceticAuctoritas(base);
+  const ethicalBefore = Number.isFinite(base.ethicalScore) ? base.ethicalScore : 0;
   const auctoritas = clamp(
-    asceticAuctoritas(campaign) + observance.auctoritas,
+    auctoritasBefore + observance.auctoritas,
     0,
     ASCETIC_AUCTORITAS_MAX
   );
@@ -243,7 +337,7 @@ export function keepObservance(
   let coinVows = coinVowsInChain;
   const stipendCycle = streak % ASCETIC_STIPEND_INTERVAL === 0;
   const coinVowRequired = stipendCycle && coinVowsInChain <= 0;
-  let ethicalScore = campaign.ethicalScore;
+  let ethicalScore = base.ethicalScore;
   if (stipendCycle && !coinVowRequired) {
     const stipend = asceticStipend(auctoritas);
     dinarii += stipend;
@@ -257,16 +351,35 @@ export function keepObservance(
     message += ` ${streak} cycles kept: the city names you ${ASCETIC_TITLE}, but no denarii are paid — this chain kept only free vows. Keep a coin-costing vow (Vow of Alms or Vigil of the Cold Lamp) in the 3-cycle chain to draw the stipend.`;
   }
 
-  const nextVow: AsceticVowState =
-    coinVows > 0
-      ? { streak, total, lastCycle: campaign.cycle, coinVows }
-      : { streak, total, lastCycle: campaign.cycle };
+  // The Empty Cup carries what its own keep changed so a later same-cycle
+  // dose can be reversed exactly (W2-CHEM-EMPTY-CUP-98).
+  const emptyCupKeep: EmptyCupKeep | undefined =
+    observance.id === EMPTY_CUP_OBSERVANCE_ID
+      ? {
+          cycle: base.cycle,
+          streak: vow.streak,
+          total: vow.total,
+          lastCycle: vow.lastCycle,
+          coinVows: vow.coinVows ?? 0,
+          auctoritasDelta: auctoritas - auctoritasBefore,
+          dinariiDelta: dinarii - dinariiBefore,
+          ethicalDelta:
+            (Number.isFinite(ethicalScore) ? ethicalScore : 0) - ethicalBefore,
+        }
+      : undefined;
+  const nextVow: AsceticVowState = {
+    streak,
+    total,
+    lastCycle: base.cycle,
+    ...(coinVows > 0 ? { coinVows } : {}),
+    ...(emptyCupKeep ? { emptyCupKeep } : {}),
+  };
   const next: CampaignState = {
-    ...campaign,
+    ...base,
     dinarii,
     auctoritas,
     asceticVow: nextVow,
-    ...(ethicalScore !== campaign.ethicalScore ? { ethicalScore } : {}),
+    ...(ethicalScore !== base.ethicalScore ? { ethicalScore } : {}),
   };
   return { state: next, ok: true, message };
 }
@@ -281,10 +394,12 @@ export function reconcileAsceticVow(campaign: CampaignState): CampaignState {
   const vow = asceticVowOf(campaign);
   if (vow.streak <= 0) return campaign;
   if (vow.lastCycle >= campaign.cycle - 1) return campaign;
+  const stripped: AsceticVowState = { ...vow };
+  delete stripped.emptyCupKeep;
   return {
     ...campaign,
     asceticVow: {
-      ...vow,
+      ...stripped,
       streak: 0,
       ...(vow.coinVows !== undefined ? { coinVows: 0 } : {}),
     },

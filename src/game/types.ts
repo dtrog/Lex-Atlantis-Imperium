@@ -3419,6 +3419,8 @@ export interface CampaignState {
     schemesExecuted: number;
     /** Rival-legation strikes counted inside `schemesExecuted` (Wave 8 balance fix). */
     rivalSchemesExecuted: number;
+    /** Cycle of the last rival-faction Zersetzung (Wave 99: one per cycle). */
+    rivalStrikeCycle?: number;
     itemsCrafted: number;
     lawsDrafted: number;
     scandalsUncovered: number;

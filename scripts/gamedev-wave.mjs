@@ -17,6 +17,13 @@
  * run fails the gate. Fixture roots / historical roots without the checker or
  * manifest skip parity (never required); `--no-parity` skips it explicitly,
  * `--parity` requires it and fails when the checker or manifest is missing.
+ *
+ * Since Wave 99 (W2-HARNESS-REPORT-CONTRACT-01) full review waves (wave >= 19,
+ * not --implementation) also enforce the report contract per seat report: an
+ * H1 `# Wave <N> — …` naming the wave, at least one executed-evidence
+ * `file:line` anchor, the word `Unverified`, a read-only footer, and no
+ * placeholder hit (uppercase-only TODO/TBD/FIXME, template markers, unfilled
+ * phrases). Seat reports outside 150–250 lines warn only.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -85,6 +92,26 @@ const EXPANDED_HEADINGS = [
   { key: 'evidence', pattern: /^##\s+Evidence inspected\b/im },
   { key: 'findings', pattern: /^##\s+Findings\b/im },
 ];
+
+// W2-HARNESS-REPORT-CONTRACT-01 (Wave 99): full review waves enforce the
+// report contract the skill advertises, not just the five headings. These
+// checks run only when `expandedWave` is true (wave >= 19 and not
+// --implementation), so implementation waves and the earlier waves keep the
+// shape-only gate they had before.
+const EVIDENCE_ANCHOR = /\b[A-Za-z0-9_./-]+\.[A-Za-z][A-Za-z0-9]*:\d+\b/;
+const UNVERIFIED_WORD = /\bunverified\b/i;
+const READ_ONLY_FOOTER = /only file [a-z]+ is this report|no app\/tests\/git/i;
+const PLACEHOLDER_MARKER = /\b(?:TODO|TBD|FIXME)\b/; // uppercase only: lowercase TAP summary words are not placeholders
+const PLACEHOLDER_TEMPLATE = /\{\{[^}]+\}\}|\[PLACEHOLDER\]/i;
+const UNFILLED_PHRASE = /filled after|to be filled|lorem ipsum/i;
+// Reports that cite the stub probe quote the unfilled phrases inside backticks
+// or quotation marks (Waves 91/98); only unquoted prose counts as unfilled.
+const stripQuotedAndCode = (text) =>
+  text
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/"[^"\n]*"/g, ' ')
+    .replace(/“[^”\n]*”/g, ' ')
+    .replace(/‘[^’\n]*’/g, ' ');
 
 const args = process.argv.slice(2);
 const readArg = (name, fallback = null) => {
@@ -164,8 +191,27 @@ if (!issues.length && !existsSync(waveDir)) {
       issues.push(`${file}: Wave-2 task section is empty or too short (${wave2Text.length} chars)`);
     }
 
-    if (/\bTODO\b|\bTBD\b|\bFIXME\b|\{\{[^}]+\}\}|\[PLACEHOLDER\]/i.test(text)) {
+    if (expandedWave) {
+      const first = text.split(/\r?\n/, 1)[0];
+      if (!new RegExp(`^# Wave ${wave} — \\S`).test(first)) {
+        issues.push(`${file}: H1 must start with "# Wave ${wave} — <title>" (found "${first.slice(0, 80)}")`);
+      }
+      if (!EVIDENCE_ANCHOR.test(text)) {
+        issues.push(`${file}: missing executed-evidence anchor (no file:line token found)`);
+      }
+      if (!UNVERIFIED_WORD.test(text)) {
+        issues.push(`${file}: missing Unverified word in the report`);
+      }
+      if (!READ_ONLY_FOOTER.test(text)) {
+        issues.push(`${file}: missing read-only footer ("only file <x> is this report" or "no app/tests/git")`);
+      }
+    }
+
+    if (PLACEHOLDER_MARKER.test(text) || PLACEHOLDER_TEMPLATE.test(text)) {
       issues.push(`${file}: leftover placeholder token`);
+    }
+    if (expandedWave && UNFILLED_PHRASE.test(stripQuotedAndCode(text))) {
+      issues.push(`${file}: unfilled placeholder phrase ("Filled after" / "to be filled" / "lorem ipsum")`);
     }
 
     for (const match of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -182,7 +228,11 @@ if (!issues.length && !existsSync(waveDir)) {
       }
     }
 
-    if (lines > 300) {
+    if (expandedWave) {
+      if (lines < 150 || lines > 250) {
+        warnings.push(`${file}: ${lines} lines (outside 150–250); seat report target is 150–250`);
+      }
+    } else if (lines > 300) {
       warnings.push(`${file}: ${lines} lines (>300); consider trimming for synthesis`);
     }
     reports.push({ file, lines, headings });

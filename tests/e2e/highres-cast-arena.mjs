@@ -21,7 +21,7 @@ import { openWorldTravel } from './world-travel.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
 const SAVE_KEY = 'lex_atlantis_imperium_slots_v2';
-const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion', 'heir_female', 'heir_male'];
+const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion', 'heir_female', 'heir_male', 'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord', 'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort'];
 
 // LANDMARK_CAMERAS.overview, used only to translate a known open-ground world
 // point to canvas pixels for a REAL mouse walk (same projection as world-click-pick).
@@ -87,7 +87,7 @@ async function waitForCast() {
   await driver.waitFor((ids) => {
     const loaded = (document.querySelector('[data-world-canvas]')?.getAttribute('data-highres-cast-loaded') || '').split(',');
     return ids.every((id) => loaded.includes(id));
-  }, 40000, 120, 'all nine high-resolution GLBs did not load', [ALL_HIGH_RES]);
+  }, 40000, 120, 'all fifteen high-resolution GLBs did not load', [ALL_HIGH_RES]);
   await driver.waitFor(() => {
     const h = document.querySelector('[data-world-canvas]');
     const applied = Number(h?.getAttribute('data-highres-cast-applied') || 0);
@@ -131,7 +131,7 @@ try {
   let s = await snap();
   assert.ok(s, 'world canvas should expose its high-res coverage counters');
   const loaded = s.loaded.split(',').filter(Boolean).sort();
-  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all nine high-resolution Blender GLBs must load');
+  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all fifteen high-resolution Blender GLBs must load');
   assert.equal(s.failed, '', 'no high-resolution GLB may fail');
   assert.equal(s.applied, s.eligible, 'every eligible civic placeholder rig must be replaced');
   assert.ok(s.applied >= 30, 'the complete civic living cast should be replaced (expected at least 30)');

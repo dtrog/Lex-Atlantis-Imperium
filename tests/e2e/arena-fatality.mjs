@@ -32,6 +32,28 @@ function cropDiff(bufA, bufB, [x, y, w, h], threshold = 24) {
   }
   return { x, y, w, h, total, changed, ratio: total ? changed / total : 0 };
 }
+// Wave 99 (W2-LASTBREATH-CAPE-01): crimson cloth ledger on the fixed victim
+// box. A cape that hangs with gravity leaves only a narrow crimson strip; the
+// pre-fix board measured 4,431 px in the rise frame (longest row 130-268 px)
+// against 117 px settled. Rule: 70 < R < 200 and R > 1.9*G and R > 1.6*B.
+const CRIMSON_BOX = { x: 880, y: 380, w: 420, h: 200 };
+function crimsonStats(buf) {
+  const img = decodePng(buf);
+  assert.equal(img.width, 1440, 'the crimson ledger expects the fixed 1440x900 capture');
+  assert.equal(img.height, 900);
+  const { x, y, w, h } = CRIMSON_BOX;
+  let pixels = 0, longestRow = 0, longestRowY = -1;
+  for (let yy = y; yy < y + h; yy += 1) {
+    let row = 0;
+    for (let xx = x; xx < x + w; xx += 1) {
+      const i = (yy * img.width + xx) * 4;
+      const r = img.rgba[i], g = img.rgba[i + 1], b = img.rgba[i + 2];
+      if (r > 70 && r < 200 && r > 1.9 * g && r > 1.6 * b) { pixels += 1; row += 1; }
+    }
+    if (row > longestRow) { longestRow = row; longestRowY = yy; }
+  }
+  return { ...CRIMSON_BOX, pixels, longestRow, longestRowY };
+}
 const driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1' });
 const rawSend = driver.cdp.send.bind(driver.cdp);
 driver.cdp.send = (method, params = {}, timeoutMs = 15000) => rawSend(method, params, timeoutMs === 15000 ? 45000 : timeoutMs);
@@ -132,7 +154,14 @@ try {
   phase = 'verdict → slay';
   await driver.waitFor(() => Boolean(document.querySelector('[data-testid="spectacle-verdict"]')), 90000, 250, 'the show never produced a verdict');
   await sleep(300);
-  await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+  // Wave 99 integration: lane B's W2-ONB-99-01 auto-opens the verdict sheet at
+  // terminal and the gold-header chip is a toggle ("Close Verdict" when open).
+  // Only click the chip when the sheet is still closed so the test can never
+  // toggle the auto-opened verdict shut.
+  const verdictAlreadyOpen = await driver.cdp.evaluate(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict');
+  if (!verdictAlreadyOpen) {
+    await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+  }
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') === 'verdict', 2500, 80, 'verdict overlay did not open');
   await sleep(200);
   const opened = await snap();
@@ -223,6 +252,10 @@ try {
   console.log('RISE FRAME', JSON.stringify({ at: riseFrame.at - slayAt, ts: Math.round(riseFrame.ts * 1000 - slayAt), bytes: riseFrame.png.length, contactAt: monitor.contact ? monitor.contact.wall - slayAt : null, riseWall: Math.round(riseInfo.wall - slayAt) }));
   const risePng = riseFrame.png;
   await writeFile(shot('arena-lastbreath-rise-live.png'), risePng);
+  const riseCrimson = crimsonStats(risePng);
+  console.log('LAST BREATH CRIMSON RISE', JSON.stringify(riseCrimson));
+  assert.ok(riseCrimson.pixels <= 900, 'the cape hangs with gravity: crimson pixels in x 880-1300, y 380-580 on the rise <= 900, got ' + riseCrimson.pixels + ' ' + JSON.stringify(riseCrimson));
+  assert.ok(riseCrimson.longestRow <= 150, 'no crimson board: the longest crimson row on the rise <= 150 px, got ' + riseCrimson.longestRow + ' at y=' + riseCrimson.longestRowY);
   await driver.cdp.send('Page.stopScreencast');
   const rise = { clip: riseInfo.clip, clipState: riseInfo.state, headY: riseInfo.y, fatality: riseInfo.fatality, victimRect: riseInfo.rect, headBaseline: riseInfo.baseline };
   const rect = (rise.victimRect || '').split(',').map(Number);
@@ -294,7 +327,11 @@ try {
   assert.ok(strikeCam.radius <= 8.6, 'the fatality strike lens stays on the sand (radius ≤ 8.6 m), got ' + strikeCam.radius);
   assert.ok(strikeCam.clearanceDeg >= 4, 'the fatality strike frame still clears the horizon by ≥ 4°, got ' + strikeCam.clearanceDeg);
   assert.ok(strikeCam.fov <= windCam.fov, 'the fatality strike tightens or holds the lens, never widens it');
-  await writeFile(shot('arena-fatality-strike-settled-live.png'), await driver.cdp.captureScreenshot());
+  const settledPng = await driver.cdp.captureScreenshot();
+  await writeFile(shot('arena-fatality-strike-settled-live.png'), settledPng);
+  const settledCrimson = crimsonStats(settledPng);
+  console.log('LAST BREATH CRIMSON SETTLED', JSON.stringify(settledCrimson));
+  assert.ok(settledCrimson.pixels <= 200, 'the settled frame keeps the crimson cloth tucked: <= 200 crimson pixels, got ' + settledCrimson.pixels + ' ' + JSON.stringify(settledCrimson));
   phase = 'fatality restore';
   await driver.waitFor(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-fatality') === 'none', 10000, 80, 'fatality never restored to the verdict');
   await sleep(350);
@@ -324,5 +361,5 @@ try {
   console.log('LAST BREATH CROP', JSON.stringify({ rect, ...crop }));
   assert.ok(crop.ratio >= 0.02, 'the fixed victim crop changed at least 2 % of pixels (>24/255) between the wind-up baseline and the rise: ' + JSON.stringify(crop));
   await driver.clearErrorsAndAssertClean('arena fatality');
-  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-lastbreath-rise-live.png','arena-lastbreath-strike-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], verdictClip: {name: rise.clip, state: rise.clipState, baselineY: wind.headY, riseY: rise.headY, crop}, camera: {windup: windCam, strike: strikeCam}, fallen: {windup: wind.fallen, settled: settled.fallen}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity}, crowd: {reaction:strike.reaction, wave:strike.crowdWave} }));
+  console.log(JSON.stringify({ ok: true, screenshots: ['arena-show-clean-live.png','arena-fatality-windup-live.png','arena-lastbreath-rise-live.png','arena-lastbreath-strike-live.png','arena-fatality-strike-live.png','arena-fatality-strike-settled-live.png','arena-fatality-restored-live.png'], verdictClip: {name: rise.clip, state: rise.clipState, baselineY: wind.headY, riseY: rise.headY, crop}, crimson: {rise: riseCrimson, settled: settledCrimson}, camera: {windup: windCam, strike: strikeCam}, fallen: {windup: wind.fallen, settled: settled.fallen}, skinned: {eligible:live.eligible, applied:live.applied, meshes:live.meshes, animators:live.animators, bones:live.bones}, fatality: {attacker:strike.attacker, victim:strike.victim, style:strike.style, move:strike.move, strikeAt, stage:strike.stage, word:strike.wordText, opacity:strike.wordOpacity}, crowd: {reaction:strike.reaction, wave:strike.crowdWave} }));
 } catch (error) { console.error('FAILED AT PHASE:', phase); throw error; } finally { await driver.close(); }

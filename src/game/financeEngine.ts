@@ -98,6 +98,43 @@ export function imperialUpkeep(c: CampaignState, revenue = 0): number {
 }
 
 /* -------------------------------------------------------------------------- */
+/* W2-ECON-98-01 — Household upkeep. The personal purse used to be a one-way  */
+/* faucet: power was bought once and then cost nothing to hold. The court now  */
+/* bills the household every cycle, from `dinarii` only, floored at zero — no  */
+/* debt is created and the fiscus / AMS treasury are never touched.            */
+/* -------------------------------------------------------------------------- */
+
+/** The flat per-cycle cost of keeping the court and household, in DA. */
+export const HOUSEHOLD_UPKEEP_PER_CYCLE = 300;
+
+/**
+ * W2-ECON-98-01: the personal household's standing bill for one cycle, in DA.
+ * A flat HOUSEHOLD_UPKEEP_PER_CYCLE (300 DA) regardless of rank, Dominance or
+ * holdings, so the bill is deterministic and independent of settlement order.
+ * Always a non-negative integer: it does not depend on the purse, so a broke
+ * household is still billed the same amount and the charge is floored at 0.
+ */
+export function personalUpkeep(_campaign: CampaignState): number {
+  return HOUSEHOLD_UPKEEP_PER_CYCLE;
+}
+
+/**
+ * Charge one cycle of household upkeep to `dinarii`, floored at 0. A
+ * non-finite or negative purse is repaired to 0 rather than going negative;
+ * no debt is created and the fiscus, AMS treasury and every other field are
+ * left untouched. Returns the same campaign object when the purse is already
+ * 0 (or nothing would change).
+ */
+export function chargePersonalUpkeep(c: CampaignState): CampaignState {
+  const upkeep = personalUpkeep(c);
+  const raw = c.dinarii;
+  const next = Math.max(0, num(raw) - upkeep);
+  // Comparing against the raw value also repairs a non-finite purse to 0.
+  if (next === raw) return c;
+  return { ...c, dinarii: next };
+}
+
+/* -------------------------------------------------------------------------- */
 /* Aether hoarding. The Aether Grid's `energyStockpile` is the campaign's      */
 /* Aether reserve. Anything above 500 is idle hoard: 5% of the excess is lost  */
 /* each cycle, so a hoarded reserve cannot be carried forever.                 */

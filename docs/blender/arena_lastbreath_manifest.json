@@ -1,7 +1,7 @@
 {
   "schema": "lex-atlantis.arena-lastbreath-clips.v1",
   "generator": "scripts/blender/arena_lastbreath_clips.py",
-  "generatorSha256": "c7ec5b6e6107efb4d6e2ea70d38a4fd9de66a460a37c024679c75c62fb11c211",
+  "generatorSha256": "079b3ecd6440093ece90261a477a8fff02f9e9e4fe1650626ada6be3ce9b21b9",
   "blender": "5.3.1",
   "rebuild": "Blender -b --factory-startup -noaudio -P scripts/blender/arena_lastbreath_clips.py && node scripts/asset-provenance.mjs",
   "fps": 30,
@@ -19,7 +19,7 @@
     {
       "path": "public/models/verdict/arena_lastbreath_citizen.glb",
       "bytes": 56836,
-      "sha256": "e354fa979be02e0fc46d61c178cbc71329b96ebe6c5e7144f1f46efc0989090a",
+      "sha256": "e0e19c487594bd93d76603a84d9b7f7be7592c0012346bf739ea55b18edb991d",
       "sourceRig": {
         "path": "public/models/rigged/civic_citizen_rigged.glb",
         "sha256": "461c8355ec86767f2dcffacddaa5ff13de3d089ead0dd385aceb7c836df8b1b8"
@@ -31,7 +31,13 @@
           "frames": 49,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
         },
         {
           "name": "verdict_shame_writhe",
@@ -39,7 +45,13 @@
           "frames": 52,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
         }
       ],
       "tris": 0,
@@ -48,7 +60,7 @@
     {
       "path": "public/models/verdict/arena_lastbreath_vanguard.glb",
       "bytes": 56892,
-      "sha256": "80b3977cce4a8979cc81d9c7eb9f18f73ba055b8bf3bc408d7c5f5e52e91c8c0",
+      "sha256": "cbe3ae00dd51b19b3632a8afe06d46d107055578a785322a45745367c6c6d82a",
       "sourceRig": {
         "path": "public/models/rigged/madchen_vanguard_rigged.glb",
         "sha256": "06d1ed4be14929eda22dcf4ae065f75b5fdd23461106b55bfaf5465bbd204b2c"
@@ -60,7 +72,13 @@
           "frames": 49,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
         },
         {
           "name": "verdict_shame_writhe",
@@ -68,7 +86,13 @@
           "frames": 52,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
         }
       ],
       "tris": 0,
@@ -77,7 +101,7 @@
     {
       "path": "public/models/verdict/arena_lastbreath_carnifex.glb",
       "bytes": 56808,
-      "sha256": "3694cb3fd7451c2e1c95699b148969a3f2c9045bb6ca846314b5cc373e07fb9b",
+      "sha256": "e90e05f065e510818b4668d38f1b4559c1a903a28ecf2d8d1968b866fe58e82c",
       "sourceRig": {
         "path": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
         "sha256": "13341563d77d1a5f4b06e1341d8dc53adbae2111b8c8bea5795a808348d4dc96"
@@ -89,7 +113,13 @@
           "frames": 49,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
         },
         {
           "name": "verdict_shame_writhe",
@@ -97,7 +127,13 @@
           "frames": 52,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
         }
       ],
       "tris": 0,
@@ -106,7 +142,7 @@
     {
       "path": "public/models/verdict/arena_lastbreath_heir_female.glb",
       "bytes": 56904,
-      "sha256": "26f6fde19c2ddc02fbda6f00cc7acfc14f23de7b02c32e80a16796d8a38fea4b",
+      "sha256": "4efe6ab95410a1106f55e78dae23a68b84431aa5ca2b264922fcca35896234d9",
       "sourceRig": {
         "path": "public/models/rigged/heir_female_rigged.glb",
         "sha256": "c1e604be748cff913b7b9c819a1fe0e7e8904a8e1a246ac26317c55fa067b370"
@@ -118,7 +154,13 @@
           "frames": 49,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
         },
         {
           "name": "verdict_shame_writhe",
@@ -126,7 +168,13 @@
           "frames": 52,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
         }
       ],
       "tris": 0,
@@ -135,7 +183,7 @@
     {
       "path": "public/models/verdict/arena_lastbreath_heir_male.glb",
       "bytes": 57048,
-      "sha256": "9268d42aa07bd7db3d45cd02cfcfbbc51aafd143aa2f168044d3c29cf81d12f8",
+      "sha256": "0c4560523105026724e4ccd7d6ae1ae912cf5505cc2dea741aeab7fc9cb28b7d",
       "sourceRig": {
         "path": "public/models/rigged/heir_male_rigged.glb",
         "sha256": "3a5f4823789b72e3d7728b3d23351f2578fa05420178050a163e58a22aca11c2"
@@ -147,7 +195,13 @@
           "frames": 49,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.453,
+            "head": 0.6486,
+            "upperArmR": 0.8682
+          },
+          "capeWorldTiltRadians": 0.1933
         },
         {
           "name": "verdict_shame_writhe",
@@ -155,7 +209,13 @@
           "frames": 52,
           "fps": 30,
           "tracks": 19,
-          "contactSeconds": 0.45
+          "contactSeconds": 0.45,
+          "peakRadians": {
+            "chest": 0.494,
+            "head": 0.6053,
+            "upperArmR": 0.8184
+          },
+          "capeWorldTiltRadians": 0.1723
         }
       ],
       "tris": 0,

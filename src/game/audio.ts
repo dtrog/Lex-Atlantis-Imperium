@@ -164,6 +164,7 @@ class GothicAudioEngine {
     if (endFreq !== undefined) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
     }
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
@@ -195,6 +196,7 @@ class GothicAudioEngine {
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(filterHz, now);
     filter.frequency.exponentialRampToValueAtTime(Math.max(120, filterHz * 0.55), now + duration);
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
@@ -227,6 +229,7 @@ class GothicAudioEngine {
     filter.frequency.setValueAtTime(frequency, now);
     filter.Q.value = q;
     const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
@@ -262,8 +265,11 @@ class GothicAudioEngine {
       return;
     }
     if (kind === 'footstep') {
-      this.playTone(95, 0.06, 'sine', 0.024, 60);
-      this.playNoise(0.05, 0.02, 420, 1.0);
+      // Heel, then a softer scuff of grit; never the same step twice.
+      const jitter = 0.88 + Math.random() * 0.24;
+      this.playTone(95 * jitter, 0.06, 'sine', 0.024, 60);
+      this.playNoise(0.05, 0.02, 420 * jitter, 1.0);
+      this.playNoise(0.07, 0.011, 1900 * jitter, 0.8, 0.045);
       return;
     }
     if (kind === 'landmark') {
@@ -422,14 +428,19 @@ class GothicAudioEngine {
   public playStep() {
     const jitter = 0.92 + Math.random() * 0.16;
     this.playTone(130 * jitter, 0.08, 'sine', 0.06, 75);
+    this.playNoise(0.06, 0.035, 520 * jitter, 0.9);
+    this.playNoise(0.08, 0.018, 2000 * jitter, 0.8, 0.05);
   }
 
   public playAttack(heavy = false) {
+    const jitter = 0.93 + Math.random() * 0.14;
     if (heavy) {
-      this.playTone(210, 0.22, 'sawtooth', 0.09, 55);
-      this.playTone(95, 0.26, 'triangle', 0.11, 40, 0.02);
+      this.playNoise(0.2, 0.08, 480 * jitter, 0.8);
+      this.playTone(210 * jitter, 0.22, 'sawtooth', 0.08, 55);
+      this.playTone(95 * jitter, 0.26, 'triangle', 0.11, 40, 0.02);
     } else {
-      this.playTone(320, 0.14, 'sawtooth', 0.07, 110);
+      this.playNoise(0.12, 0.07, 1500 * jitter, 1);
+      this.playTone(320 * jitter, 0.14, 'sawtooth', 0.055, 110);
     }
   }
 

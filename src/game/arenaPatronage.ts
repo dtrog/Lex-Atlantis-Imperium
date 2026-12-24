@@ -408,3 +408,37 @@ export function patronRequestConditionLine(request: ArenaPatronRequest): string 
   }
   return `Win under ${label}`;
 }
+
+/**
+ * W2-PSY-98A — the patron request that is on the sand right now, shaped for
+ * the bout HUD (the card bill and the victory sheet). Read-only: it reads the
+ * one `staged` request from `arenaSeason.patronRequests` and hands back its
+ * `requestId` — the same key `combat.arenaSeasonCard.patronRequestId` carries —
+ * so the arena can show the ask only when the staged card is the one being
+ * fought. `requiredVerdict` is the named thumb of a `verdict` condition (or
+ * null for every other condition and for legacy nameless rows).
+ */
+export interface StagedPatronAsk {
+  requestId: string;
+  patronName: string;
+  conditionLine: string;
+  requiredVerdict: SpectacleVerdict | null;
+}
+
+export function stagedPatronAsk(campaign: CampaignState): StagedPatronAsk | null {
+  const requests = campaign?.arenaSeason?.patronRequests;
+  if (!Array.isArray(requests)) return null;
+  const request = requests.find((entry) => entry && entry.status === 'staged');
+  if (!request) return null;
+  const named = request.requiredVerdict;
+  const requiredVerdict =
+    request.condition === 'verdict' && (named === 'slay' || named === 'humiliate' || named === 'spare')
+      ? named
+      : null;
+  return {
+    requestId: request.id,
+    patronName: request.patronName,
+    conditionLine: patronRequestConditionLine(request),
+    requiredVerdict,
+  };
+}

@@ -24,6 +24,7 @@ import { planNationDispatch } from './livingWorld/nationAgency';
 import { planCharacterDispatch } from './livingWorld/characterAgency';
 import { stepLivingWorld } from './livingWorld/step';
 import { createInitialCampaign } from './strategyEngine';
+import { interactWithCitizen } from './lifeSimEngine';
 import type {
   AutonomousAgent,
   CampaignState,
@@ -561,6 +562,27 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(result.ok, false);
   assert.equal(result.state, legacy);
 }],
+  ['Wave 99 — an extortion cycle stamp survives applyWorldEffects', () => {
+  const seed = fixture();
+  const prepared = fixture({
+    ethicalScore: 50,
+    characterStats: { ...seed.characterStats, charisma: 10, cunning: 10 },
+    civicSkills: { ...seed.civicSkills, persuasion: 5 },
+  });
+  const extorted = interactWithCitizen(prepared, 'ag1', 'extort');
+  assert.equal(extorted.success, true, extorted.summary);
+  const stamped = extorted.state.autonomousAgents.find((a) => a.id === 'ag1')!;
+  const stamp = stamped.relationship.lastCoercedCycle;
+  const affinity = stamped.relationship.affinity;
+  assert.equal(stamp, extorted.state.cycle);
+  const afterEffect = applyWorldEffects(extorted.state, { agent: { agentId: 'ag1', affinity: -12 } }, makeDeps('hegemon'), 'wave99');
+  const agent = afterEffect.autonomousAgents.find((a) => a.id === 'ag1')!;
+  assert.equal(agent.relationship.lastCoercedCycle, stamp, 'applyAgentEffect must not drop the stamp');
+  assert.equal(agent.relationship.affinity, affinity - 12, 'the delta still applies');
+  const second = interactWithCitizen(afterEffect, 'ag1', 'extort');
+  assert.equal(second.success, false, 'second extortion in the same cycle is still refused');
+  assert.match(second.summary, /already been preyed on this cycle/);
+}],
 ];
 
 
@@ -578,7 +600,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('livingWorldModel.test.ts — 16 cases', async () => {
+test('livingWorldModel.test.ts — 17 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

@@ -334,6 +334,39 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   animator.dispose();
   assert.equal(animator.isRunning, false);
 }],
+  ['the Last Breath cape hangs with gravity: world tilt stays under 30 degrees through both verdict clips', async () => {
+  // Before the Wave-99 cape re-author (additive torso pitch inherited), the live
+  // 0.05 s sampling peaked at 108.0° on last_breath and 98.9° on shame_writhe.
+  for (const name of VERDICT_NAMES) {
+    const rig = await loadRigged('citizen');
+    const built = buildSkinnedCastClips(rig, 'humanoid');
+    assert.ok(built);
+    built.verdictClips = prepareVerdictClips((await loadVerdict('citizen')).animations, rig, built);
+    const animator = new SkinnedCastAnimator(rig, built, { getState: () => 'defeat' }, 0);
+    for (let i = 0; i < 60; i += 1) animator.update(0.05, false);
+    rig.updateMatrixWorld(true);
+    const cape = rig.getObjectByName('cape');
+    assert.ok(cape, 'the rig has a cape bone');
+    const baseline = cape.getWorldQuaternion(new THREE.Quaternion()).clone();
+    assert.equal(animator.playVerdictClip(name), true);
+    const duration = VERDICT_CLIP_DURATIONS[name];
+    const samples = Math.ceil((duration + 0.05) / 0.05);
+    let peak = 0;
+    let peakAt = 0;
+    for (let i = 1; i <= samples; i += 1) {
+      animator.update(0.05, false);
+      rig.updateMatrixWorld(true);
+      const tilt = cape.getWorldQuaternion(new THREE.Quaternion()).angleTo(baseline);
+      if (tilt > peak) { peak = tilt; peakAt = i * 0.05; }
+    }
+    const degrees = (peak * 180) / Math.PI;
+    assert.ok(
+      degrees <= 30,
+      `${name}: cape world tilt peaks at ${degrees.toFixed(1)}° (${peak.toFixed(3)} rad) at ${peakAt.toFixed(2)} s, above the 30° ceiling`,
+    );
+    animator.dispose();
+  }
+}],
   ['the animator probe reports attack variant, duration and the authored contact key from the live snapshot', async () => {
   const rig = await loadRigged('executioner');
   const built = buildSkinnedCastClips(rig, 'humanoid');
@@ -396,7 +429,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('verdictClips.test.ts — 9 cases', async () => {
+test('verdictClips.test.ts — 10 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

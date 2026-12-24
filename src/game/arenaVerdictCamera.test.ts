@@ -346,7 +346,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(src, /data-band-share=\{VERDICT_POSTER\.bandShare\[fatalityCine\.kind\]\}/);
   assert.match(src, /height: `\$\{\(VERDICT_POSTER\.bandShare\[fatalityCine\.kind\] \* 100\)\.toFixed\(1\)\}vh`/);
   assert.doesNotMatch(src, /top-\[7vh\]/, 'the old viewport-relative top offset is gone');
-  assert.match(src, /'min\(13vw, 13\.2vh, 190px\)'/, 'FATALITY word is capped in vh as well as vw');
+  assert.match(src, /'min\(22vw, 19vh, 280px\)'/, 'the short MORS word is capped in vh as well as vw (V97-01: the old 13.2vh cap painted it 397 px wide)');
   assert.match(src, /'min\(9\.6vw, 11vh, 156px\)'/, 'HUMILIATION word is capped in vh as well as vw');
   assert.match(src, /layoutVerdictDuel\(fatalityCine\.attackerName, verdictDuelVerb, fatalityCine\.victimName,/);
   assert.match(src, /verdictDuelLayout\.lines\.map\(/);

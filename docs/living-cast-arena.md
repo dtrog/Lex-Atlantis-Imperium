@@ -3,6 +3,8 @@
 The 3D Imperium now presents one high-resolution cast from palace to sand: the sovereign, consort, heirs, slaves, battle allies, war hound, arena lion, guards, office keepers and amphitheatre spectators all use Blender-authored GLB meshes. The old low-poly placeholders are hidden when a replacement is attached, and every eligible actor root reports full coverage at runtime.
 
 > **Later pass:** the cast now uses skinned rigs and six bone clips in the world, Amphitheatrum, skirmish and race. The current skeleton guide is [skeletal cast animation](skeletal-cast-animation.md); the geometry, cast, gear and dice details below remain the foundation.
+>
+> **Immersive cast pass (later again):** six new textured adults join the roster — see §5 below for where they are cast, the new crowd seats, sprites, preload budget and re-verification.
 
 ![High-resolution sovereign, spouse/heir slots and retainers in the Civic Quarter](screenshots/highres-cast-overview-live.png)
 
@@ -79,3 +81,43 @@ Read the stills as proof of the current interface at 1440×900: `screenshots/hig
 - The d100 is a presentation of the engine's committed roll, not a physics simulation. No rules, save schema field or combat RNG changed for the dice. The arena camera change is visual only. The world's native browser fullscreen caveat remains the CSS-fallback behaviour documented in `living-atmosphere.md`. The separate **Full Screen Battle** control and its Clean Field declutter are documented in [arena clarity and full-screen battles](arena-clarity-and-fullscreen.md); headless Chrome again verified the edge-to-edge fallback, not the native top-layer transition.
 
 The prepass originals and earlier deliverables remain untouched: `living-atmosphere.md`, `living-world-motion.md`, `atlantis-aether-eclipse.md`, `aether-eclipse-overture.md` and `blender-mcp.md`.
+
+## 5 · Immersive cast pass — six textured adults, new crowd seats and sprite effects
+
+> **Immersive cast pass (later).** `HIGH_RES_CAST_MODELS` grew from 9 to **15** ids. Six new original, textured, sexed adult characters are wired into the battle cast and the amphitheatre; the shared skeleton, clip builder and animator are unchanged. The new rigs and clips are covered in [§6 of the skeletal animation guide](skeletal-cast-animation.md#6--immersive-cast-pass--six-new-adults-on-the-same-six-clips).
+
+| Runtime id | Character | Sex · age | bbox height | Triangles | Rigged GLB |
+| :--- | :--- | :---: | ---: | ---: | ---: |
+| `murmillo_bulwark` | Murmillo Bulwark | M · 38 | 1.94 m | 17,275 | 1,434,308 B |
+| `retiarius_netcaster` | Retiarius Netcaster | M · 26 | 1.80 m | 17,491 | 1,413,060 B |
+| `barbarian_warlord` | Barbarian Warlord | M · 57 | 2.02 m | 17,501 | 1,492,020 B |
+| `speculatrix_shade` | Speculatrix Shade | F · 31 | 1.7511 m | 16,443 | 1,327,256 B |
+| `praetoria_sentinel` | Praetoria Sentinel | F · 43 | 1.9805 m | 17,861 | 1,400,436 B |
+| `matrona_consort` | Matrona Consort | F · 54 | 1.7208 m | 17,890 | 1,332,216 B |
+
+Each has one skinned mesh, one skin, 19 humanoid joints (including `cape`), no baked animations, 7–9 embedded textures and 12–15 primitives; rigged files sit at `public/models/rigged/<id>_rigged.glb`, unrigged twins at `public/models/<id>.glb`. Exact bytes, md5s and triangle counts are in `docs/blender/immersive_cast_male_manifest.json` and `docs/blender/immersive_cast_female_manifest.json`. The brief is `docs/art/immersive-cast/brief.json`.
+
+### Cast, crowd and scaling
+
+- **`highResCastHeight(modelId, rigScale)`** replaces the flat 1.85 m for the new bodies: 1.94, 1.80, 2.02, 1.7511, 1.9805 and 1.7208 m (lion 2.03, hound 1.70, others fall back to 1.85) × rig scale. Both the battle attach path and the world's `refreshLivingCast` use it, so the 2.02 m Warlord and 1.7208 m Matrona read at their real heights.
+- **Turn-based / skirmish casting** lives in `skeletalModelForCombatUnit` in `CombatArena3D.tsx`. Non-spectator battles route archetype + recorded gender to the new cast (murmillo/sentinel → `murmillo_bulwark` / `praetoria_sentinel`; retiarius → `retiarius_netcaster` / `speculatrix_shade`; barbarian warlord → `barbarian_warlord`; non-slave barbarian raider → by gender; female praetorian/citadel sentinel → `praetoria_sentinel`; speculatrix and female/unspecified shadow_agent/infiltrator → `speculatrix_shade`; female spouse → `matrona_consort`; male `slave_*` → `retiarius_netcaster`). Pinned mappings stay: female citizen → `vanguard`, male spouse → `citizen`, heirs/Mädchen → heir models, race entrants unchanged. The spectator arena show passes `verdictSafe = Boolean(combat.spectacle)` and keeps the legacy cast, because none of the six new rigs accepts the five old `last_breath` companions (first/last pose check) and the show's fatality test pins the roster `citizen,executioner,hound,lion`. The test therefore passes unedited; the six new bodies are used in campaign battles and in the world.
+- **Amphitheatre world**: the sand duel's murmillo and retiarius now use `murmillo_bulwark` and `retiarius_netcaster`; six of the ten mob seats became `speculatrix_shade`, `murmillo_bulwark`, `praetoria_sentinel`, `matrona_consort`, `barbarian_warlord` and `retiarius_netcaster`, with placard gear anchors (`gearAt`) adjusted to the new chests. The other four mob seats, the Imperator, citizens, followers and agents keep their old ids. Changes are confined to the `arenaMobSpecs` table and two `userData.highResModel` assignments in `ImperiumWorld3DView.tsx`.
+
+### Effects, footsteps and preload budget
+
+- **`combatVfx3d.ts`** now tries the new woodcut sprites `/textures/immersive-vfx/vfx_dust_256.png`, `vfx_blood_mist_256.png` and `vfx_slash_512.png` with `TextureLoader`; the existing canvas puff / torus geometry is the fallback until load and if a request fails. Dust uses normal blending at 0.45 peak opacity; blood is tinted `#65101b`, normal blending, ≤ 0.6 s; the slash is a 1.44 m plane additive-tinted by the element colour (no torus wrap). Textures and the flat plane are disposed with the manager. `vfx_spark_256.png` is ready but not wired; the existing hit-burst/rune canvases are unchanged.
+- **Arena footsteps**: the single `arenaAudio.playArenaVisualEvent(ev, { includeMove: true })` call now schedules `move_step` on `move` events. Offline mock-AudioContext replay of a tactical skirmish (41 events incl. 10 `move`): +10 cues and +4 rendered voices; peak active voices stayed **36 < 40**, zero cap drops, and attack/hit voicing stayed identical (23 of 28 throttled by cue min-gap, 0 by the cap). The arena show emits no `move` visual events, so its mix is unchanged.
+- **Preload cost**: `preload()` still fetches every model and verdict companion at boot — now **20 files, 15,011,308 B raw / 7,013,791 B gzip-6**, versus 6,612,012 B / 2,186,091 B before. The six new rigs account for 8,399,296 B raw / 4,827,700 B gzip (56 % of raw bytes); there is no lazy loading or eviction. In Chrome on the local server all 20 began 1313–1316 ms after navigation and finished within 232 ms (new rigs 202–232 ms, old 96–175 ms; DOMContentLoaded 647 ms). Cold-network/phone cost is not measured.
+
+### Re-verified after the pass
+
+`npm run lint` pass, `npm test` 261 pass / 0 fail, `npm run test:parity` PARITY OK (261 files, raw 25630/25630, lexical 25630/25630, nameChecks 2686, problems 0), `npm run build` pass, `npm run asset:check` pass (16 manifests, 133 artifacts, 0 mismatches). `tests/e2e/highres-cast-arena.mjs` now expects all fifteen loaded ids; it passed with cast **35/35**, mob **11/11**, 7 gear ids, three retinue members / 3 lifted props and 51 skeletal animators (49 moving, motion 0.07398, 189 arena skinned meshes). `skeletal-arena.mjs` passed (50 animators, 189 meshes, 7 phases, clips idle/move/attack/hit/block/defeat); `skeletal-battle.mjs` passed with roster `citizen,murmillo_bulwark,hound,vanguard,executioner,speculatrix_shade` (9/9 skinned, 153 meshes, max bone step 0.02286); `arena-fatality.mjs` passed unedited with roster `citizen,executioner,hound,lion` and the victim's `last_breath` overlay. All ran with `E2E_CHROME_NO_SANDBOX=1` against the production build.
+
+New-name evidence stills: [immersive-cast-arena-duel-live.png](screenshots/immersive-cast-arena-duel-live.png) (world duel mid-bout with the new Murmillo/Retiarius), [immersive-cast-battle-live.png](screenshots/immersive-cast-battle-live.png) (skirmish during attack/hit), [immersive-cast-arena-crowd-live.png](screenshots/immersive-cast-arena-crowd-live.png) (new crowd seats), [immersive-cast-fatality-rise-live.png](screenshots/immersive-cast-fatality-rise-live.png) (verdict `last_breath` on the legacy-gated show) and [immersive-cast-retinue-live.png](screenshots/immersive-cast-retinue-live.png). The existing e2e frames with old names were refreshed by the same runs.
+
+### Limits from this pass
+
+- **No verdict companions for the six new bodies.** They have no `verdictUrl`; their condemned pose is the procedural `defeat`. Spectator shows avoid the issue by keeping the verdict-capable legacy cast (see above).
+- **Procedural defeat dips a foot**: on the six new rigs the shared defeat clip lets a foot reach −0.16 to −0.20 m below the floor briefly; the older citizen control reaches −0.137. Idle, move, attack, hit and block keep both feet at 0.074–0.18 m above the floor, the root returns exactly to rest after defeat, and no NaN appeared in 252 tracks × 12,659 samples per rig.
+- **Walk-speed clamp is still exceeded by most movers** (t7 pace probe, temporary instrumentation removed): in the city 995 of 1,107 samples were below 0.6× and 72 above (sovereign up to 5.4 m/s = 4.10×); in the amphitheatre 84 above (new Murmillo/Retiarius up to 3.19 m/s = 2.33×/2.24×, only 8 of 57 samples in range); in the skirmish 23 above (sovereign lunge up to 18.35 m/s = 13.93×; new Murmillo/Retiarius 4 of 25 / 4 of 24 in range). Many low samples are idle drift, but the fast city/arena motion still saturates the 0.6–1.8× clamp and feet will slide there. Not introduced by this pass (old cast showed the same) and not fixed here.
+- `preload()` cost is paid up front; localhost timing says nothing about a slow phone network. The sprite effects were verified by unit tests and the browser capture, not by a pixel diff of each new sprite in isolation.

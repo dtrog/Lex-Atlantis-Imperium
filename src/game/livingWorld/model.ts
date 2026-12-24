@@ -1180,6 +1180,9 @@ function applyAgentEffect(
             finiteNumber(agent.psyche ?? 100) + deltaClampedValue(effect.psyche)
           ),
     relationship: {
+      // Wave 99 (W2-CRIME-ECON-98A): keep every existing relationship stamp
+      // (notably `lastCoercedCycle`) — an effect rebuilds only what it moves.
+      ...(relationship ?? {}),
       affinity: clamp(
         finiteNumber(relationship?.affinity) + deltaClampedValue(effect.affinity),
         -100,

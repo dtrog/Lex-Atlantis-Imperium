@@ -1,0 +1,1198 @@
+{
+ "schema": "lex-atlantis/immersive-cast-textures/1",
+ "generator": "scripts/gimp/immersive_cast_textures.py",
+ "generatorSha256": "bcb89376b0f10f92bb4e2dc74d34250f9b68c3603020e350d963334b23bf23fc",
+ "tool": "GIMP 3.2.8 batch Python-Fu",
+ "rebuildCommand": "/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_textures.py').read())\" --quit",
+ "sourceProvider": "google-sub gemini-3.1-flash-image; prompts in docs/art/immersive-cast/source_prompts.json",
+ "notes": [
+  "wrapRatio: wrap-edge luma step over mean interior step. cutRatio: step across the blended minimum-error cut over mean interior step. 1.0 means no excess.",
+  "wrapOverLocal: wrap step over the mean of the 32 nearest columns/rows; informational, not gated.",
+  "Gates: wrapStep <= 1.05 x interiorMaxStep on the encoded file; cutRatio <= 2.0; sprites need zero-alpha corners and >= 8 px clear border.",
+  "A low cutRatio can also come from the 5 px feather, so it does not exclude a faint soft line along the cut.",
+  "metallicRoughness maps hold absolute roughness in G; use roughnessFactor 1 and keep metallicFactor from the brief.",
+  "Base maps carry a second script-made print layer (enrich): weave, tooling, rivets, patina and wear; normal and roughness maps include its relief.",
+  "Normal maps are OpenGL (+Y), as glTF and three.js expect.",
+  "Sprites are full-opacity straight alpha; apply the brief's peak opacity at runtime."
+ ],
+ "sources": [
+  {
+   "path": "docs/art/immersive-cast/source_ic_basalt_wool.jpg",
+   "bytes": 1057108,
+   "sha256": "f9a611db58ac8589c701d6fa0f9e32077d23e4523196221e26a61fae7f796d6c"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_blackened_steel.jpg",
+   "bytes": 893080,
+   "sha256": "a9c3352dd40c0b08eb4ea0977d67d7bb73dc9bbe5a6f4e0127263548c87dd36e"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_bronze_filigree.jpg",
+   "bytes": 1478806,
+   "sha256": "2d25b33ff6537cd9f9a70ea5f61878a18fb25c4af3e4478fcf91a7bd6126a4fd"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_ember_ink.jpg",
+   "bytes": 1128025,
+   "sha256": "d02b37087735eaeb06e726eefcb19b7df99a1b971f79d86ee8f331cc68ca52ba"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_frost_fur.jpg",
+   "bytes": 1003320,
+   "sha256": "08f4bf57d70816ad64bd9d3b239dc2b0fe9b64d935139a2f179fa41aed25eacb"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_holo_glyph.jpg",
+   "bytes": 765792,
+   "sha256": "34d8513a10c1448fb819b934dcbe2816021de94442eb49512c7cd7b86a0b1154"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_honed_steel.jpg",
+   "bytes": 938238,
+   "sha256": "80a95ed7835c04b66e5d7204e921143d645f01b9d150ffd7e47f75bead6de699"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_ink_twill.jpg",
+   "bytes": 1206250,
+   "sha256": "55ab14edfb77f52dd5d44948d75873d0fedbaed2c670c7911b49b4603114b98c"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_ivory_linen.jpg",
+   "bytes": 1243106,
+   "sha256": "7d8b80eef20103b858f3e8ec5d372269fd0d48cecfd5e335c9f5f9976f5a65dc"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_oxblood_felt.jpg",
+   "bytes": 1078869,
+   "sha256": "756114ed6dad45164646ada4d234d1db9b36a8193bc1b9b339d6a604d09904a5"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_skin_hatch.jpg",
+   "bytes": 580647,
+   "sha256": "edde579edb497a65102a62479425286378ca5ea7e5b92c1430e094f702ed485b"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_ic_umber_leather.jpg",
+   "bytes": 1182657,
+   "sha256": "4d2b7fc316555ee7f621ba6f96d9beddab87a99a98b94881053c47509fb11362"
+  },
+  {
+   "path": "docs/art/immersive-cast/source_vfx_spark.jpg",
+   "bytes": 466766,
+   "sha256": "f50e7a7966945531a6974ba7fa6f071cd0d662fd636b802b4c94bfd06fd57e06"
+  }
+ ],
+ "files": [
+  {
+   "path": "public/textures/immersive-cast/ic_ink_twill_1024.jpg",
+   "bytes": 360449,
+   "sha256": "9fecd4806930492382a79538442647c84b547862ffd423065d132ecc0ad1271f",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_ink_twill.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.061,
+    "wrapOverLocalV": 1.098,
+    "wrapStepU": 7.075,
+    "wrapStepV": 6.857,
+    "interiorStepU": 6.106,
+    "interiorStepV": 5.15,
+    "interiorMaxStepU": 7.731,
+    "interiorMaxStepV": 7.067,
+    "blockStepU": 6.675,
+    "blockStepV": 5.645,
+    "wrapRatioU": 1.159,
+    "wrapRatioV": 1.331,
+    "lumaP1": 3.1,
+    "lumaP50": 18.9,
+    "lumaP99": 74.1,
+    "lumaMin": 0.1,
+    "lumaMax": 128.5,
+    "meanRgb": [
+     21.5,
+     23.4,
+     33.8
+    ],
+    "periodPx": [
+     896,
+     896
+    ],
+    "cutRatio": [
+     0.66,
+     0.69
+    ],
+    "preEncodeWrapRatio": [
+     1.163,
+     1.331
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_basalt_wool_1024.jpg",
+   "bytes": 304573,
+   "sha256": "e962ebd2d7f6e4f7938c8a91991e0576737e3ec6d2712624d38f565fe81ac637",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_basalt_wool.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.475,
+    "wrapOverLocalV": 1.288,
+    "wrapStepU": 6.502,
+    "wrapStepV": 5.406,
+    "interiorStepU": 4.812,
+    "interiorStepV": 3.851,
+    "interiorMaxStepU": 6.781,
+    "interiorMaxStepV": 5.149,
+    "blockStepU": 4.956,
+    "blockStepV": 4.345,
+    "wrapRatioU": 1.351,
+    "wrapRatioV": 1.404,
+    "lumaP1": 10.8,
+    "lumaP50": 28.4,
+    "lumaP99": 53.4,
+    "lumaMin": 3.1,
+    "lumaMax": 62.4,
+    "meanRgb": [
+     30.4,
+     29.3,
+     37.7
+    ],
+    "periodPx": [
+     895,
+     867
+    ],
+    "cutRatio": [
+     0.362,
+     0.559
+    ],
+    "preEncodeWrapRatio": [
+     1.365,
+     1.329
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_basalt_wool_normal_512.jpg",
+   "bytes": 169386,
+   "sha256": "b0861b57ef25d234bb6aa9c7f78efd2c3341d88a048b3bb736804b67700e958f",
+   "width": 512,
+   "height": 512,
+   "role": "normal-opengl",
+   "source": "docs/art/immersive-cast/source_ic_basalt_wool.jpg",
+   "checks": {
+    "wrapOverLocalU": 0.974,
+    "wrapOverLocalV": 1.123,
+    "wrapStepU": 9.465,
+    "wrapStepV": 12.144,
+    "interiorStepU": 10.139,
+    "interiorStepV": 10.487,
+    "interiorMaxStepU": 16.59,
+    "interiorMaxStepV": 13.3,
+    "blockStepU": 10.857,
+    "blockStepV": 11.458,
+    "wrapRatioU": 0.934,
+    "wrapRatioV": 1.158,
+    "lumaP1": 92.9,
+    "lumaP50": 136.1,
+    "lumaP99": 183.2,
+    "lumaMin": 67.4,
+    "lumaMax": 206.0,
+    "meanRgb": [
+     127.4,
+     127.3,
+     247.1
+    ],
+    "periodPx": [
+     895,
+     867
+    ],
+    "cutRatio": [
+     0.362,
+     0.559
+    ],
+    "preEncodeWrapRatio": [
+     0.874,
+     1.046
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_oxblood_felt_1024.jpg",
+   "bytes": 438320,
+   "sha256": "2fc5c0470093685ef69b9c81c553282f54dd45675cfadf43e9d30daab84c841e",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_oxblood_felt.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.179,
+    "wrapOverLocalV": 1.157,
+    "wrapStepU": 5.007,
+    "wrapStepV": 5.175,
+    "interiorStepU": 4.344,
+    "interiorStepV": 4.732,
+    "interiorMaxStepU": 5.687,
+    "interiorMaxStepV": 6.099,
+    "blockStepU": 4.68,
+    "blockStepV": 4.965,
+    "wrapRatioU": 1.153,
+    "wrapRatioV": 1.094,
+    "lumaP1": 20.7,
+    "lumaP50": 42.5,
+    "lumaP99": 69.1,
+    "lumaMin": 12.9,
+    "lumaMax": 104.3,
+    "meanRgb": [
+     92.6,
+     27.7,
+     34.6
+    ],
+    "periodPx": [
+     863,
+     902
+    ],
+    "cutRatio": [
+     0.787,
+     0.853
+    ],
+    "preEncodeWrapRatio": [
+     1.104,
+     1.046
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+   "bytes": 532720,
+   "sha256": "760ae727c1a56ba791e17f227b5b7d17705c06be65bc0d602022bfdde3068615",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_ivory_linen.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.662,
+    "wrapOverLocalV": 1.615,
+    "wrapStepU": 35.975,
+    "wrapStepV": 34.869,
+    "interiorStepU": 19.932,
+    "interiorStepV": 20.315,
+    "interiorMaxStepU": 39.287,
+    "interiorMaxStepV": 102.357,
+    "blockStepU": 31.28,
+    "blockStepV": 31.79,
+    "wrapRatioU": 1.805,
+    "wrapRatioV": 1.716,
+    "lumaP1": 77.5,
+    "lumaP50": 174.0,
+    "lumaP99": 243.7,
+    "lumaMin": 34.7,
+    "lumaMax": 254.2,
+    "meanRgb": [
+     185.9,
+     169.7,
+     140.9
+    ],
+    "periodPx": [
+     922,
+     919
+    ],
+    "cutRatio": [
+     0.851,
+     0.79
+    ],
+    "preEncodeWrapRatio": [
+     1.818,
+     1.718
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_umber_leather_1024.jpg",
+   "bytes": 534227,
+   "sha256": "5e7447687e2e7f9ac7e6cdda37577cafa88eb5134860ce2b0be90cbe94a4fe9a",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_umber_leather.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.128,
+    "wrapOverLocalV": 1.039,
+    "wrapStepU": 7.948,
+    "wrapStepV": 9.417,
+    "interiorStepU": 7.888,
+    "interiorStepV": 10.08,
+    "interiorMaxStepU": 11.343,
+    "interiorMaxStepV": 13.404,
+    "blockStepU": 8.104,
+    "blockStepV": 10.157,
+    "wrapRatioU": 1.008,
+    "wrapRatioV": 0.934,
+    "lumaP1": 27.0,
+    "lumaP50": 64.1,
+    "lumaP99": 109.3,
+    "lumaMin": 10.1,
+    "lumaMax": 151.0,
+    "meanRgb": [
+     89.8,
+     58.5,
+     40.0
+    ],
+    "periodPx": [
+     913,
+     924
+    ],
+    "cutRatio": [
+     0.761,
+     0.669
+    ],
+    "preEncodeWrapRatio": [
+     0.976,
+     0.926
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_umber_leather_normal_512.jpg",
+   "bytes": 175847,
+   "sha256": "9c1e3c5b409b6eda24f94429fb1fbe0dd4091234524cab5ba7943338ccff3e37",
+   "width": 512,
+   "height": 512,
+   "role": "normal-opengl",
+   "source": "docs/art/immersive-cast/source_ic_umber_leather.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.039,
+    "wrapOverLocalV": 1.025,
+    "wrapStepU": 11.39,
+    "wrapStepV": 18.242,
+    "interiorStepU": 11.499,
+    "interiorStepV": 19.978,
+    "interiorMaxStepU": 16.153,
+    "interiorMaxStepV": 25.914,
+    "blockStepU": 12.944,
+    "blockStepV": 20.544,
+    "wrapRatioU": 0.99,
+    "wrapRatioV": 0.913,
+    "lumaP1": 89.0,
+    "lumaP50": 136.5,
+    "lumaP99": 182.3,
+    "lumaMin": 63.3,
+    "lumaMax": 207.0,
+    "meanRgb": [
+     127.5,
+     127.5,
+     248.6
+    ],
+    "periodPx": [
+     913,
+     924
+    ],
+    "cutRatio": [
+     0.761,
+     0.669
+    ],
+    "preEncodeWrapRatio": [
+     0.906,
+     0.878
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_umber_leather_rough_512.jpg",
+   "bytes": 79392,
+   "sha256": "1de640047f22248432e42dd5a050bddd60ab0f5fdf1dfd2c4f4d9c82ff5bfb49",
+   "width": 512,
+   "height": 512,
+   "role": "metallicRoughness",
+   "source": "docs/art/immersive-cast/source_ic_umber_leather.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.463,
+    "wrapOverLocalV": 1.21,
+    "wrapStepU": 2.094,
+    "wrapStepV": 2.225,
+    "interiorStepU": 1.573,
+    "interiorStepV": 2.004,
+    "interiorMaxStepU": 2.762,
+    "interiorMaxStepV": 2.784,
+    "blockStepU": 2.213,
+    "blockStepV": 2.441,
+    "wrapRatioU": 1.331,
+    "wrapRatioV": 1.11,
+    "lumaP1": 191.3,
+    "lumaP50": 196.4,
+    "lumaP99": 203.5,
+    "lumaMin": 186.8,
+    "lumaMax": 211.1,
+    "meanRgb": [
+     254.3,
+     173.4,
+     254.3
+    ],
+    "periodPx": [
+     913,
+     924
+    ],
+    "cutRatio": [
+     0.761,
+     0.669
+    ],
+    "preEncodeWrapRatio": [
+     0.904,
+     0.887
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_frost_fur_1024.jpg",
+   "bytes": 650954,
+   "sha256": "7b6ff45eec673a98a228cf006682e0eae34af07bf62ecf5c6fbbe029800db2a0",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_frost_fur.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.066,
+    "wrapOverLocalV": 0.934,
+    "wrapStepU": 22.707,
+    "wrapStepV": 10.426,
+    "interiorStepU": 21.703,
+    "interiorStepV": 11.14,
+    "interiorMaxStepU": 27.666,
+    "interiorMaxStepV": 14.36,
+    "blockStepU": 21.223,
+    "blockStepV": 10.355,
+    "wrapRatioU": 1.046,
+    "wrapRatioV": 0.936,
+    "lumaP1": 10.1,
+    "lumaP50": 52.9,
+    "lumaP99": 158.2,
+    "lumaMin": 0.0,
+    "lumaMax": 247.5,
+    "meanRgb": [
+     59.3,
+     59.2,
+     64.2
+    ],
+    "periodPx": [
+     811,
+     860
+    ],
+    "cutRatio": [
+     0.88,
+     1.394
+    ],
+    "preEncodeWrapRatio": [
+     1.066,
+     1.0
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_frost_fur_normal_512.jpg",
+   "bytes": 173549,
+   "sha256": "5e6a1a785b9f264f735694c675263b3facfbb2ee7536a1be7580f717c5d0dc98",
+   "width": 512,
+   "height": 512,
+   "role": "normal-opengl",
+   "source": "docs/art/immersive-cast/source_ic_frost_fur.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.009,
+    "wrapOverLocalV": 1.216,
+    "wrapStepU": 15.04,
+    "wrapStepV": 8.435,
+    "interiorStepU": 12.721,
+    "interiorStepV": 7.132,
+    "interiorMaxStepU": 18.722,
+    "interiorMaxStepV": 9.488,
+    "blockStepU": 12.737,
+    "blockStepV": 8.498,
+    "wrapRatioU": 1.182,
+    "wrapRatioV": 1.183,
+    "lumaP1": 96.3,
+    "lumaP50": 136.1,
+    "lumaP99": 173.9,
+    "lumaMin": 62.6,
+    "lumaMax": 200.6,
+    "meanRgb": [
+     127.5,
+     127.5,
+     244.3
+    ],
+    "periodPx": [
+     811,
+     860
+    ],
+    "cutRatio": [
+     0.88,
+     1.394
+    ],
+    "preEncodeWrapRatio": [
+     1.181,
+     0.996
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_bronze_filigree_1024.jpg",
+   "bytes": 840162,
+   "sha256": "f989de524a96808daf168879e46d112aa1dca495294246da1128f82d245a2541",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_bronze_filigree.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.149,
+    "wrapOverLocalV": 1.198,
+    "wrapStepU": 21.315,
+    "wrapStepV": 18.983,
+    "interiorStepU": 15.848,
+    "interiorStepV": 15.556,
+    "interiorMaxStepU": 63.212,
+    "interiorMaxStepV": 65.366,
+    "blockStepU": 15.531,
+    "blockStepV": 16.291,
+    "wrapRatioU": 1.345,
+    "wrapRatioV": 1.22,
+    "lumaP1": 46.4,
+    "lumaP50": 133.8,
+    "lumaP99": 167.6,
+    "lumaMin": 24.5,
+    "lumaMax": 214.4,
+    "meanRgb": [
+     150.3,
+     121.3,
+     61.5
+    ],
+    "periodPx": [
+     906,
+     913
+    ],
+    "cutRatio": [
+     0.617,
+     0.597
+    ],
+    "preEncodeWrapRatio": [
+     1.371,
+     1.235
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_bronze_filigree_normal_512.jpg",
+   "bytes": 214685,
+   "sha256": "6a36136db78f7a2d5bdb3cb32f4c472bd0b7a378f29f81ef1433e2e5c6a2bd2b",
+   "width": 512,
+   "height": 512,
+   "role": "normal-opengl",
+   "source": "docs/art/immersive-cast/source_ic_bronze_filigree.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.024,
+    "wrapOverLocalV": 1.254,
+    "wrapStepU": 14.534,
+    "wrapStepV": 27.635,
+    "interiorStepU": 14.789,
+    "interiorStepV": 26.436,
+    "interiorMaxStepU": 30.218,
+    "interiorMaxStepV": 97.248,
+    "blockStepU": 15.863,
+    "blockStepV": 27.151,
+    "wrapRatioU": 0.983,
+    "wrapRatioV": 1.045,
+    "lumaP1": 72.0,
+    "lumaP50": 136.3,
+    "lumaP99": 196.9,
+    "lumaMin": 56.4,
+    "lumaMax": 215.0,
+    "meanRgb": [
+     127.5,
+     127.5,
+     241.1
+    ],
+    "periodPx": [
+     906,
+     913
+    ],
+    "cutRatio": [
+     0.617,
+     0.597
+    ],
+    "preEncodeWrapRatio": [
+     0.951,
+     1.043
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_bronze_filigree_rough_512.jpg",
+   "bytes": 120520,
+   "sha256": "4021a52d4ea734d92db32ebd0fb41627bda3afc2bafc6a6ce5eb606b567380b1",
+   "width": 512,
+   "height": 512,
+   "role": "metallicRoughness",
+   "source": "docs/art/immersive-cast/source_ic_bronze_filigree.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.088,
+    "wrapOverLocalV": 1.359,
+    "wrapStepU": 4.056,
+    "wrapStepV": 4.323,
+    "interiorStepU": 3.79,
+    "interiorStepV": 3.732,
+    "interiorMaxStepU": 12.839,
+    "interiorMaxStepV": 13.204,
+    "blockStepU": 4.158,
+    "blockStepV": 4.277,
+    "wrapRatioU": 1.07,
+    "wrapRatioV": 1.158,
+    "lumaP1": 131.1,
+    "lumaP50": 139.1,
+    "lumaP99": 150.6,
+    "lumaMin": 125.8,
+    "lumaMax": 154.9,
+    "meanRgb": [
+     254.1,
+     94.3,
+     253.9
+    ],
+    "periodPx": [
+     906,
+     913
+    ],
+    "cutRatio": [
+     0.617,
+     0.597
+    ],
+    "preEncodeWrapRatio": [
+     1.062,
+     1.061
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_blackened_steel_1024.jpg",
+   "bytes": 325256,
+   "sha256": "04016167cbc12c88ed8cbadf592d7019469bf1c8660cb019563b73ae25bd0217",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_blackened_steel.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.33,
+    "wrapOverLocalV": 1.089,
+    "wrapStepU": 8.49,
+    "wrapStepV": 6.762,
+    "interiorStepU": 5.048,
+    "interiorStepV": 6.413,
+    "interiorMaxStepU": 76.032,
+    "interiorMaxStepV": 77.044,
+    "blockStepU": 5.451,
+    "blockStepV": 6.615,
+    "wrapRatioU": 1.682,
+    "wrapRatioV": 1.054,
+    "lumaP1": 5.9,
+    "lumaP50": 36.5,
+    "lumaP99": 90.6,
+    "lumaMin": 0.0,
+    "lumaMax": 253.6,
+    "meanRgb": [
+     39.2,
+     37.7,
+     42.9
+    ],
+    "periodPx": [
+     935,
+     912
+    ],
+    "cutRatio": [
+     1.157,
+     0.768
+    ],
+    "preEncodeWrapRatio": [
+     1.738,
+     1.049
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_blackened_steel_normal_512.jpg",
+   "bytes": 145392,
+   "sha256": "782e79613a0e91ed0700e23857383647221205ddc85cb5a82b971e864f1410db",
+   "width": 512,
+   "height": 512,
+   "role": "normal-opengl",
+   "source": "docs/art/immersive-cast/source_ic_blackened_steel.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.285,
+    "wrapOverLocalV": 0.945,
+    "wrapStepU": 9.274,
+    "wrapStepV": 15.328,
+    "interiorStepU": 6.102,
+    "interiorStepV": 15.305,
+    "interiorMaxStepU": 20.507,
+    "interiorMaxStepV": 65.574,
+    "blockStepU": 7.391,
+    "blockStepV": 15.61,
+    "wrapRatioU": 1.52,
+    "wrapRatioV": 1.002,
+    "lumaP1": 87.7,
+    "lumaP50": 136.5,
+    "lumaP99": 183.8,
+    "lumaMin": 59.1,
+    "lumaMax": 213.7,
+    "meanRgb": [
+     127.5,
+     127.5,
+     249.6
+    ],
+    "periodPx": [
+     935,
+     912
+    ],
+    "cutRatio": [
+     1.157,
+     0.768
+    ],
+    "preEncodeWrapRatio": [
+     1.293,
+     0.966
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_blackened_steel_rough_512.jpg",
+   "bytes": 82950,
+   "sha256": "1fffa1e4ef3beec71f8983716e6bcc05898ac92460dac8024063cf0b55b6b20f",
+   "width": 512,
+   "height": 512,
+   "role": "metallicRoughness",
+   "source": "docs/art/immersive-cast/source_ic_blackened_steel.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.611,
+    "wrapOverLocalV": 1.062,
+    "wrapStepU": 2.95,
+    "wrapStepV": 2.336,
+    "interiorStepU": 1.447,
+    "interiorStepV": 2.088,
+    "interiorMaxStepU": 11.593,
+    "interiorMaxStepV": 12.302,
+    "blockStepU": 1.927,
+    "blockStepV": 2.348,
+    "wrapRatioU": 2.039,
+    "wrapRatioV": 1.119,
+    "lumaP1": 149.2,
+    "lumaP50": 155.7,
+    "lumaP99": 166.3,
+    "lumaMin": 142.0,
+    "lumaMax": 174.5,
+    "meanRgb": [
+     254.4,
+     117.4,
+     254.4
+    ],
+    "periodPx": [
+     935,
+     912
+    ],
+    "cutRatio": [
+     1.157,
+     0.768
+    ],
+    "preEncodeWrapRatio": [
+     1.597,
+     0.975
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_honed_steel_1024.jpg",
+   "bytes": 400503,
+   "sha256": "d8bb484f992c5d3fbe1007c104f0a37b52a052832ef1f64dd29966c9091cb5f0",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_honed_steel.jpg",
+   "checks": {
+    "wrapOverLocalU": 0.999,
+    "wrapOverLocalV": 1.478,
+    "wrapStepU": 5.332,
+    "wrapStepV": 44.137,
+    "interiorStepU": 5.201,
+    "interiorStepV": 24.59,
+    "interiorMaxStepU": 7.893,
+    "interiorMaxStepV": 77.556,
+    "blockStepU": 5.826,
+    "blockStepV": 23.884,
+    "wrapRatioU": 1.025,
+    "wrapRatioV": 1.795,
+    "lumaP1": 70.0,
+    "lumaP50": 191.8,
+    "lumaP99": 232.7,
+    "lumaMin": 54.9,
+    "lumaMax": 254.2,
+    "meanRgb": [
+     190.1,
+     183.1,
+     169.3
+    ],
+    "periodPx": [
+     852,
+     879
+    ],
+    "cutRatio": [
+     1.579,
+     0.383
+    ],
+    "preEncodeWrapRatio": [
+     0.924,
+     1.794
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_honed_steel_rough_512.jpg",
+   "bytes": 41980,
+   "sha256": "3dabdb48e72ed631eeecbdda378bd21d0d85fe9f321211476a734be69e0f3a59",
+   "width": 512,
+   "height": 512,
+   "role": "metallicRoughness",
+   "source": "docs/art/immersive-cast/source_ic_honed_steel.jpg",
+   "checks": {
+    "wrapOverLocalU": 2.889,
+    "wrapOverLocalV": 1.231,
+    "wrapStepU": 0.686,
+    "wrapStepV": 2.153,
+    "interiorStepU": 0.215,
+    "interiorStepV": 1.577,
+    "interiorMaxStepU": 0.846,
+    "interiorMaxStepV": 3.861,
+    "blockStepU": 0.709,
+    "blockStepV": 1.693,
+    "wrapRatioU": 3.183,
+    "wrapRatioV": 1.365,
+    "lumaP1": 109.7,
+    "lumaP50": 112.5,
+    "lumaP99": 117.7,
+    "lumaMin": 106.9,
+    "lumaMax": 120.3,
+    "meanRgb": [
+     254.5,
+     56.1,
+     254.6
+    ],
+    "periodPx": [
+     852,
+     879
+    ],
+    "cutRatio": [
+     1.579,
+     0.383
+    ],
+    "preEncodeWrapRatio": [
+     0.705,
+     1.301
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+   "bytes": 285855,
+   "sha256": "5736b1c343252e66dd3683824021d205a6cc54f5f9aa87c3e1730d77cb48c5fe",
+   "width": 1024,
+   "height": 1024,
+   "role": "baseColor",
+   "source": "docs/art/immersive-cast/source_ic_skin_hatch.jpg",
+   "checks": {
+    "wrapOverLocalU": 0.821,
+    "wrapOverLocalV": 1.045,
+    "wrapStepU": 4.272,
+    "wrapStepV": 3.836,
+    "interiorStepU": 6.539,
+    "interiorStepV": 3.765,
+    "interiorMaxStepU": 17.793,
+    "interiorMaxStepV": 5.75,
+    "blockStepU": 6.874,
+    "blockStepV": 4.187,
+    "wrapRatioU": 0.653,
+    "wrapRatioV": 1.019,
+    "lumaP1": 162.0,
+    "lumaP50": 219.0,
+    "lumaP99": 240.0,
+    "lumaMin": 152.0,
+    "lumaMax": 255.0,
+    "meanRgb": [
+     215.7,
+     215.7,
+     215.7
+    ],
+    "periodPx": [
+     803,
+     806
+    ],
+    "cutRatio": [
+     0.185,
+     0.52
+    ],
+    "preEncodeWrapRatio": [
+     0.63,
+     0.92
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_holo_glyph_emissive_512.png",
+   "bytes": 70432,
+   "sha256": "c2f75dfae095cb51b8403d0e508e08bfd723e23d034fedacfc36d00d02dd7b5a",
+   "width": 512,
+   "height": 512,
+   "role": "emissive",
+   "source": "docs/art/immersive-cast/source_ic_holo_glyph.jpg",
+   "checks": {
+    "wrapOverLocalU": 0.179,
+    "wrapOverLocalV": 0.248,
+    "wrapStepU": 3.521,
+    "wrapStepV": 2.075,
+    "interiorStepU": 16.316,
+    "interiorStepV": 10.619,
+    "interiorMaxStepU": 125.472,
+    "interiorMaxStepV": 112.099,
+    "blockStepU": 12.479,
+    "blockStepV": 10.44,
+    "wrapRatioU": 0.216,
+    "wrapRatioV": 0.195,
+    "lumaP1": 0.0,
+    "lumaP50": 0.0,
+    "lumaP99": 175.3,
+    "lumaMin": 0.0,
+    "lumaMax": 190.3,
+    "meanRgb": [
+     6.0,
+     34.5,
+     31.1
+    ],
+    "periodPx": [
+     909,
+     805
+    ],
+    "cutRatio": [
+     0.311,
+     0.722
+    ],
+    "litShare": 0.1729,
+    "litAtLeast2pxShare": 0.9995,
+    "preEncodeWrapRatio": [
+     0.216,
+     0.195
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-cast/ic_ember_ink_emissive_512.png",
+   "bytes": 191201,
+   "sha256": "7178fa3fca671e5a3b9364547cc9cd0a9e34bd32526312aa227e2379ecc2ab7f",
+   "width": 512,
+   "height": 512,
+   "role": "emissive",
+   "source": "docs/art/immersive-cast/source_ic_ember_ink.jpg",
+   "checks": {
+    "wrapOverLocalU": 1.086,
+    "wrapOverLocalV": 1.348,
+    "wrapStepU": 16.827,
+    "wrapStepV": 21.001,
+    "interiorStepU": 15.432,
+    "interiorStepV": 16.205,
+    "interiorMaxStepU": 32.273,
+    "interiorMaxStepV": 35.996,
+    "blockStepU": 15.458,
+    "blockStepV": 16.837,
+    "wrapRatioU": 1.09,
+    "wrapRatioV": 1.296,
+    "lumaP1": 0.0,
+    "lumaP50": 0.0,
+    "lumaP99": 204.3,
+    "lumaMin": 0.0,
+    "lumaMax": 210.9,
+    "meanRgb": [
+     49.8,
+     36.4,
+     16.2
+    ],
+    "periodPx": [
+     804,
+     866
+    ],
+    "cutRatio": [
+     0.744,
+     0.432
+    ],
+    "litShare": 0.2124,
+    "litAtLeast2pxShare": 0.9982,
+    "preEncodeWrapRatio": [
+     1.09,
+     1.296
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-vfx/vfx_spark_256.png",
+   "bytes": 13509,
+   "sha256": "0d4d75faa49cad7e5284372d5178bd397fb0429fa16a7db6e736793aab3c9ed1",
+   "width": 256,
+   "height": 256,
+   "role": "sprite",
+   "source": "docs/art/immersive-cast/source_vfx_spark.jpg",
+   "checks": {
+    "corners": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "clearBorderPx": 11,
+    "bbox": [
+     12,
+     12,
+     243,
+     244
+    ],
+    "coverage": 0.1845,
+    "softEdgeShare": 0.2938,
+    "alphaMax": 255,
+    "islands": 8,
+    "islandPx": [
+     5339,
+     1385,
+     1243,
+     1242,
+     818,
+     749,
+     679,
+     617
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-vfx/vfx_dust_256.png",
+   "bytes": 17939,
+   "sha256": "27149fd92423f489a3a0b7c4a365cc0057e18189b87205c534af40f39a47cb88",
+   "width": 256,
+   "height": 256,
+   "role": "sprite",
+   "source": "procedural seed 4101",
+   "checks": {
+    "corners": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "clearBorderPx": 11,
+    "bbox": [
+     11,
+     76,
+     193,
+     193
+    ],
+    "coverage": 0.0792,
+    "softEdgeShare": 1.0,
+    "alphaMax": 242,
+    "islands": 3,
+    "islandPx": [
+     5170,
+     11,
+     6
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-vfx/vfx_slash_512.png",
+   "bytes": 24697,
+   "sha256": "6385b6fa236aec04e31619c3189f78bad1b5c08e469345ada93fd809bf79f08c",
+   "width": 512,
+   "height": 512,
+   "role": "sprite",
+   "source": "procedural seed 4202",
+   "checks": {
+    "corners": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "clearBorderPx": 22,
+    "bbox": [
+     114,
+     22,
+     480,
+     255
+    ],
+    "coverage": 0.0293,
+    "softEdgeShare": 0.5866,
+    "alphaMax": 255,
+    "islands": 11,
+    "islandPx": [
+     7299,
+     168,
+     41,
+     24,
+     20,
+     18,
+     12,
+     12,
+     11,
+     9,
+     6
+    ]
+   }
+  },
+  {
+   "path": "public/textures/immersive-vfx/vfx_blood_mist_256.png",
+   "bytes": 39878,
+   "sha256": "f118bdcd23722edb6cc0e5b0c4babde486357abb3cbe40041b1da2d60e7747c2",
+   "width": 256,
+   "height": 256,
+   "role": "sprite",
+   "source": "procedural seed 4303",
+   "checks": {
+    "corners": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "clearBorderPx": 23,
+    "bbox": [
+     28,
+     39,
+     232,
+     232
+    ],
+    "coverage": 0.1167,
+    "softEdgeShare": 0.9109,
+    "alphaMax": 255,
+    "islands": 21,
+    "islandPx": [
+     6853,
+     136,
+     128,
+     87,
+     86,
+     40,
+     39,
+     36,
+     31,
+     25,
+     22,
+     21,
+     21,
+     18,
+     17,
+     13,
+     13,
+     12,
+     10,
+     10
+    ]
+   }
+  }
+ ]
+}

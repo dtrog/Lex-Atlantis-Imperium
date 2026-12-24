@@ -598,6 +598,7 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
       rivalSchemesExecuted: hasRivalSchemeCounter
         ? finiteNumber(stats.rivalSchemesExecuted, 0)
         : legacyRivalSchemes,
+      rivalStrikeCycle: finiteNumber(stats.rivalStrikeCycle, 0),
       itemsCrafted: finiteNumber(stats.itemsCrafted, 0),
       lawsDrafted: finiteNumber(stats.lawsDrafted, 0),
       scandalsUncovered: finiteNumber(stats.scandalsUncovered, 0),

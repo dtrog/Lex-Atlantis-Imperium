@@ -50,6 +50,13 @@ const BLOOD_POOL_FALLBACK_COLOR = 0x5a0d16;
 const DUST_COLOR = 0xd8c39a;
 const BLOOD_COLOR = 0x8f2430;
 
+// Immersive-cast woodcut sprite maps (optional): the procedural canvas puffs
+// above stay as the fallback until a sprite loads, and forever in headless tests.
+const CAST_VFX_SPRITE_BASE = '/textures/immersive-vfx/';
+const CAST_DUST_SPRITE_OPACITY = 0.45;
+const CAST_BLOOD_SPRITE_TINT = 0x65101b;
+const CAST_SLASH_SPRITE_SIZE = 1.44;
+
 export interface CombatVfxManagerOptions {
   maxActive?: number;
   createCalloutTexture?: (
@@ -536,6 +543,11 @@ export class CombatVfxManager {
   // Shared soft-particle textures (impact flash, dust puff, holo rune). Null when headless.
   private readonly softPuffTexture: THREE.Texture | null;
   private readonly runeTexture: THREE.Texture | null;
+  /** Woodcut sprite maps replacing the canvas puffs once loaded; null falls back. */
+  private castDustTexture: THREE.Texture | null = null;
+  private castBloodTexture: THREE.Texture | null = null;
+  private castSlashTexture: THREE.Texture | null = null;
+  private castSlashGeometry: THREE.PlaneGeometry | null = null;
 
   private readonly activeEffects: ActiveVfxEntry[] = [];
   private readonly trackedGeometries = new Set<THREE.BufferGeometry>();
@@ -591,6 +603,53 @@ export class CombatVfxManager {
     this.glyphPlaneGeo = new THREE.PlaneGeometry(1, 1);
     this.softPuffTexture = buildSoftPuffTexture();
     this.runeTexture = buildRuneTexture();
+    this.requestCastSpriteTextures();
+  }
+
+  /**
+   * Load the optional immersive-cast woodcut sprites. Failure (or a headless
+   * node document) silently keeps the procedural canvas textures.
+   */
+  private requestCastSpriteTextures(): void {
+    if (typeof document === 'undefined' || typeof Image === 'undefined') return;
+    if (typeof document.createElementNS !== 'function') return;
+    const loader = new THREE.TextureLoader();
+    const request = (file: string, accept: (texture: THREE.Texture) => void) => {
+      try {
+        loader.load(
+          CAST_VFX_SPRITE_BASE + file,
+          (texture) => {
+            if (this.disposed) {
+              texture.dispose();
+              return;
+            }
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.wrapS = THREE.ClampToEdgeWrapping;
+            texture.wrapT = THREE.ClampToEdgeWrapping;
+            accept(texture);
+          },
+          undefined,
+          () => {
+            // Keep the canvas fallback.
+          },
+        );
+      } catch {
+        // Keep the canvas fallback.
+      }
+    };
+    request('vfx_dust_256.png', (texture) => {
+      this.castDustTexture = texture;
+    });
+    request('vfx_blood_mist_256.png', (texture) => {
+      this.castBloodTexture = texture;
+    });
+    request('vfx_slash_512.png', (texture) => {
+      this.castSlashTexture = texture;
+      this.castSlashGeometry = new THREE.PlaneGeometry(
+        CAST_SLASH_SPRITE_SIZE,
+        CAST_SLASH_SPRITE_SIZE,
+      );
+    });
   }
 
   private resolveColor(element?: VfxElementTheme, color?: number): number {
@@ -732,6 +791,10 @@ export class CombatVfxManager {
     const baseYaw = finiteOr(opts.directionYaw, 0);
     const duration = Math.min(30, Math.max(0.05, finiteOr(opts.duration, 0.32)));
     const baseOpacity = 0.42;
+    // Once loaded, the woodcut crescent is a 1.44 m additive quad tinted by the
+    // element colour. The vertex-coloured torus remains the fallback.
+    const slashSprite = this.castSlashTexture;
+    const slashSpriteGeo = this.castSlashGeometry;
 
     const material = new THREE.MeshBasicMaterial({
       color,
@@ -740,10 +803,14 @@ export class CombatVfxManager {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
-      vertexColors: true,
+      map: slashSprite,
+      vertexColors: !slashSprite,
     });
 
-    const mesh = new THREE.Mesh(this.slashGeo, material);
+    const mesh = new THREE.Mesh(
+      slashSprite && slashSpriteGeo ? slashSpriteGeo : this.slashGeo,
+      material,
+    );
     mesh.name = 'vfx_slash_arc';
     assignVec3(mesh.position, opts.origin);
     mesh.rotation.set(Math.PI * 0.42, baseYaw - 0.9, 0.25);
@@ -1065,12 +1132,14 @@ export class CombatVfxManager {
     const posAttr = new THREE.BufferAttribute(positions, 3);
     geo.setAttribute('position', posAttr);
 
+    const dustSprite = this.castDustTexture;
+    const dustPeakOpacity = dustSprite ? CAST_DUST_SPRITE_OPACITY : 0.5;
     const material = new THREE.PointsMaterial({
       color: DUST_COLOR,
       size: 0.45 + radius * 0.15,
-      map: this.softPuffTexture,
+      map: dustSprite ?? this.softPuffTexture,
       transparent: true,
-      opacity: 0.5,
+      opacity: dustPeakOpacity,
       blending: THREE.NormalBlending,
       depthWrite: false,
       sizeAttenuation: true,
@@ -1097,7 +1166,7 @@ export class CombatVfxManager {
       drag: 1.4,
       baseSize: 0.45 + radius * 0.15,
       sizeGrowth: 1.8,
-      startOpacity: 0.5,
+      startOpacity: dustPeakOpacity,
       fadePower: 1.6,
       floorY: oy + 0.02,
     });
@@ -1137,10 +1206,11 @@ export class CombatVfxManager {
     const posAttr = new THREE.BufferAttribute(positions, 3);
     geo.setAttribute('position', posAttr);
 
+    const bloodSprite = this.castBloodTexture;
     const material = new THREE.PointsMaterial({
-      color: BLOOD_COLOR,
+      color: bloodSprite ? CAST_BLOOD_SPRITE_TINT : BLOOD_COLOR,
       size: 0.12 + 0.02 * power,
-      map: this.softPuffTexture,
+      map: bloodSprite ?? this.softPuffTexture,
       transparent: true,
       opacity: 0.78,
       blending: THREE.NormalBlending,
@@ -1155,7 +1225,7 @@ export class CombatVfxManager {
       kind: 'bloodMist',
       object: points,
       elapsed: 0,
-      duration: clampOr(0.4 + 0.1 * power, 0.5, 0.4, 0.7),
+      duration: clampOr(0.4 + 0.1 * power, 0.5, 0.4, 0.6),
       geometries: [geo],
       materials: [material],
       textures: [],
@@ -1706,5 +1776,23 @@ export class CombatVfxManager {
       this.runeTexture.dispose();
       this.disposedResources++;
     }
+    if (this.castSlashGeometry) {
+      this.castSlashGeometry.dispose();
+      this.disposedResources++;
+      this.castSlashGeometry = null;
+    }
+    for (const spriteTexture of [
+      this.castDustTexture,
+      this.castBloodTexture,
+      this.castSlashTexture,
+    ]) {
+      if (spriteTexture) {
+        spriteTexture.dispose();
+        this.disposedResources++;
+      }
+    }
+    this.castDustTexture = null;
+    this.castBloodTexture = null;
+    this.castSlashTexture = null;
   }
 }

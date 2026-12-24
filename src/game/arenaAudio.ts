@@ -173,7 +173,7 @@ export const ARENA_AUDIO_LIMITS = {
   masterGain: 0.85,
   /** Per-layer scale applied after cue gain. */
   layerScale: 0.75,
-  noiseBufferSeconds: 2,
+  noiseBufferSeconds: 5,
 } as const;
 
 const MAX_CUES_PER_EVENT = 4;
@@ -203,6 +203,8 @@ export interface ArenaSfxNoise {
   readonly delay?: number;
   readonly attack?: number;
   readonly color?: 'white' | 'pink' | 'brown';
+  /** Stereo position (−1…1); centred when omitted or without StereoPanner. */
+  readonly pan?: number;
 }
 
 export interface ArenaSfxRecipe {
@@ -214,7 +216,8 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
   swing_light: {
     tones: [{ wave: 'sine', freq: 260, toFreq: 150, dur: 0.12, gain: 0.04 }],
     noises: [
-      { filter: 'bandpass', freq: 700, toFreq: 2400, q: 1.1, dur: 0.16, gain: 0.2, attack: 0.03 },
+      { filter: 'bandpass', freq: 620, toFreq: 2500, q: 1.3, dur: 0.17, gain: 0.2, attack: 0.05 },
+      { filter: 'bandpass', freq: 2100, toFreq: 800, q: 2, dur: 0.11, gain: 0.08, delay: 0.08, attack: 0.02 },
       { filter: 'highpass', freq: 3200, dur: 0.1, gain: 0.05, delay: 0.03 },
     ],
   },
@@ -225,6 +228,7 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
     ],
     noises: [
       { filter: 'bandpass', freq: 240, toFreq: 900, q: 0.8, dur: 0.32, gain: 0.24, attack: 0.05 },
+      { filter: 'bandpass', freq: 1250, toFreq: 380, q: 1.6, dur: 0.2, gain: 0.09, delay: 0.17, attack: 0.05 },
       { filter: 'lowpass', freq: 500, toFreq: 180, dur: 0.3, gain: 0.14, delay: 0.04 },
     ],
   },
@@ -251,9 +255,10 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
   },
   blade_clash: {
     tones: [
-      { wave: 'triangle', freq: 2350, toFreq: 1850, dur: 0.1, gain: 0.08 },
-      { wave: 'sine', freq: 3480, toFreq: 3150, dur: 0.16, gain: 0.05 },
-      { wave: 'square', freq: 960, toFreq: 700, dur: 0.07, gain: 0.035 },
+      // Inharmonic steel partials (1 : 2.42 : 3.87) — bright, short, no clear note.
+      { wave: 'triangle', freq: 2310, toFreq: 2240, dur: 0.17, gain: 0.07 },
+      { wave: 'sine', freq: 3690, toFreq: 3630, dur: 0.26, gain: 0.05 },
+      { wave: 'square', freq: 954, toFreq: 860, dur: 0.06, gain: 0.035 },
     ],
     noises: [
       { filter: 'highpass', freq: 2800, dur: 0.12, gain: 0.16, attack: 0.002 },
@@ -265,6 +270,9 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
       { wave: 'sine', freq: 170, toFreq: 68, dur: 0.2, gain: 0.18 },
       { wave: 'triangle', freq: 320, toFreq: 150, dur: 0.12, gain: 0.09 },
       { wave: 'triangle', freq: 760, toFreq: 500, dur: 0.08, gain: 0.04, delay: 0.02 },
+      // Bronze boss ringing behind the wood.
+      { wave: 'sine', freq: 1180, toFreq: 1160, dur: 0.32, gain: 0.032, delay: 0.004 },
+      { wave: 'sine', freq: 1893, toFreq: 1870, dur: 0.22, gain: 0.02, delay: 0.004 },
     ],
     noises: [
       { filter: 'lowpass', freq: 900, toFreq: 300, dur: 0.16, gain: 0.18, attack: 0.003 },
@@ -274,14 +282,17 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
   impact_flesh: {
     tones: [{ wave: 'sine', freq: 120, toFreq: 48, dur: 0.16, gain: 0.16 }],
     noises: [
-      { filter: 'lowpass', freq: 520, toFreq: 220, dur: 0.13, gain: 0.22, attack: 0.004 },
-      { filter: 'bandpass', freq: 240, q: 1.2, dur: 0.1, gain: 0.1, delay: 0.02 },
+      { filter: 'bandpass', freq: 1150, toFreq: 520, q: 0.9, dur: 0.045, gain: 0.12, attack: 0.002 },
+      { filter: 'lowpass', freq: 520, toFreq: 200, dur: 0.15, gain: 0.22, attack: 0.006 },
+      { filter: 'bandpass', freq: 260, toFreq: 150, q: 1.2, dur: 0.2, gain: 0.1, delay: 0.03, attack: 0.02 },
     ],
   },
   impact_armor: {
     tones: [
-      { wave: 'triangle', freq: 440, toFreq: 170, dur: 0.14, gain: 0.11 },
-      { wave: 'sine', freq: 890, toFreq: 610, dur: 0.1, gain: 0.045, delay: 0.01 },
+      { wave: 'sine', freq: 150, toFreq: 62, dur: 0.17, gain: 0.13 },
+      { wave: 'triangle', freq: 440, toFreq: 210, dur: 0.12, gain: 0.09 },
+      { wave: 'sine', freq: 1065, toFreq: 1030, dur: 0.24, gain: 0.04, delay: 0.003 },
+      { wave: 'sine', freq: 2570, toFreq: 2510, dur: 0.16, gain: 0.026, delay: 0.003 },
     ],
     noises: [
       { filter: 'bandpass', freq: 1300, q: 2.2, dur: 0.16, gain: 0.17, attack: 0.002 },
@@ -374,10 +385,13 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
     ],
     noises: [
       { filter: 'bandpass', freq: 700, toFreq: 950, q: 0.7, dur: 1.35, gain: 0.2, attack: 0.22 },
-      { filter: 'bandpass', freq: 1500, toFreq: 1900, q: 1.2, dur: 1.15, gain: 0.1, attack: 0.18, delay: 0.06 },
-      { filter: 'bandpass', freq: 420, toFreq: 520, q: 0.8, dur: 1.4, gain: 0.12, attack: 0.25, delay: 0.12 },
-      { filter: 'highpass', freq: 2600, dur: 1.0, gain: 0.05, attack: 0.25, delay: 0.15 },
-      { filter: 'bandpass', freq: 1100, toFreq: 1350, q: 1.5, dur: 0.9, gain: 0.07, attack: 0.12, delay: 0.22 },
+      { filter: 'bandpass', freq: 1500, toFreq: 1900, q: 1.2, dur: 1.15, gain: 0.1, attack: 0.18, delay: 0.06, pan: -0.5 },
+      { filter: 'bandpass', freq: 420, toFreq: 520, q: 0.8, dur: 1.4, gain: 0.12, attack: 0.25, delay: 0.12, pan: 0.4 },
+      { filter: 'highpass', freq: 2600, dur: 1.0, gain: 0.05, attack: 0.25, delay: 0.15, pan: 0.6 },
+      { filter: 'bandpass', freq: 1100, toFreq: 1350, q: 1.5, dur: 0.9, gain: 0.07, attack: 0.12, delay: 0.22, pan: 0.5 },
+      // The far tiers answer late and dull; feet drum on the benches.
+      { filter: 'bandpass', freq: 560, toFreq: 440, q: 1, dur: 1.2, gain: 0.08, attack: 0.4, delay: 0.42, pan: -0.7 },
+      { filter: 'lowpass', freq: 150, dur: 1.2, gain: 0.08, attack: 0.3, delay: 0.2 },
     ],
   },
   crowd_gasp: {
@@ -399,14 +413,16 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
     ],
     noises: [
       { filter: 'bandpass', freq: 240, toFreq: 180, q: 0.8, dur: 1.15, gain: 0.16, attack: 0.15 },
-      { filter: 'bandpass', freq: 520, toFreq: 360, q: 1.1, dur: 1.0, gain: 0.07, attack: 0.15, delay: 0.08 },
+      { filter: 'bandpass', freq: 520, toFreq: 360, q: 1.1, dur: 1.0, gain: 0.07, attack: 0.15, delay: 0.08, pan: -0.5 },
+      { filter: 'bandpass', freq: 430, toFreq: 300, q: 1.4, dur: 1.1, gain: 0.07, attack: 0.3, delay: 0.3, pan: 0.6 },
     ],
   },
   crowd_murmur: {
     tones: [{ wave: 'sine', freq: 98, toFreq: 88, dur: 1.2, gain: 0.02, attack: 0.3, delay: 0.1 }],
     noises: [
-      { filter: 'bandpass', freq: 350, toFreq: 420, q: 0.6, dur: 1.4, gain: 0.13, attack: 0.3 },
-      { filter: 'bandpass', freq: 760, toFreq: 680, q: 1.0, dur: 1.25, gain: 0.07, attack: 0.3, delay: 0.1 },
+      { filter: 'bandpass', freq: 350, toFreq: 420, q: 0.6, dur: 1.4, gain: 0.13, attack: 0.3, pan: -0.3 },
+      { filter: 'bandpass', freq: 760, toFreq: 680, q: 1.0, dur: 1.25, gain: 0.07, attack: 0.3, delay: 0.1, pan: 0.5 },
+      { filter: 'bandpass', freq: 1180, toFreq: 1020, q: 3, dur: 1.0, gain: 0.035, attack: 0.35, delay: 0.35, pan: -0.6 },
       { filter: 'lowpass', freq: 200, toFreq: 150, dur: 1.3, gain: 0.05, attack: 0.3, delay: 0.05 },
     ],
   },
@@ -576,8 +592,10 @@ export const ARENA_SFX_RECIPES: Readonly<Record<ArenaSfxCue, ArenaSfxRecipe>> = 
   move_step: {
     tones: [{ wave: 'sine', freq: 95, toFreq: 60, dur: 0.06, gain: 0.035 }],
     noises: [
-      { filter: 'lowpass', freq: 480, toFreq: 240, dur: 0.06, gain: 0.07, attack: 0.004 },
-      { filter: 'bandpass', freq: 1100, q: 1.5, dur: 0.04, gain: 0.02, delay: 0.01 },
+      // Heel into sand, then the grains shearing as the toe pushes off.
+      { filter: 'lowpass', freq: 480, toFreq: 240, dur: 0.07, gain: 0.07, attack: 0.006 },
+      { filter: 'bandpass', freq: 1500, toFreq: 2300, q: 0.8, dur: 0.06, gain: 0.026, delay: 0.012, attack: 0.015 },
+      { filter: 'bandpass', freq: 2700, toFreq: 1700, q: 0.7, dur: 0.09, gain: 0.02, delay: 0.07, attack: 0.03 },
     ],
   },
   heal_glow: {
@@ -799,6 +817,28 @@ const CUE_MIN_GAP_MS: Partial<Record<ArenaSfxCue, number>> = {
 };
 
 /**
+ * Random pitch spread (± fraction) per physical cue, so repeated blows and
+ * footfalls never sound stamped. Tuned cues (chimes, horns, coins) stay exact.
+ */
+const CUE_PITCH_SPREAD: Partial<Record<ArenaSfxCue, number>> = {
+  swing_light: 0.09,
+  swing_heavy: 0.07,
+  trident_thrust: 0.06,
+  poleaxe_cleave: 0.06,
+  blade_clash: 0.07,
+  shield_block: 0.06,
+  impact_flesh: 0.1,
+  impact_armor: 0.08,
+  beast_claw: 0.08,
+  beast_bite: 0.08,
+  beast_roar: 0.06,
+  projectile_bolt: 0.05,
+  body_fall: 0.06,
+  armor_clatter: 0.1,
+  move_step: 0.15,
+};
+
+/**
  * Score duck (level 0..1, hold ms, release ms) for the big arena beats. The
  * shared audioEngine broadcasts the request; musicEngine lowers its master
  * and self-restores. Only cues that actually get scheduled duck the score.
@@ -988,6 +1028,24 @@ export function cueForArenaVisualEvent(event: unknown, opts?: ArenaVisualEventOp
     // Corrupt events (proxies with throwing getters etc.) are silently ignored.
   }
   return out;
+}
+
+/**
+ * Pure 0..1 weight of a blow: power strikes and kills are heaviest, then the
+ * weapon's own mass, then the damage dealt. Null for anything but attack/hit.
+ */
+export function arenaBlowWeight(event: unknown): number | null {
+  const fields = readArenaVisualEventFields(event);
+  if (!fields || (fields.kind !== 'attack' && fields.kind !== 'hit')) return null;
+  try {
+    const { damage, defeated } = event as { damage?: unknown; defeated?: unknown };
+    if (fields.isAoE || defeated === true) return 1;
+    if (/maul|hammer|mace|club|axe|halberd|bardiche/.test(fields.text)) return 0.8;
+    const base = /dagger|knife|dirk|sica|unarmed/.test(fields.text) ? 0.15 : 0.35;
+    return Math.min(0.75, base + clampArenaIntensity(safeNumber(damage, 0) / 60, 0) * 0.4);
+  } catch {
+    return null;
+  }
 }
 
 function normalizeKindToken(kind: unknown): string {
@@ -1268,6 +1326,9 @@ function applyEnvelope(param: AudioParam, start: number, attack: number, duratio
   try {
     const atk = Math.min(Math.max(0.004, attack), duration * 0.9);
     const safePeak = Math.max(0.0005, Math.min(0.6, peak));
+    // A new gain rests at 1: without this a delayed layer that starts between
+    // two samples leaks one at full level, heard as a click.
+    param.value = 0.0001;
     param.setValueAtTime(0.0001, start);
     param.linearRampToValueAtTime(safePeak, start + atk);
     param.exponentialRampToValueAtTime(0.0001, start + Math.max(atk + 0.02, duration));
@@ -1314,6 +1375,7 @@ function scheduleToneLayer(
   tone: ArenaSfxTone,
   when: number,
   scale: number,
+  pitch = 1,
 ): boolean {
   if (activeVoices.size >= ARENA_AUDIO_LIMITS.maxActiveVoices) return false;
   let osc: OscillatorNode | null = null;
@@ -1326,14 +1388,14 @@ function scheduleToneLayer(
     const start = when + Math.max(0, safeNumber(tone.delay, 0));
     const dur = Math.min(3, Math.max(0.03, safeNumber(tone.dur, 0.1)));
     osc.type = tone.wave;
-    osc.frequency.setValueAtTime(clampFreq(tone.freq), start);
+    osc.frequency.setValueAtTime(clampFreq(tone.freq * pitch), start);
     if (tone.toFreq !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(clampFreq(tone.toFreq), start + dur);
+      osc.frequency.exponentialRampToValueAtTime(clampFreq(tone.toFreq * pitch), start + dur);
     }
     if (tone.filterHz !== undefined) {
       filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(clampFreq(tone.filterHz), start);
+      filter.frequency.setValueAtTime(clampFreq(tone.filterHz * pitch), start);
       osc.connect(filter);
       filter.connect(env);
     } else {
@@ -1373,11 +1435,13 @@ function scheduleNoiseLayer(
   noise: ArenaSfxNoise,
   when: number,
   scale: number,
+  pitch = 1,
 ): boolean {
   if (activeVoices.size >= ARENA_AUDIO_LIMITS.maxActiveVoices) return false;
   let source: AudioBufferSourceNode | null = null;
   let env: GainNode | null = null;
   let filter: BiquadFilterNode | null = null;
+  let panner: StereoPannerNode | null = null;
   let registered = false;
   try {
     const buffer = getNoiseBuffer(ctx, noise.color ?? 'white');
@@ -1390,9 +1454,9 @@ function scheduleNoiseLayer(
     source.buffer = buffer;
     source.loop = true;
     filter.type = noise.filter;
-    filter.frequency.setValueAtTime(clampFreq(noise.freq), start);
+    filter.frequency.setValueAtTime(clampFreq(noise.freq * pitch), start);
     if (noise.toFreq !== undefined) {
-      filter.frequency.exponentialRampToValueAtTime(clampFreq(noise.toFreq), start + dur);
+      filter.frequency.exponentialRampToValueAtTime(clampFreq(noise.toFreq * pitch), start + dur);
     }
     try {
       if (noise.q !== undefined) filter.Q.setValueAtTime(Math.max(0.1, noise.q), start);
@@ -1401,7 +1465,14 @@ function scheduleNoiseLayer(
     }
     source.connect(filter);
     filter.connect(env);
-    env.connect(destination);
+    if (noise.pan !== undefined && typeof ctx.createStereoPanner === 'function') {
+      panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.min(1, Math.max(-1, noise.pan)), start);
+      env.connect(panner);
+      panner.connect(destination);
+    } else {
+      env.connect(destination);
+    }
     applyEnvelope(
       env.gain,
       start,
@@ -1409,14 +1480,15 @@ function scheduleNoiseLayer(
       dur,
       safeNumber(noise.gain, 0.05) * scale,
     );
-    source.start(start);
+    // A random read point: the same slice of noise every time sounds stamped.
+    source.start(start, Math.random() * safeNumber(buffer.duration, 0));
     source.stop(start + dur + 0.04);
-    registerVoice(source, env, filter);
+    registerVoice(source, env, filter, ...(panner ? [panner] : []));
     registered = true;
     return true;
   } catch {
     if (!registered) {
-      for (const node of [env, filter, source]) {
+      for (const node of [panner, env, filter, source]) {
         if (!node) continue;
         try {
           node.disconnect();
@@ -1490,6 +1562,9 @@ function buildAmbience(ctx: AudioContext): AmbienceGraph | null {
       // syllable rate so the bed reads as throats rather than wind.
       { color: 'pink', freq: 620, q: 4, level: 0.11, lfoHz: 4.2, lfoDepth: 0.03, pan: -0.55 },
       { color: 'pink', freq: 1320, q: 5, level: 0.055, lfoHz: 4.7, lfoDepth: 0.015, pan: 0.55 },
+      // Depth: the far tiers (dull, wide, slow surges) and one near knot of talkers.
+      { color: 'pink', freq: 460, q: 1.4, level: 0.12, lfoHz: 0.29, lfoDepth: 0.07, pan: 0.8 },
+      { color: 'pink', freq: 880, q: 3.2, level: 0.07, lfoHz: 3.1, lfoDepth: 0.035, pan: -0.8 },
     ];
 
     const pending: Array<{ source: AudioScheduledSourceNode; offset?: number }> = [];
@@ -1703,7 +1778,7 @@ function pruneCueEnds(now: number): void {
   activeCueEnds = activeCueEnds.filter((end) => end > now);
 }
 
-function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0): boolean {
+function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0, weight: number | null = null): boolean {
   try {
     if (typeof cue !== 'string') return false;
     const definition = CATALOG_BY_ID.get(cue);
@@ -1733,7 +1808,12 @@ function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0): boole
     lastCueStartedAt.set(definition.id, clock);
     activeCueEnds.push(now + Math.max(0.05, definition.durationMs / 1000));
 
-    const volumeScale = clampArenaIntensity(volume === undefined ? 1 : volume, 1); // 0..1
+    // A light blow is quieter and higher, a heavy one full and low.
+    const weightGain = weight === null ? 1 : 0.8 + 0.2 * weight;
+    const weightPitch = weight === null ? 1 : 1.08 - 0.2 * weight;
+    const spread = CUE_PITCH_SPREAD[definition.id];
+    const pitch = spread === undefined ? 1 : weightPitch * (1 + (Math.random() * 2 - 1) * spread);
+    const volumeScale = clampArenaIntensity(volume === undefined ? 1 : volume, 1) * weightGain; // 0..1
     const scale = definition.gain * volumeScale * ARENA_AUDIO_LIMITS.layerScale;
     const startDelaySeconds = Math.min(0.5, Math.max(0, safeNumber(delaySeconds, 0)));
     const startAt = now + 0.005 + startDelaySeconds;
@@ -1741,10 +1821,10 @@ function playCueInternal(cue: unknown, volume?: number, delaySeconds = 0): boole
     if (recentCues.length > RECENT_CUES_LIMIT) recentCues = recentCues.slice(-RECENT_CUES_LIMIT);
 
     for (const tone of recipe.tones ?? []) {
-      if (!scheduleToneLayer(ctx, master, tone, startAt, scale)) break;
+      if (!scheduleToneLayer(ctx, master, tone, startAt, scale, pitch)) break;
     }
     for (const noise of recipe.noises ?? []) {
-      if (!scheduleNoiseLayer(ctx, master, noise, startAt, scale)) break;
+      if (!scheduleNoiseLayer(ctx, master, noise, startAt, scale, pitch)) break;
     }
     const duck = CUE_MUSIC_DUCK[definition.id];
     if (duck) audioEngine.duckMusic(duck[0], duck[1], duck[2]);
@@ -1913,8 +1993,9 @@ export const arenaAudio = {
     try {
       cues = cueForArenaVisualEvent(event, opts);
       const volume = opts && typeof opts === 'object' ? normalizedVolume(opts.volume) : undefined;
+      const weight = arenaBlowWeight(event);
       for (let i = 0; i < cues.length; i++) {
-        playCueInternal(cues[i], volume, i * 0.045);
+        playCueInternal(cues[i], volume, i * 0.045, weight);
       }
     } catch {
       // never throw into React

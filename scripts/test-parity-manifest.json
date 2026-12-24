@@ -3,14 +3,14 @@
   "baseline": {
     "files": 261,
     "registeredCases": 2635,
-    "assertCallsRaw": 25276,
-    "assertCallsLexical": 25276,
-    "logicalCases": 2654
+    "assertCallsRaw": 25630,
+    "assertCallsLexical": 25630,
+    "logicalCases": 2686
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
-      "assertCallsRaw": 196,
-      "assertCallsLexical": 196,
+      "assertCallsRaw": 218,
+      "assertCallsLexical": 218,
       "caseNames": [
         "the board repeats cityMoodLine and cityWarFooting().line verbatim",
         "the newest non-empty chronicle headline is posted with its cycle",
@@ -28,10 +28,12 @@
         "paste the numbers: the board’s stat line and name are the dossier’s",
         "the Acta Diurna slab stays inside the walk mask with >= 0.6 m margin",
         "the Acta Diurna slab clears the civic posts, Chancery and Aetherium",
-        "the world view mounts exactly one new Acta Diurna pickable and the veteran reads it"
+        "the world view mounts exactly one new Acta Diurna pickable and the veteran reads it",
+        "Wave 99 — the Acta face carries the arena verdict, names the victim once and stays ≤ 56 chars",
+        "Wave 99 — a 60-character victim name still fits the Acta face and is clipped, not elided"
       ],
-      "logicalCaseCount": 17,
-      "registeredCaseCount": 17
+      "logicalCaseCount": 19,
+      "registeredCaseCount": 19
     },
     "src/game/actionGating.test.ts": {
       "assertCallsRaw": 57,
@@ -555,8 +557,8 @@
       "registeredCaseCount": 4
     },
     "src/game/arenaPatronage.test.ts": {
-      "assertCallsRaw": 141,
-      "assertCallsLexical": 141,
+      "assertCallsRaw": 154,
+      "assertCallsLexical": 154,
       "caseNames": [
         "constants match the contract",
         "generation: deterministic, up to two requests, one agent and one nation patron",
@@ -574,10 +576,11 @@
         "no-op safety: partial/corrupt requests and unknown stipulations never throw",
         "W2-MACH-97-01: a verdict card pays on the named thumb and a refusal costs four favor",
         "W2-MACH-97-01: generation is seed-only, names a real thumb on every verdict card and posts them rarer",
-        "W2-MACH-97-01: the condition line names the thumb and the board shows its refusal price"
+        "W2-MACH-97-01: the condition line names the thumb and the board shows its refusal price",
+        "W2-PSY-98A: stagedPatronAsk keys the one staged request by its id for the bout HUD"
       ],
-      "logicalCaseCount": 17,
-      "registeredCaseCount": 17
+      "logicalCaseCount": 18,
+      "registeredCaseCount": 18
     },
     "src/game/arenaPlayability.test.ts": {
       "assertCallsRaw": 452,
@@ -1039,8 +1042,8 @@
       "registeredCaseCount": 7
     },
     "src/game/asceticEngine.test.ts": {
-      "assertCallsRaw": 198,
-      "assertCallsLexical": 198,
+      "assertCallsRaw": 271,
+      "assertCallsLexical": 271,
       "caseNames": [
         "W2-PK-01 (1): one observance per cycle — a second vow is refused and the campaign stays deep-equal",
         "W2-PK-01 (2): an unaffordable observance is refused and the state stays unchanged",
@@ -1056,10 +1059,13 @@
         "W2-PK-01 (5): an old save without asceticVow normalizes to the defaults without throwing",
         "W2-PK-01: Auctoritas is clamped to 0–100 and does not replace the other economy fields",
         "W2-PK-01: the Empty Cup is refused after a dose this cycle; consumeSubstance stamps the cycle",
-        "W2-PK-01: the three vows are exported with stable ids, costs, and Auctoritas values"
+        "W2-PK-01: the three vows are exported with stable ids, costs, and Auctoritas values",
+        "W2-CHEM-EMPTY-CUP-98: a Domus dose after a kept Empty Cup voids the vow — +5 Auctoritas, the streak step and the snapshot undone",
+        "W2-CHEM-EMPTY-CUP-98: a dosed Empty Cup never advances the chain — one coin vow cannot draw the stipend through it",
+        "W2-CHEM-EMPTY-CUP-98: a coin vow is untouched by a dose; a legacy broken cup settles before the next stamp; lapsed or corrupt snapshots never crash"
       ],
-      "logicalCaseCount": 15,
-      "registeredCaseCount": 1
+      "logicalCaseCount": 18,
+      "registeredCaseCount": 18
     },
     "src/game/assetProvenance.test.ts": {
       "assertCallsRaw": 56,
@@ -2438,8 +2444,8 @@
       "registeredCaseCount": 9
     },
     "src/game/financeEngine.test.ts": {
-      "assertCallsRaw": 112,
-      "assertCallsLexical": 112,
+      "assertCallsRaw": 148,
+      "assertCallsLexical": 148,
       "caseNames": [
         "personal and imperial funds are distinct and net-worth tracked",
         "borrow and repay personal debt against your own purse",
@@ -2455,10 +2461,15 @@
         "aether upkeep is deterministic, floor-at-zero and never mutates its input",
         "corrupt facility data cannot poison the aether upkeep ledger",
         "T6/T11 censusTributum: 5 % of the declared valuation, uncapped, 15 DA capitis poll",
-        "T11 the census never touches stepImperialFinance or the documented revenue formula"
+        "T11 the census never touches stepImperialFinance or the documented revenue formula",
+        "W2-ECON-98-01 personalUpkeep is a deterministic flat 300 DA integer for every campaign",
+        "W2-ECON-98-01 advanceGlobalCycle applies one household charge (dinarii 100_000 → 100_068)",
+        "W2-ECON-98-01 40 and 60 idle cycles: upkeep halves the faucet without ever going broke",
+        "W2-ECON-98-01 household upkeep floors at zero for broke and corrupt purses",
+        "W2-ECON-98-01 the deduction alone leaves fiscus, AMS, dominance, polityTick and debts untouched"
       ],
-      "logicalCaseCount": 15,
-      "registeredCaseCount": 15
+      "logicalCaseCount": 20,
+      "registeredCaseCount": 20
     },
     "src/game/financeEngineFaucet.test.ts": {
       "assertCallsRaw": 118,
@@ -2507,8 +2518,8 @@
       "registeredCaseCount": 6
     },
     "src/game/gamedevWaveGate.test.ts": {
-      "assertCallsRaw": 56,
-      "assertCallsLexical": 56,
+      "assertCallsRaw": 95,
+      "assertCallsLexical": 95,
       "caseNames": [
         "expanded review wave fails closed when seats are missing",
         "wave 74 review waves require all eighteen seats and fail closed",
@@ -2521,10 +2532,16 @@
         "historical review waves keep their ten-seat roster",
         "legacy implementation waves keep present-file validation",
         "an implementation wave declares itself and validates its present reports",
-        "duplicate Wave-2 task titles fail in an expanded wave"
+        "duplicate Wave-2 task titles fail in an expanded wave",
+        "report contract: headings-only stub fails naming H1, Unverified, footer and evidence anchor",
+        "report contract: each single-clause removal fails exactly once",
+        "report contract: unfilled placeholder phrase fails while lowercase and quoted prose passes",
+        "report contract: compliant sixteen-report fixture passes with no warnings",
+        "report contract: historical waves 87 and 91 still pass",
+        "report contract: line count outside 150–250 warns but does not fail"
       ],
-      "logicalCaseCount": 12,
-      "registeredCaseCount": 12
+      "logicalCaseCount": 18,
+      "registeredCaseCount": 18
     },
     "src/game/gladiatorRewards.test.ts": {
       "assertCallsRaw": 35,
@@ -2722,8 +2739,8 @@
       "registeredCaseCount": 3
     },
     "src/game/lifeSimEngine.test.ts": {
-      "assertCallsRaw": 184,
-      "assertCallsLexical": 184,
+      "assertCallsRaw": 218,
+      "assertCallsLexical": 218,
       "caseNames": [
         "getEffectiveBuyPrice applies a capped barter/charisma discount and floors at 40 DA",
         "getStealSuccessScore compares cunning + stealth + agility against the listing difficulty",
@@ -2764,10 +2781,13 @@
         "pickpocket is once per citizen per cycle and the same-cycle refusal is a no-op",
         "a dry purse refuses extort and pickpocket before ethics, debt, affinity or dinarii change",
         "the weakest default roll fails pickpocket and learns no Stealth from the failure",
-        "pickpocket difficulty scales with the victim’s cunning and a failed attempt costs Stealth gain"
+        "pickpocket difficulty scales with the victim’s cunning and a failed attempt costs Stealth gain",
+        "Wave 99 — manipulate takes at most the citizen’s purse and stamps the cycle",
+        "Wave 99 — manipulation is a once-per-cycle lock shared with extortion",
+        "Wave 99 — an empty purse refuses manipulation at no cost and a failed attempt grants no Persuasion"
       ],
-      "logicalCaseCount": 40,
-      "registeredCaseCount": 40
+      "logicalCaseCount": 43,
+      "registeredCaseCount": 43
     },
     "src/game/lineageLaws.test.ts": {
       "assertCallsRaw": 25,
@@ -2848,8 +2868,8 @@
       "registeredCaseCount": 8
     },
     "src/game/livingWorldModel.test.ts": {
-      "assertCallsRaw": 112,
-      "assertCallsLexical": 112,
+      "assertCallsRaw": 118,
+      "assertCallsLexical": 118,
       "caseNames": [
         "hashString32 and roll01 are stable FNV-1a draws",
         "the composed id names the cycle, the sequence and the kind",
@@ -2866,10 +2886,11 @@
         "recentWorldConsequences returns the newest consequence records",
         "a launch response marks the dispatch accepted and returns exactly one launch intent",
         "settleArenaChallenge settles exactly once and the state is unchanged afterwards",
-        "a legacy campaign without a living world steps safely"
+        "a legacy campaign without a living world steps safely",
+        "Wave 99 — an extortion cycle stamp survives applyWorldEffects"
       ],
-      "logicalCaseCount": 16,
-      "registeredCaseCount": 16
+      "logicalCaseCount": 17,
+      "registeredCaseCount": 17
     },
     "src/game/livingWorldMotion.test.ts": {
       "assertCallsRaw": 38,
@@ -3284,8 +3305,8 @@
       "registeredCaseCount": 7
     },
     "src/game/operativeEngine.test.ts": {
-      "assertCallsRaw": 136,
-      "assertCallsLexical": 136,
+      "assertCallsRaw": 149,
+      "assertCallsLexical": 149,
       "caseNames": [
         "the player can spawn and dismiss doctrine operatives",
         "operative ids continue after the highest existing id (no reload collision)",
@@ -3305,10 +3326,11 @@
         "Wave 22 regression — an operative with no eligible slave refuses cleanly without a lock or state corruption",
         "W2-PSYCH-87-02 — the reform psychiatrist discharges the recovered and treats the next patient",
         "W2-PSYCH-87-03 — a lone 100/steady patient is discharged, never re-cared for a free ethics tick",
-        "W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges them the same cycle"
+        "W2-PSYCH-87-02 — care that leaves a patient whole and steady discharges them the same cycle",
+        "Wave 99 — a Zersetzer stepped after a manual rival strike in the same cycle pays nothing"
       ],
-      "logicalCaseCount": 19,
-      "registeredCaseCount": 19
+      "logicalCaseCount": 20,
+      "registeredCaseCount": 20
     },
     "src/game/overhaulAcceptance.test.ts": {
       "assertCallsRaw": 168,
@@ -3414,8 +3436,8 @@
       "registeredCaseCount": 12
     },
     "src/game/propagandaEngine.test.ts": {
-      "assertCallsRaw": 117,
-      "assertCallsLexical": 117,
+      "assertCallsRaw": 150,
+      "assertCallsLexical": 150,
       "caseNames": [
         "propaganda spreads doctrine into a foreign nation",
         "domestic propaganda raises Dominance and State Control",
@@ -3437,10 +3459,13 @@
         "every Zersetzung technique applies the psyche damage printed in the guide",
         "Zersetzung3D renders the engine psyche table, fracture language, and phase reset",
         "Zersetzung and propaganda deeds carry the documented weight without touching Ethical Score",
-        "Propaganda and Zersetzung histories stay bounded at 40 newest records"
+        "Propaganda and Zersetzung histories stay bounded at 40 newest records",
+        "Wave 99 — a rival legation is decomposed once per cycle, at full price only once",
+        "Wave 99 — a Zersetzer stepping after a manual rival strike in the same cycle pays nothing",
+        "Wave 99 — each arena verdict carries its one-line belief consequence"
       ],
-      "logicalCaseCount": 21,
-      "registeredCaseCount": 21
+      "logicalCaseCount": 24,
+      "registeredCaseCount": 24
     },
     "src/game/propagandaFeedback.test.ts": {
       "assertCallsRaw": 21,
@@ -3815,8 +3840,8 @@
       "registeredCaseCount": 13
     },
     "src/game/spectacleInterventions.test.ts": {
-      "assertCallsRaw": 409,
-      "assertCallsLexical": 409,
+      "assertCallsRaw": 443,
+      "assertCallsLexical": 443,
       "caseNames": [
         "spectacleDose buffs the fighter and drains vice stock with addiction",
         "spectacleDose refuses when the vice supply is empty",
@@ -3856,10 +3881,12 @@
         "Wave 94 — the pure dose roll changes with the prior-dose count on identical fixed inputs",
         "Wave 94 — tolerance ladder: dose gains halve per rung (1, 0.5, 0.25) while habit, ethics and negatives stay full",
         "Wave 94 — an overdose in the ladder keeps its full −6 attack / −12 HP hit and clamps HP at 0",
-        "Wave 94 — dose counts live on the arena runtime: sanitised on advance, capped, and reset on a new show"
+        "Wave 94 — dose counts live on the arena runtime: sanitised on advance, capped, and reset on a new show",
+        "W2-CHEM-EMPTY-CUP-98: a sand dose on your own house-show fighter voids the kept Empty Cup — the vow message reaches both the result and the combat log",
+        "W2-CHEM-EMPTY-CUP-98: sand alcohol does not void the Empty Cup, and dosing another household fighter never touches the sovereign vow"
       ],
-      "logicalCaseCount": 39,
-      "registeredCaseCount": 39
+      "logicalCaseCount": 41,
+      "registeredCaseCount": 41
     },
     "src/game/spectatorGender.test.ts": {
       "assertCallsRaw": 13,
@@ -4135,8 +4162,8 @@
       "registeredCaseCount": 7
     },
     "src/game/verdictClips.test.ts": {
-      "assertCallsRaw": 111,
-      "assertCallsLexical": 111,
+      "assertCallsRaw": 115,
+      "assertCallsLexical": 115,
       "caseNames": [
         "The Last Breath: five armature-only verdict GLBs, within budget, manifest records the real bytes and sha256",
         "GLTFLoader parses both verdict clips per rig: exact names, durations, ≥16 quaternion tracks that target real bones",
@@ -4145,15 +4172,16 @@
         "a live mixer plays last_breath over the held defeat: the head rises >= 0.25 m around 0.45 s and settles back",
         "the arena wires verdict clips to the three verdict gates with a fallback attribute",
         "probe getters follow the live mixer: verdict clip time/state, running flag and a clean release",
+        "the Last Breath cape hangs with gravity: world tilt stays under 30 degrees through both verdict clips",
         "the animator probe reports attack variant, duration and the authored contact key from the live snapshot",
         "reduced-motion verdict replay: both verdict clips reach held in wall-clock clip duration at 1x speed"
       ],
-      "logicalCaseCount": 9,
-      "registeredCaseCount": 9
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
     },
     "src/game/verdictMemory.test.ts": {
-      "assertCallsRaw": 261,
-      "assertCallsLexical": 261,
+      "assertCallsRaw": 265,
+      "assertCallsLexical": 265,
       "caseNames": [
         "normalizeVerdictHistory keeps only honest rows, trims the victim and keeps the newest three",
         "satiety ladder: a repeated thumb sates the mob; a different thumb resets the run",
@@ -4189,8 +4217,8 @@
       "registeredCaseCount": 9
     },
     "src/game/viceEngine.test.ts": {
-      "assertCallsRaw": 195,
-      "assertCallsLexical": 195,
+      "assertCallsRaw": 219,
+      "assertCallsLexical": 219,
       "caseNames": [
         "vice availability follows the Imperator temperament",
         "a chemist can build a lab, assign labour, produce and sell",
@@ -4220,10 +4248,12 @@
         "W2-PK-02: the sovereign's dose pays a real Aether high once per cycle; a second dose in the same cycle does not stack it",
         "W2-PK-02: the high is bounded by the Aether Grid capacity",
         "W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the existing withdrawal crash",
-        "W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN"
+        "W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN",
+        "W2-CHEM-EMPTY-CUP-98: a Domus dose voids a kept Empty Cup this cycle — the vow is undone, the high still lands",
+        "W2-CHEM-EMPTY-CUP-98: only the Empty Cup is voided by a Domus dose — alms keeps its Auctoritas and streak"
       ],
-      "logicalCaseCount": 29,
-      "registeredCaseCount": 29
+      "logicalCaseCount": 31,
+      "registeredCaseCount": 31
     },
     "src/game/voiceEngine.test.ts": {
       "assertCallsRaw": 225,
@@ -4254,16 +4284,18 @@
       "registeredCaseCount": 20
     },
     "src/game/voiceProse.test.ts": {
-      "assertCallsRaw": 18,
-      "assertCallsLexical": 18,
+      "assertCallsRaw": 37,
+      "assertCallsLexical": 37,
       "caseNames": [
         "T4 every humiliation crowd line is the mob shouting, never a narrator describing it",
         "T6 one death word on the poster: the fatality word is the MORS the banner and the praeco already say",
         "T6 the first-blood verdict line does not repeat the label the summary prints beside it",
-        "T7 the verdict receipt narrates the mob — the numbers stay in the data attributes"
+        "T7 the verdict receipt narrates the mob — the numbers stay in the data attributes",
+        "W2-PSY-98A the live chant forecast shows the tiers' own line, never a number, before the victory sheet",
+        "W2-PSY-98A the bout HUD and victory sheet show the patron ask from the staged request, with the refusal price read from the constant"
       ],
-      "logicalCaseCount": 4,
-      "registeredCaseCount": 4
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/warProfessionEngine.test.ts": {
       "assertCallsRaw": 40,

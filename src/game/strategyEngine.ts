@@ -92,7 +92,7 @@ import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, madchenBloodRiteRequiremen
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
-import { chargeAetherUpkeep, decayAetherHoarding, stepImperialFinance } from './financeEngine';
+import { chargeAetherUpkeep, chargePersonalUpkeep, decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { consumeSentient, stepLegioHunger } from './beastLabEngine';
 import { stepOperatives } from './operativeEngine';
 import { stepImperialMissions } from './imperialMissionEngine';
@@ -4764,14 +4764,17 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   const settledCycle = evaluateSuspicion(
     reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled)))))))
   );
+  // W2-ECON-98-01: the household's standing bill is paid once per cycle at
+  // settlement, from the personal purse only and floored at 0.
+  const withHousehold = chargePersonalUpkeep(settledCycle);
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice
     ? {
-        ...settledCycle,
-        markusBriefing: [settledCycle.markusBriefing, corridorNotice].filter(Boolean).join(' '),
+        ...withHousehold,
+        markusBriefing: [withHousehold.markusBriefing, corridorNotice].filter(Boolean).join(' '),
       }
-    : settledCycle;
+    : withHousehold;
 }
 
 /* -------------------------------------------------------------------------- */

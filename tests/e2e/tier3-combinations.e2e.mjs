@@ -739,8 +739,11 @@ export function registerTests(register) {
 
       // Every arenaShow now opens the full-viewport theatre. A terminal show
       // parks its verdict in a side sheet; open that sheet before concluding.
-      if (await driver.cdp.evaluate(() => Boolean(document.querySelector('[data-testid="arena-theatre-verdict-open"]')))) {
-        await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+      // Wave 99 opens that side sheet by itself and the header chip is a toggle.
+      if (await driver.cdp.evaluate(() => document.querySelector('[data-testid="combat-arena-3d"]')?.getAttribute('data-arena-overlay') !== 'verdict')) {
+        if (await driver.cdp.evaluate(() => Boolean(document.querySelector('[data-testid="arena-theatre-verdict-open"]')))) {
+          await driver.clickSelector('[data-testid="arena-theatre-verdict-open"]');
+        }
       }
       await driver.clickSelector('[data-testid="combat-conclude"]');
       await driver.waitFor(() => !document.querySelector('[data-testid="combat-arena-3d"]'));
