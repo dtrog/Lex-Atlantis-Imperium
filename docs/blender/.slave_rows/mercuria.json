@@ -1,0 +1,486 @@
+{
+ "id": "mercuria",
+ "task": "t82",
+ "kind": "single-model two-mesh BODY+RAG merged GLB",
+ "generatedBy": {
+  "path": "scripts/blender/immersive_cast_mercuria.py",
+  "bytes": 50217,
+  "md5": "149409ea8bf3b39062410016a19f004b",
+  "sha256": "8720acfc730fa924f291ca6feefa133bd1485a8f46acb348f37622eb277f9711"
+ },
+ "riggedPath": "public/models/rigged/mercuria_rigged.glb",
+ "unriggedPath": "public/models/mercuria.glb",
+ "previewPath": "docs/visuals/character_mercuria_preview.png",
+ "md5": {
+  "rigged": "bc9a5e078a519664887ca5f0340cb1b5",
+  "unrigged": "3d43f3a05716f10434e68627734badd6"
+ },
+ "sha256": {
+  "rigged": "9b29f69177edf88911e2466226a501474166bc4062ff74711501c1f760d4062c",
+  "unrigged": "f6ed4af7936a4cccefb50368dd647abaca4d0508ea213bc6d06c82aaf0954e98"
+ },
+ "bytes": {
+  "rigged": 1020076,
+  "unrigged": 765032
+ },
+ "tris": {
+  "rigged": 17960,
+  "unrigged": 17960
+ },
+ "verts": {
+  "rigged": 12266,
+  "unrigged": 12266
+ },
+ "prims": {
+  "rigged": 16,
+  "unrigged": 16
+ },
+ "rigged": {
+  "path": "public/models/rigged/mercuria_rigged.glb",
+  "md5": "bc9a5e078a519664887ca5f0340cb1b5",
+  "sha256": "9b29f69177edf88911e2466226a501474166bc4062ff74711501c1f760d4062c",
+  "bytes": 1020076,
+  "tris": 17960,
+  "verts": 12266,
+  "prims": 16,
+  "meshes": 2,
+  "meshNames": [
+   "BODY_mercuria",
+   "RAG_mercuria"
+  ],
+  "meshPrimitives": {
+   "BODY_mercuria": 13,
+   "RAG_mercuria": 3
+  },
+  "meshTriangles": {
+   "BODY_mercuria": 13768,
+   "RAG_mercuria": 4192
+  },
+  "skins": 1,
+  "skinNames": [
+   "Skin"
+  ],
+  "joints": [
+   "root",
+   "pelvis",
+   "spine",
+   "chest",
+   "cape",
+   "neck",
+   "head",
+   "upperArmL",
+   "foreArmL",
+   "handL",
+   "upperArmR",
+   "foreArmR",
+   "handR",
+   "thighL",
+   "shinL",
+   "footL",
+   "thighR",
+   "shinR",
+   "footR"
+  ],
+  "jointCount": 19,
+  "meshNodes": [
+   {
+    "name": "BODY_mercuria",
+    "mesh": "BODY_mercuria",
+    "skin": 0,
+    "skin_name": "Skin"
+   },
+   {
+    "name": "RAG_mercuria",
+    "mesh": "RAG_mercuria",
+    "skin": 0,
+    "skin_name": "Skin"
+   }
+  ],
+  "materialSlots": [
+   "MAT-MER-Skin",
+   "MAT-MER-Lips",
+   "MAT-MER-Lid",
+   "MAT-MER-EyeWhite",
+   "MAT-MER-Iris",
+   "MAT-MER-Crease",
+   "MAT-MER-Eyelash",
+   "MAT-MER-Brow",
+   "MAT-MER-HairLow",
+   "MAT-MER-Hair",
+   "MAT-MER-HairLight",
+   "MAT-MER-HairTie",
+   "MAT-MER-Dress",
+   "MAT-MER-Dress",
+   "MAT-MER-Collar",
+   "MAT-MER-Sash"
+  ],
+  "materialSlotCount": 15,
+  "embeddedImages": [
+   {
+    "name": "ic_face_skin_normal",
+    "mime": "image/jpeg",
+    "bytes": 52857
+   },
+   {
+    "name": "ic_face_skin_detail",
+    "mime": "image/jpeg",
+    "bytes": 54034
+   },
+   {
+    "name": "ic_face_lips_normal",
+    "mime": "image/jpeg",
+    "bytes": 17700
+   },
+   {
+    "name": "ic_face_lips_color",
+    "mime": "image/jpeg",
+    "bytes": 17558
+   },
+   {
+    "name": "ic_face_iris_bluegrey",
+    "mime": "image/jpeg",
+    "bytes": 27951
+   },
+   {
+    "name": "rag_plainweave_normal",
+    "mime": "image/jpeg",
+    "bytes": 59638
+   },
+   {
+    "name": "rag_plainweave_albedo",
+    "mime": "image/jpeg",
+    "bytes": 17814
+   }
+  ],
+  "embeddedImageCount": 7,
+  "texBytes": 247552,
+  "weights": {
+   "max_influences": 4,
+   "unweighted": 0,
+   "worst_sum_error": 1.1408701539039612e-07,
+   "second_set": false,
+   "blended_vertices": 3773
+  },
+  "bboxMin": [
+   -0.3541,
+   0.0019,
+   -0.3012
+  ],
+  "bboxMax": [
+   0.3639,
+   1.652,
+   0.2763
+  ],
+  "badNormals": 0,
+  "degenerateTriangles": 0,
+  "unreferencedVertices": 0,
+  "uvPrimitives": 16,
+  "normalsAgainstFace": 37,
+  "animations": 0,
+  "cameras": 0,
+  "lights": false
+ },
+ "unrigged": {
+  "path": "public/models/mercuria.glb",
+  "md5": "3d43f3a05716f10434e68627734badd6",
+  "sha256": "f6ed4af7936a4cccefb50368dd647abaca4d0508ea213bc6d06c82aaf0954e98",
+  "bytes": 765032,
+  "tris": 17960,
+  "verts": 12266,
+  "prims": 16,
+  "meshes": 2,
+  "meshNames": [
+   "BODY_mercuria",
+   "RAG_mercuria"
+  ],
+  "meshPrimitives": {
+   "BODY_mercuria": 13,
+   "RAG_mercuria": 3
+  },
+  "meshTriangles": {
+   "BODY_mercuria": 13768,
+   "RAG_mercuria": 4192
+  },
+  "skins": 0,
+  "skinNames": []
+ },
+ "texBytes": 247552,
+ "meshNames": [
+  "BODY_mercuria",
+  "RAG_mercuria"
+ ],
+ "skinNames": [
+  "Skin"
+ ],
+ "joints": [
+  "root",
+  "pelvis",
+  "spine",
+  "chest",
+  "cape",
+  "neck",
+  "head",
+  "upperArmL",
+  "foreArmL",
+  "handL",
+  "upperArmR",
+  "foreArmR",
+  "handR",
+  "thighL",
+  "shinL",
+  "footL",
+  "thighR",
+  "shinR",
+  "footR"
+ ],
+ "materialSplit": {
+  "bodyMaterials": [
+   "MAT-MER-Skin",
+   "MAT-MER-Lips",
+   "MAT-MER-Lid",
+   "MAT-MER-EyeWhite",
+   "MAT-MER-Iris",
+   "MAT-MER-Crease",
+   "MAT-MER-Eyelash",
+   "MAT-MER-Brow",
+   "MAT-MER-HairLow",
+   "MAT-MER-Hair",
+   "MAT-MER-HairLight",
+   "MAT-MER-HairTie",
+   "MAT-MER-Dress"
+  ],
+  "ragMaterials": [
+   "MAT-MER-Dress",
+   "MAT-MER-Collar",
+   "MAT-MER-Sash"
+  ]
+ },
+ "meshSplit": {
+  "BODY_mercuria": {
+   "triangles": 13768,
+   "vertices": 7126,
+   "primitives": 13,
+   "materials": [
+    "MAT-MER-Skin",
+    "MAT-MER-Lips",
+    "MAT-MER-Lid",
+    "MAT-MER-EyeWhite",
+    "MAT-MER-Iris",
+    "MAT-MER-Crease",
+    "MAT-MER-Eyelash",
+    "MAT-MER-Brow",
+    "MAT-MER-HairLow",
+    "MAT-MER-Hair",
+    "MAT-MER-HairLight",
+    "MAT-MER-HairTie",
+    "MAT-MER-Dress"
+   ],
+   "parts": {
+    "body": 2800,
+    "footL": 280,
+    "footR": 280,
+    "handL_palm": 140,
+    "handL_index": 66,
+    "handL_middle": 66,
+    "handL_ring": 66,
+    "handL_little": 66,
+    "handL_thumb": 56,
+    "handR_palm": 140,
+    "handR_index": 66,
+    "handR_middle": 66,
+    "handR_ring": 66,
+    "handR_little": 66,
+    "handR_thumb": 56,
+    "head": 2500,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 19,
+    "eye1_lashU01": 19,
+    "eye1_lashU02": 19,
+    "eye1_lashU03": 19,
+    "eye1_lashU04": 19,
+    "eye1_lashU05": 19,
+    "eye1_lashU06": 19,
+    "eye1_lashU07": 19,
+    "eye1_lashU08": 19,
+    "eye1_lashL00": 19,
+    "eye1_lashL01": 19,
+    "eye1_lashL02": 19,
+    "eye1_lashL03": 19,
+    "eye1_lashL04": 19,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 19,
+    "eye-1_lashU01": 19,
+    "eye-1_lashU02": 19,
+    "eye-1_lashU03": 19,
+    "eye-1_lashU04": 19,
+    "eye-1_lashU05": 19,
+    "eye-1_lashU06": 19,
+    "eye-1_lashU07": 19,
+    "eye-1_lashU08": 19,
+    "eye-1_lashL00": 19,
+    "eye-1_lashL01": 19,
+    "eye-1_lashL02": 19,
+    "eye-1_lashL03": 19,
+    "eye-1_lashL04": 19,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair": 570,
+    "fringe": 370,
+    "braidL_s0": 356,
+    "braidL_s1": 356,
+    "braidL_s2": 356,
+    "braidL_tie": 120,
+    "braidL_tail-1": 46,
+    "braidL_tail1": 46,
+    "braidL_sheen": 356,
+    "braidR_s0": 356,
+    "braidR_s1": 356,
+    "braidR_s2": 356,
+    "braidR_tie": 120,
+    "braidR_tail-1": 46,
+    "braidR_tail1": 46,
+    "braidR_sheen": 356
+   },
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "blended_vertices": 1984
+   }
+  },
+  "RAG_mercuria": {
+   "triangles": 4192,
+   "vertices": 2115,
+   "primitives": 3,
+   "materials": [
+    "MAT-MER-Dress",
+    "MAT-MER-Collar",
+    "MAT-MER-Sash"
+   ],
+   "parts": {
+    "gown_top": 1080,
+    "collarLobeL": 140,
+    "collarLobeR": 140,
+    "collarBand": 240,
+    "sash": 312,
+    "cuffL": 156,
+    "cuffR": 156,
+    "skirtFrontR": 396,
+    "skirtFrontRhem": 96,
+    "skirtFrontL": 396,
+    "skirtFrontLhem": 96,
+    "skirtBackR": 396,
+    "skirtBackRhem": 96,
+    "skirtBackL": 396,
+    "skirtBackLhem": 96
+   },
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "blended_vertices": 940
+   }
+  }
+ },
+ "deform": {
+  "stride and guard": {
+   "p99_stretch": 1.373,
+   "max_stretch": 1.878,
+   "min_ratio": 0.376,
+   "edges": 22421,
+   "edges_over_2x": {},
+   "triangles_under_10pct_area": 0,
+   "per_mesh": {
+    "BODY_mercuria": {
+     "edges": 15565,
+     "p99_stretch": 1.292,
+     "max_stretch": 1.85,
+     "edges_over_2x": 0
+    },
+    "RAG_mercuria": {
+     "edges": 6856,
+     "p99_stretch": 1.513,
+     "max_stretch": 1.878,
+     "edges_over_2x": 0
+    }
+   },
+   "limits": "p99 <= 2.0 and max <= 2.5",
+   "passed": true
+  },
+  "deep bend": {
+   "p99_stretch": 1.502,
+   "max_stretch": 1.888,
+   "min_ratio": 0.037,
+   "edges": 22421,
+   "edges_over_2x": {},
+   "triangles_under_10pct_area": 17,
+   "per_mesh": {
+    "BODY_mercuria": {
+     "edges": 15565,
+     "p99_stretch": 1.395,
+     "max_stretch": 1.85,
+     "edges_over_2x": 0
+    },
+    "RAG_mercuria": {
+     "edges": 6856,
+     "p99_stretch": 1.645,
+     "max_stretch": 1.888,
+     "edges_over_2x": 0
+    }
+   },
+   "limits": "p99 <= 2.0 and max <= 2.5",
+   "passed": true
+  }
+ },
+ "auditFailures": [],
+ "auditChecks": {
+  "2 meshes and 1 skin": true,
+  "mesh names BODY_/RAG_": true,
+  "one skin named Skin": true,
+  "both meshes skinned to the same armature skin": true,
+  "19 joints": true,
+  "at least 11 primitives": true,
+  "every slot exported": true,
+  "RAG mesh is the gothic dress only": true,
+  "both meshes fully skinned": true,
+  "12000-18000 triangles": true,
+  "250 kB-1.5 MB": true,
+  "textures at most 450 kB": true,
+  "no clips, cameras, lights": true,
+  "lowest point at 0 (5 mm)": true,
+  "bbox height (20 mm)": true,
+  "weights": true,
+  "clean triangles and normals": true,
+  "uvs everywhere": true,
+  "unrigged has no skin": true,
+  "unrigged mirrors rigged two-mesh split": true
+ },
+ "legacyKitAuditTemplate": {
+  "note": "frozen kit.audit() asserts single-mesh '1 mesh and 1 skin' and reads only meshes[0]; t82 uses the merged-aware audit above",
+  "failures": [
+   "1 mesh and 1 skin",
+   "every slot exported"
+  ],
+  "triangles_seen": 13768,
+  "primitives_seen": 13,
+  "meshes_seen": 2
+ },
+ "deleted": [
+  "public/models/rigged/mercuria_bare_rigged.glb",
+  "public/models/mercuria_bare.glb",
+  "docs/visuals/character_mercuria_bare_preview.png"
+ ]
+}

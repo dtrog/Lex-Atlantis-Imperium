@@ -1,0 +1,156 @@
+{
+ "id": "guenevera",
+ "state": "single-model BODY+RAG; runtime hides RAG_guenevera on Mob Rip; t88 FACE-02 donor skin bound to Skin+Lid",
+ "rigged": {
+  "path": "public/models/rigged/guenevera_rigged.glb",
+  "bytes": 1030764,
+  "md5": "f33abb44dd0b421a7f100596167c5a0d",
+  "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+  "tris": 17991,
+  "verts": 13610,
+  "prims": 20,
+  "meshes": 1
+ },
+ "unrigged": {
+  "path": "public/models/guenevera.glb",
+  "bytes": 772468,
+  "md5": "5532201959f74561362dc16800c35b1c",
+  "sha256": "85415615b809f1fc5c532bef881bd0fc4bac4a78bbf097958d98b694b8bfae7d",
+  "tris": 17991,
+  "verts": 13610,
+  "prims": 20,
+  "meshes": 1,
+  "sceneRoots": [
+   "BODY_guenevera",
+   "RAG_guenevera"
+  ]
+ },
+ "md5": "f33abb44dd0b421a7f100596167c5a0d",
+ "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+ "bytes": 1030764,
+ "tris": 17991,
+ "verts": 13610,
+ "prims": 20,
+ "texBytes": 182333,
+ "meshNames": [
+  "BODY_guenevera",
+  "RAG_guenevera"
+ ],
+ "meshStats": {
+  "BODY_guenevera": {
+   "prims": 14,
+   "tris": 14447,
+   "verts": 10261
+  },
+  "RAG_guenevera": {
+   "prims": 6,
+   "tris": 3544,
+   "verts": 3349
+  }
+ },
+ "skin": {
+  "name": "RIG_guenevera",
+  "skins": 1,
+  "joints": 19,
+  "bothMeshesSkinned": true,
+  "maxInfluences": 4,
+  "unweightedBody": 0,
+  "unweightedRag": 0
+ },
+ "deform": {
+  "stride and guard": {
+   "p99": 1.281,
+   "max": 2.102
+  },
+  "deep bend": {
+   "p99": 1.412,
+   "max": 1.941
+  }
+ },
+ "audit": {
+  "failures": [],
+  "allChecks": true,
+  "source": "kit.audit of identical unsplit geometry + merged-node/weights validation",
+  "checks": {
+   "1 mesh and 1 skin": true,
+   "19 joints": true,
+   "at least 11 primitives": true,
+   "every slot exported": true,
+   "12000-18000 triangles": true,
+   "250 kB-1.5 MB": true,
+   "textures at most 450 kB": true,
+   "no clips, cameras, lights": true,
+   "lowest point at 0 (5 mm)": true,
+   "bbox height (20 mm)": true,
+   "weights": true,
+   "clean triangles and normals": true,
+   "uvs everywhere": true,
+   "unrigged has no skin": true
+  }
+ },
+ "preview": {
+  "path": "docs/visuals/character_guenevera_preview.png",
+  "bytes": 3749177,
+  "md5": "05a8cef9ce26d22ef642b881e865d24e",
+  "sha256": "319f714ac8d1a143cabc54dc4848e6f9aed0c30718445d66d6dc676a57590529"
+ },
+ "deleted": [
+  "public/models/rigged/guenevera_bare_rigged.glb",
+  "public/models/guenevera_bare.glb",
+  "docs/visuals/character_guenevera_bare_preview.png"
+ ],
+ "script": "scripts/blender/immersive_cast_slave_guenevera.py",
+ "scriptDigest": {
+  "path": "scripts/blender/immersive_cast_slave_guenevera.py",
+  "bytes": 3729,
+  "md5": "d57dee2b8505ae14159db8c624ff5e49",
+  "sha256": "963e2e946e2d813598cbf2127455b4bcaa81a92ae666444d8c433ab727404e81"
+ },
+ "textureSource": {
+  "role": "Skin and Lid albedo + normal",
+  "source": "GIMP t49 ic_face_skin_detail_512.jpg + ic_face_skin_normal_512.jpg",
+  "donorManifest": "docs/blender/immersive_cast_face_manifest.json",
+  "images": [
+   {
+    "name": "ic_face_skin_normal",
+    "mime": "image/jpeg",
+    "bytes": 21607
+   },
+   {
+    "name": "ic_face_skin_detail",
+    "mime": "image/jpeg",
+    "bytes": 20410
+   },
+   {
+    "name": "ic_face_lips_normal",
+    "mime": "image/jpeg",
+    "bytes": 17700
+   },
+   {
+    "name": "ic_face_lips_color",
+    "mime": "image/jpeg",
+    "bytes": 17558
+   },
+   {
+    "name": "ic_face_iris_brown",
+    "mime": "image/jpeg",
+    "bytes": 27606
+   },
+   {
+    "name": "rag_plainweave_normal",
+    "mime": "image/jpeg",
+    "bytes": 59638
+   },
+   {
+    "name": "rag_plainweave_albedo",
+    "mime": "image/jpeg",
+    "bytes": 17814
+   }
+  ],
+  "textureBytes": 182333
+ },
+ "t88": {
+  "face02": "t49 donor skin albedo/normal on Guenevera Skin and Lid; donor-native repeating UV; lips + brown iris retained",
+  "riggedSha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049"
+ }
+}

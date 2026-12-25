@@ -439,14 +439,109 @@ export interface Slave {
   lastCareCycle?: number;
 }
 
+/**
+ * Wave 103 (E1) — the four Mädchen training disciplines. Each is levelled 0–4;
+ * a girl graduates when one reaches 4 and all four bloods are sealed.
+ */
+export type MadchenDisciplineId = 'gladius' | 'silence' | 'venom' | 'beastmastery';
+export interface MadchenDisciplines {
+  gladius: number;
+  silence: number;
+  venom: number;
+  beastmastery: number;
+}
+
+/** Wave 103 (E5) — the assassin/mercenary legend ladder, ascending by tier. */
+export type MadchenLegendRankId = 'knife' | 'silent_knife' | 'night_regulator' | 'legend';
+/** Persisted snapshot of the derived legend rank (the rank itself is re-derived). */
+export interface MadchenLegendRecord {
+  rank: MadchenLegendRankId;
+  /** 0–3 index into MADCHEN_LEGEND_RANKS. */
+  tier: number;
+  updatedCycle?: number;
+}
+
 /** One covert Mädchen operation in the house ledger. */
 export interface MadchenOperationRecord {
   id: string;
-  kind: 'sabotage' | 'bombing' | 'assassination';
+  kind:
+    | 'sabotage'
+    | 'bombing'
+    | 'assassination'
+    | 'kidnapping'
+    | 'arson'
+    | 'garrison_turn'
+    | 'spectacle_execution';
   targetId: string;
   targetName: string;
   cycle: number;
   success: boolean;
+}
+
+/**
+ * Wave 103 (Lane C, E3) — one domestic family execution in her ledger: a
+ * bastard child or the sovereign's consort, killed in the dark or on the sand.
+ * Kept out of `MadchenOperationRecord` so Lane B's foreign-operation ladder
+ * (and its per-kind notoriety table) stays untouched.
+ */
+export interface MadchenFamilicideRecord {
+  kind: 'familicide';
+  /** A bastard heir id, or the consort's spouseAgentId / spouseName handle. */
+  targetId: string;
+  targetName: string;
+  targetKind: 'bastard' | 'spouse';
+  cycle: number;
+  success: boolean;
+  /** `covert` = the quiet killing; `spectacle` = the public execution on the sand. */
+  mode: 'covert' | 'spectacle';
+  /** Stable per-execution key, so a re-settled bout cannot count twice. */
+  boutId?: string;
+}
+
+/**
+ * Wave 103 (Lane E, E6) — the keeper / psychiatrist post on an enrolled
+ * Mädchen. `quality` 3+ is a full-time psychiatrist; `cycles` counts funded
+ * cycles on post. Optional on legacy saves (absence = no keeper).
+ */
+export interface MadchenKeeper {
+  staffed: boolean;
+  /** 0–5; 3+ is a full-time psychiatrist who drains bloodlust and suppresses outbursts. */
+  quality: number;
+  /** Funded cycles on post. */
+  cycles: number;
+}
+
+/** Wave 103 (E4) — the opponent classes the Ludi opens to a Mädchen as her blood rises. */
+export type MadchenOpponentClass = 'captives' | 'beasts' | 'pets' | 'named_rivals' | 'anything';
+
+/** A slay of one of these feeds the arena's crowd favour as well as her blood-rite tally. */
+export type MadchenGloryOpponentClass = 'beasts' | 'pets';
+
+/** What the request actually resolves to: an arenaFoes stock card, a champion, a household pet or the Unterkind. */
+export type MadchenOpponentPool = 'unterkind' | 'captive' | 'beast' | 'pet' | 'named_rival' | 'chimeric_horror';
+
+/** Wave 103 (E4) — the outstanding request on one Mädchen; cleared when her next bout settles. */
+export interface MadchenArenaRequestPending {
+  class: MadchenOpponentClass;
+  opponentId: string;
+  opponentName: string;
+  opponentPool: MadchenOpponentPool;
+  /** Card the launcher should stage the bout under. */
+  category: SpectatorBout['category'];
+  /** True for the First Blood bout against the Ludi's male Unterkind. */
+  firstBlood: boolean;
+  /** Present when a slay of this opponent should also raise the arena's crowd favour. */
+  gloryClass?: MadchenGloryOpponentClass;
+  /** Campaign cycle at request time. */
+  cycle: number;
+}
+
+/** Wave 103 (E4) — her arena opponent requests; optional, missing on old saves. */
+export interface MadchenArenaRequestsRecord {
+  pending?: MadchenArenaRequestPending;
+  /** Requests she has made so far; also rotates the pool deterministically. */
+  requests?: number;
+  lastClass?: MadchenOpponentClass;
 }
 
 export interface DynastyHeir {
@@ -462,6 +557,12 @@ export interface DynastyHeir {
   potentialStats: Partial<CharacterStats>;
   doctrineFocus: HeirDoctrineFocus;
   isDesignatedHeir: boolean;
+  /**
+   * Wave 103 (Lane C, E3) — true when born of the sovereign's adultery. Only a
+   * bastard child or the consort may be a family-execution target. Legacy
+   * saves lacking the flag are read through the `heir_bastard_*` id prefix.
+   */
+  isBastard?: boolean;
   tutoringLevel: number; // 0 to 3
   affinity: number; // -100 to +100
   politicalStance: PoliticalStance;
@@ -492,6 +593,22 @@ export interface DynastyHeir {
      * slay + humiliation verdicts behind rising bloodlust. Elite requires all four.
      */
     bloodRites?: { completed: number; fatalities: number; humiliations: number; lastBoutId?: string };
+    /** Wave 103 (E1) — discipline tree levels 0–4; missing on old saves reads all zero. */
+    disciplines?: MadchenDisciplines;
+    /** Wave 103 (E5) — legend ladder snapshot; live rank comes from madchenLegendRank. */
+    legend?: MadchenLegendRecord;
+    /** Wave 103 (E2) — hell notoriety 0–100; legacy saves read as 0. */
+    notoriety?: number;
+    /** Wave 103 (E2) — cycle `stepMadchenHell` last resolved for her; makes reprisals once per cycle. */
+    lastReprisalCycle?: number;
+    /** Wave 103 (E2) — the latest manhunt: a named sibling hunted, never killed. */
+    manhunt?: { cycle: number; siblingId: string; siblingName: string } | null;
+    /** Wave 103 (E6) — the keeper post; missing on legacy saves reads as no keeper. */
+    keeper?: MadchenKeeper;
+    /** Wave 103 (E4) — the latest arena opponent request; optional, missing on old saves. */
+    arenaRequests?: MadchenArenaRequestsRecord;
+    /** Wave 103 (E3) — her domestic executions, covert and on the sand; missing on old saves. */
+    familicides?: MadchenFamilicideRecord[];
   };
   /** A generated character sketch (personality) for chat and the lineage UI. */
   persona?: string;
@@ -1570,7 +1687,8 @@ export type SpectacleInterventionKind =
   | 'sabotage_alcohol'
   | 'sabotage_comfort'
   | 'unleash_beast'
-  | 'buy_mob';
+  | 'buy_mob'
+  | 'rip_clothes';
 
 export interface SpectacleInterventionEntry {
   kind: SpectacleInterventionKind;
@@ -1873,6 +1991,8 @@ export interface DynastyState {
   heirs: DynastyHeir[];
   ancestors: DynastyAncestor[];
   activeArgument: FamilyArgument | null;
+  /** Wave 103 (E2) — the court's fear of the house, 0–100 (legacy saves read 0). */
+  fear?: number;
 }
 
 /** The spouse's temperament and escalating household grievances. */
@@ -2733,6 +2853,14 @@ export interface CombatState {
    * survives a mid-bout save because the whole combat state is serialized.
    */
   spectacleMobBought?: Array<'laurels' | 'chant'>;
+  /**
+   * Slave units whose high-res body was torn off by the Humiliations
+   * clothes-rip this bout (t40: Mercuria). Durable like `spectacleMobBought`,
+   * so the bare form survives a mid-bout save and log eviction cannot re-open
+   * the spent verb; the arena actor build reads it to hide the live clone's
+   * `RAG_<id>` gown mesh (t84: one GLB per slave, no `<id>_bare` rig).
+   */
+  spectacleRippedUnitIds?: string[];
   /** Living-world arena challenge this bout settles (C6). */
   livingWorldChallengeId?: string;
   /**
@@ -2761,6 +2889,24 @@ export interface CombatState {
   spectacleLedger?: SpectacleInterventionEntry[];
 }
 
+/**
+ * Wave 103 (Lane C, E3) — the family target a Mädchen is sent to execute in
+ * public. Marks the bout so `spectacleVerdict` and its settlement never
+ * confuse it with the Ludi Unterkind First Blood card.
+ */
+export interface SpectatorBoutFamilicide {
+  /** The Mädchen who takes the sand. */
+  heirId: string;
+  /** A bastard heir id, or the consort's spouseAgentId / spouseName handle. */
+  targetId: string;
+  targetKind: 'bastard' | 'spouse';
+  targetName: string;
+  /** Stable per-bout key: the blood rite and the ledger count it once. */
+  boutId: string;
+  /** True once the public execution has been written. */
+  settled?: boolean;
+}
+
 /** An involuntary fighter sent to the sands for the crowd's ridicule. */
 export interface SpectatorBout {
   category:
@@ -2787,12 +2933,48 @@ export interface SpectatorBout {
   boutId?: string;
   /** The victim of the card (e.g. the Unterkind the Mädchen executes). */
   victim?: {
-    kind: 'asylum' | 'prisoner' | 'unterkind';
+    /** Wave 103 (E3): `spouse` / `bastard` is the family target of a familicide bout. */
+    kind: 'asylum' | 'prisoner' | 'unterkind' | 'spouse' | 'bastard';
     id: string;
     name: string;
     /** First Blood's Ludi Unterkind is explicitly male; this is not a blanket Unterkind rule. */
     gender?: 'male' | 'female';
   };
+  /**
+   * Wave 104 (blood-rites) — marker that this bout is a named rite bout. Rite 2
+   * is the double execution (two Unterkind); rite 3 is a beast plus three
+   * Unterkind. Ordinary single-victim slays never carry this marker.
+   */
+  bloodRite?: 2 | 3;
+  /**
+   * Wave 104 (blood-rites) — the named victim set a rite bout slays. Second
+   * Blood carries two Unterkind; Third Blood carries one beast and three
+   * Unterkind. Kept optional so old saves and First Blood/familicide bouts
+   * (single `victim`) are unchanged.
+   */
+  victims?: Array<{
+    kind: 'unterkind' | 'beast';
+    id: string;
+    name: string;
+    gender?: 'male' | 'female';
+  }>;
+  /** Wave 103 (E3) — present only on a family-execution bout (Mädchen vs her own blood). */
+  familicide?: SpectatorBoutFamilicide;
+  /**
+   * Multi-combatant cards: further household fighters who take the sand beside
+   * the lead `fighter` (same shape; one CombatUnit each). Single-fighter fouls
+   * leave this empty.
+   */
+  party?: Array<{
+    kind: 'beast' | 'child' | 'spouse' | 'slave';
+    id: string;
+    name: string;
+    heirId?: string;
+  }>;
+  /** Chosen opponents for a built card; replaces the category's default card. */
+  opponents?: Array<{
+    kind: 'asylum_wolf' | 'arena_lion' | 'murmillo' | 'retiarius' | 'barbarian_warlord';
+  }>;
 }
 
 export interface NationState {

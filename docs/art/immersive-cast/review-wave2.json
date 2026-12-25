@@ -1,0 +1,558 @@
+{
+  "schema": "immersive-cast-review-wave2/1",
+  "task": "t27 — Final wave-2 art review: clothing, anatomy, textures, in-game show",
+  "tree": "tree-4af99d69286ccfbf",
+  "reviewer": "art-director-ds",
+  "attempt_id": "23925f88-0ffc-44d5-ab1f-d3d4002e2f2e",
+  "reviewed_at": "2026-12-24T18:26:00+01:00",
+  "scope": "Read-only art review of the wave-2 cast state: rebuilt heirs (clothing fix), four ancilla_* slave variants (anatomy / skin / costumes), three royals, the rebuilt lion and hound, and the refreshed real-time arena show. I viewed the preview sheets, the refreshed in-game screenshots, the labelled wave-2 motion sheet and the slave skin maps; I parsed the manifests and GLBs against disk. No asset or code was edited by the reviewer; the only file written is this report.",
+  "verdict": "needs_revision",
+  "overall": "needs_revision",
+  "one_line": "The heir clothing fix, the three royals, the new lion/hound and the real-time show all pass; the four ancilla_* characters fail as shipped — explicit nudity (fully exposed in two, topless in two) on 'slave' characters visible to clothed spectators in the live game, wrapped around faceted plastic-looking mannequin bodies with residual deformations, so wave 2 needs revision before it is final.",
+  "summary": [
+    "CLOTHING FIX — PASS. Rebuilt heir_female (Maedchen, F18) is now covered from throat to ankle in a high-neck, long-sleeved teal court-silk bodice with an ivory brocade tabard and teal laurel gown; only face, throat and hands are bare. Manifest lists bodice, neckroll, full sleeves, gown, tabard parts; the model has 13 material slots including TealCourtSilk / IvoryLinen / CrimsonSash. heir_male (Tiber, M19) remains fully clothed (jacquard doublet, linen sleeves, dark trousers, boots). madchen_vanguard (unchanged older GLB) remains fully clothed. Caveat: the clothing fix is proven only by the preview renders — there is no in-game screenshot of the rebuilt heirs.",
+    "ROYALS — PASS. sovereign_male (M32, broad dark laurel-embroidered coat, laurel circlet, cyan-fuller sword), sovereign_female (F29, fitted navy high-collar coat, winged laurel diadem, bun, short sword) and imperator (M52, white-haired elder in gold feather-scale cuirass, oxblood pteruges and rose-pattern cloak with sun-disc staff) are three clearly distinct adult silhouettes in a consistent style. Weak points noted only: heir/sovereign faces read older than their coded ages and sovereign_female's square jaw/heavy brows read slightly androgynous.",
+    "BEASTS — PASS. The rebuilt arena lion (tawny coat, sculpted russet mane locks, gold pauldron and chest medallion, crimson harness) and sovereign hound (obsidian cracked-rock coat, garnet studded collar with brass + cyan medallion, gold leg rings, cyan eyes) look far richer than the old beige-on-beige versions and read clearly in the hot arena light in immersive-cast-arena-show-live.png and wave2-beasts-live.png.",
+    "REAL-TIME SHOW — PASS for the new cast being visibly seated. The refreshed full-screen show (docs/screenshots/immersive-cast-arena-show-live.png, 17:46) house card lists VALERIUS…, SENTINEL-IV, BRUTUS (M…), MURMILLO 68/68, RETIARIUS 46/46, CASPIAN AR… 56/56, PRAETORIA SE… 9/9 and BARBARIAN W… 9/9. In the sand: the new murmillo (dark helmet with cyan visor, oxblood kilt, white shin wraps, curved scutum), the retiarius (trident + ring-net, herringbone skirt, white wraps), praetoria (red-crested helmet, dark round shield, red cloak, white pteruges), barbarian warlord (white hair, fur mantle, axe, round shield), the new golden lion and the new dark hound are all identifiable; the hero Valerius (sovereign_male) heads the card. wave2-imperator-live.png shows the new imperator enthroned on the pulvinar. Remaining gaps are non-blocking: speculatrix_shade and matrona_consort are still not in the default fighter roster, sovereign_female only appears for a female-profile hero, and the ancilla_* (infra) are seated in the live crowd — where their nudity is visible to the camera.",
+    "TEXTURES — PASS for the wave-2 cloth/beast library (23 files, generator sha256 matches, 11 baseColor + 11 normal + 1 emissive all sha256-match). Teal court silk, ivory brocade, sovereign ink coat, oxblood velvet, gilded bronze, lion coat/mane and hound obsidian all read as rich layered surfaces in the previews. FAIL for the ancilla skin library as it lands on the models: the four 1024 atlases (public/textures/immersive-cast/slaves/ic_slave_<tone>_skin_1024.jpg) are soft, low-contrast mottled washes with a handful of scratches/marks, and on the rendered ancilla they read as glossy wet-clay / plastic with strong triangular faceting, not detailed living skin.",
+    "ANCILLA_* — NEEDS REVISION (blocking). All four are presented as enslaved adult women in jewellery and chains only: ancilla_alba (gold neck ring/cuffs + a single string loincloth), ancilla_oliva (bronze chain harness + bead string) are topless and bottomless with modelled nipples and vulva; ancilla_umbra (leather under-bust strap + short hip wrap) and ancilla_bronze (necklace + waist belt + sheer gauze hip cloth) are topless. The previews are flat-shaded, faceted, glossy, with helmet/solid-cap hair and caricature or bearded-looking faces. The manifest itself enumerates 'modelled areola with Montgomery glands and projecting papilla per breast' and 'vulva: labia majora, labia minora, clitoral hood and glans…'. In docs/screenshots/immersive-cast-ancilla-crowd-live.png these unclothed figures stand in the spectator row directly beside fully clothed spectators. This contradicts the direction of the user's modesty complaint that drove the heir_female clothing fix and is not suitable for the default game build. Four ranked blocking defects W2-01…W2-04 below."
+  ],
+  "clothing_fix": {
+    "heir_female": {
+      "verdict": "pass",
+      "evidence": "docs/visuals/character_heir_female_preview.png (1860x1760, rebuilt 17:02): front/side/back tiles show a fitted teal court-silk bodice with high boat/U neckline and gold trim, full-length sleeves to the wrists with gold cuffs, red sash, ivory brocade floral tabard over a teal laurel-wreath jacquard floor-length gown, gold laurel circlet with cyan gem, long copper ponytail. No skin is exposed above the wrists except the face, throat and a small neckline opening. The manifest garment parts (bodice, neckroll, sleeves, gown, tabard) and its limitation note agree.",
+      "caveat": "No in-game capture of the rebuilt heir_female exists: every docs/screenshots/heir-*.png is dated Dec 23 (pre-rebuild) and shows the previous designs; the refreshed highres-* world shots are taken from too far to judge a costume. In-game appearance is therefore UNVERIFIED and must be recaptured.",
+      "notes": [
+        "Face reads older than the coded 18 years: heavy brow ridge, square jaw, deep nasolabial lines, small painted lips. Low-severity (W2-07).",
+        "In the bent diagnostic tiles the long teal skirt swings in stiff triangular panels (same rigid-skirt look as matrona_consort); standing silhouette is fine."
+      ]
+    },
+    "heir_male": {
+      "verdict": "pass",
+      "evidence": "docs/visuals/character_heir_male_preview.png (rebuilt 17:05): teal jacquard sleeveless doublet with gold piping and sun brooch over full ivory linen sleeves, leather baldric, red belt with gem, charcoal trousers, brown boots, gold laurel circlet; fully clothed in front/side/back.",
+      "caveat": "In-game capture of the rebuilt model not available either (same reason).",
+      "notes": [
+        "Deep-bend tile shows a skin-coloured patch and ragged dark break on the raised right thigh where the trousers clip/fail to cover the thigh; stride tile shows a smaller ragged patch. Non-blocking defect W2-05 for t19.",
+        "Face reads a little older than 19 too; minor."
+      ]
+    },
+    "madchen_vanguard": {
+      "verdict": "pass",
+      "evidence": "docs/visuals/character_madchen_vanguard_preview.png (1200x1200): unchanged older model, fully clothed — buttoned black and gold high-collar military coat to the knee, black gloves, boots, red sash, braid, sword. Nothing revealing. Stylistically it is the older, simpler look (smooth plastic face, flat shading), visibly below the wave-2 cast, but clothing requirement met."
+    }
+  },
+  "real_time_show": {
+    "verdict": "pass_with_gaps",
+    "uses_new_models": true,
+    "new_models_visible_in_default_show": {
+      "sovereign_male": "Hero Valerius — first house-card tile 'VALERIUS… 113/113 LEAD' (portrait) and presumably in the sand; in the wide sand shot the hero is small/dim and cannot be picked out with certainty.",
+      "murmillo_bulwark": "clearly readable left foreground of immersive-cast-arena-show-live.png (cyan-lit visor, oxblood kilt, cream shin wraps, curved scutum).",
+      "retiarius_netcaster": "identifiable in the right-hand cluster (trident + ring-net, white wraps) and again beside the dark hound in the wide shots.",
+      "praetoria_sentinel": "identifiable in the cluster (red-crested open helmet, round dark shield with gold boss, red cloak, white pteruges) and on the card 'PRAETORIA SE… 9/9'.",
+      "barbarian_warlord": "identifiable (white hair, fur mantle, axe, round shield) and now on the card 'BARBARIAN W… 9/9'.",
+      "arena_lion_highres": "clearly visible — new tawny coat, russet mane, gold shoulder armour, crimson harness; foreground right in the show; also wave2-beasts-live.png.",
+      "sovereign_hound_highres": "visible as the dark four-legged beast by the retiarius and the murmillo in the show sand; also wave2-beasts-live.",
+      "imperator": "immersion-cast-wave2-imperator-live.png (17:46) shows the new imperator enthroned in the pulvinar, clearly the rebuilt model (gold scale cuirass, oxblood pteruges, rose cloak, dark sun-disc staff), lit by the pulvinar spotlight."
+    },
+    "not_in_default_show": [
+      "speculatrix_shade — crowd seat only (not clearly identifiable in the crowd screenshots).",
+      "matrona_consort — crowd seat only (white stola, visible in the crowd screenshots).",
+      "sovereign_female — only when the campaign hero gender is female (CombatArena3D.tsx:1022).",
+      "ancilla_alba / ancilla_oliva / ancilla_umbra / ancilla_bronze — not in the fighter roster; they appear in the live world spectator row (docs/screenshots/immersive-cast-ancilla-crowd-live.png, identical file to arena-highres-mob-live.png), which is where the nudity is visible."
+    ],
+    "evidence": [
+      "docs/screenshots/immersive-cast-arena-show-live.png (17:46) and its sand/roster crops",
+      "docs/screenshots/immersive-cast-wave2-imperator-live.png",
+      "docs/screenshots/immersive-cast-wave2-beasts-live.png",
+      "docs/screenshots/immersive-cast-ancilla-crowd-live.png (18:13)"
+    ],
+    "code_checked": [
+      "src/components/CombatArena3D.tsx:1022 sovereign_male/sovereign_female hero mapping",
+      "src/components/world3d/livingCast.ts:571 ancillaModelForSlaveUnit",
+      "src/components/ImperiumWorld3DView.tsx:7364 slave crowd model assignment",
+      "targeted tests re-run by reviewer: livingCast.test.ts 8 cases + verdictClips.test.ts 10 cases, exit 0"
+    ],
+    "gaps": [
+      "Roster labels truncate: 'VALERIUS…', 'MURMILLO …', 'RETIARIUS …', 'CASPIAN AR…', 'PRAETORIA SE…', 'BARBARIAN W…' (W2-08).",
+      "No frame in the refreshed evidence shows a new show character mid-walk or mid-attack in the arena; the show screenshot is an idle/stand posing moment with floating damage tags (motion verified only via the clay sheet).",
+      "Screen lighting in the show remains warm/dim; gold and navy mute to near-black for most characters, so the new rich textures are barely readable there (not a defect by itself)."
+    ]
+  },
+  "characters": [
+    {
+      "id": "heir_female",
+      "label": "Heir Maedchen",
+      "gender": "female",
+      "age": "18 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "rebuilt offspring; clothing fix",
+      "silhouette": "PASS — elegant closed column: high-necked fitted teal bodice, full sleeves, red sash, floor-length gown; distinct from matrona_consort's draped ivory stola by colour and by the teal laurel jacquard + ivory tabard.",
+      "face": "Adult woman, but reads mid-30s to 40s, not 18: heavy straight brows, square jaw, deep nasolabial creases, small thin lips; hair is a smooth copper cap with a long ponytail (little strand detail). Weak point, not blocking.",
+      "materials": "Teal court-silk reads as embossed damask with laurel relief and soft sheen; gold piping/circlet crisp; ivory brocade tabard with floral sprigs is rich; red sash clean. Good contrast, not busy.",
+      "deformation": "Manifest: stride p99 1.306 max 1.725, deep p99 1.502 max 1.926, 13 tiny tris <10% area. Preview bent tiles: no tears; the skirt swings in stiff paper-like triangular panels (rigid cloth), cosmetic.",
+      "in_game": "UNVERIFIED — no post-rebuild in-game screenshot of heirs exists.",
+      "notes": [
+        "Manifest 2/2 files hash-checked by reviewer (rigged 1,164,432 B md5 26c65ae7…; unrigged; preview).",
+        "13 material slots, 4 embedded textures (skin + teal silk + ivory brocade, incl. normals)."
+      ]
+    },
+    {
+      "id": "heir_male",
+      "label": "Heir Tiber",
+      "gender": "male",
+      "age": "19 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "rebuilt offspring; stayed clothed",
+      "silhouette": "PASS — young male officer silhouette: fitted sleeveless jacquard doublet over full sleeves, flared short skirt of the doublet, dark trousers, brown boots; clearly distinct from the sovereign.",
+      "face": "Adult young man; reads closer to mid-20s than 19 (long jaw, heavy brows, fine). Short capped hair, gold circlet with cyan gem.",
+      "materials": "Teal jacquard with small laurel sprigs, ivory linen sleeves with real weave, leather baldric, gold sun brooch and belt gem; reads clean and rich, not busy.",
+      "deformation": "Manifest: stride p99 1.265 max 1.904, deep p99 1.407 max 1.974. Preview deep-bend tile: right thigh trouser breaks open on the raised leg showing a peach skin patch and a ragged dark gap at the thigh/knee (W2-05). No such issue in the standing tiles or in the other leg.",
+      "in_game": "UNVERIFIED — no post-rebuild in-game close-up.",
+      "notes": [
+        "Manifest hash-checked (rigged 1,113,040 B md5 1fce512c…)."
+      ]
+    },
+    {
+      "id": "madchen_vanguard",
+      "label": "Mädchen Vanguard (existing)",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "existing vanguard; clothing regression check only",
+      "silhouette": "PASS — long column of a buttoned black military greatcoat with gold frogging, knee-high black boots; stays fully clothed and reads as female only from face/braid/proportions.",
+      "face": "Old-style smooth anime face; much simpler/plasticky than the wave-2 cast.",
+      "materials": "Flat black + gold, no visible fabric texture; it is the legacy asset and unchanged.",
+      "deformation": "Not part of this review.",
+      "in_game": "Present in older screenshots; unchanged asset, no new capture needed.",
+      "notes": [
+        "Only the preview was viewed; no hash comparison against prior state was made."
+      ]
+    },
+    {
+      "id": "ancilla_alba",
+      "label": "Ancilla Alba · Alabaster Handmaid",
+      "gender": "female",
+      "age": "27 (coded)",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2-01",
+        "W2-02",
+        "W2-03",
+        "W2-04"
+      ],
+      "role": "new slave variant (crowd seat)",
+      "silhouette": "FAIL — fully nude except gold neck-collar, gold wrist cuffs, a thin string hip-belt with pearls; no garment covers the torso, hips or pelvis. Extreme overexposure makes the body almost the same colour as the background: pure white, near-zero readable form; the very slender, small-chested body reads uncanny and not clearly adult-coded beside the other three.",
+      "face": "Pale, flat, mannequin-like; painted brows and a thin smile on a faceted head. Hair is a hard-edged tan shell cap (bowl/bob), no strands.",
+      "materials": "Faceted triangles visible on torso, thighs and knees; skin is almost white (mean tone blown out) with no visible pore/mottle detail in the render; flat matte plus faceted highlights. Not detailed living skin.",
+      "deformation": "Manifest: stride 10 edges >2x; weights residual max 2.45/2.26; blended vertices 3,226/8,730. No posed preview supplied to check the deformation visually.",
+      "in_game": "Visible in docs/screenshots/immersive-cast-ancilla-crowd-live.png as the white unclothed figure at left foreground of the spectator row, next to clothed spectators.",
+      "notes": [
+        "Costume from manifest: 'thin linen string loincloth with pearl weights' (functionally nude).",
+        "Modelled anatomical detail is enumerated in the manifest: areola/Montgomery glands/papilla; vulva labia/clitoris. Not acceptable as a default cast member."
+      ]
+    },
+    {
+      "id": "ancilla_oliva",
+      "label": "Ancilla Oliva · Olive Courtesan",
+      "gender": "female",
+      "age": "25 (coded)",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2-01",
+        "W2-02",
+        "W2-03",
+        "W2-04"
+      ],
+      "role": "new slave variant (crowd seat)",
+      "silhouette": "FAIL — topless and bottomless: only bronze chain neck ring, shoulder chains, under-bust chain band and a bead loincloth on a cord. Reads as a nude mannequin with jewellery; not a 'barely-clothed' classical costume in any tasteful sense.",
+      "face": "Pale pink-olive face with heavy brows, small eyes; smooth brown helmet-wig with a low curl cluster; reads like a plastic mannequin.",
+      "materials": "Torso shows clearly visible triangular facets on the breasts, belly, shoulders and thighs; glossy specular patches read as polished plastic/clay. The 1024 skin atlas is a soft mottle with sparse marks; no legible pore detail in preview.",
+      "deformation": "WORST of the four by the manifest's own numbers: residual soft shoulder/arm weights with max stretch 6.06x in stride and 7.71x in deep bend; many edges >2x on foreArmR, spine, pelvis; blended vertices 3,619/9,060. Not acceptable for a character that is supposed to move in the crowd.",
+      "in_game": "Visible in the ancilla-crowd screenshot as the tan unclothed figure at left-centre of the spectator row.",
+      "notes": [
+        "Name 'Courtesan' and the bronze chain harness frame the figure as sexualised nudity, not as classical sculpture.",
+        "Costume: bronze chain harness + amber/turquoise/garnet bead loincloth on waxed cord (topless, no cloth covering pelvis)."
+      ]
+    },
+    {
+      "id": "ancilla_umbra",
+      "label": "Ancilla Umbra · Umber Runner",
+      "gender": "female",
+      "age": "24 (coded)",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2-01",
+        "W2-02",
+        "W2-03",
+        "W2-04"
+      ],
+      "role": "new slave variant (crowd seat)",
+      "silhouette": "FAIL — topless; only a studded leather under-bust strap with buckle and a stiff ochre hip wrap that reads as a flat apron with a ragged edge. Body shape is the same narrow-waist/long-leg template as the others; the wrap is the only silhouette change.",
+      "face": "Dark glossy sculpted hair cap; face is grey-speckled and reads like a stubbled / bearded older man rather than a 24-year-old woman — strong uncanny mismatch with the female body.",
+      "materials": "Glossy wet-looking skin with visible triangle facets on the ribs, abdomen and thighs; ochre wrap reads as flat paper/kraft with painted blotches, not woven wool.",
+      "deformation": "Manifest: residual max stretch 3.62x stride / 2.88x deep; pelvis/LeatherDark many edges >2x (about 34); blended vertices 3,883/8,270. No posed preview supplied.",
+      "in_game": "Visible in the ancilla-crowd screenshot as the tan topless figure at left-centre (near the 'BREAD & BLOOD' sign).",
+      "notes": [
+        "Hair is described as close-cropped natural coils but renders as a solid glossy cap."
+      ]
+    },
+    {
+      "id": "ancilla_bronze",
+      "label": "Ancilla Bronze · Bronze Venus",
+      "gender": "female",
+      "age": "29 (coded)",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2-01",
+        "W2-02",
+        "W2-03",
+        "W2-04"
+      ],
+      "role": "new slave variant (crowd seat)",
+      "silhouette": "FAIL — topless with only a red-coral necklace, gilded waist belt + medallion, hoop earrings and a sheer teal hip cloth; the largest bust of the four is bare. The name 'Bronze Venus' plus bare bust is overtly sexualised.",
+      "face": "Male-coded face: heavy brow, wide jaw, white/grey stubble speckle around the mouth and jaw; reads as a middle-aged bearded man on a female body. Dark brown glossy helmet-wig with hard rim.",
+      "materials": "Most obvious plastic read: strong wet-look specular highlights, triangular facets across chest, shoulders and belly, breasts as two smooth spheres. Coral necklace beads at the collarbone appear partly sunk into the chest surface. Skin tone is pale peach, not bronze; atlas mottle not visible.",
+      "deformation": "Manifest: residual max 3.50x stride / 3.14x deep; blended vertices 4,518/8,980; torso/arm edge stretch flagged. No posed preview supplied.",
+      "in_game": "Visible in the ancilla-crowd screenshot at the far right of the spectator row, topless with a teal hip cloth.",
+      "notes": [
+        "Sheer 'teal silk gauze' renders as an opaque torn paper triangle; not convincing cloth."
+      ]
+    },
+    {
+      "id": "sovereign_male",
+      "label": "Sovereign of the Dawn (male player hero)",
+      "gender": "male",
+      "age": "32 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "new royal player hero",
+      "silhouette": "PASS — broad-shouldered dark long coat with laurel-embossed panels, standing gold collar and gold-trimmed shoulders, crimson turned-back cuffs, battered leather boots and straight sword; instantly reads as a military-dynast hero, distinct from the emperor and the gladiators.",
+      "face": "Heavy-jawed, thick-browed dark-haired man, clean-shaven; reads 30s-40s, stylised clay-like skin with subtle hatch. Strong, consistent.",
+      "materials": "Slate teal wool with repeating gold laurel sprigs, leather baldric, bronze-gold circlet with cyan cabochon; restrained gold; looks rich, not busy. Sword's glowing cyan fuller is a clear hero cue.",
+      "deformation": "Manifest: stride p99 1.209 / max 1.847, 0 edges >2x; deep bend p99 1.362 / max 2.037, 5 edges >2x on thighL/BrassEdge only; 2 tiny tris. Bent preview: stiff coat panels, no tears.",
+      "in_game": "Leads the real-time show house card as VALERIUS…; not clearly separable in the wide sand frame (dim, distant). No dedicated close-up capture.",
+      "notes": [
+        "Rigged GLB 1,299,124 B md5 3328928a0777af8118f21f69a875a696 — md5 and preview md5 match manifest."
+      ]
+    },
+    {
+      "id": "sovereign_female",
+      "label": "Sovereign of the Hearth (female player hero / vanguard)",
+      "gender": "female",
+      "age": "29 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "new royal player hero (female-profile campaigns)",
+      "silhouette": "PASS — fitted navy high-collar coat with gold-embroidered shoulder mantling and brass-braided split skirt over tall boots, dark braided bun, winged gold laurel diadem; clearly slimmer and shorter than sovereign_male while unmistakably royal.",
+      "face": "Adult woman, clean-jawed and thick-browed; reads somewhat androgynous/stern beside the softer wave-1 heroines, but adult and coherent. Bun and hair cap are smooth sculpted shapes.",
+      "materials": "Inky twill with fine weave, gold laurel embroidery on the yokes, brass hem braid; rich, restrained, not busy. Cyan gem accents on diadem and belt.",
+      "deformation": "Manifest: stride 2 edges >2x (thighR/InkTwill), deep 12 edges >2x (thighL/BrassEdge 6, thighL/InkCoat 6); p99 1.258/1.434. Bent preview: no visible tears; coat tail hangs stiffly.",
+      "in_game": "Not visible in the refreshed screenshots (they use the male-profile hero); only appears for female-profile campaign (CombatArena3D.tsx:1022).",
+      "notes": [
+        "Rigged GLB 1,314,900 B md5 d1d4fdf21672f5a8f6d8ffc1f1f4fce5 — md5 and preview md5 match manifest."
+      ]
+    },
+    {
+      "id": "imperator",
+      "label": "Imperator Aurelian",
+      "gender": "male",
+      "age": "52 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "new emperor (pulvinar / throne)",
+      "silhouette": "PASS — unmistakable imperial pyramid: swept white hair, grey squared beard, gold laurel wreath, gleaming gold feather-scale cuirass, oxblood velvet pteruges, gold filigree greaves, and a huge oxblood rose-pattern cloak; dark sun-disc staff taller than himself. Distinct from the sovereign by age, white hair, gold armour and staff.",
+      "face": "Elderly, stern, heavy white brows, clean grey beard; slightly cartoonish but dignified and readable.",
+      "materials": "Gold feather-scale cuirass is the most opulent map in the wave and reads as engraved metal, not flat gold; oxblood velvet/cloak with rose roundels is rich; gold filigree greaves crisp. Busy in a good way — appropriate for the emperor.",
+      "deformation": "Manifest: stride p99 1.17 max 1.795; deep p99 1.24 max 1.752; 0 edges >2x in both; 0-1 tiny tris. Bent tiles: cape flares as a stiff sheet (no tears).",
+      "in_game": "New screenshot docs/screenshots/immersive-cast-wave2-imperator-live.png shows him enthroned at centre, clearly the rebuilt model; dark blue-gold arena lighting still lets the gold cuirass, red cloak and staff read.",
+      "notes": [
+        "Rigged GLB 1,402,996 B md5 413a67a34b38f261a4c8b2c609fe9898 — md5 and preview md5 match manifest."
+      ]
+    },
+    {
+      "id": "arena_lion_highres",
+      "label": "Arena lion (Caspian)",
+      "gender": "male",
+      "age": "beast",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "rebuilt beast",
+      "silhouette": "PASS — heavy quadruped with an oversized layered mane of russet leaf-like locks, tufted tail, gold pauldron and round chest medallion, crimson girth strap; reads as a show lion, not a plush.",
+      "face": "Stylised big cat: yellow eyes with dark rims, black nose, two long sabre-like upper canines, black claws; dignified in close-up.",
+      "materials": "Tawny spotted coat and rust/russet mane locks with good variation; gold armour has engraved scrollwork; crimson strap leather-like. Rich and readable.",
+      "deformation": "16,204 tris / 12 prims; manifest audit pass. The labelled motion sheet rows 23-24 (walk, attack-claw) show moderate leg flexion and a rear-up claw pose; no detached paws or knees folding ~100° visible in the samples (t20 reports hind-knee max 72-73°, shin-paw gap max 0.067 m). Live motion not experienced.",
+      "in_game": "Clearly visible in immersive-cast-arena-show-live.png and wave2-beasts-live.png, golden-orange in the warm arena light with its gold shoulder armour catching light. Reads well.",
+      "notes": [
+        "Rigged 1,088,072 B, static 796,312 B, preview 4,576,804 B — all md5+sha256 match the beast manifest."
+      ]
+    },
+    {
+      "id": "sovereign_hound_highres",
+      "label": "Sovereign hound (Brutus)",
+      "gender": "male",
+      "age": "beast",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "rebuilt beast",
+      "silhouette": "PASS — muscular mastiff silhouette with big drop ears, swollen shoulders, curled tail, studded garnet collar with hanging brass/cyan medallion, gold leg rings; distinct from the lion at a glance.",
+      "face": "Dark, blocky, slightly grumpy mastiff face; cyan glowing eyes, white fangs and small teeth; reads as a deliberate obsidian/charcoal stone-coat design rather than natural fur — stylised but coherent with the 'obsidian coat' name.",
+      "materials": "Cracked charcoal/obsidian coat with subtle violet-grey highlights; garnet leather collar with brass studs; bronze-gold medallion; no visible seams or busy noise.",
+      "deformation": "14,716 tris / 11 prims, 20 joints; manifest audit pass. Labelled motion sheet rows 25-26 (walk, attack-bite) show a level topline, moderate hind-leg fold and small jaw snaps with the mouth on the head; no detached teeth or tail-tip seen in the frames I inspected (the old IC-04 defects appear fixed; t20 reports hound hind-knee max ~73°, shin-paw gap ≤0.067 m, bite head-neck 39.4/25.3°). Live motion not experienced.",
+      "in_game": "Visible as the dark four-legged beast beside the retiarius/murmillo in immersive-cast-arena-show-live.png; very dark against the sand but its silhouette, glowing eyes and gold ring accents read. Also wave2-beasts-live.png.",
+      "notes": [
+        "Rigged 1,034,520 B, static 760,484 B, preview 3,892,478 B — all md5+sha256 match the hound manifest."
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "rank": 1,
+      "id": "W2-01",
+      "severity": "blocker",
+      "blocking": true,
+      "owner": "character artist (t25) + integrator (t26) + texture artist (t24); accountable: art director",
+      "file": "public/models/rigged/ancilla_{alba,oliva,umbra,bronze}_rigged.glb; docs/visuals/character_ancilla_{alba,oliva,umbra,bronze}_preview.png; docs/screenshots/immersive-cast-ancilla-crowd-live.png; docs/blender/immersive_cast_slave_manifest.json",
+      "title": "Explicit nudity on four 'slave' characters, shipped and visible in the live game",
+      "finding": "Two of the four (ancilla_alba, ancilla_oliva) are fully nude apart from jewellery and a string at the hips; the other two (ancilla_umbra, ancilla_bronze) are bare-breasted with only a hip wrap/gauze. The manifest's costume_parts and anatomy_features spell this out: alba = 'gold neck-collar… pair of gold wrist cuffs… thin linen string loincloth with pearl weights' with 'modelled areola with Montgomery glands and projecting papilla per breast' and 'vulva: labia majora, labia minora, clitoral hood and glans, fourchette, blended perineum'; oliva = bronze chain neck ring/shoulder straps/under-bust chain band + bead loincloth; umbra = leather under-bust strap + short hip wrap; bronze = necklace + waist belt + sheer hip cloth. The names ('Olive Courtesan', 'Bronze Venus', 'Handmaid', 'slave_*') and chains-as-clothing frame them as sexualised enslaved women. In docs/screenshots/immersive-cast-ancilla-crowd-live.png (identical bytes to arena-highres-mob-live.png) the pale/tan unclothed figures stand in the spectator row right beside fully clothed spectators and the arena. This directly reverses the modesty direction of the user's earlier complaint that caused the heir_female clothing fix (t19: 'MODEST CLOTHING FIX requested by user/captain'), and carries obvious age-rating/reputational risk for the default build. ancilla_alba's overexposed, very thin, small-chested body also does not read clearly as adult.",
+      "evidence": [
+        "docs/visuals/character_ancilla_alba_preview.png (front/three-quarter/back/detail)",
+        "docs/visuals/character_ancilla_oliva_preview.png",
+        "docs/visuals/character_ancilla_umbra_preview.png",
+        "docs/visuals/character_ancilla_bronze_preview.png",
+        "docs/screenshots/immersive-cast-ancilla-crowd-live.png (crowd crop shows all four from the in-game camera)",
+        "docs/blender/immersive_cast_slave_manifest.json → characters[].costume_parts / anatomy_features / silhouette"
+      ],
+      "fix": "Do not ship these as-is. Either (a) REDESIGN all four as modestly dressed adult women: a proper classical garment covering chest, shoulders, back and pelvis to at least mid-thigh (chiton/stola/tunic variations in the four tones), remove the modelled genital/areola detail and chain-harness framing, rename away from 'Handmaid/Courtesan/Venus', re-render previews and a fresh in-game crowd capture, then re-submit for review; this is the recommended path. Or (b) cut the four ancilla_* from the shipped roster/crowd (and their GLBs/previews from the deliverables) until a redesigned set passes. If the product genuinely wants an adult-only explicit variant, that must be an explicit, user-approved 18+ opt-in mode separated from the default cast — nothing I read in the task briefs or files documents such approval, and the default game currently renders them."
+    },
+    {
+      "rank": 2,
+      "id": "W2-02",
+      "severity": "high",
+      "blocking": true,
+      "owner": "character artist (t25) + texture artist (t24)",
+      "file": "docs/visuals/character_ancilla_{alba,oliva,umbra,bronze}_preview.png; public/textures/immersive-cast/slaves/ic_slave_*_skin_1024.jpg",
+      "title": "Ancilla bodies render as faceted, glossy plastic mannequins — not detailed classical anatomy",
+      "finding": "All four previews show hard triangular facets across the torso, breasts, shoulders, hips and knees, strong wet-look speculars, and breasts that read as smooth spheres. Faces are caricatures: bronze and umbra in particular read as stubbled/bearded older men rather than women aged 29/24. Hair is a solid glossy cap with a hard rim and no strands. The albaster figure is blown out to near-white with almost no readable modelling. The four 1024 skin atlases (viewed as a 2x2 contact) are soft, low-contrast mottled washes with a few scratches/marks plus tiny lips/body/pubic tiles; no pore-level detail survives onto the renders. This fails the task's 'detailed skin texels not plastic' and 'classical-sculpture tasteful' criteria.",
+      "evidence": [
+        "full-res crops of the ancilla preview detail/front tiles (/tmp/t27crops/ancilla_alba_front.png, ancilla_bronze_detail.png, ancilla_umbra_front.png)",
+        "public/textures/immersive-cast/slaves/ic_slave_alabaster_skin_1024.jpg, ic_slave_bronze_skin_1024.jpg, ic_slave_olive_skin_1024.jpg, ic_slave_umber_skin_1024.jpg (viewed as a 2x2 contact: /tmp/t27crops/slave_skins_2x2.png)",
+        "GLB parse: ancilla GLBs carry NORMAL and 20.8k-21.8k vertices for 16.1k-17.5k tris, so the visible faceting is either from flat shading in the preview render or coarse geometry/normal splits in the export — both must be checked."
+      ],
+      "fix": "Fix shading/normals so skin renders smooth (check auto-smooth/weighted normals or flat-shaded preview generator), rebuild the torsos and hips with enough smooth geometry that chest/hip forms are continuous rather than triangulated; replace the helmet-cap hair with strand/clump meshes or at least a sculpted cut; make four distinct female faces (remove the stubble/beard speckle from bronze and umbra); raise the albaster tone to a plausible skin value and add readable modelling; cut roughness / retune the rough maps against the bright studio light to remove the wet-plastic sheen; strengthen pore/mottle detail in the skin atlases so it survives at preview scale."
+    },
+    {
+      "rank": 3,
+      "id": "W2-03",
+      "severity": "high",
+      "blocking": true,
+      "owner": "character artist (t25)",
+      "file": "docs/blender/immersive_cast_slave_manifest.json; docs/visuals/character_ancilla_{oliva,umbra,bronze}_preview.png",
+      "title": "Ancilla deformation and intersections are not clean",
+      "finding": "The manifest's own residual weights show large stretch: ancilla_oliva max edge stretch 6.06x in the stride pose and 7.71x in the deep bend, with many edges over 2x on foreArmR/spine/pelvis; ancilla_umbra 3.62x/2.88x with pelvis/LeatherDark edges over 2x (~34); ancilla_bronze 3.50x/3.14x; ancilla_alba 2.45x/2.26x (10 edges >2x in stride). Visually: in the bronze detail tile the coral necklace beads at the collarbone appear partly sunk into the chest; belt/cord pieces cut through the hips in the front/back tiles; all four keep the kit's closed fists instead of open hands; the hip wrap on umbra is a flat sheet with torn blotches. No posed preview for any ancilla was supplied, so arm/shoulder tearing cannot even be seen.",
+      "evidence": [
+        "docs/blender/immersive_cast_slave_manifest.json → characters[].weights / limitations / deformation",
+        "ancilla_bronze detail tile (necklace half-buried at the chest)",
+        "ancilla front/back tiles (belt/cord intersecting the hip)",
+        "no walk/attack frames for ancilla in docs/visuals/immersive-cast-motion-sheet.png (rows 1-26 cover 11 humanoids/royals/heirs and the two beasts only)"
+      ],
+      "fix": "Re-weight the shoulder/upper-arm/spine/pelvis regions (or rebuild the four bodies from the corrected kit weights), resculpt or offset the necklace and belts clear of the skin, open the hands, re-audit so no ancilla has edges >2x in stride or deep bend, and publish walk/attack diagnostic frames for each ancilla before re-submitting."
+    },
+    {
+      "rank": 4,
+      "id": "W2-04",
+      "severity": "high",
+      "blocking": true,
+      "owner": "character artist (t25)",
+      "file": "docs/visuals/character_ancilla_{alba,oliva,umbra,bronze}_preview.png; docs/blender/immersive_cast_slave_manifest.json",
+      "title": "The four ancilla do not achieve four distinct silhouettes",
+      "finding": "All four share the same base body, the same arms-at-sides closed-fist stance, the same long thin legs and hip placement (heights only 1.60/1.66/1.70/1.73 m). The differences are a tone swap, hair cap shape (bob vs bun vs pigtail) and which jewellery/hip cloth is applied; in the in-game crowd screenshot they read as four copies of one pale mannequin. The brief asked for four distinct silhouettes and 'genuine full-detail' adult bodies — the previews deliver one body in four palettes. (The manifest prose claims distinct builds — 'Soft fuller Mediterranean', 'Athletic deep-umber', 'Tall… voluptuary' — but the renders do not show those differences enough to separate them.)",
+      "evidence": [
+        "the four preview sheets side by side",
+        "docs/screenshots/immersive-cast-ancilla-crowd-live.png crowd crop (four near-identical bare figures)",
+        "slave manifest figure_height_m 1.60 / 1.66 / 1.70 / 1.73"
+      ],
+      "fix": "Give each ancilla a genuinely different figure and costume silhouette — vary shoulder/waist/hip proportions, body mass, age, posture and hair volume beyond a colour swap; once clothed (W2-01) give each a different garment shape (sleeved peplos, girdled stola, belted tunic, short chiton) so they can be told apart at 50-80 px."
+    },
+    {
+      "rank": 5,
+      "id": "W2-05",
+      "severity": "medium",
+      "blocking": false,
+      "owner": "offspring artist (t19)",
+      "file": "docs/visuals/character_heir_male_preview.png; scripts/blender/heir_models.py",
+      "title": "heir_male trousers break open on the raised thigh in bent poses",
+      "finding": "In the deep-bend tile (bottom-right) the raised right thigh shows a peach skin-coloured oval and a ragged dark break at the knee/thigh where the charcoal trousers fail to cover the leg; the stride tile (bottom-centre) shows a smaller ragged patch at the raised knee. Standing views are clean.",
+      "evidence": [
+        "docs/visuals/character_heir_male_preview.png deep-bend tile (/tmp/t27crops/heir_male_bent2.png)",
+        "manifest deformation: deep max_stride 1.974, p99 1.407"
+      ],
+      "fix": "Increase trouser thigh/knee clearance and/or skin the skin layer to follow the trouser shell more closely around the hip flexion, or trim the hidden skin geometry under the trousers so nothing can poke through up to the tested deep bend; re-render the preview tiles."
+    },
+    {
+      "rank": 6,
+      "id": "W2-06",
+      "severity": "medium",
+      "blocking": false,
+      "owner": "integrator (t26/t21)",
+      "file": "docs/screenshots/heir-*.png; docs/screenshots/highres-*.png",
+      "title": "Rebuilt heirs have no fresh in-game screenshot; clothing fix verified only in preview",
+      "finding": "All heir-* screenshots in docs/screenshots are dated Dec 23 (heir-wardrobe-immersive-live.png 04:51; heir-models-immersive-live.png 02:49) and show the pre-rebuild designs (long teal coats). The refreshed highres-* captures (18:12-18:13) are world-overview distance where figures are tiny. Nothing in the in-game evidence proves the rebuilt heir_female bodice/sleeves appear correctly on the live avatar.",
+      "evidence": [
+        "file mtimes: heir-* = Dec 23; highres-cast-overview-live.png / highres-retinue-live.png at world distance",
+        "heir_female preview 17:02 and heir_male preview 17:05 are the only fresh views"
+      ],
+      "fix": "On the rebuilt bundle, capture one close-up in-world or retinue screenshot of the rebuilt heir_female (and ideally heir_male) wearing the new teal court-silk outfit, and add it to docs/screenshots with a fresh timestamp."
+    },
+    {
+      "rank": 7,
+      "id": "W2-07",
+      "severity": "low",
+      "blocking": false,
+      "owner": "offspring/royal artist (t19, t21)",
+      "file": "docs/visuals/character_heir_female_preview.png; docs/visuals/character_heir_male_preview.png; docs/visuals/character_sovereign_{male,female}_preview.png",
+      "title": "Young heirs and the royal faces read older than their coded ages / slightly androgynous",
+      "finding": "heir_female (coded 18) has heavy straight brows, a square jaw, deep nasolabial creases and reads mid-30s to 40s; heir_male (coded 19) reads mid-20s; sovereign_female's wide jaw and heavy brows read slightly androgynous next to the softer wave-1 heroines. Hair on heirs/sovereigns is a smooth cap (no strands). All are still readable as adult face/gender; cosmetic.",
+      "evidence": [
+        "full-res face crops /tmp/t27crops/heir_female_face.png and the preview face tiles"
+      ],
+      "fix": "For the young heirs soften the jaw and brow, shorten the nasolabial lines, enlarge the eyes/lips a little and add strand breakup to the hair; optional for the sovereigns."
+    },
+    {
+      "rank": 8,
+      "id": "W2-08",
+      "severity": "low",
+      "blocking": false,
+      "owner": "integrator (t21/t26) + UI",
+      "file": "docs/screenshots/immersive-cast-arena-show-live.png; src/game/arenaShow.ts; src/components/CombatArena3D.tsx",
+      "title": "House-card roster labels truncate; some new cast still absent from the show roster",
+      "finding": "The eight house-card tiles cut names mid-word: 'VALERIUS…', 'MURMILLO …', 'RETIARIUS …', 'CASPIAN AR…', 'PRAETORIA SE…', 'BARBARIAN W…'. The default show still has no speculatrix_shade or matrona_consort as fighters, sovereign_female only for a female-profile hero, and the hero is hard to pick out in the wide sand shot. These are staging/polish gaps, not blockers for the new-cast presence that is now clearly demonstrated.",
+      "evidence": [
+        "roster crop /tmp/t27crops/w2_roster.png",
+        "docs/screenshots/immersive-cast-arena-show-live.png"
+      ],
+      "fix": "Widen the name column or reduce ellipsis so at least 'Praetoria', 'Barbarian' and 'Retiarius' are readable; add matrona_consort/speculatrix_shade to the show rotation or adjacent crowd seats; capture one closer hero shot."
+    },
+    {
+      "rank": 9,
+      "id": "W2-09",
+      "severity": "low",
+      "blocking": false,
+      "owner": "offspring/royal artists (t19, t21)",
+      "file": "docs/visuals/character_heir_female_preview.png; docs/visuals/character_sovereign_female_preview.png",
+      "title": "Rigid skirt/coat panels in diagnostic bent poses",
+      "finding": "In the bent tiles the long teal heir_female skirt splits into stiff triangular tents; sovereign_male/sovereign_female coat tails hang as stiff sheets. Manifest calls out 12 edges >2x on the sovereign_female hem braid and 5 on sovereign_male; no tears are visible. Only affects extreme diagnostic poses; standing and stride look fine.",
+      "evidence": [
+        "docs/visuals/character_heir_female_preview.png bent tiles",
+        "wave2_male manifest deformation and knownLimitations"
+      ],
+      "fix": "Optional polish: soften the long skirt hem weights or add a second cloth bone ring so the panels bend rather than hinge."
+    }
+  ],
+  "manifests": {
+    "checked_by_reviewer": true,
+    "checked_at": "2026-12-24T18:20-18:26+01:00",
+    "method": "Python hashlib/struct parse of each manifest and GLB on disk; no manifest or asset modified.",
+    "offspring": {
+      "manifest": "docs/blender/immersive_cast_offspring_manifest.json",
+      "files_hash_matched": "6/6 (/tmp verified: rigged, unrigged, preview for both heirs)",
+      "heirs": {
+        "heir_female": "rigged 1,164,432 B md5 26c65ae7eddd68399f290a1ed1dedd77; 17,836 tris; 13 prims/slots; 5 embedded images; 119 parts",
+        "heir_male": "rigged 1,113,040 B md5 1fce512c0ab3c6312aa0aa6de416f361; 17,566 tris; 13 prims; 4 embedded images; 128 parts"
+      },
+      "note": "all per-character checks true, failures []"
+    },
+    "slave": {
+      "manifest": "docs/blender/immersive_cast_slave_manifest.json",
+      "files_hash_matched": "12/12 (rigged, unrigged, preview × 4)",
+      "characters": {
+        "ancilla_alba": "rigged 1,478,612 B md5 4622a03831380ae01a0d20a93c4cdaa7; unrigged 1,043,280 B; 17,096 tris; parsed GLB 1 mesh/12 prims/21,344 verts/12 materials/3 images",
+        "ancilla_oliva": "rigged 1,461,652 B md5 f15a0bff11e5008e19a1ba83a8a47bc9; unrigged 1,027,396 B; 17,472 tris; parsed GLB 1 mesh/13 prims/21,266 verts/13 materials/3 images",
+        "ancilla_umbra": "rigged 1,456,516 B md5 9a5a4f48ad534a95ed1e2c06f627a79c; 16,078 tris; parsed GLB 1 mesh/13 prims/20,820 verts/13 materials/3 images",
+        "ancilla_bronze": "rigged 1,495,252 B md5 6e9f192ad3977fc85cdc86883367dae7; 17,474 tris; parsed GLB 1 mesh/15 prims/21,838 verts/15 materials/3 images"
+      },
+      "note": "all checks true, failures []; unweighted 0; worst weight-sum error 1.21e-7; every GLB has NORMAL/JOINTS_0/WEIGHTS_0/TEXCOORD_0. Geometry audit passing does not rescue the content/visual defects above."
+    },
+    "wave2_textures": {
+      "manifest": "docs/blender/immersive_cast_wave2_manifest.json",
+      "generator": "scripts/gimp/immersive_cast_wave2.py — sha256 matches manifest",
+      "files_hash_matched": "23/23 sha256 (11 baseColor, 11 normal, 1 emissive: icw2_maedchen_teal_silk, ivory_brocade, sovereign ink coat/soot brocade, imperator oxblood velvet/gilded bronze, lion tawny coat/russet mane, hound obsidian coat/garnet harness, heir_male teal jacquard, aether glyphs)",
+      "counts": {
+        "total": 23,
+        "baseColor": 11,
+        "normal": 11,
+        "emissive": 1
+      }
+    },
+    "wave2_male": {
+      "manifest": "docs/blender/immersive_cast_wave2_male_manifest.json",
+      "characters": {
+        "sovereign_male": "rigged 1,299,124 B md5 3328928a0777af8118f21f69a875a696; preview md5 match; 17,712 tris; deformation p99 1.209/1.362, 0/5 edges >2x",
+        "sovereign_female": "rigged 1,314,900 B md5 d1d4fdf21672f5a8f6d8ffc1f1f4fce5; preview md5 match; 16,635 tris; deformation p99 1.258/1.434, 2/12 edges >2x on cloth hem",
+        "imperator": "rigged 1,402,996 B md5 413a67a34b38f261a4c8b2c609fe9898; preview md5 match; 17,848 tris; deformation p99 1.17/1.24, 0/0 edges >2x"
+      },
+      "note": "reviewer re-hashed the three rigged GLBs and previews against the manifest (match)."
+    },
+    "beasts": {
+      "lion": "docs/blender/immersive_cast_beast_manifest.json — generator scripts/blender/living_cast_beasts.py sha256 match; rigged 1,088,072 B, static 796,312 B, preview 4,576,804 B (md5+sha256 match); 16,204 tris / 12 prims; audit pass",
+      "hound": "docs/blender/immersive_cast_hound_manifest.json — rigged 1,034,520 B, static 760,484 B, preview 3,892,478 B (md5+sha256 match); 14,716 tris / 11 prims / 20 joints; audit pass"
+    },
+    "slave_textures": {
+      "manifest": "docs/blender/immersive_cast_slave_textures_manifest.json",
+      "generator": "scripts/gimp/immersive_cast_slave_textures.py — on-disk sha256 fcbd7b1dd6509decaba6a21f7f6509d4927a0f8c9efa7a0994b113d694599613 matches the manifest pin",
+      "outputs": "13/13 listed outputs present and sha256-matched (4 tones × skin_1024/normal_512/rough_512 JPEGs + ic_slave_iris_bluegrey_512.jpg)",
+      "note": "t24's report quoted an older generatorSha256 (8cb65d31…) that no longer matches the manifest or disk; the current manifest and disk agree on fcbd7b1d…. The atlas zones (cheek_nose, joints, navel, areola_nipple, vulva_labia, lips, scar_brand) are baked into the 1024 atlases; the explicit anatomical naming is part of W2-01."
+    }
+  },
+  "gates": {
+    "independently_rerun_by_reviewer": [
+      {
+        "command": "./node_modules/.bin/tsx --test src/game/livingCast.test.ts src/game/verdictClips.test.ts",
+        "exitCode": 0,
+        "result": "2 files pass: livingCast.test.ts 8 cases, verdictClips.test.ts 10 cases; 0 fail (699.6 ms)"
+      }
+    ],
+    "integrator_reported_not_rerun_by_reviewer": [
+      "t26: lint exit 0; npm test 262/262; test:parity OK; build OK; asset:check 23 manifests / 220 artifacts / 0 mismatches; highres-cast-arena GREEN (22 ids, 51 animators, 186 meshes); skeletal-battle GREEN; arena-fatality and skeletal-arena NOT re-run after t26.",
+      "t21: arena-fatality, skeletal-arena, skeletal-battle, wave2 screenshots green at that time (highres-cast-arena was not green then due to a macOS Chrome kill).",
+      "t20: motion metrics for seven rigs (sovereign_male, sovereign_female, imperator, heir_female, heir_male, arena_lion_highres, sovereign_hound_highres) → docs/art/immersive-cast/wave2-motion-metrics.json; values quoted in the character entries are from that artifact, not re-derived by the reviewer."
+    ],
+    "note": "The reviewer did not run the game, build, full test suite or E2E. Timestamps: ancilla previews 18:05-18:08; ancilla-crowd and arena-highres-mob-live screenshots 18:13; highres-cast-* 18:12-18:13; arena-show-live and wave2-* screenshots 17:46; motion sheet and metrics 17:37."
+  },
+  "unverified": [
+    "In-game appearance of the rebuilt heir_female and heir_male: no post-rebuild screenshot exists; heir-*.png are Dec 23 pre-rebuild, highres-* are world-distance. Only the 17:02/17:05 previews prove the clothing fix.",
+    "Live walking/fighting motion of the new rigs was not experienced or captured in-game; only the labelled clay orthographic sheet (docs/visuals/immersive-cast-motion-sheet.png; 13 rigs × walk + attack, 8 frames each, untextured) and t20's metrics JSON were reviewed. Temporal smoothness, foot plant/slide in real time, and mid-move screenshots remain unverified.",
+    "The four ancilla have no walk or attack frames at all (previews are static A-pose only) and no in-game movement was reviewed; their deformation findings rely on manifest numbers plus the static tiles.",
+    "Audio/music were not auditioned (out of this review's scope).",
+    "The integrator's E2E, build, lint and full-suite results were not independently re-run by the reviewer; only the two targeted cast test files were.",
+    "Phone cold preload and memory budget were not measured/verified.",
+    "Whether an explicit adult 'slave' feature was ever approved by the user is not documented in the files read; the review judges the shipped default build against the stated art brief and the user's earlier clothing complaint. If such approval exists, it needs to be recorded and the content placed behind an opt-in adult mode."
+  ],
+  "for_human_viewing": [
+    "docs/visuals/character_heir_female_preview.png",
+    "docs/visuals/character_heir_male_preview.png",
+    "docs/visuals/character_madchen_vanguard_preview.png",
+    "docs/visuals/character_ancilla_alba_preview.png",
+    "docs/visuals/character_ancilla_oliva_preview.png",
+    "docs/visuals/character_ancilla_umbra_preview.png",
+    "docs/visuals/character_ancilla_bronze_preview.png",
+    "docs/visuals/character_sovereign_male_preview.png",
+    "docs/visuals/character_sovereign_female_preview.png",
+    "docs/visuals/character_imperator_preview.png",
+    "docs/visuals/character_arena_lion_highres_preview.png",
+    "docs/visuals/character_sovereign_hound_highres_preview.png",
+    "docs/screenshots/immersive-cast-arena-show-live.png",
+    "docs/screenshots/immersive-cast-wave2-imperator-live.png",
+    "docs/screenshots/immersive-cast-wave2-beasts-live.png",
+    "docs/screenshots/immersive-cast-ancilla-crowd-live.png",
+    "docs/screenshots/highres-cast-palace-live.png",
+    "docs/screenshots/highres-cast-overview-live.png",
+    "docs/visuals/immersive-cast-motion-sheet.png",
+    "public/textures/immersive-cast/slaves/ic_slave_alabaster_skin_1024.jpg (also bronze/olive/umber)"
+  ],
+  "files_written": [
+    "docs/art/immersive-cast/review-wave2.json"
+  ]
+}

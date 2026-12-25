@@ -14,3 +14,13 @@ goldfish_review_report.md
 
 # Local agent / Blender job scratch output (manifests live in docs/blender)
 /artifacts/
+docs/art/immersive-cast/reference/jenna_overview_reference.png
+docs/art/immersive-cast/reference/jenna_overview2_reference.png
+
+# Python bytecode written by local Blender/GIMP runs
+__pycache__/
+*.pyc
+
+# Raw image-generation downloads: the tracked dsh-image-gen/*.jpg stay as cited
+# provenance sources; only the untouched dump under images/ is scratch.
+/dsh-image-gen/images/

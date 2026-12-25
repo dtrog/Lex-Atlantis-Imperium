@@ -1,0 +1,693 @@
+{
+ "task": "t20 \u2014 wave-2 motion pass (sovereign, imperator, lion, hound, heirs)",
+ "generatedUtc": "2026-12-24T16:37:27Z",
+ "harness": "scripts/animation/immersive_cast_motion_metrics.mts",
+ "command": "./node_modules/.bin/tsx scripts/animation/immersive_cast_motion_metrics.mts sovereign_male,sovereign_female,imperator,heir_female,heir_male,arena_lion_highres,sovereign_hound_highres /tmp/t20_metrics_final.json",
+ "after": {
+  "sovereign_male": {
+   "kind": "humanoid",
+   "legLen_m": 0.828,
+   "strideSpeed_mps": 1.38,
+   "restKneeDeg": [
+    5.8,
+    5.8
+   ],
+   "restHipHeight_m": 0.915,
+   "legs": [
+    {
+     "leg": "L",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 20.9,
+     "kneePeakDeg": 60,
+     "peakAt": 0.735,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.062
+    },
+    {
+     "leg": "R",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 20.9,
+     "kneePeakDeg": 60,
+     "peakAt": 0.235,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.062
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": -0.029,
+    "min": -0.029,
+    "max": -0.007
+   },
+   "trunkLeanDeg": {
+    "atContact": 4.1,
+    "mean": 3.4,
+    "max": 4.1,
+    "min": 2.6
+   },
+   "attackPeaks": {
+    "slash": {
+     "peak": 0.492,
+     "lowestSoleRelRest": -0.054
+    },
+    "thrust": {
+     "peak": 0.468,
+     "lowestSoleRelRest": -0.075
+    },
+    "slam": {
+     "peak": 0.615,
+     "lowestSoleRelRest": -0.048
+    },
+    "cast": {
+     "peak": 0.603,
+     "lowestSoleRelRest": -0.037
+    },
+    "overhead": {
+     "peak": 0.555,
+     "lowestSoleRelRest": -0.065
+    },
+    "cleave": {
+     "peak": 0.545,
+     "lowestSoleRelRest": -0.065
+    },
+    "combo": {
+     "peak": 0.333,
+     "lowestSoleRelRest": -0.059
+    },
+    "salute": {
+     "peak": 0.42,
+     "lowestSoleRelRest": 0
+    }
+   },
+   "slipTotal_m": 0.044
+  },
+  "sovereign_female": {
+   "kind": "humanoid",
+   "legLen_m": 0.818,
+   "strideSpeed_mps": 1.364,
+   "restKneeDeg": [
+    4.9,
+    4.9
+   ],
+   "restHipHeight_m": 0.901,
+   "legs": [
+    {
+     "leg": "L",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 19.1,
+     "kneePeakDeg": 60,
+     "peakAt": 0.732,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.02,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.064
+    },
+    {
+     "leg": "R",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 19.1,
+     "kneePeakDeg": 60,
+     "peakAt": 0.232,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.02,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.064
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": -0.03,
+    "min": -0.03,
+    "max": -0.008
+   },
+   "trunkLeanDeg": {
+    "atContact": 4.1,
+    "mean": 3.4,
+    "max": 4.1,
+    "min": 2.6
+   },
+   "attackPeaks": {
+    "slash": {
+     "peak": 0.49,
+     "lowestSoleRelRest": -0.056
+    },
+    "thrust": {
+     "peak": 0.468,
+     "lowestSoleRelRest": -0.078
+    },
+    "slam": {
+     "peak": 0.615,
+     "lowestSoleRelRest": -0.05
+    },
+    "cast": {
+     "peak": 0.595,
+     "lowestSoleRelRest": -0.038
+    },
+    "overhead": {
+     "peak": 0.552,
+     "lowestSoleRelRest": -0.067
+    },
+    "cleave": {
+     "peak": 0.542,
+     "lowestSoleRelRest": -0.067
+    },
+    "combo": {
+     "peak": 0.328,
+     "lowestSoleRelRest": -0.062
+    },
+    "salute": {
+     "peak": 0.42,
+     "lowestSoleRelRest": 0
+    }
+   },
+   "slipTotal_m": 0.044
+  },
+  "imperator": {
+   "kind": "humanoid",
+   "legLen_m": 0.837,
+   "strideSpeed_mps": 1.395,
+   "restKneeDeg": [
+    6.4,
+    6.4
+   ],
+   "restHipHeight_m": 0.925,
+   "legs": [
+    {
+     "leg": "L",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 21.5,
+     "kneePeakDeg": 60,
+     "peakAt": 0.736,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.062
+    },
+    {
+     "leg": "R",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 21.5,
+     "kneePeakDeg": 60,
+     "peakAt": 0.236,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.062
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": -0.029,
+    "min": -0.029,
+    "max": -0.007
+   },
+   "trunkLeanDeg": {
+    "atContact": 4.1,
+    "mean": 3.4,
+    "max": 4.1,
+    "min": 2.6
+   },
+   "attackPeaks": {
+    "slash": {
+     "peak": 0.495,
+     "lowestSoleRelRest": -0.054
+    },
+    "thrust": {
+     "peak": 0.468,
+     "lowestSoleRelRest": -0.075
+    },
+    "slam": {
+     "peak": 0.615,
+     "lowestSoleRelRest": -0.048
+    },
+    "cast": {
+     "peak": 0.605,
+     "lowestSoleRelRest": -0.037
+    },
+    "overhead": {
+     "peak": 0.555,
+     "lowestSoleRelRest": -0.065
+    },
+    "cleave": {
+     "peak": 0.545,
+     "lowestSoleRelRest": -0.065
+    },
+    "combo": {
+     "peak": 0.333,
+     "lowestSoleRelRest": -0.059
+    },
+    "salute": {
+     "peak": 0.42,
+     "lowestSoleRelRest": 0
+    }
+   },
+   "slipTotal_m": 0.044
+  },
+  "heir_female": {
+   "kind": "humanoid",
+   "legLen_m": 0.76,
+   "strideSpeed_mps": 1.267,
+   "restKneeDeg": [
+    4.8,
+    4.8
+   ],
+   "restHipHeight_m": 0.835,
+   "legs": [
+    {
+     "leg": "L",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 18.1,
+     "kneePeakDeg": 60,
+     "peakAt": 0.729,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.021,
+     "stancePenetration_m": 0.061
+    },
+    {
+     "leg": "R",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 18.1,
+     "kneePeakDeg": 60,
+     "peakAt": 0.229,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.019,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.021,
+     "stancePenetration_m": 0.061
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": -0.028,
+    "min": -0.028,
+    "max": -0.008
+   },
+   "trunkLeanDeg": {
+    "atContact": 4.1,
+    "mean": 3.4,
+    "max": 4.1,
+    "min": 2.6
+   },
+   "attackPeaks": {
+    "slash": {
+     "peak": 0.49,
+     "lowestSoleRelRest": -0.053
+    },
+    "thrust": {
+     "peak": 0.468,
+     "lowestSoleRelRest": -0.074
+    },
+    "slam": {
+     "peak": 0.613,
+     "lowestSoleRelRest": -0.048
+    },
+    "cast": {
+     "peak": 0.595,
+     "lowestSoleRelRest": -0.036
+    },
+    "overhead": {
+     "peak": 0.55,
+     "lowestSoleRelRest": -0.064
+    },
+    "cleave": {
+     "peak": 0.542,
+     "lowestSoleRelRest": -0.064
+    },
+    "combo": {
+     "peak": 0.328,
+     "lowestSoleRelRest": -0.059
+    },
+    "salute": {
+     "peak": 0.42,
+     "lowestSoleRelRest": 0
+    }
+   },
+   "slipTotal_m": 0.042
+  },
+  "heir_male": {
+   "kind": "humanoid",
+   "legLen_m": 0.799,
+   "strideSpeed_mps": 1.331,
+   "restKneeDeg": [
+    4.9,
+    4.9
+   ],
+   "restHipHeight_m": 0.878,
+   "legs": [
+    {
+     "leg": "L",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 18.7,
+     "kneePeakDeg": 60,
+     "peakAt": 0.735,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.02,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.064
+    },
+    {
+     "leg": "R",
+     "kneeAtContactDeg": 8.9,
+     "kneeAtLoadingDeg": 18.5,
+     "kneeAtMidStanceDeg": 11,
+     "kneeAtMid30Deg": 9.4,
+     "kneeAtToeOffDeg": 18.7,
+     "kneePeakDeg": 60,
+     "peakAt": 0.235,
+     "kneeMinDeg": 8.9,
+     "slipLong_m": 0.02,
+     "slipLat_m": 0.002,
+     "slipTotal_m": 0.022,
+     "stancePenetration_m": 0.064
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": -0.029,
+    "min": -0.029,
+    "max": -0.008
+   },
+   "trunkLeanDeg": {
+    "atContact": 4.1,
+    "mean": 3.4,
+    "max": 4.1,
+    "min": 2.6
+   },
+   "attackPeaks": {
+    "slash": {
+     "peak": 0.49,
+     "lowestSoleRelRest": -0.055
+    },
+    "thrust": {
+     "peak": 0.468,
+     "lowestSoleRelRest": -0.077
+    },
+    "slam": {
+     "peak": 0.613,
+     "lowestSoleRelRest": -0.05
+    },
+    "cast": {
+     "peak": 0.598,
+     "lowestSoleRelRest": -0.038
+    },
+    "overhead": {
+     "peak": 0.552,
+     "lowestSoleRelRest": -0.066
+    },
+    "cleave": {
+     "peak": 0.542,
+     "lowestSoleRelRest": -0.066
+    },
+    "combo": {
+     "peak": 0.328,
+     "lowestSoleRelRest": -0.061
+    },
+    "salute": {
+     "peak": 0.42,
+     "lowestSoleRelRest": 0
+    }
+   },
+   "slipTotal_m": 0.044
+  },
+  "arena_lion_highres": {
+   "kind": "quadruped",
+   "legLen_m": 0.778,
+   "strideSpeed_mps": 1.145,
+   "restKneeDeg": [
+    30.4,
+    30.4,
+    50.6,
+    50.6
+   ],
+   "restHipHeight_m": 0.893,
+   "legs": [
+    {
+     "leg": "fore",
+     "kneeAtContactDeg": 17.7,
+     "kneeAtLoadingDeg": 25.6,
+     "kneeAtMidStanceDeg": 26.5,
+     "kneeAtMid30Deg": 30,
+     "kneeAtToeOffDeg": 44.7,
+     "kneePeakDeg": 65.9,
+     "peakAt": 0.75,
+     "kneeMinDeg": 17.7,
+     "slipLong_m": 0.006,
+     "slipLat_m": 0.001,
+     "slipTotal_m": 0.007,
+     "stancePenetration_m": 0
+    },
+    {
+     "leg": "fore",
+     "kneeAtContactDeg": 17.7,
+     "kneeAtLoadingDeg": 25.6,
+     "kneeAtMidStanceDeg": 26.5,
+     "kneeAtMid30Deg": 30,
+     "kneeAtToeOffDeg": 44.7,
+     "kneePeakDeg": 65.9,
+     "peakAt": 0.25,
+     "kneeMinDeg": 17.7,
+     "slipLong_m": 0.006,
+     "slipLat_m": 0.001,
+     "slipTotal_m": 0.007,
+     "stancePenetration_m": 0
+    },
+    {
+     "leg": "hind",
+     "kneeAtContactDeg": 46.6,
+     "kneeAtLoadingDeg": 53.1,
+     "kneeAtMidStanceDeg": 53.1,
+     "kneeAtMid30Deg": 50.6,
+     "kneeAtToeOffDeg": 40.9,
+     "kneePeakDeg": 66,
+     "peakAt": 0.222,
+     "kneeMinDeg": 20.4,
+     "slipLong_m": 0.01,
+     "slipLat_m": 0,
+     "slipTotal_m": 0.01,
+     "stancePenetration_m": 0.004
+    },
+    {
+     "leg": "hind",
+     "kneeAtContactDeg": 46.6,
+     "kneeAtLoadingDeg": 53.1,
+     "kneeAtMidStanceDeg": 53.1,
+     "kneeAtMid30Deg": 50.6,
+     "kneeAtToeOffDeg": 40.9,
+     "kneePeakDeg": 66,
+     "peakAt": 0.722,
+     "kneeMinDeg": 20.4,
+     "slipLong_m": 0.01,
+     "slipLat_m": 0,
+     "slipTotal_m": 0.01,
+     "stancePenetration_m": 0.004
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": 0,
+    "min": -0.029,
+    "max": 0
+   },
+   "trunkLeanDeg": {
+    "atContact": 80.8,
+    "mean": 79.8,
+    "max": 80.8,
+    "min": 78.8
+   },
+   "attackPeaks": {
+    "claw": {
+     "peak": 0.53,
+     "lowestSoleRelRest": 0
+    },
+    "bite": {
+     "peak": 0.5,
+     "lowestSoleRelRest": -0.001
+    }
+   },
+   "bite": {
+    "headNeckRelAngleMaxDeg": 31.3,
+    "headNeckRelAngleMinDeg": 17.2
+   },
+   "slipTotal_m": 0.034
+  },
+  "sovereign_hound_highres": {
+   "kind": "quadruped",
+   "legLen_m": 0.61,
+   "strideSpeed_mps": 0.915,
+   "restKneeDeg": [
+    25.4,
+    25.4,
+    49.3,
+    49.3
+   ],
+   "restHipHeight_m": 0.727,
+   "legs": [
+    {
+     "leg": "fore",
+     "kneeAtContactDeg": 11.8,
+     "kneeAtLoadingDeg": 20.8,
+     "kneeAtMidStanceDeg": 26.5,
+     "kneeAtMid30Deg": 30,
+     "kneeAtToeOffDeg": 37.1,
+     "kneePeakDeg": 65.9,
+     "peakAt": 0.75,
+     "kneeMinDeg": 11.8,
+     "slipLong_m": 0.009,
+     "slipLat_m": 0.001,
+     "slipTotal_m": 0.009,
+     "stancePenetration_m": 0
+    },
+    {
+     "leg": "fore",
+     "kneeAtContactDeg": 11.8,
+     "kneeAtLoadingDeg": 20.8,
+     "kneeAtMidStanceDeg": 26.5,
+     "kneeAtMid30Deg": 30,
+     "kneeAtToeOffDeg": 37.1,
+     "kneePeakDeg": 65.9,
+     "peakAt": 0.25,
+     "kneeMinDeg": 11.8,
+     "slipLong_m": 0.009,
+     "slipLat_m": 0.001,
+     "slipTotal_m": 0.009,
+     "stancePenetration_m": 0
+    },
+    {
+     "leg": "hind",
+     "kneeAtContactDeg": 45.9,
+     "kneeAtLoadingDeg": 52.3,
+     "kneeAtMidStanceDeg": 54.2,
+     "kneeAtMid30Deg": 51.9,
+     "kneeAtToeOffDeg": 36.9,
+     "kneePeakDeg": 66,
+     "peakAt": 0.222,
+     "kneeMinDeg": 20.4,
+     "slipLong_m": 0.007,
+     "slipLat_m": 0,
+     "slipTotal_m": 0.008,
+     "stancePenetration_m": 0.003
+    },
+    {
+     "leg": "hind",
+     "kneeAtContactDeg": 45.9,
+     "kneeAtLoadingDeg": 52.3,
+     "kneeAtMidStanceDeg": 54.2,
+     "kneeAtMid30Deg": 51.9,
+     "kneeAtToeOffDeg": 36.9,
+     "kneePeakDeg": 66,
+     "peakAt": 0.722,
+     "kneeMinDeg": 20.4,
+     "slipLong_m": 0.007,
+     "slipLat_m": 0,
+     "slipTotal_m": 0.008,
+     "stancePenetration_m": 0.003
+    }
+   ],
+   "pelvisDelta_m": {
+    "atContact": 0,
+    "min": -0.031,
+    "max": 0
+   },
+   "trunkLeanDeg": {
+    "atContact": 84,
+    "mean": 83,
+    "max": 84,
+    "min": 81.9
+   },
+   "attackPeaks": {
+    "claw": {
+     "peak": 0.53,
+     "lowestSoleRelRest": 0
+    },
+    "bite": {
+     "peak": 0.5,
+     "lowestSoleRelRest": -0.001
+    }
+   },
+   "bite": {
+    "headNeckRelAngleMaxDeg": 39.4,
+    "headNeckRelAngleMinDeg": 25.3
+   },
+   "slipTotal_m": 0.034
+  }
+ },
+ "notes": {
+  "humanoids": "All five humanoids (sovereign_male, sovereign_female, imperator, heir_female, heir_male) share the knee-target gait (WALK_KNEE) restored in t11; numbers identical across rigs because the solver derives pelvis/ankle height from the authored knee flexion targets. Heir harness uses the same humanoid clip set; their smaller leg length (heir_female legLen 0.760, heir_male 0.799) yields lower strideSpeed 1.27/1.33 m/s via strideSpeed=(2*reach*legLength)/(duty*move duration).",
+  "quadrupeds": "arena_lion_highres and sovereign_hound_highres were rebuilt with anatomical bone naming (fore*=front legs) in wave 2; the gait was re-measured with the contact phases corrected for that naming (front legs contact at p=0 / 0.5, rear at 0.03 / 0.53 + TROT offsets in the harness). Any-leg peak 65.9\u201366.0 deg, under the 75 deg cap.",
+  "clawAttack": "BEFORE: quadrupedAttackPose claw pitched the whole root by \u22120.34*rear and authored hip[1] flow (min \u22120.14 legLen), with hind legs only following pitch 0.40*rear -> hind knee folded to 127\u2013133 deg (lion, measured t20_dbg3.mts at p 0.4\u20130.55) and the paws visually detached (min shin\u2194paw vertex gap 0.100 m vs 0.031 m rest). AFTER: hip[1]=1 upper bound so the stance-bend solver sets pelvis height, hind legs given `bend: hindBend` flow [[0,0.88],[0.18,1.15],[contact,1.10],[0.66,1.05],[0.90,0.88],[1,0.88]] rad and the extra hind pitch removed -> hind knee max 72\u201373 deg, hip.y solved +0.294*legLen at p 0.52 (was \u22120.015), shin\u2194paw gap max 0.067 m (rest 0.031; walk gait peak 0.058), no detached paw in vision.",
+  "flavour": "No per-rig flavour clip variants or amplitude scaling were added: all humanoids share the same clip set (idle/move/attack/strike variants/block/hit/defeat/verdict). Sovereign vs imperator vs heirs differ only through rig geometry (leg length, rest pose) and material/weapon art. Offspring are lighter through geometry/vault scale, not through a separate authored lighter gait.",
+  "verdictClips": "Verdict clips (last_breath / shame_writhe) are separate companion GLBs and were verified by src/game/verdictClips.test.ts in the full test run (10 cases pre-existing)."
+ },
+ "evidence": {
+  "sheet": {
+   "path": "docs/visuals/immersive-cast-motion-sheet.png",
+   "width": 1850,
+   "height": 5140,
+   "bytes": 2352440,
+   "md5": "7f47d6100085169411fa05e5ef182d6a",
+   "rows": 26,
+   "rigs": 13,
+   "columns": "walk 8 frames (p=i/8) + attack 8 frames (p=i/7)",
+   "view": "3/4 orthographic, 65 deg azimuth",
+   "previous": "docs/visuals/immersive-cast-motion-sheet.png before this pass: 1850x3200, 16 rows, md5 bed92ee2a28f1bcf74201ae9d19dc639"
+  },
+  "visionChecks": [
+   "lion claw row: no detached piece (vision_describe, flagged none)",
+   "rows 1\u20136: coherent, no floating limbs",
+   "sovereign/imperator rows: natural upright walk, cape/sword attached",
+   "heir_female/heir_male: upright natural walk; attack slash reads as hands-up windup without weapon (shared humanoid slash)",
+   "lion walk / hound walk: moderate bend, paws seated, steady gait",
+   "hound bite: crouch-lunge, muzzle joined, no detached jaw; fang detail below rendering resolution"
+  ],
+  "testRuns": {
+   "tsc --noEmit": "exit 0",
+   "skinnedCastAnimation.test.ts": "7 cases pass",
+   "scene3dAnimation.test.ts": "13 cases pass",
+   "node scripts/test-parity.mjs": "PARITY OK",
+   "full src/game/*.test.ts": "262 tests: 261 pass, 1 fail \u2014 assetProvenance.test.ts (generatorSha256 drift for scripts/gimp/immersive_cast_slave_textures.py, another agent in-flight edit, unrelated to motion)"
+  }
+ },
+ "changedPaths": [
+  "src/components/world3d/skinnedCastAnimation.ts",
+  "scripts/animation/immersive_cast_motion_sheet_spec.json",
+  "scripts/animation/immersive_cast_motion_sheet_labels.py",
+  "scripts/animation/immersive_cast_motion_metrics.mts",
+  "docs/visuals/immersive-cast-motion-sheet.png",
+  "docs/art/immersive-cast/wave2-motion-metrics.json"
+ ],
+ "sourceMd5": "4e4f1a170b3e0573c7e302f6d36fdea5"
+}

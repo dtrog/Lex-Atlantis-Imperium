@@ -69,7 +69,7 @@
       "alternateSlots": [
         "MAT-HFE-TealShadow"
       ],
-      "description": "Court silk wreath jacquard, teal/aqua \u2014 tangent-space normal",
+      "description": "Court silk wreath jacquard, teal/aqua — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 79888,
@@ -114,7 +114,7 @@
       "alternateSlots": [
         "MAT-HFE-CrimsonSash"
       ],
-      "description": "Ivory laurel-sprig brocade \u2014 tangent-space normal",
+      "description": "Ivory laurel-sprig brocade — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 43981,
@@ -161,7 +161,7 @@
         "MAT-MA-VGD-CoatLining",
         "MAT-MA-VGD-TrouserCharcoal"
       ],
-      "description": "Obsidian barathea coat \u2014 tangent-space normal",
+      "description": "Obsidian barathea coat — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 145199,
@@ -210,7 +210,7 @@
         "MAT-CH-CTZ-CharcoalDark",
         "MAT-CH-CTZ-CharcoalWorn"
       ],
-      "description": "Soot twill with antique bronze sprigs \u2014 tangent-space normal",
+      "description": "Soot twill with antique bronze sprigs — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 92219,
@@ -255,7 +255,7 @@
         "MAT-EX-CNF-OxbloodHaftWrap",
         "MAT-EX-CNF-OxbloodDeep"
       ],
-      "description": "Oxblood crushed-velvet wreath jacquard \u2014 tangent-space normal",
+      "description": "Oxblood crushed-velvet wreath jacquard — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 74412,
@@ -304,7 +304,7 @@
         "MAT-EX-CNF-BrassBright",
         "MAT-EX-CNF-BrassDark"
       ],
-      "description": "Gilded bronze overlapping eagle feathers \u2014 tangent-space normal",
+      "description": "Gilded bronze overlapping eagle feathers — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 137358,
@@ -349,7 +349,7 @@
         "MAT-LC-Lion-FurLight",
         "MAT-LC-Lion-Belly"
       ],
-      "description": "Tawny lion coat fur \u2014 tangent-space normal",
+      "description": "Tawny lion coat fur — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 81702,
@@ -392,7 +392,7 @@
       "alternateSlots": [
         "MAT-LC-Lion-ManeGold"
       ],
-      "description": "Shaggy copper-russet mane \u2014 tangent-space normal",
+      "description": "Shaggy copper-russet mane — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 69857,
@@ -437,7 +437,7 @@
         "MAT-LC-Hound-CoatLight",
         "MAT-LC-Hound-Belly"
       ],
-      "description": "Obsidian blue-black hound coat \u2014 tangent-space normal",
+      "description": "Obsidian blue-black hound coat — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 58905,
@@ -480,7 +480,7 @@
       "alternateSlots": [
         "MAT-LC-Hound-Crimson"
       ],
-      "description": "Garnet harness leather \u2014 tangent-space normal",
+      "description": "Garnet harness leather — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 149271,
@@ -525,7 +525,7 @@
         "MAT-CH-CTZ-CharcoalWorn",
         "MAT-CH-CTZ-CharcoalDark"
       ],
-      "description": "Heir male deep-teal tailcoat jacquard \u2014 tangent-space normal",
+      "description": "Heir male deep-teal tailcoat jacquard — tangent-space normal",
       "width": 512,
       "height": 512,
       "bytes": 111933,

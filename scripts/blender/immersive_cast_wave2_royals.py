@@ -63,8 +63,21 @@ _EMIT = {}
 ORIG_K_MATERIAL = K.material
 
 
+def _pack_node_images(m):
+    # TMP texture JPEGs are shared by every Blender run on this machine (kit.texture writes
+    # /tmp/immersive-cast/<name>.jpg); a concurrent run with different caps can overwrite a file
+    # between material creation and glTF export.  Packing pins each map's bytes at creation time.
+    try:
+        for n in m.node_tree.nodes:
+            if n.type == "TEX_IMAGE" and n.image is not None and not n.image.packed_file:
+                n.image.pack()
+    except Exception as e:      # packing is best-effort; export still works from the file
+        print("PACK_WARN", d.get("slot"), e)
+
+
 def material_wave2(d):
     m = ORIG_K_MATERIAL(d)
+    _pack_node_images(m)
     f = d.get("emissive_texture")
     if f:
         nt = m.node_tree
@@ -79,6 +92,30 @@ def material_wave2(d):
 
 
 K.material = material_wave2
+
+# ---------------------------------------------------------------- per-character texture byte budget
+# Face v2 (t49 donors) embeds 14 images on the female sovereign: the eleven base maps plus the skin
+# detail, lips colour/normal and green iris.  At the kit's default colour cap (52 kB) the sum lands at
+# 479,604 B, over the 450 kB contract.  Texture bytes are therefore traded from three large colour
+# maps of this one character only (JPEG quality is lowered until each fits its cap; the linear mean
+# used for tinting is measured before compression, and normal maps / face donors are untouched).
+# K._TEX is reset per character in main(), so the male sovereign and imperator keep default caps.
+TEXTURE_CAPS = {
+    "sovereign_female": {
+        IC + "ic_ink_twill_1024.jpg": 26000,
+        IC + "ic_bronze_filigree_1024.jpg": 30000,
+        IC + "ic_umber_leather_1024.jpg": 34000,
+    },
+}
+
+
+def budget_textures(cid):
+    for f, cap in TEXTURE_CAPS.get(cid, {}).items():
+        im, mean = K.texture(f, cap)      # writes & loads the capped JPEG
+        im.pack()                         # pin those exact bytes in memory before another run can
+        K._TEX[f] = (im, mean)            # overwrite the shared TMP file of the same name
+        print("TEXCAP", cid, f, cap, len(im.packed_file.data))
+
 
 SPECS = []
 
@@ -139,7 +176,7 @@ def imperator_spec():
     mats = [
         M(P + "Skin", "#B48A6B", 0, .56, "Face, neck, arms, legs, hands", base_color_texture=IC + "ic_skin_hatch_1024.jpg"),
         M(P + "Hair", "#8E8983", 0, .82, "Silver-grey hair, short curled beard, brows"),
-        M(P + "Pearl", "#E9E2D0", 0, .32, "Eye whites"),
+        M(P + "EyeWhite", "#E9E2D0", 0, .32, "Warm off-white sclera of the modelled eyeballs (t49 face v2 keeps this slot)"),
         M(P + "GildedBronze", "#9A7E4A", .82, .36, "Eagle-feather cuirass, pauldrons, greaves, orb", base_color_texture=W2 + "icw2_imperator_gilded_bronze_1024.jpg"),
         M(P + "OxbloodVelvet", "#6A2028", .0, .84, "Sash, cloak, pteruges, cuff facings", base_color_texture=W2 + "icw2_imperator_oxblood_velvet_1024.jpg"),
         M(P + "RegalLeather", "#6A4630", .03, .58, "Cincture, sandals, sceptre wrap", base_color_texture=IC + "ic_umber_leather_1024.jpg"),
@@ -148,7 +185,6 @@ def imperator_spec():
         M(P + "AetherGlyph", "#04070B", .0, .40, "Aether rune-wheel disc on the sceptre and chest cuirass",
           emissive_texture=W2 + "icw2_aether_glyphs_512.png", emission_strength=3.2),
         M(P + "AetherCore", "#08222A", .0, .3, "Rune-wheel hub, chest gem, orb finial", emission_srgb="#5CE8FF", emission_strength=3.0),
-        M(P + "InkRecess", "#0B0C12", 0, .95, "Carved seams, eye sockets, engraving"),
     ]
     return dict(
         id="imperator", label="Imperator (emperor)", gender="male", age=52, builder="immersive_cast_wave2_royals.py",
@@ -294,13 +330,15 @@ def sovereign_male():
 
     # ---- skin: only what the coat and the gloves leave open
     c.body(2700, cull=lambda p: p[:, 2] < S["neck"] - .016 * s)
-    c.head(1700, hair="Hair", p=dict(w=1.02, jaw=1.07, chin=1.10, brow=1.20, nose=1.10, nose_w=1.05, bend=.0025, cheek=1.08, hollow=.72, lips=.96, eye=1.0, ears=.95, crease=.55))
+    c.head(1350, hair="Hair", features=False, p=dict(w=1.02, jaw=1.07, chin=1.10, brow=1.20, nose=1.10, nose_w=1.05, bend=.0025, cheek=1.08, hollow=.72, lips=.96, eye=1.0, ears=.95, crease=.55))
+    # t49 face v2: photo-donor skin/lips/iris + modelled eyeballs, lids, lashes, brows and separate lips
+    c.face_detail(iris="bluegrey", fullness=.92, width=.99)
     at, u = c.at, c.u
 
     # swept-back dark hair with combed ridges
     yc0 = float(at(0, 0, 0)[1])
     hw = lambda p: (.0015 * np.sin(np.arctan2(p[:, 0], p[:, 1] - yc0) * 19 + (p[:, 2] - c.chin) / u * 26) + .0008 * np.sin((p[:, 2] - c.chin) / u * 70 + p[:, 0] * 21)) * ss((p[:, 2] - c.chin) / u, .05, .15)
-    c.shell("hair", "head", .0125, hairclip(c, .215, .132, .070), at(-.112, -.14, -.02), at(.112, .148, .305), 540, "Hair", h=.0062, wrinkle=hw, bone="head")
+    c.shell("hair", "head", .0125, hairclip(c, .215, .132, .070), at(-.112, -.14, -.02), at(.112, .148, .305), 400, "Hair", h=.0062, wrinkle=hw, bone="head")
 
     # bronze dawn circlet with a cyan dawn-stone at the brow
     o = at(0, .012, .172)
@@ -309,7 +347,7 @@ def sovereign_male():
         th = 2 * math.pi * i / 28
         tgt = at(math.sin(th) * .135, .010 - math.cos(th) * .150, .188 + .009 * math.cos(th) + .003 * abs(math.sin(th)))
         pts.append(c.ray(c.f_head, o, tgt - o, .0182))
-    c.tube("circlet", pts, .0064 * u, "Bronze", "head", 5, closed=True)
+    c.tube("circlet", pts, .0064 * u, "Bronze", "head", 4, closed=True)
     for dz, rr in ((.0080, .0026), (-.0080, .0026)):
         c.tube("circletrim%.3f" % dz, [p + Z * dz * u + unit(vec(p[0], p[1] - o[1], 0)) * .0015 for p in pts], rr * u, "BrassEdge", "head", 4, closed=True)
     pf = pts[0]; nf = unit(vec(pf[0], pf[1] - o[1], 0))
@@ -325,24 +363,24 @@ def sovereign_male():
         sg = 1 if sd == "L" else -1
         an, toe, kn = S["an" + sd], S["toe" + sd], S["kn" + sd]
         x0, x1 = an[0], toe[0]
-        c.foot(sd, 300, mat="BootLeather", bare=False, grow=.0075)
+        c.foot(sd, 220, mat="BootLeather", bare=False, grow=.0075)
         out = [(x0 - .036 * s, .060 * s), (x0 - .040 * s, 0), (x1 - .045 * s, -.10 * s), (x1 - .038 * s, -.175 * s), (x1 - sg * .012 * s, -.200 * s),
                (x1 + .038 * s, -.166 * s), (x1 + .046 * s, -.10 * s), (x0 + .039 * s, 0), (x0 + .036 * s, .060 * s), (x0, .092 * s)]
         c.prism("sole" + sd, out, (0, 0, .0075), (1, 0, 0), (0, 1, 0), .015, "InkRecess", bone="foot" + sd)
         ztop = S["kneeZ"] - .046 * s
         wr = lambda p, an=an: (.0034 * np.sin(p[:, 2] * 118 + 2.0 * np.sin(np.arctan2(p[:, 0] - an[0], p[:, 1] - an[1]) * 3 + .6)) + .0015 * np.sin(p[:, 2] * 59 + 1.2)) * ss(ztop - p[:, 2], 0, .10)
         c.shell("bootshaft" + sd, "leg" + sd, .0175, lambda p, ztop=ztop: np.maximum(p[:, 2] - ztop, .042 * s - p[:, 2]),
-                (an[0] - .15, -.20, .02), (an[0] + .15, .17, ztop + .035), 250, "BootLeather", h=.0115, group="leg" + sd, wrinkle=wr)
+                (an[0] - .15, -.20, .02), (an[0] + .15, .17, ztop + .035), 200, "BootLeather", h=.0115, group="leg" + sd, wrinkle=wr)
         ax = unit(kn - an)
-        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .026 * s), ax, .052 * s, .0075, "BootLeather", off=.0195, count=16, rows=3, bulge=.0035, flare=.008, ink=0, rmax=.16, group="leg" + sd)
-        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .004 * s), ax, .011 * s, .014, "BrassEdge", off=.0195, count=16, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
-        c.band("ankstrap" + sd, "leg" + sd, vec(an[0], an[1], an[2] + .052 * s), ax, .021 * s, .005, "BootLeather", off=.0185, count=14, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
+        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .026 * s), ax, .052 * s, .0075, "BootLeather", off=.0195, count=12, rows=3, bulge=.0035, flare=.008, ink=0, rmax=.16, group="leg" + sd)
+        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .004 * s), ax, .011 * s, .014, "BrassEdge", off=.0195, count=12, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
+        c.band("ankstrap" + sd, "leg" + sd, vec(an[0], an[1], an[2] + .052 * s), ax, .021 * s, .005, "BootLeather", off=.0185, count=12, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
         pk = c.surface_ring("leg" + sd, vec(an[0], an[1], an[2] + .052 * s), ax, 8, ref=(sg, 0, 0), rmax=.16, off=.0235)[0][0]
         c.box("ankbuckle" + sd, pk, (.012, .026, .028), "Bronze", "shin" + sd, bevel=.003)
 
     # ---- brocade coat body, sleeves, puffed shoulder caps with bronze arm rings
     c.shell("coat", "torso", .015, lambda p: np.maximum(p[:, 2] - (S["neck"] + .006 * s), (S["hips"] - .03 * s) - p[:, 2]),
-            (-.34, -.30, S["hips"] - .07 * s), (.34, .32, S["neck"] + .03 * s), 1150, "SootBrocade", h=.0115, group="torso",
+            (-.34, -.30, S["hips"] - .07 * s), (.34, .32, S["neck"] + .03 * s), 900, "SootBrocade", h=.0115, group="torso",
             wrinkle=lambda p: .0016 * np.sin((p[:, 2] - S["waist"]) * 82 + np.arctan2(p[:, 0], -(p[:, 1] - .012)) * 3) * np.exp(-((p[:, 2] - S["waist"] + .03 * s) / (.085 * s)) ** 2) + .0011 * np.sin(p[:, 0] * 150 + p[:, 2] * 42))
     for sd in "LR":
         sg = 1 if sd == "L" else -1
@@ -352,31 +390,31 @@ def sovereign_male():
         def sclip(p, sh=sh, wr=wr, ax=ax, fx=fx, top=top):
             a = (p - sh) @ ax; b = (p - wr) @ fx
             return np.maximum(top - a, b + .008 * s)
-        c.shell("sleeve" + sd, "arm" + sd, .0125, sclip, np.minimum(np.minimum(sh, el), wr) - .17, np.maximum(np.maximum(sh, el), wr) + .15, 400, "SootBrocade", h=.0105, group="arm" + sd,
+        c.shell("sleeve" + sd, "arm" + sd, .0125, sclip, np.minimum(np.minimum(sh, el), wr) - .17, np.maximum(np.maximum(sh, el), wr) + .15, 330, "SootBrocade", h=.0105, group="arm" + sd,
                 wrinkle=lambda p, el=el, fx=fx: .0022 * np.sin(((p - el) @ fx) * 96) * np.exp(-(((p - el) @ fx) / (.055 * s)) ** 2))
         cen = sh + vec(sg * .010 * s, 0, -.022 * s); rad = .112 * s
         c.shell("shouldercap" + sd, "arm" + sd, .024, lambda p, cen=cen, rad=rad, sh=sh, ax=ax: np.maximum(np.linalg.norm(p - cen, axis=1) - rad, ((p - sh) @ ax) - .098 * s),
-                cen - rad - .02, cen + rad + .02, 340, "SootBrocade", h=.0102, bone="upperArm" + sd,
+                cen - rad - .02, cen + rad + .02, 245, "SootBrocade", h=.0102, bone="upperArm" + sd,
                 wrinkle=lambda p, cen=cen: .0016 * np.sin(np.arctan2(p[:, 2] - cen[2], p[:, 0] - cen[0]) * 14) * ss(cen[2] - p[:, 2], 0, rad))
-        c.band("capring" + sd, "arm" + sd, sh + ax * .107 * s, ax, .018 * s, .0075, "Bronze", off=.021, count=16, rows=2, bulge=.002, ink=0, rmax=.16, bone="upperArm" + sd)
+        c.band("capring" + sd, "arm" + sd, sh + ax * .107 * s, ax, .018 * s, .0075, "Bronze", off=.021, count=12, rows=2, bulge=.002, ink=0, rmax=.16, bone="upperArm" + sd)
         for j in (-1, 1):
             pp = c.surface_ring("arm" + sd, sh + ax * .107 * s, ax, 16, ref=(sg, 0, 0), rmax=.16, off=.029)[0][j * 3]
             c.ball("capstud%s%d" % (sd, j), pp, .0062 * s, "BrassEdge", "upperArm" + sd, seg=6, rings=4)
         # turned-back oxblood cuffs with gold piping
-        c.band("cuff" + sd, "arm" + sd, wr - fx * .030 * s, fx, .074 * s, .0085, "OxbloodLining", off=.0145, count=16, rows=3, bulge=.004, flare=.007, ink=0, rmax=.14, group="arm" + sd)
-        c.band("cuffrim" + sd, "arm" + sd, wr - fx * .066 * s, fx, .011 * s, .016, "BrassEdge", off=.0145, count=16, rows=2, bulge=.002, ink=0, rmax=.14, group="arm" + sd)
+        c.band("cuff" + sd, "arm" + sd, wr - fx * .030 * s, fx, .074 * s, .0085, "OxbloodLining", off=.0145, count=12, rows=3, bulge=.004, flare=.007, ink=0, rmax=.14, group="arm" + sd)
+        c.band("cuffrim" + sd, "arm" + sd, wr - fx * .066 * s, fx, .011 * s, .016, "BrassEdge", off=.0145, count=12, rows=2, bulge=.002, ink=0, rmax=.14, group="arm" + sd)
         # leather bracer over the sleeve
         bo = el + (wr - el) * .52
-        c.band("bracer" + sd, "arm" + sd, bo, fx, .088 * s, .008, "BootLeather", off=.016, count=16, rows=3, bulge=.0035, ink=0, rmax=.14, group="arm" + sd)
+        c.band("bracer" + sd, "arm" + sd, bo, fx, .088 * s, .008, "BootLeather", off=.016, count=12, rows=3, bulge=.0035, ink=0, rmax=.14, group="arm" + sd)
         for t in (-.030, .030):
             pp = c.surface_ring("arm" + sd, bo + fx * t * s, fx, 8, ref=(sg, 0, 0), rmax=.14, off=.0245)[0][0]
             c.ball("bracerstud%s%.3f" % (sd, t), pp, .0064 * s, "BrassEdge", group="arm" + sd, seg=6, rings=4)
 
     # ---- gilded silk sash, leather belt with bronze dawn buckle
-    c.band("sash", "torso", (0, .012, zb), Z, .088 * s, .012, "GiltSilk", off=.0205, count=26, rows=3, bulge=.005, ink=0, group="torso")
+    c.band("sash", "torso", (0, .012, zb), Z, .088 * s, .012, "GiltSilk", off=.0205, count=20, rows=3, bulge=.005, ink=0, group="torso")
     for dz in (-.036, .036):
-        c.band("sashcord%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .008 * s, .0165, "BrassEdge", off=.0205, count=22, rows=2, bulge=.001, ink=0, group="torso")
-    c.band("belt", "torso", (0, .012, zb), Z, .040 * s, .008, "BootLeather", off=.028, count=24, rows=3, bulge=.003, ink=0, group="torso")
+        c.band("sashcord%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .008 * s, .0165, "BrassEdge", off=.0205, count=16, rows=2, bulge=.001, ink=0, group="torso")
+    c.band("belt", "torso", (0, .012, zb), Z, .040 * s, .008, "BootLeather", off=.028, count=18, rows=3, bulge=.003, ink=0, group="torso")
     pb = c.ray("torso", (0, .012, zb), (0, -1, 0), .040)
     c.revolve("buckle", pb, (0, -1, 0), [(.040 * s, 0), (.040 * s, .006), (.033 * s, .011), (.022 * s, .014), (0, .014), (0, 0)], "Bronze", 20, ref=Z, bone="pelvis")
     c.ball("bucklegem", pb + vec(0, -.0145, 0), vec(.0115, .008, .0138) * s, "DawnHolo", "pelvis", 10, 5)
@@ -386,7 +424,7 @@ def sovereign_male():
 
     # ---- baldric from right shoulder to left hip with brass studs
     o = vec(0, .012, S["chest"] + .012 * s); nbd = unit(vec(.72, 0, .70))
-    c.band("baldric", "torso", o, nbd, .046 * s, .0065, "BootLeather", off=.0195, count=24, rows=3, bulge=.0022, ink=0, group="torso")
+    c.band("baldric", "torso", o, nbd, .046 * s, .0065, "BootLeather", off=.0195, count=18, rows=3, bulge=.0022, ink=0, group="torso")
     PP, DD = c.surface_ring("torso", o, nbd, count=48, off=.026, rmax=.5)
     kstud = 0
     for i in range(48):
@@ -458,7 +496,7 @@ def sovereign_male():
 
     # ---- longsword upright in the right hand
     axs = unit(vec(-.12, -.26, .96))
-    gR = c.hand("R", axs, .0155 * s, tris=470)
+    gR = c.hand("R", axs, .0155 * s, tris=340)
     ex = unit(np.cross(vec(0, 1, 0), axs)); ez = unit(np.cross(axs, ex))
     c.tube("grip", [gR + axs * t * s for t in (-.074, -.050, -.020, .010, .040, .060)], np.array([.0125, .0162, .0152, .0158, .0162, .0135]) * s, "BootLeather", "handR", 9)
     for t in (-.058, -.032, -.006, .020, .046):
@@ -479,7 +517,7 @@ def sovereign_male():
 
     # ---- left hand: bare fist, relaxed at the side
     axl = unit(vec(.10, -.16, .97))
-    gL = c.hand("L", axl, .0145 * s, tris=430)
+    gL = c.hand("L", axl, .0145 * s, tris=310)
     c.tube("signet", ringpts(gL + axl * .028 * s + vec(-.016, 0, 0) * s, axl, .0125 * s, 10), .0026 * s, "BrassEdge", "handL", 4, closed=True)
     return c
 
@@ -497,13 +535,15 @@ def sovereign_female():
 
     # ---- skin: only the head and neck show above the high collar
     c.body(2500, cull=lambda p: p[:, 2] < S["neck"] + .006 * s)
-    c.head(1700, hair="Hair", p=dict(w=.965, jaw=.95, chin=.97, brow=1.10, nose=1.06, nose_w=.9, bend=.0018, cheek=1.08, hollow=.82, lips=.94, eye=1.03, ears=.84, crease=.5))
+    c.head(1560, hair="Hair", features=False, p=dict(w=.965, jaw=.95, chin=.97, brow=1.10, nose=1.06, nose_w=.9, bend=.0018, cheek=1.08, hollow=.82, lips=.94, eye=1.03, ears=.84, crease=.5))
+    # t49 face v2 (same opt-in path as the six-cast families): donor skin, lips, iris + sculpted lids/lashes/brows
+    c.face_detail(iris="green", fullness=1.04, width=1.0)
     at, u = c.at, c.u
 
     # ---- braided crown updo: swept hair cap with combed ridges, two interwoven crown braids, low chignon and a brass pin
     yc0 = float(at(0, 0, 0)[1])
     hw = lambda p: (.0014 * np.sin(np.arctan2(p[:, 0], p[:, 1] - yc0) * 21 + (p[:, 2] - c.chin) / u * 28) + .0007 * np.sin((p[:, 2] - c.chin) / u * 74 + p[:, 0] * 23)) * ss((p[:, 2] - c.chin) / u, .05, .15)
-    c.shell("hair", "head", .0125, hairclip(c, .215, .132, .072), at(-.112, -.145, -.02), at(.112, .150, .30), 600, "Hair", h=.0062, wrinkle=hw, bone="head")
+    c.shell("hair", "head", .0125, hairclip(c, .215, .132, .072), at(-.112, -.145, -.02), at(.112, .150, .30), 510, "Hair", h=.0062, wrinkle=hw, bone="head")
     Cb = at(0, .016, .190); Rx, Ry = .088, .104
     for ph in (0, math.pi):
         pts = []
@@ -533,33 +573,33 @@ def sovereign_female():
         sg = 1 if sd == "L" else -1
         an, toe, kn = S["an" + sd], S["toe" + sd], S["kn" + sd]
         x0, x1 = an[0], toe[0]
-        c.foot(sd, 280, mat="BootLeather", bare=False, grow=.0065)
+        c.foot(sd, 235, mat="BootLeather", bare=False, grow=.0065)
         out = [(x0 - .034 * s, .060 * s), (x0 - .038 * s, 0), (x1 - .043 * s, -.10 * s), (x1 - .036 * s, -.172 * s), (x1 - sg * .011 * s, -.198 * s),
                (x1 + .036 * s, -.164 * s), (x1 + .044 * s, -.10 * s), (x0 + .037 * s, 0), (x0 + .034 * s, .060 * s), (x0, .090 * s)]
         c.prism("sole" + sd, out, (0, 0, .0072), (1, 0, 0), (0, 1, 0), .0145, "InkRecess", bone="foot" + sd)
         ztop = S["kneeZ"] - .040 * s
         wr = lambda p, an=an, ztop=ztop: (.0030 * np.sin(p[:, 2] * 125 + 2.0 * np.sin(np.arctan2(p[:, 0] - an[0], p[:, 1] - an[1]) * 3 + .6)) + .0014 * np.sin(p[:, 2] * 61 + 1.2)) * ss(ztop - p[:, 2], 0, .10)
         c.shell("bootshaft" + sd, "leg" + sd, .0165, lambda p, ztop=ztop: np.maximum(p[:, 2] - ztop, .040 * s - p[:, 2]),
-                (an[0] - .15, -.20, .02), (an[0] + .15, .17, ztop + .035), 250, "BootLeather", h=.0115, group="leg" + sd, wrinkle=wr)
+                (an[0] - .15, -.20, .02), (an[0] + .15, .17, ztop + .035), 200, "BootLeather", h=.0115, group="leg" + sd, wrinkle=wr)
         ax = unit(kn - an)
-        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .024 * s), ax, .048 * s, .0075, "SootBrocade", off=.0185, count=16, rows=3, bulge=.0035, flare=.008, ink=0, rmax=.16, group="leg" + sd)
-        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .003 * s), ax, .010 * s, .0135, "BrassEdge", off=.0185, count=16, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
-        c.band("ankstrap" + sd, "leg" + sd, vec(an[0], an[1], an[2] + .050 * s), ax, .020 * s, .005, "BootLeather", off=.0175, count=14, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
+        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .024 * s), ax, .048 * s, .0075, "SootBrocade", off=.0185, count=12, rows=3, bulge=.0035, flare=.008, ink=0, rmax=.16, group="leg" + sd)
+        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .003 * s), ax, .010 * s, .0135, "BrassEdge", off=.0185, count=12, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
+        c.band("ankstrap" + sd, "leg" + sd, vec(an[0], an[1], an[2] + .050 * s), ax, .020 * s, .005, "BootLeather", off=.0175, count=12, rows=2, bulge=.002, ink=0, rmax=.16, group="leg" + sd)
         pk = c.surface_ring("leg" + sd, vec(an[0], an[1], an[2] + .050 * s), ax, 8, ref=(sg, 0, 0), rmax=.16, off=.0225)[0][0]
         c.ball("ankgem" + sd, pk, vec(.0085, .0065, .0105) * s, "Bronze", "shin" + sd, 8, 5)
 
     # ---- court trousers (thigh-bound, shown between coat hem and boot cuffs)
     zt = S["kneeZ"] - .030 * s
     c.shell("trousers", "body", .0105, lambda p: np.maximum(p[:, 2] - (S["hips"] + .075 * s), zt - p[:, 2]),
-            (-.32, -.28, zt - .03), (.32, .30, S["hips"] + .12 * s), 760, "InkTwill", h=.0115, group="pants",
+            (-.32, -.28, zt - .03), (.32, .30, S["hips"] + .12 * s), 630, "InkTwill", h=.0115, group="pants",
             wrinkle=lambda p: .0014 * np.sin(p[:, 2] * 150 + np.arctan2(p[:, 0], -(p[:, 1])) * 4) * ss(p[:, 2] - S["kneeZ"], .0, .10))
 
     # ---- fitted ink barathea coat bodice from the hips to the high collar
     c.shell("bodice", "torso", .0125, lambda p: np.maximum(p[:, 2] - (S["neck"] + .010 * s), (S["hips"] + .012 * s) - p[:, 2]),
-            (-.27, -.26, S["hips"] - .02 * s), (.27, .27, S["neck"] + .035 * s), 1300, "InkCoat", h=.0112, group="torso",
+            (-.27, -.26, S["hips"] - .02 * s), (.27, .27, S["neck"] + .035 * s), 1080, "InkCoat", h=.0112, group="torso",
             wrinkle=lambda p: .0013 * np.sin((p[:, 2] - S["waist"]) * 80 + np.arctan2(p[:, 0], -(p[:, 1] - .012)) * 3) * np.exp(-((p[:, 2] - S["waist"] + .02 * s) / (.075 * s)) ** 2) + .0008 * np.sin(p[:, 0] * 160 + p[:, 2] * 44))
-    c.band("collar", "torso", (0, .012, S["neck"] + .028 * s), Z, .086 * s, .0065, "SootBrocade", off=.020, count=18, rows=3, bulge=.002, flare=.010, ink=0, rmax=.17, group="torso")
-    c.band("collarrim", "torso", (0, .012, S["neck"] + .072 * s), Z, .009 * s, .011, "BrassEdge", off=.027, count=18, rows=2, bulge=.001, ink=0, rmax=.17, group="torso")
+    c.band("collar", "torso", (0, .012, S["neck"] + .028 * s), Z, .086 * s, .0065, "SootBrocade", off=.020, count=14, rows=3, bulge=.002, flare=.010, ink=0, rmax=.17, group="torso")
+    c.band("collarrim", "torso", (0, .012, S["neck"] + .072 * s), Z, .009 * s, .011, "BrassEdge", off=.027, count=14, rows=2, bulge=.001, ink=0, rmax=.17, group="torso")
 
     # ---- sleeves, brocade shoulder puffs with brass piping, bell cuffs, studded leather bracers
     for sd in "LR":
@@ -570,21 +610,21 @@ def sovereign_female():
         def sclip(p, sh=sh, wr=wr, ax=ax, fx=fx, top=top):
             a = (p - sh) @ ax; b = (p - wr) @ fx
             return np.maximum(top - a, b + .004 * s)
-        c.shell("sleeve" + sd, "arm" + sd, .0125, sclip, np.minimum(np.minimum(sh, el), wr) - .17, np.maximum(np.maximum(sh, el), wr) + .15, 400, "InkCoat", h=.0105, group="arm" + sd,
+        c.shell("sleeve" + sd, "arm" + sd, .0125, sclip, np.minimum(np.minimum(sh, el), wr) - .17, np.maximum(np.maximum(sh, el), wr) + .15, 330, "InkCoat", h=.0105, group="arm" + sd,
                 wrinkle=lambda p, el=el, fx=fx: .0020 * np.sin(((p - el) @ fx) * 92) * np.exp(-(((p - el) @ fx) / (.058 * s)) ** 2))
-        c.band("epaule" + sd, "arm" + sd, sh + ax * .052 * s, ax, .070 * s, .0085, "SootBrocade", off=.018, count=16, rows=3, bulge=.0075, flare=.012, ink=0, rmax=.14, bone="upperArm" + sd)
-        c.band("epaulerim" + sd, "arm" + sd, sh + ax * .099 * s, ax, .011 * s, .0125, "BrassEdge", off=.018, count=16, rows=2, bulge=.001, ink=0, rmax=.14, bone="upperArm" + sd)
-        c.band("cuff" + sd, "arm" + sd, wr - fx * .040 * s, fx, .092 * s, .0078, "SootBrocade", off=.0145, count=16, rows=3, bulge=.004, flare=.015, ink=0, rmax=.14, group="arm" + sd)
-        c.band("cuffrim" + sd, "arm" + sd, wr - fx * .004 * s, fx, .010 * s, .014, "BrassEdge", off=.0145, count=16, rows=2, bulge=.002, flare=.010, ink=0, rmax=.14, group="arm" + sd)
+        c.band("epaule" + sd, "arm" + sd, sh + ax * .052 * s, ax, .070 * s, .0085, "SootBrocade", off=.018, count=12, rows=3, bulge=.0075, flare=.012, ink=0, rmax=.14, bone="upperArm" + sd)
+        c.band("epaulerim" + sd, "arm" + sd, sh + ax * .099 * s, ax, .011 * s, .0125, "BrassEdge", off=.018, count=12, rows=2, bulge=.001, ink=0, rmax=.14, bone="upperArm" + sd)
+        c.band("cuff" + sd, "arm" + sd, wr - fx * .040 * s, fx, .092 * s, .0078, "SootBrocade", off=.0145, count=12, rows=3, bulge=.004, flare=.015, ink=0, rmax=.14, group="arm" + sd)
+        c.band("cuffrim" + sd, "arm" + sd, wr - fx * .004 * s, fx, .010 * s, .014, "BrassEdge", off=.0145, count=12, rows=2, bulge=.002, flare=.010, ink=0, rmax=.14, group="arm" + sd)
         bo = el + (wr - el) * .52
-        c.band("bracer" + sd, "arm" + sd, bo, fx, .086 * s, .008, "BootLeather", off=.017, count=16, rows=3, bulge=.0035, ink=0, rmax=.14, group="arm" + sd)
+        c.band("bracer" + sd, "arm" + sd, bo, fx, .086 * s, .008, "BootLeather", off=.017, count=12, rows=3, bulge=.0035, ink=0, rmax=.14, group="arm" + sd)
         for t in (-.029, .029):
             pp = c.surface_ring("arm" + sd, bo + fx * t * s, fx, 8, ref=(sg, 0, 0), rmax=.14, off=.0255)[0][0]
             c.ball("bracerstud%s%.3f" % (sd, t), pp, .0060 * s, "BrassEdge", group="arm" + sd, seg=6, rings=4)
 
     # ---- soot-brocade sash worn cross-body, brass studs
     o = vec(0, .012, S["chest"] + .020 * s); nbd = unit(vec(-.74, 0, .67))
-    c.band("sash", "torso", o, nbd, .052 * s, .0065, "SootBrocade", off=.020, count=24, rows=3, bulge=.0022, ink=0, rmax=.5, group="torso")
+    c.band("sash", "torso", o, nbd, .052 * s, .0065, "SootBrocade", off=.020, count=18, rows=3, bulge=.0022, ink=0, rmax=.5, group="torso")
     PP, DD = c.surface_ring("torso", o, nbd, count=48, off=.0275, rmax=.5)
     ks = 0
     for i in range(48):
@@ -594,9 +634,9 @@ def sovereign_female():
                 c.ball("sashstud%d" % ks, PP[i] + DD[i] * .002, .0066 * s, "BrassEdge", group="torso", seg=6, rings=4)
 
     # ---- girdle: wide leather with brass rims, bronze dawn buckle
-    c.band("girdle", "torso", (0, .012, zb), Z, .060 * s, .008, "BootLeather", off=.0215, count=24, rows=3, bulge=.003, ink=0, group="torso")
+    c.band("girdle", "torso", (0, .012, zb), Z, .060 * s, .008, "BootLeather", off=.0215, count=18, rows=3, bulge=.003, ink=0, group="torso")
     for dz in (-.030, .030):
-        c.band("girdledge%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .009 * s, .0135, "BrassEdge", off=.0215, count=24, rows=2, bulge=.001, ink=0, group="torso")
+        c.band("girdledge%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .009 * s, .0135, "BrassEdge", off=.0215, count=18, rows=2, bulge=.001, ink=0, group="torso")
     pb = c.ray("torso", (0, .012, zb), (0, -1, 0), .033)
     c.revolve("buckle", pb, (0, -1, 0), [(.036 * s, 0), (.036 * s, .006), (.029 * s, .011), (.019 * s, .014), (0, .014), (0, 0)], "Bronze", 18, ref=Z, bone="pelvis")
     c.ball("bucklegem", pb + vec(0, -.0145, 0), vec(.0105, .0075, .0128) * s, "DawnHolo", "pelvis", 10, 5)
@@ -637,7 +677,7 @@ def sovereign_female():
 
     # ---- slender dawn sabre upright in the right hand, curved blade with glowing rune fuller
     axs = unit(vec(-.10, -.22, .97))
-    gR = c.hand("R", axs, .0140 * s, tris=440)
+    gR = c.hand("R", axs, .0140 * s, tris=350)
     ex = unit(np.cross(vec(0, 1, 0), axs)); ez = unit(np.cross(axs, ex))
     c.tube("grip", [gR + axs * t * s for t in (-.070, -.046, -.018, .010, .036, .056)], np.array([.0118, .0152, .0148, .0152, .0152, .0128]) * s, "BootLeather", "handR", 8)
     for t in (-.052, -.026, 0, .026, .048):
@@ -662,7 +702,7 @@ def sovereign_female():
 
     # ---- left hand: relaxed fist with a brass signet
     axl = unit(vec(.10, -.16, .97))
-    gL = c.hand("L", axl, .0135 * s, tris=400)
+    gL = c.hand("L", axl, .0135 * s, tris=320)
     c.tube("signet", ringpts(gL + axl * .028 * s + vec(-.015, 0, 0) * s, axl, .0120 * s, 10), .0025 * s, "BrassEdge", "handL", 4, closed=True)
     return c
 
@@ -679,20 +719,22 @@ def imperator():
     print("IMP S", {k: [round(float(x), 3) for x in v] for k, v in S.items() if isinstance(v, np.ndarray)})
 
     # ---- skin: full body under the armour (bare arms and knees), head with pearl whites
-    c.body(1800)
-    c.head(1500, hair="Hair", white="Pearl", p=dict(w=1.04, jaw=1.12, chin=1.12, brow=1.35, nose=1.18, nose_w=1.12, bend=.003, cheek=1.10, hollow=1.15, crease=1.2, lips=.9, eye=.98))
+    c.body(1200)
+    c.head(1220, hair="Hair", features=False, p=dict(w=1.04, jaw=1.12, chin=1.12, brow=1.35, nose=1.18, nose_w=1.12, bend=.003, cheek=1.10, hollow=1.15, crease=1.2, lips=.9, eye=.98))
+    # t49 face v2: donor skin/lips/iris, warm EyeWhite sclera, sculpted lids/lashes/brows under the laurel wreath
+    c.face_detail(iris="brown", fullness=.86, width=.98)
     at, u = c.at, c.u
 
     # ---- silver-grey hair and short curled beard
     yc0 = float(at(0, 0, 0)[1])
     hw = lambda p: (.0015 * np.sin(np.arctan2(p[:, 0], p[:, 1] - yc0) * 23 + (p[:, 2] - c.chin) / u * 24) + .0008 * np.sin((p[:, 2] - c.chin) / u * 66 + p[:, 0] * 19)) * ss((p[:, 2] - c.chin) / u, .05, .15)
-    c.shell("hair", "head", .0115, hairclip(c, .205, .128, .066), at(-.112, -.14, -.02), at(.112, .148, .29), 340, "Hair", h=.0064, wrinkle=hw, bone="head")
+    c.shell("hair", "head", .0115, hairclip(c, .205, .128, .066), at(-.112, -.14, -.02), at(.112, .148, .29), 270, "Hair", h=.0064, wrinkle=hw, bone="head")
     def beardclip(p):
         xl = p[:, 0] / u; yl = (p[:, 1] - yc0) / u; zl = (p[:, 2] - c.chin) / u
         top = .036 + .022 * ss(np.abs(xl), .018, .055)
         return np.maximum(np.maximum(zl - top, -.028 - zl), np.maximum((yl - .008) * 8, (np.abs(xl) - .078) * 10))
     bw = lambda p: (.0022 * np.sin((p[:, 0] / u) * 78 + (p[:, 2] - c.chin) / u * 42) + .0013 * np.sin((p[:, 1] / u) * 86 - (p[:, 2] - c.chin) / u * 31)) * ss(.11 - (p[:, 2] - c.chin) / u, .0, .03)
-    c.shell("beard", "head", .0080, beardclip, at(-.095, -.125, -.036), at(.095, .028, .075), 290, "Hair", h=.0070, wrinkle=bw, bone="head")
+    c.shell("beard", "head", .0080, beardclip, at(-.095, -.125, -.036), at(.095, .028, .075), 235, "Hair", h=.0070, wrinkle=bw, bone="head")
     # silver moustache sweeping round the upper lip from beneath the nose
     for sg in (-1, 1):
         mp = []
@@ -727,10 +769,10 @@ def imperator():
 
     # ---- gilded-bronze feather cuirass with brass neckline and hem, aether rune-wheel on the right breast
     c.shell("cuirass", "torso", .021, lambda p: np.maximum(p[:, 2] - (S["neck"] - .022 * s), (S["hips"] + .050 * s) - p[:, 2]),
-            (-.36, -.32, S["hips"] + .01 * s), (.36, .34, S["neck"] + .02 * s), 1020, "GildedBronze", h=.0108, group="torso",
+            (-.36, -.32, S["hips"] + .01 * s), (.36, .34, S["neck"] + .02 * s), 760, "GildedBronze", h=.0108, group="torso",
             wrinkle=lambda p: .0011 * np.sin(np.arctan2(p[:, 0], -(p[:, 1] - .012)) * 12 + (p[:, 2] - S["hips"]) * 24) * ss(S["hips"] + .18 * s - p[:, 2], 0, .12))
-    c.band("necktrim", "torso", (0, .012, S["neck"] - .026 * s), Z, .013 * s, .0115, "BrassEdge", off=.024, count=20, rows=2, bulge=.0015, ink=0, rmax=.34, group="torso")
-    c.band("cuirasshem", "torso", (0, .012, S["hips"] + .055 * s), Z, .017 * s, .0135, "BrassEdge", off=.025, count=20, rows=2, bulge=.0015, ink=0, rmax=.34, group="torso")
+    c.band("necktrim", "torso", (0, .012, S["neck"] - .026 * s), Z, .013 * s, .0115, "BrassEdge", off=.024, count=14, rows=2, bulge=.0015, ink=0, rmax=.34, group="torso")
+    c.band("cuirasshem", "torso", (0, .012, S["hips"] + .055 * s), Z, .017 * s, .0135, "BrassEdge", off=.025, count=14, rows=2, bulge=.0015, ink=0, rmax=.34, group="torso")
     pchest = c.ray("torso", (-.072 * s, .012, S["chest"] + .022 * s), (0, -1, 0), .030)
     wtor = lambda V: c.weights(V, "torso")
     emblem(c, "chestglyph", pchest + vec(0, -.004, 0), .046 * s, (0, -1, 0), mat="AetherGlyph", thick=.008 * s, bone=wtor)
@@ -739,9 +781,9 @@ def imperator():
 
     # ---- oxblood velvet sash worn from the left shoulder to the right hip, brass embroidered borders
     o = vec(0, .012, S["chest"] - .010 * s); ns = unit(vec(-.80, 0, .60)); ps = vec(.60, 0, .80)
-    c.band("sash", "torso", o, ns, .118 * s, .010, "OxbloodVelvet", off=.029, count=22, rows=3, bulge=.0045, ink=0, rmax=.5, group="torso")
+    c.band("sash", "torso", o, ns, .118 * s, .010, "OxbloodVelvet", off=.029, count=16, rows=3, bulge=.0045, ink=0, rmax=.5, group="torso")
     for sg in (-1, 1):
-        c.band("sashborder%d" % sg, "torso", o + ps * (sg * .060 * s), ns, .009 * s, .0125, "BrassEdge", off=.029, count=22, rows=2, bulge=.001, ink=0, rmax=.5, group="torso")
+        c.band("sashborder%d" % sg, "torso", o + ps * (sg * .060 * s), ns, .009 * s, .0125, "BrassEdge", off=.029, count=16, rows=2, bulge=.001, ink=0, rmax=.5, group="torso")
     # a small velvet rosette where the sash crosses the heart, with an aether core
     qr = c.ray("torso", (.055 * s, .012, S["chest"] + .085 * s), (0, -1, 0), .044)
     c.revolve("sashbrooch", qr, (0, -1, 0), [(.026 * s, 0), (.026 * s, .005), (.020 * s, .009), (.011 * s, .012), (0, .0125), (0, 0)], "BrassEdge", 12, ref=Z, bone=wtor)
@@ -752,20 +794,20 @@ def imperator():
         sg = 1 if sd == "L" else -1
         sh, el, wr = S["sh" + sd], S["el" + sd], S["wr" + sd]
         ax, fx = unit(el - sh), unit(wr - el)
-        c.band("pauldron" + sd, "arm" + sd, sh + ax * .060 * s, ax, .086 * s, .011, "GildedBronze", off=.018, count=16, rows=3, bulge=.0065, flare=.014, ink=0, rmax=.15, bone="upperArm" + sd)
-        c.band("pauldroncrown" + sd, "arm" + sd, sh + ax * .026 * s, ax, .050 * s, .010, "GildedBronze", off=.015, count=12, rows=2, bulge=.008, flare=.018, ink=0, rmax=.15, bone="upperArm" + sd)
-        c.band("pauldronrim" + sd, "arm" + sd, sh + ax * .106 * s, ax, .012 * s, .0145, "BrassEdge", off=.019, count=12, rows=2, bulge=.0015, ink=0, rmax=.15, bone="upperArm" + sd)
+        c.band("pauldron" + sd, "arm" + sd, sh + ax * .060 * s, ax, .086 * s, .011, "GildedBronze", off=.018, count=12, rows=3, bulge=.0065, flare=.014, ink=0, rmax=.15, bone="upperArm" + sd)
+        c.band("pauldroncrown" + sd, "arm" + sd, sh + ax * .026 * s, ax, .050 * s, .010, "GildedBronze", off=.015, count=10, rows=2, bulge=.008, flare=.018, ink=0, rmax=.15, bone="upperArm" + sd)
+        c.band("pauldronrim" + sd, "arm" + sd, sh + ax * .106 * s, ax, .012 * s, .0145, "BrassEdge", off=.019, count=10, rows=2, bulge=.0015, ink=0, rmax=.15, bone="upperArm" + sd)
         for j in (-2, 0, 2):
             pp = c.surface_ring("arm" + sd, sh + ax * .106 * s, ax, 12, ref=(sg, 0, 0), rmax=.15, off=.0345)[0][j]
             c.ball("pauldronstud%s%d" % (sd, j), pp, .0062 * s, "BrassEdge", bone="upperArm" + sd, seg=6, rings=4)
-        c.band("armilla" + sd, "arm" + sd, sh + ax * .215 * s, ax, .022 * s, .0075, "GildedBronze", off=.007, count=12, rows=2, bulge=.0025, ink=0, rmax=.13, group="arm" + sd)
-        c.band("armillarim" + sd, "arm" + sd, sh + ax * .228 * s, ax, .007 * s, .010, "BrassEdge", off=.007, count=12, rows=2, bulge=.001, ink=0, rmax=.13, group="arm" + sd)
+        c.band("armilla" + sd, "arm" + sd, sh + ax * .215 * s, ax, .022 * s, .0075, "GildedBronze", off=.007, count=10, rows=2, bulge=.0025, ink=0, rmax=.13, group="arm" + sd)
+        c.band("armillarim" + sd, "arm" + sd, sh + ax * .228 * s, ax, .007 * s, .010, "BrassEdge", off=.007, count=10, rows=2, bulge=.001, ink=0, rmax=.13, group="arm" + sd)
 
     # ---- oxblood velvet pteruges with brass-tipped stole weights, wide leather cincture, bronze aether buckle
-    c.pteruges("pteruges", "OxbloodVelvet", z=zb - .010 * s, length=.235 * s, n=14, off=.030, thick=.006, fill=.90, flare=.040, rows=4, ink=False)
-    c.band("cincture", "torso", (0, .012, zb), Z, .070 * s, .010, "RegalLeather", off=.030, count=22, rows=3, bulge=.004, ink=0, rmax=.5, group="torso")
+    c.pteruges("pteruges", "OxbloodVelvet", z=zb - .010 * s, length=.235 * s, n=12, off=.030, thick=.006, fill=.90, flare=.040, rows=4, ink=False)
+    c.band("cincture", "torso", (0, .012, zb), Z, .070 * s, .010, "RegalLeather", off=.030, count=16, rows=3, bulge=.004, ink=0, rmax=.5, group="torso")
     for dz in (-.034, .034):
-        c.band("cincturetrim%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .0085 * s, .015, "BrassEdge", off=.030, count=20, rows=2, bulge=.001, ink=0, rmax=.5, group="torso")
+        c.band("cincturetrim%.3f" % dz, "torso", (0, .012, zb + dz * s), Z, .0085 * s, .015, "BrassEdge", off=.030, count=14, rows=2, bulge=.001, ink=0, rmax=.5, group="torso")
     pb = c.ray("torso", (0, .012, zb), (0, -1, 0), .044)
     c.revolve("buckle", pb, (0, -1, 0), [(.050 * s, 0), (.050 * s, .007), (.044 * s, .013), (.032 * s, .017), (.016 * s, .018), (0, .018), (0, 0)], "BrassEdge", 16, ref=Z, bone="pelvis")
     c.ball("bucklegem", pb + vec(0, -.0185, 0), vec(.015, .009, .015) * s, "AetherCore", "pelvis", 8, 4)
@@ -774,8 +816,8 @@ def imperator():
         c.ball("bucklerivet%d" % i, pb + vec(math.cos(a) * .043 * s, -.0105, math.sin(a) * .043 * s), .0045 * s, "BrassEdge", "pelvis", 6, 4)
     # brass weights on the computed tips of all 14 velvet pteruges strips (same ray/flare maths as kit.pteruges)
     zpt = zb - .010 * s
-    for i in range(14):
-        th = math.radians((i + .5) / 14 * 360)
+    for i in range(12):
+        th = math.radians((i + .5) / 12 * 360)
         d = vec(math.sin(th), -math.cos(th), 0)
         zz = zpt - .235 * s * 1.03
         q = c.ray("body", (0, .01, max(zpt - .02, S["hips"] - .03)), d, .030)
@@ -791,9 +833,9 @@ def imperator():
         an, kn = S["an" + sd], S["kn" + sd]
         ax = unit(kn - an)
         oc = an + (kn - an) * .52
-        c.band("greave" + sd, "leg" + sd, oc, ax, .270 * s, .0065, "GildedBronze", off=.008, count=15, rows=3, bulge=.004, ink=0, rmax=.16, span=230, ref=(0, -1, 0), bone="shin" + sd)
+        c.band("greave" + sd, "leg" + sd, oc, ax, .270 * s, .0065, "GildedBronze", off=.008, count=12, rows=3, bulge=.004, ink=0, rmax=.16, span=230, ref=(0, -1, 0), bone="shin" + sd)
         for tt in (-.132, .132):
-            c.band("greavetrim%s%+.3f" % (sd, tt), "leg" + sd, oc + ax * tt * s, ax, .010 * s, .010, "BrassEdge", off=.008, count=14, rows=2, bulge=.001, ink=0, rmax=.16, span=230, ref=(0, -1, 0), bone="shin" + sd)
+            c.band("greavetrim%s%+.3f" % (sd, tt), "leg" + sd, oc + ax * tt * s, ax, .010 * s, .010, "BrassEdge", off=.008, count=12, rows=2, bulge=.001, ink=0, rmax=.16, span=230, ref=(0, -1, 0), bone="shin" + sd)
         pts = []
         for t in (.12, .24, .36, .48, .60, .72, .84, .94):
             zz = kn[2] + (an[2] - kn[2]) * t
@@ -808,7 +850,7 @@ def imperator():
         sg = 1 if sd == "L" else -1
         an, toe, kn = S["an" + sd], S["toe" + sd], S["kn" + sd]
         x0, x1 = an[0], toe[0]
-        c.foot(sd, 230, mat="Skin", bare=True)
+        c.foot(sd, 200, mat="Skin", bare=True)
         out = [(x0 - .036 * s, .060 * s), (x0 - .040 * s, 0), (x1 - .045 * s, -.10 * s), (x1 - .038 * s, -.172 * s), (x1 - sg * .012 * s, -.198 * s),
                (x1 + .038 * s, -.164 * s), (x1 + .046 * s, -.10 * s), (x0 + .039 * s, 0), (x0 + .036 * s, .060 * s), (x0, .090 * s)]
         c.prism("sole" + sd, out, (0, 0, .0065), (1, 0, 0), (0, 1, 0), .013, "RegalLeather", bone="foot" + sd)
@@ -854,7 +896,7 @@ def imperator():
 
     # ---- sceptre of the aether wheel upright in the right hand
     ax = unit(vec(-.05, -.12, 1.0))
-    gR = c.hand("R", ax, .0160 * s, tris=470)
+    gR = c.hand("R", ax, .0160 * s, tris=340)
     c.tube("haft", [gR + ax * t * s for t in (-.470, -.40, -.30, -.20, -.10, 0, .10, .20, .30, .40, .47, .52, .565)], .0125 * s, "Ebony", "handR", 6)
     c.tube("haftwrap", [gR + ax * t * s for t in (-.118, -.095, -.060, -.025, .010, .045, .078, .112)], np.array([.0145, .0172, .0168, .0174, .0170, .0174, .0168, .0148]) * s, "RegalLeather", "handR", 6)
     for t in (-.122, -.004, .116):
@@ -865,7 +907,7 @@ def imperator():
     C = gR + ax * .650 * s
     emblem(c, "sceptreward", C, .062 * s, (0, -1, 0), mat="AetherGlyph", thick=.011 * s, bone="handR", n=24)
     emblem(c, "sceptrewardb", C + vec(0, .003 * s, 0), .062 * s, (0, 1, 0), mat="AetherGlyph", thick=.011 * s, bone="handR", n=24)
-    ringp = ringpts(C, (0, -1, 0), .068 * s, 22)
+    ringp = ringpts(C, (0, -1, 0), .068 * s, 16)
     c.tube("wheelrim", ringp, .0062 * s, "BrassEdge", "handR", 4, closed=True)
     c.tube("wheelrimb", [p + vec(0, .022 * s, 0) for p in ringp], .0062 * s, "BrassEdge", "handR", 4, closed=True)
     for i in range(10):
@@ -883,7 +925,7 @@ def imperator():
         c.ball("wheelhorngem%d" % sg, hp[0] + vec(0, -.008 * s, 0), vec(.010, .007, .012) * s, "AetherCore", "handR", 6, 4)
 
     # ---- gilded orb with aether finial cupped in the left hand
-    gL = c.hand("L", Z, .0300 * s, tris=440, reach=.060)
+    gL = c.hand("L", Z, .0300 * s, tris=320, reach=.060)
     c.ball("orb", gL, vec(.050, .050, .050) * s, "GildedBronze", "handL", 12, 8)
     c.tube("orbring1", ringpts(gL + vec(0, 0, .012 * s), Z, .0505 * s, 18), .0052 * s, "BrassEdge", "handL", 4, closed=True)
     c.tube("orbring2", ringpts(gL + vec(0, 0, -.012 * s), Z, .0505 * s, 18), .0052 * s, "BrassEdge", "handL", 4, closed=True)
@@ -905,6 +947,7 @@ def main():
             print("NO_BUILDER", cid); continue
         bpy.ops.wm.read_homefile(use_empty=True)
         K._TEX.clear(); _EMIT.clear()
+        budget_textures(cid)
         t0 = time.time()
         c = BUILDERS[cid]()
         rep = c.finish()

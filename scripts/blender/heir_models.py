@@ -44,7 +44,7 @@ def maedchen_materials():
     return [
         M("MAT-HFE-Skin", "#D9AA8C", 0.0, .55, "Face, throat, decolletage, arms, hands, legs under skirt", base_color_texture=T_SKIN),
         M("MAT-HFE-Lips", "#B4515E", 0.0, .42, "Rose lips"),
-        M("MAT-HFE-EyePearl", "#EDE4D6", 0.0, .28, "Eye whites and pearl hair pins"),
+        M("MAT-HFE-EyeWhite", "#EDE4D6", 0.0, .28, "Eye whites and pearl hair pins"),
         M("MAT-HFE-Hair", "#6B3A22", 0.02, .63, "Auburn-copper scalp hair, braid, ribbon tail and brows"),
         M("MAT-HFE-TealCourtSilk", "#33909C", 0.0, .44, "Court silk laurel-wreath jacquard: fitted bodice and full bell gown", base_color_texture=T_SILK),
         M("MAT-HFE-TealShadow", "#0E2A30", 0.0, .78, "Deep teal hose under the open-sided gown"),
@@ -62,7 +62,7 @@ def heir_male_materials():
     return [
         M("MAT-CH-Skin", "#C8987A", 0.0, .56, "Face, throat, forearms and hands", base_color_texture=T_SKIN),
         M("MAT-CH-Lips", "#A86760", 0.0, .48, "Natural muted lips"),
-        M("MAT-CH-EyePearl", "#EDE4D6", 0.0, .28, "Eye whites"),
+        M("MAT-CH-EyeWhite", "#EDE4D6", 0.0, .28, "Eye whites"),
         M("MAT-CH-Hair", "#45281B", .02, .62, "Chestnut-brown cropped hair, fringe and brows"),
         M("MAT-CH-CTZ-Charcoal", "#2D8A92", 0.0, .48, "Deep teal laurel-chevron jacquard: sleeveless high-collared doublet and pleated short skirts", base_color_texture=T_JACQ),
         M("MAT-CH-IvoryLinen", "#D8C8A6", 0.0, .58, "Ivory linen blouson sleeves, collar lining and neckcloth", base_color_texture=T_LINEN),
@@ -169,13 +169,15 @@ def maedchen():
              dict(muscle=.88, belly=.12, bust=.86, limb=.96, depth=.95, neck=1.03, stance=.086))
     S, s, H = c.S, c.s, c.H
     # ---- skin + youthful face
-    c.body(2450)
-    c.head(1900, hair="Hair", white="EyePearl", p=dict(w=.94, jaw=.86, chin=.92, brow=.95, nose=1.02, nose_w=.84, bend=.0012, cheek=1.14, hollow=.32, lips=1.08, eye=1.12, ears=.82, crease=.25))
+    c.body(1500)
+    c.head(1650, hair="Hair", white="EyeWhite", features=False, p=dict(w=.94, jaw=.86, chin=.92, brow=.95, nose=1.02, nose_w=.84, bend=.0012, cheek=1.14, hollow=.32, lips=1.08, eye=1.12, ears=.82, crease=.25))
     at, u = c.at, c.u
-    F.lips(c)
+    # t60 face v2: shared kit head donors (skin detail, iris card, lips card) + modelled
+    # eyeballs, lids, lashes, brows and separate lips.  Replaces the flat kit features.
+    c.face_detail(iris="green", fullness=1.0, width=.92)
 
     # ---- combed auburn scalp with a centre part and soft side locks
-    c.shell("hair", c.f_head, .010, F.hairline(c, .178, .095, .028), at(-.108, -.112, .010), at(.108, .156, .282), 620, "Hair", h=.0060, bone="head",
+    c.shell("hair", c.f_head, .010, F.hairline(c, .178, .095, .028), at(-.108, -.112, .010), at(.108, .156, .282), 440, "Hair", h=.0060, bone="head",
             wrinkle=lambda p: .0015 * np.sin(p[:, 0] / u * 62 + p[:, 2] / u * 8) + .0008 * np.sin(p[:, 0] / u * 29 + p[:, 1] / u * 36))
     o = at(0, -.02, .12)
     # centre part groove + two swept temple locks framing the face
@@ -265,11 +267,11 @@ def maedchen():
         top = base + (shTop - base) * ss(sx, .12, .92)
         top = top - .008 * s * np.exp(-(th / .45) ** 2) * (np.cos(th) > 0) + .006 * s * np.exp(-((np.abs(th) - .62) / .22) ** 2)
         return top
-    c.shell("bodice", "torso", .0115, lambda p: np.maximum.reduce([p[:, 2] - neckline(p), zlow - p[:, 2], np.hypot(p[:, 0], (p[:, 1] - .012) * .90) - .245]), (-.34, -.32, zlow - .04), (.34, .32, H + .06), 880, "TealCourtSilk", h=.0108, group="torso",
+    c.shell("bodice", "torso", .0115, lambda p: np.maximum.reduce([p[:, 2] - neckline(p), zlow - p[:, 2], np.hypot(p[:, 0], (p[:, 1] - .012) * .90) - .245]), (-.34, -.32, zlow - .04), (.34, .32, H + .06), 720, "TealCourtSilk", h=.0108, group="torso",
             wrinkle=lambda p: .0014 * np.sin((p[:, 2] - S["waist"]) * 105 + np.arctan2(p[:, 0], -p[:, 1]) * 3.0))
     # gold coiled neckline braid (ray-marched along the analytic neckline in 46 samples)
     nroll = []
-    for i in range(46):
+    for i in range(38):
         th = -.98 * np.pi + 2 * i / 45 * .98 * np.pi
         d = vec(math.sin(th), -math.cos(th), 0)
         zz = float(neckline(np.array([d * .12 + vec(0, .010, 0)]))[0])
@@ -293,7 +295,7 @@ def maedchen():
     for ths, nm, nrm, sd, frfont in gspec:
         off_ = .0042 if sd == "R" else 0.0
         wpan = gown_weight(c, sd, frfont, zt0, yc)
-        cloth_panel(c, nm, ths, np.linspace(0, 1, 10), yc, rxr, sk_fac, sk_z, off_, .0070, "TealCourtSilk", nrm, wpan, hem_mat="GoldFiligree", hem_r=.0062 * s)
+        cloth_panel(c, nm, ths, np.linspace(0, 1, 9), yc, rxr, sk_fac, sk_z, off_, .0070, "TealCourtSilk", nrm, wpan, hem_mat="GoldFiligree", hem_r=.0062 * s)
         # fine secondary fold cord down the centre of each rear panel
         if not frfont:
             continue
@@ -305,7 +307,7 @@ def maedchen():
 
     # ---- ivory brocade front tabard over the teal gown, two overlapping placket leaves
     ztab = .088
-    tt = np.linspace(.004, (zt0 - ztab) / (zt0 - zt1), 9)
+    tt = np.linspace(.004, (zt0 - ztab) / (zt0 - zt1), 8)
     for ths, nm, sd, off_ in ((np.radians(np.linspace(-54, 5, 9)), "tabardR", "R", .0135), (np.radians(np.linspace(-5, 54, 9)), "tabardL", "L", .0088)):
         wpan = gown_weight(c, sd, True, zt0, yc)
         P = cloth_panel(c, nm, ths, tt, yc, rxr, sk_fac, sk_z, off_, .0062, "IvoryLinen", (0, -1, 0), wpan, hem_mat="GoldFiligree", hem_r=.0052 * s, hem_push=.0042)
@@ -347,7 +349,7 @@ def maedchen():
         def slwr(p, a_=a_, b_=b_, el=el):
             tu = (p - el) @ a_; tf = (p - el) @ b_
             return (.0015 * np.sin(tf * 98 + tu * 36) + .0008 * np.sin(tf * 157 + 1.1) + .0006 * np.sin(tu * 120)) * (1 - .0 * tu)
-        c.shell("sleeve" + sd, "arm" + sd, .0118, sleeveclip, lo, hi, 380, "TealCourtSilk", h=.0108, group="arm" + sd, wrinkle=slwr)
+        c.shell("sleeve" + sd, "arm" + sd, .0118, sleeveclip, lo, hi, 330, "TealCourtSilk", h=.0108, group="arm" + sd, wrinkle=slwr)
         # gold armilla over the sleeve and gathered gold cuffs at the wrist
         c.band("armlet" + sd, "arm" + sd, sh + (el - sh) * .58, axu, .026 * s, .0052, "GoldFiligree", off=.0155, count=14, rows=2, bulge=.0032, ink=0, rmax=.16, group="arm" + sd)
         c.band("armletrim" + sd, "arm" + sd, sh + (el - sh) * .625, axu, .008 * s, .0034, "GoldBright", off=.0212, count=14, rows=2, bulge=.0012, ink=0, rmax=.16, group="arm" + sd)
@@ -359,13 +361,13 @@ def maedchen():
 
     # ---- deep-teal hose (visible through the side splits) and soft slippers with gold piping
     zhi = S["waist"] + .006 * s; zlo = .050 * s
-    c.shell("hose", "body", .0085, lambda p: hose_clip(c, p, zlo, zhi), (-.34, -.27, zlo - .03), (.34, .28, zhi + .03), 560, "TealShadow", h=.0125, group="pants",
+    c.shell("hose", "body", .0085, lambda p: hose_clip(c, p, zlo, zhi), (-.34, -.27, zlo - .03), (.34, .28, zhi + .03), 430, "TealShadow", h=.0125, group="pants",
             wrinkle=lambda p: .0018 * np.sin(p[:, 2] * 128 + p[:, 0] * 22))
     for sd in "LR":
         sg = 1 if sd == "L" else -1
         an, toe = S["an" + sd], S["toe" + sd]
         x0, x1 = an[0], toe[0]
-        c.foot(sd, 300, mat="Leather", bare=False, grow=.0065)
+        c.foot(sd, 260, mat="Leather", bare=False, grow=.0065)
         out = [(x0 - .031 * s, .055 * s), (x0 - .034 * s, 0), (x1 - .041 * s, -.102 * s), (x1 - .034 * s, -.168 * s), (x1 - sg * .010 * s, -.193 * s),
                (x1 + .034 * s, -.166 * s), (x1 + .041 * s, -.102 * s), (x0 + .036 * s, 0), (x0 + .034 * s, .055 * s), (x0, .084 * s)]
         c.prism("sole" + sd, out, (0, 0, .0045), (1, 0, 0), (0, 1, 0), .009, "InkRecess", bone="foot" + sd)
@@ -395,16 +397,19 @@ def heir_male():
     c = Cast("heir_male", dict(L=(4, 24, 47, -18), R=(2, 23, 58, 11)),
              dict(muscle=.98, belly=.0, bust=0, limb=.98, depth=.97, neck=1.08, stance=.104))
     S, s, H = c.S, c.s, c.H
-    c.body(2100)
-    c.head(1800, hair="Hair", white="EyePearl", p=dict(w=1.0, jaw=.95, chin=.97, brow=1.04, nose=1.05, nose_w=.92,
+    # t60 W2V2-02: drop only the armpit web (body skin outside the torso field, within .17 s of a shoulder):
+    # the torso-field doublet can never cover it once the arms lift, the rest of the skin stays under cloth.
+    c.body(1500, cull=lambda V: (c.f["torso"](V) > .004) & (np.minimum(np.linalg.norm(V - S["shL"], axis=1), np.linalg.norm(V - S["shR"], axis=1)) < .25 * s))
+    c.head(1600, hair="Hair", white="EyeWhite", features=False, p=dict(w=1.0, jaw=.95, chin=.97, brow=1.04, nose=1.05, nose_w=.92,
                                                            bend=.0018, cheek=1.03, hollow=.38, lips=.98, eye=1.08, ears=.95, crease=.35))
-    F.lips(c)
+    # t60 face v2: shared kit head donors + modelled eyeballs, lids, lashes, brows and lips.
+    c.face_detail(iris="brown", fullness=.98, width=.96)
     at, u = c.at, c.u
 
     # ---- chestnut crop: wavy shell + swept sculpted forelocks and sideburn wisps
     def hairwr(p):
         return .0022 * np.sin(np.arctan2(p[:, 0], -(p[:, 1] - .020)) * 9 + p[:, 2] * 95) + .0012 * np.sin(p[:, 2] * 140 + p[:, 0] * 60)
-    c.shell("hair", c.f_head, .0115, F.hairline(c, .212, .118, .040), at(-.120, -.122, .012), at(.120, .170, .300), 590, "Hair", h=.0062, bone="head", wrinkle=hairwr)
+    c.shell("hair", c.f_head, .0115, F.hairline(c, .212, .118, .040), at(-.120, -.122, .012), at(.120, .170, .300), 420, "Hair", h=.0062, bone="head", wrinkle=hairwr)
     oc = at(0, 0, .108)
     for k, (sx, zt, sw) in enumerate(((-.96, -.012, -.030), (-.54, .006, -.016), (-.06, -.015, .004), (.38, .004, .014), (.82, -.006, .026))):
         pts = []
@@ -449,21 +454,29 @@ def heir_male():
         top = top - .010 * s * np.exp(-(th / .42) ** 2) * (np.cos(th) > 0) * (z > 0)
         return top
     # field is positive outside torso; clip region (positive) is the garment band; bounds stay outside the body
-    c.shell("doublet", "torso", .0125, lambda p: np.maximum(p[:, 2] - din(p), zdl - p[:, 2]), (-.34, -.32, zdl - .04), (.34, .32, S["neck"] + .052 * s), 800, "Charcoal", h=.0106, group="torso",
+    # t60 W2V2-02: soft (skin) weights instead of group="torso" so the doublet tracks the arm-blended chest
+    # skin when the arms lift in the deep bend; the armpit web is culled from the body above.
+    def doublet_bone(p):
+        # t60 W2V2-02: soft (skin) weights only where the doublet meets the lifted-arm chest;
+        # below the armpit fade back to pure torso weights so the back's twist stretch stays < 2x.
+        p = np.asarray(p, float)
+        w = c.weights(p); t = c.weights(p, group="torso")
+        return t + (w - t) * .85
+    c.shell("doublet", "torso", .0185, lambda p: np.maximum(p[:, 2] - din(p), zdl - p[:, 2]), (-.34, -.32, zdl - .04), (.34, .32, S["neck"] + .052 * s), 650, "Charcoal", h=.0106, group=None, bone=doublet_bone,
             wrinkle=lambda p: .0012 * np.sin((p[:, 2] - S["waist"]) * 92 + np.arctan2(p[:, 0], -p[:, 1]) * 2.0) + .0008 * np.sin(p[:, 2] * 47))
     # gold neckline braid following the doublet's cut edge
     nb = []
-    for th in np.linspace(-math.pi * .985, math.pi * .985, 40):
+    for th in np.linspace(-math.pi * .985, math.pi * .985, 30):
         d = vec(math.sin(th), -math.cos(th), 0)
         zz = float(din(np.array([d * .12 + vec(0, .010, 0)]))[0])
-        nb.append(c.ray("torso", (0, .010, zz - .004 * s), d, .0125 + .0022))
+        nb.append(c.ray("torso", (0, .010, zz - .004 * s), d, .0185 + .0022))
     c.tube("doubletbraid", nb, .0042 * s, "GoldFiligree", "chest", 4, closed=True)
 
     # ---- standing linen collar and gold torc at the throat
     zlin = S["neck"] + .004 * s
-    c.band("neckcloth", "torso", (0, .013, zlin), Z, .028 * s, .0068, "IvoryLinen", off=.0030, count=20, rows=3, bulge=.0032, ink=.0022, rmax=.16, bone="chest")
+    c.band("neckcloth", "torso", (0, .013, zlin), Z, .028 * s, .0068, "IvoryLinen", off=.0048, count=17, rows=3, bulge=.0032, ink=.0022, rmax=.16, bone="chest")   # t47 W2V2-02: was .0030, pressed into the collarbone in the deep bend
     zcol = S["neck"] - .016 * s
-    c.band("torc", "torso", (0, .013, zcol), Z, .022 * s, .0068, "GoldFiligree", off=.0038, count=22, rows=3, bulge=.0030, ink=.0024, rmax=.16, bone="chest")
+    c.band("torc", "torso", (0, .013, zcol), Z, .022 * s, .0068, "GoldFiligree", off=.0038, count=19, rows=3, bulge=.0030, ink=.0024, rmax=.16, bone="chest")
     pcol = c.ray("torso", (0, .010, zcol), (0, -1, 0), .0038 + .0068 + .0030 + .0018)
     c.ball("torcgem", pcol + vec(0, -.001, 0), vec(.0090, .0070, .0090) * s, "MaleCodexCyan", "chest", 8, 4)
 
@@ -479,7 +492,7 @@ def heir_male():
         def slwr(p, a=a, b=b, el=el):
             tu = (p - el) @ a
             return (.0022 * np.sin((p @ b) * 138 + tu * 46) + .0014 * np.sin((p @ b) * 73 + 1.3) + .0012 * np.sin(tu * 110)) * ss(tu, -.02, .05)
-        c.shell("sleeve" + sd, "arm" + sd, .0115, sleeveclip, lo, hi, 420, "IvoryLinen", h=.0108, group="arm" + sd, wrinkle=slwr)
+        c.shell("sleeve" + sd, "arm" + sd, .0128, sleeveclip, lo, hi, 340, "IvoryLinen", h=.0108, group="arm" + sd, wrinkle=slwr)   # t47 W2V2-02: was .0115, shoulder cap broke open in pose
         # gathered cuff at the wrist
         c.band("cuff" + sd, "arm" + sd, el + (wr - el) * .875, b, .026 * s, .0060, "GoldFiligree", off=.0160, count=14, rows=2, bulge=.0026, flare=.0030, ink=0, rmax=.16, group="arm" + sd)
         c.band("cuffrim" + sd, "arm" + sd, el + (wr - el) * .845, b, .008 * s, .0036, "GoldBright", off=.0178, count=14, rows=2, bulge=.0014, ink=0, rmax=.16, group="arm" + sd)
@@ -507,7 +520,7 @@ def heir_male():
     for ths, nm, nrm, sd, frt in pspec:
         off_ = .0052 if sd == "R" else .0010
         wpan = gown_weight(c, sd, frt, zt0, yc, cf=(.80, .28, .34, .14), cb=(.40, .16, .36, .10))
-        cloth_panel(c, nm, ths, np.linspace(0, 1, 9), yc, sk_rr, sk_fac, sk_z, off_, .0068, "Charcoal", nrm, wpan, hem_mat="GoldFiligree", hem_r=.0056 * s)
+        cloth_panel(c, nm, ths, np.linspace(0, 1, 8), yc, sk_rr, sk_fac, sk_z, off_, .0068, "Charcoal", nrm, wpan, hem_mat="GoldFiligree", hem_r=.0056 * s)
     # dark midnight-teal lining tips peeking below the hem (seen in stride)
     for ths, nm, sd in ((np.radians(np.linspace(-84, 8, 10)), "skirtFrontR", "R"), (np.radians(np.linspace(-8, 84, 10)), "skirtFrontL", "L")):
         wpan = gown_weight(c, sd, True, zt0, yc, cf=(.80, .28, .34, .14), cb=(.40, .16, .36, .10))
@@ -518,10 +531,10 @@ def heir_male():
 
     # ---- crimson woven waist sash with twin gold borders, oval medallion and cyan stone
     zs = zt0 + .006 * s
-    c.band("sash", "torso", (0, .012, zs), Z, .058 * s, .0125, "CrimsonRibbon", off=.0205, count=26, rows=3, bulge=.0045, ink=.0032, group="torso")
+    c.band("sash", "torso", (0, .012, zs), Z, .058 * s, .0125, "CrimsonRibbon", off=.0235, count=24, rows=3, bulge=.0045, ink=.0032, group="torso")
     for q in (-1, 1):
-        c.band("sashtrim%d" % q, "torso", (0, .012, zs + q * .0275 * s), Z, .0090 * s, .0038, "GoldFiligree", off=.0305, count=30, rows=2, bulge=.0020, ink=0, group="torso")
-    pbk = c.ray("torso", (0, .012, zs), (0, -1, 0), .0205 + .0125 + .0045 + .0020)
+        c.band("sashtrim%d" % q, "torso", (0, .012, zs + q * .0275 * s), Z, .0090 * s, .0038, "GoldFiligree", off=.0335, count=26, rows=2, bulge=.0020, ink=0, group="torso")
+    pbk = c.ray("torso", (0, .012, zs), (0, -1, 0), .0235 + .0125 + .0045 + .0020)
     c.revolve("sashclasp", pbk, (0, -1, 0), [(.031 * s, 0), (.031 * s, .004), (.025 * s, .008), (.015 * s, .011), (0, .012), (0, 0)], "GoldFiligree", 14, ref=Z, bone="pelvis")
     c.revolve("sashclaspgem", pbk + vec(0, -.0095, 0), (0, -1, 0), [(.016 * s, 0), (.016 * s, .0022), (.011 * s, .0048), (0, .006), (0, 0)], "MaleCodexCyan", 12, ref=Z, bone="pelvis")
     for k in range(10):
@@ -534,12 +547,12 @@ def heir_male():
     # ---- double-breasted gold buttons on the jacquard front
     for i, z in enumerate(np.linspace(S["waist"] + .050 * s, S["chest"] + .060 * s, 4)):
         for q in (-1, 1):
-            pbtn = c.ray("torso", (q * .029 * s, .012, float(z)), (0, -1, 0), .0125 + .0032)
+            pbtn = c.ray("torso", (q * .029 * s, .012, float(z)), (0, -1, 0), .0185 + .0032)
             c.ball("button%d%d" % (i, q), pbtn, vec(.0082, .0055, .0082) * s, "GoldFiligree", seg=7, rings=4, group="torso")
 
     # ---- laurel rosette brooch with cyan stone on the left breast
     xbr, zbr = .075 * s, S["chest"] + .058 * s
-    pbr = c.ray("torso", (xbr, .012, zbr), (0, -1, 0), .0125 + .0028)
+    pbr = c.ray("torso", (xbr, .012, zbr), (0, -1, 0), .0185 + .0028)
     c.revolve("rosette", pbr, (0, -1, 0), [(.027 * s, 0), (.027 * s, .0040), (.022 * s, .0080), (.014 * s, .0110), (.006 * s, .0125), (0, .0130), (0, 0)], "GoldFiligree", 14, ref=Z, bone="chest")
     for k in range(10):
         aa = k * 2 * math.pi / 10
@@ -549,30 +562,48 @@ def heir_male():
     # ---- diagonal leather baldric with a small brass buckle (right shoulder to left hip)
     with np.errstate(all="ignore"):
         ncb = unit((.72, 0, .694)); ocb = (0, .012, S["waist"] + .095 * s)
-        c.band("baldric", "torso", ocb, ncb, .030 * s, .0065, "Leather", off=.0150, count=26, rows=3, bulge=.0022, ink=.003, rmax=.5, group="torso")
+        c.band("baldric", "torso", ocb, ncb, .030 * s, .0065, "Leather", off=.0168, count=23, rows=3, bulge=.0022, ink=.003, rmax=.5, group="torso")   # t47 W2V2-02: was .0150, slid into the belly in the deep bend
         pbd = c.ray("torso", ocb, vec(0, -1, 0), .018)
         c.box("baldricbuckle", pbd, (.032 * s, .010, .024 * s), "GoldFiligree", group="torso", bevel=.003 * s)
         c.box("baldricbucklejaw", pbd + vec(0, -.005, 0), (.019 * s, .006, .012 * s), "GoldBright", group="torso", bevel=.002 * s)
 
     # ---- midnight-teal hose under the short skirts
+    # t47 W2V2-02: the raised/bent thigh broke the hose open at hip and knee.  Thicker shell,
+    # a knee gusset, and hip-band weights that ride with the thigh bones instead of the pelvis.
     zhi = S["waist"] + .010 * s; zlo = .050 * s
-    c.shell("hose", "body", .0085, lambda p: hose_clip(c, p, zlo, zhi), (-.36, -.28, zlo - .03), (.36, .29, zhi + .03), 450, "MidnightWool", h=.0125, group="pants",
-            wrinkle=lambda p: .0018 * np.sin(p[:, 2] * 120 + p[:, 0] * 20))
+    def hose_wrinkle(p):
+        kn = .0090 * ss(.055 * s - np.abs(p[:, 2] - S["kneeZ"]), 0, .055 * s)
+        return .0018 * np.sin(p[:, 2] * 120 + p[:, 0] * 20) + kn
+    def hose_bone(p):
+        # t60 W2V2-02: the old "pants" weights + pelvis->thigh shift lagged the skin at the hip
+        # crease (skin: 43% thigh there, hose: 16% -> 7 px poke in the deep bend).  Give the hose
+        # exactly the skin's own weights so it travels with the body under the lifted thigh.
+        return c.weights(np.asarray(p, float))
+    c.shell("hose", "body", .0155, lambda p: hose_clip(c, p, zlo, zhi), (-.36, -.28, zlo - .03), (.36, .29, zhi + .03), 370, "MidnightWool", h=.0115, group="pants",
+            wrinkle=hose_wrinkle, bone=hose_bone)
 
     # ---- tall soft leather boots with gold top rims, instep straps and buckles
     ztop = S["kneeZ"] - .036 * s
     for sd in "LR":
         sg = 1 if sd == "L" else -1
         an, toe = S["an" + sd], S["toe" + sd]; x0, x1 = an[0], toe[0]
-        c.foot(sd, 280, mat="Leather", bare=False, grow=.0075)
+        c.foot(sd, 250, mat="Leather", bare=False, grow=.0075)
         out = [(x0 - .036 * s, .060 * s), (x0 - .040 * s, 0), (x1 - .045 * s, -.10 * s), (x1 - .038 * s, -.175 * s), (x1 - sg * .012 * s, -.200 * s),
                (x1 + .038 * s, -.166 * s), (x1 + .046 * s, -.10 * s), (x0 + .039 * s, 0), (x0 + .036 * s, .060 * s), (x0, .092 * s)]
         c.prism("sole" + sd, out, (0, 0, .0075), (1, 0, 0), (0, 1, 0), .015, "InkRecess", bone="foot" + sd)
-        wrb = lambda p, an=an: (.0038 * np.sin(p[:, 2] * 120 + 2.0 * np.sin(np.arctan2(p[:, 0] - an[0], p[:, 1] - an[1]) * 3 + .6)) + .0016 * np.sin(p[:, 2] * 61 + 1.2)) * ss(ztop - p[:, 2], 0, .12)
-        c.shell("bootshaft" + sd, "leg" + sd, .0155, lambda p: np.maximum(p[:, 2] - ztop, .040 * s - p[:, 2]), (an[0] - .16, -.21, .02), (an[0] + .16, .17, ztop + .03), 225, "Leather", h=.0115, group="leg" + sd, wrinkle=wrb)
+        wrb = lambda p, an=an: (.0038 * np.sin(p[:, 2] * 120 + 2.0 * np.sin(np.arctan2(p[:, 0] - an[0], p[:, 1] - an[1]) * 3 + .6)) + .0016 * np.sin(p[:, 2] * 61 + 1.2)) * ss(ztop - p[:, 2], 0, .12) + .0040 * ss(.055 * s - np.abs(p[:, 2] - S["kneeZ"]), 0, .055 * s)
+        def shaft_bone(p, sd=sd):
+            # t47 W2V2-02: hand the shaft to the shin bone just below the knee so it tracks the bend
+            w = c.weights(np.asarray(p, float), group="leg" + sd)
+            q = ss((S["kneeZ"] - .012 * s) - p[:, 2], 0, .070 * s)
+            mv = q * .90 * w[:, JI["thigh" + sd]]
+            w[:, JI["thigh" + sd]] -= mv
+            w[:, JI["shin" + sd]] += mv
+            return w
+        c.shell("bootshaft" + sd, "leg" + sd, .0260, lambda p: np.maximum(p[:, 2] - ztop, .040 * s - p[:, 2]), (an[0] - .16, -.21, .02), (an[0] + .16, .17, ztop + .03), 200, "Leather", h=.0110, group="leg" + sd, wrinkle=wrb, bone=shaft_bone)
         axl = unit(S["kn" + sd] - an)
-        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .020 * s), axl, .038 * s, .0055, "Leather", off=.0180, count=16, rows=3, bulge=.0028, flare=.0045, ink=.003, rmax=.16, group="leg" + sd)
-        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .005 * s), axl, .012 * s, .0042, "GoldFiligree", off=.0215, count=16, rows=2, bulge=.0020, ink=0, rmax=.16, group="leg" + sd)
+        c.band("bootcuff" + sd, "leg" + sd, vec(an[0], an[1], ztop - .020 * s), axl, .038 * s, .0055, "Leather", off=.0280, count=16, rows=3, bulge=.0028, flare=.0045, ink=.003, rmax=.16, group="leg" + sd)
+        c.band("bootrim" + sd, "leg" + sd, vec(an[0], an[1], ztop - .005 * s), axl, .012 * s, .0042, "GoldFiligree", off=.0315, count=16, rows=2, bulge=.0020, ink=0, rmax=.16, group="leg" + sd)
         c.band("instep" + sd, "leg" + sd, vec(an[0], an[1], an[2] + .050 * s), axl, .020 * s, .0046, "Leather", off=.0180, count=14, rows=2, bulge=.0018, ink=.003, rmax=.16, group="leg" + sd)
         pbu = c.surface_ring("leg" + sd, vec(an[0], an[1], an[2] + .050 * s), axl, 6, ref=(sg, 0, 0), rmax=.16, off=.0180 + .0046 + .0018 + .0012)[0][0]
         c.ball("instepbuckle" + sd, pbu, vec(.0085, .0085, .0105) * s, "GoldFiligree", "shin" + sd, 7, 4)

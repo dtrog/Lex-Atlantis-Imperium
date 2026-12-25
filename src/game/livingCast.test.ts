@@ -8,7 +8,11 @@ import * as THREE from 'three';
 import { createInitialCampaign } from './strategyEngine';
 import {
   HIGH_RES_CAST_MODELS,
+  HIGH_RES_RAG_MESH_PREFIX,
+  ancillaModelForSlaveUnit,
   heirModelIdForGender,
+  hideHighResRag,
+  highResCastHeight,
   liftArenaGearToHighRes,
   resolveLivingRetinue,
   retinueFormationPoint,
@@ -71,7 +75,7 @@ function campaignFixture(): CampaignState {
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry', () => {
   const ids = Object.keys(HIGH_RES_CAST_MODELS).sort();
-  assert.deepEqual(ids, ['barbarian_warlord', 'citizen', 'executioner', 'heir_female', 'heir_male', 'hound', 'lion', 'matrona_consort', 'murmillo_bulwark', 'praetoria_sentinel', 'psychiatrist', 'retiarius_netcaster', 'scribe', 'speculatrix_shade', 'vanguard']);
+  assert.deepEqual(ids, ['ancilla_alba', 'ancilla_bronze', 'ancilla_oliva', 'ancilla_umbra', 'barbarian_warlord', 'citizen', 'executioner', 'guenevera', 'heir_female', 'heir_male', 'hound', 'imperator', 'jovia', 'lion', 'matrona_consort', 'mercuria', 'murmillo_bulwark', 'praetoria_sentinel', 'psychiatrist', 'retiarius_netcaster', 'scribe', 'sovereign_female', 'sovereign_male', 'speculatrix_shade', 'vanguard']);
   const seen = new Set<string>();
   for (const id of ids) {
     const model = HIGH_RES_CAST_MODELS[id as keyof typeof HIGH_RES_CAST_MODELS];
@@ -213,6 +217,35 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(war.includes('war-table-luck-die'));
   assert.ok(ceremony.includes('rollToFace(roll as number, 100)'));
 }],
+  ['mercuria joins the slave pool with a bare rip variant for the Humiliations stage', () => {
+  // t84 — one GLB, two skinned meshes (BODY_mercuria + RAG_mercuria). The
+  // Humiliations rip hides the RAG mesh on the live clone: no bare id exists.
+  assert.ok(HIGH_RES_CAST_MODELS.mercuria.url === '/models/rigged/mercuria_rigged.glb' && (HIGH_RES_CAST_MODELS as Record<string, unknown>).mercuria_bare === undefined && HIGH_RES_RAG_MESH_PREFIX === 'RAG', 'mercuria is one id and her removable gown mesh is the RAG_<id> one');
+  const rig = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); body.name = 'BODY_mercuria';
+  const rag = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); rag.name = 'RAG_mercuria';
+  rag.position.set(0, 1, 0);
+  rig.add(body, rag); rig.updateMatrixWorld(true);
+  const rip = hideHighResRag(rig);
+  assert.equal(rip.meshes, 1, 'the RAG_mercuria mesh is found beneath the clone');
+  assert.ok(rag.visible === false && body.visible === true, 'the gown mesh is hidden on the live clone and the BODY mesh stays visible');
+  assert.ok(rip.center && Math.abs(rip.center.y - 1) < 1e-6, 'the cloth burst is centred on the gown bounds');
+  assert.equal(hideHighResRag(rig).center, null, 'hiding twice leaves nothing more to burst');
+  // The FNV-1a slave pool now hands out mercuria, so some deterministic unit
+  // id wears her on the sand — exactly what the Humiliations rip probes for.
+  let wearer: string | null = null;
+  for (let i = 0; i < 200; i += 1) {
+    const id = 'slave_rip_probe_' + i;
+    if (ancillaModelForSlaveUnit(id) === 'mercuria') {
+      wearer = id;
+      break;
+    }
+  }
+  assert.ok(wearer, 'the slave pool must include mercuria');
+  // Tearing the gown must not rescale the rig: BODY and RAG share a bind pose.
+  const hClothed = highResCastHeight('mercuria', 1);
+  assert.ok(Math.abs(hClothed - 1.6501) < 0.01, 'the gown rip never rescales the rig');
+}],
 ];
 
 
@@ -222,7 +255,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('livingCast.test.ts — 8 cases', async () => {
+test('livingCast.test.ts — 9 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

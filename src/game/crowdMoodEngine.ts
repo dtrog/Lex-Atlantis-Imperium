@@ -246,6 +246,11 @@ export function crowdAfterIntervention(
       fervor += 18;
       boredom -= 6;
       break;
+    case 'rip_clothes':
+      // The clothes-rip (t40): scandal warms the tiers without blood.
+      fervor += 8;
+      boredom -= 3;
+      break;
     default:
       break;
   }

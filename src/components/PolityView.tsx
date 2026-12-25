@@ -218,7 +218,15 @@ interface PolityViewProps {
     subjectId?: string,
     madchenId?: string
   ) => void;
-  onLaunchOwnFighterBout: (category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus', fighterId?: string) => void;
+  onLaunchOwnFighterBout: (
+    category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus',
+    fighterId?: string,
+    calling?: undefined,
+    card?: {
+      party?: string[];
+      opponents?: Array<{ kind: 'asylum_wolf' | 'arena_lion' | 'murmillo' | 'retiarius' | 'barbarian_warlord' }>;
+    }
+  ) => void;
   onTradeArenaCalling: (id: ArenaCallingId, preferredTradeAssetId?: string) => void;
   onStageArenaCalling: (id: ArenaCallingId, preferredSpectacleAssetId?: string) => void;
   onPerformOfficePractice: (officeId: OfficePracticeId, protocolId: string, subjectId: string) => void;
@@ -623,6 +631,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [slaveTradeNations, setSlaveTradeNations] = useState<Record<string, string>>({});
   // Imperial Menagerie: id of the single beast whose action drawer is open (null = all collapsed).
   const [managePetId, setManagePetId] = useState<string | null>(null);
+  // Multi-combatant spectacle card builder: chosen household fighters and the
+  // opposing card. Local to the arena's own-fighter options only.
+  const [ownCardParty, setOwnCardParty] = useState<string[]>([]);
+  const [ownCardOpponents, setOwnCardOpponents] = useState<string[]>(['asylum_wolf', 'arena_lion']);
 
   useEffect(() => {
     if (!externalSubTab) return;
@@ -6566,6 +6578,149 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           </div>
                         </button>
                       ))}
+                      {hasOwn && (
+                        <div data-testid="arena-own-bout-builder" className="rounded border border-[#6B5A2E] bg-[#1E1A12] p-2.5 space-y-2">
+                          <div className="font-display text-[10px] uppercase tracking-wider text-[#F5DBA0]">
+                            Build a Multi-Fighter Card
+                          </div>
+                          <p className="text-[10px] leading-snug text-[#C6BAA6]">
+                            Tap more than one of your own for the sand and more than one opponent. Each chosen fighter
+                            and opponent takes the field as its own combatant. Lethal — every fallen member of your party dies.
+                          </p>
+                          <div className="space-y-1">
+                            <div className="font-mono-num text-[9px] uppercase text-[#A39887]">Your party (tap to choose)</div>
+                            <div className="flex flex-wrap gap-1">
+                              {slaves.map((slave) => {
+                                const key = `slave:${slave.id}`;
+                                const picked = ownCardParty.includes(key);
+                                return (
+                                  <button
+                                    key={`card-${slave.id}`}
+                                    type="button"
+                                    data-testid={`arena-card-slave-${slave.id}`}
+                                    aria-pressed={picked}
+                                    onClick={() => setOwnCardParty((prev) => (picked ? prev.filter((x) => x !== key) : [...prev, key]))}
+                                    className={`rounded border px-2 py-1 text-left font-mono-num text-[10px] ${picked ? "border-[#7CE0C9] bg-[#1B3530] text-[#7CE0C9]" : "border-[#3B322B] text-[#C6BAA6]"}`}
+                                  >
+                                    {slave.name}
+                                  </button>
+                                );
+                              })}
+                              {spouseName && (() => {
+                                const key = `family:spouse:${campaign.dynasty.spouseAgentId ?? "spouse"}`;
+                                const picked = ownCardParty.includes(key);
+                                return (
+                                  <button
+                                    type="button"
+                                    data-testid="arena-card-family-spouse"
+                                    aria-pressed={picked}
+                                    onClick={() => setOwnCardParty((prev) => (picked ? prev.filter((x) => x !== key) : [...prev, key]))}
+                                    className={`rounded border px-2 py-1 text-left font-mono-num text-[10px] ${picked ? "border-[#7CE0C9] bg-[#1B3530] text-[#7CE0C9]" : "border-[#3B322B] text-[#C6BAA6]"}`}
+                                  >
+                                    {spouseName} · consort
+                                  </button>
+                                );
+                              })()}
+                              {heirs.map((heir) => {
+                                const key = `family:${heir.id}`;
+                                const picked = ownCardParty.includes(key);
+                                return (
+                                  <button
+                                    key={`card-${heir.id}`}
+                                    type="button"
+                                    data-testid={`arena-card-family-${heir.id}`}
+                                    aria-pressed={picked}
+                                    onClick={() => setOwnCardParty((prev) => (picked ? prev.filter((x) => x !== key) : [...prev, key]))}
+                                    className={`rounded border px-2 py-1 text-left font-mono-num text-[10px] ${picked ? "border-[#7CE0C9] bg-[#1B3530] text-[#7CE0C9]" : "border-[#3B322B] text-[#C6BAA6]"}`}
+                                  >
+                                    {heir.name} · heir
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="font-mono-num text-[9px] uppercase text-[#A39887]">Opponents (tap to choose)</div>
+                            <div className="flex flex-wrap gap-1">
+                              {([
+                                ["asylum_wolf", "Asylum wolf"],
+                                ["arena_lion", "Arena lion"],
+                                ["murmillo", "Murmillo champion"],
+                                ["retiarius", "Retiarius"],
+                                ["barbarian_warlord", "Barbarian warlord"],
+                              ] as const).map(([kind, label]) => {
+                                const picked = ownCardOpponents.includes(kind);
+                                return (
+                                  <button
+                                    key={`opp-${kind}`}
+                                    type="button"
+                                    data-testid={`arena-card-opponent-${kind}`}
+                                    aria-pressed={picked}
+                                    onClick={() => setOwnCardOpponents((prev) => (picked ? prev.filter((x) => x !== kind) : [...prev, kind]))}
+                                    className={`rounded border px-2 py-1 font-mono-num text-[10px] ${picked ? "border-[#F5DBA0] bg-[#33290F] text-[#F5DBA0]" : "border-[#3B322B] text-[#C6BAA6]"}`}
+                                  >
+                                    {label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          {(() => {
+                            const pickedSlaves = ownCardParty.filter((k) => k.startsWith("slave:")).map((k) => k.slice(6));
+                            const opponents = ownCardOpponents.map((kind) => ({
+                              kind: kind as "asylum_wolf" | "arena_lion" | "murmillo" | "retiarius" | "barbarian_warlord",
+                            }));
+                            const spouseKey = `family:spouse:${campaign.dynasty.spouseAgentId ?? "spouse"}`;
+                            const spousePicked = Boolean(spouseName) && ownCardParty.includes(spouseKey);
+                            const pickedHeirs = ownCardParty.filter((k) => k.startsWith("family:") && k !== spouseKey).map((k) => k.slice(7));
+                            const slaveReady = pickedSlaves.length > 0 && opponents.length > 0;
+                            const familyReady = (spousePicked || pickedHeirs.length > 0) && opponents.length > 0;
+                            const familyCount = pickedHeirs.length + (spousePicked ? 1 : 0);
+                            return (
+                              <div className="space-y-1">
+                                {slaves.length > 0 && (
+                                  <button
+                                    type="button"
+                                    data-testid="arena-card-launch-slaves"
+                                    disabled={!slaveReady}
+                                    onClick={() => {
+                                      if (!slaveReady) return;
+                                      onLaunchOwnFighterBout("slave_ludus", pickedSlaves[0], undefined, {
+                                        party: pickedSlaves.slice(1),
+                                        opponents,
+                                      });
+                                    }}
+                                    className="w-full rounded border border-[#3DA68F] bg-[#132622] p-2 font-display text-[10px] font-bold text-[#7CE0C9] disabled:opacity-40"
+                                  >
+                                    Send {pickedSlaves.length} slave{pickedSlaves.length === 1 ? "" : "s"} against {opponents.length} opponent{opponents.length === 1 ? "" : "s"} · PURSE 80 DA · LETHAL
+                                  </button>
+                                )}
+                                {(spouseName || heirs.length > 0) && (
+                                  <button
+                                    type="button"
+                                    data-testid="arena-card-launch-family"
+                                    disabled={!familyReady}
+                                    onClick={() => {
+                                      if (!familyReady) return;
+                                      if (spousePicked) {
+                                        onLaunchOwnFighterBout("spouse_arena", undefined, undefined, { party: pickedHeirs, opponents });
+                                      } else if (pickedHeirs.length > 0) {
+                                        onLaunchOwnFighterBout("child_ludus", pickedHeirs[0], undefined, { party: pickedHeirs.slice(1), opponents });
+                                      }
+                                    }}
+                                    className="w-full rounded border border-[#3DA68F] bg-[#132622] p-2 font-display text-[10px] font-bold text-[#7CE0C9] disabled:opacity-40"
+                                  >
+                                    Send the family ({familyCount}) against {opponents.length} opponent{opponents.length === 1 ? "" : "s"} · PURSE {spousePicked ? 160 : 90} DA · LETHAL
+                                  </button>
+                                )}
+                                <div data-testid="arena-card-selection" className="font-mono-num text-[9px] text-[#A39887]">
+                                  Party {familyCount + pickedSlaves.length} · Opponents {opponents.length}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
                       {!hasOwn && (
                         <div className="font-mono-num text-[10px] text-[#A39887]">
                           No tamed beast, spouse, heir, or slave available to take the sand.

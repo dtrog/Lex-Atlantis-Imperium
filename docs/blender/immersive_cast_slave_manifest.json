@@ -1,0 +1,5638 @@
+{
+ "schema": "immersive-cast-slave/1",
+ "tree": "tree-4af99d69286ccfbf",
+ "task": "t25 slave variants; t29 guenevera clothed+guenevera_bare nude; t38 rag-covered ancilla; t39 ancilla_*_bare; t47/t48 redrape+deform repair; t50 face-detail v2 and donor UV registration | t85: .slave_rows merged; single-model BODY_+RAG_ roster",
+ "generated_utc": "2026-12-25T02:12:00Z",
+ "brief": "docs/blender/immersive_cast_slave.py (synthetic brief generated at runtime to /tmp/immersive-cast/slave_brief.json); ancilla_alba/oliva/umbra/bronze: synthetic brief /tmp/immersive-cast/ancilla_rags_brief_final.json from scripts/blender/immersive_cast_ancilla_rags.py",
+ "scripts": {
+  "scripts/blender/immersive_cast_kit.py": {
+   "path": "scripts/blender/immersive_cast_kit.py",
+   "bytes": 73438,
+   "md5": "b9f04aeeecf3a15f4ddd669718381e5b",
+   "sha256": "69244cd078f383ba6ea27d12b15238cb4c6e4d14437157272c3aaf769baff531"
+  },
+  "scripts/blender/immersive_cast_slave.py": {
+   "path": "scripts/blender/immersive_cast_slave.py",
+   "bytes": 155120,
+   "md5": "71c19d8519debacdc976a528463e52bf",
+   "sha256": "f32dc9d7fedebaa216b719cf5ea8e0469fa2ccb7aff37dd70e028d7172033b17"
+  },
+  "scripts/blender/immersive_cast_ancilla_rags.py": {
+   "path": "scripts/blender/immersive_cast_ancilla_rags.py",
+   "bytes": 51657,
+   "md5": "1bec354274f0f67d401ffbdd89b39845",
+   "sha256": "444108e4c0fd0e55ed7193a523bfd2d39d78c9abe097def5bbe8e17f4295ad7a"
+  }
+ },
+ "rebuild_command": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/immersive_cast_slave.py -- guenevera guenevera_bare ancilla_alba_bare ancilla_oliva_bare ancilla_umbra_bare ancilla_bronze_bare ; clothed ancilla_* are rebuilt through the same entry point, dispatched to scripts/blender/immersive_cast_ancilla_rags.py::build_one",
+ "render": "guenevera/guenevera_bare: Cycles CPU 72 samples, 930x880 tiles front/three-quarter/back/torso-pelvis detail -> 1860x1760. clothed ancilla_*: script immersive_cast_ancilla_rags.py Cycles render with face/stride/deep/front/side/back and adult-age caption strip; ancilla_*_bare: Cycles CPU 72 samples four tiles front/three-quarter/back/torso-pelvis detail -> 1860x1760. All previews render the re-imported final rigged GLB; top row = first two tiles by displayed order.",
+ "inputs": {
+  "texture_manifest": {
+   "path": "docs/blender/immersive_cast_slave_textures_manifest.json",
+   "bytes": 22738,
+   "md5": "313b6e0f4d2baec87656be8c5de02c25",
+   "sha256": "03352693050e436c79893a8d60654f93eeeee9229f4e0df0f5f85bdc87b8b2e8",
+   "schema": "lex-atlantis/immersive-cast-slave-textures/1"
+  },
+  "source_atlas_files": {
+   "alabaster": {
+    "skin_albedo": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_alabaster_skin_1024.jpg",
+     "sha256": "2084c8a32cc43d9baa8532d9003c95405585e4cbfc8719ca6efde93d45ad694b",
+     "bytes": 191115
+    },
+    "skin_normal": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_alabaster_normal_512.jpg",
+     "sha256": "dc03f892b29658a4630ceeaf1ac32a05a3d8bea7f2120a68afa399c205eb01d2",
+     "bytes": 155508
+    },
+    "skin_roughness": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_alabaster_rough_512.jpg",
+     "sha256": "ab99dc5a6459e4602bb88c6f6795019aab709c463426cb23ab398068a8989dc2",
+     "bytes": 71154
+    }
+   },
+   "olive": {
+    "skin_albedo": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_olive_skin_1024.jpg",
+     "sha256": "49203c959342b09d6d46a1b560ba692dbfd9320b9fb4d086e577dbce8d35355f",
+     "bytes": 227010
+    },
+    "skin_normal": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_olive_normal_512.jpg",
+     "sha256": "e9e74096a9ee8d64f637d03d511f116abf1c16b859ca23956c353ea41730238b",
+     "bytes": 160499
+    },
+    "skin_roughness": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_olive_rough_512.jpg",
+     "sha256": "6b9044e2a218b7e13011fa09eb765c8c253de73114cd9b4b89a70a0b15476b5d",
+     "bytes": 71346
+    }
+   },
+   "umber": {
+    "skin_albedo": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_umber_skin_1024.jpg",
+     "sha256": "bd462dbddaab160f5951e07541aec6a00ac1c63d664037f51061b67be4e1ce31",
+     "bytes": 193655
+    },
+    "skin_normal": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_umber_normal_512.jpg",
+     "sha256": "be955ee20c8e6dcc71ac13a2e0f7fce84af7be33db688cd91c7e79d62fa68db3",
+     "bytes": 168061
+    },
+    "skin_roughness": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_umber_rough_512.jpg",
+     "sha256": "9e68e900759121540796a5314b5c1510492078013bc3e5c402801fbb78bb0fe9",
+     "bytes": 71234
+    }
+   },
+   "bronze": {
+    "skin_albedo": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_skin_1024.jpg",
+     "sha256": "987d87e847fc08fbce7237b3de62a18a6e75b87ce821b53346b9f73a7e09f64b",
+     "bytes": 215941
+    },
+    "skin_normal": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_normal_512.jpg",
+     "sha256": "5179a6de03cc121d4f2355bbb7e44714f5e91f963320e7856d430306f06422f4",
+     "bytes": 164734
+    },
+    "skin_roughness": {
+     "path": "public/textures/immersive-cast/slaves/ic_slave_bronze_rough_512.jpg",
+     "sha256": "9b8c22922db3c755ad836937765beb813377d09d502e03e1556779b42c5cb753",
+     "bytes": 71640
+    }
+   }
+  },
+  "ancilla_rags_textures": {
+   "ic_ivory_linen_1024.jpg": {
+    "path": "public/textures/immersive-cast/ic_ivory_linen_1024.jpg",
+    "bytes": 532720,
+    "md5": "0e027dfa0408261e139761db708d5cae",
+    "sha256": "760ae727c1a56ba791e17f227b5b7d17705c06be65bc0d602022bfdde3068615"
+   },
+   "ic_skin_hatch_1024.jpg": {
+    "path": "public/textures/immersive-cast/ic_skin_hatch_1024.jpg",
+    "bytes": 285855,
+    "md5": "21a82ec1b6908d474f8599a256427ba3",
+    "sha256": "5736b1c343252e66dd3683824021d205a6cc54f5f9aa87c3e1730d77cb48c5fe"
+   }
+  },
+  "face_donor_manifest": {
+   "path": "docs/blender/immersive_cast_face_manifest.json",
+   "bytes": 32334,
+   "md5": "e5e74984fa86fab92128412e6f93f49c",
+   "sha256": "0ad516e81e8bd91bd51296bf989a3d367ebae953ed5407a2943140f94a44401d"
+  },
+  "face_donors_t50": {
+   "directory": "public/textures/immersive-cast/faces/",
+   "maps": [
+    "ic_face_skin_detail_512.jpg",
+    "ic_face_skin_normal_512.jpg",
+    "ic_face_lips_color_512.jpg",
+    "ic_face_lips_normal_512.jpg",
+    "ic_face_iris_bluegrey_512.jpg",
+    "ic_face_iris_brown_512.jpg",
+    "ic_face_iris_green_512.jpg"
+   ],
+   "note": "t49 GIMP donor maps, read-only public inputs; kit.texture re-encodes 512 px copies for embedding, originals unmodified."
+  }
+ },
+ "scale": "glTF Y-up, metres, origin on ground between feet, facing -Y in Blender. Adult women heights incl. hair/ornaments per character bbox/rigged; each *_bare twin uses the same skeleton/rest pose as its clothed counterpart.",
+ "characters": [
+  {
+   "id": "ancilla_alba",
+   "name": "Ancilla Alba - palace handmaiden in undyed linen rags",
+   "age": "adult (27)",
+   "gender": "female",
+   "tone": "alabaster-fair",
+   "figure_height_m": 1.6,
+   "bbox_height_m": 1.6063,
+   "rigged": {
+    "path": "public/models/rigged/ancilla_alba_rigged.glb",
+    "bytes": 962996,
+    "md5": "9b365f450f8b6a676949e847f536c7e7",
+    "sha256": "df69a0b54e8f10589ab99f1238130bc031a8e84b0c04e9fd40babbfe1869cec1",
+    "triangles": 17912,
+    "vertices": 12878,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.2992,
+     0.0019,
+     -0.2191
+    ],
+    "bbox_max": [
+     0.2488,
+     1.6082,
+     0.2327
+    ],
+    "materials": [
+     "MAT-ANCILLA_ALBA-Skin",
+     "MAT-ANCILLA_ALBA-EyeWhite",
+     "MAT-ANCILLA_ALBA-Hair",
+     "MAT-ANCILLA_ALBA-RagLinen",
+     "MAT-ANCILLA_ALBA-RagHessian",
+     "MAT-ANCILLA_ALBA-RagWool",
+     "MAT-ANCILLA_ALBA-RagPatch",
+     "MAT-ANCILLA_ALBA-Thread",
+     "MAT-ANCILLA_ALBA-Leather",
+     "MAT-ANCILLA_ALBA-Brass",
+     "MAT-ANCILLA_ALBA-Iron",
+     "MAT-ANCILLA_ALBA-Lips",
+     "MAT-ANCILLA_ALBA-Iris",
+     "MAT-ANCILLA_ALBA-Cornea",
+     "MAT-ANCILLA_ALBA-Lid",
+     "MAT-ANCILLA_ALBA-Crease",
+     "MAT-ANCILLA_ALBA-Eyelash",
+     "MAT-ANCILLA_ALBA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_bluegrey",
+      "mime": "image/jpeg",
+      "bytes": 27951
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 166,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "unrigged": {
+    "path": "public/models/ancilla_alba.glb",
+    "bytes": 695232,
+    "md5": "e89ff408e4603ab85e98e500f5cce407",
+    "sha256": "3b4b28025e29a5a7fedf0967402128a0c0c2614f82ec3a61d71ce68758f27fb8",
+    "triangles": 17912,
+    "vertices": 12878,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 0,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.2992,
+     0.0019,
+     -0.2191
+    ],
+    "bbox_max": [
+     0.2488,
+     1.6082,
+     0.2327
+    ],
+    "materials": [
+     "MAT-ANCILLA_ALBA-Skin",
+     "MAT-ANCILLA_ALBA-EyeWhite",
+     "MAT-ANCILLA_ALBA-Hair",
+     "MAT-ANCILLA_ALBA-RagLinen",
+     "MAT-ANCILLA_ALBA-RagHessian",
+     "MAT-ANCILLA_ALBA-RagWool",
+     "MAT-ANCILLA_ALBA-RagPatch",
+     "MAT-ANCILLA_ALBA-Thread",
+     "MAT-ANCILLA_ALBA-Leather",
+     "MAT-ANCILLA_ALBA-Brass",
+     "MAT-ANCILLA_ALBA-Iron",
+     "MAT-ANCILLA_ALBA-Lips",
+     "MAT-ANCILLA_ALBA-Iris",
+     "MAT-ANCILLA_ALBA-Cornea",
+     "MAT-ANCILLA_ALBA-Lid",
+     "MAT-ANCILLA_ALBA-Crease",
+     "MAT-ANCILLA_ALBA-Eyelash",
+     "MAT-ANCILLA_ALBA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_bluegrey",
+      "mime": "image/jpeg",
+      "bytes": 27951
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 166,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "material_slots": [
+    "MAT-ANCILLA_ALBA-Skin",
+    "MAT-ANCILLA_ALBA-EyeWhite",
+    "MAT-ANCILLA_ALBA-Hair",
+    "MAT-ANCILLA_ALBA-RagLinen",
+    "MAT-ANCILLA_ALBA-RagHessian",
+    "MAT-ANCILLA_ALBA-RagWool",
+    "MAT-ANCILLA_ALBA-RagPatch",
+    "MAT-ANCILLA_ALBA-Thread",
+    "MAT-ANCILLA_ALBA-Leather",
+    "MAT-ANCILLA_ALBA-Brass",
+    "MAT-ANCILLA_ALBA-Iron",
+    "MAT-ANCILLA_ALBA-Lips",
+    "MAT-ANCILLA_ALBA-Iris",
+    "MAT-ANCILLA_ALBA-Cornea",
+    "MAT-ANCILLA_ALBA-Lid",
+    "MAT-ANCILLA_ALBA-Crease",
+    "MAT-ANCILLA_ALBA-Eyelash",
+    "MAT-ANCILLA_ALBA-Brow"
+   ],
+   "material_slot_count": 18,
+   "joints": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "cape",
+    "neck",
+    "head",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "upperArmR",
+    "foreArmR",
+    "handR",
+    "thighL",
+    "shinL",
+    "footL",
+    "thighR",
+    "shinR",
+    "footR"
+   ],
+   "joint_count": 19,
+   "embedded_textures": [
+    {
+     "name": "ic_face_skin_normal",
+     "mime": "image/jpeg",
+     "bytes": 21607
+    },
+    {
+     "name": "ic_face_skin_detail",
+     "mime": "image/jpeg",
+     "bytes": 20410
+    },
+    {
+     "name": "ic_ivory_linen",
+     "mime": "image/jpeg",
+     "bytes": 51219
+    },
+    {
+     "name": "ic_face_lips_normal",
+     "mime": "image/jpeg",
+     "bytes": 17700
+    },
+    {
+     "name": "ic_face_lips_color",
+     "mime": "image/jpeg",
+     "bytes": 17558
+    },
+    {
+     "name": "ic_face_iris_bluegrey",
+     "mime": "image/jpeg",
+     "bytes": 27951
+    }
+   ],
+   "texture_bytes": 156445,
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "worst_sum_error": 8.940696716308594e-08,
+    "second_set": false,
+    "source_vertices": 9164,
+    "blended_vertices": 4161,
+    "meshes_skinned": 2
+   },
+   "deformation": {
+    "stride and guard": {
+     "p99_stretch": 1.27,
+     "max_stretch": 1.797,
+     "min_ratio": 0.504,
+     "edges": 23583,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0,
+     "per_mesh": {
+      "BODY_ancilla_alba": {
+       "edges": 17009,
+       "p99_stretch": 1.303,
+       "max_stretch": 1.797,
+       "edges_over_2x": 0
+      },
+      "RAG_ancilla_alba": {
+       "edges": 6574,
+       "p99_stretch": 1.244,
+       "max_stretch": 1.391,
+       "edges_over_2x": 0
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true
+    },
+    "deep bend": {
+     "p99_stretch": 1.397,
+     "max_stretch": 1.895,
+     "min_ratio": 0.213,
+     "edges": 23583,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0,
+     "per_mesh": {
+      "BODY_ancilla_alba": {
+       "edges": 17009,
+       "p99_stretch": 1.399,
+       "max_stretch": 1.895,
+       "edges_over_2x": 0
+      },
+      "RAG_ancilla_alba": {
+       "edges": 6574,
+       "p99_stretch": 1.375,
+       "max_stretch": 1.712,
+       "edges_over_2x": 0
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true
+    }
+   },
+   "normals_audit": {
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 166,
+    "unreferenced_vertices": 0,
+    "note": "audit_mesh on re-imported GLBs; normals_against_face is diagnostic only (not a gate)"
+   },
+   "geometry_audit": {
+    "open_parts": [
+     "eye1_iris",
+     "eye1_cornea",
+     "eye1_upperlid",
+     "eye1_lowerlid",
+     "eye-1_iris",
+     "eye-1_cornea",
+     "eye-1_upperlid",
+     "eye-1_lowerlid",
+     "lips"
+    ],
+    "edge_defects": {
+     "body": {
+      "boundary": 0,
+      "shared_by_3_or_more": 2
+     },
+     "handL": {
+      "boundary": 0,
+      "shared_by_3_or_more": 3
+     },
+     "handR": {
+      "boundary": 0,
+      "shared_by_3_or_more": 6
+     },
+     "head": {
+      "boundary": 0,
+      "shared_by_3_or_more": 2
+     },
+     "eye1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "lips": {
+      "boundary": 64,
+      "shared_by_3_or_more": 0
+     },
+     "hair": {
+      "boundary": 0,
+      "shared_by_3_or_more": 2
+     },
+     "bustwrap": {
+      "boundary": 0,
+      "shared_by_3_or_more": 19
+     },
+     "ragskirt": {
+      "boundary": 0,
+      "shared_by_3_or_more": 17
+     },
+     "ragoverlay": {
+      "boundary": 0,
+      "shared_by_3_or_more": 34
+     }
+    },
+    "doubled_faces_removed": {},
+    "hidden_triangles_removed": {},
+    "note": "boundary edges 0 on every part; shared_by_3_or_more edges are a known kit shell-seam artefact, not open boundaries"
+   },
+   "checks": {
+    "2 meshes and 1 skin": true,
+    "mesh names BODY_/RAG_": true,
+    "one skin named Skin": true,
+    "both meshes skinned to the same armature skin": true,
+    "19 joints": true,
+    "at least 11 primitives": true,
+    "every slot exported once": true,
+    "rag garment materials only on RAG mesh": true,
+    "12000-18000 triangles": true,
+    "250 kB-1.5 MB": true,
+    "textures at most 450 kB": true,
+    "no clips, cameras, lights": true,
+    "lowest point at 0 (5 mm)": true,
+    "bbox height (20 mm)": true,
+    "weights": true,
+    "clean triangles and normals": true,
+    "uvs everywhere": true,
+    "unrigged has no skin": true,
+    "unrigged mirrors rigged two-mesh split": true
+   },
+   "failures": [],
+   "parts_triangles": {
+    "body": 4420,
+    "footL": 370,
+    "footR": 370,
+    "handL": 520,
+    "handR": 520,
+    "head": 2250,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_cornea": 70,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 20,
+    "eye1_lashU01": 20,
+    "eye1_lashU02": 20,
+    "eye1_lashU03": 20,
+    "eye1_lashU04": 20,
+    "eye1_lashU05": 20,
+    "eye1_lashU06": 20,
+    "eye1_lashU07": 20,
+    "eye1_lashU08": 20,
+    "eye1_lashL00": 20,
+    "eye1_lashL01": 20,
+    "eye1_lashL02": 20,
+    "eye1_lashL03": 20,
+    "eye1_lashL04": 20,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_cornea": 70,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 20,
+    "eye-1_lashU01": 20,
+    "eye-1_lashU02": 20,
+    "eye-1_lashU03": 20,
+    "eye-1_lashU04": 20,
+    "eye-1_lashU05": 20,
+    "eye-1_lashU06": 20,
+    "eye-1_lashU07": 20,
+    "eye-1_lashU08": 20,
+    "eye-1_lashL00": 20,
+    "eye-1_lashL01": 20,
+    "eye-1_lashL02": 20,
+    "eye-1_lashL03": 20,
+    "eye-1_lashL04": 20,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair": 780,
+    "braid0": 240,
+    "braid1": 240,
+    "bun": 110,
+    "buncoil0": 26,
+    "buncoil1": 26,
+    "bustwrap": 1100,
+    "wrapband": 264,
+    "ragskirt": 1320,
+    "ragoverlay": 600,
+    "waistcord": 192,
+    "waistknot": 64,
+    "waistlace1": 36,
+    "waistlace-1": 36,
+    "patch0": 60,
+    "stitch0_top0": 20,
+    "stitch0_top1": 20,
+    "stitch0_top2": 20,
+    "stitch0_bot0": 20,
+    "stitch0_bot1": 20,
+    "stitch0_bot2": 20,
+    "stitch0_left0": 20,
+    "stitch0_left1": 20,
+    "stitch0_left2": 20,
+    "stitch0_right0": 20,
+    "stitch0_right1": 20,
+    "stitch0_right2": 20,
+    "patch1": 60,
+    "stitch1_top0": 20,
+    "stitch1_top1": 20,
+    "stitch1_top2": 20,
+    "stitch1_bot0": 20,
+    "stitch1_bot1": 20,
+    "stitch1_bot2": 20,
+    "stitch1_left0": 20,
+    "stitch1_left1": 20,
+    "stitch1_left2": 20,
+    "stitch1_right0": 20,
+    "stitch1_right1": 20,
+    "stitch1_right2": 20,
+    "collar": 264,
+    "collarterm0": 56,
+    "collarterm1": 56,
+    "collargem": 64,
+    "cuffL": 112,
+    "cuffstudL": 36,
+    "cuffR": 112,
+    "cuffstudR": 36,
+    "ankletL": 112,
+    "ankletlink": 36
+   },
+   "preview": {
+    "path": "docs/visuals/character_ancilla_alba_preview.png",
+    "bytes": 2161574,
+    "md5": "61106aa6b9ff9e1d666be50ba92bdfa2",
+    "sha256": "995e017d052674d01004b8d95aa5faeae57c839ae974a370ff54897656b74707",
+    "tiles": [
+     "face detail",
+     "stride and guard pose",
+     "deep bend pose",
+     "front",
+     "side",
+     "back"
+    ],
+    "size": [
+     1860,
+     1872
+    ],
+    "caption": "ANCILLA ALBA  ·  ADULT WOMAN (27)  |  Undyed linen + hessian rags  ·  top: face, stride, deep bend  ·  bottom: front, side, back",
+    "caption_strip_px": 112
+   },
+   "silhouette": "Willowy fair-skinned young woman with a honey-ash braided coronet and low bun at the nape; a pale undyed linen bandeau with a darker hessian band crossing it, a frayed linen hip overlay over a knee-grazing burlap rag skirt with two mended patches, tied with a twisted wool cord; bare arms and calves, plain brass collar and cuffs, iron anklet.",
+   "costume_parts": [
+    "pale undyed linen bust wrap with torn top and bottom edges",
+    "muted hessian band crossing the bust wrap",
+    "short frayed linen hip overlay",
+    "ragged hessian skirt hanging from the hips to above the knee",
+    "two darned patches with visible mending stitches",
+    "twisted wool waist cord with leather tie ends",
+    "plain brass torc collar and brass wrist cuffs",
+    "plain iron anklet"
+   ],
+   "anatomy_features": [
+    "sculpted adult face from the kit head: modelled eyes with ivory sclera and iris/pupil material, brows, nose, cheeks, lips and chin lines; painted lips and eye sockets",
+    "no anatomical overlays: no areola, papilla, vulva or pubic geometry is modelled or painted; the opaque bust wrap covers the chest and the ragged skirt / loincloth covers the pelvis in every view",
+    "bare skin only on face, neck, arms, hands, calves and feet"
+   ],
+   "builder": "scripts/blender/immersive_cast_ancilla_rags.py::build_ancilla",
+   "covered": true,
+   "mesh_names": [
+    "BODY_ancilla_alba",
+    "RAG_ancilla_alba"
+   ],
+   "t84_single_model_row": {
+    "id": "ancilla_alba",
+    "task": "t77",
+    "kind": "single-model two-mesh BODY+RAG merged GLB",
+    "generatedBy": {
+     "path": "scripts/blender/immersive_cast_slave_ancilla_alba.py",
+     "bytes": 75207,
+     "md5": "c36bb4f1a29a78bba83994f0d2f9b0a3",
+     "sha256": "10ba47948c388d38be1fdffee0d59e910d89f2f56b05aa8409fef9f0d6740c6f"
+    },
+    "riggedPath": "public/models/rigged/ancilla_alba_rigged.glb",
+    "unriggedPath": "public/models/ancilla_alba.glb",
+    "previewPath": "docs/visuals/character_ancilla_alba_preview.png",
+    "md5": {
+     "rigged": "9b365f450f8b6a676949e847f536c7e7",
+     "unrigged": "e89ff408e4603ab85e98e500f5cce407"
+    },
+    "sha256": {
+     "rigged": "df69a0b54e8f10589ab99f1238130bc031a8e84b0c04e9fd40babbfe1869cec1",
+     "unrigged": "3b4b28025e29a5a7fedf0967402128a0c0c2614f82ec3a61d71ce68758f27fb8"
+    },
+    "bytes": {
+     "rigged": 962996,
+     "unrigged": 695232
+    },
+    "tris": {
+     "rigged": 17912,
+     "unrigged": 17912
+    },
+    "verts": {
+     "rigged": 12878,
+     "unrigged": 12878
+    },
+    "prims": {
+     "rigged": 18,
+     "unrigged": 18
+    },
+    "rigged": {
+     "path": "public/models/rigged/ancilla_alba_rigged.glb",
+     "md5": "9b365f450f8b6a676949e847f536c7e7",
+     "sha256": "df69a0b54e8f10589ab99f1238130bc031a8e84b0c04e9fd40babbfe1869cec1",
+     "bytes": 962996,
+     "tris": 17912,
+     "verts": 12878,
+     "prims": 18,
+     "meshes": 2,
+     "meshNames": [
+      "BODY_ancilla_alba",
+      "RAG_ancilla_alba"
+     ],
+     "meshPrimitives": {
+      "BODY_ancilla_alba": 12,
+      "RAG_ancilla_alba": 6
+     },
+     "meshTriangles": {
+      "BODY_ancilla_alba": 13700,
+      "RAG_ancilla_alba": 4212
+     },
+     "skins": 1,
+     "skinNames": [
+      "Skin"
+     ],
+     "joints": [
+      "root",
+      "pelvis",
+      "spine",
+      "chest",
+      "cape",
+      "neck",
+      "head",
+      "upperArmL",
+      "foreArmL",
+      "handL",
+      "upperArmR",
+      "foreArmR",
+      "handR",
+      "thighL",
+      "shinL",
+      "footL",
+      "thighR",
+      "shinR",
+      "footR"
+     ],
+     "jointCount": 19,
+     "meshNodes": [
+      {
+       "name": "BODY_ancilla_alba",
+       "mesh": "BODY_ancilla_alba",
+       "skin": 0,
+       "skin_name": "Skin"
+      },
+      {
+       "name": "RAG_ancilla_alba",
+       "mesh": "RAG_ancilla_alba",
+       "skin": 0,
+       "skin_name": "Skin"
+      }
+     ],
+     "materialSlots": [
+      "MAT-ANCILLA_ALBA-Skin",
+      "MAT-ANCILLA_ALBA-EyeWhite",
+      "MAT-ANCILLA_ALBA-Hair",
+      "MAT-ANCILLA_ALBA-Brass",
+      "MAT-ANCILLA_ALBA-Iron",
+      "MAT-ANCILLA_ALBA-Lips",
+      "MAT-ANCILLA_ALBA-Iris",
+      "MAT-ANCILLA_ALBA-Cornea",
+      "MAT-ANCILLA_ALBA-Lid",
+      "MAT-ANCILLA_ALBA-Crease",
+      "MAT-ANCILLA_ALBA-Eyelash",
+      "MAT-ANCILLA_ALBA-Brow",
+      "MAT-ANCILLA_ALBA-RagLinen",
+      "MAT-ANCILLA_ALBA-RagHessian",
+      "MAT-ANCILLA_ALBA-RagWool",
+      "MAT-ANCILLA_ALBA-RagPatch",
+      "MAT-ANCILLA_ALBA-Thread",
+      "MAT-ANCILLA_ALBA-Leather"
+     ],
+     "materialSlotCount": 18,
+     "embeddedImages": [
+      {
+       "name": "ic_face_skin_normal",
+       "mime": "image/jpeg",
+       "bytes": 21607
+      },
+      {
+       "name": "ic_face_skin_detail",
+       "mime": "image/jpeg",
+       "bytes": 20410
+      },
+      {
+       "name": "ic_face_lips_normal",
+       "mime": "image/jpeg",
+       "bytes": 17700
+      },
+      {
+       "name": "ic_face_lips_color",
+       "mime": "image/jpeg",
+       "bytes": 17558
+      },
+      {
+       "name": "ic_face_iris_bluegrey",
+       "mime": "image/jpeg",
+       "bytes": 27951
+      },
+      {
+       "name": "ic_ivory_linen",
+       "mime": "image/jpeg",
+       "bytes": 51219
+      }
+     ],
+     "embeddedImageCount": 6,
+     "texBytes": 156445,
+     "weights": {
+      "max_influences": 4,
+      "unweighted": 0,
+      "worst_sum_error": 8.940696716308594e-08,
+      "second_set": false,
+      "source_vertices": 9164,
+      "blended_vertices": 4161
+     },
+     "bboxMin": [
+      -0.2992,
+      0.0019,
+      -0.2191
+     ],
+     "bboxMax": [
+      0.2488,
+      1.6082,
+      0.2327
+     ],
+     "badNormals": 0,
+     "degenerateTriangles": 0,
+     "unreferencedVertices": 0,
+     "uvPrimitives": 18,
+     "normalsAgainstFace": 166,
+     "animations": 0,
+     "cameras": 0,
+     "lights": false
+    },
+    "unrigged": {
+     "path": "public/models/ancilla_alba.glb",
+     "md5": "e89ff408e4603ab85e98e500f5cce407",
+     "sha256": "3b4b28025e29a5a7fedf0967402128a0c0c2614f82ec3a61d71ce68758f27fb8",
+     "bytes": 695232,
+     "tris": 17912,
+     "verts": 12878,
+     "prims": 18,
+     "meshes": 2,
+     "meshNames": [
+      "BODY_ancilla_alba",
+      "RAG_ancilla_alba"
+     ],
+     "meshPrimitives": {
+      "BODY_ancilla_alba": 12,
+      "RAG_ancilla_alba": 6
+     },
+     "meshTriangles": {
+      "BODY_ancilla_alba": 13700,
+      "RAG_ancilla_alba": 4212
+     },
+     "skins": 0,
+     "skinNames": []
+    },
+    "texBytes": 156445,
+    "meshNames": [
+     "BODY_ancilla_alba",
+     "RAG_ancilla_alba"
+    ],
+    "skinNames": [
+     "Skin"
+    ],
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "materialSplit": {
+     "bodyMaterials": [
+      "Brass",
+      "Brow",
+      "Cornea",
+      "Crease",
+      "EyeWhite",
+      "Eyelash",
+      "Hair",
+      "Iris",
+      "Iron",
+      "Lid",
+      "Lips",
+      "Skin"
+     ],
+     "ragMaterials": [
+      "Leather",
+      "RagHessian",
+      "RagLinen",
+      "RagPatch",
+      "RagWool",
+      "Thread"
+     ]
+    },
+    "meshSplit": {
+     "BODY_ancilla_alba": {
+      "triangles": 13700,
+      "vertices": 7064,
+      "primitives": 12,
+      "materials": [
+       "MAT-ANCILLA_ALBA-Skin",
+       "MAT-ANCILLA_ALBA-EyeWhite",
+       "MAT-ANCILLA_ALBA-Hair",
+       "MAT-ANCILLA_ALBA-Brass",
+       "MAT-ANCILLA_ALBA-Iron",
+       "MAT-ANCILLA_ALBA-Lips",
+       "MAT-ANCILLA_ALBA-Iris",
+       "MAT-ANCILLA_ALBA-Cornea",
+       "MAT-ANCILLA_ALBA-Lid",
+       "MAT-ANCILLA_ALBA-Crease",
+       "MAT-ANCILLA_ALBA-Eyelash",
+       "MAT-ANCILLA_ALBA-Brow"
+      ],
+      "parts": {
+       "body": 4420,
+       "footL": 370,
+       "footR": 370,
+       "handL": 520,
+       "handR": 520,
+       "head": 2250,
+       "eye1_white": 196,
+       "eye1_iris": 126,
+       "eye1_cornea": 70,
+       "eye1_upperlid": 72,
+       "eye1_lowerlid": 40,
+       "eye1_lidrolU": 100,
+       "eye1_lidrolL": 84,
+       "eye1_lashlineU": 84,
+       "eye1_crease": 84,
+       "eye1_lashU00": 20,
+       "eye1_lashU01": 20,
+       "eye1_lashU02": 20,
+       "eye1_lashU03": 20,
+       "eye1_lashU04": 20,
+       "eye1_lashU05": 20,
+       "eye1_lashU06": 20,
+       "eye1_lashU07": 20,
+       "eye1_lashU08": 20,
+       "eye1_lashL00": 20,
+       "eye1_lashL01": 20,
+       "eye1_lashL02": 20,
+       "eye1_lashL03": 20,
+       "eye1_lashL04": 20,
+       "eye1_brow": 96,
+       "eye-1_white": 196,
+       "eye-1_iris": 126,
+       "eye-1_cornea": 70,
+       "eye-1_upperlid": 72,
+       "eye-1_lowerlid": 40,
+       "eye-1_lidrolU": 100,
+       "eye-1_lidrolL": 84,
+       "eye-1_lashlineU": 84,
+       "eye-1_crease": 84,
+       "eye-1_lashU00": 20,
+       "eye-1_lashU01": 20,
+       "eye-1_lashU02": 20,
+       "eye-1_lashU03": 20,
+       "eye-1_lashU04": 20,
+       "eye-1_lashU05": 20,
+       "eye-1_lashU06": 20,
+       "eye-1_lashU07": 20,
+       "eye-1_lashU08": 20,
+       "eye-1_lashL00": 20,
+       "eye-1_lashL01": 20,
+       "eye-1_lashL02": 20,
+       "eye-1_lashL03": 20,
+       "eye-1_lashL04": 20,
+       "eye-1_brow": 96,
+       "lips": 480,
+       "hair": 780,
+       "braid0": 240,
+       "braid1": 240,
+       "bun": 110,
+       "buncoil0": 26,
+       "buncoil1": 26,
+       "collar": 264,
+       "collarterm0": 56,
+       "collarterm1": 56,
+       "collargem": 64,
+       "cuffL": 112,
+       "cuffstudL": 36,
+       "cuffR": 112,
+       "cuffstudR": 36,
+       "ankletL": 112,
+       "ankletlink": 36
+      },
+      "weights": {
+       "max_influences": 4,
+       "unweighted": 0,
+       "blended_vertices": 2362
+      }
+     },
+     "RAG_ancilla_alba": {
+      "triangles": 4212,
+      "vertices": 2100,
+      "primitives": 6,
+      "materials": [
+       "MAT-ANCILLA_ALBA-RagLinen",
+       "MAT-ANCILLA_ALBA-RagHessian",
+       "MAT-ANCILLA_ALBA-RagWool",
+       "MAT-ANCILLA_ALBA-RagPatch",
+       "MAT-ANCILLA_ALBA-Thread",
+       "MAT-ANCILLA_ALBA-Leather"
+      ],
+      "parts": {
+       "bustwrap": 1100,
+       "wrapband": 264,
+       "ragskirt": 1320,
+       "ragoverlay": 600,
+       "waistcord": 192,
+       "waistknot": 64,
+       "waistlace1": 36,
+       "waistlace-1": 36,
+       "patch0": 60,
+       "stitch0_top0": 20,
+       "stitch0_top1": 20,
+       "stitch0_top2": 20,
+       "stitch0_bot0": 20,
+       "stitch0_bot1": 20,
+       "stitch0_bot2": 20,
+       "stitch0_left0": 20,
+       "stitch0_left1": 20,
+       "stitch0_left2": 20,
+       "stitch0_right0": 20,
+       "stitch0_right1": 20,
+       "stitch0_right2": 20,
+       "patch1": 60,
+       "stitch1_top0": 20,
+       "stitch1_top1": 20,
+       "stitch1_top2": 20,
+       "stitch1_bot0": 20,
+       "stitch1_bot1": 20,
+       "stitch1_bot2": 20,
+       "stitch1_left0": 20,
+       "stitch1_left1": 20,
+       "stitch1_left2": 20,
+       "stitch1_right0": 20,
+       "stitch1_right1": 20,
+       "stitch1_right2": 20
+      },
+      "weights": {
+       "max_influences": 3,
+       "unweighted": 0,
+       "blended_vertices": 1799
+      }
+     }
+    },
+    "deform": {
+     "stride and guard": {
+      "p99_stretch": 1.27,
+      "max_stretch": 1.797,
+      "min_ratio": 0.504,
+      "edges": 23583,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "per_mesh": {
+       "BODY_ancilla_alba": {
+        "edges": 17009,
+        "p99_stretch": 1.303,
+        "max_stretch": 1.797,
+        "edges_over_2x": 0
+       },
+       "RAG_ancilla_alba": {
+        "edges": 6574,
+        "p99_stretch": 1.244,
+        "max_stretch": 1.391,
+        "edges_over_2x": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     },
+     "deep bend": {
+      "p99_stretch": 1.397,
+      "max_stretch": 1.895,
+      "min_ratio": 0.213,
+      "edges": 23583,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "per_mesh": {
+       "BODY_ancilla_alba": {
+        "edges": 17009,
+        "p99_stretch": 1.399,
+        "max_stretch": 1.895,
+        "edges_over_2x": 0
+       },
+       "RAG_ancilla_alba": {
+        "edges": 6574,
+        "p99_stretch": 1.375,
+        "max_stretch": 1.712,
+        "edges_over_2x": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     }
+    },
+    "auditFailures": [],
+    "auditChecks": {
+     "2 meshes and 1 skin": true,
+     "mesh names BODY_/RAG_": true,
+     "one skin named Skin": true,
+     "both meshes skinned to the same armature skin": true,
+     "19 joints": true,
+     "at least 11 primitives": true,
+     "every slot exported once": true,
+     "rag garment materials only on RAG mesh": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin": true,
+     "unrigged mirrors rigged two-mesh split": true
+    },
+    "legacyKitAuditTemplate": {
+     "note": "frozen kit.audit() asserts single-mesh '1 mesh and 1 skin' and reads only meshes[0]; t77 uses the merged-aware audit above",
+     "failures": [
+      "1 mesh and 1 skin",
+      "every slot exported"
+     ],
+     "triangles_seen": 13700,
+     "primitives_seen": 12,
+     "meshes_seen": 2
+    }
+   }
+  },
+  {
+   "id": "ancilla_oliva",
+   "name": "Ancilla Oliva - olive-skinned handmaiden in a long asymmetric wrap",
+   "age": "adult (25)",
+   "gender": "female",
+   "tone": "olive",
+   "figure_height_m": 1.66,
+   "bbox_height_m": 1.6704,
+   "rigged": {
+    "path": "public/models/rigged/ancilla_oliva_rigged.glb",
+    "bytes": 961736,
+    "md5": "5e62504ad8bbd53988de9036dde0b236",
+    "sha256": "823c9cf36a7f59f3a74b2184876766b736f174a0c5f0b9d5883dd2e6da1510e1",
+    "triangles": 17903,
+    "vertices": 12857,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3357,
+     0.0014,
+     -0.2254
+    ],
+    "bbox_max": [
+     0.2844,
+     1.6718,
+     0.2467
+    ],
+    "materials": [
+     "MAT-ANCILLA_OLIVA-Skin",
+     "MAT-ANCILLA_OLIVA-EyeWhite",
+     "MAT-ANCILLA_OLIVA-Hair",
+     "MAT-ANCILLA_OLIVA-RagLinen",
+     "MAT-ANCILLA_OLIVA-RagHessian",
+     "MAT-ANCILLA_OLIVA-RagWool",
+     "MAT-ANCILLA_OLIVA-RagPatch",
+     "MAT-ANCILLA_OLIVA-Thread",
+     "MAT-ANCILLA_OLIVA-Leather",
+     "MAT-ANCILLA_OLIVA-Brass",
+     "MAT-ANCILLA_OLIVA-Iron",
+     "MAT-ANCILLA_OLIVA-Lips",
+     "MAT-ANCILLA_OLIVA-Iris",
+     "MAT-ANCILLA_OLIVA-Cornea",
+     "MAT-ANCILLA_OLIVA-Lid",
+     "MAT-ANCILLA_OLIVA-Crease",
+     "MAT-ANCILLA_OLIVA-Eyelash",
+     "MAT-ANCILLA_OLIVA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 193,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "unrigged": {
+    "path": "public/models/ancilla_oliva.glb",
+    "bytes": 694284,
+    "md5": "9f832e2778da9b16f9ada833af5d3131",
+    "sha256": "92f6b393a66c8018e59f571458bb2856dfb12abaabb3e290d2348e9c48f12117",
+    "triangles": 17903,
+    "vertices": 12857,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 0,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3357,
+     0.0014,
+     -0.2254
+    ],
+    "bbox_max": [
+     0.2844,
+     1.6718,
+     0.2467
+    ],
+    "materials": [
+     "MAT-ANCILLA_OLIVA-Skin",
+     "MAT-ANCILLA_OLIVA-EyeWhite",
+     "MAT-ANCILLA_OLIVA-Hair",
+     "MAT-ANCILLA_OLIVA-RagLinen",
+     "MAT-ANCILLA_OLIVA-RagHessian",
+     "MAT-ANCILLA_OLIVA-RagWool",
+     "MAT-ANCILLA_OLIVA-RagPatch",
+     "MAT-ANCILLA_OLIVA-Thread",
+     "MAT-ANCILLA_OLIVA-Leather",
+     "MAT-ANCILLA_OLIVA-Brass",
+     "MAT-ANCILLA_OLIVA-Iron",
+     "MAT-ANCILLA_OLIVA-Lips",
+     "MAT-ANCILLA_OLIVA-Iris",
+     "MAT-ANCILLA_OLIVA-Cornea",
+     "MAT-ANCILLA_OLIVA-Lid",
+     "MAT-ANCILLA_OLIVA-Crease",
+     "MAT-ANCILLA_OLIVA-Eyelash",
+     "MAT-ANCILLA_OLIVA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 193,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "material_slots": [
+    "MAT-ANCILLA_OLIVA-Skin",
+    "MAT-ANCILLA_OLIVA-EyeWhite",
+    "MAT-ANCILLA_OLIVA-Hair",
+    "MAT-ANCILLA_OLIVA-RagLinen",
+    "MAT-ANCILLA_OLIVA-RagHessian",
+    "MAT-ANCILLA_OLIVA-RagWool",
+    "MAT-ANCILLA_OLIVA-RagPatch",
+    "MAT-ANCILLA_OLIVA-Thread",
+    "MAT-ANCILLA_OLIVA-Leather",
+    "MAT-ANCILLA_OLIVA-Brass",
+    "MAT-ANCILLA_OLIVA-Iron",
+    "MAT-ANCILLA_OLIVA-Lips",
+    "MAT-ANCILLA_OLIVA-Iris",
+    "MAT-ANCILLA_OLIVA-Cornea",
+    "MAT-ANCILLA_OLIVA-Lid",
+    "MAT-ANCILLA_OLIVA-Crease",
+    "MAT-ANCILLA_OLIVA-Eyelash",
+    "MAT-ANCILLA_OLIVA-Brow"
+   ],
+   "material_slot_count": 18,
+   "joints": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "cape",
+    "neck",
+    "head",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "upperArmR",
+    "foreArmR",
+    "handR",
+    "thighL",
+    "shinL",
+    "footL",
+    "thighR",
+    "shinR",
+    "footR"
+   ],
+   "joint_count": 19,
+   "embedded_textures": [
+    {
+     "name": "ic_face_skin_normal",
+     "mime": "image/jpeg",
+     "bytes": 21607
+    },
+    {
+     "name": "ic_face_skin_detail",
+     "mime": "image/jpeg",
+     "bytes": 20410
+    },
+    {
+     "name": "ic_ivory_linen",
+     "mime": "image/jpeg",
+     "bytes": 51219
+    },
+    {
+     "name": "ic_face_lips_normal",
+     "mime": "image/jpeg",
+     "bytes": 17700
+    },
+    {
+     "name": "ic_face_lips_color",
+     "mime": "image/jpeg",
+     "bytes": 17558
+    },
+    {
+     "name": "ic_face_iris_brown",
+     "mime": "image/jpeg",
+     "bytes": 27606
+    }
+   ],
+   "texture_bytes": 156100,
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "worst_sum_error": 1.210719347000122e-07,
+    "second_set": false,
+    "source_vertices": 9132,
+    "blended_vertices": 3956,
+    "unweighted_body": 0,
+    "unweighted_rag": 0,
+    "both_meshes_skinned": true,
+    "joints": 19,
+    "skins": 1,
+    "skin_name": "RIG_ancilla_oliva",
+    "meshes_skinned": 2
+   },
+   "deformation": {
+    "stride and guard": {
+     "p99": 1.304,
+     "max": 1.916,
+     "minRatio": 0.505,
+     "edgesOver2x": {},
+     "trianglesUnder10pct": 0,
+     "byMesh": {
+      "BODY_ancilla_oliva": {
+       "p99": 1.288,
+       "max": 1.916
+      },
+      "RAG_ancilla_oliva": {
+       "p99": 1.322,
+       "max": 1.688
+      }
+     }
+    },
+    "deep bend": {
+     "p99": 1.41,
+     "max": 1.931,
+     "minRatio": 0.169,
+     "edgesOver2x": {},
+     "trianglesUnder10pct": 2,
+     "byMesh": {
+      "BODY_ancilla_oliva": {
+       "p99": 1.382,
+       "max": 1.931
+      },
+      "RAG_ancilla_oliva": {
+       "p99": 1.478,
+       "max": 1.781
+      }
+     }
+    }
+   },
+   "normals_audit": {
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 193,
+    "unreferenced_vertices": 0,
+    "note": "audit_mesh on re-imported GLBs; normals_against_face is diagnostic only (not a gate)"
+   },
+   "geometry_audit": {
+    "open_parts": [
+     "eye1_iris",
+     "eye1_cornea",
+     "eye1_upperlid",
+     "eye1_lowerlid",
+     "eye-1_iris",
+     "eye-1_cornea",
+     "eye-1_upperlid",
+     "eye-1_lowerlid",
+     "lips"
+    ],
+    "edge_defects": {
+     "body": {
+      "boundary": 0,
+      "shared_by_3_or_more": 1
+     },
+     "handL": {
+      "boundary": 0,
+      "shared_by_3_or_more": 10
+     },
+     "handR": {
+      "boundary": 0,
+      "shared_by_3_or_more": 12
+     },
+     "head": {
+      "boundary": 0,
+      "shared_by_3_or_more": 9
+     },
+     "eye1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "lips": {
+      "boundary": 64,
+      "shared_by_3_or_more": 0
+     },
+     "hair": {
+      "boundary": 0,
+      "shared_by_3_or_more": 9
+     },
+     "bustwrap": {
+      "boundary": 0,
+      "shared_by_3_or_more": 18
+     },
+     "ragskirt": {
+      "boundary": 0,
+      "shared_by_3_or_more": 23
+     },
+     "ragoverlay": {
+      "boundary": 0,
+      "shared_by_3_or_more": 29
+     }
+    },
+    "doubled_faces_removed": {},
+    "hidden_triangles_removed": {},
+    "note": "boundary edges 0 on every part; shared_by_3_or_more edges are a known kit shell-seam artefact, not open boundaries"
+   },
+   "checks": {
+    "two meshes: BODY_ancilla_oliva + RAG_ancilla_oliva": true,
+    "1 skin, 19 joints, both meshes on the same skin": true,
+    "both mesh nodes are children of the same armature": true,
+    "RAG = rag-garment materials only": true,
+    "at least 11 primitives": true,
+    "every slot exported": true,
+    "12000-18000 triangles": true,
+    "250 kB-1.5 MB": true,
+    "textures at most 450 kB": true,
+    "no clips, cameras, lights": true,
+    "lowest point at 0 (5 mm)": true,
+    "bbox height (20 mm)": true,
+    "weights": true,
+    "weights on both meshes": true,
+    "every rigged primitive skinned (JOINTS_0 + WEIGHTS_0)": true,
+    "clean triangles and normals": true,
+    "uvs everywhere": true,
+    "unrigged has no skin": true,
+    "unrigged scene shows both meshes": true
+   },
+   "failures": [],
+   "parts_triangles": {
+    "body": 4600,
+    "footL": 380,
+    "footR": 380,
+    "handL": 530,
+    "handR": 530,
+    "head": 2300,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_cornea": 70,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 20,
+    "eye1_lashU01": 20,
+    "eye1_lashU02": 20,
+    "eye1_lashU03": 20,
+    "eye1_lashU04": 20,
+    "eye1_lashU05": 20,
+    "eye1_lashU06": 20,
+    "eye1_lashU07": 20,
+    "eye1_lashU08": 20,
+    "eye1_lashL00": 20,
+    "eye1_lashL01": 20,
+    "eye1_lashL02": 20,
+    "eye1_lashL03": 20,
+    "eye1_lashL04": 20,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_cornea": 70,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 20,
+    "eye-1_lashU01": 20,
+    "eye-1_lashU02": 20,
+    "eye-1_lashU03": 20,
+    "eye-1_lashU04": 20,
+    "eye-1_lashU05": 20,
+    "eye-1_lashU06": 20,
+    "eye-1_lashU07": 20,
+    "eye-1_lashU08": 20,
+    "eye-1_lashL00": 20,
+    "eye-1_lashL01": 20,
+    "eye-1_lashL02": 20,
+    "eye-1_lashL03": 20,
+    "eye-1_lashL04": 20,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair": 900,
+    "lock10": 76,
+    "lock11": 76,
+    "lock-10": 76,
+    "lock-11": 76,
+    "bustwrap": 1100,
+    "wrapband": 264,
+    "ragskirt": 1339,
+    "ragoverlay": 520,
+    "waistcord": 192,
+    "waistknot": 64,
+    "waistlace1": 36,
+    "waistlace-1": 36,
+    "patch0": 60,
+    "stitch0_top0": 20,
+    "stitch0_top1": 20,
+    "stitch0_top2": 20,
+    "stitch0_bot0": 20,
+    "stitch0_bot1": 20,
+    "stitch0_bot2": 20,
+    "stitch0_left0": 20,
+    "stitch0_left1": 20,
+    "stitch0_left2": 20,
+    "stitch0_right0": 20,
+    "stitch0_right1": 20,
+    "stitch0_right2": 20,
+    "patch1": 60,
+    "stitch1_top0": 20,
+    "stitch1_top1": 20,
+    "stitch1_top2": 20,
+    "stitch1_bot0": 20,
+    "stitch1_bot1": 20,
+    "stitch1_bot2": 20,
+    "stitch1_left0": 20,
+    "stitch1_left1": 20,
+    "stitch1_left2": 20,
+    "stitch1_right0": 20,
+    "stitch1_right1": 20,
+    "stitch1_right2": 20,
+    "collar": 264,
+    "collarterm0": 56,
+    "collarterm1": 56,
+    "collargem": 64,
+    "cuffL": 112,
+    "cuffstudL": 36,
+    "cuffR": 112,
+    "cuffstudR": 36,
+    "ankletL": 112,
+    "ankletlink": 36
+   },
+   "preview": {
+    "path": "docs/visuals/character_ancilla_oliva_preview.png",
+    "bytes": 2218454,
+    "md5": "1efd8097bb4104e1facef79caa0e5b4c",
+    "sha256": "ef41c41d8db83e068b988b676d06b3c025b5cd26088f6658ee0674b3cce62add",
+    "tiles": [
+     "face detail",
+     "stride and guard pose",
+     "deep bend pose",
+     "front",
+     "side",
+     "back"
+    ],
+    "size": [
+     1860,
+     1872
+    ],
+    "caption": "ANCILLA OLIVA  ·  ADULT WOMAN (25)  |  Long asymmetric hessian wrap  ·  top: face, stride, deep bend  ·  bottom: front, side, back",
+    "caption_strip_px": 112
+   },
+   "silhouette": "Olive-skinned, soft full-figured young woman with dark brown wavy hair falling in loose curls to the shoulders; a pale linen bust wrap crossed by a muted wool band, a short linen hip drape over a long ragged hessian skirt that hangs lower at the left back, tied with a wool cord; curled mend patches, plain brass collar and cuffs, iron anklet.",
+   "costume_parts": [
+    "pale linen bust wrap with torn edges",
+    "muted wool band crossing the wrap",
+    "short frayed linen hip drape",
+    "long ragged hessian skirt with a longer asymmetric left-back hem",
+    "two curled darned patches with visible mending stitches",
+    "twisted wool waist cord with leather tie ends",
+    "plain brass torc collar and brass wrist cuffs",
+    "plain iron anklet"
+   ],
+   "anatomy_features": [
+    "sculpted adult face from the kit head: modelled eyes with ivory sclera and iris/pupil material, brows, nose, cheeks, lips and chin lines; painted lips and eye sockets",
+    "no anatomical overlays: no areola, papilla, vulva or pubic geometry is modelled or painted; the opaque bust wrap covers the chest and the ragged skirt / loincloth covers the pelvis in every view",
+    "bare skin only on face, neck, arms, hands, calves and feet"
+   ],
+   "builder": "scripts/blender/immersive_cast_ancilla_rags.py::build_ancilla",
+   "covered": true,
+   "mesh_names": [
+    "BODY_ancilla_oliva",
+    "RAG_ancilla_oliva"
+   ],
+   "t84_single_model_row": {
+    "id": "ancilla_oliva",
+    "task": "t78",
+    "generated_utc": "2026-12-25T00:06:08Z",
+    "state": "single-model BODY+RAG in one rigged GLB; runtime hides RAG_ancilla_oliva on Mob Rip",
+    "rigged": {
+     "path": "public/models/rigged/ancilla_oliva_rigged.glb",
+     "bytes": 961736,
+     "md5": "5e62504ad8bbd53988de9036dde0b236",
+     "sha256": "823c9cf36a7f59f3a74b2184876766b736f174a0c5f0b9d5883dd2e6da1510e1",
+     "tris": 17903,
+     "verts": 12857,
+     "prims": 18,
+     "meshes": 2
+    },
+    "unrigged": {
+     "path": "public/models/ancilla_oliva.glb",
+     "bytes": 694284,
+     "md5": "9f832e2778da9b16f9ada833af5d3131",
+     "sha256": "92f6b393a66c8018e59f571458bb2856dfb12abaabb3e290d2348e9c48f12117",
+     "tris": 17903,
+     "verts": 12857,
+     "prims": 18,
+     "meshes": 2
+    },
+    "md5": "5e62504ad8bbd53988de9036dde0b236",
+    "sha256": "823c9cf36a7f59f3a74b2184876766b736f174a0c5f0b9d5883dd2e6da1510e1",
+    "bytes": 961736,
+    "tris": 17903,
+    "verts": 12857,
+    "prims": 18,
+    "texBytes": 156100,
+    "meshNames": [
+     "BODY_ancilla_oliva",
+     "RAG_ancilla_oliva"
+    ],
+    "meshStats": {
+     "BODY_ancilla_oliva": {
+      "prims": 12,
+      "tris": 13752,
+      "verts": 9603
+     },
+     "RAG_ancilla_oliva": {
+      "prims": 6,
+      "tris": 4151,
+      "verts": 3254
+     }
+    },
+    "meshMaterials": {
+     "BODY_ancilla_oliva": [
+      "Brass",
+      "Brow",
+      "Cornea",
+      "Crease",
+      "EyeWhite",
+      "Eyelash",
+      "Hair",
+      "Iris",
+      "Iron",
+      "Lid",
+      "Lips",
+      "Skin"
+     ],
+     "RAG_ancilla_oliva": [
+      "Leather",
+      "RagHessian",
+      "RagLinen",
+      "RagPatch",
+      "RagWool",
+      "Thread"
+     ]
+    },
+    "skin": {
+     "name": "RIG_ancilla_oliva",
+     "skins": 1,
+     "joints": 19,
+     "bothMeshesSkinned": true,
+     "maxInfluences": 4,
+     "unweightedBody": 0,
+     "unweightedRag": 0,
+     "worstSumError": 1.210719347000122e-07,
+     "secondSet": false,
+     "weightsByMesh": {
+      "BODY_ancilla_oliva": {
+       "maxInfluences": 4,
+       "unweighted": 0,
+       "jointsUsed": 17
+      },
+      "RAG_ancilla_oliva": {
+       "maxInfluences": 3,
+       "unweighted": 0,
+       "jointsUsed": 5
+      }
+     },
+     "note": "both mesh nodes are children of RIG_ancilla_oliva and reference skin 0 (the one 19-joint skin); JOINTS_0 indexes the same skin.joints list on both"
+    },
+    "deform": {
+     "stride and guard": {
+      "p99": 1.304,
+      "max": 1.916,
+      "minRatio": 0.505,
+      "edgesOver2x": {},
+      "trianglesUnder10pct": 0,
+      "byMesh": {
+       "BODY_ancilla_oliva": {
+        "p99": 1.288,
+        "max": 1.916
+       },
+       "RAG_ancilla_oliva": {
+        "p99": 1.322,
+        "max": 1.688
+       }
+      }
+     },
+     "deep bend": {
+      "p99": 1.41,
+      "max": 1.931,
+      "minRatio": 0.169,
+      "edgesOver2x": {},
+      "trianglesUnder10pct": 2,
+      "byMesh": {
+       "BODY_ancilla_oliva": {
+        "p99": 1.382,
+        "max": 1.931
+       },
+       "RAG_ancilla_oliva": {
+        "p99": 1.478,
+        "max": 1.781
+       }
+      }
+     }
+    },
+    "audit": {
+     "failures": [],
+     "allChecks": true,
+     "checks": {
+      "two meshes: BODY_ancilla_oliva + RAG_ancilla_oliva": true,
+      "1 skin, 19 joints, both meshes on the same skin": true,
+      "both mesh nodes are children of the same armature": true,
+      "RAG = rag-garment materials only": true,
+      "at least 11 primitives": true,
+      "every slot exported": true,
+      "12000-18000 triangles": true,
+      "250 kB-1.5 MB": true,
+      "textures at most 450 kB": true,
+      "no clips, cameras, lights": true,
+      "lowest point at 0 (5 mm)": true,
+      "bbox height (20 mm)": true,
+      "weights": true,
+      "weights on both meshes": true,
+      "every rigged primitive skinned (JOINTS_0 + WEIGHTS_0)": true,
+      "clean triangles and normals": true,
+      "uvs everywhere": true,
+      "unrigged has no skin": true,
+      "unrigged scene shows both meshes": true
+     },
+     "source": "merged two-mesh audit: kit.audit contract generalised over BODY_ancilla_oliva + RAG_ancilla_oliva primitives + two-mesh/skin checks"
+    },
+    "checked": {
+     "rigged": {
+      "bytes": 961736,
+      "triangles": 17903,
+      "vertices": 12857,
+      "primitives": 18,
+      "meshes": 2,
+      "shadows": 1,
+      "joints": 19,
+      "bbox_min": [
+       -0.3357,
+       0.0014,
+       -0.2254
+      ],
+      "bbox_max": [
+       0.2844,
+       1.6718,
+       0.2467
+      ]
+     },
+     "unrigged": {
+      "bytes": 694284,
+      "triangles": 17903,
+      "vertices": 12857,
+      "primitives": 18,
+      "meshes": 2,
+      "skins": 0
+     },
+     "texture_bytes": 156100
+    },
+    "preview": {
+     "path": "docs/visuals/character_ancilla_oliva_preview.png",
+     "bytes": 2218454,
+     "md5": "1efd8097bb4104e1facef79caa0e5b4c",
+     "sha256": "ef41c41d8db83e068b988b676d06b3c025b5cd26088f6658ee0674b3cce62add"
+    },
+    "deleted": [
+     "public/models/rigged/ancilla_oliva_bare_rigged.glb",
+     "public/models/ancilla_oliva_bare.glb",
+     "docs/visuals/character_ancilla_oliva_bare_preview.png"
+    ],
+    "script": "scripts/blender/immersive_cast_slave_ancilla_oliva.py",
+    "sourceOneMesh": {
+     "riggedMd5": "5e62504ad8bbd53988de9036dde0b236",
+     "staticMd5": "9f832e2778da9b16f9ada833af5d3131",
+     "binMd5": "844a9ac524b520848683d53c8c5b90b0",
+     "note": "BIN chunk md5 identical before/after split; only the JSON chunk changed (mesh/prim grouping + one RAG node)"
+    }
+   }
+  },
+  {
+   "id": "ancilla_umbra",
+   "name": "Ancilla Umbra - athletic handmaiden in short ragged work rags",
+   "age": "adult (24)",
+   "gender": "female",
+   "tone": "umber",
+   "figure_height_m": 1.7,
+   "bbox_height_m": 1.7099,
+   "rigged": {
+    "path": "public/models/rigged/ancilla_umbra_rigged.glb",
+    "bytes": 950008,
+    "md5": "26468578c033d90e51f2af22ebdbd495",
+    "sha256": "a261d93134c9f4c070b18d75641efacdb0c052084741a26a018ab10dd776212c",
+    "triangles": 17656,
+    "vertices": 12663,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3415,
+     0.0013,
+     -0.2376
+    ],
+    "bbox_max": [
+     0.2908,
+     1.7112,
+     0.2489
+    ],
+    "materials": [
+     "MAT-ANCILLA_UMBRA-Skin",
+     "MAT-ANCILLA_UMBRA-EyeWhite",
+     "MAT-ANCILLA_UMBRA-Hair",
+     "MAT-ANCILLA_UMBRA-RagLinen",
+     "MAT-ANCILLA_UMBRA-RagHessian",
+     "MAT-ANCILLA_UMBRA-RagWool",
+     "MAT-ANCILLA_UMBRA-RagPatch",
+     "MAT-ANCILLA_UMBRA-Thread",
+     "MAT-ANCILLA_UMBRA-Leather",
+     "MAT-ANCILLA_UMBRA-Brass",
+     "MAT-ANCILLA_UMBRA-Iron",
+     "MAT-ANCILLA_UMBRA-Lips",
+     "MAT-ANCILLA_UMBRA-Iris",
+     "MAT-ANCILLA_UMBRA-Cornea",
+     "MAT-ANCILLA_UMBRA-Lid",
+     "MAT-ANCILLA_UMBRA-Crease",
+     "MAT-ANCILLA_UMBRA-Eyelash",
+     "MAT-ANCILLA_UMBRA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 113,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "unrigged": {
+    "path": "public/models/ancilla_umbra.glb",
+    "bytes": 686528,
+    "md5": "ed1c9e39ac65d323346f631b85cbcfa5",
+    "sha256": "43927abc75cbbe43157ba7d233a1fa6add72b622553efc98f7d6bfc653eac8d8",
+    "triangles": 17656,
+    "vertices": 12663,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 0,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3415,
+     0.0013,
+     -0.2376
+    ],
+    "bbox_max": [
+     0.2908,
+     1.7112,
+     0.2489
+    ],
+    "materials": [
+     "MAT-ANCILLA_UMBRA-Skin",
+     "MAT-ANCILLA_UMBRA-EyeWhite",
+     "MAT-ANCILLA_UMBRA-Hair",
+     "MAT-ANCILLA_UMBRA-RagLinen",
+     "MAT-ANCILLA_UMBRA-RagHessian",
+     "MAT-ANCILLA_UMBRA-RagWool",
+     "MAT-ANCILLA_UMBRA-RagPatch",
+     "MAT-ANCILLA_UMBRA-Thread",
+     "MAT-ANCILLA_UMBRA-Leather",
+     "MAT-ANCILLA_UMBRA-Brass",
+     "MAT-ANCILLA_UMBRA-Iron",
+     "MAT-ANCILLA_UMBRA-Lips",
+     "MAT-ANCILLA_UMBRA-Iris",
+     "MAT-ANCILLA_UMBRA-Cornea",
+     "MAT-ANCILLA_UMBRA-Lid",
+     "MAT-ANCILLA_UMBRA-Crease",
+     "MAT-ANCILLA_UMBRA-Eyelash",
+     "MAT-ANCILLA_UMBRA-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 113,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "material_slots": [
+    "MAT-ANCILLA_UMBRA-Skin",
+    "MAT-ANCILLA_UMBRA-EyeWhite",
+    "MAT-ANCILLA_UMBRA-Hair",
+    "MAT-ANCILLA_UMBRA-RagLinen",
+    "MAT-ANCILLA_UMBRA-RagHessian",
+    "MAT-ANCILLA_UMBRA-RagWool",
+    "MAT-ANCILLA_UMBRA-RagPatch",
+    "MAT-ANCILLA_UMBRA-Thread",
+    "MAT-ANCILLA_UMBRA-Leather",
+    "MAT-ANCILLA_UMBRA-Brass",
+    "MAT-ANCILLA_UMBRA-Iron",
+    "MAT-ANCILLA_UMBRA-Lips",
+    "MAT-ANCILLA_UMBRA-Iris",
+    "MAT-ANCILLA_UMBRA-Cornea",
+    "MAT-ANCILLA_UMBRA-Lid",
+    "MAT-ANCILLA_UMBRA-Crease",
+    "MAT-ANCILLA_UMBRA-Eyelash",
+    "MAT-ANCILLA_UMBRA-Brow"
+   ],
+   "material_slot_count": 18,
+   "joints": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "cape",
+    "neck",
+    "head",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "upperArmR",
+    "foreArmR",
+    "handR",
+    "thighL",
+    "shinL",
+    "footL",
+    "thighR",
+    "shinR",
+    "footR"
+   ],
+   "joint_count": 19,
+   "embedded_textures": [
+    {
+     "name": "ic_face_skin_normal",
+     "mime": "image/jpeg",
+     "bytes": 21607
+    },
+    {
+     "name": "ic_face_skin_detail",
+     "mime": "image/jpeg",
+     "bytes": 20410
+    },
+    {
+     "name": "ic_ivory_linen",
+     "mime": "image/jpeg",
+     "bytes": 51219
+    },
+    {
+     "name": "ic_face_lips_normal",
+     "mime": "image/jpeg",
+     "bytes": 17700
+    },
+    {
+     "name": "ic_face_lips_color",
+     "mime": "image/jpeg",
+     "bytes": 17558
+    },
+    {
+     "name": "ic_face_iris_brown",
+     "mime": "image/jpeg",
+     "bytes": 27606
+    }
+   ],
+   "texture_bytes": 156100,
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "worst_sum_error": 9.313225746154785e-08,
+    "second_set": false,
+    "source_vertices": 9065,
+    "blended_vertices": 4150,
+    "meshes_skinned": 2
+   },
+   "deformation": {
+    "stride and guard": {
+     "p99_stretch": 1.259,
+     "max_stretch": 1.718,
+     "min_ratio": 0.491,
+     "edges": 23323,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0,
+     "per_mesh": {
+      "BODY_ancilla_umbra": {
+       "edges": 17202,
+       "p99_stretch": 1.276,
+       "max_stretch": 1.718,
+       "min_ratio": 0.559,
+       "edges_over_2x": {},
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_umbra": {
+       "edges": 6121,
+       "p99_stretch": 1.233,
+       "max_stretch": 1.392,
+       "min_ratio": 0.491,
+       "edges_over_2x": {},
+       "triangles_under_10pct_area": 0
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true,
+     "method": "merged: edges and areas of BODY_ancilla_umbra and RAG_ancilla_umbra pooled; rest-length filter > 6 mm and poses identical to kit.deform_report",
+     "pose": "stride and guard"
+    },
+    "deep bend": {
+     "p99_stretch": 1.394,
+     "max_stretch": 1.812,
+     "min_ratio": 0.216,
+     "edges": 23323,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0,
+     "per_mesh": {
+      "BODY_ancilla_umbra": {
+       "edges": 17202,
+       "p99_stretch": 1.397,
+       "max_stretch": 1.812,
+       "min_ratio": 0.305,
+       "edges_over_2x": {},
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_umbra": {
+       "edges": 6121,
+       "p99_stretch": 1.387,
+       "max_stretch": 1.758,
+       "min_ratio": 0.216,
+       "edges_over_2x": {},
+       "triangles_under_10pct_area": 0
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true,
+     "method": "merged: edges and areas of BODY_ancilla_umbra and RAG_ancilla_umbra pooled; rest-length filter > 6 mm and poses identical to kit.deform_report",
+     "pose": "deep bend"
+    }
+   },
+   "normals_audit": {
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 113,
+    "unreferenced_vertices": 0,
+    "note": "audit_mesh on re-imported GLBs; normals_against_face is diagnostic only (not a gate)"
+   },
+   "geometry_audit": {
+    "open_parts": [
+     "eye1_iris",
+     "eye1_cornea",
+     "eye1_upperlid",
+     "eye1_lowerlid",
+     "eye-1_iris",
+     "eye-1_cornea",
+     "eye-1_upperlid",
+     "eye-1_lowerlid",
+     "lips"
+    ],
+    "edge_defects": {
+     "body": {
+      "boundary": 0,
+      "shared_by_3_or_more": 2
+     },
+     "footR": {
+      "boundary": 0,
+      "shared_by_3_or_more": 1
+     },
+     "handL": {
+      "boundary": 0,
+      "shared_by_3_or_more": 5
+     },
+     "handR": {
+      "boundary": 0,
+      "shared_by_3_or_more": 9
+     },
+     "head": {
+      "boundary": 0,
+      "shared_by_3_or_more": 3
+     },
+     "eye1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "lips": {
+      "boundary": 64,
+      "shared_by_3_or_more": 0
+     },
+     "hair": {
+      "boundary": 0,
+      "shared_by_3_or_more": 13
+     },
+     "bustwrap": {
+      "boundary": 0,
+      "shared_by_3_or_more": 22
+     },
+     "ragskirt": {
+      "boundary": 0,
+      "shared_by_3_or_more": 9
+     }
+    },
+    "doubled_faces_removed": {},
+    "hidden_triangles_removed": {},
+    "note": "boundary edges 0 on every part; shared_by_3_or_more edges are a known kit shell-seam artefact, not open boundaries"
+   },
+   "checks": {
+    "two meshes BODY_ancilla_umbra + RAG_ancilla_umbra": true,
+    "one skin named Skin": true,
+    "19 joints": true,
+    "BODY and RAG share the same skin 0 on the RIG armature": true,
+    "at least 11 primitives": true,
+    "every slot exported in its mesh": true,
+    "12000-18000 triangles": true,
+    "250 kB-1.5 MB": true,
+    "textures at most 450 kB": true,
+    "no clips, cameras, lights": true,
+    "lowest point at 0 (5 mm)": true,
+    "bbox height (20 mm)": true,
+    "weights max 4, normalised, no unweighted": true,
+    "clean triangles and normals": true,
+    "uvs everywhere": true,
+    "unrigged: two meshes, no skin, both in scene": true
+   },
+   "failures": [],
+   "parts_triangles": {
+    "body": 4800,
+    "footL": 380,
+    "footR": 380,
+    "handL": 540,
+    "handR": 540,
+    "head": 2250,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_cornea": 70,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 20,
+    "eye1_lashU01": 20,
+    "eye1_lashU02": 20,
+    "eye1_lashU03": 20,
+    "eye1_lashU04": 20,
+    "eye1_lashU05": 20,
+    "eye1_lashU06": 20,
+    "eye1_lashU07": 20,
+    "eye1_lashU08": 20,
+    "eye1_lashL00": 20,
+    "eye1_lashL01": 20,
+    "eye1_lashL02": 20,
+    "eye1_lashL03": 20,
+    "eye1_lashL04": 20,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_cornea": 70,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 20,
+    "eye-1_lashU01": 20,
+    "eye-1_lashU02": 20,
+    "eye-1_lashU03": 20,
+    "eye-1_lashU04": 20,
+    "eye-1_lashU05": 20,
+    "eye-1_lashU06": 20,
+    "eye-1_lashU07": 20,
+    "eye-1_lashU08": 20,
+    "eye-1_lashL00": 20,
+    "eye-1_lashL01": 20,
+    "eye-1_lashL02": 20,
+    "eye-1_lashL03": 20,
+    "eye-1_lashL04": 20,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair": 660,
+    "coil0": 42,
+    "coil1": 42,
+    "coil2": 42,
+    "coil3": 42,
+    "coil4": 42,
+    "coil5": 42,
+    "coil6": 42,
+    "coil7": 42,
+    "bustwrap": 1250,
+    "wrapband": 264,
+    "ragskirt": 1500,
+    "waistcord": 192,
+    "waistknot": 64,
+    "waistlace1": 36,
+    "waistlace-1": 36,
+    "patch0": 60,
+    "stitch0_top0": 20,
+    "stitch0_top1": 20,
+    "stitch0_top2": 20,
+    "stitch0_bot0": 20,
+    "stitch0_bot1": 20,
+    "stitch0_bot2": 20,
+    "stitch0_left0": 20,
+    "stitch0_left1": 20,
+    "stitch0_left2": 20,
+    "stitch0_right0": 20,
+    "stitch0_right1": 20,
+    "stitch0_right2": 20,
+    "patch1": 60,
+    "stitch1_top0": 20,
+    "stitch1_top1": 20,
+    "stitch1_top2": 20,
+    "stitch1_bot0": 20,
+    "stitch1_bot1": 20,
+    "stitch1_bot2": 20,
+    "stitch1_left0": 20,
+    "stitch1_left1": 20,
+    "stitch1_left2": 20,
+    "stitch1_right0": 20,
+    "stitch1_right1": 20,
+    "stitch1_right2": 20,
+    "collar": 264,
+    "collarterm0": 56,
+    "collarterm1": 56,
+    "collargem": 64,
+    "cuffL": 112,
+    "cuffstudL": 36,
+    "cuffR": 112,
+    "cuffstudR": 36,
+    "ankletL": 112,
+    "ankletlink": 36
+   },
+   "preview": {
+    "path": "docs/visuals/character_ancilla_umbra_preview.png",
+    "bytes": 2114164,
+    "md5": "cb7acb9eccff7690f5614d76e1f454c5",
+    "sha256": "e38642d3785ee2948ea96621084000db2cacfc4dbd24c7bfa1903d388bc0afb1",
+    "tiles": [
+     "face detail",
+     "stride and guard pose",
+     "deep bend pose",
+     "front",
+     "side",
+     "back"
+    ],
+    "size": [
+     1860,
+     1872
+    ],
+    "caption": "ANCILLA UMBRA  ·  ADULT WOMAN (24)  |  Short ragged wool work rags  ·  top: face, stride, deep bend  ·  bottom: front, side, back",
+    "caption_strip_px": 112
+   },
+   "silhouette": "Tall, athletic umber-skinned young woman with close-cropped natural coils gathered in small knots over the crown; a dark hessian bust wrap crossed diagonally by a lighter linen band, and a short ragged wool work wrap that rises at the hips and hangs in torn flaps front and back to upper thigh, tied with a wool cord; mended patches, iron cuffs and anklet, brass collar.",
+   "costume_parts": [
+    "dark hessian bust wrap with torn edges",
+    "lighter linen band crossing the wrap diagonally",
+    "short ragged wool work wrap rising at the hips and hanging in torn front and back flaps to upper thigh",
+    "two darned patches with visible mending stitches",
+    "twisted wool waist cord with leather tie ends",
+    "plain brass torc collar",
+    "plain iron wrist cuffs and iron anklet"
+   ],
+   "anatomy_features": [
+    "sculpted adult face from the kit head: modelled eyes with ivory sclera and iris/pupil material, brows, nose, cheeks, lips and chin lines; painted lips and eye sockets",
+    "no anatomical overlays: no areola, papilla, vulva or pubic geometry is modelled or painted; the opaque bust wrap covers the chest and the ragged skirt / loincloth covers the pelvis in every view",
+    "bare skin only on face, neck, arms, hands, calves and feet"
+   ],
+   "builder": "scripts/blender/immersive_cast_ancilla_rags.py::build_ancilla",
+   "covered": true,
+   "mesh_names": [
+    "BODY_ancilla_umbra",
+    "RAG_ancilla_umbra"
+   ],
+   "t84_single_model_row": {
+    "id": "ancilla_umbra",
+    "task": "t79",
+    "kind": "single-model two-mesh BODY+RAG merged GLB",
+    "generatedUTC": "2026-12-25T00:04:26Z",
+    "generatedBy": {
+     "path": "scripts/blender/immersive_cast_slave_ancilla_umbra.py",
+     "bytes": 22577,
+     "md5": "367873e12b32ce40c7f49d8a3df39cbf",
+     "sha256": "e9e8f9b991df46feaf9d9ce1bc1b67cef68f90a3842f677c57f6ff53f428d14f"
+    },
+    "preview": {
+     "path": "docs/visuals/character_ancilla_umbra_preview.png",
+     "bytes": 2114164,
+     "md5": "cb7acb9eccff7690f5614d76e1f454c5",
+     "sha256": "e38642d3785ee2948ea96621084000db2cacfc4dbd24c7bfa1903d388bc0afb1"
+    },
+    "riggedPath": "public/models/rigged/ancilla_umbra_rigged.glb",
+    "unriggedPath": "public/models/ancilla_umbra.glb",
+    "previewPath": "docs/visuals/character_ancilla_umbra_preview.png",
+    "md5": {
+     "rigged": "26468578c033d90e51f2af22ebdbd495",
+     "unrigged": "ed1c9e39ac65d323346f631b85cbcfa5"
+    },
+    "sha256": {
+     "rigged": "a261d93134c9f4c070b18d75641efacdb0c052084741a26a018ab10dd776212c",
+     "unrigged": "43927abc75cbbe43157ba7d233a1fa6add72b622553efc98f7d6bfc653eac8d8"
+    },
+    "bytes": {
+     "rigged": 950008,
+     "unrigged": 686528
+    },
+    "tris": {
+     "rigged": 17656,
+     "unrigged": 17656
+    },
+    "verts": {
+     "rigged": 12663,
+     "unrigged": 12663
+    },
+    "prims": {
+     "rigged": 18,
+     "unrigged": 18
+    },
+    "texBytes": 156100,
+    "meshNames": [
+     "BODY_ancilla_umbra",
+     "RAG_ancilla_umbra"
+    ],
+    "skinNames": [
+     "Skin"
+    ],
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "jointCount": 19,
+    "materialSplit": {
+     "bodySlots": [
+      "Skin",
+      "EyeWhite",
+      "Hair",
+      "Brass",
+      "Iron",
+      "Lips",
+      "Iris",
+      "Cornea",
+      "Lid",
+      "Crease",
+      "Eyelash",
+      "Brow"
+     ],
+     "ragSlots": [
+      "RagLinen",
+      "RagHessian",
+      "RagWool",
+      "RagPatch",
+      "Thread",
+      "Leather"
+     ]
+    },
+    "meshSplit": {
+     "BODY_ancilla_umbra": {
+      "primitives": 12,
+      "triangles": 13714,
+      "materials": [
+       "Skin",
+       "EyeWhite",
+       "Hair",
+       "Brass",
+       "Iron",
+       "Lips",
+       "Iris",
+       "Cornea",
+       "Lid",
+       "Crease",
+       "Eyelash",
+       "Brow"
+      ]
+     },
+     "RAG_ancilla_umbra": {
+      "primitives": 6,
+      "triangles": 3942,
+      "materials": [
+       "RagLinen",
+       "RagHessian",
+       "RagWool",
+       "RagPatch",
+       "Thread",
+       "Leather"
+      ]
+     }
+    },
+    "rigged": {
+     "path": "public/models/rigged/ancilla_umbra_rigged.glb",
+     "bytes": 950008,
+     "md5": "26468578c033d90e51f2af22ebdbd495",
+     "sha256": "a261d93134c9f4c070b18d75641efacdb0c052084741a26a018ab10dd776212c",
+     "triangles": 17656,
+     "vertices": 12663,
+     "primitives": 18,
+     "meshes": 2,
+     "skins": 1,
+     "animations": 0,
+     "cameras": 0,
+     "lights": false,
+     "extensions": [
+      "KHR_materials_clearcoat",
+      "KHR_materials_specular"
+     ],
+     "bbox_min": [
+      -0.3415,
+      0.0013,
+      -0.2376
+     ],
+     "bbox_max": [
+      0.2908,
+      1.7112,
+      0.2489
+     ],
+     "materials": [
+      "MAT-ANCILLA_UMBRA-Skin",
+      "MAT-ANCILLA_UMBRA-EyeWhite",
+      "MAT-ANCILLA_UMBRA-Hair",
+      "MAT-ANCILLA_UMBRA-Brass",
+      "MAT-ANCILLA_UMBRA-Iron",
+      "MAT-ANCILLA_UMBRA-Lips",
+      "MAT-ANCILLA_UMBRA-Iris",
+      "MAT-ANCILLA_UMBRA-Cornea",
+      "MAT-ANCILLA_UMBRA-Lid",
+      "MAT-ANCILLA_UMBRA-Crease",
+      "MAT-ANCILLA_UMBRA-Eyelash",
+      "MAT-ANCILLA_UMBRA-Brow",
+      "MAT-ANCILLA_UMBRA-RagLinen",
+      "MAT-ANCILLA_UMBRA-RagHessian",
+      "MAT-ANCILLA_UMBRA-RagWool",
+      "MAT-ANCILLA_UMBRA-RagPatch",
+      "MAT-ANCILLA_UMBRA-Thread",
+      "MAT-ANCILLA_UMBRA-Leather"
+     ],
+     "images": [
+      {
+       "name": "ic_face_skin_normal",
+       "mime": "image/jpeg",
+       "bytes": 21607
+      },
+      {
+       "name": "ic_face_skin_detail",
+       "mime": "image/jpeg",
+       "bytes": 20410
+      },
+      {
+       "name": "ic_ivory_linen",
+       "mime": "image/jpeg",
+       "bytes": 51219
+      },
+      {
+       "name": "ic_face_lips_normal",
+       "mime": "image/jpeg",
+       "bytes": 17700
+      },
+      {
+       "name": "ic_face_lips_color",
+       "mime": "image/jpeg",
+       "bytes": 17558
+      },
+      {
+       "name": "ic_face_iris_brown",
+       "mime": "image/jpeg",
+       "bytes": 27606
+      }
+     ],
+     "degenerate_triangles": 0,
+     "bad_normals": 0,
+     "normals_against_face": 113,
+     "unreferenced_vertices": 0,
+     "uv_primitives": 18,
+     "scenes": [
+      [
+       20
+      ]
+     ],
+     "mesh_nodes": [
+      {
+       "name": "BODY_ancilla_umbra",
+       "mesh": 0,
+       "skin": 0,
+       "parent": "RIG_ancilla_umbra"
+      },
+      {
+       "name": "RAG_ancilla_umbra",
+       "mesh": 1,
+       "skin": 0,
+       "parent": "RIG_ancilla_umbra"
+      }
+     ],
+     "skin_names": [
+      "Skin"
+     ],
+     "mesh_names": [
+      "BODY_ancilla_umbra",
+      "RAG_ancilla_umbra"
+     ],
+     "mesh_primitives": [
+      12,
+      6
+     ],
+     "mesh_triangles": [
+      13714,
+      3942
+     ],
+     "mesh_materials": {
+      "BODY_ancilla_umbra": [
+       "Skin",
+       "EyeWhite",
+       "Hair",
+       "Brass",
+       "Iron",
+       "Lips",
+       "Iris",
+       "Cornea",
+       "Lid",
+       "Crease",
+       "Eyelash",
+       "Brow"
+      ],
+      "RAG_ancilla_umbra": [
+       "RagLinen",
+       "RagHessian",
+       "RagWool",
+       "RagPatch",
+       "Thread",
+       "Leather"
+      ]
+     },
+     "joints": [
+      "root",
+      "pelvis",
+      "spine",
+      "chest",
+      "cape",
+      "neck",
+      "head",
+      "upperArmL",
+      "foreArmL",
+      "handL",
+      "upperArmR",
+      "foreArmR",
+      "handR",
+      "thighL",
+      "shinL",
+      "footL",
+      "thighR",
+      "shinR",
+      "footR"
+     ],
+     "weights": {
+      "max_influences": 4,
+      "unweighted": 0,
+      "worst_sum_error": 9.313225746154785e-08,
+      "second_set": false
+     }
+    },
+    "unrigged": {
+     "path": "public/models/ancilla_umbra.glb",
+     "bytes": 686528,
+     "md5": "ed1c9e39ac65d323346f631b85cbcfa5",
+     "sha256": "43927abc75cbbe43157ba7d233a1fa6add72b622553efc98f7d6bfc653eac8d8",
+     "triangles": 17656,
+     "vertices": 12663,
+     "primitives": 18,
+     "meshes": 2,
+     "skins": 0,
+     "animations": 0,
+     "cameras": 0,
+     "lights": false,
+     "extensions": [
+      "KHR_materials_clearcoat",
+      "KHR_materials_specular"
+     ],
+     "bbox_min": [
+      -0.3415,
+      0.0013,
+      -0.2376
+     ],
+     "bbox_max": [
+      0.2908,
+      1.7112,
+      0.2489
+     ],
+     "materials": [
+      "MAT-ANCILLA_UMBRA-Skin",
+      "MAT-ANCILLA_UMBRA-EyeWhite",
+      "MAT-ANCILLA_UMBRA-Hair",
+      "MAT-ANCILLA_UMBRA-Brass",
+      "MAT-ANCILLA_UMBRA-Iron",
+      "MAT-ANCILLA_UMBRA-Lips",
+      "MAT-ANCILLA_UMBRA-Iris",
+      "MAT-ANCILLA_UMBRA-Cornea",
+      "MAT-ANCILLA_UMBRA-Lid",
+      "MAT-ANCILLA_UMBRA-Crease",
+      "MAT-ANCILLA_UMBRA-Eyelash",
+      "MAT-ANCILLA_UMBRA-Brow",
+      "MAT-ANCILLA_UMBRA-RagLinen",
+      "MAT-ANCILLA_UMBRA-RagHessian",
+      "MAT-ANCILLA_UMBRA-RagWool",
+      "MAT-ANCILLA_UMBRA-RagPatch",
+      "MAT-ANCILLA_UMBRA-Thread",
+      "MAT-ANCILLA_UMBRA-Leather"
+     ],
+     "images": [
+      {
+       "name": "ic_face_skin_normal",
+       "mime": "image/jpeg",
+       "bytes": 21607
+      },
+      {
+       "name": "ic_face_skin_detail",
+       "mime": "image/jpeg",
+       "bytes": 20410
+      },
+      {
+       "name": "ic_ivory_linen",
+       "mime": "image/jpeg",
+       "bytes": 51219
+      },
+      {
+       "name": "ic_face_lips_normal",
+       "mime": "image/jpeg",
+       "bytes": 17700
+      },
+      {
+       "name": "ic_face_lips_color",
+       "mime": "image/jpeg",
+       "bytes": 17558
+      },
+      {
+       "name": "ic_face_iris_brown",
+       "mime": "image/jpeg",
+       "bytes": 27606
+      }
+     ],
+     "degenerate_triangles": 0,
+     "bad_normals": 0,
+     "normals_against_face": 113,
+     "unreferenced_vertices": 0,
+     "uv_primitives": 18,
+     "scenes": [
+      [
+       0,
+       1
+      ]
+     ],
+     "mesh_nodes": [
+      {
+       "name": "BODY_ancilla_umbra",
+       "mesh": 0,
+       "skin": null,
+       "parent": null
+      },
+      {
+       "name": "RAG_ancilla_umbra",
+       "mesh": 1,
+       "skin": null,
+       "parent": null
+      }
+     ],
+     "skin_names": [],
+     "mesh_names": [
+      "BODY_ancilla_umbra",
+      "RAG_ancilla_umbra"
+     ],
+     "mesh_primitives": [
+      12,
+      6
+     ],
+     "mesh_triangles": [
+      13714,
+      3942
+     ],
+     "mesh_materials": {
+      "BODY_ancilla_umbra": [
+       "Skin",
+       "EyeWhite",
+       "Hair",
+       "Brass",
+       "Iron",
+       "Lips",
+       "Iris",
+       "Cornea",
+       "Lid",
+       "Crease",
+       "Eyelash",
+       "Brow"
+      ],
+      "RAG_ancilla_umbra": [
+       "RagLinen",
+       "RagHessian",
+       "RagWool",
+       "RagPatch",
+       "Thread",
+       "Leather"
+      ]
+     }
+    },
+    "deform": {
+     "stride and guard": {
+      "p99_stretch": 1.259,
+      "max_stretch": 1.718,
+      "min_ratio": 0.491,
+      "edges": 23323,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "per_mesh": {
+       "BODY_ancilla_umbra": {
+        "edges": 17202,
+        "p99_stretch": 1.276,
+        "max_stretch": 1.718,
+        "min_ratio": 0.559,
+        "edges_over_2x": {},
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_umbra": {
+        "edges": 6121,
+        "p99_stretch": 1.233,
+        "max_stretch": 1.392,
+        "min_ratio": 0.491,
+        "edges_over_2x": {},
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true,
+      "method": "merged: edges and areas of BODY_ancilla_umbra and RAG_ancilla_umbra pooled; rest-length filter > 6 mm and poses identical to kit.deform_report",
+      "pose": "stride and guard"
+     },
+     "deep bend": {
+      "p99_stretch": 1.394,
+      "max_stretch": 1.812,
+      "min_ratio": 0.216,
+      "edges": 23323,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "per_mesh": {
+       "BODY_ancilla_umbra": {
+        "edges": 17202,
+        "p99_stretch": 1.397,
+        "max_stretch": 1.812,
+        "min_ratio": 0.305,
+        "edges_over_2x": {},
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_umbra": {
+        "edges": 6121,
+        "p99_stretch": 1.387,
+        "max_stretch": 1.758,
+        "min_ratio": 0.216,
+        "edges_over_2x": {},
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true,
+      "method": "merged: edges and areas of BODY_ancilla_umbra and RAG_ancilla_umbra pooled; rest-length filter > 6 mm and poses identical to kit.deform_report",
+      "pose": "deep bend"
+     }
+    },
+    "deformSummary": {
+     "stride": {
+      "p99": 1.259,
+      "max": 1.718,
+      "edges_over_2x": {}
+     },
+     "deep": {
+      "p99": 1.394,
+      "max": 1.812,
+      "edges_over_2x": {}
+     }
+    },
+    "auditChecks": {
+     "two meshes BODY_ancilla_umbra + RAG_ancilla_umbra": true,
+     "one skin named Skin": true,
+     "19 joints": true,
+     "BODY and RAG share the same skin 0 on the RIG armature": true,
+     "at least 11 primitives": true,
+     "every slot exported in its mesh": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights max 4, normalised, no unweighted": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged: two meshes, no skin, both in scene": true
+    },
+    "auditFailures": [],
+    "removedBare": [
+     "public/models/rigged/ancilla_umbra_bare_rigged.glb",
+     "public/models/ancilla_umbra_bare.glb",
+     "docs/visuals/character_ancilla_umbra_bare_preview.png"
+    ],
+    "rebuild": "python3 scripts/blender/immersive_cast_slave_ancilla_umbra.py  |  Blender -b --factory-startup --python scripts/blender/immersive_cast_slave_ancilla_umbra.py --"
+   }
+  },
+  {
+   "id": "ancilla_bronze",
+   "name": "Ancilla Bronze - handmaiden in layered warm-toned rags",
+   "age": "adult (29)",
+   "gender": "female",
+   "tone": "bronze",
+   "figure_height_m": 1.73,
+   "bbox_height_m": 1.7712,
+   "rigged": {
+    "path": "public/models/rigged/ancilla_bronze_rigged.glb",
+    "bytes": 963388,
+    "md5": "63158cb98023d48565e96dfb010469da",
+    "sha256": "ade0dd29eb8cfe02a2dd61451a8691bc91d021ac4440963178a68df19c2ddd36",
+    "triangles": 17850,
+    "vertices": 12902,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3519,
+     0.0012,
+     -0.2536
+    ],
+    "bbox_max": [
+     0.2979,
+     1.7724,
+     0.2406
+    ],
+    "materials": [
+     "MAT-ANCILLA_BRONZE-Skin",
+     "MAT-ANCILLA_BRONZE-EyeWhite",
+     "MAT-ANCILLA_BRONZE-Hair",
+     "MAT-ANCILLA_BRONZE-RagLinen",
+     "MAT-ANCILLA_BRONZE-RagHessian",
+     "MAT-ANCILLA_BRONZE-RagWool",
+     "MAT-ANCILLA_BRONZE-RagPatch",
+     "MAT-ANCILLA_BRONZE-Thread",
+     "MAT-ANCILLA_BRONZE-Leather",
+     "MAT-ANCILLA_BRONZE-Brass",
+     "MAT-ANCILLA_BRONZE-Iron",
+     "MAT-ANCILLA_BRONZE-Lips",
+     "MAT-ANCILLA_BRONZE-Iris",
+     "MAT-ANCILLA_BRONZE-Cornea",
+     "MAT-ANCILLA_BRONZE-Lid",
+     "MAT-ANCILLA_BRONZE-Crease",
+     "MAT-ANCILLA_BRONZE-Eyelash",
+     "MAT-ANCILLA_BRONZE-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_green",
+      "mime": "image/jpeg",
+      "bytes": 27316
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 152,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "unrigged": {
+    "path": "public/models/ancilla_bronze.glb",
+    "bytes": 695044,
+    "md5": "1de5fd516b2dfbfbad23acc70452b276",
+    "sha256": "0ea7194f030ac5aed5cfb0d369c0e27d3ce76abdb695a74e70d39450df2dfb50",
+    "triangles": 17850,
+    "vertices": 12902,
+    "primitives": 18,
+    "meshes": 2,
+    "skins": 0,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.3519,
+     0.0012,
+     -0.2536
+    ],
+    "bbox_max": [
+     0.2979,
+     1.7724,
+     0.2406
+    ],
+    "materials": [
+     "MAT-ANCILLA_BRONZE-Skin",
+     "MAT-ANCILLA_BRONZE-EyeWhite",
+     "MAT-ANCILLA_BRONZE-Hair",
+     "MAT-ANCILLA_BRONZE-RagLinen",
+     "MAT-ANCILLA_BRONZE-RagHessian",
+     "MAT-ANCILLA_BRONZE-RagWool",
+     "MAT-ANCILLA_BRONZE-RagPatch",
+     "MAT-ANCILLA_BRONZE-Thread",
+     "MAT-ANCILLA_BRONZE-Leather",
+     "MAT-ANCILLA_BRONZE-Brass",
+     "MAT-ANCILLA_BRONZE-Iron",
+     "MAT-ANCILLA_BRONZE-Lips",
+     "MAT-ANCILLA_BRONZE-Iris",
+     "MAT-ANCILLA_BRONZE-Cornea",
+     "MAT-ANCILLA_BRONZE-Lid",
+     "MAT-ANCILLA_BRONZE-Crease",
+     "MAT-ANCILLA_BRONZE-Eyelash",
+     "MAT-ANCILLA_BRONZE-Brow"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_green",
+      "mime": "image/jpeg",
+      "bytes": 27316
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 152,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 18
+   },
+   "material_slots": [
+    "MAT-ANCILLA_BRONZE-Skin",
+    "MAT-ANCILLA_BRONZE-EyeWhite",
+    "MAT-ANCILLA_BRONZE-Hair",
+    "MAT-ANCILLA_BRONZE-RagLinen",
+    "MAT-ANCILLA_BRONZE-RagHessian",
+    "MAT-ANCILLA_BRONZE-RagWool",
+    "MAT-ANCILLA_BRONZE-RagPatch",
+    "MAT-ANCILLA_BRONZE-Thread",
+    "MAT-ANCILLA_BRONZE-Leather",
+    "MAT-ANCILLA_BRONZE-Brass",
+    "MAT-ANCILLA_BRONZE-Iron",
+    "MAT-ANCILLA_BRONZE-Lips",
+    "MAT-ANCILLA_BRONZE-Iris",
+    "MAT-ANCILLA_BRONZE-Cornea",
+    "MAT-ANCILLA_BRONZE-Lid",
+    "MAT-ANCILLA_BRONZE-Crease",
+    "MAT-ANCILLA_BRONZE-Eyelash",
+    "MAT-ANCILLA_BRONZE-Brow"
+   ],
+   "material_slot_count": 18,
+   "joints": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "cape",
+    "neck",
+    "head",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "upperArmR",
+    "foreArmR",
+    "handR",
+    "thighL",
+    "shinL",
+    "footL",
+    "thighR",
+    "shinR",
+    "footR"
+   ],
+   "joint_count": 19,
+   "embedded_textures": [
+    {
+     "name": "ic_face_skin_normal",
+     "mime": "image/jpeg",
+     "bytes": 21607
+    },
+    {
+     "name": "ic_face_skin_detail",
+     "mime": "image/jpeg",
+     "bytes": 20410
+    },
+    {
+     "name": "ic_ivory_linen",
+     "mime": "image/jpeg",
+     "bytes": 51219
+    },
+    {
+     "name": "ic_face_lips_normal",
+     "mime": "image/jpeg",
+     "bytes": 17700
+    },
+    {
+     "name": "ic_face_lips_color",
+     "mime": "image/jpeg",
+     "bytes": 17558
+    },
+    {
+     "name": "ic_face_iris_green",
+     "mime": "image/jpeg",
+     "bytes": 27316
+    }
+   ],
+   "texture_bytes": 155810,
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "worst_sum_error": 8.940696716308594e-08,
+    "second_set": false,
+    "source_vertices": 9138,
+    "blended_vertices": 3957,
+    "joint_indices_in_range": true,
+    "meshes_skinned": 2
+   },
+   "deformation": {
+    "stride and guard": {
+     "p99_stretch": 1.339,
+     "max_stretch": 1.959,
+     "min_ratio": 0.505,
+     "edges": 23633,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 0,
+     "by_mesh": {
+      "BODY_ancilla_bronze": {
+       "edges": 17419,
+       "p99_stretch": 1.264,
+       "max_stretch": 1.959,
+       "min_ratio": 0.565,
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_bronze": {
+       "edges": 6214,
+       "p99_stretch": 1.418,
+       "max_stretch": 1.668,
+       "min_ratio": 0.505,
+       "triangles_under_10pct_area": 0
+      }
+     },
+     "per_mesh": {
+      "BODY_ancilla_bronze": {
+       "edges": 17419,
+       "p99_stretch": 1.264,
+       "max_stretch": 1.959,
+       "min_ratio": 0.565,
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_bronze": {
+       "edges": 6214,
+       "p99_stretch": 1.418,
+       "max_stretch": 1.668,
+       "min_ratio": 0.505,
+       "triangles_under_10pct_area": 0
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true
+    },
+    "deep bend": {
+     "p99_stretch": 1.419,
+     "max_stretch": 1.881,
+     "min_ratio": 0.176,
+     "edges": 23633,
+     "edges_over_2x": {},
+     "triangles_under_10pct_area": 1,
+     "by_mesh": {
+      "BODY_ancilla_bronze": {
+       "edges": 17419,
+       "p99_stretch": 1.382,
+       "max_stretch": 1.881,
+       "min_ratio": 0.377,
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_bronze": {
+       "edges": 6214,
+       "p99_stretch": 1.465,
+       "max_stretch": 1.783,
+       "min_ratio": 0.176,
+       "triangles_under_10pct_area": 1
+      }
+     },
+     "per_mesh": {
+      "BODY_ancilla_bronze": {
+       "edges": 17419,
+       "p99_stretch": 1.382,
+       "max_stretch": 1.881,
+       "min_ratio": 0.377,
+       "triangles_under_10pct_area": 0
+      },
+      "RAG_ancilla_bronze": {
+       "edges": 6214,
+       "p99_stretch": 1.465,
+       "max_stretch": 1.783,
+       "min_ratio": 0.176,
+       "triangles_under_10pct_area": 1
+      }
+     },
+     "limits": "p99 <= 2.0 and max <= 2.5",
+     "passed": true
+    }
+   },
+   "normals_audit": {
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 152,
+    "unreferenced_vertices": 0,
+    "note": "audit_mesh on re-imported GLBs; normals_against_face is diagnostic only (not a gate)"
+   },
+   "geometry_audit": {
+    "open_parts": [
+     "eye1_iris",
+     "eye1_cornea",
+     "eye1_upperlid",
+     "eye1_lowerlid",
+     "eye-1_iris",
+     "eye-1_cornea",
+     "eye-1_upperlid",
+     "eye-1_lowerlid",
+     "lips"
+    ],
+    "edge_defects": {
+     "body": {
+      "boundary": 0,
+      "shared_by_3_or_more": 1
+     },
+     "handL": {
+      "boundary": 0,
+      "shared_by_3_or_more": 6
+     },
+     "handR": {
+      "boundary": 0,
+      "shared_by_3_or_more": 6
+     },
+     "head": {
+      "boundary": 0,
+      "shared_by_3_or_more": 5
+     },
+     "eye1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "lips": {
+      "boundary": 64,
+      "shared_by_3_or_more": 0
+     },
+     "hair": {
+      "boundary": 0,
+      "shared_by_3_or_more": 1
+     },
+     "bustwrap": {
+      "boundary": 0,
+      "shared_by_3_or_more": 24
+     },
+     "ragskirt": {
+      "boundary": 0,
+      "shared_by_3_or_more": 12
+     },
+     "ragoverlay": {
+      "boundary": 0,
+      "shared_by_3_or_more": 24
+     }
+    },
+    "doubled_faces_removed": {},
+    "hidden_triangles_removed": {},
+    "note": "boundary edges 0 on every part; shared_by_3_or_more edges are a known kit shell-seam artefact, not open boundaries"
+   },
+   "checks": {
+    "two meshes BODY_ancilla_bronze and RAG_ancilla_bronze": true,
+    "RAG holds only garment/stitch/leather slots": true,
+    "19 joints": true,
+    "one skin named Skin": true,
+    "both meshes skinned to skin 0 under RIG": true,
+    "at least 11 primitives": true,
+    "every slot exported once across the two meshes": true,
+    "12000-18000 triangles": true,
+    "250 kB-1.5 MB": true,
+    "textures at most 450 kB": true,
+    "no clips, cameras, lights": true,
+    "lowest point at 0 (5 mm)": true,
+    "bbox height (20 mm)": true,
+    "weights max 4, 0 unweighted, normalised, single set": true,
+    "clean triangles and normals": true,
+    "uvs everywhere": true,
+    "unrigged has no skin and no joint attributes": true
+   },
+   "failures": [],
+   "parts_triangles": {
+    "body": 4500,
+    "footL": 380,
+    "footR": 380,
+    "handL": 530,
+    "handR": 530,
+    "head": 2300,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_cornea": 70,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 20,
+    "eye1_lashU01": 20,
+    "eye1_lashU02": 20,
+    "eye1_lashU03": 20,
+    "eye1_lashU04": 20,
+    "eye1_lashU05": 20,
+    "eye1_lashU06": 20,
+    "eye1_lashU07": 20,
+    "eye1_lashU08": 20,
+    "eye1_lashL00": 20,
+    "eye1_lashL01": 20,
+    "eye1_lashL02": 20,
+    "eye1_lashL03": 20,
+    "eye1_lashL04": 20,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_cornea": 70,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 20,
+    "eye-1_lashU01": 20,
+    "eye-1_lashU02": 20,
+    "eye-1_lashU03": 20,
+    "eye-1_lashU04": 20,
+    "eye-1_lashU05": 20,
+    "eye-1_lashU06": 20,
+    "eye-1_lashU07": 20,
+    "eye-1_lashU08": 20,
+    "eye-1_lashL00": 20,
+    "eye-1_lashL01": 20,
+    "eye-1_lashL02": 20,
+    "eye-1_lashL03": 20,
+    "eye-1_lashL04": 20,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair": 1070,
+    "chignon": 144,
+    "tail": 128,
+    "wisp1": 36,
+    "wisp-1": 36,
+    "bustwrap": 1100,
+    "ragskirt": 1340,
+    "ragoverlay": 620,
+    "waistcord": 192,
+    "waistknot": 64,
+    "waistlace1": 36,
+    "waistlace-1": 36,
+    "patch0": 60,
+    "stitch0_top0": 20,
+    "stitch0_top1": 20,
+    "stitch0_top2": 20,
+    "stitch0_bot0": 20,
+    "stitch0_bot1": 20,
+    "stitch0_bot2": 20,
+    "stitch0_left0": 20,
+    "stitch0_left1": 20,
+    "stitch0_left2": 20,
+    "stitch0_right0": 20,
+    "stitch0_right1": 20,
+    "stitch0_right2": 20,
+    "patch1": 60,
+    "stitch1_top0": 20,
+    "stitch1_top1": 20,
+    "stitch1_top2": 20,
+    "stitch1_bot0": 20,
+    "stitch1_bot1": 20,
+    "stitch1_bot2": 20,
+    "stitch1_left0": 20,
+    "stitch1_left1": 20,
+    "stitch1_left2": 20,
+    "stitch1_right0": 20,
+    "stitch1_right1": 20,
+    "stitch1_right2": 20,
+    "collar": 264,
+    "collarterm0": 56,
+    "collarterm1": 56,
+    "collargem": 64,
+    "cuffL": 112,
+    "cuffstudL": 36,
+    "cuffR": 112,
+    "cuffstudR": 36,
+    "ankletL": 112,
+    "ankletlink": 36
+   },
+   "preview": {
+    "path": "docs/visuals/character_ancilla_bronze_preview.png",
+    "bytes": 2225993,
+    "md5": "beca1ef7ee28e4d0bb759324619887de",
+    "sha256": "8cb99c0665b2ae2862345e698ddd67bff26eb3a8f3d7cd10b8986e27d6e41bb0",
+    "tiles": [
+     "face detail",
+     "stride and guard pose",
+     "deep bend pose",
+     "front",
+     "side",
+     "back"
+    ],
+    "size": [
+     1860,
+     1872
+    ],
+    "caption": "ANCILLA BRONZE  ·  ADULT WOMAN (29)  |  Layered linen, hessian + wool rags  ·  top: face, stride, deep bend  ·  bottom: front, side, back",
+    "caption_strip_px": 112
+   },
+   "silhouette": "Warm bronze-skinned, curvy young woman with dark hair in a high chignon and a long wavy tail down her back; a cream linen bust wrap with a softly draped front and ragged edges, a shorter dusty-wool hip drape with a slanted hem over a long hessian skirt to the knees, wool cord, mended patches, brass torc collar and cuffs, iron anklet.",
+   "costume_parts": [
+    "cream linen bust wrap with softly draped front and torn edges",
+    "short dusty-wool hip drape with a slanted hem",
+    "long ragged hessian skirt hanging to the knees",
+    "two darned patches with visible mending stitches",
+    "twisted wool waist cord with leather tie ends",
+    "plain brass torc collar and brass wrist cuffs",
+    "plain iron anklet"
+   ],
+   "anatomy_features": [
+    "sculpted adult face from the kit head: modelled eyes with ivory sclera and iris/pupil material, brows, nose, cheeks, lips and chin lines; painted lips and eye sockets",
+    "no anatomical overlays: no areola, papilla, vulva or pubic geometry is modelled or painted; the opaque bust wrap covers the chest and the ragged skirt / loincloth covers the pelvis in every view",
+    "bare skin only on face, neck, arms, hands, calves and feet"
+   ],
+   "builder": "scripts/blender/immersive_cast_ancilla_rags.py::build_ancilla",
+   "covered": true,
+   "mesh_names": [
+    "BODY_ancilla_bronze",
+    "RAG_ancilla_bronze"
+   ],
+   "t84_single_model_row": {
+    "schema": "lex-atlantis/immersive-cast-slave-row/1",
+    "id": "ancilla_bronze",
+    "task": "t80",
+    "kind": "single-model two-mesh BODY+RAG merged GLB",
+    "generatedBy": {
+     "path": "scripts/blender/immersive_cast_slave_ancilla_bronze.py",
+     "bytes": 58050,
+     "md5": "4fb11706b559abb65e93d9844ad82514",
+     "sha256": "b68f59434704baf675aca68a67944692ef7175125c5fd7da8786c372a3cbb0e5"
+    },
+    "riggedPath": "public/models/rigged/ancilla_bronze_rigged.glb",
+    "unriggedPath": "public/models/ancilla_bronze.glb",
+    "previewPath": "docs/visuals/character_ancilla_bronze_preview.png",
+    "md5": {
+     "rigged": "63158cb98023d48565e96dfb010469da",
+     "unrigged": "1de5fd516b2dfbfbad23acc70452b276"
+    },
+    "sha256": {
+     "rigged": "ade0dd29eb8cfe02a2dd61451a8691bc91d021ac4440963178a68df19c2ddd36",
+     "unrigged": "0ea7194f030ac5aed5cfb0d369c0e27d3ce76abdb695a74e70d39450df2dfb50"
+    },
+    "bytes": {
+     "rigged": 963388,
+     "unrigged": 695044
+    },
+    "tris": {
+     "rigged": 17850,
+     "unrigged": 17850
+    },
+    "verts": {
+     "rigged": 12902,
+     "unrigged": 12902
+    },
+    "prims": {
+     "rigged": 18,
+     "unrigged": 18
+    },
+    "texBytes": 155810,
+    "meshNames": [
+     "BODY_ancilla_bronze",
+     "RAG_ancilla_bronze"
+    ],
+    "skinNames": [
+     "Skin"
+    ],
+    "skinCount": 1,
+    "joints": [
+     "root",
+     "pelvis",
+     "spine",
+     "chest",
+     "cape",
+     "neck",
+     "head",
+     "upperArmL",
+     "foreArmL",
+     "handL",
+     "upperArmR",
+     "foreArmR",
+     "handR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "jointCount": 19,
+    "meshNodes": [
+     {
+      "name": "BODY_ancilla_bronze",
+      "mesh": 0,
+      "skin": 0,
+      "child_of_rig": true
+     },
+     {
+      "name": "RAG_ancilla_bronze",
+      "mesh": 1,
+      "skin": 0,
+      "child_of_rig": true
+     }
+    ],
+    "meshSplit": {
+     "BODY_ancilla_bronze": {
+      "triangles": 13862,
+      "vertices": 9705,
+      "primitives": 12,
+      "materials": [
+       "MAT-ANCILLA_BRONZE-Skin",
+       "MAT-ANCILLA_BRONZE-EyeWhite",
+       "MAT-ANCILLA_BRONZE-Hair",
+       "MAT-ANCILLA_BRONZE-Brass",
+       "MAT-ANCILLA_BRONZE-Iron",
+       "MAT-ANCILLA_BRONZE-Lips",
+       "MAT-ANCILLA_BRONZE-Iris",
+       "MAT-ANCILLA_BRONZE-Cornea",
+       "MAT-ANCILLA_BRONZE-Lid",
+       "MAT-ANCILLA_BRONZE-Crease",
+       "MAT-ANCILLA_BRONZE-Eyelash",
+       "MAT-ANCILLA_BRONZE-Brow"
+      ],
+      "slots": [
+       "Brass",
+       "Brow",
+       "Cornea",
+       "Crease",
+       "EyeWhite",
+       "Eyelash",
+       "Hair",
+       "Iris",
+       "Iron",
+       "Lid",
+       "Lips",
+       "Skin"
+      ],
+      "parts": [
+       "body",
+       "footL",
+       "footR",
+       "handL",
+       "handR",
+       "head",
+       "eye1_white",
+       "eye1_iris",
+       "eye1_cornea",
+       "eye1_upperlid",
+       "eye1_lowerlid",
+       "eye1_lidrolU",
+       "eye1_lidrolL",
+       "eye1_lashlineU",
+       "eye1_crease",
+       "eye1_lashU00",
+       "eye1_lashU01",
+       "eye1_lashU02",
+       "eye1_lashU03",
+       "eye1_lashU04",
+       "eye1_lashU05",
+       "eye1_lashU06",
+       "eye1_lashU07",
+       "eye1_lashU08",
+       "eye1_lashL00",
+       "eye1_lashL01",
+       "eye1_lashL02",
+       "eye1_lashL03",
+       "eye1_lashL04",
+       "eye1_brow",
+       "eye-1_white",
+       "eye-1_iris",
+       "eye-1_cornea",
+       "eye-1_upperlid",
+       "eye-1_lowerlid",
+       "eye-1_lidrolU",
+       "eye-1_lidrolL",
+       "eye-1_lashlineU",
+       "eye-1_crease",
+       "eye-1_lashU00",
+       "eye-1_lashU01",
+       "eye-1_lashU02",
+       "eye-1_lashU03",
+       "eye-1_lashU04",
+       "eye-1_lashU05",
+       "eye-1_lashU06",
+       "eye-1_lashU07",
+       "eye-1_lashU08",
+       "eye-1_lashL00",
+       "eye-1_lashL01",
+       "eye-1_lashL02",
+       "eye-1_lashL03",
+       "eye-1_lashL04",
+       "eye-1_brow",
+       "lips",
+       "hair",
+       "chignon",
+       "tail",
+       "wisp1",
+       "wisp-1",
+       "collar",
+       "collarterm0",
+       "collarterm1",
+       "collargem",
+       "cuffL",
+       "cuffstudL",
+       "cuffR",
+       "cuffstudR",
+       "ankletL",
+       "ankletlink"
+      ],
+      "bboxMin": [
+       -0.3519,
+       0.0012,
+       -0.1394
+      ],
+      "bboxMax": [
+       0.2979,
+       1.7724,
+       0.2406
+      ]
+     },
+     "RAG_ancilla_bronze": {
+      "triangles": 3988,
+      "vertices": 3197,
+      "primitives": 6,
+      "materials": [
+       "MAT-ANCILLA_BRONZE-RagLinen",
+       "MAT-ANCILLA_BRONZE-RagHessian",
+       "MAT-ANCILLA_BRONZE-RagWool",
+       "MAT-ANCILLA_BRONZE-RagPatch",
+       "MAT-ANCILLA_BRONZE-Thread",
+       "MAT-ANCILLA_BRONZE-Leather"
+      ],
+      "slots": [
+       "Leather",
+       "RagHessian",
+       "RagLinen",
+       "RagPatch",
+       "RagWool",
+       "Thread"
+      ],
+      "parts": [
+       "bustwrap",
+       "ragskirt",
+       "ragoverlay",
+       "waistcord",
+       "waistknot",
+       "waistlace1",
+       "waistlace-1",
+       "patch0",
+       "stitch0_top0",
+       "stitch0_top1",
+       "stitch0_top2",
+       "stitch0_bot0",
+       "stitch0_bot1",
+       "stitch0_bot2",
+       "stitch0_left0",
+       "stitch0_left1",
+       "stitch0_left2",
+       "stitch0_right0",
+       "stitch0_right1",
+       "stitch0_right2",
+       "patch1",
+       "stitch1_top0",
+       "stitch1_top1",
+       "stitch1_top2",
+       "stitch1_bot0",
+       "stitch1_bot1",
+       "stitch1_bot2",
+       "stitch1_left0",
+       "stitch1_left1",
+       "stitch1_left2",
+       "stitch1_right0",
+       "stitch1_right1",
+       "stitch1_right2"
+      ],
+      "bboxMin": [
+       -0.2351,
+       0.5662,
+       -0.2536
+      ],
+      "bboxMax": [
+       0.2357,
+       1.3574,
+       0.2258
+      ]
+     }
+    },
+    "materialSplit": {
+     "bodyMaterials": [
+      "MAT-ANCILLA_BRONZE-Skin",
+      "MAT-ANCILLA_BRONZE-EyeWhite",
+      "MAT-ANCILLA_BRONZE-Hair",
+      "MAT-ANCILLA_BRONZE-Brass",
+      "MAT-ANCILLA_BRONZE-Iron",
+      "MAT-ANCILLA_BRONZE-Lips",
+      "MAT-ANCILLA_BRONZE-Iris",
+      "MAT-ANCILLA_BRONZE-Cornea",
+      "MAT-ANCILLA_BRONZE-Lid",
+      "MAT-ANCILLA_BRONZE-Crease",
+      "MAT-ANCILLA_BRONZE-Eyelash",
+      "MAT-ANCILLA_BRONZE-Brow"
+     ],
+     "ragMaterials": [
+      "MAT-ANCILLA_BRONZE-RagLinen",
+      "MAT-ANCILLA_BRONZE-RagHessian",
+      "MAT-ANCILLA_BRONZE-RagWool",
+      "MAT-ANCILLA_BRONZE-RagPatch",
+      "MAT-ANCILLA_BRONZE-Thread",
+      "MAT-ANCILLA_BRONZE-Leather"
+     ]
+    },
+    "deform": {
+     "stride and guard": {
+      "p99_stretch": 1.339,
+      "max_stretch": 1.959,
+      "min_ratio": 0.505,
+      "edges": 23633,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "by_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.264,
+        "max_stretch": 1.959,
+        "min_ratio": 0.565,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.418,
+        "max_stretch": 1.668,
+        "min_ratio": 0.505,
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "per_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.264,
+        "max_stretch": 1.959,
+        "min_ratio": 0.565,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.418,
+        "max_stretch": 1.668,
+        "min_ratio": 0.505,
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     },
+     "deep bend": {
+      "p99_stretch": 1.419,
+      "max_stretch": 1.881,
+      "min_ratio": 0.176,
+      "edges": 23633,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 1,
+      "by_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.382,
+        "max_stretch": 1.881,
+        "min_ratio": 0.377,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.465,
+        "max_stretch": 1.783,
+        "min_ratio": 0.176,
+        "triangles_under_10pct_area": 1
+       }
+      },
+      "per_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.382,
+        "max_stretch": 1.881,
+        "min_ratio": 0.377,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.465,
+        "max_stretch": 1.783,
+        "min_ratio": 0.176,
+        "triangles_under_10pct_area": 1
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     }
+    },
+    "auditFailures": [],
+    "auditChecks": {
+     "two meshes BODY_ancilla_bronze and RAG_ancilla_bronze": true,
+     "RAG holds only garment/stitch/leather slots": true,
+     "19 joints": true,
+     "one skin named Skin": true,
+     "both meshes skinned to skin 0 under RIG": true,
+     "at least 11 primitives": true,
+     "every slot exported once across the two meshes": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights max 4, 0 unweighted, normalised, single set": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin and no joint attributes": true
+    },
+    "rigged": {
+     "path": "public/models/rigged/ancilla_bronze_rigged.glb",
+     "md5": "63158cb98023d48565e96dfb010469da",
+     "sha256": "ade0dd29eb8cfe02a2dd61451a8691bc91d021ac4440963178a68df19c2ddd36",
+     "bytes": 963388,
+     "tris": 17850,
+     "verts": 12902,
+     "prims": 18,
+     "meshes": 2,
+     "meshNames": [
+      "BODY_ancilla_bronze",
+      "RAG_ancilla_bronze"
+     ],
+     "meshPrimitives": {
+      "BODY_ancilla_bronze": 12,
+      "RAG_ancilla_bronze": 6
+     },
+     "meshTriangles": {
+      "BODY_ancilla_bronze": 13862,
+      "RAG_ancilla_bronze": 3988
+     },
+     "skins": 1,
+     "skinNames": [
+      "Skin"
+     ],
+     "joints": [
+      "root",
+      "pelvis",
+      "spine",
+      "chest",
+      "cape",
+      "neck",
+      "head",
+      "upperArmL",
+      "foreArmL",
+      "handL",
+      "upperArmR",
+      "foreArmR",
+      "handR",
+      "thighL",
+      "shinL",
+      "footL",
+      "thighR",
+      "shinR",
+      "footR"
+     ],
+     "jointCount": 19,
+     "meshNodes": [
+      {
+       "name": "BODY_ancilla_bronze",
+       "mesh": 0,
+       "skin": 0,
+       "child_of_rig": true
+      },
+      {
+       "name": "RAG_ancilla_bronze",
+       "mesh": 1,
+       "skin": 0,
+       "child_of_rig": true
+      }
+     ],
+     "materialSlots": [
+      "MAT-ANCILLA_BRONZE-Skin",
+      "MAT-ANCILLA_BRONZE-EyeWhite",
+      "MAT-ANCILLA_BRONZE-Hair",
+      "MAT-ANCILLA_BRONZE-Brass",
+      "MAT-ANCILLA_BRONZE-Iron",
+      "MAT-ANCILLA_BRONZE-Lips",
+      "MAT-ANCILLA_BRONZE-Iris",
+      "MAT-ANCILLA_BRONZE-Cornea",
+      "MAT-ANCILLA_BRONZE-Lid",
+      "MAT-ANCILLA_BRONZE-Crease",
+      "MAT-ANCILLA_BRONZE-Eyelash",
+      "MAT-ANCILLA_BRONZE-Brow",
+      "MAT-ANCILLA_BRONZE-RagLinen",
+      "MAT-ANCILLA_BRONZE-RagHessian",
+      "MAT-ANCILLA_BRONZE-RagWool",
+      "MAT-ANCILLA_BRONZE-RagPatch",
+      "MAT-ANCILLA_BRONZE-Thread",
+      "MAT-ANCILLA_BRONZE-Leather"
+     ],
+     "materialSlotCount": 18,
+     "embeddedImages": [
+      {
+       "name": "ic_face_skin_normal",
+       "mime": "image/jpeg",
+       "bytes": 21607
+      },
+      {
+       "name": "ic_face_skin_detail",
+       "mime": "image/jpeg",
+       "bytes": 20410
+      },
+      {
+       "name": "ic_ivory_linen",
+       "mime": "image/jpeg",
+       "bytes": 51219
+      },
+      {
+       "name": "ic_face_lips_normal",
+       "mime": "image/jpeg",
+       "bytes": 17700
+      },
+      {
+       "name": "ic_face_lips_color",
+       "mime": "image/jpeg",
+       "bytes": 17558
+      },
+      {
+       "name": "ic_face_iris_green",
+       "mime": "image/jpeg",
+       "bytes": 27316
+      }
+     ],
+     "embeddedImageCount": 6,
+     "texBytes": 155810,
+     "weights": {
+      "max_influences": 4,
+      "unweighted": 0,
+      "worst_sum_error": 8.940696716308594e-08,
+      "second_set": false,
+      "joint_indices_in_range": true
+     },
+     "bboxMin": [
+      -0.3519,
+      0.0012,
+      -0.2536
+     ],
+     "bboxMax": [
+      0.2979,
+      1.7724,
+      0.2406
+     ],
+     "badNormals": 0,
+     "degenerateTriangles": 0,
+     "unreferencedVertices": 0,
+     "uvPrimitives": 18,
+     "normalsAgainstFace": 152,
+     "animations": 0,
+     "cameras": 0,
+     "lights": false
+    },
+    "unrigged": {
+     "path": "public/models/ancilla_bronze.glb",
+     "md5": "1de5fd516b2dfbfbad23acc70452b276",
+     "sha256": "0ea7194f030ac5aed5cfb0d369c0e27d3ce76abdb695a74e70d39450df2dfb50",
+     "bytes": 695044,
+     "tris": 17850,
+     "verts": 12902,
+     "prims": 18,
+     "meshes": 2,
+     "meshNames": [
+      "BODY_ancilla_bronze",
+      "RAG_ancilla_bronze"
+     ],
+     "meshPrimitives": {
+      "BODY_ancilla_bronze": 12,
+      "RAG_ancilla_bronze": 6
+     },
+     "meshTriangles": {
+      "BODY_ancilla_bronze": 13862,
+      "RAG_ancilla_bronze": 3988
+     },
+     "skins": 0,
+     "skinNames": []
+    },
+    "name": "Ancilla Bronze - handmaiden in layered warm-toned rags",
+    "age": "adult (29)",
+    "gender": "female",
+    "tone": "bronze",
+    "figure_height_m": 1.73,
+    "bbox_height_m": 1.7712,
+    "bbox_min": [
+     -0.3519,
+     0.0012,
+     -0.2536
+    ],
+    "bbox_max": [
+     0.2979,
+     1.7724,
+     0.2406
+    ],
+    "weights": {
+     "max_influences": 4,
+     "unweighted": 0,
+     "worst_sum_error": 8.940696716308594e-08,
+     "second_set": false,
+     "joint_indices_in_range": true
+    },
+    "textures": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_green",
+      "mime": "image/jpeg",
+      "bytes": 27316
+     }
+    ],
+    "materials": [
+     "MAT-ANCILLA_BRONZE-Skin",
+     "MAT-ANCILLA_BRONZE-EyeWhite",
+     "MAT-ANCILLA_BRONZE-Hair",
+     "MAT-ANCILLA_BRONZE-Brass",
+     "MAT-ANCILLA_BRONZE-Iron",
+     "MAT-ANCILLA_BRONZE-Lips",
+     "MAT-ANCILLA_BRONZE-Iris",
+     "MAT-ANCILLA_BRONZE-Cornea",
+     "MAT-ANCILLA_BRONZE-Lid",
+     "MAT-ANCILLA_BRONZE-Crease",
+     "MAT-ANCILLA_BRONZE-Eyelash",
+     "MAT-ANCILLA_BRONZE-Brow",
+     "MAT-ANCILLA_BRONZE-RagLinen",
+     "MAT-ANCILLA_BRONZE-RagHessian",
+     "MAT-ANCILLA_BRONZE-RagWool",
+     "MAT-ANCILLA_BRONZE-RagPatch",
+     "MAT-ANCILLA_BRONZE-Thread",
+     "MAT-ANCILLA_BRONZE-Leather"
+    ],
+    "materialSlots": [
+     "MAT-ANCILLA_BRONZE-Skin",
+     "MAT-ANCILLA_BRONZE-EyeWhite",
+     "MAT-ANCILLA_BRONZE-Hair",
+     "MAT-ANCILLA_BRONZE-Brass",
+     "MAT-ANCILLA_BRONZE-Iron",
+     "MAT-ANCILLA_BRONZE-Lips",
+     "MAT-ANCILLA_BRONZE-Iris",
+     "MAT-ANCILLA_BRONZE-Cornea",
+     "MAT-ANCILLA_BRONZE-Lid",
+     "MAT-ANCILLA_BRONZE-Crease",
+     "MAT-ANCILLA_BRONZE-Eyelash",
+     "MAT-ANCILLA_BRONZE-Brow",
+     "MAT-ANCILLA_BRONZE-RagLinen",
+     "MAT-ANCILLA_BRONZE-RagHessian",
+     "MAT-ANCILLA_BRONZE-RagWool",
+     "MAT-ANCILLA_BRONZE-RagPatch",
+     "MAT-ANCILLA_BRONZE-Thread",
+     "MAT-ANCILLA_BRONZE-Leather"
+    ],
+    "materialSlotCount": 18,
+    "embeddedImages": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_ivory_linen",
+      "mime": "image/jpeg",
+      "bytes": 51219
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_green",
+      "mime": "image/jpeg",
+      "bytes": 27316
+     }
+    ],
+    "embeddedImageCount": 6,
+    "deformation": {
+     "stride and guard": {
+      "p99_stretch": 1.339,
+      "max_stretch": 1.959,
+      "min_ratio": 0.505,
+      "edges": 23633,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 0,
+      "by_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.264,
+        "max_stretch": 1.959,
+        "min_ratio": 0.565,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.418,
+        "max_stretch": 1.668,
+        "min_ratio": 0.505,
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "per_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.264,
+        "max_stretch": 1.959,
+        "min_ratio": 0.565,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.418,
+        "max_stretch": 1.668,
+        "min_ratio": 0.505,
+        "triangles_under_10pct_area": 0
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     },
+     "deep bend": {
+      "p99_stretch": 1.419,
+      "max_stretch": 1.881,
+      "min_ratio": 0.176,
+      "edges": 23633,
+      "edges_over_2x": {},
+      "triangles_under_10pct_area": 1,
+      "by_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.382,
+        "max_stretch": 1.881,
+        "min_ratio": 0.377,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.465,
+        "max_stretch": 1.783,
+        "min_ratio": 0.176,
+        "triangles_under_10pct_area": 1
+       }
+      },
+      "per_mesh": {
+       "BODY_ancilla_bronze": {
+        "edges": 17419,
+        "p99_stretch": 1.382,
+        "max_stretch": 1.881,
+        "min_ratio": 0.377,
+        "triangles_under_10pct_area": 0
+       },
+       "RAG_ancilla_bronze": {
+        "edges": 6214,
+        "p99_stretch": 1.465,
+        "max_stretch": 1.783,
+        "min_ratio": 0.176,
+        "triangles_under_10pct_area": 1
+       }
+      },
+      "limits": "p99 <= 2.0 and max <= 2.5",
+      "passed": true
+     }
+    },
+    "geometryAudit": {
+     "open_parts": [
+      "eye1_iris",
+      "eye1_cornea",
+      "eye1_upperlid",
+      "eye1_lowerlid",
+      "eye-1_iris",
+      "eye-1_cornea",
+      "eye-1_upperlid",
+      "eye-1_lowerlid",
+      "lips"
+     ],
+     "edge_defects": {
+      "body": {
+       "boundary": 0,
+       "shared_by_3_or_more": 1
+      },
+      "handL": {
+       "boundary": 0,
+       "shared_by_3_or_more": 6
+      },
+      "handR": {
+       "boundary": 0,
+       "shared_by_3_or_more": 6
+      },
+      "head": {
+       "boundary": 0,
+       "shared_by_3_or_more": 5
+      },
+      "eye1_iris": {
+       "boundary": 18,
+       "shared_by_3_or_more": 0
+      },
+      "eye1_cornea": {
+       "boundary": 14,
+       "shared_by_3_or_more": 0
+      },
+      "eye1_upperlid": {
+       "boundary": 30,
+       "shared_by_3_or_more": 0
+      },
+      "eye1_lowerlid": {
+       "boundary": 24,
+       "shared_by_3_or_more": 0
+      },
+      "eye-1_iris": {
+       "boundary": 18,
+       "shared_by_3_or_more": 0
+      },
+      "eye-1_cornea": {
+       "boundary": 14,
+       "shared_by_3_or_more": 0
+      },
+      "eye-1_upperlid": {
+       "boundary": 30,
+       "shared_by_3_or_more": 0
+      },
+      "eye-1_lowerlid": {
+       "boundary": 24,
+       "shared_by_3_or_more": 0
+      },
+      "lips": {
+       "boundary": 64,
+       "shared_by_3_or_more": 0
+      },
+      "hair": {
+       "boundary": 0,
+       "shared_by_3_or_more": 1
+      },
+      "bustwrap": {
+       "boundary": 0,
+       "shared_by_3_or_more": 24
+      },
+      "ragskirt": {
+       "boundary": 0,
+       "shared_by_3_or_more": 12
+      },
+      "ragoverlay": {
+       "boundary": 0,
+       "shared_by_3_or_more": 24
+      }
+     },
+     "doubled_faces_removed": {},
+     "hidden_triangles_removed": {},
+     "note": "from c.finish() on the same geometry before glTF mesh regrouping; open parts are lids/lashes/iris/cornea/lips"
+    },
+    "partsTriangles": {
+     "body": 4500,
+     "footL": 380,
+     "footR": 380,
+     "handL": 530,
+     "handR": 530,
+     "head": 2300,
+     "eye1_white": 196,
+     "eye1_iris": 126,
+     "eye1_cornea": 70,
+     "eye1_upperlid": 72,
+     "eye1_lowerlid": 40,
+     "eye1_lidrolU": 100,
+     "eye1_lidrolL": 84,
+     "eye1_lashlineU": 84,
+     "eye1_crease": 84,
+     "eye1_lashU00": 20,
+     "eye1_lashU01": 20,
+     "eye1_lashU02": 20,
+     "eye1_lashU03": 20,
+     "eye1_lashU04": 20,
+     "eye1_lashU05": 20,
+     "eye1_lashU06": 20,
+     "eye1_lashU07": 20,
+     "eye1_lashU08": 20,
+     "eye1_lashL00": 20,
+     "eye1_lashL01": 20,
+     "eye1_lashL02": 20,
+     "eye1_lashL03": 20,
+     "eye1_lashL04": 20,
+     "eye1_brow": 96,
+     "eye-1_white": 196,
+     "eye-1_iris": 126,
+     "eye-1_cornea": 70,
+     "eye-1_upperlid": 72,
+     "eye-1_lowerlid": 40,
+     "eye-1_lidrolU": 100,
+     "eye-1_lidrolL": 84,
+     "eye-1_lashlineU": 84,
+     "eye-1_crease": 84,
+     "eye-1_lashU00": 20,
+     "eye-1_lashU01": 20,
+     "eye-1_lashU02": 20,
+     "eye-1_lashU03": 20,
+     "eye-1_lashU04": 20,
+     "eye-1_lashU05": 20,
+     "eye-1_lashU06": 20,
+     "eye-1_lashU07": 20,
+     "eye-1_lashU08": 20,
+     "eye-1_lashL00": 20,
+     "eye-1_lashL01": 20,
+     "eye-1_lashL02": 20,
+     "eye-1_lashL03": 20,
+     "eye-1_lashL04": 20,
+     "eye-1_brow": 96,
+     "lips": 480,
+     "hair": 1070,
+     "chignon": 144,
+     "tail": 128,
+     "wisp1": 36,
+     "wisp-1": 36,
+     "bustwrap": 1100,
+     "ragskirt": 1340,
+     "ragoverlay": 620,
+     "waistcord": 192,
+     "waistknot": 64,
+     "waistlace1": 36,
+     "waistlace-1": 36,
+     "patch0": 60,
+     "stitch0_top0": 20,
+     "stitch0_top1": 20,
+     "stitch0_top2": 20,
+     "stitch0_bot0": 20,
+     "stitch0_bot1": 20,
+     "stitch0_bot2": 20,
+     "stitch0_left0": 20,
+     "stitch0_left1": 20,
+     "stitch0_left2": 20,
+     "stitch0_right0": 20,
+     "stitch0_right1": 20,
+     "stitch0_right2": 20,
+     "patch1": 60,
+     "stitch1_top0": 20,
+     "stitch1_top1": 20,
+     "stitch1_top2": 20,
+     "stitch1_bot0": 20,
+     "stitch1_bot1": 20,
+     "stitch1_bot2": 20,
+     "stitch1_left0": 20,
+     "stitch1_left1": 20,
+     "stitch1_left2": 20,
+     "stitch1_right0": 20,
+     "stitch1_right1": 20,
+     "stitch1_right2": 20,
+     "collar": 264,
+     "collarterm0": 56,
+     "collarterm1": 56,
+     "collargem": 64,
+     "cuffL": 112,
+     "cuffstudL": 36,
+     "cuffR": 112,
+     "cuffstudR": 36,
+     "ankletL": 112,
+     "ankletlink": 36
+    },
+    "preview": "docs/visuals/character_ancilla_bronze_preview.png",
+    "silhouette": "Warm bronze-skinned, curvy young woman with dark hair in a high chignon and a long wavy tail down her back; a cream linen bust wrap with a softly draped front and ragged edges, a shorter dusty-wool hip drape with a slanted hem over a long hessian skirt to the knees, wool cord, mended patches, brass torc collar and cuffs, iron anklet.",
+    "costumeParts": [
+     "cream linen bust wrap with softly draped front and torn edges",
+     "short dusty-wool hip drape with a slanted hem",
+     "long ragged hessian skirt hanging to the knees",
+     "two darned patches with visible mending stitches",
+     "twisted wool waist cord with leather tie ends",
+     "plain brass torc collar and brass wrist cuffs",
+     "plain iron anklet"
+    ],
+    "anatomyFeatures": [
+     "sculpted adult face from the kit head: modelled eyes with ivory sclera and iris/pupil material, brows, nose, cheeks, lips and chin lines; painted lips and eye sockets",
+     "no anatomical overlays: no areola, papilla, vulva or pubic geometry is modelled or painted; the opaque bust wrap covers the chest and the ragged skirt / loincloth covers the pelvis in every view",
+     "bare skin only on face, neck, arms, hands, calves and feet"
+    ],
+    "covered": true,
+    "singleModel": true,
+    "mobRip": "runtime hides mesh nodes whose name starts with RAG on Mob Rip",
+    "deletedBare": [
+     "public/models/rigged/ancilla_bronze_bare_rigged.glb",
+     "public/models/ancilla_bronze_bare.glb",
+     "docs/visuals/character_ancilla_bronze_bare_preview.png"
+    ]
+   }
+  },
+  {
+   "id": "guenevera",
+   "name": "Guenevera - Sunlit Favorite",
+   "age": "adult (30)",
+   "gender": "female",
+   "tone": null,
+   "figure_height_m": 1.66,
+   "bbox_height_m": 1.678,
+   "rigged": {
+    "path": "public/models/rigged/guenevera_rigged.glb",
+    "bytes": 1030764,
+    "md5": "f33abb44dd0b421a7f100596167c5a0d",
+    "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+    "triangles": 17991,
+    "vertices": 13610,
+    "primitives": 20,
+    "meshes": 2,
+    "skins": 1,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.2584,
+     0.0011,
+     -0.2024
+    ],
+    "bbox_max": [
+     0.2577,
+     1.678,
+     0.2114
+    ],
+    "materials": [
+     "MAT-JEN-Skin",
+     "MAT-JEN-Lips",
+     "MAT-JEN-Lid",
+     "MAT-JEN-EyeWhite",
+     "MAT-JEN-Iris",
+     "MAT-JEN-Cornea",
+     "MAT-JEN-Crease",
+     "MAT-JEN-Eyelash",
+     "MAT-JEN-Brow",
+     "MAT-JEN-HairLow",
+     "MAT-JEN-Hair",
+     "MAT-JEN-HairLight",
+     "MAT-JEN-Gold",
+     "MAT-JEN-GoldBright",
+     "MAT-JEN-RagLinen",
+     "MAT-JEN-RagBurlap",
+     "MAT-JEN-RagPatch",
+     "MAT-JEN-RagEcru",
+     "MAT-JEN-RagStitch",
+     "MAT-JEN-RagHem"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     },
+     {
+      "name": "rag_plainweave_normal",
+      "mime": "image/jpeg",
+      "bytes": 59638
+     },
+     {
+      "name": "rag_plainweave_albedo",
+      "mime": "image/jpeg",
+      "bytes": 17814
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 52,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 20
+   },
+   "unrigged": {
+    "path": "public/models/guenevera.glb",
+    "bytes": 772468,
+    "md5": "5532201959f74561362dc16800c35b1c",
+    "sha256": "85415615b809f1fc5c532bef881bd0fc4bac4a78bbf097958d98b694b8bfae7d",
+    "triangles": 17991,
+    "vertices": 13610,
+    "primitives": 20,
+    "meshes": 2,
+    "skins": 0,
+    "animations": 0,
+    "cameras": 0,
+    "lights": false,
+    "bbox_min": [
+     -0.2584,
+     0.0011,
+     -0.2024
+    ],
+    "bbox_max": [
+     0.2577,
+     1.678,
+     0.2114
+    ],
+    "materials": [
+     "MAT-JEN-Skin",
+     "MAT-JEN-Lips",
+     "MAT-JEN-Lid",
+     "MAT-JEN-EyeWhite",
+     "MAT-JEN-Iris",
+     "MAT-JEN-Cornea",
+     "MAT-JEN-Crease",
+     "MAT-JEN-Eyelash",
+     "MAT-JEN-Brow",
+     "MAT-JEN-HairLow",
+     "MAT-JEN-Hair",
+     "MAT-JEN-HairLight",
+     "MAT-JEN-Gold",
+     "MAT-JEN-GoldBright",
+     "MAT-JEN-RagLinen",
+     "MAT-JEN-RagBurlap",
+     "MAT-JEN-RagPatch",
+     "MAT-JEN-RagEcru",
+     "MAT-JEN-RagStitch",
+     "MAT-JEN-RagHem"
+    ],
+    "images": [
+     {
+      "name": "ic_face_skin_normal",
+      "mime": "image/jpeg",
+      "bytes": 21607
+     },
+     {
+      "name": "ic_face_skin_detail",
+      "mime": "image/jpeg",
+      "bytes": 20410
+     },
+     {
+      "name": "ic_face_lips_normal",
+      "mime": "image/jpeg",
+      "bytes": 17700
+     },
+     {
+      "name": "ic_face_lips_color",
+      "mime": "image/jpeg",
+      "bytes": 17558
+     },
+     {
+      "name": "ic_face_iris_brown",
+      "mime": "image/jpeg",
+      "bytes": 27606
+     },
+     {
+      "name": "rag_plainweave_normal",
+      "mime": "image/jpeg",
+      "bytes": 59638
+     },
+     {
+      "name": "rag_plainweave_albedo",
+      "mime": "image/jpeg",
+      "bytes": 17814
+     }
+    ],
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 52,
+    "unreferenced_vertices": 0,
+    "uv_primitives": 20,
+    "sceneRoots": [
+     "BODY_guenevera",
+     "RAG_guenevera"
+    ]
+   },
+   "material_slots": [
+    "MAT-JEN-Skin",
+    "MAT-JEN-Lips",
+    "MAT-JEN-Lid",
+    "MAT-JEN-EyeWhite",
+    "MAT-JEN-Iris",
+    "MAT-JEN-Cornea",
+    "MAT-JEN-Crease",
+    "MAT-JEN-Eyelash",
+    "MAT-JEN-Brow",
+    "MAT-JEN-HairLow",
+    "MAT-JEN-Hair",
+    "MAT-JEN-HairLight",
+    "MAT-JEN-Gold",
+    "MAT-JEN-GoldBright",
+    "MAT-JEN-RagLinen",
+    "MAT-JEN-RagBurlap",
+    "MAT-JEN-RagPatch",
+    "MAT-JEN-RagEcru",
+    "MAT-JEN-RagStitch",
+    "MAT-JEN-RagHem"
+   ],
+   "material_slot_count": 20,
+   "joints": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "cape",
+    "neck",
+    "head",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "upperArmR",
+    "foreArmR",
+    "handR",
+    "thighL",
+    "shinL",
+    "footL",
+    "thighR",
+    "shinR",
+    "footR"
+   ],
+   "joint_count": 19,
+   "embedded_textures": [
+    {
+     "name": "ic_face_skin_normal",
+     "mime": "image/jpeg",
+     "bytes": 21607
+    },
+    {
+     "name": "ic_face_skin_detail",
+     "mime": "image/jpeg",
+     "bytes": 20410
+    },
+    {
+     "name": "ic_face_lips_normal",
+     "mime": "image/jpeg",
+     "bytes": 17700
+    },
+    {
+     "name": "ic_face_lips_color",
+     "mime": "image/jpeg",
+     "bytes": 17558
+    },
+    {
+     "name": "ic_face_iris_brown",
+     "mime": "image/jpeg",
+     "bytes": 27606
+    },
+    {
+     "name": "rag_plainweave_normal",
+     "mime": "image/jpeg",
+     "bytes": 59638
+    },
+    {
+     "name": "rag_plainweave_albedo",
+     "mime": "image/jpeg",
+     "bytes": 17814
+    }
+   ],
+   "texture_bytes": 182333,
+   "weights": {
+    "max_influences": 4,
+    "unweighted": 0,
+    "worst_sum_error": 1.1548399925231934e-07,
+    "second_set": false,
+    "source_vertices": 9400,
+    "blended_vertices": 3866,
+    "unweighted_body": 0,
+    "unweighted_rag": 0,
+    "both_meshes_skinned": true,
+    "joints": 19,
+    "skins": 1,
+    "skin_name": "RIG_guenevera",
+    "meshes_skinned": 2
+   },
+   "deformation": {
+    "stride and guard": {
+     "p99": 1.281,
+     "max": 2.102
+    },
+    "deep bend": {
+     "p99": 1.412,
+     "max": 1.941
+    }
+   },
+   "normals_audit": {
+    "degenerate_triangles": 0,
+    "bad_normals": 0,
+    "normals_against_face": 52,
+    "unreferenced_vertices": 0,
+    "note": "audit_mesh on the re-imported merged GLBs; normals_against_face diagnostic only"
+   },
+   "geometry_audit": {
+    "open_parts": [
+     "eye1_iris",
+     "eye1_cornea",
+     "eye1_upperlid",
+     "eye1_lowerlid",
+     "eye-1_iris",
+     "eye-1_cornea",
+     "eye-1_upperlid",
+     "eye-1_lowerlid",
+     "lips"
+    ],
+    "edge_defects": {
+     "body": {
+      "boundary": 0,
+      "shared_by_3_or_more": 10
+     },
+     "head": {
+      "boundary": 0,
+      "shared_by_3_or_more": 6
+     },
+     "eye1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_iris": {
+      "boundary": 18,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_cornea": {
+      "boundary": 14,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_upperlid": {
+      "boundary": 30,
+      "shared_by_3_or_more": 0
+     },
+     "eye-1_lowerlid": {
+      "boundary": 24,
+      "shared_by_3_or_more": 0
+     },
+     "lips": {
+      "boundary": 64,
+      "shared_by_3_or_more": 0
+     }
+    },
+    "doubled_faces_removed": {},
+    "hidden_triangles_removed": {},
+    "note": ""
+   },
+   "checks": {
+    "allChecks": true,
+    "detail": {
+     "1 mesh and 1 skin": true,
+     "19 joints": true,
+     "at least 11 primitives": true,
+     "every slot exported": true,
+     "12000-18000 triangles": true,
+     "250 kB-1.5 MB": true,
+     "textures at most 450 kB": true,
+     "no clips, cameras, lights": true,
+     "lowest point at 0 (5 mm)": true,
+     "bbox height (20 mm)": true,
+     "weights": true,
+     "clean triangles and normals": true,
+     "uvs everywhere": true,
+     "unrigged has no skin": true
+    }
+   },
+   "failures": [],
+   "parts_triangles": {
+    "body": 3099,
+    "footL": 260,
+    "footR": 260,
+    "handL_palm": 140,
+    "handL_index": 66,
+    "handL_middle": 66,
+    "handL_ring": 66,
+    "handL_little": 66,
+    "handL_thumb": 56,
+    "handR_palm": 140,
+    "handR_index": 66,
+    "handR_middle": 66,
+    "handR_ring": 66,
+    "handR_little": 66,
+    "handR_thumb": 56,
+    "head": 2500,
+    "eye1_white": 196,
+    "eye1_iris": 126,
+    "eye1_cornea": 70,
+    "eye1_upperlid": 72,
+    "eye1_lowerlid": 40,
+    "eye1_lidrolU": 100,
+    "eye1_lidrolL": 84,
+    "eye1_lashlineU": 84,
+    "eye1_crease": 84,
+    "eye1_lashU00": 19,
+    "eye1_lashU01": 19,
+    "eye1_lashU02": 19,
+    "eye1_lashU03": 19,
+    "eye1_lashU04": 19,
+    "eye1_lashU05": 19,
+    "eye1_lashU06": 19,
+    "eye1_lashU07": 19,
+    "eye1_lashU08": 19,
+    "eye1_lashL00": 19,
+    "eye1_lashL01": 19,
+    "eye1_lashL02": 19,
+    "eye1_lashL03": 19,
+    "eye1_lashL04": 19,
+    "eye1_brow": 96,
+    "eye-1_white": 196,
+    "eye-1_iris": 126,
+    "eye-1_cornea": 70,
+    "eye-1_upperlid": 72,
+    "eye-1_lowerlid": 40,
+    "eye-1_lidrolU": 100,
+    "eye-1_lidrolL": 84,
+    "eye-1_lashlineU": 84,
+    "eye-1_crease": 84,
+    "eye-1_lashU00": 19,
+    "eye-1_lashU01": 19,
+    "eye-1_lashU02": 19,
+    "eye-1_lashU03": 19,
+    "eye-1_lashU04": 19,
+    "eye-1_lashU05": 19,
+    "eye-1_lashU06": 19,
+    "eye-1_lashU07": 19,
+    "eye-1_lashU08": 19,
+    "eye-1_lashL00": 19,
+    "eye-1_lashL01": 19,
+    "eye-1_lashL02": 19,
+    "eye-1_lashL03": 19,
+    "eye-1_lashL04": 19,
+    "eye-1_brow": 96,
+    "lips": 480,
+    "hair_cap": 420,
+    "hair_A1_00": 66,
+    "hair_A1_01": 66,
+    "hair_A1_02": 66,
+    "hair_A1_03": 66,
+    "hair_A1_04": 66,
+    "hair_A-1_00": 66,
+    "hair_A-1_01": 66,
+    "hair_A-1_02": 66,
+    "hair_A-1_03": 66,
+    "hair_A-1_04": 66,
+    "hair_B1_00": 66,
+    "hair_B1_01": 66,
+    "hair_B1_02": 66,
+    "hair_B1_03": 66,
+    "hair_B1_04": 66,
+    "hair_B1_05": 66,
+    "hair_B1_06": 66,
+    "hair_B-1_00": 66,
+    "hair_B-1_01": 66,
+    "hair_B-1_02": 66,
+    "hair_B-1_03": 66,
+    "hair_B-1_04": 66,
+    "hair_B-1_05": 66,
+    "hair_B-1_06": 66,
+    "hair_C1_00": 66,
+    "hair_C1_01": 66,
+    "hair_C1_02": 66,
+    "hair_C1_03": 66,
+    "hair_C-1_00": 66,
+    "hair_C-1_01": 66,
+    "hair_C-1_02": 66,
+    "hair_C-1_03": 66,
+    "hair_wisp1_00": 38,
+    "hair_wisp1_01": 38,
+    "hair_wisp1_02": 38,
+    "hair_wisp-1_00": 38,
+    "hair_wisp-1_01": 38,
+    "hair_wisp-1_02": 38,
+    "collar": 256,
+    "collar_rim0": 192,
+    "collar_rim1": 192,
+    "collar_bead": 192,
+    "collar_clasp": 48,
+    "collar_clasp2": 48,
+    "cuffL": 144,
+    "cuffL_rim0": 108,
+    "cuffL_rim1": 108,
+    "cuff_studL": 42,
+    "cuffR": 144,
+    "cuffR_rim0": 108,
+    "cuffR_rim1": 108,
+    "cuff_studR": 42,
+    "rag_bust_wrap": 1172,
+    "rag_binding_strip": 476,
+    "rag_hip_skirt": 1284,
+    "rag_patch_front": 68,
+    "rag_patch_front_stitch_00": 8,
+    "rag_patch_front_stitch_01": 8,
+    "rag_patch_front_stitch_02": 8,
+    "rag_patch_front_stitch_03": 8,
+    "rag_patch_front_stitch_04": 8,
+    "rag_patch_front_stitch_05": 8,
+    "rag_patch_front_stitch_06": 8,
+    "rag_patch_front_stitch_07": 8,
+    "rag_patch_front_stitch_08": 8,
+    "rag_patch_front_stitch_09": 8,
+    "rag_patch_front_stitch_10": 8,
+    "rag_patch_front_stitch_11": 8,
+    "rag_patch_front_stitch_12": 8,
+    "rag_patch_front_stitch_13": 8,
+    "rag_patch_back": 56,
+    "rag_patch_back_stitch_00": 8,
+    "rag_patch_back_stitch_01": 8,
+    "rag_patch_back_stitch_02": 8,
+    "rag_patch_back_stitch_03": 8,
+    "rag_patch_back_stitch_04": 8,
+    "rag_patch_back_stitch_05": 8,
+    "rag_patch_back_stitch_06": 8,
+    "rag_patch_back_stitch_07": 8,
+    "rag_patch_back_stitch_08": 8,
+    "rag_patch_back_stitch_09": 8,
+    "rag_patch_back_stitch_10": 8,
+    "rag_patch_back_stitch_11": 8,
+    "rag_fray_00": 20,
+    "rag_fray_01": 20,
+    "rag_fray_02": 20,
+    "rag_fray_03": 20,
+    "rag_fray_04": 20,
+    "rag_fray_05": 20,
+    "rag_fray_06": 20,
+    "rag_fray_07": 20,
+    "rag_fray_08": 20,
+    "rag_fray_09": 20,
+    "rag_fray_10": 20,
+    "rag_fray_11": 20,
+    "rag_fray_12": 20,
+    "rag_fray_13": 20
+   },
+   "preview": {
+    "path": "docs/visuals/character_guenevera_preview.png",
+    "bytes": 3749177,
+    "md5": "05a8cef9ce26d22ef642b881e865d24e",
+    "sha256": "319f714ac8d1a143cabc54dc4848e6f9aed0c30718445d66d6dc676a57590529",
+    "tiles": [
+     "front",
+     "threequarter",
+     "back",
+     "detail"
+    ],
+    "size": [
+     1860,
+     1760
+    ]
+   },
+   "silhouette": "Sunlit warm-tan adult favourite (30): 1.66 m slender-athletic hourglass with softly defined oval face, straight narrow nose, full lips, blue-grey eyes and ash-blonde layered shoulder-length hair built from individually laid clumped locks with honey-dark underlayers and pale sun-lit strands. Modestly dressed in opaque, weathered hand-made rags: a coarse bone-beige linen bust wrap with irregular torn edges and compression ridges covers both breasts, crossed diagonally by a dark grey-brown burlap binding strip; a separate solid burlap hip skirt falls in hanging pleats to a ragged torn mid-thigh hem, darning-patched at the front hip and back, with crossed hand stitches and loose frayed flax yarn at the hem. Relaxed open hands; neck, shoulders, arms, midriff and legs remain bare skin. Retains her slim pale-gold slave collar with burnished rim and clasp stud and matching slender wrist cuffs. Face/hair follow the user's primary three-view reference (ash-blonde, blue-grey). No explicit anatomy patches are present; the opaque cloth covers the bust and pelvic region in every preview and pose.",
+   "costume_parts": [
+    "opaque bone-beige coarse linen bust wrap with torn edges and compression ridges",
+    "opaque dark grey-brown burlap diagonal binding strip across the bust",
+    "opaque tattered burlap hip skirt with asymmetric ragged hem and hanging pleats",
+    "raw ecru darning patch hand-stitched on the front-left hip",
+    "dark umber repair patch hand-stitched on the back-right hip",
+    "loose frayed flax yarn along the torn hem",
+    "slim pale-gold slave collar with burnished rim and clasp stud",
+    "slim pale-gold wrist cuffs"
+   ],
+   "anatomy_features": [
+    "none exposed in the clothed state: opaque woven rags cover the bust and pelvic region in every view and pose",
+    "sculpted face with carved mouth and pigmented lips, blue-grey iris textures, layered ash-blonde hair, open relaxed hands"
+   ],
+   "embedded_texture_bytes": 182333,
+   "open_parts": [
+    "eye1_iris",
+    "eye1_cornea",
+    "eye1_upperlid",
+    "eye1_lowerlid",
+    "eye-1_iris",
+    "eye-1_cornea",
+    "eye-1_upperlid",
+    "eye-1_lowerlid",
+    "lips"
+   ],
+   "edge_defects": {
+    "body": {
+     "boundary": 0,
+     "shared_by_3_or_more": 10
+    },
+    "head": {
+     "boundary": 0,
+     "shared_by_3_or_more": 6
+    },
+    "eye1_iris": {
+     "boundary": 18,
+     "shared_by_3_or_more": 0
+    },
+    "eye1_cornea": {
+     "boundary": 14,
+     "shared_by_3_or_more": 0
+    },
+    "eye1_upperlid": {
+     "boundary": 30,
+     "shared_by_3_or_more": 0
+    },
+    "eye1_lowerlid": {
+     "boundary": 24,
+     "shared_by_3_or_more": 0
+    },
+    "eye-1_iris": {
+     "boundary": 18,
+     "shared_by_3_or_more": 0
+    },
+    "eye-1_cornea": {
+     "boundary": 14,
+     "shared_by_3_or_more": 0
+    },
+    "eye-1_upperlid": {
+     "boundary": 30,
+     "shared_by_3_or_more": 0
+    },
+    "eye-1_lowerlid": {
+     "boundary": 24,
+     "shared_by_3_or_more": 0
+    },
+    "lips": {
+     "boundary": 64,
+     "shared_by_3_or_more": 0
+    }
+   },
+   "mesh_names": [
+    "BODY_guenevera",
+    "RAG_guenevera"
+   ],
+   "t84_single_model_row": {
+    "id": "guenevera",
+    "state": "single-model BODY+RAG; runtime hides RAG_guenevera on Mob Rip; t88 FACE-02 donor skin bound to Skin+Lid",
+    "rigged": {
+     "path": "public/models/rigged/guenevera_rigged.glb",
+     "bytes": 1030764,
+     "md5": "f33abb44dd0b421a7f100596167c5a0d",
+     "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+     "tris": 17991,
+     "verts": 13610,
+     "prims": 20,
+     "meshes": 1
+    },
+    "unrigged": {
+     "path": "public/models/guenevera.glb",
+     "bytes": 772468,
+     "md5": "5532201959f74561362dc16800c35b1c",
+     "sha256": "85415615b809f1fc5c532bef881bd0fc4bac4a78bbf097958d98b694b8bfae7d",
+     "tris": 17991,
+     "verts": 13610,
+     "prims": 20,
+     "meshes": 1,
+     "sceneRoots": [
+      "BODY_guenevera",
+      "RAG_guenevera"
+     ]
+    },
+    "md5": "f33abb44dd0b421a7f100596167c5a0d",
+    "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+    "bytes": 1030764,
+    "tris": 17991,
+    "verts": 13610,
+    "prims": 20,
+    "texBytes": 182333,
+    "meshNames": [
+     "BODY_guenevera",
+     "RAG_guenevera"
+    ],
+    "meshStats": {
+     "BODY_guenevera": {
+      "prims": 14,
+      "tris": 14447,
+      "verts": 10261
+     },
+     "RAG_guenevera": {
+      "prims": 6,
+      "tris": 3544,
+      "verts": 3349
+     }
+    },
+    "skin": {
+     "name": "RIG_guenevera",
+     "skins": 1,
+     "joints": 19,
+     "bothMeshesSkinned": true,
+     "maxInfluences": 4,
+     "unweightedBody": 0,
+     "unweightedRag": 0
+    },
+    "deform": {
+     "stride and guard": {
+      "p99": 1.281,
+      "max": 2.102
+     },
+     "deep bend": {
+      "p99": 1.412,
+      "max": 1.941
+     }
+    },
+    "audit": {
+     "failures": [],
+     "allChecks": true,
+     "source": "kit.audit of identical unsplit geometry + merged-node/weights validation",
+     "checks": {
+      "1 mesh and 1 skin": true,
+      "19 joints": true,
+      "at least 11 primitives": true,
+      "every slot exported": true,
+      "12000-18000 triangles": true,
+      "250 kB-1.5 MB": true,
+      "textures at most 450 kB": true,
+      "no clips, cameras, lights": true,
+      "lowest point at 0 (5 mm)": true,
+      "bbox height (20 mm)": true,
+      "weights": true,
+      "clean triangles and normals": true,
+      "uvs everywhere": true,
+      "unrigged has no skin": true
+     }
+    },
+    "preview": {
+     "path": "docs/visuals/character_guenevera_preview.png",
+     "bytes": 3749177,
+     "md5": "05a8cef9ce26d22ef642b881e865d24e",
+     "sha256": "319f714ac8d1a143cabc54dc4848e6f9aed0c30718445d66d6dc676a57590529"
+    },
+    "deleted": [
+     "public/models/rigged/guenevera_bare_rigged.glb",
+     "public/models/guenevera_bare.glb",
+     "docs/visuals/character_guenevera_bare_preview.png"
+    ],
+    "script": "scripts/blender/immersive_cast_slave_guenevera.py",
+    "scriptDigest": {
+     "path": "scripts/blender/immersive_cast_slave_guenevera.py",
+     "bytes": 3729,
+     "md5": "d57dee2b8505ae14159db8c624ff5e49",
+     "sha256": "963e2e946e2d813598cbf2127455b4bcaa81a92ae666444d8c433ab727404e81"
+    },
+    "textureSource": {
+     "role": "Skin and Lid albedo + normal",
+     "source": "GIMP t49 ic_face_skin_detail_512.jpg + ic_face_skin_normal_512.jpg",
+     "donorManifest": "docs/blender/immersive_cast_face_manifest.json",
+     "images": [
+      {
+       "name": "ic_face_skin_normal",
+       "mime": "image/jpeg",
+       "bytes": 21607
+      },
+      {
+       "name": "ic_face_skin_detail",
+       "mime": "image/jpeg",
+       "bytes": 20410
+      },
+      {
+       "name": "ic_face_lips_normal",
+       "mime": "image/jpeg",
+       "bytes": 17700
+      },
+      {
+       "name": "ic_face_lips_color",
+       "mime": "image/jpeg",
+       "bytes": 17558
+      },
+      {
+       "name": "ic_face_iris_brown",
+       "mime": "image/jpeg",
+       "bytes": 27606
+      },
+      {
+       "name": "rag_plainweave_normal",
+       "mime": "image/jpeg",
+       "bytes": 59638
+      },
+      {
+       "name": "rag_plainweave_albedo",
+       "mime": "image/jpeg",
+       "bytes": 17814
+      }
+     ],
+     "textureBytes": 182333
+    },
+    "t88": {
+     "face02": "t49 donor skin albedo/normal on Guenevera Skin and Lid; donor-native repeating UV; lips + brown iris retained",
+     "riggedSha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049"
+    }
+   },
+   "t88": {
+    "task": "t88 FACE-02",
+    "skin_slots": [
+     "MAT-JEN-Skin",
+     "MAT-JEN-Lid"
+    ],
+    "donors": [
+     "public/textures/immersive-cast/faces/ic_face_skin_detail_512.jpg",
+     "public/textures/immersive-cast/faces/ic_face_skin_normal_512.jpg"
+    ],
+    "embedded_images": [
+     "ic_face_skin_normal",
+     "ic_face_skin_detail",
+     "ic_face_lips_normal",
+     "ic_face_lips_color",
+     "ic_face_iris_brown",
+     "rag_plainweave_normal",
+     "rag_plainweave_albedo"
+    ],
+    "texture_bytes": 182333,
+    "note": "Guenevera clothed Skin and Lid now bind GIMP t49 donor skin albedo+normal with donor-native repeating UVs; tonal bright sun-warmed tan; lips+brown iris retained. Merged BODY+RAG re-export and preview refreshed."
+   }
+  }
+ ],
+ "limitations": [
+  "This manifest covers ten adult female characters/states: four clothed ancilla_* with opaque rough-woven rag wraps and skirts; four ancilla_*_bare nude sculpts retaining only permanent jewellery; guenevera clothed with woven breast wrap, binding strip, hip rag, patches and stitches; guenevera_bare fully nude anatomical sculpt. Default clothed states never expose breasts or genitals; *_bare states intentionally show the complete modelled anatomy (areolae/papillae, navel, labia majora/minora/hood/glans) for the post-Humiliation state.",
+  "All ten are stylised SDF/NURBS-like procedural sculpts on the shared low-poly classical figure kit, not photoreal scans. Tone atlases give albedo pores/mottling, normal and roughness detail; donor iris/lip cards improve close-up pigment and surface structure. Hands on bare and guenevera states are modelled fists/fingers from the shared kit and read blocky in close-up; rag states use kit hands. Hair is sculpted mass geometry.",
+  "t50 face-detail wiring is per family: guenevera and guenevera_bare use the existing modelled eyeballs/lids/lashes/brows and separate lips, now textured with the t49 brown iris card and lips albedo+normal on the bronze tone atlas. The four clothed ancilla_* use kit v2 modelled eyes/lids/lashes/brows and separate lips with t49 bluegrey(alba)/brown(oliva,umbra)/green(bronze) irises, tinted donor skin and lip maps, on original rag/ivory textures. The four ancilla_*_bare (t39 anatomical states) keep their original simpler sculpted eye inlays and tone-atlas skin; t50 wired the t49 lips albedo+normal onto their separate lips relief, no iris donor or full kit v2 eye geometry on these four bare variants. No photographic likeness is claimed; faceted/low-poly forms remain. t88 FACE-02 adds t49 donor skin albedo/normal to clothed guenevera Skin+Lid; tone atlas no longer embedded on that state.",
+  "Anatomy overlays (areola/papilla, navel, vulva, lips) are thin relief patches fused to the skin with rims buried slightly under the surface; they belong to the same single skin and 19-joint skeleton. They are present in guenevera_bare (nude full anatomical sculpt) and in the ancilla_*_bare nude states (t39); the clothed guenevera carries no exposed anatomy patches, and the t38 ancilla_* rag rebuild models none at all (no areola, papilla, vulva or pubic geometry; chest and pelvis are covered by opaque cloth).",
+  "No clips/cameras/lights baked in GLBs. Diagnostic stride and deep bend stretch is stored per entry in deformation; soft shoulder/hip skin and some rag gusset edges can exceed 2x. These are LBS stress diagnostics, not cloth tears; no garment/cloth geometry is simulated, all is rigid-skinned. See each deformation dict for exact p99/max/over-2x groups after t47/t50.",
+  "Rag-covered ancilla_* previews include a caption strip and are taller than the other sheets; doc-referenced paths/hashes/bytes are authoritative. Previews are Cycles renders from re-imported final rigged GLBs, not browser captures.",
+  "Texture payload is recorded per entry in texture_bytes (max budget 450000). guenevera clothed carries t49 donor skin albedo/normal on Skin+Lid (182333 embedded texture bytes total including lips/brown iris and procedural woven maps); bare states omit rags. t50 donor maps are embedded as compressed copies; original t28/t49 files untouched.",
+  "t38 - user direction m01519 'cover up the nudity with some rags': ancilla_alba, ancilla_oliva, ancilla_umbra and ancilla_bronze are rebuilt by scripts/blender/immersive_cast_ancilla_rags.py on the frozen kit as rag-covered adult handmaidens. Each wears an opaque torn rough-woven bust wrap (alba/oliva/umbra also a crossed diagonal band), a ragged hessian or wool hip skirt / torn loincloth wrap from the hips to mid-thigh or knee with frayed irregular hems, darned patches with mending stitches and a twisted wool waist cord; collars and cuffs are plain brass torc / iron fittings, older jewellery and the string loincloth are gone. Bare skin is limited to face, neck, arms, hands, calves and feet. Previews carry an adult age caption strip under the tiles. guenevera (clothed, t29) is unchanged; only guenevera_bare is a nude full anatomical sculpt.",
+  "Rag rebuild limits: cloth is rigid skinned geometry (no cloth simulation); hands are the kit closed-fist hand; the four rag rebuilds embed only two shared donor tiles, ic_face_skin_normal (21607 B), ic_face_skin_detail (20410 B), ic_ivory_linen (51219 B), ic_face_lips_normal (17700 B), ic_face_lips_color (17558 B), ic_face_iris_green (27316 B) - the linen tile is tinted per rag slot colour - and no normal or roughness maps; total embedded texture payload 155810 B per GLB. The result is a stylised classical figure, not a photographic likeness.",
+  "t39 bare states - ancilla_*_bare show the full anatomical sculpt (modelled areolae/papillae, navel, vulva relief) over the same kit body as the rag rebuild; hands remain the kit mittened-fist hand, chest/abdomen triangulation and per-tone mottling come from the shared t25 skin and kit conventions, and deformation residuals for each bare state are recorded in their deformation fields (highest residual: ancilla_oliva_bare stride max 6.06x / deep bend max 7.71x, localised to arm-weighted edges). No dedicated face close-up tile is included in the bare previews.",
+  "t84/t85: single-model roster — each slave GLB carries BODY_<id> + RAG_<id> on one 19-joint skin; the _bare variant GLBs are removed and the Mob Rip hides the RAG_<id> mesh instead of swapping a model."
+ ],
+ "map_sources": "public/textures/immersive-cast/slaves: t28 GIMP living-skin atlases ic_slave_<tone>_skin_1024 / normal_512 / rough_512 per tone; public/textures/immersive-cast/faces: t49 donor lips color+normal and iris bluegrey/brown/green; procedural rag plain-weave maps generated by immersive_cast_slave for guenevera; originals unmodified. Clothed ancilla rag tiles use original public ic_* textures.",
+ "rebuild_command_ancilla_rags": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/immersive_cast_ancilla_rags.py -- ancilla_alba ancilla_oliva ancilla_umbra ancilla_bronze",
+ "rebuild_command_note": "scripts/blender/immersive_cast_slave.py::main() dispatches ancilla_alba/oliva/umbra/bronze to immersive_cast_ancilla_rags.build_one; guenevera and guenevera_bare are still built by immersive_cast_slave.py itself (t29, unchanged).",
+ "render_ancilla_rags": {
+  "engine": "Cycles CPU",
+  "samples": 48,
+  "tile_size": [
+   620,
+   880
+  ],
+  "sheet_size": [
+   1860,
+   1872
+  ],
+  "tiles": [
+   "face detail",
+   "stride and guard pose",
+   "deep bend pose",
+   "front (orthographic)",
+   "side (orthographic)",
+   "back (orthographic)"
+  ],
+  "caption_strip_px": 112,
+  "source": "rigged GLB re-imported into an empty scene; kit.render_preview order: top row face/stride/deep bend, bottom row front/side/back; caption strip appended with Pillow",
+  "output": "docs/visuals/character_<id>_preview.png"
+ },
+ "render_note": "render describes the guenevera / guenevera_bare sheets (t29, unchanged); render_ancilla_rags describes the six-tile captioned ancilla_* sheets (t38).",
+ "rebuild_command_bare": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/immersive_cast_slave.py -- ancilla_alba_bare ancilla_oliva_bare ancilla_umbra_bare ancilla_bronze_bare",
+ "render_bare": {
+  "engine": "Cycles CPU",
+  "samples": 72,
+  "tile_size": [
+   930,
+   880
+  ],
+  "sheet_size": [
+   1860,
+   1760
+  ],
+  "tiles": [
+   "front (orthographic)",
+   "threequarter (orthographic 3/4)",
+   "back (orthographic)",
+   "detail (perspective 88mm: torso/pelvis anatomy window, bust through hips)"
+  ],
+  "source": "rigged GLB re-imported into an empty scene",
+  "output": "docs/visuals/character_<id>_preview.png",
+  "row_order": "top row front | threequarter; bottom row back | detail",
+  "exposure_ev": {
+   "ancilla_alba_bare": -0.75
+  }
+ },
+ "t39_bare_states": {
+  "ids": [
+   "ancilla_alba_bare",
+   "ancilla_oliva_bare",
+   "ancilla_umbra_bare",
+   "ancilla_bronze_bare"
+  ],
+  "state": "after-rip bare nude full anatomical sculpt, permanent jewellery only, no cloth",
+  "builder": "scripts/blender/immersive_cast_slave.py build_core + acc_<tone>(c, bare=True)",
+  "skeleton": "same 19 joints, rest pose and figure height as the matching clothed ancilla_* default"
+ },
+ "t50_face_detail": {
+  "task": "t50",
+  "implemented": "kit.face_material/apply_face_materials pbr face_skin/face_lips/face_iris; S.pbr_material, S.iris_material, S.eyes_jennifer, S.lips;_cast_face_detail; rags mats_for + build_ancilla tile registration",
+  "donor_uv": "t50 fixed iris/lip UVs: register __face_*_donor__ tile 1.0 before caps are authored in slave build_jennifer and clothed rags build_ancilla; MAT-JEN-Iris/Lids palette uses explicit pbr face_iris/face_lips; mercuria keeps its explicit *.3 undo. t88 FACE-02: guenevera clothed Skin+Lid also bind t49 albedo/normal; native repeating UVs in paint_body/head/box_seamless when pbr face_skin.",
+  "iris_tone": {
+   "guenevera": "brown",
+   "guenevera_bare": "brown",
+   "ancilla_alba": "bluegrey",
+   "ancilla_oliva": "brown",
+   "ancilla_umbra": "brown",
+   "ancilla_bronze": "green"
+  },
+  "bare_ancilla_scope": "four ancilla_*_bare rebuilt with t49 lips colour+normal only; original simpler eye inlays and tone-atlas skin retained (no Iris slot or kit v2 eye geometry)",
+  "implementation_note": "lips colour and normal count as two embedded images per bare ancilla; guenevera detailed eyes pre-existed but iris/lip UV registration was fixed in t50."
+ },
+ "t85_single_model_merge": {
+  "merged_from": "docs/blender/.slave_rows/*.json",
+  "removed_bare_ids": [
+   "ancilla_alba_bare",
+   "ancilla_oliva_bare",
+   "ancilla_umbra_bare",
+   "ancilla_bronze_bare",
+   "guenevera_bare"
+  ],
+  "note": "t84/t85: one GLB per slave, meshes BODY_<id> + RAG_<id> on one 19-joint skin; Mob Rip hides RAG_<id>. The _bare GLBs and manifest entries are retired."
+ },
+ "t88_face02": {
+  "task": "t88 FACE-02",
+  "skin_slots": [
+   "MAT-JEN-Skin",
+   "MAT-JEN-Lid"
+  ],
+  "donors": [
+   "public/textures/immersive-cast/faces/ic_face_skin_detail_512.jpg",
+   "public/textures/immersive-cast/faces/ic_face_skin_normal_512.jpg"
+  ],
+  "embedded_images": [
+   "ic_face_skin_normal",
+   "ic_face_skin_detail",
+   "ic_face_lips_normal",
+   "ic_face_lips_color",
+   "ic_face_iris_brown",
+   "rag_plainweave_normal",
+   "rag_plainweave_albedo"
+  ],
+  "texture_bytes": 182333,
+  "note": "Guenevera clothed Skin and Lid now bind GIMP t49 donor skin albedo+normal with donor-native repeating UVs; tonal bright sun-warmed tan; lips+brown iris retained. Merged BODY+RAG re-export and preview refreshed."
+ }
+}

@@ -165,6 +165,7 @@ import { WAVE87_TEXTURES, WAVE87_TEXTURE_KEYS, type Wave87TextureKey } from './w
 import { createLivingAtmosphere } from './world3d/livingAtmosphere';
 import {
   HighResCastLibrary,
+  ancillaModelForSlaveUnit,
   attachHighResClone,
   highResCastHeight,
   liftArenaGearToHighRes,
@@ -2819,16 +2820,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       sign: [string, string];
       accent: string;
     }> = [
-      { theta: 3.05, modelId: 'citizen', height: 1.86, gear: 'rubber_chicken', gearScale: 1.55, gearAt: [0.36, 1.02, 0.22], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
+      { theta: 3.05, modelId: 'guenevera', height: 1.6769, gear: 'rubber_chicken', gearScale: 1.55, gearAt: [0.324, 0.92, 0.199], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
       { theta: 3.34, modelId: 'speculatrix_shade', height: 1.7511, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.35, 0.70, 0.146], sign: ['NO MERCY', 'LAUGH WHILE HE BLEEDS'], accent: '#e6b24a' },
-      { theta: 3.66, modelId: 'citizen', height: 1.89, gear: 'cap_and_bells', gearScale: 1.05, gearAt: [0, 1.7, 0], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
+      { theta: 3.66, modelId: 'ancilla_oliva', height: 1.6738, gear: 'cap_and_bells', gearScale: 1.05, gearAt: [0, 1.506, 0], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
       { theta: 3.96, modelId: 'murmillo_bulwark', height: 1.94, gear: 'thorn_crown', gearScale: 1.05, gearAt: [0, 1.79, 0], sign: ['TEAR HIM APART', 'SIC SEMPER LUSOR'], accent: '#ea6652' },
       { theta: 4.26, modelId: 'praetoria_sentinel', height: 1.9805, gear: 'gilded_manacles', gearScale: 1.25, gearAt: [0.337, 1.447, 0.174], sign: ['MAKE HIM DANCE', 'ANOTHER ROUND'], accent: '#e6b24a' },
-      { theta: 5.12, modelId: 'citizen', height: 1.86, gear: 'shock_collar', gearScale: 1.15, gearAt: [0, 1.58, 0], sign: ['SHAME! SHAME!', 'THE LEDGER REMEMBERS'], accent: '#ea6652' },
+      { theta: 5.12, modelId: 'ancilla_umbra', height: 1.7257, gear: 'shock_collar', gearScale: 1.15, gearAt: [0, 1.466, 0], sign: ['SHAME! SHAME!', 'THE LEDGER REMEMBERS'], accent: '#ea6652' },
       { theta: 5.42, modelId: 'matrona_consort', height: 1.7208, gear: 'rubber_chicken', gearScale: 1.65, gearAt: [0.337, 0.935, 0.206], gearRot: [0, 0.05, -0.18], sign: ['THUMBS DOWN', 'POLLICE VERSO'], accent: '#ea6652' },
       { theta: 5.74, modelId: 'barbarian_warlord', height: 2.02, gear: 'wooden_rudis', gearScale: 1.05, gearAt: [0.351, 0.851, 0.17], sign: ['CRUSH THE CHAMPION', 'DEATH IS A SPECTACLE'], accent: '#e6b24a' },
       { theta: 6.02, modelId: 'retiarius_netcaster', height: 1.8, gear: 'rubber_chicken', gearScale: 1.7, gearAt: [0.331, 0.937, 0.202], gearRot: [0, 0.05, -0.18], sign: ['LAUGH AT THE FALLEN', 'MORS VEL GLORIA'], accent: '#ea6652' },
-      { theta: 6.21, modelId: 'citizen', height: 1.86, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.36, 0.72, 0.15], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
+      { theta: 6.21, modelId: 'ancilla_bronze', height: 1.7521, gear: 'pacifier_scepter', gearScale: 1.2, gearAt: [0.339, 0.678, 0.141], sign: ['BREAD & BLOOD', 'THE MOB WANTS MORE'], accent: '#e6b24a' },
     ];
     const arenaMobGearIds = new Set<string>();
     for (let i = 0; i < arenaMobSpecs.length; i += 1) {
@@ -7156,7 +7157,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // W2-PALACE-01: the Imperator now stands on the front throne dais at
       // world z −3.14, in front of the hall face; the guards flank him there.
       imperatorRig.root.position.set(0, 1.3, -3.14);
-      imperatorRig.root.userData.highResModel = 'executioner';
+      imperatorRig.root.userData.highResModel = 'imperator';
       {
         const stageBox = new THREE.Box3().setFromObject(imperatorRig.root);
         palaceStageRef.current = {
@@ -7360,7 +7361,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           castShadow,
           receiveShadow,
         });
-        rig.root.userData.highResModel = slave.gender === 'female' ? 'vanguard' : 'citizen';
+        rig.root.userData.highResModel = slave.gender === 'female' ? ancillaModelForSlaveUnit('slave_' + slave.id) : 'citizen';
         rig.root.position.set(-8.7 + idx * 0.56, 0, 8.25 + idx * 0.3);
         const bound = slave.id === camp.activeSlaveId;
         addDynLabel(rig.root, slave.name, '#E0B04E', 1.68, bound ? 'Enlisted Slave · Battle-bound' : 'Household Slave');
@@ -7470,7 +7471,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         resolveSovereignRigOptions(camp, castShadow, receiveShadow),
       );
       sovereignRig.root.rotation.y = heroPosRef.current.yaw;
-      sovereignRig.root.userData.highResModel = camp.profile.gender === 'female' ? 'vanguard' : 'citizen';
+      sovereignRig.root.userData.highResModel = camp.profile.gender === 'female' ? 'sovereign_female' : 'sovereign_male';
       const sovereignCtrl = createActorAnimController(sovereignRig, { phaseOffset: 0 });
       rigs.push(sovereignRig);
       allControllers.push(sovereignCtrl);

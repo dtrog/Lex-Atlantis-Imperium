@@ -511,7 +511,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       spouseAgentId: spouseAgent.id,
       spouseName: spouseAgent.name,
     },
-    slaves: [slave],
+    slaves: [slave, { ...slave, id: 'slave_own_spectacle_2', name: 'Crixus' }],
   };
   const nation = campaign.nations[0];
 
@@ -520,24 +520,32 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       category: 'beast_venatio' as const,
       fighter: { kind: 'beast' as const, id: activePet.id, name: activePet.name },
       opponentCount: 2,
+      allyCount: 1,
       purse: 140,
     },
     {
       category: 'child_ludus' as const,
       fighter: { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id },
-      opponentCount: 1,
+      party: [{ kind: 'spouse' as const, id: spouseAgent.id, name: spouseAgent.name }],
+      opponents: [{ kind: 'asylum_wolf' as const }, { kind: 'arena_lion' as const }],
+      opponentCount: 2,
+      allyCount: 2,
       purse: 90,
     },
     {
       category: 'spouse_arena' as const,
       fighter: { kind: 'spouse' as const, id: spouseAgent.id, name: spouseAgent.name },
       opponentCount: 1,
+      allyCount: 1,
       purse: 160,
     },
     {
       category: 'slave_ludus' as const,
       fighter: { kind: 'slave' as const, id: slave.id, name: slave.name },
-      opponentCount: 1,
+      party: [{ kind: 'slave' as const, id: 'slave_own_spectacle_2', name: 'Crixus' }],
+      opponents: [{ kind: 'murmillo' as const }, { kind: 'retiarius' as const }],
+      opponentCount: 2,
+      allyCount: 2,
       purse: 80,
     },
   ];
@@ -545,11 +553,16 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   for (const c of cases) {
     const state = createCombatEncounter(nation, 'gladiator_games', campaign, {
       spectator: true,
-      spectatorBout: { category: c.category, fighter: c.fighter },
+      spectatorBout: {
+        category: c.category,
+        fighter: c.fighter,
+        ...('party' in c ? { party: c.party } : {}),
+        ...('opponents' in c ? { opponents: c.opponents } : {}),
+      },
     });
     assert.equal(state.spectacle, true, `${c.category} is a cinematic spectacle`);
     const allies = state.units.filter((u) => u.faction === 'player');
-    assert.equal(allies.length, 1, `${c.category} fields exactly one own fighter`);
+    assert.equal(allies.length, c.allyCount, `${c.category} fields its chosen own fighters`);
     assert.equal(allies[0].controller, 'npc');
     assert.equal(allies[0].name, c.fighter.name);
     assert.equal(state.units.some((u) => u.id === 'hero'), false);

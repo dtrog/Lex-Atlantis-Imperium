@@ -16,13 +16,14 @@ import type {
   CombatLogEntry,
   CombatState,
   CombatUnit,
+  MadchenFamilicideRecord,
   PolityChronicleEntry,
   SpectatorBout,
   SpectacleInterventionEntry,
   SpectacleInterventionKind,
   SpectacleVerdict,
 } from './types';
-import { hashString } from './beastLabEngine';
+import { consumeSentient, hashString } from './beastLabEngine';
 import { getImperatorMood } from './imperatorTemperament';
 import { recordRemains } from './undertakerEngine';
 import { ARENA_SHOW_TEAM_BUFF_MS } from './arenaShow';
@@ -36,6 +37,25 @@ import { voidEmptyCupOnDose } from './asceticEngine';
 import { VERDICT_HISTORY_CAP, normalizeVerdictHistory, verdictPayout } from './verdictMemory';
 import { canAccessStageFeature } from './progressionGuide';
 import { canUseOffice } from './access';
+import { canonicalRoleGender, createCombatEncounter } from './combatEngine';
+import {
+  MADCHEN_FAMILICIDE_ETHICS,
+  MADCHEN_FAMILICIDE_FEAR,
+  MADCHEN_FAMILICIDE_HEAT,
+  MADCHEN_FAMILICIDE_NOTORIETY,
+  MADCHEN_FAMILICIDE_SUSPICION,
+  MADCHEN_MAX_HEAT,
+  madchenFamilicideReadiness,
+  madchenHeat,
+  withFamilicideActa,
+} from './madchenOperations';
+import { MADCHEN_NOTORIETY_MAX, madchenNotoriety } from './madchenHell';
+import { recordMadchenBloodRiteBout } from './madchenBloodRites';
+import { resolveFamilyExecutionTarget } from './familyRelationships';
+// t40: the rip verb must agree with the arena's own slave-body mapping, so it
+// reads the same deterministic picker the 3D actors use (no engine cycle —
+// livingCast only imports game types and arenaGear).
+import { ancillaModelForSlaveUnit, HIGH_RES_RAG_MESH_PREFIX, type HighResModelId } from '../components/world3d/livingCast';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -409,6 +429,96 @@ export function spectacleDose(
   return { campaign: next, combat: settledCombat, ok: true, message: doseText };
 }
 
+/**
+ * Every living slave_* combat unit on the sand wearing one of the seven t84
+ * slave GLBs — the Humiliations clothes-rip targets. Each GLB carries two
+ * skinned meshes (BODY_<id> + RAG_<id> on one skin); the rip hides the RAG
+ * mesh on the live clone. Mirrors the arena's own mapping (slave_ prefix +
+ * non-male gender -> `ancillaModelForSlaveUnit`).
+ */
+export interface SpectacleRipWearer {
+  unitId: string;
+  modelId: HighResModelId;
+  /** Node name of the removable gown mesh inside the merged slave GLB. */
+  ragMesh: string;
+  name: string;
+}
+
+export function spectacleRipWearers(combat: CombatState): SpectacleRipWearer[] {
+  const wearers: SpectacleRipWearer[] = [];
+  for (const unit of combat.units) {
+    if (!(unit.hp > 0) || !unit.id.startsWith('slave_')) continue;
+    if (canonicalRoleGender(unit.roleTag, unit.gender) === 'male') continue;
+    const modelId = ancillaModelForSlaveUnit(unit.id);
+    wearers.push({ unitId: unit.id, modelId, ragMesh: HIGH_RES_RAG_MESH_PREFIX + '_' + modelId, name: unit.name });
+  }
+  return wearers;
+}
+
+/**
+ * The slave_* combat unit currently wearing the Mercuria body on the sand —
+ * kept for the t40 callers that only know her. Returns the first living
+ * match, or null when no Mercuria fights this bout.
+ */
+export function spectacleMercuriaWearerId(combat: CombatState): string | null {
+  return spectacleRipWearers(combat).find((wearer) => wearer.modelId === 'mercuria')?.unitId ?? null;
+}
+
+/**
+ * Humiliations clothes-rip (t40 Mercuria, t43 Jovia, t84 merged slave GLBs):
+ * the mob tears the gown away and she finishes the bout bare. A free,
+ * once-per-unit verb — the crowd lifts and the sand keeps the state:
+ * `spectacleRippedUnitIds` drives the idempotence guard here and tells the
+ * arena to hide the RAG_<id> mesh on the live clone (no model swap). No stat
+ * change: the humiliation is the effect.
+ *
+ * `unitId` names the wearer to strip (the `arena-overlay-rip-<unitId>`
+ * button). When omitted the first rippable wearer is taken, which is the
+ * original t40 Mercuria call path.
+ */
+export function spectacleRipClothes(
+  campaign: CampaignState,
+  combat: CombatState,
+  unitId?: string,
+): SpectacleInterventionResult {
+  const bout = combat.spectatorBout;
+  if (!bout && !combat.arenaShow) {
+    return { campaign, combat, ok: false, message: 'No spectacle fight in progress.' };
+  }
+  if (combat.phase === 'victory' || combat.phase === 'defeat') {
+    return { campaign, combat, ok: false, message: 'The sand has already settled.' };
+  }
+  const wearers = spectacleRipWearers(combat);
+  const wearer = unitId ? wearers.find((candidate) => candidate.unitId === unitId) : wearers[0];
+  if (!wearer) {
+    return {
+      campaign,
+      combat,
+      ok: false,
+      message: unitId ? 'That slave is not wearing a tearable gown on the sand.' : 'Mercuria is not on the sand.',
+    };
+  }
+  const already = combat.spectacleRippedUnitIds ?? [];
+  if (already.includes(wearer.unitId)) {
+    return { campaign, combat, ok: false, message: `${wearer.name} already fights bare — there is nothing left to tear.` };
+  }
+  const text = `${wearer.name} is stripped before the tiers — the mob roars as the gown comes away.`;
+  const entry: CombatLogEntry = {
+    id: `log_spectacle_${combat.turn}_${combat.logs.length}`,
+    turn: combat.turn,
+    text,
+    tone: 'combo',
+  };
+  const nextCombat: CombatState = {
+    ...combat,
+    logs: [entry, ...combat.logs].slice(0, 14),
+    spectacleRippedUnitIds: [...already, wearer.unitId],
+  };
+  return { campaign, combat: nextCombat, ok: true, message: text };
+}
+
+
+
 /** Sabotage the opponent mid-spectacle with chemicals, drink, or the comfort district. */
 export function spectacleSabotage(
   campaign: CampaignState,
@@ -699,6 +809,9 @@ export function spectacleInterventionAvailable(
         );
       case 'buy_mob':
         return SPECTACLE_INTERVENTION_COSTS.mob_laurels;
+      case 'rip_clothes':
+        // The mob tears the gown for free — the scandal is the price.
+        return 0;
     }
   })();
 
@@ -750,6 +863,13 @@ export function spectacleInterventionAvailable(
       ) {
         return deny('The comfort district is closed under this Imperator.');
       }
+      return { available: true, reason: null, cost };
+    }
+    case 'rip_clothes': {
+      const wearer = spectacleRipWearers(combat).find(
+        (candidate) => !(combat.spectacleRippedUnitIds ?? []).includes(candidate.unitId),
+      );
+      if (!wearer) return deny('No clothed slave stands on the sand.');
       return { available: true, reason: null, cost };
     }
   }
@@ -1124,15 +1244,40 @@ export function spectacleVerdict(
         cause: 'slain by the sovereign\u2019s thumbs on the sand',
       });
     }
-    const remembered = withVerdictMemory(next, {
+    // Wave 103 (Lane C, E3) — the family-execution bout: the thumbs-down IS
+    // the public execution. `settleMadchenFamilicideSpectacle` is the single
+    // writer for the family-target removal, the notoriety/heat/ethics/standing
+    // books, the `familicide` deed and the Acta "Public execution" headline.
+    // The target's body is still queued by `applyArenaOutcomePost` (the
+    // Mädchen card's remains path) — this helper writes no second remains.
+    const family = combat.spectatorBout?.familicide;
+    let familySettled = false;
+    let remembered = withVerdictMemory(next, {
       choice,
       fallenNames: fallen ? [fallen.name] : [],
       fighter: combat.spectatorBout?.fighter?.name,
       executionDeed: !madchenUnterkind,
     });
-    const outcomeText = `The thumbs turn down — ${name} is finished on the sand and given to the Libitinarius.`;
+    if (family && !family.settled && combat.spectatorBout) {
+      // After the verdict memory, so the Acta "Public execution" headline is
+      // the newest entry the city reads.
+      const settlement = settleMadchenFamilicideSpectacle(remembered, combat);
+      if (settlement.settled) {
+        remembered = settlement.state;
+        familySettled = true;
+      }
+    }
+    const outcomeText = familySettled
+      ? `The thumbs turn down — ${name} is publicly executed on the sand before the tiers.`
+      : `The thumbs turn down — ${name} is finished on the sand and given to the Libitinarius.`;
+    const verdictCombat: CombatState = familySettled && combat.spectatorBout?.familicide
+      ? {
+          ...combat,
+          spectatorBout: { ...combat.spectatorBout, familicide: { ...combat.spectatorBout.familicide, settled: true } },
+        }
+      : combat;
     const nextCombat = pushSpectacleLog(
-      { ...combat, spectacleVerdict: 'slay', spectacleVerdictPayout: payout },
+      { ...verdictCombat, spectacleVerdict: 'slay', spectacleVerdictPayout: payout },
       outcomeText,
       'warning',
       'log_verdict'
@@ -1172,4 +1317,178 @@ export function spectacleVerdict(
     ok: true,
     message: outcomeText,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 103 (Lane C, E3) — the public family execution on the sand             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The card a family execution rides on: the lethal public blood game. The
+ * category only names the card; the enemy slot is the chosen family target
+ * (see createMadchenFamilicideCombat), not the category's default opponent.
+ */
+export const MADCHEN_FAMILICIDE_BOUT_CATEGORY = 'cruelty_match' as const;
+
+/** Stable per-bout key: one family execution per (cycle, Mädchen, target). */
+export function madchenFamilicideBoutId(campaign: CampaignState, heirId: string, targetId: string): string {
+  return `madchen_familicide_bout_${campaign.cycle}_${heirId}_${targetId}`;
+}
+
+export interface MadchenFamilicideCombatResult {
+  ok: boolean;
+  reason: string;
+  combat?: CombatState;
+}
+
+/**
+ * Build the spectacle bout: her own Mädchen against the chosen family target,
+ * behind the SAME gate as the covert killing (Berserk ≥ 95 + failing keeper +
+ * a bastard child or the consort — the Imperator and legitimate heirs are
+ * refused by `madchenFamilicideReadiness`).
+ *
+ * This is the createCombatEncounter special-case for E3: `createCombatEncounter`
+ * already fields a Mädchen's chosen victim alone in the enemy slot (the
+ * Unterkind First Blood card). Here the same card shape carries
+ * `spectatorBout.familicide`, the victim is the family target, and the enemy
+ * unit is renamed/re-roled from "Unterkind Branded Child" to the family
+ * target. Nothing is charged or changed yet: the killing resolves at the
+ * thumbs-down (`settleMadchenFamilicideSpectacle`, called by `spectacleVerdict`).
+ */
+export function createMadchenFamilicideCombat(
+  campaign: CampaignState,
+  heirId: string,
+  targetId: string
+): MadchenFamilicideCombatResult {
+  const readiness = madchenFamilicideReadiness(campaign, heirId, targetId);
+  const target = readiness.target;
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  const nation = campaign.nations[0];
+  if (!readiness.ok || !target || !heir) {
+    return { ok: false, reason: readiness.reason || 'No such family target in the house.' };
+  }
+  if (!nation) return { ok: false, reason: 'No nation to host an arena card.' };
+
+  const boutId = madchenFamilicideBoutId(campaign, heirId, targetId);
+  const bout: SpectatorBout = {
+    category: MADCHEN_FAMILICIDE_BOUT_CATEGORY,
+    fighter: { kind: 'madchen', id: heirId, name: heir.name, heirId },
+    boutId,
+    victim: { kind: target.kind === 'spouse' ? 'spouse' : 'bastard', id: target.id, name: target.name },
+    familicide: {
+      heirId,
+      targetId: target.id,
+      targetKind: target.kind,
+      targetName: target.name,
+      boutId,
+    },
+  };
+  const raw = createCombatEncounter(nation, 'gladiator_games', campaign, {
+    spectator: true,
+    spectatorBout: bout,
+  });
+  // createCombatEncounter fields the Mädchen's victim in the enemy slot with
+  // the Unterkind identity. Re-role that one enemy to the family target; its
+  // calibrated body (52 hp scaled to her live attack) stays the same card.
+  const units = raw.units.map((unit) =>
+    unit.faction !== 'enemy'
+      ? unit
+      : {
+          ...unit,
+          name: target.name,
+          roleTag: target.kind === 'spouse' ? 'Consort — Family Execution' : 'Bastard — Family Execution',
+        }
+  );
+  return { ok: true, reason: `Public execution staged: ${heir.name} vs ${target.name}`, combat: { ...raw, units } };
+}
+
+export interface MadchenFamilicideSpectacleSettlement {
+  state: CampaignState;
+  settled: boolean;
+  message: string;
+}
+
+/**
+ * Settle a family-execution bout at the thumbs-down (`slay`). Idempotent per
+ * `boutId`: a bout already marked `familicide.settled`, or a Mädchen ledger
+ * already holding that spectacle bout, settles nothing twice.
+ *
+ * On settlement: the target (bastard heir or consort) is removed through
+ * `consumeSentient` (no remains here — `applyArenaOutcomePost` queues the
+ * public body for the Mädchen card); +25 notoriety, +20 heat, −20 ethics,
+ * −10 dynasty standing (`imperialSuspicion` +10), +10 `dynasty.fear`; the
+ * blood rite is fed (`slay`, deduped by boutId so the arena settlement's own
+ * call is a no-op); a `familicide` deed and the Acta Diurna "Public
+ * execution: …" headline are written. Spare/humiliate/absent verdict leaves
+ * the target alive — only the thumbs-down executes, as on the First Blood card.
+ */
+export function settleMadchenFamilicideSpectacle(
+  campaign: CampaignState,
+  combat: CombatState
+): MadchenFamilicideSpectacleSettlement {
+  const bout = combat.spectatorBout;
+  const family = bout?.familicide;
+  const heirId = family?.heirId ?? bout?.fighter?.heirId ?? bout?.fighter?.id;
+  const heir = heirId ? campaign.dynasty.heirs.find((h) => h.id === heirId) : undefined;
+  if (!family || !heir || !heirId) {
+    return { state: campaign, settled: false, message: 'No family execution to settle.' };
+  }
+  const alreadySettled =
+    family.settled === true ||
+    (heir.madchen?.familicides ?? []).some((r) => r.mode === 'spectacle' && r.boutId === family.boutId);
+  if (alreadySettled) {
+    return { state: campaign, settled: false, message: `${family.targetName} has already been executed on the sand.` };
+  }
+  const resolved = resolveFamilyExecutionTarget(campaign, family.targetId);
+  if (!resolved.ok || !resolved.target) {
+    return { state: campaign, settled: false, message: resolved.reason || 'No such family target in the house.' };
+  }
+  const target = resolved.target;
+  const record: MadchenFamilicideRecord = {
+    kind: 'familicide',
+    targetId: target.id,
+    targetName: target.name,
+    targetKind: target.kind,
+    cycle: campaign.cycle,
+    success: true,
+    mode: 'spectacle',
+    boutId: family.boutId,
+  };
+  const notoriety = clamp(madchenNotoriety(heir) + MADCHEN_FAMILICIDE_NOTORIETY, 0, MADCHEN_NOTORIETY_MAX);
+  const heat = clamp(madchenHeat(heir) + MADCHEN_FAMILICIDE_HEAT, 0, MADCHEN_MAX_HEAT);
+  let next: CampaignState = {
+    ...campaign,
+    ethicalScore: clamp((campaign.ethicalScore ?? 0) + MADCHEN_FAMILICIDE_ETHICS, -100, 100),
+    // −10 dynasty standing: the throne's standing read of the house.
+    imperialSuspicion: clamp((campaign.imperialSuspicion ?? 0) + MADCHEN_FAMILICIDE_SUSPICION, 0, 100),
+    dynasty: {
+      ...campaign.dynasty,
+      fear: clamp((campaign.dynasty.fear ?? 0) + MADCHEN_FAMILICIDE_FEAR, 0, 100),
+      heirs: campaign.dynasty.heirs.map((h) =>
+        h.id === heirId
+          ? {
+              ...h,
+              madchen: {
+                ...h.madchen!,
+                heat,
+                notoriety,
+                familicides: [...(h.madchen?.familicides ?? []), record],
+              },
+            }
+          : h
+      ),
+    },
+  };
+  next = consumeSentient(next, target.id, target.kind === 'bastard' ? 'heir' : 'spouse');
+  next = recordDeed(
+    next,
+    'familicide',
+    `${heir.name} publicly executed ${target.name} on the sand before the tiers.`
+  );
+  // Feed the blood rite on the slay verdict; applyArenaOutcomePost's later
+  // call carries the same boutId and is deduped by `lastBoutId`.
+  next = recordMadchenBloodRiteBout(next, heirId, 'slay', family.boutId);
+  next = withFamilicideActa(next, heirId, target, 'spectacle', heir.name);
+  const message = `Public execution: ${heir.name} puts ${target.name} to death on the sand. Notoriety +${MADCHEN_FAMILICIDE_NOTORIETY} to ${notoriety}, heat ${heat}.`;
+  return { state: { ...next, markusBriefing: message }, settled: true, message };
 }

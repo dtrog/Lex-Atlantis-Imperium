@@ -22,6 +22,9 @@ const HUMANOIDS = [
   'citizen', 'vanguard', 'executioner', 'heir_female', 'heir_male',
   'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord',
   'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort',
+  'sovereign_male', 'sovereign_female', 'imperator',
+  'ancilla_alba', 'ancilla_oliva', 'ancilla_umbra', 'ancilla_bronze',
+  'guenevera',
 ] as const;
 // Every cast entry that advertises a verdictUrl must have its verdict GLB on disk and in the manifest.
 const VERDICT_RIGS = (Object.keys(HIGH_RES_CAST_MODELS) as (keyof typeof HIGH_RES_CAST_MODELS)[]).filter(
@@ -150,7 +153,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(entry!.sha256, sha, id + ': manifest sha256 match disk');
     assert.equal(entry!.clips?.length, 2, id + ': manifest lists both clips');
   }
-  assert.ok(total <= 14 * 120 * 1024, `fourteen verdict files total ${total} B is over 1,680 KB`);
+  assert.ok(total <= 20 * 120 * 1024, `twenty verdict files total ${total} B is over 2,400 KB`);
   assert.equal(manifest.totals?.files, (manifest.files ?? []).length);
   assert.equal(manifest.totals?.bytes, (manifest.files ?? []).reduce((sum, file) => sum + file.bytes, 0));
   assert.equal(manifest.totals?.tris, 0);

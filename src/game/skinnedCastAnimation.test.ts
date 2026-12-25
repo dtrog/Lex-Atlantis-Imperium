@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedObject } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { HIGH_RES_CAST_MODELS, HighResCastLibrary } from '../components/world3d/livingCast';
+import { CLOTHED_SLAVE_MODEL_IDS, HIGH_RES_CAST_MODELS, HighResCastLibrary } from '../components/world3d/livingCast';
 import {
   SKELETAL_ATTACK_VARIANTS, SKELETAL_CLIP_DURATIONS, SKELETAL_CLIP_NAMES, SkinnedCastAnimator, buildSkinnedCastClips,
   type SkeletalKind,
@@ -16,7 +16,7 @@ const ROOT = process.cwd();
 const HUMAN_BONES = ['cape','chest','footL','footR','foreArmL','foreArmR','handL','handR','head','neck','pelvis','root','shinL','shinR','spine','thighL','thighR','upperArmL','upperArmR'].sort();
 const BEAST_BONES = ['foreLowerL','foreLowerR','forePawL','forePawR','foreUpperL','foreUpperR','head','hindLowerL','hindLowerR','hindPawL','hindPawR','hindUpperL','hindUpperR','jaw','neck','root','spine','tail1','tail2','tail3'].sort();
 
-interface GlbJson { meshes?: { primitives?: { attributes: Record<string, number> }[] }[]; skins?: { joints: number[] }[]; nodes?: { name?: string }[]; animations?: unknown[]; }
+interface GlbJson { meshes?: { primitives?: { attributes: Record<string, number> }[] }[]; skins?: { joints: number[] }[]; nodes?: { name?: string; mesh?: number }[]; animations?: unknown[]; }
 function glbJson(data: Buffer): GlbJson {
   assert.equal(data.toString('ascii', 0, 4), 'glTF');
   assert.equal(data.readUInt32LE(4), 2);
@@ -68,11 +68,20 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.match(model.url, /^\/models\/rigged\/[a-z0-9_]+\.glb$/);
     const raw = glbJson(readFileSync(join(ROOT, 'public', model.url)));
     assert.equal(raw.skins?.length, 1, model.url + ': one skin');
-    assert.equal(raw.meshes?.length, 1, model.url + ': one skinned mesh');
+    // t84 — the seven slave GLBs carry two skinned meshes on the same skin:
+    // BODY_<id> (skin, hair, shoes) and RAG_<id> (the removable gown). Every
+    // other cast member is still one skinned mesh.
+    const slaveBody = (CLOTHED_SLAVE_MODEL_IDS as readonly string[]).includes(id);
+    const meshNodes = (raw.nodes || []).filter((node) => node.mesh !== undefined).map((node) => node.name || '').sort();
+    assert.deepEqual(
+      { meshes: raw.meshes?.length, meshNodes: slaveBody ? meshNodes : null },
+      { meshes: slaveBody ? 2 : 1, meshNodes: slaveBody ? ['BODY_' + id, 'RAG_' + id] : null },
+      model.url + ': one skinned mesh (BODY_ + RAG_ on one skin for a t84 slave)',
+    );
     assert.equal(raw.animations?.length ?? 0, 0, model.url + ': skeletal clips are built at runtime');
     const joints = raw.skins![0].joints.map((i) => raw.nodes?.[i]?.name || '').sort();
     assert.deepEqual(joints, id === 'hound' || id === 'lion' ? BEAST_BONES : HUMAN_BONES, model.url + ': joint set');
-    const primitives = raw.meshes![0].primitives || [];
+    const primitives = raw.meshes!.flatMap((mesh) => mesh.primitives || []);
     assert.ok(primitives.length >= 11, model.url + ': material splits retained');
     for (const primitive of primitives) {
       assert.ok(primitive.attributes.JOINTS_0 !== undefined, model.url + ': JOINTS_0 on every primitive');

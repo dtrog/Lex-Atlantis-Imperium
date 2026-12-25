@@ -1651,6 +1651,115 @@ export function createCombatEncounter(
       };
       enemies.splice(0, enemies.length, ...boutOpponents[bout.category]);
     }
+    // Multi-combatant cards: the player builds the opposing card. Every chosen
+    // opponent becomes one CombatUnit with its own id and tile; nothing here
+    // touches the single-fighter cards above.
+    if (bout.opponents && bout.opponents.length > 0) {
+      const count = Math.min(5, bout.opponents.length);
+      const seen: Record<string, number> = {};
+      let asylumSeats = 0;
+      const built: CombatUnit[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const kind = bout.opponents[i].kind;
+        seen[kind] = (seen[kind] ?? 0) + 1;
+        const y = Math.max(0, Math.min(4, Math.round(2 + (i - (count - 1) / 2) * 1.2)));
+        const x = 4 + (i % 2);
+        const common = {
+          faction: 'enemy' as const,
+          archetype: 'enforcer' as const,
+          x,
+          y,
+          shield: 0,
+          ap: 2,
+          maxAp: 2,
+          hasMoved: false,
+          prime: null,
+          stunned: false,
+          abilityIds: [] as string[],
+          facing: 'left' as const,
+        };
+        if (kind === 'asylum_wolf') {
+          const inmate = campaign.asylumInmates?.[asylumSeats];
+          asylumSeats += 1;
+          built.push({
+            ...common,
+            id: `enemy_bout_asylum_wolf_${i + 1}`,
+            name: inmate?.name?.trim() || 'Starved Asylum Wolf',
+            roleTag: 'Asylum Spectacle Beast',
+            beastArchetype: 'dire_wolf',
+            hp: 30,
+            maxHp: 30,
+            attack: 13,
+            armor: 1,
+            moveRange: 3,
+          });
+        } else if (kind === 'arena_lion') {
+          built.push({
+            ...common,
+            id: `enemy_bout_arena_lion_${i + 1}`,
+            name: 'Wild Caspian Lion',
+            roleTag: 'Venatio Spectacle Beast',
+            beastArchetype: 'arena_lion',
+            hp: 40,
+            maxHp: 40,
+            attack: 15,
+            armor: 2,
+            moveRange: 3,
+          });
+        } else if (kind === 'murmillo') {
+          built.push({
+            ...common,
+            id: `enemy_bout_murmillo_${i + 1}`,
+            name: 'Murmillo Champion',
+            roleTag: 'Arena Shield Champion',
+            visualArchetype: 'murmillo',
+            hp: 48,
+            maxHp: 48,
+            shield: 8,
+            attack: 14,
+            armor: 4,
+            moveRange: 2,
+          });
+        } else if (kind === 'retiarius') {
+          built.push({
+            ...common,
+            id: `enemy_bout_retiarius_${i + 1}`,
+            name: 'The Retiarius',
+            roleTag: 'Net & Trident Gladiator',
+            archetype: 'sniper' as const,
+            visualArchetype: 'retiarius',
+            hp: 46,
+            maxHp: 46,
+            attack: 13,
+            armor: 2,
+            moveRange: 3,
+            prime: 'oiled' as const,
+          });
+        } else {
+          built.push({
+            ...common,
+            id: `enemy_bout_barbarian_warlord_${i + 1}`,
+            name: 'Barbarian Warlord',
+            roleTag: 'Arena Barbarian Warlord',
+            visualArchetype: 'barbarian_warlord',
+            gender: 'male' as const,
+            hp: 44,
+            maxHp: 44,
+            attack: 14,
+            armor: 2,
+            moveRange: 3,
+          });
+        }
+      }
+      for (const unit of built) {
+        const copies = built.filter((u) => u.name === unit.name);
+        if (copies.length > 1) {
+          const nth = copies.indexOf(unit) + 1;
+          unit.name = `${unit.name} ${['I', 'II', 'III', 'IV', 'V'][nth - 1]}`;
+        }
+      }
+      enemies.splice(0, enemies.length, ...built);
+    }
   }
 
   // Spectator engagements leave the sovereign in the stands: only the retinue
@@ -1661,15 +1770,22 @@ export function createCombatEncounter(
 
   if (isSpectator && options?.spectatorBout) {
     const bout = options.spectatorBout;
-    if (bout.fighter.kind === 'madchen') {
+    // The lead fighter plus any party chosen on a multi-combatant card. Party
+    // members are household fighters only; each one becomes its own unit with
+    // its own id (slave_<id>, ally_<id>, pet_<id>) beside the lead.
+    const ownFighters = [bout.fighter, ...(bout.party ?? [])];
+    for (let ownIndex = 0; ownIndex < ownFighters.length; ownIndex += 1) {
+    const own = ownFighters[ownIndex];
+    const alliedBefore = alliedUnits.length;
+    if (own.kind === 'madchen') {
       // The player's own Mädchen takes the sand for her first kill.
-      const heir = campaign.dynasty.heirs.find((h) => h.id === (bout.fighter.heirId ?? bout.fighter.id));
+      const heir = campaign.dynasty.heirs.find((h) => h.id === (own.heirId ?? own.id));
       if (heir) {
         const live = getFighterCombatStats(campaign, 'child', heir.id);
         const gear = arenaWeaponForFighter(campaign, 'child', heir.id);
         alliedUnits.push({
           id: `ally_${heir.id}`,
-          name: bout.fighter.name,
+          name: own.name,
           faction: 'player',
           controller: 'npc',
           roleTag: 'Atlantis Mädchen',
@@ -1693,17 +1809,17 @@ export function createCombatEncounter(
         });
       }
     } else if (
-      bout.fighter.kind === 'beast' ||
-      bout.fighter.kind === 'child' ||
-      bout.fighter.kind === 'spouse' ||
-      bout.fighter.kind === 'slave'
+      own.kind === 'beast' ||
+      own.kind === 'child' ||
+      own.kind === 'spouse' ||
+      own.kind === 'slave'
     ) {
       // The player's own roster takes the sand: a cinematic spectacle fought
       // with each fighter's live combat stats. The card is lethal — a loss
       // removes the fighter and queues the body for the Libitinarius (settled
       // in strategyEngine.applyCombatOutcomeBase).
-      const fighter = bout.fighter;
-      const kind: FighterKind = bout.fighter.kind;
+      const fighter = own;
+      const kind: FighterKind = own.kind;
       const live = getFighterCombatStats(campaign, kind, fighter.id);
       // Fitted arena gear raises (or humiliating gear lowers) combat power.
       const gearAttack = arenaWeaponForFighter(campaign, fighter.kind, fighter.id)?.attackBonus ?? 0;
@@ -1845,23 +1961,23 @@ export function createCombatEncounter(
       // A player-side Unterkind shows the sex recorded on her/his own
       // Eugenics record; only the First Blood Ludi opponent above is male by rule.
       const unterkindRecord =
-        bout.fighter.kind === 'unterkind'
-          ? campaign.unterkind?.find((u) => u.id === bout.fighter.id)
+        own.kind === 'unterkind'
+          ? campaign.unterkind?.find((u) => u.id === own.id)
           : undefined;
       const roleTag =
-        bout.fighter.kind === 'asylum'
+        own.kind === 'asylum'
           ? 'Asylum Inmate'
-          : bout.fighter.kind === 'prisoner'
+          : own.kind === 'prisoner'
             ? 'War Captive'
             : 'Unterkind Branded Child';
       alliedUnits.push({
-        id: `ally_bout_${bout.fighter.id}`,
-        name: bout.fighter.name,
+        id: `ally_bout_${own.id}`,
+        name: own.name,
         faction: 'player',
         controller: 'npc',
         roleTag,
         visualArchetype: stats.visualArchetype,
-        gender: canonicalSpectatorGender(bout.fighter.kind, unterkindRecord?.gender ?? stats.gender),
+        gender: canonicalSpectatorGender(own.kind, unterkindRecord?.gender ?? stats.gender),
         x: 0,
         y: 2,
         hp: stats.hp,
@@ -1878,6 +1994,13 @@ export function createCombatEncounter(
         abilityIds: stats.abilityIds,
         facing: 'right',
       });
+    }
+    if (alliedUnits.length > alliedBefore) {
+      // Own fighters stand in a column on the left edge; the lead keeps the
+      // historic centre tile, party members take the tiles beside it.
+      const placed = alliedUnits[alliedUnits.length - 1];
+      placed.y = Math.max(0, Math.min(4, Math.round(2 + (ownIndex - (ownFighters.length - 1) / 2) * 1.2)));
+    }
     }
   }
 

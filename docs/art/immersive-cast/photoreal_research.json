@@ -1,0 +1,39 @@
+{
+  "schema": "lex-atlantis/immersive-cast/photoreal-reference/1",
+  "date": "2026-12-24",
+  "owner": "captain",
+  "purpose": "Photoreal donor images and web research for the m00955 photorealism brief (adult slave variants, facial features).",
+  "generated": [
+    {
+      "file": "docs/art/immersive-cast/reference/skin_photoreal_olive_1024.jpg",
+      "generator": "google-sub gemini-3.1-flash-image",
+      "prompt": "photorealistic seamless tileable human skin albedo, warm sunlit Mediterranean olive tone, pores, vellus hairs, capillaries, freckles, flat lighting",
+      "verdict": "vision: believable diffuse human skin at normal viewing size, soft/generated at 100%, not verifiably seamless, no text or lighting gradient",
+      "use": "albedo micro-detail donor (pores, freckles, colour variation)"
+    },
+    {
+      "file": "docs/art/immersive-cast/reference/lips_macro_reference.jpg",
+      "generator": "google-sub gemini-3.1-flash-image",
+      "prompt": "macro natural adult female lips, no lipstick, closed mouth, flat frontal light",
+      "verdict": "vision: good donor, natural vermilion with vertical creases and pores, not symmetric, no teeth/text; shallow depth of field (crop centre)",
+      "use": "lip colour/crease donor + lip normal detail"
+    },
+    {
+      "file": "docs/art/immersive-cast/reference/eye_iris_bluegrey_reference.jpg",
+      "generator": "google-sub gemini-3.1-flash-image",
+      "prompt": "extreme macro human eye, blue-grey iris with limbal ring and radial fibres, sclera capillaries, sharp pupil",
+      "verdict": "vision: usable with one repair - rectangular window reflection over upper iris/pupil must be repainted/cloned",
+      "use": "eye texture donor for jennifer_anniston iris / sclera"
+    }
+  ],
+  "webResearch": [
+    {
+      "name": "Google GNM (Google Natural Human Model) Body V4",
+      "url": "https://github.com/google/gnm",
+      "license": "Apache-2.0",
+      "action": "cloned /tmp/gnm, numpy backend evaluated in /tmp/gnmvenv, template rendered",
+      "verdict": "37,105 verts / 74,000 tris, 352 identity dims, 64 joints, sex-neutral A-pose; NO breast; face readable but simplified; hands merged, feet weak. Good proportion reference only; no textures shipped. Not imported into a character."
+    }
+  ],
+  "decision": "No external mesh was imported: every candidate was either anatomy-incomplete (GNM), auth-gated, or would require re-skinning the whole cast. Photorealism is pursued through generated photoreal donors + GIMP-composed atlases on the existing 19-joint cast rig."
+}

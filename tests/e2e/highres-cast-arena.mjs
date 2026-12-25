@@ -3,7 +3,7 @@
  * Wave 46 — the high-resolution living cast and the reworked Amphitheatrum.
  *
  * Proves in real Chrome/WebGL that:
- *   - all nine Blender GLBs load and every eligible placeholder rig is replaced;
+ *   - all twenty-five Blender GLBs load and every eligible placeholder rig is replaced;
  *   - the 33 civic rigs and 11 amphitheatre figures report full high-res coverage;
  *   - the enlarged pulvinar, high-res mob and humiliation gear are present;
  *   - the seeded battle-bound ally, slave and pet bring their equipped props
@@ -21,7 +21,7 @@ import { openWorldTravel } from './world-travel.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
 const SAVE_KEY = 'lex_atlantis_imperium_slots_v2';
-const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion', 'heir_female', 'heir_male', 'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord', 'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort'];
+const ALL_HIGH_RES = ['citizen', 'vanguard', 'executioner', 'scribe', 'psychiatrist', 'hound', 'lion', 'heir_female', 'heir_male', 'murmillo_bulwark', 'retiarius_netcaster', 'barbarian_warlord', 'speculatrix_shade', 'praetoria_sentinel', 'matrona_consort', 'sovereign_male', 'sovereign_female', 'imperator', 'ancilla_alba', 'ancilla_oliva', 'ancilla_umbra', 'ancilla_bronze', 'guenevera', 'mercuria', 'jovia'];
 
 // LANDMARK_CAMERAS.overview, used only to translate a known open-ground world
 // point to canvas pixels for a REAL mouse walk (same projection as world-click-pick).
@@ -87,7 +87,7 @@ async function waitForCast() {
   await driver.waitFor((ids) => {
     const loaded = (document.querySelector('[data-world-canvas]')?.getAttribute('data-highres-cast-loaded') || '').split(',');
     return ids.every((id) => loaded.includes(id));
-  }, 40000, 120, 'all fifteen high-resolution GLBs did not load', [ALL_HIGH_RES]);
+  }, 40000, 120, 'all twenty-five high-resolution GLBs did not load', [ALL_HIGH_RES]);
   await driver.waitFor(() => {
     const h = document.querySelector('[data-world-canvas]');
     const applied = Number(h?.getAttribute('data-highres-cast-applied') || 0);
@@ -131,9 +131,14 @@ try {
   let s = await snap();
   assert.ok(s, 'world canvas should expose its high-res coverage counters');
   const loaded = s.loaded.split(',').filter(Boolean).sort();
-  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all fifteen high-resolution Blender GLBs must load');
+  assert.deepEqual(loaded, [...ALL_HIGH_RES].sort(), 'all twenty-five high-resolution Blender GLBs must load');
   assert.equal(s.failed, '', 'no high-resolution GLB may fail');
   assert.equal(s.applied, s.eligible, 'every eligible civic placeholder rig must be replaced');
+  // 25-id single-model roster (t87): a probe on this bundle reads applied 34 /
+  // eligible 34, 50 world skeletal animators, 262 arena skinned meshes and
+  // 11/11 amphitheatre seats. The floors are recomputed against those numbers
+  // (30 / 44 / 44) and keep their old spirit: a cast that silently falls back
+  // to placeholders, or an animator layer that stops registering, still fails.
   assert.ok(s.applied >= 30, 'the complete civic living cast should be replaced (expected at least 30)');
   assert.equal(s.arenaMob, s.arenaEligible, 'every amphitheatre placeholder slot must be high-resolution');
   assert.ok(s.arenaMob >= 10, 'the amphitheatre mob + royal pulvinar should be populated');

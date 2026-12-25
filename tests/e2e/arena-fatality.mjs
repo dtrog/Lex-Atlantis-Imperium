@@ -146,8 +146,8 @@ try {
   // shape of one cast rather than the product. Assert the contract: every skinned model is a
   // known real cast member (no legacy executioner placeholder / no primitive fallback), and the
   // core human + beast models are still all present.
-  const SKINNED_CAST = ['citizen','murmillo_bulwark','retiarius_netcaster','hound','lion','praetoria_sentinel','barbarian_warlord'];
-  const CORE_CAST = ['citizen','murmillo_bulwark','retiarius_netcaster','hound','lion'];
+  const SKINNED_CAST = ['sovereign_male','murmillo_bulwark','retiarius_netcaster','hound','lion','praetoria_sentinel','barbarian_warlord'];
+  const CORE_CAST = ['sovereign_male','murmillo_bulwark','retiarius_netcaster','hound','lion','praetoria_sentinel','barbarian_warlord'];
   const liveModels = String(live.models || '').split(',').filter(Boolean);
   assert.ok(liveModels.length >= 5 && liveModels.every((m) => SKINNED_CAST.includes(m)), 'only known real skinned cast models are on the sand (no executioner placeholder): ' + JSON.stringify(live.models));
   assert.ok(CORE_CAST.every((m) => liveModels.includes(m)), 'both human and beast core skinned models are on the sand: ' + JSON.stringify(live.models));

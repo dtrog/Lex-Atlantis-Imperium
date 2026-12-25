@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-24",
+  "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 262,
-    "registeredCases": 2645,
-    "assertCallsRaw": 26042,
-    "assertCallsLexical": 26042,
-    "logicalCases": 2706
+    "files": 266,
+    "registeredCases": 2778,
+    "assertCallsRaw": 27090,
+    "assertCallsLexical": 27090,
+    "logicalCases": 2778
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -1126,16 +1126,19 @@
       "registeredCaseCount": 2
     },
     "src/game/asylumWard.test.ts": {
-      "assertCallsRaw": 13,
-      "assertCallsLexical": 13,
+      "assertCallsRaw": 39,
+      "assertCallsLexical": 39,
       "caseNames": [
         "Wave 82 — an empty ward reads as empty",
         "Wave 82 — the board mirrors the Polity card wording (psyche · condition)",
         "Wave 82 — an enslaved inmate reads its twin condition and is marked enslaved",
-        "Wave 82 — the world view renders the ward board for both Asylum Isle entities"
+        "Wave 82 — the world view renders the ward board for both Asylum Isle entities",
+        "Wave 103 (E6) — an enrolled Mädchen prints her full-time keeper line on the ward board",
+        "Wave 103 (E6) — the keeper roll lists only enrolled Mädchen and reads a missing keeper as none",
+        "Wave 103 (E6) — an unfunded keeper post reads unfunded rather than full-time"
       ],
-      "logicalCaseCount": 4,
-      "registeredCaseCount": 4
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
     },
     "src/game/atrocityDebt.test.ts": {
       "assertCallsRaw": 34,
@@ -2410,8 +2413,8 @@
       "registeredCaseCount": 14
     },
     "src/game/familyRelationship.test.ts": {
-      "assertCallsRaw": 64,
-      "assertCallsLexical": 64,
+      "assertCallsRaw": 89,
+      "assertCallsLexical": 89,
       "caseNames": [
         "kindness actions lower spouse grievance",
         "career help advances the spouse and soothes them",
@@ -2425,10 +2428,11 @@
         "cleared stigmas are excluded from computed brands",
         "pet actions remove the pet and shift the household",
         "tolerating household abuse for three cycles brands the Doormat",
-        "petHappinessInfluence reflects healthy and neglected pets and caps the menagerie"
+        "petHappinessInfluence reflects healthy and neglected pets and caps the menagerie",
+        "E3: family-execution targets are only bastard children and the consort — Imperator and legitimate heirs are refused"
       ],
-      "logicalCaseCount": 13,
-      "registeredCaseCount": 13
+      "logicalCaseCount": 14,
+      "registeredCaseCount": 14
     },
     "src/game/familySale.test.ts": {
       "assertCallsRaw": 22,
@@ -2445,8 +2449,8 @@
       "registeredCaseCount": 6
     },
     "src/game/fighterProgression.test.ts": {
-      "assertCallsRaw": 31,
-      "assertCallsLexical": 31,
+      "assertCallsRaw": 52,
+      "assertCallsLexical": 52,
       "caseNames": [
         "level and power bonus follow the XP curve",
         "grantFighterXp writes experience onto the owning roster per kind",
@@ -2456,10 +2460,12 @@
         "fighterLethality ranks consorts, heirs and graduated Mädchen",
         "a graduated Mädchen adds +8 attack and HP to child combat stats",
         "old saves without tutoring data keep finite child combat stats",
-        "non-finite XP is ignored instead of poisoning the fighter level"
+        "non-finite XP is ignored instead of poisoning the fighter level",
+        "the gladius discipline adds an effective combat level for every two levels",
+        "legend bynames ascend with rank and stay off candidates and other fighters"
       ],
-      "logicalCaseCount": 9,
-      "registeredCaseCount": 9
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
     },
     "src/game/financeEngine.test.ts": {
       "assertCallsRaw": 148,
@@ -2837,8 +2843,8 @@
       "registeredCaseCount": 3
     },
     "src/game/livingCast.test.ts": {
-      "assertCallsRaw": 70,
-      "assertCallsLexical": 70,
+      "assertCallsRaw": 77,
+      "assertCallsLexical": 77,
       "caseNames": [
         "all nine high-resolution cast sources exist and carry detailed glTF 2.0 geometry",
         "the two new beast GLBs match the Blender manifest byte-for-byte",
@@ -2847,10 +2853,11 @@
         "a spouse ally and an heir ally receive their role tags and gendered high-resolution models",
         "formation points stay at a stable lateral offset behind the hero through rotation",
         "a worn arena prop is lifted to the high-res rig scale and made visible, idempotently",
-        "world wiring exposes complete high-res coverage, retinue diagnostics and visible dice"
+        "world wiring exposes complete high-res coverage, retinue diagnostics and visible dice",
+        "mercuria joins the slave pool with a bare rip variant for the Humiliations stage"
       ],
-      "logicalCaseCount": 8,
-      "registeredCaseCount": 8
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
     },
     "src/game/livingWorldCharacters.test.ts": {
       "assertCallsRaw": 165,
@@ -3020,9 +3027,25 @@
       "logicalCaseCount": 4,
       "registeredCaseCount": 4
     },
+    "src/game/madchenArenaRequest.test.ts": {
+      "assertCallsRaw": 207,
+      "assertCallsLexical": 207,
+      "caseNames": [
+        "the five opponent tiers open exactly at their thresholds (bloodlust 30 / 50 / 75, Beastmastery, legend 2 / 3)",
+        "locked, unknown, non-enrolled and unknown-heir requests are refused without touching the campaign",
+        "captives before First Blood resolve the Ludi male Unterkind and stage an unterkind_practice victim",
+        "after First Blood the captives rotate Rival Captive then Mädchen Cadet and each request spends its cost",
+        "each class spends its own bloodlust cost and a short purse simply drains to zero",
+        "a beast or pet slay adds crowd favour and still counts a fatality; spare, humiliate and named rivals do not",
+        "pets come from the tamed household roll, else stock; anything includes the Chimeric Arena Horror and every other pool",
+        "the persisted request record normalizes, replaces on re-request and clears without losing its count"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
     "src/game/madchenBloodRites.test.ts": {
-      "assertCallsRaw": 79,
-      "assertCallsLexical": 79,
+      "assertCallsRaw": 108,
+      "assertCallsLexical": 108,
       "caseNames": [
         "the Ludi selects an explicitly male Unterkind and never promotes a female child into First Blood",
         "six wins seal the four bloods only with alternating slay and humiliation behind the bloodlust thresholds",
@@ -3031,14 +3054,17 @@
         "a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite",
         "W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting",
         "W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains",
-        "W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built"
+        "W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built",
+        "E4: a pending beast request adds crowd favour on a slay, counts the fatality, and settlement consumes the request latch",
+        "E4: pet slays credit glory explicitly; spare, humiliation and a named-rival slay do not; the arena cap holds at 100",
+        "E4: a replayed bout id cannot credit crowd favour twice, and a fresh request credits again on a new bout id"
       ],
-      "logicalCaseCount": 8,
-      "registeredCaseCount": 8
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
     },
     "src/game/madchenEngine.test.ts": {
-      "assertCallsRaw": 30,
-      "assertCallsLexical": 30,
+      "assertCallsRaw": 51,
+      "assertCallsLexical": 51,
       "caseNames": [
         "only girls of grit are Mädchen material",
         "enrolling a girl of promise puts her in the camps",
@@ -3046,14 +3072,55 @@
         "boys and the ungifted are refused the Mädchen",
         "graduation pays +30 DA and +5 arena glory only after all four bloods, exactly once",
         "every graduate earns the full purse and glory when several finish together",
-        "a graduated Mädchen adds +8 combat power, otherwise none"
+        "a graduated Mädchen adds +8 combat power, otherwise none",
+        "a legacy drill count alone never graduates her",
+        "any one discipline at level four opens graduation, chosen per cycle"
+      ],
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
+    },
+    "src/game/madchenHell.test.ts": {
+      "assertCallsRaw": 120,
+      "assertCallsLexical": 120,
+      "caseNames": [
+        "E2: notoriety defaults, clamps, thresholds, fines and the op table are frozen",
+        "E2: 25 notoriety draws a scaled fine, cools 5, and resolves once per cycle",
+        "E2: 50 notoriety draws a raid: −6 dominance, +10 heat, no fine, and the tier is read before the cool",
+        "E2: 75 notoriety draws a manhunt: a named sibling is hunted, heat +20 and dynasty fear +12, no one dies",
+        "E2: only the highest crossed tier lands, once, and a quiet cool below 25 stays quiet",
+        "E2: legacy saves, the un-enrolled, endings and empty houses are untouched; decay floors at zero",
+        "E2: two Mädchen resolve independently in one step, each once"
       ],
       "logicalCaseCount": 7,
       "registeredCaseCount": 7
     },
+    "src/game/madchenKeeper.test.ts": {
+      "assertCallsRaw": 220,
+      "assertCallsLexical": 220,
+      "caseNames": [
+        "E6 — keeper normalization is tolerant of legacy saves and corrupted values",
+        "E6 — the stipend is quality-scaled and assignment clamps, refuses non-enrolled girls",
+        "E6 — a funded full-time keeper is paid 26 DA, counts the cycle and drains bloodlust by 10",
+        "E6 — a full-time keeper suppresses the roll even at Berserk bloodlust and notoriety 80",
+        "E6 — below the gate a failing keeper loses no outburst (bloodlust 94, notoriety 74)",
+        "E6 — citizen tier at notoriety 75: a random citizen attacked, suspicion +8, a deed recorded",
+        "E6 — authority tier at notoriety 85 (or Berserk 95–98): heat +12 and stability −6",
+        "E6 — sibling tier at notoriety 95: dynasty fear +8, standing −6 and a possible wound on a low roll",
+        "E6 — sibling tier on a high roll: same fear and standing cost, no wound",
+        "E6 — an attending keeper fails when her bloodlust tier index outstrips his quality; quality 2 copes at 85",
+        "E6 — an underfunded full-time keeper neither drains nor suppresses and the outburst fires",
+        "E6 — bloodlust drain clamps at zero and a full-time keeper suppresses even a notorious Berserk girl",
+        "E6 — two enrolled girls are settled independently, at most one outburst each",
+        "E6 — keeper standing, labels, failing and the ward line",
+        "E6 — the cycle step settles the keeper last: stipend, cycles and −10 bloodlust hold through advanceGlobalCycle",
+        "E6 — tier resolution: Berserk with no sibling present falls on an authority figure and raises heat"
+      ],
+      "logicalCaseCount": 16,
+      "registeredCaseCount": 16
+    },
     "src/game/madchenOperations.test.ts": {
-      "assertCallsRaw": 136,
-      "assertCallsLexical": 136,
+      "assertCallsRaw": 266,
+      "assertCallsLexical": 266,
       "caseNames": [
         "a Mädchen victory draws first blood once at +22, later wins at +8, and stays bounded",
         "the quiet ladder requires graduation, first blood, a prior sabotage and a prior bombing",
@@ -3066,7 +3133,35 @@
         "the revived beast roster includes the cave bear and the pack hyena",
         "a child in the Child's Trial is seized by battle-fury: +5 attack, −1 armour and a show log",
         "first blood is a full 15-second show for every Mädchen, not a 7.8s execution",
-        "DARK-87-02: the assassination copy and the ledger agree on +10 notoriety, never +25"
+        "DARK-87-02: the assassination copy and the ledger agree on +10 notoriety, never +25",
+        "E2: the four hell ops append after assassination at frozen prices and need no ladder",
+        "E2: the shared heat lock 80 gates every hell op",
+        "E2: the new ops land their frozen nation deltas, coin, heat and hell notoriety on success",
+        "E2: a failed hell op burns its coin and adds 14 heat, but leaves hell notoriety and the city untouched",
+        "E2: hell notoriety is bounded at 100 and only a success moves it",
+        "E2: the legacy ladder feeds hell notoriety 4 / 8 / 18, and the new ops inherit the standing refusal gates",
+        "E3: the familicide gate needs Berserk (≥95) + a failing keeper, and refuses the Imperator, legitimate heirs and herself",
+        "E3: covert familicide removes a bastard or the consort — +25 notoriety, +20 heat, −20 ethics, −10 standing, +10 fear, deed + Acta"
+      ],
+      "logicalCaseCount": 20,
+      "registeredCaseCount": 20
+    },
+    "src/game/madchenTraining.test.ts": {
+      "assertCallsRaw": 94,
+      "assertCallsLexical": 94,
+      "caseNames": [
+        "enrolment seeds all four disciplines at zero and old saves read zero",
+        "the discipline normalizer clamps garbage into integers from zero to four",
+        "one chosen discipline advances per cycle and the cap is four",
+        "discipline completion and the graduation gate need one level four plus all four bloods",
+        "the gladius boon adds an effective combat level for every two levels",
+        "the silence boon adds one percent operation chance per level",
+        "venom and beastmastery boons unlock at level one",
+        "a per-heir focus map lets two girls train different disciplines",
+        "the gladius at four plus all four bloods graduates through the engine exactly once",
+        "the legacy trainingCycles counter is display-only and never completes a discipline",
+        "discipline definitions expose four disciplines with their unlock levels",
+        "advanceMadchenDiscipline refuses the unenrolled and the graduated"
       ],
       "logicalCaseCount": 12,
       "registeredCaseCount": 12
@@ -3864,8 +3959,8 @@
       "registeredCaseCount": 13
     },
     "src/game/spectacleInterventions.test.ts": {
-      "assertCallsRaw": 458,
-      "assertCallsLexical": 458,
+      "assertCallsRaw": 529,
+      "assertCallsLexical": 529,
       "caseNames": [
         "spectacleDose buffs the fighter and drains vice stock with addiction",
         "spectacleDose refuses when the vice supply is empty",
@@ -3908,10 +4003,13 @@
         "Wave 94 — dose counts live on the arena runtime: sanitised on advance, capped, and reset on a new show",
         "W2-CHEM-EMPTY-CUP-98: a sand dose on your own house-show fighter voids the kept Empty Cup — the vow message reaches both the result and the combat log",
         "W2-CHEM-EMPTY-CUP-98: sand alcohol does not void the Empty Cup, and dosing another household fighter never touches the sovereign vow",
-        "Wave 102 — arena dosing is gated to Hegemon or the Chemist office; a vetting trial refuses all four substances untouched"
+        "Wave 102 — arena dosing is gated to Hegemon or the Chemist office; a vetting trial refuses all four substances untouched",
+        "the Humiliations clothes-rip strips the mercuria slave once and gates repeat + phase",
+        "E3 spectacle: createMadchenFamilicideCombat stages the family target behind the same gate (Berserk + failing keeper)",
+        "E3 spectacle: the thumbs-down publicly executes the family target — notoriety, heat, ethics, standing, fear, blood rite, deed + Acta headline"
       ],
-      "logicalCaseCount": 42,
-      "registeredCaseCount": 42
+      "logicalCaseCount": 45,
+      "registeredCaseCount": 45
     },
     "src/game/spectatorGender.test.ts": {
       "assertCallsRaw": 13,
@@ -3924,8 +4022,8 @@
       "registeredCaseCount": 2
     },
     "src/game/spouseDynamics.test.ts": {
-      "assertCallsRaw": 96,
-      "assertCallsLexical": 96,
+      "assertCallsRaw": 104,
+      "assertCallsLexical": 104,
       "caseNames": [
         "moodForGrievance maps grievance to mood bands",
         "a neglected spouse escalates from grievance to abuse and flight",
@@ -3947,10 +4045,11 @@
         "the Doormat (weakling) brand is recorded once, not every cycle of tolerated abuse",
         "previewDisciplineSpouse is exactly the discipline roll, and a preview writes no brand",
         "previewAdultery is exactly the adultery roll and exposes both branches and the deed weight",
-        "an evil spouse previews a 35% poison exposure and no poison risk for a kind one"
+        "an evil spouse previews a 35% poison exposure and no poison risk for a kind one",
+        "E3: consortTarget reads the dynasty consort by agent id, name, legacy name-only, and null when unmarried"
       ],
-      "logicalCaseCount": 21,
-      "registeredCaseCount": 21
+      "logicalCaseCount": 22,
+      "registeredCaseCount": 22
     },
     "src/game/stateSecurityEngine.test.ts": {
       "assertCallsRaw": 69,
@@ -4325,8 +4424,8 @@
       "registeredCaseCount": 8
     },
     "src/game/warProfessionEngine.test.ts": {
-      "assertCallsRaw": 40,
-      "assertCallsLexical": 40,
+      "assertCallsRaw": 109,
+      "assertCallsLexical": 109,
       "caseNames": [
         "the player can assume either trade; a child-heir of any gender can be sent (no discrimination)",
         "idle professionals become combat-ready without an auto-resolved bout",
@@ -4336,10 +4435,15 @@
         "a contract whose fighter has left the roster closes as dead",
         "a consort contract closes as dead once the spouse has left the roster",
         "a legacy consort name without an agent id cannot be enlisted",
-        "an enlisted heir deploys into 3D arena battles but not street brawls"
+        "an enlisted heir deploys into 3D arena battles but not street brawls",
+        "the legend ladder derives its rank from successful operations and exact thresholds",
+        "only a graduated Mädchen climbs the legend ladder",
+        "legend rank multiplies her contract pay on settlement and refreshes the snapshot",
+        "the legend grants heat-decay resistance and unlocks request-anything from tier two",
+        "the legend snapshot normalizes garbage and supports old saves"
       ],
-      "logicalCaseCount": 9,
-      "registeredCaseCount": 9
+      "logicalCaseCount": 14,
+      "registeredCaseCount": 14
     },
     "src/game/wardReadback.test.ts": {
       "assertCallsRaw": 40,

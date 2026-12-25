@@ -863,6 +863,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const childBout = {
     category: 'child_ludus' as const,
     fighter: { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id },
+    party: [{ kind: 'spouse' as const, id: spouseAgent.id, name: spouseAgent.name }],
   };
   const childState = createCombatEncounter(nation, 'gladiator_games', campaign, {
     spectator: true,
@@ -873,8 +874,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(afterChild.dynasty.heirs.length, 0, 'a defeated heir is slain on the sand');
   assert.equal(
     (afterChild.remains ?? []).length,
-    (campaign.remains ?? []).length + 1,
-    'the body queues for the Libitinarius'
+    (campaign.remains ?? []).length + 2,
+    'both fallen family members queue for the Libitinarius'
   );
   assert.equal(afterChild.dominance, clamp(campaign.dominance - 2, 0, 100));
   assert.equal(afterChild.ethicalScore, clamp(campaign.ethicalScore - 8, -100, 100));
@@ -913,7 +914,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(wonOutcome.dinariiEarned, 90);
   const afterWin = applyCombatOutcome(campaign, wonOutcome);
   assert.equal(afterWin.dinarii, campaign.dinarii + 90);
-  assert.match(afterWin.markusBriefing, /triumphed on the sand/i);
+  assert.match(afterWin.markusBriefing, /triumphed(?: together)? on the sand/i);
 }],
   ['the War Table licence select mirrors techLicenseOptions (no dead-end tiers)', () => {
   const view = readFileSync(join(process.cwd(), 'src/components/WarTableView.tsx'), 'utf8');

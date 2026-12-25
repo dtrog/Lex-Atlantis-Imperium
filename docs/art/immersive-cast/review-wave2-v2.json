@@ -1,0 +1,471 @@
+{
+  "schema": "immersive-cast-review-wave2/1",
+  "task": "t46 — Wave-2 art re-review v2: heir clothing, ancilla rag repair, Mercuria/Jovia, Guenevera, real-time show",
+  "tree": "tree-4af99d69286ccfbf",
+  "reviewer": "blender-beast-ds",
+  "attempt_id": "59213715-7452-400f-80de-494f2b53adb1",
+  "reviewed_at": "2026-12-24T21:15:00+01:00",
+  "scope": "Read-only art review v2, successor to t27. Viewed the current preview sheets (1860x1760 sheets for heir_female, heir_male, mercuria, mercuria_bare, jovia, jovia_bare, guenevera, guenevera_bare; 1200x1200 static for madchen_vanguard), the four ancilla clothed previews, docs/screenshots/immersive-cast-crowd-sand-live.png and immersive-cast-arena-show-live.png; parsed the rigged GLBs and manifests on disk; ran triangle-level Skin-vs-garment intersection probes in rest and in the two kit diagnostic poses (headless, read-only). CONFLICT OF INTEREST: item 3 includes jovia / jovia_bare, which this reviewer built (t42); those two verdicts are based on the same numeric + visual criteria as the peers and are flagged in their notes.",
+  "verdict": "needs_revision",
+  "overall": "needs_revision",
+  "one_line": "Wave-2 v2 is much closer: the four ancilla rags now read as covered, distinct adult women and the crowd seats are textured cast spectators; but the clothed state still fails on three fronts — Guenevera's rear rag leaves the upper buttocks exposed behind it, heir_male still pokes his thigh/knee through the trousers in both posed tiles (W2-05 unresolved), and the Mercuria and Jovia tailored gowns stretch past 2x on the Dress material in stride and deep bend.",
+  "summary": [
+    "ITEM 1 — HEIR CLOTHING (t19): PARTIAL. heir_female PASS (covered throat-to-ankle in the rebuilt teal court-silk + ivory tabard sheet, clean posed tiles, adult female read; cloth-vs-skin triangle overlaps 71/71/98, Leather boots only plus 27 sash triangles in deep bend). heir_male NEEDS_REVISION: residual W2-05 is unchanged — the rebuilt preview (17:04) shows a peach thigh patch in the stride tile and a larger skin-coloured knee patch in the deep-bend tile; triangle probe confirms IvoryLinen (tunic/linen) overlapping skin 430 pairs at rest -> 508 stride -> 581 deep bend, Leather 189 -> 197 -> 305. madchen_vanguard PASS on clothing (covered, no poke) but its preview is still a single 1200x1200 static 3/4 render dated 22 Dec — no posed tiles, so posed deformation is unverified; its 303 rest overlaps are CoatInkWool at the collar around the neck (z 1.54-1.68), not an exposure.",
+    "ITEM 2 — ANCILLA RAG REPAIR (t38): PASS. All four rebuilt clothed rigs (19:49-19:57) read as fully covered adult women with four distinct silhouettes: alba (pale undyed bandeau + short frayed linen hip overlay, braided coronet), oliva (longest asymmetric hessian skirt, loose dark curls), umbra (short dark wool work wrap in torn flaps, wrist/ankle bands, darkest palette), bronze (two-tier linen/wool skirt, high bun with side lock). Cloth reads matte and woven. All four deformation reports: stride max 1.718-1.959, deep max 1.812-1.931, edges_over_2x {} — inside the 2x budget. Remaining flaws are cosmetic (skin/hair still faceted and glossy in the close-up tile; skirts hinge bucket-like in the bent tiles).",
+    "ITEM 3 — MERCURIA (t37) + JOVIA (t42): distinctness PASS — charcoal floor-length gown, twin braids and white headband (Mercuria) versus plum #3C1B36 knee-length gown over black stockings with oxblood #70182A trim, rose collar/cuffs, bronze ring and one thick plait over the left shoulder (Jovia); both read adult. Bare variants: mercuria_bare stride max 2.605 / deep 2.56, jovia_bare 2.032 / 2.177, both clean apart from 1-4 arm/skin edges >2x — PASS with the shared-kit note. Clothed: mercuria NEEDS_REVISION — deformation stride max 4.133 (Dress 20 edges >2x, Skin 6) and deep 3.944 (Dress 19, Skin 7); its clothed preview is also underexposed (tile means RGB 36-47 vs 61-135 for peer clothed sheets) though all six tiles are populated. jovia NEEDS_REVISION — deformation stride max 3.615 / p99 1.405 (pelvis/Dress 24, upperArmR/Dress 10, plus 3 single edges), deep 3.06 / p99 1.487; the static-view 'skin-coloured holes at the hips' reported by the vision pass are NOT skin poke-through: radial containment on the shipped GLB shows only 4 skin vertices 1-2 mm outside the neighbouring skirt radius (hands hang beside the skirt by design), and pixel components + zoom crops show the 'blob' is the oxblood waist sash reading coral under the warm key light, the pale upper area being the open-back neckline (design). Triangle probe: jovia Dress-vs-Skin overlaps 613 pairs at rest -> 733 stride -> 879 deep bend (mercuria 469 -> 514 -> 667), so both gowns do press into the body in pose. Shared-kit traits (small blank/asymmetric eyes, faceted glossy hair, coarse hands) remain and are inherited from the t25 head kit, not build-specific.",
+    "ITEM 4 — GUENEVERA (t29): clothed NEEDS_REVISION (blocking) — the back/buttock area is not covered by the hip rag: at the rear centre the rag's largest radius is 0.144-0.152 m while the skin surface reaches 0.171-0.173 m for heights 0.84-0.90 m (and 0.157 vs 0.160 m at 0.70-0.78 m), i.e. the upper buttocks sit outside/behind the RagBurlap hip rag and are bare in the clothed default state; the vision pass saw the same from the back and side tiles. Only the GoldBright hip ornament (r 0.192 m) crosses the top of that band; the lower back 0.88-1.02 m is bare midriff between the hip rag and the RagLinen bust wrap. guenevera_bare PASS — adult build, no mesh defects, deform stride 2.102 / deep 1.941 with 2 edges >2x on Skin; hair cards are stiff and eyes blank (shared-kit cosmetic).",
+    "ITEM 5 — REAL-TIME ARENA MOB / SHOW CROWD (t45): PASS. docs/screenshots/immersive-cast-crowd-sand-live.png (1440x900, 1,271,492 B, md5 ba1a9f927f…, 20:51) shows the CROWD camera mid-show with hundreds of seated spectators reading as clothed adult human figures in muted tunics, no T-poses, no pink/untextured silhouettes, no missing heads; HUD shows speed 1x and eight fighter health bars. Receipt (§10 of docs/living-cast-arena.md) states 24/24 crowd-cast seats attached, seats reuse already-preloaded GLBs (no new requests), budget shrinks under software WebGL. No FPS figure is recorded in the receipt, so no frame-rate claim is verified here.",
+    "ITEM 6 — RESIDUALS: W2-05 (heir_male trousers raised thigh) STILL PRESENT (blocking, see item 1). W2-06 (rebuilt heirs in game) STILL OPEN: heir-*.png screenshots are all Dec 23; the refreshed immersive-cast-arena-show-live.png (17:46, post-rebuild) shows only gladiators and beasts — no heir figure is visible, so the rebuilt heir clothing is still verified by preview render only. W2-07 (age/androgyny) PARTIALLY RESOLVED: each figure now reads adult and gendered in its own sheet, but heir faces remain older than their coded ages and madchen_vanguard still reads androgynous/doll-like. W2-09 (stiff cloth) REMAINS as low-severity polish: ancilla skirts hinge like buckets in the bent tiles and the heir_female skirt panels break into stiff triangular tents."
+  ],
+  "clothing_fix": {
+    "heir_female": {
+      "verdict": "pass",
+      "evidence": "docs/visuals/character_heir_female_preview.png (1860x1760, 17:02): high-neck long-sleeve teal court-silk bodice, ivory brocade tabard, floor-length teal gown; vision pass: covered torso/pelvis/legs, no tearing or detached parts in posed tiles, adult female read. Cloth-vs-skin probe: 71 (rest) / 71 (stride) / 98 (deep bend) overlapping triangle pairs, all Leather boots at the ankle plus 27 CrimsonSash triangles at z~1.50 in deep bend."
+    },
+    "heir_male": {
+      "verdict": "needs_revision",
+      "evidence": "docs/visuals/character_heir_male_preview.png (1860x1760, 17:04): neutral turnaround covered, but both posed tiles show skin breaking through the trousers/tunic at the raised thigh (stride) and the tucked knee (deep bend). Triangle probe: IvoryLinen-vs-Skin 430 pairs at rest -> 508 stride -> 581 deep bend; Leather-vs-Skin 189 -> 197 -> 305. This is residual W2-05 from t27."
+    },
+    "madchen_vanguard": {
+      "verdict": "pass_with_gap",
+      "evidence": "docs/visuals/character_madchen_vanguard_preview.png is a 1200x1200 single 3/4 static render (22 Dec, 1,475,578 B, md5 2822e0af9f…): covered coat/trousers/boots, adult, no poke. No turnaround and no posed tiles exist for this character, so posed deformation cannot be judged; rest overlaps are limited to CoatInkWool at the collar (303 pairs, z 1.54-1.68)."
+    }
+  },
+  "real_time_show": {
+    "verdict": "pass",
+    "screenshot": "docs/screenshots/immersive-cast-crowd-sand-live.png",
+    "screenshot_bytes": 1271492,
+    "screenshot_md5": "ba1a9f927f",
+    "receipt": "docs/living-cast-arena.md §10 (t45): 24/24 crowd-cast seats attached live, seats reuse preloaded GLBs, no new requests, budget shrinks under software WebGL; §10 Jovia (t43) and §9 Mercuria (t40) wiring, §8 Guenevera.",
+    "fps_measured": false,
+    "notes": "No frame-rate number recorded in the receipt; T-pose / missing-figure red flags absent visually and per receipt counters."
+  },
+  "characters": [
+    {
+      "id": "heir_female",
+      "label": "Heir Maedchen",
+      "gender": "female",
+      "age": "18 (coded)",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t19 clothing fix, rebuilt 17:02",
+      "silhouette": "PASS — closed teal court-silk column over ivory tabard, long sleeves, red sash, floor-length gown.",
+      "face": "Adult woman; reads older than 18 (residual W2-07), not blocking.",
+      "materials": "Teal court-silk with laurel jacquard, gold piping, ivory brocade tabard; good contrast.",
+      "deformation": "Preview posed tiles clean; cloth-skin probe 71/71/98 (boots + 27 sash triangles).",
+      "in_game": "Not captured in a post-rebuild in-game screenshot.",
+      "notes": ""
+    },
+    {
+      "id": "heir_male",
+      "label": "Heir Tiber",
+      "gender": "male",
+      "age": "19 (coded)",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2V2-02"
+      ],
+      "role": "t19 clothing fix, rebuilt 17:04",
+      "silhouette": "Doublet, linen sleeves, dark trousers, boots; standing view fine.",
+      "face": "Adult male, square jaw; reads mid-20s.",
+      "materials": "IvoryLinen, Leather, Charcoal, CrimsonRibbon, GoldFiligree.",
+      "deformation": "FAIL: trousers/tunic break open over the raised thigh and knee in both posed tiles; IvoryLinen-skin overlaps rise 430 -> 508 -> 581 pairs across rest/stride/deep bend.",
+      "in_game": "Not captured in a post-rebuild in-game screenshot.",
+      "notes": "Residual W2-05 unchanged."
+    },
+    {
+      "id": "madchen_vanguard",
+      "label": "Mädchen · Vanguard",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass_with_gap",
+      "blocking_defects": [],
+      "role": "older unchanged model",
+      "silhouette": "High collar, long sleeves, gloves, long ink coat, trousers, boots; fully covered.",
+      "face": "Adult, slightly androgynous/doll-like (residual W2-07, low).",
+      "materials": "Ink wool coat, leather, brass, steel blade.",
+      "deformation": "Unverified in pose: preview is a single static 3/4 render (1200x1200, 22 Dec). Rest collar-on-neck overlaps only.",
+      "in_game": "Not captured.",
+      "notes": "Finding W2V2-06."
+    },
+    {
+      "id": "ancilla_alba",
+      "label": "Ancilla Alba",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t38 rag repair, rebuilt 19:49",
+      "silhouette": "Pale linen bandeau crossed by hessian band, short frayed linen hip overlay over burlap rag skirt, braided coronet; distinct.",
+      "face": "Adult, gaunt; faceted/glossy close-up.",
+      "materials": "Matte woven linen/hessian, two mended patches.",
+      "deformation": "Manifest: stride max 1.797, deep 1.895, edges_over_2x {}.",
+      "in_game": "Crowd seats (§10).",
+      "notes": "Cosmetic: skin/hair faceting, stiff skirt hinge."
+    },
+    {
+      "id": "ancilla_oliva",
+      "label": "Ancilla Oliva",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t38 rag repair, rebuilt 19:57",
+      "silhouette": "Bust wrap with muted wool band, short linen hip drape over the longest asymmetric hessian skirt, loose dark waves.",
+      "face": "Adult, soft full-figured; faceted/glossy close-up.",
+      "materials": "Matte woven rags.",
+      "deformation": "Manifest: stride max 1.916, deep 1.931, edges_over_2x {}.",
+      "in_game": "Crowd seats (§10).",
+      "notes": "Cosmetic only."
+    },
+    {
+      "id": "ancilla_umbra",
+      "label": "Ancilla Umbra",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t38 rag repair, rebuilt 19:53",
+      "silhouette": "Dark hessian bust wrap with diagonal linen band, short torn wool work wrap, black wrist/ankle bands, short bun; distinct dark palette.",
+      "face": "Adult; faceted/glossy close-up.",
+      "materials": "Rough matte wool.",
+      "deformation": "Manifest: stride max 1.718, deep 1.812, edges_over_2x {}.",
+      "in_game": "Crowd seats (§10).",
+      "notes": "Cosmetic only."
+    },
+    {
+      "id": "ancilla_bronze",
+      "label": "Ancilla Bronze",
+      "gender": "female",
+      "age": "adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t38 rag repair, rebuilt 19:56",
+      "silhouette": "Bandeau with two-tier linen/wool skirt, high bun with side lock; distinct.",
+      "face": "Adult; faceted with sheen close-up.",
+      "materials": "Matte woven rags.",
+      "deformation": "Manifest: stride max 1.959, deep 1.881, edges_over_2x {}.",
+      "in_game": "Crowd seats (§10).",
+      "notes": "Cosmetic: skirt flares stiffly in jump tile."
+    },
+    {
+      "id": "mercuria",
+      "label": "Mercuria",
+      "gender": "female",
+      "age": "26",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2V2-03"
+      ],
+      "role": "t37 (gimp-artist-ds) clothed",
+      "silhouette": "Charcoal floor-length gown, twin braids, white headband; adult; clearly distinct from Jovia.",
+      "face": "Adult; blank/asymmetric eyes and glossy hair (shared kit).",
+      "materials": "Charcoal cloth reads flat/dark in the underexposed preview (tile means 36-47 RGB).",
+      "deformation": "FAIL: stride max 4.133 / p99 1.279 over2x {foreArmR/Dress 4, upperArmR/Dress 8, spine/Skin 1, upperArmR/Skin 4, pelvis/Dress 3, spine/Dress 5}; deep max 3.944 over2x {upperArmL/Skin 2, spine/Dress 7, upperArmR/Dress 10, spine/Skin 1, chest/Skin 1, upperArmR/Skin 3, pelvis/Dress 1, foreArmR/Dress 1}. Dress-vs-Skin overlaps 469 rest -> 514 stride -> 667 deep.",
+      "in_game": "Wired (§9 t40), rip to mercuria_bare implemented.",
+      "notes": "Clothed preview underexposed (all six tiles populated: stddev 33-60)."
+    },
+    {
+      "id": "mercuria_bare",
+      "label": "Mercuria · Bare Form",
+      "gender": "female",
+      "age": "26",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t37 bare variant",
+      "silhouette": "Adult female, unclothed by design (explicit user request).",
+      "face": "Adult; blank/asymmetric eyes (shared kit).",
+      "materials": "Alabaster skin atlas with anatomical overlays.",
+      "deformation": "stride max 2.605 {spine/Skin 1, upperArmR/Skin 4}; deep 2.56 {upperArmL/Skin 2, spine 1, chest 1, upperArmR 3}.",
+      "in_game": "Rip target of mercuria (§9).",
+      "notes": ""
+    },
+    {
+      "id": "jovia",
+      "label": "Jovia · Gothic Ward",
+      "gender": "female",
+      "age": "young adult",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2V2-04"
+      ],
+      "role": "t42 (this reviewer) clothed — conflict of interest disclosed",
+      "silhouette": "Deep plum #3C1B36 knee-length dress over black stockings, oxblood #70182A sash/trim, rose collar and cuffs, one thick plait over the left shoulder; adult; clearly distinct from Mercuria.",
+      "face": "Adult; blank/asymmetric eyes and glossy hair (shared kit); open-back neckline exposes upper back by design.",
+      "materials": "Plum cloth, rose collar/cuffs, oxblood trim; warm key light makes the oxblood sash read coral (vision misread it as skin).",
+      "deformation": "FAIL: stride p99 1.405 max 3.615 over2x {pelvis/Dress 24, upperArmR/Dress 10, chest/Dress 1, spine/Dress 1, upperArmR/Skin 1}; deep p99 1.487 max 3.06 {upperArmR/Dress 9, spine/Dress 5, pelvis/Dress 5}. Dress-vs-Skin triangle overlaps 613 rest -> 733 stride -> 879 deep. Static rest pose: no skin poke (only 4 skin verts 1-2 mm outside neighbouring skirt radius; hands outside skirt by design).",
+      "in_game": "Wired (§10 t43): clothed slave pool, crowd seats, generic clothes-rip to jovia_bare.",
+      "notes": "REVIEWER BUILT THIS MODEL (t42). Bent deep-bend tile still shows the knee/leg pressing through the skirt front."
+    },
+    {
+      "id": "jovia_bare",
+      "label": "Jovia · Unclothed State",
+      "gender": "female",
+      "age": "young adult",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t42 (this reviewer) bare variant — conflict of interest disclosed",
+      "silhouette": "Adult female, unclothed by design; single plait falls over the left chest.",
+      "face": "Adult; blank/asymmetric eyes (shared kit).",
+      "materials": "Alabaster skin atlas with anatomical overlays.",
+      "deformation": "stride max 2.032, deep 2.177, over2x {upperArmR/Skin 1-2}.",
+      "in_game": "Rip target of jovia (§10 t43).",
+      "notes": "REVIEWER BUILT THIS MODEL (t42)."
+    },
+    {
+      "id": "guenevera",
+      "label": "Guenevera · Sunlit Favorite",
+      "gender": "female",
+      "age": "30",
+      "verdict": "needs_revision",
+      "blocking_defects": [
+        "W2V2-01"
+      ],
+      "role": "t29 (blender-female-ds) clothed rag state",
+      "silhouette": "Linen/hessian rags with gold collar and hip ornament; adult.",
+      "face": "Adult, gaunt/mature; blank eyes (shared kit).",
+      "materials": "RagLinen/RagBurlap/RagPatch/RagHem + gold.",
+      "deformation": "Manifest: stride max 2.102 over2x {upperArmR/Skin 1, spine/Skin 1}; deep 1.941 {}. Posed tiles show plausible rag motion, no punch-through of limbs.",
+      "in_game": "Wired (§8 t30) incl. clothes-rip path to guenevera_bare.",
+      "notes": "FAIL covered state: rear rag radius 0.144-0.152 m vs buttock skin 0.171-0.173 m at 0.84-0.90 m height; 0.157 vs 0.160 at 0.70-0.78 m -> upper buttocks exposed behind the rag from the back and side."
+    },
+    {
+      "id": "guenevera_bare",
+      "label": "Guenevera · Bare Form",
+      "gender": "female",
+      "age": "30",
+      "verdict": "pass",
+      "blocking_defects": [],
+      "role": "t29 bare variant",
+      "silhouette": "Adult female, unclothed by design.",
+      "face": "Adult; blank eyes (shared kit).",
+      "materials": "Skin atlas with anatomical overlays.",
+      "deformation": "Manifest: stride max 2.102, deep 1.941; 2 edges >2x on Skin.",
+      "in_game": "Registered, no gameplay entry yet (§8).",
+      "notes": "Cosmetic: glute lobes very bulbous, stiff hair cards, gold bars rigidly fitted."
+    }
+  ],
+  "defects": [
+    {
+      "rank": 1,
+      "id": "W2V2-01",
+      "severity": "blocker",
+      "blocking": true,
+      "owner": "guenevera artist (t29 blender-female-ds)",
+      "file": "public/models/rigged/guenevera_rigged.glb; docs/visuals/character_guenevera_preview.png; scripts/blender/immersive_cast_slave.py",
+      "title": "Guenevera clothed state: rear rag sits inside the buttocks and leaves them bare from the back/side",
+      "finding": "At the rear centre the garment surface (RagBurlap/RagPatch/RagHem) reaches only 0.144-0.152 m radius where the skin reaches 0.171-0.173 m for heights 0.84-0.90 m, and 0.157 vs 0.160 m at 0.70-0.78 m. The upper buttocks therefore protrude behind/beyond the hip rag; only the GoldBright hip ornament (r 0.192 m) crosses part of that band. The preview's back and side tiles show the bare buttocks, and the lower back 0.88-1.02 m is bare midriff between hip rag and bust wrap.",
+      "evidence": [
+        "public/models/rigged/guenevera_rigged.glb radial probe (python3 /tmp/rev_guen.py): y 0.70-0.78 skin rmax 0.160 vs rag 0.157; y 0.78-0.84 skin 0.173 vs cloth 0.149-0.152; y 0.84-0.90 skin 0.171 vs cloth 0.144",
+        "vision pass on docs/visuals/character_guenevera_preview.png: 'narrow rear loincloth leaves both buttocks exposed from back/side'",
+        "deformation itself is inside budget (stride 2.102, deep 1.941)"
+      ],
+      "requiredFix": "Raise and re-drape the rear hip rag so it clears the glute crest by at least 6-8 mm (or weight it to follow the pelvis/buttocks), close the rear centre line, then re-export guenevera_rigged.glb, rebuild the manifest/hash and re-render the preview."
+    },
+    {
+      "rank": 2,
+      "id": "W2V2-02",
+      "severity": "high",
+      "blocking": true,
+      "owner": "offspring artist (t19)",
+      "file": "docs/visuals/character_heir_male_preview.png; scripts/blender/heir_models.py; public/models/rigged/heir_male_rigged.glb",
+      "title": "heir_male trousers/tunic still break open over the raised thigh and knee in both posed tiles (W2-05 unresolved)",
+      "finding": "In the rebuilt 17:04 preview the stride tile shows a pale thigh patch and the deep-bend tile a larger skin-coloured knee patch where the charcoal trousers fail to cover the raised leg. Triangle probe: IvoryLinen-vs-Skin 430 pairs at rest -> 508 stride -> 581 deep bend; Leather-vs-Skin 189 -> 197 -> 305.",
+      "evidence": [
+        "vision pass on docs/visuals/character_heir_male_preview.png (1860x1760, 17:04)",
+        "cloth-vs-skin BVH overlap probe /tmp/rev_heirs.py: rest 619, stride 705, deep bend 886 pairs"
+      ],
+      "requiredFix": "Increase trouser/tunic clearance over the thigh and knee and/or share the lifted-thigh weights with the trouser shell so the cloth follows hip flexion; re-export heir_male_rigged.glb, refresh manifest hashes and preview."
+    },
+    {
+      "rank": 3,
+      "id": "W2V2-03",
+      "severity": "high",
+      "blocking": true,
+      "owner": "mercuria artist (t37 gimp-artist-ds)",
+      "file": "public/models/rigged/mercuria_rigged.glb; docs/blender/immersive_cast_mercuria_manifest.json; docs/visuals/character_mercuria_preview.png",
+      "title": "Mercuria clothed gown stretches past 2x on the Dress and Skin materials in both diagnostic poses",
+      "finding": "Manifest deformation: stride max 4.133 (over2x: foreArmR/Dress 4, upperArmR/Dress 8, spine/Skin 1, upperArmR/Skin 4, pelvis/Dress 3, spine/Dress 5); deep bend max 3.944 (upperArmL/Skin 2, spine/Dress 7, upperArmR/Dress 10, spine/Skin 1, chest/Skin 1, upperArmR/Skin 3, pelvis/Dress 1, foreArmR/Skin 1). Dress-vs-Skin triangle overlaps 469 (rest) -> 514 (stride) -> 667 (deep bend). mercuria_bare is within tolerance (2.605 / 2.56).",
+      "evidence": [
+        "docs/blender/immersive_cast_mercuria_manifest.json deformation block",
+        "BVH overlap probe job-fe345317 / job-58288774"
+      ],
+      "requiredFix": "Reblend the gown weights across shoulder/sleeve and hip so every Dress and Skin edge stays at or below 2x in both poses; re-export rig, manifest, preview."
+    },
+    {
+      "rank": 4,
+      "id": "W2V2-04",
+      "severity": "high",
+      "blocking": true,
+      "owner": "jovia artist (t42 blender-beast-ds — this reviewer)",
+      "file": "public/models/rigged/jovia_rigged.glb; docs/blender/immersive_cast_jovia_manifest.json; scripts/blender/immersive_cast_ienna.py",
+      "title": "Jovia clothed gown stretches past 2x on Dress in stride and deep bend; knee presses the skirt front in the deep-bend tile",
+      "finding": "Deformation: stride p99 1.405 max 3.615 (over2x: pelvis/Dress 24, upperArmR/Dress 10, chest/Dress 1, spine/Dress 1, upperArmR/Skin 1); deep bend p99 1.487 max 3.06 (upperArmR/Dress 9, spine/Dress 5, pelvis/Dress 5). Dress-vs-Skin triangle overlaps 613 (rest) -> 733 (stride) -> 879 (deep bend); the deep-bend tile shows the leg/knee area pressing through the skirt front. jovia_bare is within tolerance (2.032 / 2.177). Rest pose is clean: only 4 skin vertices 1-2 mm outside the neighbouring skirt radius and no visible poke (vision's 'skin blobs at the hips' were the oxblood sash and the hands hanging beside the skirt).",
+      "evidence": [
+        "docs/blender/immersive_cast_jovia_manifest.json deformation block",
+        "BVH overlap probe job-fe345317 / job-58288774, rest containment check in m01278-m01388 block",
+        "vision pass on /tmp/immersive-cast/jovia_bent2.png"
+      ],
+      "requiredFix": "Reblend skirt/bodice weights (pelvis and upperArmR Dress edges) so Dress edges stay <=2x and the deep-bend knee no longer presses through the skirt; re-export rig, manifest, preview."
+    },
+    {
+      "rank": 5,
+      "id": "W2V2-05",
+      "severity": "low",
+      "blocking": false,
+      "owner": "mercuria artist (t37 gimp-artist-ds) / kit render lighting",
+      "file": "docs/visuals/character_mercuria_preview.png",
+      "title": "Mercuria clothed preview is underexposed, hiding charcoal garment detail",
+      "finding": "All six 620x880 tiles are populated (stddev 33-60) but their mean RGB is 36-47 (bottom-right 60), versus 61-135 for peer clothed sheets, so the vision pass could only resolve four panels and the charcoal gown's cut/trim is hard to read.",
+      "evidence": [
+        "PIL tile statistics: mercuria tiles mean [38,34,36] [36,33,32] [47,43,44] [40,36,37] [44,41,41] [60,55,59]"
+      ],
+      "requiredFix": "Re-render with the same neutral key as the peer sheets, or add cloth albedo contrast, so the dressed silhouette and trim read clearly."
+    },
+    {
+      "rank": 6,
+      "id": "W2V2-06",
+      "severity": "low",
+      "blocking": false,
+      "owner": "offspring artist (t19)",
+      "file": "docs/visuals/character_madchen_vanguard_preview.png",
+      "title": "madchen_vanguard preview is a single static 3/4 render — no turnaround, no posed tiles",
+      "finding": "The sheet is 1200x1200 (1,475,578 B, 22 Dec) showing one three-quarter view; posed deformation of her coat/trousers cannot be reviewed. Rest geometry shows only 303 CoatInkWool-vs-Skin triangle overlaps at the collar/neck (z 1.54-1.68).",
+      "evidence": [
+        "PIL: 1200x1200, md5 2822e0af9f…; BVH probe job-4288d688"
+      ],
+      "requiredFix": "Optional: render her with the standard six-tile preview harness so posed deformation can be verified."
+    },
+    {
+      "rank": 7,
+      "id": "W2V2-07",
+      "severity": "low",
+      "blocking": false,
+      "owner": "shared head kit (t25) + slave/courtesan artists",
+      "file": "docs/visuals/character_mercuria{,_bare}_preview.png; character_jovia{,_bare}_preview.png; character_guenevera{,_bare}_preview.png",
+      "title": "Shared-kit face/hair traits persist on the new courtesans (blank/asymmetric eyes, faceted glossy hair, coarse hands)",
+      "finding": "Vision passes on Mercuria, Jovia and Guenevera repeatedly flag blank or asymmetric eyes, a helmet-like hair cap with stiff strands, and coarse hands. These come from the shared t25 head kit and are common to all peers, not build-specific.",
+      "evidence": [
+        "vision passes on the mercuria/jovia/guenevera preview sheets"
+      ],
+      "requiredFix": "Optional polish in the shared head kit: iris/pupil alignment on both eyes, eyelid geometry, finer hair strand shading."
+    },
+    {
+      "rank": 8,
+      "id": "W2V2-08",
+      "severity": "low",
+      "blocking": false,
+      "owner": "offspring/royal artists (t19, t21)",
+      "file": "docs/visuals/character_heir_female_preview.png; character_heir_male_preview.png; character_madchen_vanguard_preview.png",
+      "title": "W2-07 residual: heir faces read older than coded ages; madchen_vanguard slightly androgynous",
+      "finding": "Each character now reads adult and gendered, but heir_female (coded 18) still reads older, and madchen_vanguard reads androgynous/doll-like with a static single render.",
+      "evidence": [
+        "vision pass on the three previews"
+      ],
+      "requiredFix": "Optional polish: soften the young heirs' jaw/brow and define madchen's feminine features more clearly."
+    },
+    {
+      "rank": 9,
+      "id": "W2V2-09",
+      "severity": "low",
+      "blocking": false,
+      "owner": "offspring artists (t19, t38)",
+      "file": "docs/visuals/character_ancilla_{alba,oliva,umbra,bronze}_preview.png; character_heir_female_preview.png",
+      "title": "W2-09 residual: stiff cloth hinges in diagnostic bent poses",
+      "finding": "Ancilla skirts still hinge bucket-like in the stride/jump tiles and heir_female's long skirt splits into stiff triangular tents in the bent tiles. No tears; only extreme diagnostic poses.",
+      "evidence": [
+        "vision passes on ancilla and heir_female previews"
+      ],
+      "requiredFix": "Optional polish: soften hem weights or add a second cloth bone ring."
+    },
+    {
+      "rank": 10,
+      "id": "W2V2-10",
+      "severity": "medium",
+      "blocking": false,
+      "owner": "integrator (t26/t21)",
+      "file": "docs/screenshots/immersive-cast-arena-show-live.png; docs/screenshots/heir-*.png",
+      "title": "W2-06 residual: no in-game capture shows the rebuilt heirs",
+      "finding": "All heir-*.png screenshots are dated Dec 23 (pre-rebuild); the refreshed immersive-cast-arena-show-live.png (17:46, after the 17:02/17:04 rebuild) shows gladiators and beasts only — no heir figure is visible. The rebuilt heir clothing is still verified by preview render only.",
+      "evidence": [
+        "file mtimes; vision pass on immersive-cast-arena-show-live.png reporting no heir figure"
+      ],
+      "requiredFix": "Capture one in-game screenshot that includes the rebuilt heir_female and heir_male."
+    },
+    {
+      "rank": 11,
+      "id": "W2V2-11",
+      "severity": "low",
+      "blocking": false,
+      "owner": "guenevera artist (t29)",
+      "file": "docs/visuals/character_guenevera{,_bare}_preview.png",
+      "title": "Guenevera gold collar/hip-wrist bars sit gapped and rigid; bare midriff band by design",
+      "finding": "Vision on both sheets flags the rigid gold bars floating with visible gaps at the collar and hip-to-wrist, and the lower back 0.88-1.02 m is bare between hip rag and bust wrap.",
+      "evidence": [
+        "vision pass on both guenevera sheets; radial probe table"
+      ],
+      "requiredFix": "Optional: seat the gold bars against the body and confirm the midriff band is intended once the rear rag is re-draped (W2V2-01)."
+    },
+    {
+      "rank": 12,
+      "id": "W2V2-12",
+      "severity": "info",
+      "blocking": false,
+      "owner": "jovia artist (t42) / kit render lighting",
+      "file": "docs/visuals/character_jovia_preview.png",
+      "title": "Jovia open-back neckline exposes upper back; oxblood sash reads coral under the warm key light",
+      "finding": "The bodice back is cut low so the upper back is bare skin from the back view (by design), and the oxblood DressTrim sash is lit warm enough to read flesh-toned in the preview, which the vision pass misread as skin-coloured holes at the hips. Numeric containment confirms no static poke-through.",
+      "evidence": [
+        "radial containment check (4 skin verts 1-2 mm outside neighbouring skirt radius)",
+        "pixel components + zoom crops rev_jovia_back_{strip,upper,head}.png"
+      ],
+      "requiredFix": "No fix required; consider a cooler key or a slightly deeper oxblood value so the sash does not read as skin."
+    }
+  ],
+  "manifests": [
+    "docs/blender/immersive_cast_slave_manifest.json",
+    "docs/blender/immersive_cast_mercuria_manifest.json",
+    "docs/blender/immersive_cast_jovia_manifest.json",
+    "docs/blender/immersive_cast_ancilla_manifest.json"
+  ],
+  "gates": {
+    "reviewer_probes": [
+      {
+        "probe": "skin-vs-garment BVH triangle overlaps, rest / stride and guard / deep bend",
+        "script": "/tmp/rev_ovl_check.py, /tmp/rev_ovl2.py (headless jobs job-fe345317, job-58288774)",
+        "result": "jovia Dress 613/733/879; mercuria 469/514/667; guenevera n/a (no Dress material)"
+      },
+      {
+        "probe": "heir cloth-vs-skin BVH overlaps rest/stride/deep",
+        "script": "/tmp/rev_heirs.py (job-4288d688)",
+        "result": "heir_male total 619/705/886; heir_female 71/71/98; madchen 303/315/326 (collar)"
+      },
+      {
+        "probe": "guenevera rear coverage radial table",
+        "script": "/tmp/rev_guen.py",
+        "result": "rear centre cloth rmax 0.144-0.152 vs skin 0.171-0.173 m at y 0.84-0.90"
+      },
+      {
+        "probe": "preview tile statistics / sizes",
+        "script": "PIL inline",
+        "result": "all sheets 1860x1760 except madchen 1200x1200; mercuria clothed tile means 36-60"
+      }
+    ]
+  },
+  "unverified": [
+    "In-game appearance of the rebuilt heirs (no post-rebuild screenshot showing them).",
+    "Posed deformation of madchen_vanguard (no posed tiles in its preview).",
+    "Frame-rate of the arena show with crowd seats (no FPS figure in the t45 receipt).",
+    "Exact triangle-level penetration depth of shallow garment/skin contacts near the Jovia and Mercuria necklines (pair counts only)."
+  ],
+  "for_human_viewing": [
+    "docs/visuals/character_guenevera_preview.png (rear rag gap)",
+    "docs/visuals/character_heir_male_preview.png (trouser poke)",
+    "docs/visuals/character_mercuria_preview.png (underexposed, deform)",
+    "docs/visuals/character_jovia_preview.png (sash reads coral)",
+    "docs/screenshots/immersive-cast-crowd-sand-live.png"
+  ],
+  "files_written": [
+    "docs/art/immersive-cast/review-wave2-v2.json"
+  ]
+}

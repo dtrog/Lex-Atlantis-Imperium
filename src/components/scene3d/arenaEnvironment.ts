@@ -84,6 +84,12 @@ export interface ArenaStadiumOptions {
   crowdFervor?: number;
   /** Generated artworks for the hanging cloth banners, cycled across the rows. */
   bannerArtUrls?: string[];
+  /**
+   * Immersive-cast crowd seats: how many ring anchors are offered to the host
+   * for recognisable skinned spectators (attached via the handle's
+   * `getCrowdCastSlots`). 0 keeps the classic instanced-post mob only.
+   */
+  crowdCastSeats?: number;
 }
 
 export interface ArenaStadiumHandle {
@@ -117,6 +123,14 @@ export interface ArenaStadiumHandle {
    * valid; a new call restarts the shower; inert after dispose.
    */
   triggerLaurelShower?(): void;
+  /**
+   * Ring anchors reserved for recognisable skinned cast spectators. The host
+   * library attaches a rigged clone per anchor (attachHighResClone) and drives
+   * its idle animation; each anchor rides the same fervor bob and ola lift as
+   * the neighbouring instanced mob seat. Anchors stay invisible until the host
+   * reveals them, so software-WebGL callers can simply pass a smaller budget.
+   */
+  getCrowdCastSlots?(): ReadonlyArray<{ group: THREE.Group; baseY: number }>;
 }
 
 const TAU = Math.PI * 2;
@@ -851,6 +865,7 @@ export function buildArenaStadium(
   const lowFidelity = opts.lowFidelity === true;
   const reducedMotion = opts.reducedMotion === true;
   let crowdFervor = clamp01(opts.crowdFervor ?? 0.5);
+  const crowdCastSeats = opts.crowdCastSeats ?? 0;
   let imperatorPresent = opts.imperatorPresent === true;
   let disposed = false;
 
@@ -1864,6 +1879,47 @@ export function buildArenaStadium(
   crowdArm.instanceMatrix.needsUpdate = true;
   root.add(crowdBody, crowdHead, crowdArm);
 
+  // ------------------------------------------------------------------------
+  // Immersive-cast crowd seats: sparse ring anchors handed to the host so a
+  // handful of recognisable skinned spectators stands among the instanced mob.
+  // Anchors are spread across the tiers (never inside the imperial boxes) and
+  // keep a minimum angular distance so silhouettes never merge.
+  // ------------------------------------------------------------------------
+  interface CrowdCastSlot {
+    group: THREE.Group;
+    baseY: number;
+    phase: number;
+    waveAngle: number;
+  }
+  const crowdCastSlots: CrowdCastSlot[] = [];
+  if ((crowdCastSeats ?? 0) > 0) {
+    const budget = Math.min(crowdCastSeats ?? 0, 24);
+    const stride = Math.max(1, Math.floor(seats.length / budget));
+    // De-duplicate per tier: stacked decks may share a bearing, neighbours on
+    // the same tier must stay clearly separated so silhouettes never merge.
+    const usedByTier = new Map<number, number[]>();
+    const tierOf = (seat: { y: number }): number => Math.round((seat.y - 2.15) / TIER_RISE);
+    for (let i = 0; crowdCastSlots.length < budget && i < seats.length * 4; i += 1) {
+      const seat = seats[(i * stride) % seats.length];
+      const angle = Math.atan2(seat.z, seat.x);
+      const tier = tierOf(seat);
+      const used = usedByTier.get(tier) ?? [];
+      if (used.some((other) => Math.abs(angleDelta(angle, other)) < 0.3)) continue;
+      used.push(angle);
+      usedByTier.set(tier, used);
+      const group = new THREE.Group();
+      group.name = 'arena_crowd_cast_slot_' + crowdCastSlots.length;
+      group.position.set(seat.x, seat.y, seat.z);
+      group.rotation.y = seat.yaw;
+      group.visible = false;
+      root.add(group);
+      crowdCastSlots.push({ group, baseY: seat.y, phase: seat.phase, waveAngle: seat.waveAngle });
+    }
+    root.userData.crowdCastSeatCount = crowdCastSlots.length;
+  }
+  const getCrowdCastSlots = (): ReadonlyArray<{ group: THREE.Group; baseY: number }> =>
+    crowdCastSlots.map((slot) => ({ group: slot.group, baseY: slot.baseY }));
+
   // -------------------------------------------------------------------------
   // Bronze tripod braziers, flames, embers and lights
   // -------------------------------------------------------------------------
@@ -1883,7 +1939,13 @@ export function buildArenaStadium(
     new THREE.Vector2(0.33, 0.6),
   ];
   const bowlGeometry = new THREE.LatheGeometry(bowlProfile, 14);
-  const bowls = new THREE.InstancedMesh(bowlGeometry, bronzeMat, brazierCount);
+  // t85 (trial C): the lifted arena lighting also warmed the bronze bowl into
+  // the crimson-cloth ledger's orange band (R > 1.9 G on 273 px of the settled
+  // fatality frame). Cool the bowl's bronze a touch (G 0x5a -> 0x6e) so it reads
+  // as bronze, not cloth, without dimming the pit. Disposed via the root walk.
+  const bowlMat = bronzeMat.clone();
+  bowlMat.color.setHex(0x8a6e3a);
+  const bowls = new THREE.InstancedMesh(bowlGeometry, bowlMat, brazierCount);
   const legGeometry = new THREE.CylinderGeometry(0.05, 0.065, 1.2, 5);
   const legs = new THREE.InstancedMesh(legGeometry, bronzeMat, brazierCount * 3);
   const braceGeometry = new THREE.TorusGeometry(0.34, 0.035, 4, 12);
@@ -2493,6 +2555,23 @@ export function buildArenaStadium(
     crowdWaveState.raisedArms = waveRaisedArms;
     crowdWaveState.peakLift = wavePeakLift;
 
+    // Skinned cast spectators ride the same fervor bob and ola lift as the
+    // instanced mob (slightly amplified so they read as standing fans).
+    for (let i = 0; i < crowdCastSlots.length; i += 1) {
+      const slot = crowdCastSlots[i];
+      if (!slot.group.visible) continue;
+      // t54 — fervor lifts the high-res seats too: a bigger bounce as the stands
+      // heat up, plus a quick hop on a victory pulse (big hit / death).
+      const bob = Math.sin(elapsed * bobSpeed + slot.phase) * bobAmp * (1.35 + crowdFervor * 0.9);
+      const hop = pulse > 0.05 ? Math.max(0, Math.sin(elapsed * 9 + slot.phase)) * pulse * (0.24 + crowdFervor * 0.22) : 0;
+      let lift = 0;
+      if (waveActive) {
+        const strength = crowdWaveStrength(waveKind, waveProgress, slot.waveAngle);
+        lift = strength * (waveKind === 'laugh' ? CROWD_LAUGH_LIFT : CROWD_WAVE_LIFT);
+      }
+      slot.group.position.y = slot.baseY + bob + lift + hop;
+    }
+
     // Banners sway from their top edge; a victory pulse whips them.
     const swayAmp = (0.035 + crowdFervor * 0.05) * (reducedMotion ? 0.3 : 1) + pulse * 0.28;
     for (const group of bannerGroups) {
@@ -2764,6 +2843,9 @@ export function buildArenaStadium(
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
+    // Anchor groups are children of root and travel with the traversal below;
+    // forget the bookkeeping so stale handles cannot re-seat anyone.
+    crowdCastSlots.length = 0;
 
     // Animators own (optional) weapon-trail meshes attached under the rigs;
     // the rigs' own geometries/materials are released by the root traversal
@@ -2803,6 +2885,77 @@ export function buildArenaStadium(
     textures.length = 0;
   };
 
+  // -------------------------------------------------------------------------
+  // t54 — the sand armory: spare blades, spears, an axe and leaning shields
+  // planted around the edge of the pit, outside the fight grid, so the arena
+  // reads as a place where weapons are never far from hand. Reuses the
+  // existing bronze/gold materials and two small standard materials.
+  // -------------------------------------------------------------------------
+  {
+    const armory = new THREE.Group();
+    armory.name = 'arena_sand_armory';
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3f27, roughness: 0.86, metalness: 0.02 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc4, roughness: 0.3, metalness: 0.9, emissive: 0x15161a, emissiveIntensity: 0.5 });
+    const addGladius = (x: number, z: number, yaw: number, tilt: number): void => {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.7, 0.02), bladeMat);
+      blade.position.y = 0.34;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.055), goldMat);
+      guard.position.y = 0.7;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.16, 8), woodMat);
+      grip.position.y = 0.8;
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), goldMat);
+      pommel.position.y = 0.9;
+      const sword = new THREE.Group();
+      sword.add(blade, guard, grip, pommel);
+      sword.position.set(x, 0.02, z);
+      sword.rotation.set(0, yaw, tilt);
+      armory.add(sword);
+    };
+    const addSpear = (x: number, z: number, yaw: number, tilt: number): void => {
+      const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 2.0, 8), woodMat);
+      haft.position.y = 0.9;
+      const point = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 8), bladeMat);
+      point.position.y = 2.02;
+      const spear = new THREE.Group();
+      spear.add(haft, point);
+      spear.position.set(x, 0.02, z);
+      spear.rotation.set(0.05, yaw, tilt);
+      armory.add(spear);
+    };
+    const addShield = (x: number, z: number, yaw: number, lean: number): void => {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.045, 20), bronzeMat);
+      disc.rotation.x = Math.PI / 2;
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), goldMat);
+      boss.position.z = 0.03;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 8, 20), goldMat);
+      const shield = new THREE.Group();
+      shield.add(disc, boss, rim);
+      shield.position.set(x, 0.36, z);
+      shield.rotation.set(lean, yaw, 0);
+      armory.add(shield);
+    };
+    const addAxe = (x: number, z: number, yaw: number, tilt: number): void => {
+      const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.95, 8), woodMat);
+      haft.position.y = 0.45;
+      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.035), bladeMat);
+      headMesh.position.set(0.12, 0.86, 0);
+      const axe = new THREE.Group();
+      axe.add(haft, headMesh);
+      axe.position.set(x, 0.02, z);
+      axe.rotation.set(0, yaw, tilt);
+      armory.add(axe);
+    };
+    addGladius(-4.4, 1.6, 0.4, 0.16);
+    addGladius(4.7, 2.0, -0.5, -0.2);
+    addGladius(3.9, -3.3, 0.9, 0.12);
+    addSpear(-5.2, -0.9, 0.2, 0.13);
+    addSpear(5.4, -1.3, 0, -0.1);
+    addShield(2.9, 2.9, -0.5, 0.2);
+    addShield(-3.0, -3.0, 0.6, -0.22);
+    addAxe(-4.6, -2.3, 0.3, 0.18);
+    root.add(armory);
+  }
+
   // Prime all instanced matrices so the first frame is complete even before
   // update() runs.
   update(0, 0);
@@ -2818,6 +2971,7 @@ export function buildArenaStadium(
     triggerImperatorReaction,
     triggerCrowdWave,
     getCrowdWaveState: () => crowdWaveState,
+    getCrowdCastSlots,
     triggerLaurelShower,
   };
 }

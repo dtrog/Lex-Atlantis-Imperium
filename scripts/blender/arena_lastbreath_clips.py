@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """arena_lastbreath_clips.py - W2-LAST-BREATH-01 "The Last Breath" verdict clip family.
 
-Generates fourteen ARMATURE-ONLY GLBs (two hand-keyed clips each, zero meshes,
-zero triangles, zero textures) for the fourteen humanoid high-res rigs:
+Generates nineteen ARMATURE-ONLY GLBs (two hand-keyed clips each, zero meshes,
+zero triangles, zero textures) for the nineteen humanoid high-res rigs:
 
   public/models/verdict/arena_lastbreath_{citizen,vanguard,carnifex,heir_female,heir_male}.glb
   public/models/verdict/arena_lastbreath_{murmillo_bulwark,retiarius_netcaster,barbarian_warlord,speculatrix_shade,praetoria_sentinel,matrona_consort}.glb
@@ -12,7 +12,7 @@ Clips (30 fps):
   verdict_last_breath   1.60 s / 49 samples / contact at 0.45 s   (slay / fatality)
   verdict_shame_writhe  1.70 s / 52 samples / contact at 0.45 s   (humiliate)
 
-Each clip is authored per rig (rest limb directions differ between the fourteen
+Each clip is authored per rig (rest limb directions differ between the nineteen
 rigs) from a shared delta pose table applied on top of the procedural held
 `defeat` end pose (humanPose('defeat', 1), src/components/world3d/skinnedCastAnimation.ts).
 First and last sample equal that defeat end pose exactly, so the clip can be
@@ -50,8 +50,8 @@ GENERATOR_REL = "scripts/blender/arena_lastbreath_clips.py"
 FPS = 30
 CONTACT_SECONDS = 0.45
 MAX_BYTES_PER_FILE = 120 * 1024
-# 14 rigs x 120 KB per-file cap (the family grew from 5 to 11 to 14 humanoids).
-MAX_TOTAL_BYTES = 14 * MAX_BYTES_PER_FILE
+# 19 rigs x 120 KB per-file cap (t84: guenevera_bare retired, one verdict per character).
+MAX_TOTAL_BYTES = 19 * MAX_BYTES_PER_FILE
 SCHEMA = "lex-atlantis.arena-lastbreath-clips.v1"
 
 # Cape channel: the cape hangs from the chest.  Its rotation is NOT an additive
@@ -84,9 +84,19 @@ RIGS = [
     ("sovereign_male", "sovereign_male"),
     ("sovereign_female", "sovereign_female"),
     ("imperator", "imperator"),
+    # Adult ancilla slave variants (t25). Same 19 humanoid bone names, own rest
+    # poses: each verdict clip is authored from its own rig.
+    ("ancilla_alba", "ancilla_alba"),
+    ("ancilla_oliva", "ancilla_oliva"),
+    ("ancilla_umbra", "ancilla_umbra"),
+    ("ancilla_bronze", "ancilla_bronze"),
+    # Slave states (t29): Guenevera. Same 19 humanoid bone names, own rest
+    # pose: her verdict clip is authored per rig. t84 retired guenevera_bare
+    # (one verdict per character; the merge kept a single guenevera body).
+    ("guenevera", "guenevera"),
 ]
 
-# 19 bones, same names on all fourteen humanoid rigs (glTF node names).
+# 19 bones, same names on all nineteen humanoid rigs (glTF node names).
 BONE_NAMES = [
     "root", "pelvis", "spine", "chest", "neck", "head", "cape",
     "upperArmL", "foreArmL", "handL", "upperArmR", "foreArmR", "handR",

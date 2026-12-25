@@ -1,0 +1,3025 @@
+{
+  "schema": "immersive-cast-review-faces/1",
+  "task": "t94 (re-review after t88/t89/t90 fixes, t91 evidence, t93/t95 manifest sync; supersedes t86 verdict)",
+  "tree": "tree-4af99d69286ccfbf",
+  "reviewer": "blender-beast-ds",
+  "attempt_id": "10bb3e46-9748-446c-9c69-17aee725509c",
+  "reviewed_at": "2026-12-25T01:29:58.206Z",
+  "kind": "review",
+  "overall": "pass",
+  "verdict": "pass",
+  "one_line": "FACE-01/02/03 fixed and independently re-measured: all five families pass. matrona_consort is down to 1.943x stride / 1.909x deep with zero edges over 2x; guenevera, mercuria and jovia now bind donor skin detail+normal on Skin+Lid; the 18-portrait face tile sheet and two live close-ups show donor pore, iris and lip detail; asset:check is 0 mismatches.",
+  "conflict_of_interest": "Reviewer blender-beast-ds built jovia (t42, t83 merged single-model rebuild) and wrote its generator/preview/manifest. All jovia numbers were re-measured independently with the same probes as peers; FACE-02 applies to jovia as well as guenevera and mercuria.",
+  "scope": {
+    "roster": "HIGH_RES_CAST_MODELS in src/components/world3d/livingCast.ts = 25 ids (order: citizen, vanguard, executioner, scribe, psychiatrist, hound, lion, heir_female, heir_male, murmillo_bulwark, retiarius_netcaster, barbarian_warlord, speculatrix_shade, praetoria_sentinel, matrona_consort, sovereign_male, sovereign_female, imperator, ancilla_alba, ancilla_oliva, ancilla_umbra, ancilla_bronze, guenevera, mercuria, jovia).",
+    "face_pass_subjects": "18 humanoids rebuilt for face pass v2: speculatrix_shade, praetoria_sentinel, matrona_consort, murmillo_bulwark, retiarius_netcaster, barbarian_warlord, sovereign_male, sovereign_female, imperator, heir_female, heir_male, ancilla_alba, ancilla_oliva, ancilla_umbra, ancilla_bronze, guenevera, mercuria, jovia.",
+    "excluded_legacy": "7 pre-existing roster entries not rebuilt by face pass: citizen, vanguard, executioner, scribe, psychiatrist, hound, lion.",
+    "thresholds": {
+      "p99_stretch_max": 2,
+      "max_stretch_ceiling": 2.5,
+      "triangles": "12,000-18,000",
+      "rigged_bytes": "<=1,500,000",
+      "texture_bytes": "<=450,000",
+      "joints_human": 19
+    }
+  },
+  "families": {
+    "female": {
+      "verdict": "pass",
+      "members": [
+        "speculatrix_shade",
+        "praetoria_sentinel",
+        "matrona_consort"
+      ],
+      "blocking": [],
+      "closed": [
+        "FACE-01"
+      ],
+      "summary": "All three in budget, audits pass, donor maps full for visible eyes (praetoria skin+lips only by helmet design). matrona_consort reweight verified: stride p99 1.336 / max 1.943, deep p99 1.480 / max 1.909, edges_over_2x {} both (was 2.837 / 2.870 with 20 / 14 edges). speculatrix 1.269/1.964, praetoria 1.177/1.729, zero edges >2x throughout.",
+      "donor_coverage": "speculatrix full skin+lips+iris green; matrona full skin+lips+iris brown; praetoria skin+lips only, no iris material by design (helmet hides eyes)."
+    },
+    "male_gladiators": {
+      "verdict": "pass",
+      "members": [
+        "murmillo_bulwark",
+        "retiarius_netcaster",
+        "barbarian_warlord"
+      ],
+      "blocking": [],
+      "watch": [
+        "FACE-04"
+      ],
+      "summary": "Unchanged and still passing: budgets, full donor maps, audits pass, deform p99 <= 1.376 and max <= 2.176. retiarius deep 2.104 and barbarian deep 2.176 each one upperArmR/Skin edge >2x but below the 2.5 ceiling (low watch). murmillo face fully masked; retiarius young adult male; barbarian elder grey-bearded."
+    },
+    "royals": {
+      "verdict": "pass",
+      "members": [
+        "sovereign_male",
+        "sovereign_female",
+        "imperator"
+      ],
+      "blocking": [],
+      "watch": [
+        "FACE-04"
+      ],
+      "summary": "Unchanged and still passing: full donor maps, deform p99 <= 1.442 and max <= 2.055. Low-watch thigh trim edges >2x under 2.5: sovereign_male deep 2.037 (5 thighL/BrassEdge), sovereign_female deep 2.055 (6 thighL/InkCoat + 6 thighL/BrassEdge); imperator clean. Royal manifest lacks embedded audit block; independent scan and weights pass."
+    },
+    "heirs": {
+      "verdict": "pass",
+      "members": [
+        "heir_female",
+        "heir_male"
+      ],
+      "blocking": [],
+      "summary": "Unchanged and still passing: full donor maps skin+lips+iris green/brown, deform p99 <= 1.529 and max <= 1.974 with edges_over_2x {}. Both adult-readable and distinct on the new face tile sheet (heiress auburn/teal; heir brown-haired/teal jacquard)."
+    },
+    "slaves_single_model": {
+      "verdict": "pass",
+      "members": [
+        "ancilla_alba",
+        "ancilla_oliva",
+        "ancilla_umbra",
+        "ancilla_bronze",
+        "guenevera",
+        "mercuria",
+        "jovia"
+      ],
+      "blocking": [],
+      "closed": [
+        "FACE-02",
+        "FACE-03"
+      ],
+      "watch": [
+        "FACE-04"
+      ],
+      "summary": "FACE-02 fixed: all 7 slaves now carry full donor skin detail+normal, lips and iris on Skin/Lid; g/m/j old tone atlases are gone (embedded texture bytes 182,333 / 247,552 / 182,043). Single-model architecture from t83/t84 remains intact: BODY_<id> + RAG_<id> on one 19-joint skin, no _bare twins, tests 9+7+6 pass. Budgets hold: tris 17,134-17,991, rigged bytes 936,384-1,030,764, texture bytes 155,810-247,552. Deform p99 <= 1.511, max <= 2.102: guenevera stride has 2 Skin edges >2x {upperArmR/Skin 1, spine/Skin 1} under the 2.5 ceiling; the other six have edges_over_2x {} in both poses. The new face tiles and live ancilla_alba close-up show donor iris/lid/lip and pore detail.",
+      "donor_coverage": "ancilla_alba/oliva/umbra/bronze full; guenevera full (skin+brown iris); mercuria full (skin+bluegrey iris); jovia full (skin+green iris)."
+    }
+  },
+  "findings": [],
+  "characters": [
+    {
+      "id": "speculatrix_shade",
+      "family": "female",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/speculatrix_shade_rigged.glb",
+        "md5": "833f13000c07e10a7eb942352624ae54",
+        "bytes": 1453688
+      },
+      "triangles": 17971,
+      "triangles_by_mesh": [
+        17971
+      ],
+      "vertices": 16911,
+      "meshes": [
+        {
+          "name": "BODY_speculatrix_shade",
+          "primitives": 20,
+          "triangles": 17971
+        }
+      ],
+      "primitives": 20,
+      "materials": [
+        "MAT-SPE-Skin",
+        "MAT-SPE-Lips",
+        "MAT-SPE-Hair",
+        "MAT-SPE-InkTwill",
+        "MAT-SPE-CloakWool",
+        "MAT-SPE-HarnessLeather",
+        "MAT-SPE-PlateSteel",
+        "MAT-SPE-BladeSteel",
+        "MAT-SPE-BrassFitting",
+        "MAT-SPE-CrimsonLining",
+        "MAT-SPE-LensHolo",
+        "MAT-SPE-VialViolet",
+        "MAT-SPE-InkRecess",
+        "MAT-SPE-EyeWhite",
+        "MAT-SPE-Iris",
+        "MAT-SPE-Cornea",
+        "MAT-SPE-Lid",
+        "MAT-SPE-Crease",
+        "MAT-SPE-Eyelash",
+        "MAT-SPE-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_ink_twill",
+          50726
+        ],
+        [
+          "ic_basalt_wool_normal",
+          41704
+        ],
+        [
+          "ic_basalt_wool",
+          50039
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "ic_blackened_steel_normal",
+          42911
+        ],
+        [
+          "ic_blackened_steel",
+          49283
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ]
+      ],
+      "embedded_image_bytes": 433026,
+      "skins": [
+        [
+          "RIG_speculatrix_shade",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.269,
+          "max": 1.918,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.442,
+          "max": 1.964,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 2
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_speculatrix_shade_preview.png",
+        "bytes": 3009843,
+        "mtime": "2026-12-24T22:40:34.156Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Dark braided hood frames a visible adult female face; one eye carries a cyan lattice eyepiece, donor green iris bound in material. Reddish lips.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "praetoria_sentinel",
+      "family": "female",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/praetoria_sentinel_rigged.glb",
+        "md5": "9bc695dade4aacb1f73a80d25d745689",
+        "bytes": 1275668
+      },
+      "triangles": 15344,
+      "triangles_by_mesh": [
+        15344
+      ],
+      "vertices": 15289,
+      "meshes": [
+        {
+          "name": "BODY_praetoria_sentinel",
+          "primitives": 14,
+          "triangles": 15344
+        }
+      ],
+      "primitives": 14,
+      "materials": [
+        "MAT-PRS-Skin",
+        "MAT-PRS-HelmetSteel",
+        "MAT-PRS-BrassScale",
+        "MAT-PRS-BrassEdge",
+        "MAT-PRS-OxbloodCloak",
+        "MAT-PRS-CrestTerracotta",
+        "MAT-PRS-IvoryLinen",
+        "MAT-PRS-UmberLeather",
+        "MAT-PRS-SwordSteel",
+        "MAT-PRS-Hair",
+        "MAT-PRS-RankHolo",
+        "MAT-PRS-LampInlay",
+        "MAT-PRS-InkRecess",
+        "MAT-PRS-Lips"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_blackened_steel_normal",
+          42911
+        ],
+        [
+          "ic_blackened_steel",
+          49283
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          51089
+        ],
+        [
+          "ic_oxblood_felt",
+          50746
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ]
+      ],
+      "embedded_image_bytes": 363583,
+      "skins": [
+        [
+          "RIG_praetoria_sentinel",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "partial_skin_lips_by_design",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": null,
+        "irisNote": "No Iris material; t50 manifest: not used - original carved eye inlays retained (helmet covers eye line)",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.177,
+          "max": 1.749,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 1
+        },
+        "deep_bend": {
+          "p99": 1.287,
+          "max": 1.729,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_praetoria_sentinel_preview.png",
+        "bytes": 3607585,
+        "mtime": "2026-12-24T23:17:39.983Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Terracotta-crested Corinthian helmet hides the eye line; nose, lips and chin read through the opening. Donor skin+lips bound; iris donor intentionally not bound (t50 note: original carved eye inlays retained) - partial v2 by design.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "matrona_consort",
+      "family": "female",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/matrona_consort_rigged.glb",
+        "md5": "22f4a03c0879804c317cca9d15264519",
+        "bytes": 1393424
+      },
+      "triangles": 17954,
+      "triangles_by_mesh": [
+        17954
+      ],
+      "vertices": 16532,
+      "meshes": [
+        {
+          "name": "BODY_matrona_consort",
+          "primitives": 22,
+          "triangles": 17954
+        }
+      ],
+      "primitives": 22,
+      "materials": 22,
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_basalt_wool_normal",
+          41704
+        ],
+        [
+          "ic_basalt_wool",
+          50039
+        ],
+        [
+          "ic_oxblood_felt",
+          50746
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          51089
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 390738,
+      "skins": [
+        [
+          "RIG_matrona_consort",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_undefined",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        },
+        "bound_on": [
+          "Skin",
+          "Lid"
+        ]
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.336,
+          "max": 1.943,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 1
+        },
+        "deep_bend": {
+          "p99": 1.48,
+          "max": 1.909,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 21
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Updated manifest audit failures [] and listed checks true; independent geometry + weight parse agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_matrona_consort_preview.png",
+        "bytes": 3609490,
+        "md5": "7c10eec67001453516e0425e51e46d40",
+        "mtime": "2026-12-25T01:11:27.143Z",
+        "face_closeup_tile": true,
+        "body_qa_4panel_only": false
+      },
+      "notes": "Mature adult woman, white wrapped hair, gold circlet, painted brows and lips. FACE-01 FIXED: deterministic active-set skin/trouser weights baked at the right armpit/shoulder. Independent re-measure: stride p99 1.336 / max 1.943, deep p99 1.480 / max 1.909, edges_over_2x {} in both poses; worst edge is now within upperArmR/Skin. 1/21 deep triangles under 10% rest area (was 0/23).",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "murmillo_bulwark",
+      "family": "male_gladiators",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/murmillo_bulwark_rigged.glb",
+        "md5": "9335eccdcacb99d7dfd667b896c2aaa5",
+        "bytes": 1441280
+      },
+      "triangles": 16036,
+      "triangles_by_mesh": [
+        16036
+      ],
+      "vertices": 16880,
+      "meshes": [
+        {
+          "name": "BODY_murmillo_bulwark",
+          "primitives": 20,
+          "triangles": 16036
+        }
+      ],
+      "primitives": 20,
+      "materials": [
+        "MAT-MBU-Skin",
+        "MAT-MBU-HelmetSteel",
+        "MAT-MBU-Bronze",
+        "MAT-MBU-BrassEdge",
+        "MAT-MBU-OxbloodCloth",
+        "MAT-MBU-CrestTerracotta",
+        "MAT-MBU-UmberLeather",
+        "MAT-MBU-LinenWrap",
+        "MAT-MBU-HonedSteel",
+        "MAT-MBU-ShieldCore",
+        "MAT-MBU-VisorHolo",
+        "MAT-MBU-InkRecess",
+        "MAT-MBU-Lips",
+        "MAT-MBU-EyeWhite",
+        "MAT-MBU-Iris",
+        "MAT-MBU-Cornea",
+        "MAT-MBU-Lid",
+        "MAT-MBU-Crease",
+        "MAT-MBU-Eyelash",
+        "MAT-MBU-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_blackened_steel_normal",
+          42911
+        ],
+        [
+          "ic_blackened_steel",
+          49283
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          51089
+        ],
+        [
+          "ic_oxblood_felt",
+          50746
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_bluegrey",
+          27951
+        ]
+      ],
+      "embedded_image_bytes": 434087,
+      "skins": [
+        [
+          "RIG_murmillo_bulwark",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_bluegrey",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.218,
+          "max": 1.879,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.3,
+          "max": 1.959,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 6
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_murmillo_bulwark_preview.png",
+        "bytes": 3349052,
+        "mtime": "2026-12-24T23:13:45.896Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Full face-mask visor helmet with cyan eye slits hides the entire face; donor iris/lips/skin are bound but not visually readable. Adult male physique.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "retiarius_netcaster",
+      "family": "male_gladiators",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/retiarius_netcaster_rigged.glb",
+        "md5": "503a7360f42c4e91478169e2ca99b6a9",
+        "bytes": 1481376
+      },
+      "triangles": 17640,
+      "triangles_by_mesh": [
+        17640
+      ],
+      "vertices": 17450,
+      "meshes": [
+        {
+          "name": "BODY_retiarius_netcaster",
+          "primitives": 21,
+          "triangles": 17640
+        }
+      ],
+      "primitives": 21,
+      "materials": [
+        "MAT-RET-Skin",
+        "MAT-RET-Hair",
+        "MAT-RET-GalerusBronze",
+        "MAT-RET-BrassEdge",
+        "MAT-RET-BasaltCloth",
+        "MAT-RET-QuiltedLinen",
+        "MAT-RET-UmberLeather",
+        "MAT-RET-NetCord",
+        "MAT-RET-TridentSteel",
+        "MAT-RET-TridentHaft",
+        "MAT-RET-TattooInk",
+        "MAT-RET-NetNodeHolo",
+        "MAT-RET-InkRecess",
+        "MAT-RET-Lips",
+        "MAT-RET-EyeWhite",
+        "MAT-RET-Iris",
+        "MAT-RET-Cornea",
+        "MAT-RET-Lid",
+        "MAT-RET-Crease",
+        "MAT-RET-Eyelash",
+        "MAT-RET-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          51089
+        ],
+        [
+          "ic_basalt_wool_normal",
+          41704
+        ],
+        [
+          "ic_basalt_wool",
+          50039
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 433764,
+      "skins": [
+        [
+          "RIG_retiarius_netcaster",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.196,
+          "max": 1.82,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 1
+        },
+        "deep_bend": {
+          "p99": 1.349,
+          "max": 2.104,
+          "edges_over_2x": {
+            "upperArmR/Skin": 1
+          },
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_retiarius_netcaster_preview.png",
+        "bytes": 3190416,
+        "mtime": "2026-12-24T23:19:46.275Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Short dark hair, clean-shaven youthful adult male with stippled stubble; reads young/androgynous but adult. One upperArmR/Skin edge above 2x in deep bend, under the 2.5 ceiling.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "barbarian_warlord",
+      "family": "male_gladiators",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/barbarian_warlord_rigged.glb",
+        "md5": "298cf225ccd798cd8891c958d999f600",
+        "bytes": 1487612
+      },
+      "triangles": 17429,
+      "triangles_by_mesh": [
+        17429
+      ],
+      "vertices": 18555,
+      "meshes": [
+        {
+          "name": "BODY_barbarian_warlord",
+          "primitives": 21,
+          "triangles": 17429
+        }
+      ],
+      "primitives": 21,
+      "materials": [
+        "MAT-BWL-Skin",
+        "MAT-BWL-HairGrey",
+        "MAT-BWL-BearFur",
+        "MAT-BWL-Hide",
+        "MAT-BWL-WoolTrousers",
+        "MAT-BWL-BlackIron",
+        "MAT-BWL-AxeEdge",
+        "MAT-BWL-BrassClasp",
+        "MAT-BWL-BoneTooth",
+        "MAT-BWL-WoadInk",
+        "MAT-BWL-OxbloodSash",
+        "MAT-BWL-ShieldWood",
+        "MAT-BWL-InkRecess",
+        "MAT-BWL-Lips",
+        "MAT-BWL-EyeWhite",
+        "MAT-BWL-Iris",
+        "MAT-BWL-Cornea",
+        "MAT-BWL-Lid",
+        "MAT-BWL-Crease",
+        "MAT-BWL-Eyelash",
+        "MAT-BWL-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_frost_fur_normal",
+          42529
+        ],
+        [
+          "ic_frost_fur",
+          51556
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "ic_basalt_wool_normal",
+          41704
+        ],
+        [
+          "ic_basalt_wool",
+          50039
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ]
+      ],
+      "embedded_image_bytes": 384191,
+      "skins": [
+        [
+          "RIG_barbarian_warlord",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.204,
+          "max": 1.879,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.376,
+          "max": 2.176,
+          "edges_over_2x": {
+            "upperArmR/Skin": 1
+          },
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_barbarian_warlord_preview.png",
+        "bytes": 3339501,
+        "mtime": "2026-12-24T23:26:13.214Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Grey long hair and grey beard, elder adult male, bare fur shoulder, clearly distinct. One upperArmR/Skin edge above 2x in deep bend, under the 2.5 ceiling.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "sovereign_male",
+      "family": "royals",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/sovereign_male_rigged.glb",
+        "md5": "a39683337a55fbb5ddafd806894b1301",
+        "bytes": 1354992
+      },
+      "triangles": 17830,
+      "triangles_by_mesh": [
+        17830
+      ],
+      "vertices": 16604,
+      "meshes": [
+        {
+          "name": "BODY_sovereign_male",
+          "primitives": 19,
+          "triangles": 17830
+        }
+      ],
+      "primitives": 19,
+      "materials": [
+        "MAT-W2SOVM-Skin",
+        "MAT-W2SOVM-Hair",
+        "MAT-W2SOVM-SootBrocade",
+        "MAT-W2SOVM-OxbloodLining",
+        "MAT-W2SOVM-BootLeather",
+        "MAT-W2SOVM-Bronze",
+        "MAT-W2SOVM-BrassEdge",
+        "MAT-W2SOVM-HonedSteel",
+        "MAT-W2SOVM-DawnHolo",
+        "MAT-W2SOVM-GiltSilk",
+        "MAT-W2SOVM-InkRecess",
+        "MAT-W2SOVM-Lips",
+        "MAT-W2SOVM-EyeWhite",
+        "MAT-W2SOVM-Iris",
+        "MAT-W2SOVM-Cornea",
+        "MAT-W2SOVM-Lid",
+        "MAT-W2SOVM-Crease",
+        "MAT-W2SOVM-Eyelash",
+        "MAT-W2SOVM-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "icw2_sovereign_soot_brocade_normal",
+          34426
+        ],
+        [
+          "icw2_sovereign_soot_brocade",
+          27475
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          51089
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_bluegrey",
+          27951
+        ]
+      ],
+      "embedded_image_bytes": 353048,
+      "skins": [
+        [
+          "RIG_sovereign_male",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 3,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_bluegrey",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.222,
+          "max": 1.847,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 2
+        },
+        "deep_bend": {
+          "p99": 1.376,
+          "max": 2.037,
+          "edges_over_2x": {
+            "thighL/BrassEdge": 5
+          },
+          "triangles_under_10pct_area": 2
+        }
+      },
+      "audit": {
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Royals manifest has no audit/weights block; checks re-run independently (geometry scan + weight parse)."
+      },
+      "preview": {
+        "path": "docs/visuals/character_sovereign_male_preview.png",
+        "bytes": 3103534,
+        "mtime": "2026-12-24T23:08:41.771Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Short dark hair, gold circlet with teal gem, heavy-featured adult male in dark brocade. No donor-map gap. Low watch: five thighL/BrassEdge edges at 2.037x in deep bend.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "sovereign_female",
+      "family": "royals",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/sovereign_female_rigged.glb",
+        "md5": "fb7a1f93368ce346640e600236b907f5",
+        "bytes": 1381264
+      },
+      "triangles": 17205,
+      "triangles_by_mesh": [
+        17205
+      ],
+      "vertices": 15917,
+      "meshes": [
+        {
+          "name": "BODY_sovereign_female",
+          "primitives": 19,
+          "triangles": 17205
+        }
+      ],
+      "primitives": 19,
+      "materials": [
+        "MAT-W2SOVF-Skin",
+        "MAT-W2SOVF-Hair",
+        "MAT-W2SOVF-InkCoat",
+        "MAT-W2SOVF-SootBrocade",
+        "MAT-W2SOVF-InkTwill",
+        "MAT-W2SOVF-BootLeather",
+        "MAT-W2SOVF-Bronze",
+        "MAT-W2SOVF-BrassEdge",
+        "MAT-W2SOVF-HonedSteel",
+        "MAT-W2SOVF-DawnHolo",
+        "MAT-W2SOVF-InkRecess",
+        "MAT-W2SOVF-Lips",
+        "MAT-W2SOVF-EyeWhite",
+        "MAT-W2SOVF-Iris",
+        "MAT-W2SOVF-Cornea",
+        "MAT-W2SOVF-Lid",
+        "MAT-W2SOVF-Crease",
+        "MAT-W2SOVF-Eyelash",
+        "MAT-W2SOVF-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "icw2_sovereign_ink_coat_normal",
+          42679
+        ],
+        [
+          "icw2_sovereign_ink_coat",
+          33786
+        ],
+        [
+          "icw2_sovereign_soot_brocade_normal",
+          34426
+        ],
+        [
+          "icw2_sovereign_soot_brocade",
+          27475
+        ],
+        [
+          "ic_ink_twill",
+          25849
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          33530
+        ],
+        [
+          "ic_bronze_filigree_normal",
+          41060
+        ],
+        [
+          "ic_bronze_filigree",
+          32378
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ]
+      ],
+      "embedded_image_bytes": 418352,
+      "skins": [
+        [
+          "RIG_sovereign_female",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 3,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.261,
+          "max": 1.959,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.442,
+          "max": 2.055,
+          "edges_over_2x": {
+            "thighL/InkCoat": 6,
+            "thighL/BrassEdge": 6
+          },
+          "triangles_under_10pct_area": 2
+        }
+      },
+      "audit": {
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Royals manifest has no audit/weights block; checks re-run independently (geometry scan + weight parse)."
+      },
+      "preview": {
+        "path": "docs/visuals/character_sovereign_female_preview.png",
+        "bytes": 3093679,
+        "mtime": "2026-12-24T23:12:21.975Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Dark updo, gold circlet with teal gem, adult female in dark high-collar coat. No donor-map gap. Low watch: thighL/InkCoat (6) and thighL/BrassEdge (6) edges at 2.055x in deep bend.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "imperator",
+      "family": "royals",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/imperator_rigged.glb",
+        "md5": "eb6dd629ba2ae3028710863611c889f1",
+        "bytes": 1447328
+      },
+      "triangles": 17592,
+      "triangles_by_mesh": [
+        17592
+      ],
+      "vertices": 17807,
+      "meshes": [
+        {
+          "name": "BODY_imperator",
+          "primitives": 17,
+          "triangles": 17592
+        }
+      ],
+      "primitives": 17,
+      "materials": [
+        "MAT-W2IMP-Skin",
+        "MAT-W2IMP-Hair",
+        "MAT-W2IMP-EyeWhite",
+        "MAT-W2IMP-GildedBronze",
+        "MAT-W2IMP-OxbloodVelvet",
+        "MAT-W2IMP-RegalLeather",
+        "MAT-W2IMP-BrassEdge",
+        "MAT-W2IMP-Ebony",
+        "MAT-W2IMP-AetherGlyph",
+        "MAT-W2IMP-AetherCore",
+        "MAT-W2IMP-Lips",
+        "MAT-W2IMP-Iris",
+        "MAT-W2IMP-Cornea",
+        "MAT-W2IMP-Lid",
+        "MAT-W2IMP-Crease",
+        "MAT-W2IMP-Eyelash",
+        "MAT-W2IMP-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "icw2_imperator_gilded_bronze_normal",
+          42601
+        ],
+        [
+          "icw2_imperator_gilded_bronze",
+          50802
+        ],
+        [
+          "icw2_imperator_oxblood_velvet_normal",
+          43431
+        ],
+        [
+          "icw2_imperator_oxblood_velvet",
+          18774
+        ],
+        [
+          "ic_umber_leather_normal",
+          42578
+        ],
+        [
+          "ic_umber_leather",
+          51194
+        ],
+        [
+          "icw2_aether_glyphs_512",
+          32100
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 386361,
+      "skins": [
+        [
+          "RIG_imperator",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.164,
+          "max": 1.746,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.228,
+          "max": 1.761,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 3
+        }
+      },
+      "audit": {
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Royals manifest has no audit/weights block; checks re-run independently (geometry scan + weight parse)."
+      },
+      "preview": {
+        "path": "docs/visuals/character_imperator_preview.png",
+        "bytes": 3429772,
+        "mtime": "2026-12-24T23:20:23.464Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Grey hair and beard, gold laurel, older adult male in bronze/gold pauldrons; distinct from sovereign_male. Deform clean.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "heir_female",
+      "family": "heirs",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/heir_female_rigged.glb",
+        "md5": "34c00a4fe348d960b1f0dea148219254",
+        "bytes": 1265548
+      },
+      "triangles": 17880,
+      "triangles_by_mesh": [
+        17880
+      ],
+      "vertices": 16734,
+      "meshes": [
+        {
+          "name": "BODY_heir_female",
+          "primitives": 19,
+          "triangles": 17880
+        }
+      ],
+      "primitives": 19,
+      "materials": [
+        "MAT-HFE-Skin",
+        "MAT-HFE-Lips",
+        "MAT-HFE-EyeWhite",
+        "MAT-HFE-Hair",
+        "MAT-HFE-TealCourtSilk",
+        "MAT-HFE-TealShadow",
+        "MAT-HFE-IvoryLinen",
+        "MAT-HFE-CrimsonSash",
+        "MAT-HFE-GoldFiligree",
+        "MAT-HFE-GoldBright",
+        "MAT-HFE-MaleCodexCyan",
+        "MAT-HFE-Leather",
+        "MAT-HFE-InkRecess",
+        "MAT-HFE-Iris",
+        "MAT-HFE-Cornea",
+        "MAT-HFE-Lid",
+        "MAT-HFE-Crease",
+        "MAT-HFE-Eyelash",
+        "MAT-HFE-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "icw2_maedchen_teal_silk_normal",
+          38480
+        ],
+        [
+          "icw2_maedchen_teal_silk",
+          42029
+        ],
+        [
+          "icw2_maedchen_ivory_brocade_normal",
+          34694
+        ],
+        [
+          "icw2_maedchen_ivory_brocade",
+          37014
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ]
+      ],
+      "embedded_image_bytes": 256808,
+      "skins": [
+        [
+          "RIG_heir_female",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.323,
+          "max": 1.725,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.529,
+          "max": 1.879,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 12
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_heir_female_preview.png",
+        "bytes": 3385613,
+        "mtime": "2026-12-24T23:41:36.626Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Auburn hair with braided crown and teal gem, adult female in teal silk gown; distinct. Deform clean (deep max 1.879).",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "heir_male",
+      "family": "heirs",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/heir_male_rigged.glb",
+        "md5": "eb8f434d66b7f017a03eeebe6cd555c4",
+        "bytes": 1222904
+      },
+      "triangles": 17641,
+      "triangles_by_mesh": [
+        17641
+      ],
+      "vertices": 16491,
+      "meshes": [
+        {
+          "name": "BODY_heir_male",
+          "primitives": 19,
+          "triangles": 17641
+        }
+      ],
+      "primitives": 19,
+      "materials": [
+        "MAT-CH-Skin",
+        "MAT-CH-Lips",
+        "MAT-CH-EyeWhite",
+        "MAT-CH-Hair",
+        "MAT-CH-CTZ-Charcoal",
+        "MAT-CH-IvoryLinen",
+        "MAT-CH-CrimsonRibbon",
+        "MAT-CH-MidnightWool",
+        "MAT-CH-GoldFiligree",
+        "MAT-CH-GoldBright",
+        "MAT-HFE-MaleCodexCyan",
+        "MAT-CH-Leather",
+        "MAT-CH-InkRecess",
+        "MAT-CH-Iris",
+        "MAT-CH-Cornea",
+        "MAT-CH-Lid",
+        "MAT-CH-Crease",
+        "MAT-CH-Eyelash",
+        "MAT-CH-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "icw2_heir_male_teal_jacquard_normal",
+          42626
+        ],
+        [
+          "icw2_heir_male_teal_jacquard",
+          29904
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 228630,
+      "skins": [
+        [
+          "RIG_heir_male",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.279,
+          "max": 1.831,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.426,
+          "max": 1.974,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 8
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_heir_male_preview.png",
+        "bytes": 3164864,
+        "mtime": "2026-12-24T23:43:07.946Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Brown short hair, gold circlet, young-adult male in teal jacquard; adult-readable though smoother-faced. Deform clean.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "ancilla_alba",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/ancilla_alba_rigged.glb",
+        "md5": "9b365f450f8b6a676949e847f536c7e7",
+        "bytes": 962996
+      },
+      "triangles": 17912,
+      "triangles_by_mesh": [
+        13700,
+        4212
+      ],
+      "vertices": 12878,
+      "meshes": [
+        {
+          "name": "BODY_ancilla_alba",
+          "primitives": 12,
+          "triangles": 13700
+        },
+        {
+          "name": "RAG_ancilla_alba",
+          "primitives": 6,
+          "triangles": 4212
+        }
+      ],
+      "primitives": 18,
+      "materials": [
+        "MAT-ANCILLA_ALBA-Skin",
+        "MAT-ANCILLA_ALBA-EyeWhite",
+        "MAT-ANCILLA_ALBA-Hair",
+        "MAT-ANCILLA_ALBA-Brass",
+        "MAT-ANCILLA_ALBA-Iron",
+        "MAT-ANCILLA_ALBA-Lips",
+        "MAT-ANCILLA_ALBA-Iris",
+        "MAT-ANCILLA_ALBA-Cornea",
+        "MAT-ANCILLA_ALBA-Lid",
+        "MAT-ANCILLA_ALBA-Crease",
+        "MAT-ANCILLA_ALBA-Eyelash",
+        "MAT-ANCILLA_ALBA-Brow",
+        "MAT-ANCILLA_ALBA-RagLinen",
+        "MAT-ANCILLA_ALBA-RagHessian",
+        "MAT-ANCILLA_ALBA-RagWool",
+        "MAT-ANCILLA_ALBA-RagPatch",
+        "MAT-ANCILLA_ALBA-Thread",
+        "MAT-ANCILLA_ALBA-Leather"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_bluegrey",
+          27951
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ]
+      ],
+      "embedded_image_bytes": 156445,
+      "skins": [
+        [
+          "Skin",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_bluegrey",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.27,
+          "max": 1.797,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.397,
+          "max": 1.895,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_ancilla_alba_preview.png",
+        "bytes": 2161574,
+        "mtime": "2026-12-25T00:07:15.349Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Pale skin, blonde cap of short hair, tan rags; adult female with distinct lips. Full donor skin+lips+iris set.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "ancilla_oliva",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/ancilla_oliva_rigged.glb",
+        "md5": "5e62504ad8bbd53988de9036dde0b236",
+        "bytes": 961736
+      },
+      "triangles": 17903,
+      "triangles_by_mesh": [
+        13752,
+        4151
+      ],
+      "vertices": 12857,
+      "meshes": [
+        {
+          "name": "BODY_ancilla_oliva",
+          "primitives": 12,
+          "triangles": 13752
+        },
+        {
+          "name": "RAG_ancilla_oliva",
+          "primitives": 6,
+          "triangles": 4151
+        }
+      ],
+      "primitives": 18,
+      "materials": [
+        "MAT-ANCILLA_OLIVA-Skin",
+        "MAT-ANCILLA_OLIVA-EyeWhite",
+        "MAT-ANCILLA_OLIVA-Hair",
+        "MAT-ANCILLA_OLIVA-RagLinen",
+        "MAT-ANCILLA_OLIVA-RagHessian",
+        "MAT-ANCILLA_OLIVA-RagWool",
+        "MAT-ANCILLA_OLIVA-RagPatch",
+        "MAT-ANCILLA_OLIVA-Thread",
+        "MAT-ANCILLA_OLIVA-Leather",
+        "MAT-ANCILLA_OLIVA-Brass",
+        "MAT-ANCILLA_OLIVA-Iron",
+        "MAT-ANCILLA_OLIVA-Lips",
+        "MAT-ANCILLA_OLIVA-Iris",
+        "MAT-ANCILLA_OLIVA-Cornea",
+        "MAT-ANCILLA_OLIVA-Lid",
+        "MAT-ANCILLA_OLIVA-Crease",
+        "MAT-ANCILLA_OLIVA-Eyelash",
+        "MAT-ANCILLA_OLIVA-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 156100,
+      "skins": [
+        [
+          "RIG_ancilla_oliva",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.304,
+          "max": 1.916,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.41,
+          "max": 1.931,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 2
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_ancilla_oliva_preview.png",
+        "bytes": 2218454,
+        "mtime": "2026-12-25T00:06:08.666Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Warm tan skin, long dark side locks, tan rags; adult female, distinct. Full donor set.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "ancilla_umbra",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/ancilla_umbra_rigged.glb",
+        "md5": "26468578c033d90e51f2af22ebdbd495",
+        "bytes": 950008
+      },
+      "triangles": 17656,
+      "triangles_by_mesh": [
+        13714,
+        3942
+      ],
+      "vertices": 12663,
+      "meshes": [
+        {
+          "name": "BODY_ancilla_umbra",
+          "primitives": 12,
+          "triangles": 13714
+        },
+        {
+          "name": "RAG_ancilla_umbra",
+          "primitives": 6,
+          "triangles": 3942
+        }
+      ],
+      "primitives": 18,
+      "materials": [
+        "MAT-ANCILLA_UMBRA-Skin",
+        "MAT-ANCILLA_UMBRA-EyeWhite",
+        "MAT-ANCILLA_UMBRA-Hair",
+        "MAT-ANCILLA_UMBRA-RagLinen",
+        "MAT-ANCILLA_UMBRA-RagHessian",
+        "MAT-ANCILLA_UMBRA-RagWool",
+        "MAT-ANCILLA_UMBRA-RagPatch",
+        "MAT-ANCILLA_UMBRA-Thread",
+        "MAT-ANCILLA_UMBRA-Leather",
+        "MAT-ANCILLA_UMBRA-Brass",
+        "MAT-ANCILLA_UMBRA-Iron",
+        "MAT-ANCILLA_UMBRA-Lips",
+        "MAT-ANCILLA_UMBRA-Iris",
+        "MAT-ANCILLA_UMBRA-Cornea",
+        "MAT-ANCILLA_UMBRA-Lid",
+        "MAT-ANCILLA_UMBRA-Crease",
+        "MAT-ANCILLA_UMBRA-Eyelash",
+        "MAT-ANCILLA_UMBRA-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ]
+      ],
+      "embedded_image_bytes": 156100,
+      "skins": [
+        [
+          "Skin",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.259,
+          "max": 1.718,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.394,
+          "max": 1.812,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_ancilla_umbra_preview.png",
+        "bytes": 2114164,
+        "mtime": "2026-12-25T00:04:26.026Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Deep brown skin, black bun, dark rags; adult female, distinct. Full donor set.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "ancilla_bronze",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/ancilla_bronze_rigged.glb",
+        "md5": "63158cb98023d48565e96dfb010469da",
+        "bytes": 963388
+      },
+      "triangles": 17850,
+      "triangles_by_mesh": [
+        13862,
+        3988
+      ],
+      "vertices": 12902,
+      "meshes": [
+        {
+          "name": "BODY_ancilla_bronze",
+          "primitives": 12,
+          "triangles": 13862
+        },
+        {
+          "name": "RAG_ancilla_bronze",
+          "primitives": 6,
+          "triangles": 3988
+        }
+      ],
+      "primitives": 18,
+      "materials": [
+        "MAT-ANCILLA_BRONZE-Skin",
+        "MAT-ANCILLA_BRONZE-EyeWhite",
+        "MAT-ANCILLA_BRONZE-Hair",
+        "MAT-ANCILLA_BRONZE-RagLinen",
+        "MAT-ANCILLA_BRONZE-RagHessian",
+        "MAT-ANCILLA_BRONZE-RagWool",
+        "MAT-ANCILLA_BRONZE-RagPatch",
+        "MAT-ANCILLA_BRONZE-Thread",
+        "MAT-ANCILLA_BRONZE-Leather",
+        "MAT-ANCILLA_BRONZE-Brass",
+        "MAT-ANCILLA_BRONZE-Iron",
+        "MAT-ANCILLA_BRONZE-Lips",
+        "MAT-ANCILLA_BRONZE-Iris",
+        "MAT-ANCILLA_BRONZE-Cornea",
+        "MAT-ANCILLA_BRONZE-Lid",
+        "MAT-ANCILLA_BRONZE-Crease",
+        "MAT-ANCILLA_BRONZE-Eyelash",
+        "MAT-ANCILLA_BRONZE-Brow"
+      ],
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_ivory_linen",
+          51219
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ]
+      ],
+      "embedded_image_bytes": 155810,
+      "skins": [
+        [
+          "Skin",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        }
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.339,
+          "max": 1.959,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.419,
+          "max": 1.881,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 1
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Manifest audit failures [] and all listed checks true; independent geometry + weights agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_ancilla_bronze_preview.png",
+        "bytes": 2225993,
+        "mtime": "2026-12-25T00:17:10.764Z",
+        "face_closeup_tile": true
+      },
+      "notes": "Medium tan skin, high bun with long side locks, lighter linen rags; adult female, distinct. Full donor set.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "guenevera",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/guenevera_rigged.glb",
+        "md5": "f33abb44dd0b421a7f100596167c5a0d",
+        "bytes": 1030764
+      },
+      "triangles": 17991,
+      "triangles_by_mesh": [
+        14447,
+        3544
+      ],
+      "vertices": 13610,
+      "meshes": [
+        {
+          "name": "BODY_guenevera",
+          "primitives": 14,
+          "triangles": 14447
+        },
+        {
+          "name": "RAG_guenevera",
+          "primitives": 6,
+          "triangles": 3544
+        }
+      ],
+      "primitives": 20,
+      "materials": 20,
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_brown",
+          27606
+        ],
+        [
+          "rag_plainweave_normal",
+          59638
+        ],
+        [
+          "rag_plainweave_albedo",
+          17814
+        ]
+      ],
+      "embedded_image_bytes": 182333,
+      "skins": [
+        [
+          "RIG_guenevera",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_brown",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        },
+        "bound_on": [
+          "Skin",
+          "Lid"
+        ]
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.281,
+          "max": 2.102,
+          "edges_over_2x": {
+            "upperArmR/Skin": 1,
+            "spine/Skin": 1
+          },
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.412,
+          "max": 1.941,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Updated manifest audit failures [] and listed checks true; independent geometry + weight parse agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_guenevera_preview.png",
+        "bytes": 3749177,
+        "md5": "05a8cef9ce26d22ef642b881e865d24e",
+        "mtime": "2026-12-25T01:03:19.463Z",
+        "face_closeup_tile": false,
+        "body_qa_4panel_only": true
+      },
+      "notes": "Adult female, light hair, coarse dark rag dress. FACE-02 FIXED: Skin+Lid now bind donor ic_face_skin_detail (20,410 B) + ic_face_skin_normal (21,607 B), plus lips color/normal and iris_brown. Old bronze atlas is no longer embedded (7 images, 182,333 B). Refreshed preview is still a 4-panel body QA sheet with only small faces; dedicated face tile shows pale warm skin with pore/normal detail, lips and eye colour. Stride max 2.102 with 2 Skin edges >2x remains under the 2.5 ceiling (watch only).",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "mercuria",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/mercuria_rigged.glb",
+        "md5": "bc9a5e078a519664887ca5f0340cb1b5",
+        "bytes": 1020076
+      },
+      "triangles": 17960,
+      "triangles_by_mesh": [
+        13768,
+        4192
+      ],
+      "vertices": 12266,
+      "meshes": [
+        {
+          "name": "BODY_mercuria",
+          "primitives": 13,
+          "triangles": 13768
+        },
+        {
+          "name": "RAG_mercuria",
+          "primitives": 3,
+          "triangles": 4192
+        }
+      ],
+      "primitives": 16,
+      "materials": 15,
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          52857
+        ],
+        [
+          "ic_face_skin_detail",
+          54034
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_bluegrey",
+          27951
+        ],
+        [
+          "rag_plainweave_normal",
+          59638
+        ],
+        [
+          "rag_plainweave_albedo",
+          17814
+        ]
+      ],
+      "embedded_image_bytes": 247552,
+      "skins": [
+        [
+          "Skin",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_bluegrey",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        },
+        "bound_on": [
+          "Skin",
+          "Lid"
+        ]
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.373,
+          "max": 1.878,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.502,
+          "max": 1.888,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 17
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Updated manifest audit failures [] and listed checks true; independent geometry + weight parse agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_mercuria_preview.png",
+        "bytes": 4017136,
+        "md5": "b5750493401eb17548ed7813fa264af2",
+        "mtime": "2026-12-25T01:03:34.540Z",
+        "face_closeup_tile": false,
+        "body_qa_4panel_only": true
+      },
+      "notes": "Adult female, dark braided fringe, charcoal gothic gown with white cuffs. FACE-02 FIXED: Skin+Lid now bind donor ic_face_skin_detail (54,034 B) + ic_face_skin_normal (52,857 B), plus lips and iris_bluegrey; old alabaster atlas dropped (7 images, 247,552 B). Refreshed preview is still a 4-panel body QA at small face scale and still reads bright, but the dedicated face tile from the shipped GLB shows warm porcelain skin with donor pore/mottling detail and readable eyes/lips. Deform clean.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    },
+    {
+      "id": "jovia",
+      "family": "slaves_single_model",
+      "status": "pass",
+      "rigged": {
+        "path": "public/models/rigged/jovia_rigged.glb",
+        "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+        "bytes": 936384
+      },
+      "triangles": 17134,
+      "triangles_by_mesh": [
+        12874,
+        4260
+      ],
+      "vertices": 11960,
+      "meshes": [
+        {
+          "name": "BODY_jovia",
+          "primitives": 14,
+          "triangles": 12874
+        },
+        {
+          "name": "RAG_jovia",
+          "primitives": 4,
+          "triangles": 4260
+        }
+      ],
+      "primitives": 18,
+      "materials": 18,
+      "embedded_images": [
+        [
+          "ic_face_skin_normal",
+          21607
+        ],
+        [
+          "ic_face_skin_detail",
+          20410
+        ],
+        [
+          "ic_face_lips_normal",
+          17700
+        ],
+        [
+          "ic_face_lips_color",
+          17558
+        ],
+        [
+          "ic_face_iris_green",
+          27316
+        ],
+        [
+          "rag_plainweave_normal",
+          59638
+        ],
+        [
+          "rag_plainweave_albedo",
+          17814
+        ]
+      ],
+      "embedded_image_bytes": 182043,
+      "skins": [
+        [
+          "Skin",
+          19
+        ]
+      ],
+      "joints": 19,
+      "animation_clips": 0,
+      "cameras": 0,
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "no_WEIGHTS_1": true,
+        "independent_min_weight_sum": 1,
+        "max_sum_error_le": 1.2e-7
+      },
+      "donor_maps": {
+        "status": "full_v2",
+        "lips": {
+          "color": "ic_face_lips_color",
+          "normal": "ic_face_lips_normal"
+        },
+        "iris": "ic_face_iris_green",
+        "skin": {
+          "detail": "ic_face_skin_detail",
+          "normal": "ic_face_skin_normal"
+        },
+        "bound_on": [
+          "Skin",
+          "Lid"
+        ]
+      },
+      "deformation": {
+        "stride_and_guard": {
+          "p99": 1.377,
+          "max": 1.934,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        },
+        "deep_bend": {
+          "p99": 1.511,
+          "max": 1.897,
+          "edges_over_2x": {},
+          "triangles_under_10pct_area": 0
+        }
+      },
+      "audit": {
+        "manifest_failures": [],
+        "independent": {
+          "degenerate": 0,
+          "bad_unit_normals": 0,
+          "unreferenced_vertices": 0,
+          "uv_missing_primitives": 0
+        },
+        "note": "Updated manifest audit failures [] and listed checks true; independent geometry + weight parse agree."
+      },
+      "preview": {
+        "path": "docs/visuals/character_jovia_preview.png",
+        "bytes": 3296736,
+        "md5": "511e5cbf2ae79e195bd32056cecd1e38",
+        "mtime": "2026-12-25T00:58:56.873Z",
+        "face_closeup_tile": false,
+        "body_qa_4panel_only": true
+      },
+      "notes": "Adult female, black fringe and hair, plum gothic gown, oxblood ribbon, bronze collar ring. Built by this reviewer (t42/t83) - conflict disclosed. FACE-02 FIXED: Skin+Lid now bind donor ic_face_skin_detail (20,410 B) + ic_face_skin_normal (21,607 B), plus lips and iris_green; alabaster atlas dropped (7 images, 182,043 B; was 384,562). Face tile and six-panel preview show relief/pores on face/neck and readable green-hazel eyes. Deform clean.",
+      "face_tile": "docs/visuals/immersive-cast-face-tiles.png"
+    }
+  ],
+  "roster_legacy_excluded": [
+    {
+      "id": "citizen",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/civic_citizen_rigged.glb",
+      "bytes": 834376,
+      "md5": "b49f72deda815a7847f1d582084bf430",
+      "triangles": 15708,
+      "embedded_images": [],
+      "joints": 19,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Pre-existing roster entry; not rebuilt by the face pass."
+    },
+    {
+      "id": "vanguard",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/madchen_vanguard_rigged.glb",
+      "bytes": 773960,
+      "md5": "22c6efd129a5c35b32c4ab30e5b2d485",
+      "triangles": 23716,
+      "embedded_images": [],
+      "joints": 19,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Exceeds 12-18k legacy budget; in roster before the face pass, not rebuilt by it."
+    },
+    {
+      "id": "executioner",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/executioner_carnifex_imperii_rigged.glb",
+      "bytes": 1040272,
+      "md5": "dabaf368bf99e8fd6aed72b451f95334",
+      "triangles": 21468,
+      "embedded_images": [
+        [
+          "char_executioner_eagle_512",
+          64467
+        ]
+      ],
+      "joints": 19,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Exceeds 12-18k legacy budget; in roster before the face pass, not rebuilt by it."
+    },
+    {
+      "id": "scribe",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/chancery_scribe_rigged.glb",
+      "bytes": 664668,
+      "md5": "f983b623c5dd079bcd51484cdd5301e8",
+      "triangles": 16200,
+      "embedded_images": [],
+      "joints": 19,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Pre-existing roster entry; not rebuilt by the face pass."
+    },
+    {
+      "id": "psychiatrist",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/psychiatrist_medicus_mentis_rigged.glb",
+      "bytes": 870492,
+      "md5": "18a70255ae649e7c36f772024b7a6e85",
+      "triangles": 17844,
+      "embedded_images": [
+        [
+          "char_psychiatrist_gilded_bronze",
+          87394
+        ]
+      ],
+      "joints": 19,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Pre-existing roster entry; not rebuilt by the face pass."
+    },
+    {
+      "id": "hound",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/sovereign_hound_highres_rigged.glb",
+      "bytes": 1034520,
+      "md5": "1cadaaab26339255874718f445386a39",
+      "triangles": 14716,
+      "embedded_images": [
+        [
+          "N_icw2_hound_obsidian_coat_normal",
+          43864
+        ],
+        [
+          "C_icw2_hound_obsidian_coat",
+          56452
+        ],
+        [
+          "N_icw2_hound_garnet_harness_normal",
+          96895
+        ],
+        [
+          "C_icw2_hound_garnet_harness",
+          38706
+        ]
+      ],
+      "joints": 20,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Pre-existing roster entry; not rebuilt by the face pass."
+    },
+    {
+      "id": "lion",
+      "status": "out_of_face_pass_scope",
+      "rigged": "public/models/rigged/arena_lion_highres_rigged.glb",
+      "bytes": 1088072,
+      "md5": "c4e3379a23cf747193c1e0ecb12aff4b",
+      "triangles": 16204,
+      "embedded_images": [
+        [
+          "N_icw2_lion_tawny_coat_normal",
+          59504
+        ],
+        [
+          "C_icw2_lion_tawny_coat",
+          57916
+        ],
+        [
+          "N_icw2_lion_russet_mane_normal",
+          50935
+        ],
+        [
+          "C_icw2_lion_russet_mane",
+          65923
+        ]
+      ],
+      "joints": 20,
+      "animations": 0,
+      "face_donor_maps": false,
+      "note": "Pre-existing roster entry; not rebuilt by the face pass."
+    }
+  ],
+  "checks": {
+    "roster_consistency": {
+      "status": "passed",
+      "evidence": "Re-run 02:28 local: ./node_modules/.bin/tsx --test src/game/livingCast.test.ts src/game/skinnedCastAnimation.test.ts tests/clothesRip.test.ts EXIT 0 (log /tmp/t94_tests.log): livingCast 9 cases pass, skinnedCastAnimation 7 cases pass, clothesRip 6 pass 0 fail. Exact 25-id roster; 7 bonded slave ids each with BODY_<id>+RAG_<id> on one skin, no _bare id."
+    },
+    "donor_maps": {
+      "status": "passed",
+      "full_v2": 17,
+      "partial_by_design": 1,
+      "missing_skin_donor": 0,
+      "evidence": "Fresh material->texture->image parse of all 18 rebuilt GLBs: 17 humanoids bind ic_face_lips_color + ic_face_lips_normal, one ic_face_iris_<colour> card and ic_face_skin_detail + ic_face_skin_normal on both Skin and Lid. guenevera (bronze->donor), mercuria (alabaster->donor), jovia (alabaster->donor) are now full_v2; their embedded images are only [ic_face_skin_normal, ic_face_skin_detail, ic_face_lips_normal, ic_face_lips_color, iris, rag_plainweave_normal, rag_plainweave_albedo]. praetoria_sentinel binds donor skin+lips but has no Iris material by design (helmet hides eye line; t50 note retains carved eye inlays). Embedded donor cards are 512x512; MAD vs shipped public donor files: guenevera normal 3.19 / detail 3.65, mercuria normal 3.19 / detail 0.79, jovia normal 3.19 / detail 4.90 (earlier ancilla/speculatrix etc 3.65-6.19; all consistent with JPEG recompression, no mismatched donor)."
+    },
+    "faces_distinct_adult": {
+      "status": "passed",
+      "evidence": "New docs/visuals/immersive-cast-face-tiles.png (2560x1839, 2,778,024 B; inspected native + zoomed crops /tmp/t94_faces_zoom.png): 18 labelled head-crop studio portraits from the shipped GLBs. Faces are adult-readable and distinct in hair, costume, age and tone; ancilla four differ in skin tone/hair. guenevera/mercuria/jovia tiles now show warm skin with visible pore/mottling relief and natural lip/iris colour; mercuria is no longer washed out at head scale. Still stylized shared-kit wide-eyed gaze (non-blocking art trait); praetoria and murmillo masked by helmets."
+    },
+    "fresh_face_evidence": {
+      "status": "passed",
+      "evidence": "docs/screenshots/immersive-cast-face-close-live.png (1560x2883, 2,298,553 B, md5 48e81410f02c5b52928b97eb981ec725, sha256 0f11efdfd17fdc3abf5009372f2ec4859ed5637713b80fe1f08c4ca0ae661854) inspected native + zoomed slave crop /tmp/t94_live_slave_zoom.png. Frame A royal sovereign_male head ~120 px: gold circlet, dark hair, brow, blue-grey donor eye, nose, lips readable in-engine. Frame B slave ancilla_alba head ~290x260 px: blue-grey donor iris, lid crease, lashes, brown brows, lips, ear and pore/mottling detail readable on face and neck (large crop clearly shows donor skin relief). Raw 1440x900 frames pinned by sha256 in the face manifest and present under docs/art/immersive-cast/capture-raw/. Dedicated face tiles cover all 18 characters, closing the earlier gap that only two families had live close-ups. Original distant screenshots remain as context but are superseded for face evidence."
+    },
+    "deformation": {
+      "status": "passed",
+      "evidence": "Independent Blender headless rerun 02:27 local, job-b499aa8e-5892-49ea-bb1e-897b546edd16 /tmp/t86_deform.py against the rewritten GLBs (log /tmp/t94_deform_out, parsed /tmp/t94_deform.txt): 18/18 rebuilt humanoids meet p99<=2.0 and max<=2.5. FACE-01 resolved: matrona_consort stride p99 1.336 / max 1.943, edges_over_2x {}; deep bend p99 1.480 / max 1.909, edges_over_2x {}; worst edges are within upperArmR/Skin; triangles_under_10pct_area 1 stride / 21 deep. Previously 2.837/2.870 with 20/14 edges. All other characters match the prior review within rounding; maximum p99 anywhere is 1.529 (heir_female deep) and maximum stretch is 2.176 (barbarian deep). Residual sub-ceiling edges listed under watch_items FACE-04."
+    },
+    "budgets": {
+      "status": "passed_for_18_rebuilt_humanoids",
+      "evidence": "Fresh scan: tris 15,344-17,991 (12k-18k); rigged bytes 936,384-1,487,612 (<=1,500,000); embedded texture bytes 155,810-434,087 (<=450,000); 19 joints, one skin each; 0 animation clips, 0 cameras. Updated rigged assets: matrona 1,393,424 B md5 22f4a03c0879804c317cca9d15264519 tris17,954 tex390,738; guenevera 1,030,764 B md5 f33abb44dd0b421a7f100596167c5a0d tris17,991 tex182,333; mercuria 1,020,076 B md5 bc9a5e078a519664887ca5f0340cb1b5 tris17,960 tex247,552; jovia 936,384 B md5 bb685c9e5fa2e1590d1954fdfac3d753 tris17,134 tex182,043. Legacy 7 excluded from face-pass budget as before."
+    },
+    "audits": {
+      "status": "passed",
+      "evidence": "Independent geometry scan rerun job-ca28be13-4d7e-4093-b6c1-dbd77209d539 (/tmp/t86_geom.py, output /tmp/t94_geom_out, /tmp/t86_geom.json): rebuilt 18 sum degenerate 0, bad unit-length normals 0, unreferenced vertices 0, uv_missing primitives 0; all 25 same clean counts except legacy UV gaps. Independent weights rerun /tmp/t86_w.py (log /tmp/t94_w.log): all 25 zero unweighted, sum error <=1.2e-7, joint indices valid; rebuilt max influences 4 (sovereign pair 3), 19 joints, one skin; no WEIGHTS_1. Updated manifests for matrona/guenevera/mercuria/jovia carry failures [] and checks passed."
+    },
+    "asset_provenance": {
+      "status": "passed",
+      "evidence": "FINAL rerun 02:28:46 local: npm run asset:check EXIT 0 -> \"26 manifests · 249 artifacts · 0 mismatches\", \"generator pins 19/19 verified · 20 missing provenance (warn) · 4 advisories (non-fatal)\" (log /tmp/t94_asset4.log). Earlier runs during the review caught a late face-manifest rewrite (02:26:40) that yielded 7 mismatches; after t95 moved raw frames into docs/art/immersive-cast/capture-raw/ and restamped consumer digests, counts went 7 -> 3 -> 0. Final manifest md5: face e5e74984fa86fab92128412e6f93f49c; female 8fed02582c43790734d5fa5157dfa4ae; mercuria a1ce6cc06a5a288b6ea6e059772bd808; slave 0f35f7490377f19146bd0b600acdaa94; jovia e4758acd616e81bb73978ecf53e4a912."
+    },
+    "mob_rip_single_model": {
+      "status": "passed",
+      "evidence": "All 7 bonded slaves still export BODY_<id> + RAG_<id> sharing one 19-joint skin (fresh scan: meshes 2 each; nodes unchanged); livingCast.ts:625/639 hideHighResRag hides meshes whose name startsWith RAG via visible=false without model swap; clothesRip tests 6/6 pass; no *_bare files under public/docs."
+    }
+  },
+  "evidence": {
+    "commands": [
+      "./node_modules/.bin/tsx --test src/game/livingCast.test.ts src/game/skinnedCastAnimation.test.ts tests/clothesRip.test.ts  (EXIT 0, log /tmp/t94_tests.log; 9+7+6 cases pass)",
+      "npm run asset:check  (FINAL EXIT 0 @ 02:28:46 local, log /tmp/t94_asset4.log; earlier during review exit1 with 7 then 3 mismatches logged in /tmp/t94_asset.log and /tmp/t94_asset3.log)",
+      "blender headless job-b499aa8e-5892-49ea-bb1e-897b546edd16 /tmp/t86_deform.py  (EXIT 0; independent pooled BODY+RAG deform over kit.POSES; /tmp/t94_deform_out; parsed /tmp/t94_deform.txt)",
+      "blender headless job-ca28be13-4d7e-4093-b6c1-dbd77209d539 /tmp/t86_geom.py  (EXIT 0; /tmp/t94_geom_out; /tmp/t86_geom.json)",
+      "python3 /tmp/t86_scan.py  (fresh roster GLB scan -> /tmp/t86_scan.json, log /tmp/t94_scan.log)",
+      "python3 /tmp/t86_w.py  (fresh weights parse -> /tmp/t86_weights.json, log /tmp/t94_w.log)",
+      "python3 /tmp/t86_img.py  (embedded donor extraction + MAD vs public donors -> /tmp/t86_donor_compare.json, log /tmp/t94_img.log)",
+      "inline python GLB material->texture->image binding parse for all 18 rebuilt humanoids (Skin/Lid, Lips, Iris), run 02:27 local",
+      "PIL crops: /tmp/t94_faces_zoom.png (guenevera/mercuria/jovia tiles from face-tile sheet), /tmp/t94_live_slave_zoom.png and /tmp/t94_live_royal_zoom.png (from live plate)"
+    ],
+    "probes": [
+      "/tmp/t86_scan.json",
+      "/tmp/t94_deform.txt",
+      "/tmp/t94_geom_out",
+      "/tmp/t86_geom.json",
+      "/tmp/t94_w.log",
+      "/tmp/t86_weights.json",
+      "/tmp/t94_img.log",
+      "/tmp/t86_donor_compare.json",
+      "/tmp/t94_tests.log",
+      "/tmp/t94_asset.log",
+      "/tmp/t94_asset3.log",
+      "/tmp/t94_asset4.log",
+      "/tmp/t94_faces_zoom.png",
+      "/tmp/t94_live_slave_zoom.png",
+      "/tmp/t94_live_royal_zoom.png"
+    ],
+    "artifacts": {
+      "face_tiles": {
+        "path": "docs/visuals/immersive-cast-face-tiles.png",
+        "bytes": 2778024,
+        "md5": "47aab10809132aa13f896cf9a5c774b8",
+        "sha256": "8aefa3bc9d14591faaee88e92de941b9174a09217a6e435262d4d709d9e925ee",
+        "width": 2560,
+        "height": 1839,
+        "mtime": "2026-12-25T01:23:18.311Z",
+        "source": "18 head-crop studio portraits rendered from shipped public/models/rigged/<id>_rigged.glb, Cycles CPU, 720px tiles"
+      },
+      "face_close_live": {
+        "path": "docs/screenshots/immersive-cast-face-close-live.png",
+        "bytes": 2298553,
+        "md5": "48e81410f02c5b52928b97eb981ec725",
+        "sha256": "0f11efdfd17fdc3abf5009372f2ec4859ed5637713b80fe1f08c4ca0ae661854",
+        "width": 1560,
+        "height": 2883,
+        "mtime": "2026-12-25T01:26:26.346Z",
+        "source": "t91 two-frame plate of genuine paused Chromium CDP 1440x900 in-engine captures pasted 1:1; raw frames now under docs/art/immersive-cast/capture-raw/"
+      }
+    },
+    "updated_character_artifacts": [
+      {
+        "id": "matrona_consort",
+        "rigged": "public/models/rigged/matrona_consort_rigged.glb",
+        "bytes": 1393424,
+        "md5": "22f4a03c0879804c317cca9d15264519",
+        "sha256": "519accb7e76c5376eccb4ea683bf71e2051e078c89fb2eabccd1b65d5533e2e8",
+        "preview": "docs/visuals/character_matrona_consort_preview.png",
+        "previewBytes": 3609490,
+        "previewMd5": "7c10eec67001453516e0425e51e46d40"
+      },
+      {
+        "id": "guenevera",
+        "rigged": "public/models/rigged/guenevera_rigged.glb",
+        "bytes": 1030764,
+        "md5": "f33abb44dd0b421a7f100596167c5a0d",
+        "sha256": "577237eb952513b4f0289f72245476bfc2079377d458a3e56162daee81e54049",
+        "preview": "docs/visuals/character_guenevera_preview.png",
+        "previewBytes": 3749177,
+        "previewMd5": "05a8cef9ce26d22ef642b881e865d24e"
+      },
+      {
+        "id": "mercuria",
+        "rigged": "public/models/rigged/mercuria_rigged.glb",
+        "bytes": 1020076,
+        "md5": "bc9a5e078a519664887ca5f0340cb1b5",
+        "preview": "docs/visuals/character_mercuria_preview.png",
+        "previewBytes": 4017136,
+        "previewMd5": "b5750493401eb17548ed7813fa264af2"
+      },
+      {
+        "id": "jovia",
+        "rigged": "public/models/rigged/jovia_rigged.glb",
+        "bytes": 936384,
+        "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+        "sha256": "301a3dd5f22a5902bb547a2757e0e73b3e81d726aed1f8b0ca8420e5355a3763",
+        "preview": "docs/visuals/character_jovia_preview.png",
+        "previewBytes": 3296736,
+        "previewMd5": "511e5cbf2ae79e195bd32056cecd1e38"
+      }
+    ],
+    "notes": [
+      "Review-only: no code, GLB, manifest or screenshot was modified by this reviewer during t94; only docs/art/immersive-cast/review-faces.json was updated in place (revision 2). v1 backup kept at /tmp/t94_review_faces_v1_backup.json.",
+      "Conflict disclosed: reviewer built jovia (t42/t83). All four updated characters re-measured with the same independent probes as peers.",
+      "Independently verified updated GLB md5/bytes by Python hashlib vs fresh scan; scan byte count equals disk.",
+      "Royal and other untouched characters were re-probed, not just taken from manifests: all 18 still within deform/budget/audit thresholds."
+    ]
+  },
+  "revision": 2,
+  "prior_review": {
+    "task": "t86",
+    "attempt_id": "8fc7ba3c-8a6c-47ad-a8bb-e0694968ee72",
+    "verdict": "needs_revision"
+  },
+  "summary": [
+    "Revision 2 (t94): prior blocking findings FACE-01 (matrona deform), FACE-02 (three slaves missing donor skin maps) and FACE-03 (face evidence gap) are closed on fresh measurements and fresh artifacts.",
+    "FACE-01 closed: independent Blender probe job-b499aa8e-5892-49ea-bb1e-897b546edd16 on the rewritten GLB gives stride p99 1.336 / max 1.943 and deep p99 1.480 / max 1.909, edges_over_2x {} in both poses (was 2.837/2.870 with 20/14 edges). All 18 rebuilt humanoids now p99 <= 2.0, max <= 2.5.",
+    "FACE-02 closed: material binding parsed from fresh GLBs: Skin and Lid of guenevera, mercuria and jovia reference ic_face_skin_detail + ic_face_skin_normal, alongside donor lips color/normal and iris brown/bluegrey/green. Embedded card MAD vs shipped donor: guenevera 3.19 normal / 3.65 detail; mercuria 3.19 / 0.79; jovia 3.19 / 4.90 (all 512x512). Old slave tone atlases are no longer embedded.",
+    "FACE-03 closed: immersive-cast-face-tiles.png (2560x1839, 2,778,024 B) shows 18 labelled head-crop studio portraits from shipped GLBs; zoomed tiles for guenevera, mercuria, jovia show pore/mottling relief, lips and iris colour (mercuria no longer washed out at head scale). immersive-cast-face-close-live.png (1560x2883, 2,298,553 B) shows two real in-engine paused frames: royal sovereign_male head ~120 px and slave ancilla_alba head ~290x260 px with blue-grey iris, lids, lashes, brows and pore/mottling detail.",
+    "Global gate: npm run asset:check final EXIT 0, 26 manifests / 249 artifacts / 0 mismatches (generator pins 19/19). A late face-manifest rewrite at 02:26:40 briefly broke 7 pins; t95 moved raw frames under docs/art/immersive-cast/capture-raw/ and restamped three consumer digests; final run 02:28:46 green.",
+    "Residual non-blocking: FACE-04 low watch unchanged (edges >2x but under 2.5 ceiling on sovereign_male deep 2.037, sovereign_female deep 2.055, retiarius deep 2.104, barbarian deep 2.176, guenevera stride 2.102); guenevera/mercuria individual previews remain 4-panel body QA (mercuria still bright at body scale) but dedicated face tiles and live close-ups now carry the face evidence; praetoria iris remains intentionally unbound behind helmet; shared-kit wide-eyed/gaze stylization persists as a non-blocking art trait."
+  ],
+  "watch_items": [
+    {
+      "id": "FACE-04",
+      "severity": "low",
+      "blocking": false,
+      "owner": "royals / male gladiators / slave lanes",
+      "file": "docs/blender/immersive_cast_wave2_male_manifest.json",
+      "title": "Residual edges above 2.0x remain under the 2.5x ceiling",
+      "problem": "Within-tolerance but flagged for cleanup: sovereign_male deep max 2.037 {thighL/BrassEdge:5}; sovereign_female deep max 2.055 {thighL/InkCoat:6, thighL/BrassEdge:6}; retiarius_netcaster deep max 2.104 {upperArmR/Skin:1}; barbarian_warlord deep max 2.176 {upperArmR/Skin:1}; guenevera stride max 2.102 {upperArmR/Skin:1, spine/Skin:1}. All have p99 <= 2.0 and max <= 2.5, so non-blocking; pattern is arm-raise shoulder skin and thigh coat-trim/brass-edge in deep bend.",
+      "requiredFix": "If polishing: ease upperArmR skin weights on retiarius/barbarian/guenevera and thigh trim weights on sovereign_male/sovereign_female toward spine/pelvis; not required to pass the stated p99/max gate.",
+      "status": "open_watch_nonblocking"
+    }
+  ],
+  "resolved_findings": [
+    {
+      "id": "FACE-01",
+      "status": "closed",
+      "prior_severity": "high",
+      "title": "matrona_consort skin stretches to 2.87x at right armpit/shoulder",
+      "file": "public/models/rigged/matrona_consort_rigged.glb",
+      "prior_problem": "Independent Blender re-measurement (job-e1b41493) reproduces the manifest: stride-and-guard p99 1.331 / max 2.837 with 20 edges over 2x {upperArmR/Skin:15, spine/Skin:3, chest/Skin:2}; deep-bend p99 1.495 / max 2.870 with 14 edges over 2x {upperArmR/Skin:6, thighL/InkTrousers:5, spine/Skin:2, pelvis/InkTrousers:1}; 23 deep-bend triangles fall under 10% of rest area. Worst edge is BODY_matrona_consort upperArmR/Skin <-> spine/Skin. Both poses exceed the 2.5x hard ceiling, so female family cannot pass.",
+      "resolution": "Closed in t94. Independent Blender re-measurement job-b499aa8e of the t88-rewritten GLB (md5 22f4a03c0879804c317cca9d15264519, 1,393,424 B, tris 17,954, prims 22): stride p99 1.336 / max 1.943, edges_over_2x {}; deep p99 1.480 / max 1.909, edges_over_2x {}; triangles_under_10pct_area 1/21. Worst edges now within upperArmR/Skin; old upperArmR/Skin<->spine/Skin tear gone. Manifest values match. Fresh preview 3,609,490 B rendered 02:11:27."
+    },
+    {
+      "id": "FACE-02",
+      "status": "closed",
+      "prior_severity": "high",
+      "title": "Three single-model slaves keep the old tone atlas and do not bind donor skin/nose maps",
+      "file": "public/models/rigged/guenevera_rigged.glb",
+      "prior_problem": "guenevera_rigged.glb (bronze), mercuria_rigged.glb (alabaster) and jovia_rigged.glb (alabaster) bind ic_face_lips_color/normal and one ic_face_iris_* card, but their Skin/Lid materials still use ic_slave_bronze_* / ic_slave_alabaster_* atlas maps with no ic_face_skin_detail or ic_face_skin_normal embedded. Nose, cheeks and most facial skin therefore do not reuse the public/textures/immersive-cast/faces donor skin tiles; only lips and eyes do. Donor coverage is 14/18 full, 1/18 partial by helmet design (praetoria_sentinel), 3/18 missing skin donors.",
+      "resolution": "Closed in t94. Fresh material parse confirms guenevera, mercuria and jovia now bind donor ic_face_skin_detail (base) + ic_face_skin_normal (normal) on both Skin and Lid, with donor lips color/normal and their iris card. Embedded cards 512x512: MAD normal/detail 3.19/3.65 (guenevera 21,607/20,410 B), 3.19/0.79 (mercuria 52,857/54,034 B), 3.19/4.90 (jovia 21,607/20,410 B); old slave tone atlases no longer present in GLB images. Full-v2 donor coverage now 17/18 plus praetoria partial by helmet design; 0 missing skin donors. Texture totals dropped: guenevera 369,616->182,333; mercuria 385,197->247,552; jovia 384,562->182,043."
+    },
+    {
+      "id": "FACE-03",
+      "status": "closed",
+      "prior_severity": "medium",
+      "title": "Fresh captures and two refreshed previews do not show the new faces closely enough to verify donor detail",
+      "file": "docs/screenshots/immersive-cast-face-pass-live.png",
+      "prior_problem": "The two fresh frames (01:45:32 and 01:45:34 local, 1440x900) show rebuilt heirs/daughters variants and guards in the live 3D Imperium world, mostly from behind or three-quarter rear at distance; faces are about 25-35 px wide, so lip/iris/skin donor detail cannot be confirmed in-engine, and no gladiator, royal or slave close-up is included. Refreshed previews for guenevera and mercuria are 4-panel body QA sheets without the bottom-left face close-up; mercuria skin and cuffs are blown toward white, leaving the face nearly featureless. Offline preview face tiles for 16 of 18 rebuilt humanoids do show the donor lips and iris colours.",
+      "resolution": "Closed in t94 on t91 evidence inspected natively: face-tile sheet docs/visuals/immersive-cast-face-tiles.png 2560x1839, 2,778,024 B, md5 47aab10809132aa13f896cf9a5c774b8, sha256 8aefa3bc9d14591faaee88e92de941b9174a09217a6e435262d4d709d9e925ee, 18 labelled head-crop portraits from shipped GLBs; zoomed g/m/j tiles show pore/mottling detail, lips, iris colour. Live plate docs/screenshots/immersive-cast-face-close-live.png 1560x2883, 2,298,553 B, md5 48e81410f02c5b52928b97eb981ec725, sha256 0f11efdfd17fdc3abf5009372f2ec4859ed5637713b80fe1f08c4ca0ae661854: royal sovereign_male head ~120 px and slave ancilla_alba ~290x260 px; large slave crop shows blue-grey donor iris, lid crease, lashes, brows, lips and pore detail. guenevera/mercuria individual previews stay 4-panel body QA and mercuria body preview stays bright (non-blocking presentation note); dedicated tiles supply the missing close-ups."
+    }
+  ],
+  "provenance_incident_t94": {
+    "what": "Late t91 face-manifest rewrite (02:26:40) after t93 sync broke asset:check (7 mismatches: 4 absolute /tmp raw paths flagged path-outside-root + face manifest digest stale in female, mercuria, slave manifests).",
+    "resolution": "t95 copied raw frames to docs/art/immersive-cast/capture-raw/, made raw paths root-relative and restamped consumer digests. Re-run asset:check: exit 0, 26 manifests, 249 artifacts, 0 mismatches at 02:28:46 local.",
+    "status": "resolved_not_a_finding"
+  }
+}

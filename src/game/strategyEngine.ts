@@ -87,8 +87,11 @@ import { settleWarProfessionContracts, stepWarProfessions } from './warProfessio
 import { graduateMadchenIfReady, stepMadchenTraining } from './madchenEngine';
 import { verdictActa } from './actaDiurna';
 import { addPropagandaBelief, verdictBeliefDelta } from './propagandaEngine';
-import { decayMadchenHeat, madchenBloodlust, recordMadchenArenaVictory } from './madchenOperations';
+import { decayMadchenHeat, madchenBloodlust, recordMadchenArenaVictory, stepMadchenHunger } from './madchenOperations';
+import { stepMadchenKeeper } from './madchenKeeper';
+import { stepMadchenHell } from './madchenHell';
 import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, madchenBloodRiteRequirementLine, nextMadchenBloodRite, recordMadchenBloodRiteBout } from './madchenBloodRites';
+import { stepMadchenRampage } from './madchenRampage';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
@@ -3991,7 +3994,9 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         next = recordMadchenArenaVictory(next, heirKey, { firstBloodEligible });
         // Only a verdict actually given at the thumbs counts: fatalities tick
         // for a slay, humiliations for a humiliation; a spare ticks neither.
-        next = recordMadchenBloodRiteBout(next, heirKey, outcome.spectacleVerdict, outcome.spectatorBout.boutId);
+        // Rite bouts (Second/Third Blood) seal their milestone only when the
+        // bout itself is marked and the verdict is a slay.
+        next = recordMadchenBloodRiteBout(next, heirKey, outcome.spectacleVerdict, outcome.spectatorBout.boutId, undefined, outcome.spectatorBout);
         // Four drills alone cannot make an Elite: final promotion is checked
         // again right here, and pays its purse exactly once via the graduated latch.
         next = graduateMadchenIfReady(next, heirKey);
@@ -4002,7 +4007,7 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         const nextRite = MADCHEN_BLOOD_RITES[afterRites.completed];
         const bloodProgress = afterRites.completed >= MADCHEN_BLOOD_RITES.length
           ? 'Four bloods are sealed.'
-          : `${afterRites.completed}/4 bloods sealed. Next: ${nextRite?.title ?? '—'} — bloodlust ${nextRite?.bloodlust ?? 0}, ${nextRite?.fatalities ?? 0} slay, ${nextRite?.humiliations ?? 0} humiliation (you have ${madchenBloodlust(afterHeir)}, ${afterRites.fatalities}, ${afterRites.humiliations}).`;
+          : `${afterRites.completed}/4 bloods sealed. Next: ${nextRite?.title ?? '—'} — ${nextRite?.charge ?? ''}`;
         const firstSealedNow = !hadFirstBlood && afterHeir?.madchen?.firstBloodCycle !== undefined;
         const victimName = victim?.name ?? 'the Unterkind';
         const boutWord = slain
@@ -4049,51 +4054,75 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
       // fighter — removed from the realm's roster, their body queued for the
       // Libitinarius. A victory keeps the purse, the XP and the crowd's favor,
       // plus a small ethical stain for sending its own blood to the sand.
-      if (
-        fighter.kind === 'beast' ||
-        fighter.kind === 'child' ||
-        fighter.kind === 'spouse' ||
-        fighter.kind === 'slave'
-      ) {
+      // A multi-combatant card settles its whole household party: the lead
+      // `fighter` plus every `party` member. The purse and the deeds are paid
+      // once; each surviving fighter earns the arena XP; on a defeat every
+      // fallen member is consumed by the existing lethal rite.
+      type OwnPartyMember = { kind: 'beast' | 'child' | 'spouse' | 'slave'; id: string; name: string; heirId?: string };
+      const rawParty = [fighter, ...(outcome.spectatorBout.party ?? [])] as OwnPartyMember[];
+      const party: OwnPartyMember[] = rawParty.filter(
+        (m, i) =>
+          m &&
+          (m.kind === 'beast' || m.kind === 'child' || m.kind === 'spouse' || m.kind === 'slave') &&
+          rawParty.findIndex((x) => x && x.kind === m.kind && (x.heirId ?? x.id) === (m.heirId ?? m.id)) === i
+      );
+      if (party.length > 0) {
         if (!outcome.victory) {
-          // The sand is lethal: a fallen household fighter dies on the card.
+          // The sand is lethal: every fallen household fighter dies on the card.
           const cause = 'slain in a spectacle fight on the sand';
-          let next: CampaignState;
-          if (fighter.kind === 'beast') {
-            const withoutBeast = {
-              ...campaign,
-              pets: campaign.pets.filter((p) => p.id !== fighter.id),
-              ...(campaign.activePetId === fighter.id ? { activePetId: null } : {}),
-            };
-            next = recordRemains(withoutBeast, {
-              name: fighter.name,
-              kind: 'other',
-              cause,
-            });
-          } else {
-            const consumed = consumeSentient(
-              campaign,
-              fighter.heirId ?? fighter.id,
-              fighter.kind === 'spouse' ? 'spouse' : fighter.kind === 'slave' ? 'slave' : 'heir',
-              cause
-            );
-            next = fighter.kind === 'spouse' ? { ...consumed, spouseState: null } : consumed;
+          const unitIdFor = (m: OwnPartyMember) =>
+            m.kind === 'beast' ? `pet_${m.id}` : m.kind === 'slave' ? `slave_${m.id}` : `ally_${m.heirId ?? m.id}`;
+          const fallen = party.filter(
+            (m) => outcome.arenaFighters?.find((f) => f.unitId === unitIdFor(m))?.survived !== true
+          );
+          const dead = fallen.length > 0 ? fallen : party;
+          let next: CampaignState = campaign;
+          for (const m of dead) {
+            if (m.kind === 'beast') {
+              const withoutBeast = {
+                ...next,
+                pets: next.pets.filter((p) => p.id !== m.id),
+                ...(next.activePetId === m.id ? { activePetId: null } : {}),
+              };
+              next = recordRemains(withoutBeast, {
+                name: m.name,
+                kind: 'other',
+                cause,
+              });
+            } else {
+              const consumed = consumeSentient(
+                next,
+                m.heirId ?? m.id,
+                m.kind === 'spouse' ? 'spouse' : m.kind === 'slave' ? 'slave' : 'heir',
+                cause
+              );
+              next = m.kind === 'spouse' ? { ...consumed, spouseState: null } : consumed;
+            }
           }
+          const fallenNames = dead.map((m) => m.name).join(', ');
           return {
             ...next,
             dominance: clamp(campaign.dominance - 2, 0, 100),
             ethicalScore: clamp(campaign.ethicalScore - 8, -100, 100),
             alignment: { ...campaign.alignment, tyranny: campaign.alignment.tyranny + 4 },
-            markusBriefing: `“${fighter.name} fell on the sand and did not rise. The Libitinarius queues the body — the throne's own flesh, paid to the crowd.”`,
+            markusBriefing:
+              dead.length > 1
+                ? `“${fallenNames} fell on the sand and did not rise. The Libitinarius queues their bodies — the throne's own flesh, paid to the crowd.”`
+                : `“${fallenNames} fell on the sand and did not rise. The Libitinarius queues the body — the throne's own flesh, paid to the crowd.”`,
           };
         }
-        const next = grantFighterXp(campaign, fighter.kind, fighter.id, ARENA_XP_WIN);
+        let next: CampaignState = campaign;
+        for (const m of party) next = grantFighterXp(next, m.kind, m.id, ARENA_XP_WIN);
+        const winnerNames = party.map((m) => m.name).join(', ');
         return {
           ...next,
           dinarii: next.dinarii + outcome.dinariiEarned,
           dominance: clamp(next.dominance + 2, 0, 100),
           ethicalScore: clamp(next.ethicalScore - 4, -100, 100),
-          markusBriefing: `“${fighter.name} triumphed on the sand (+${outcome.dinariiEarned} DA). The crowd roars.”`,
+          markusBriefing:
+            party.length > 1
+              ? `“${winnerNames} triumphed together on the sand (+${outcome.dinariiEarned} DA). The crowd roars.”`
+              : `“${winnerNames} triumphed on the sand (+${outcome.dinariiEarned} DA). The crowd roars.”`,
         };
       }
 
@@ -4766,8 +4795,13 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // turns the 80-heat lock into a rest beat instead of a permanent sentence.
   // Wave 89 (W2-PK-01) — a cycle that passed without a kept observance breaks
   // the Ascetic streak (lifetime total stays; the stored streak drops to 0).
+  // Wave 103 (E6) — the keeper post settles once per cycle: stipend, a full-time
+  // psychiatrist's bloodlust drain, and the failing keeper's single outburst.
+  // Wave 104 (blood-rites) — the Fourth Blood rampage resolves after the keeper
+  // post and before Hell's reprisal so a graduating girl's bloodlust is settled.
+  const withKeeper = stepMadchenHell(stepMadchenRampage(stepMadchenKeeper(stepMadchenHunger(cycled))));
   const settledCycle = evaluateSuspicion(
-    reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(cycled)))))))
+    reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(withKeeper)))))))
   );
   // W2-ECON-98-01: the household's standing bill is paid once per cycle at
   // settlement, from the personal purse only and floored at 0.

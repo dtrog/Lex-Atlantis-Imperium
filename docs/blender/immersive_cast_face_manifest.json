@@ -1,0 +1,525 @@
+{
+    "schema": "lex-atlantis/immersive-cast-face-textures/1",
+    "generator": "scripts/gimp/immersive_cast_face_donors.py",
+    "generatorSha256": "c334cba12e8b4d1be63b7fee5cb444bc73206297e62c7f69349d0c9085330663",
+    "tool": "GIMP 3.2.8 batch Python-Fu (pure-Python pixel transforms on Gegl RGB buffers; JPEG exports via file-jpeg-export; no provider image generation, no network)",
+    "rebuildCommand": "/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_face_donors.py').read())\" --quit",
+    "sourceProvider": "four pre-existing photographic donor files in docs/art/immersive-cast/reference/ processed deterministically inside GIMP; zero image-generation calls",
+    "donors": [
+        {
+            "use": "eye donor: blue-grey iris, pupil, limbus, sclera vessels and lids for all three eye cards; upper-iris window reflection replaced by 180deg clone of lower iris",
+            "file": "docs/art/immersive-cast/reference/eye_iris_bluegrey_reference.jpg",
+            "generator": "AI image (google-sub) macro reference supplied by captain (pre-existing donor input)",
+            "bytes": 914613,
+            "sha256": "919028c87cd1b6eae8cceae516947d266cb6f124bee0039335d5dfc232c6d19f"
+        },
+        {
+            "use": "lips donor: natural vermilion mouth macro for ic_face_lips_color_512.jpg and the luminance relief for ic_face_lips_normal_512.jpg",
+            "file": "docs/art/immersive-cast/reference/lips_macro_reference.jpg",
+            "generator": "AI image (google-sub) macro reference supplied by captain (pre-existing donor input)",
+            "bytes": 706717,
+            "sha256": "8dd51fa7168d2df9e9d2ed9c8e8b7bae16e418b644e40cc8f1dbf6eb2bdaf3c4"
+        },
+        {
+            "use": "skin donor: primary pores, freckles and micro-crease colour for the seamless ic_face_skin_detail_512.jpg tile and its normal",
+            "file": "docs/art/immersive-cast/reference/skin_photoreal_olive_1024.jpg",
+            "generator": "AI image (google-sub) macro reference supplied by captain (pre-existing donor input)",
+            "bytes": 852014,
+            "sha256": "6d80a9877d84818352223f942dcce3f52bfc164ed1062e55d0e717fd0ccf877c"
+        },
+        {
+            "use": "portrait donor: windowed forehead high-pass micro-detail added at 60% to the centre of the skin detail tile (and therefore to its normal)",
+            "file": "docs/art/immersive-cast/reference/portrait_anniston_archetype_reference.jpg",
+            "generator": "AI image (google-sub) portrait reference supplied by captain (pre-existing donor input; restored to docs/art/immersive-cast/reference from the user Trash before this run, byte-identical)",
+            "bytes": 746269,
+            "sha256": "a24bd428b337594f474320528812beab82a6b6c1bf2f959b808769c448041dee"
+        }
+    ],
+    "frozen": {
+        "outputPx": 512,
+        "fileCapBytes": 59000,
+        "hardSpecBytes": 60000,
+        "fileCount": 7,
+        "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+        "jpegProgressive": false,
+        "jpegOptimize": true,
+        "jpegMetadata": "color profile, exif, xmp, iptc, comment, thumbnail stripped",
+        "jpegQuality": "per file: highest value in generator ladder [0.88,0.86,...,0.56] whose bytes <= 59000 (see files[].quality)",
+        "colorSpace": "lips colour / iris cards / skin detail = sRGB albedo; normal maps = linear tangent-space RGB data",
+        "normalConvention": "OpenGL / glTF green-up: +X right, +Y up, +Z toward viewer; unit-length; flip green for DirectX",
+        "irisCard": "512x512 full frontal eye; iris centre near (256,256), ring radius ~170 px; sclera/lids/lashes from donor; same geometry across bluegrey/brown/green; only the iris ring is recoloured",
+        "irisHueMethod": "luma-driven colour ramps (brown 1.0 gain, green 0.93 gain) blended in only inside the iris ellipse (rho<1.045) outside the pupil core (rp>62..86 feather); donor chroma variation carried by (G-B) delta; bright low-chroma glints pulled toward neutral",
+        "irisRepair": "rot180 clone about pupil centre (703,374) of donor lower iris, weighted sstep(-182,-170,ang)*(1-sstep(-10,2,ang)) over the whole upper hemisphere; replaces rectangle x590..830,y194..358 plus all corners/glints; no mirrored rectangular seam",
+        "lipsCard": "natural mouth crop: donor x320..1088, y0..768 -> 512x512 (1.5x down, 2x2 area-averaged bilinear); sRGB ungraded donor colour; far mouth corners outside card",
+        "skinTile": "periodic cross-fade tile: N=512, margin=48, donor origin (208,208) in skin_photoreal_olive_1024; wrapped continuation mixed over 48px on all four edges",
+        "skinPortraitDetail": "portrait forehead patch (448,194)-(632,302), luminance band-pass sigma~2, 60% gain, separable smoothstep window 22px (u) / 18px (v) to zero at patch borders, placed once at tile centre (u origin 164, v origin 199)",
+        "seamGate": "wrap seam colour delta must be <= 1.5x the mean interior adjacent-pixel delta on both axes; checked on the pre-encode tile and again on the decoded JPEG tile (see qa.skin_*_seam*); all four checks must pass or the generator raises",
+        "normalMethod": "Sobel gradients of a band-pass height field; lips: clamped box-DoG (~1.15 vs ~2.83 px), target tilt rms 0.145, clip +/-2.5, 3x3 smoothing; skin: circular box-DoG (~0.82 vs ~2.83 px), target tilt rms 0.115, clip +/-2.5, circular 3x3 smoothing",
+        "determinism": "no clock, no randomness, no network; output SHA-256 changes only with donor bytes or generator constants"
+    },
+    "notes": [
+        "Lips: natural bare-lip vermilion from the macro donor, no lipstick tint and no generative retouching. Creases, pores and cupid's-bow shading are the real photograph; the colour card and its normal share the same square crop and alignment.",
+        "Lips card framing: the donor is a wide 1408x768 macro; 512px square output covers its sharp central lips (full cupid's bow, upper and lower vermilion, philtrum strip and chin-skin margin). The far left/right mouth corners are outside the card, so a mouth UV map must place the card between the corners rather than expect the whole lip commissure inside it.",
+        "Iris: the original donor's rectangular window reflection over the upper iris was first mirrored about a horizontal line in a rejected prototype; that left a bright horizontal seam and mirrored lash-tip streaks. The frozen repair instead covers the whole upper hemisphere with the lower iris rotated 180deg about the pupil centre, feathered across the horizontal diameter; radial fibres, round pupil and limbus are preserved and no rectangle or corner residue remains. Residual bright-low-chroma check is in qa.iris.",
+        "Iris variants: brown and green share the identical repaired radial structure, pupil, sclera vessels, lashes and lids with the blue-grey card. Only the iris ring is recoloured with luma ramps; the pupil core and sclera are numerically identical across all three files (see qa.iris). The cards are full frontal eyes, not bare iris discs; downstream wiring can choose to mask the eyelids.",
+        "Skin: ic_face_skin_detail_512.jpg is a warm tan sRGB albedo detail tile at the donor's natural colour (mean approx RGB 211,164,132), not a grayscale mask. It repeats on both axes by construction: a 48px wrapped cross-fade over a 512px tile from the 1024px olive skin donor (origin 208,208). Portrait donor detail is a feathered single patch at tile centre.",
+        "Seam gate: the skin detail and normal tiles pass wrap continuity on both axes before export (ratios 0.88/1.11 detail, 0.83/0.93 normal) and after JPEG round-trip (decoded ratios 1.15/1.28 detail, 1.40/1.43 normal, all <= 1.5; exact values in qa.skin_*_seam_jpeg_decoded). A 2x2 tiled preview was also inspected visually.",
+        "Skin normal: band-pass relief only, so low-frequency lighting/mottling from the donor photo is not baked into normals. It wraps identically because all blurs and gradients are circular. Tilt amplitude is intentionally modest to stay under the 60,000-byte JPEG budget (internal cap 59,000) at quality >=0.66; raise normal strength in the shader/material if a stronger pore response is desired.",
+        "Size budget: every output is 512x512 JPEG 4:4:4 and < 60,000 bytes (generator cap 59,000), measured on disk after export and verified by reload. Normal maps are the entropy-heavy ones and land at the lower end of the quality ladder (see files[].quality); albedo cards sit higher.",
+        "Donor provenance: eye, lips and olive skin donors were already present in docs/art/immersive-cast/reference/. The portrait donor (needed for skin micro-detail) had been moved to ~/.Trash; it was copied back byte-identically (sha256 a24bd428b337594f474320528812beab82a6b6c1bf2f959b808769c448041dee, 746269 bytes) before this run so the generator reads only reference paths.",
+        "No existing files in public/textures/immersive-cast were modified or removed; this generator writes only the seven new ic_face_*_512.jpg files, its manifest, and prints QA lines. Wiring face materials into the Blender kits is downstream work (t50/t51).",
+        "Review tile sheet t91 (docs/visuals/immersive-cast-face-tiles.png, 2560x1839 RGB PNG, 2,778,024 B, under 6 MB): 18 head-crop portraits assembled from individual 720x720 Cycles CPU renders (72 samples, denoised, Standard view transform) of the shipped public/models/rigged/<id>_rigged.glb files, in this order: sovereign_male, sovereign_female, imperator, matrona_consort, praetoria_sentinel, speculatrix_shade, heir_male, heir_female, murmillo_bulwark, retiarius_netcaster, barbarian_warlord, mercuria, guenevera, jovia, ancilla_alba, ancilla_oliva, ancilla_umbra, ancilla_bronze. Each tile is an orthographic 3/4 studio close-up (ortho_scale 0.46 m) aimed at the rest-pose head bone midpoint plus 0.004 m, camera direction (-1.6,-5,+0.14) relative to the aim point, using the same world, three area lights and floor as the kit preview. The caption plate is documentation only; the tile pixels are the unaltered renders. Murmillo Bulwark's tile shows his closed visor (cyan eye slits) because that is how the rebuilt model appears.",
+        "Live in-engine capture t91 (docs/screenshots/immersive-cast-face-close-live.png, 1560x2883 RGB PNG, 2,298,553 B, sha256 0f11efdfd17fdc3abf5009372f2ec4859ed5637713b80fe1f08c4ca0ae661854): COMPLETE - both required close-ups obtained from the real-time built game at 1440x900 via Chromium CDP with E2E_CHROME_NO_SANDBOX=1, each raw screenshot pasted 1:1 into one labelled record plate, no retouching or upscaling. (A) ROYAL - House Card: The Sand Decides, unit hero model sovereign_male ('Sovereign of the Dawn'), real-time show paused at 600 ms: one OrbitControls zoom-to-cursor wheel event deltaY -2600 at screen pixel (560,463); head (hair crown to chin) about 120 px tall, gold circlet, dark hair, brow, blue-grey donor eye, nose and lips readable under the live arena key light. (B) SLAVE - The Slave Games: Ludi Servorum, unit slave_e2e_6 model ancilla_alba ('Tullia the Alabaster', Barbed Axe 96/96) against enemy_bout_murmillo model murmillo_bulwark, real-time show paused at 500 ms with the [data-testid=spectacle-pause] control: two wheel events deltaY -2650 each at screen pixel (466,462), total -5300, bringing the inspection camera from about 9.9 m to about 0.65 m. Head with linen cap spans about 290 x 260 px (roughly 7x the 25-35 px heads in the t85 finding screenshots); blue-grey donor irises, lid crease, lashes, brows, lips, ear, and pore/mottling detail on face and neck read in the live arena light (violet-grey key on the near side). HISTORY - attempt 1 hit CDP 1006 twice (first zoom run: WebSocket closed, code 1006, during the 4th wheel batch; single allowed retry: royal frame A captured then next wheel input reported 'browser connection is dead', code 1006) and produced an honest PARTIAL plate with only a medium-shot slave frame (figure about 253 px, face about 30 px). Attempt 2 used one fresh AppDriver session, seeded the seven slaves and launched the slave bout; it captured frame B and exited cleanly with no error (status log /tmp/t91_a2_status.txt: seeded 7, paused at 500 ms, final shot 1,073,383 B, exit fatal=false). The partial plate was replaced by this complete two-frame plate; its manifest record is kept only as history in reviewArtifacts.liveCapture.attempts."
+    ],
+    "qa": {
+        "iris": {
+            "pupil_core_px": 4226,
+            "pupil_core_max_abs_delta_variants_vs_bluegrey": 0,
+            "pupil_core_mean_rgb_0_255": {
+                "bluegrey": [
+                    0.91,
+                    1.46,
+                    4.2
+                ],
+                "brown": [
+                    0.91,
+                    1.46,
+                    4.2
+                ],
+                "green": [
+                    0.91,
+                    1.46,
+                    4.2
+                ]
+            },
+            "pupil_core_mean_abs_chroma_0_255": {
+                "bluegrey": 3.4,
+                "brown": 3.4,
+                "green": 3.4
+            },
+            "sclera_px": 126664,
+            "sclera_channel_diffs_variants_vs_bluegrey": 0,
+            "iris_bright170_lowchroma_px": {
+                "bluegrey": 23,
+                "brown": 0,
+                "green": 3
+            },
+            "iris_bright170_lowchroma_mean_chroma": {
+                "bluegrey": 0.0879,
+                "brown": 0.0,
+                "green": 0.2098
+            },
+            "former_window_footprint_px": 17440,
+            "former_window_bright_lowchroma_px": 0
+        },
+        "lips_normal": {
+            "raw_tilt_rms_x": 0.1351,
+            "raw_tilt_rms_y": 0.1346,
+            "height_slope_rms_x": 1.726,
+            "height_slope_rms_y": 1.534,
+            "target_tilt_rms": 0.145,
+            "clamped_components": 0,
+            "smoothing": "clamped box r=1 once"
+        },
+        "skin_detail_seam": {
+            "seam_delta_x": 4.359,
+            "interior_delta_x": 4.962,
+            "ratio_x": 0.879,
+            "seam_delta_y": 6.135,
+            "interior_delta_y": 5.55,
+            "ratio_y": 1.105,
+            "pass": true
+        },
+        "skin_tile": {
+            "portrait_patch_xyxy": [
+                448,
+                194,
+                632,
+                302
+            ],
+            "portrait_hp_std_rgb": {
+                "0": 4.34,
+                "1": 4.37,
+                "2": 4.54
+            },
+            "portrait_blend_gain": 0.6,
+            "portrait_detail_rms_rgb_over_tile": [
+                0.51,
+                0.53,
+                0.56
+            ],
+            "tile_period_px": 512,
+            "tile_margin_px": 48,
+            "donor_origin_xy": [
+                208,
+                208
+            ]
+        },
+        "skin_normal": {
+            "raw_tilt_rms_x": 0.1113,
+            "raw_tilt_rms_y": 0.1115,
+            "height_slope_rms_x": 1.64,
+            "height_slope_rms_y": 1.842,
+            "target_tilt_rms": 0.115,
+            "clamped_components": 0,
+            "smoothing": "circular box r=1 once"
+        },
+        "skin_normal_seam": {
+            "seam_delta_x": 2.639,
+            "interior_delta_x": 3.167,
+            "ratio_x": 0.833,
+            "seam_delta_y": 3.171,
+            "interior_delta_y": 3.396,
+            "ratio_y": 0.934,
+            "pass": true
+        },
+        "skin_detail_seam_jpeg_decoded": {
+            "seam_delta_x": 4.945,
+            "interior_delta_x": 4.286,
+            "ratio_x": 1.154,
+            "seam_delta_y": 6.404,
+            "interior_delta_y": 4.993,
+            "ratio_y": 1.282,
+            "pass": true
+        },
+        "skin_normal_seam_jpeg_decoded": {
+            "seam_delta_x": 5.15,
+            "interior_delta_x": 3.68,
+            "ratio_x": 1.4,
+            "seam_delta_y": 5.881,
+            "interior_delta_y": 4.122,
+            "ratio_y": 1.427,
+            "pass": true
+        }
+    },
+    "counts": {
+        "files": 7,
+        "underCap": 7,
+        "capBytes": 59000,
+        "totalBytes": 404144
+    },
+    "files": [
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_iris_bluegrey_512.jpg",
+            "role": "iris_bluegrey",
+            "width": 512,
+            "height": 512,
+            "bytes": 56614,
+            "sha256": "2023a483b92244b0e86455855eb1565e6ea3e03e220f676c02b4dc8da75647d4",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.68,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                134.89,
+                124.73,
+                129.3
+            ],
+            "description": "Full frontal eye card, blue-grey iris: donor window reflection and lash-tip glints removed by 180deg lower-iris clone over the upper hemisphere; sclera vessels and lids untouched.",
+            "tone": "bluegrey",
+            "space": "sRGB",
+            "notes": "Full 512px frontal eye card: sclera + lids + lashes as in photographic donor, iris centred near (256,256), iris ring radius ~170px. Sclera, lids and pupil core are identical across the three colour cards; only the iris ring differs. Retina/eye dome wiring decides whether to mask the eyelids."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_iris_brown_512.jpg",
+            "role": "iris_brown",
+            "width": 512,
+            "height": 512,
+            "bytes": 57266,
+            "sha256": "00748ee330137e4516993500d559af0d53a46ef2fc70150b537463bc1c04dd9c",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.64,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                140.42,
+                110.74,
+                103.12
+            ],
+            "description": "Same repaired radial iris structure recoloured warm amber-brown by luma ramp on the iris ring only; pupil core and sclera pixels identical to the blue-grey card.",
+            "tone": "brown",
+            "space": "sRGB",
+            "notes": "Full 512px frontal eye card: sclera + lids + lashes as in photographic donor, iris centred near (256,256), iris ring radius ~170px. Sclera, lids and pupil core are identical across the three colour cards; only the iris ring differs. Retina/eye dome wiring decides whether to mask the eyelids."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_iris_green_512.jpg",
+            "role": "iris_green",
+            "width": 512,
+            "height": 512,
+            "bytes": 58382,
+            "sha256": "3bf429276ffb733ed2a55f9b0e5d36423cd595310718627b024ce66dc8c36099",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.68,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                129.58,
+                122.54,
+                112.58
+            ],
+            "description": "Same repaired radial iris structure recoloured moss-green by a slightly restrained (gain 0.93) luma ramp on the iris ring only; pupil core and sclera pixels identical to the blue-grey card.",
+            "tone": "green",
+            "space": "sRGB",
+            "notes": "Full 512px frontal eye card: sclera + lids + lashes as in photographic donor, iris centred near (256,256), iris ring radius ~170px. Sclera, lids and pupil core are identical across the three colour cards; only the iris ring differs. Retina/eye dome wiring decides whether to mask the eyelids."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_lips_color_512.jpg",
+            "role": "lips_color",
+            "width": 512,
+            "height": 512,
+            "bytes": 58770,
+            "sha256": "3ce361a50f285583be5fc61f0efb491b969abe7243b49f0e0ee6541419f6d8f0",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.86,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                190.09,
+                127.14,
+                114.84
+            ],
+            "description": "Natural vermilion lips colour card: vermilion creases, pores, cupid's-bow shading and philtrum/chin skin margins; unretouched donor colour (no lipstick tint).",
+            "space": "sRGB",
+            "repeat": false,
+            "notes": "Natural bare-lip colour, no lipstick grade, no blur beyond 1.5x area downsample; square card covers donor x320..1088, y0..768, so the far mouth corners lie outside the card."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_lips_normal_512.jpg",
+            "role": "lips_normal",
+            "width": 512,
+            "height": 512,
+            "bytes": 58486,
+            "sha256": "526512ffad731c4bdaa0b59950a7b03f4358b003eb04735130839f014a507e01",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.76,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                128.03,
+                127.99,
+                251.94
+            ],
+            "description": "Tangent-space lip normal (+Y up): crease, crack and pore relief derived from the lip colour card's luminance band-pass; unit-length, blue-dominant flat normal.",
+            "space": "tangent normal (+X right, +Y up, +Z out); linear data, not sRGB",
+            "repeat": false,
+            "notes": "Band-pass luminance height (DoG sigma ~1.15 vs ~2.83 px) -> Sobel normals -> 3x3 smoothing; OpenGL/green-up."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_skin_detail_512.jpg",
+            "role": "skin_detail",
+            "width": 512,
+            "height": 512,
+            "bytes": 58492,
+            "sha256": "fc4ce2cf1593b35a9cdf10d6c06a7a29b61be49ffd88f57bc1a8146b3573c0bc",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.86,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                210.64,
+                163.74,
+                131.7
+            ],
+            "description": "Warm skin albedo detail tile: olive photographic pores, freckles and micro-crease relief plus windowed portrait forehead detail; periodic on both axes.",
+            "space": "sRGB",
+            "repeat": true,
+            "notes": "Seamless wrap tile on both axes (periodic 48px cross-fade from the 1024px olive skin donor, origin 208,208). Portrait donor contributes only a 184x108px forehead high-pass patch blended at 60% with a feathered window at tile centre."
+        },
+        {
+            "path": "public/textures/immersive-cast/faces/ic_face_skin_normal_512.jpg",
+            "role": "skin_normal",
+            "width": 512,
+            "height": 512,
+            "bytes": 56134,
+            "sha256": "916502ec61edc2d701232b112eba83d2e71d701ab66840febe2f3f43dc4e42db",
+            "generator": "GIMP file-jpeg-export",
+            "quality": 0.76,
+            "cap": 59000,
+            "jpegSubsampling": "4:4:4 (sub-sampling-1x1)",
+            "meanRGB": [
+                128.0,
+                127.99,
+                252.47
+            ],
+            "description": "Seamless tangent-space skin normal (+Y up): pore and micro-crease relief only (low-frequency lighting removed); unit-length, blue-dominant, green-up / OpenGL.",
+            "space": "tangent normal (+X right, +Y up, +Z out); linear data, not sRGB",
+            "repeat": true,
+            "notes": "Circular DoG band-pass of the periodic detail tile (sigma ~0.82 vs ~2.83 px) -> Sobel normals -> circular 3x3 smoothing; wraps on both axes."
+        }
+    ],
+    "reviewArtifacts": {
+        "task": "t91",
+        "faceTiles": {
+            "path": "docs/visuals/immersive-cast-face-tiles.png",
+            "bytes": 2778024,
+            "sha256": "8aefa3bc9d14591faaee88e92de941b9174a09217a6e435262d4d709d9e925ee",
+            "md5": "47aab10809132aa13f896cf9a5c774b8",
+            "width": 2560,
+            "height": 1839,
+            "format": "PNG RGB",
+            "budgetBytes": 6000000,
+            "content": "18 labelled head-crop portraits of every rebuilt id with a face",
+            "ids": [
+                "sovereign_male",
+                "sovereign_female",
+                "imperator",
+                "matrona_consort",
+                "praetoria_sentinel",
+                "speculatrix_shade",
+                "heir_male",
+                "heir_female",
+                "murmillo_bulwark",
+                "retiarius_netcaster",
+                "barbarian_warlord",
+                "mercuria",
+                "guenevera",
+                "jovia",
+                "ancilla_alba",
+                "ancilla_oliva",
+                "ancilla_umbra",
+                "ancilla_bronze"
+            ],
+            "render": {
+                "source": "public/models/rigged/<id>_rigged.glb (read-only import)",
+                "engine": "Cycles CPU",
+                "samples": 72,
+                "denoise": true,
+                "seed": 0,
+                "viewTransform": "Standard",
+                "tilePx": [
+                    720,
+                    720
+                ],
+                "camera": "orthographic, 3/4 front, +Z up, -Y forward, ortho_scale_m 0.46",
+                "aim": "rest-pose head bone world midpoint + 0.004 m Z; camera offset (-1.6,-5,+0.14) from aim",
+                "studio": "same world (0.40,0.37,0.34 strength 0.75), three area lights and floor as immersive_cast_kit.render_preview"
+            },
+            "status": "landed"
+        },
+        "liveCapture": {
+            "path": "docs/screenshots/immersive-cast-face-close-live.png",
+            "bytes": 2298553,
+            "sha256": "0f11efdfd17fdc3abf5009372f2ec4859ed5637713b80fe1f08c4ca0ae661854",
+            "md5": "48e81410f02c5b52928b97eb981ec725",
+            "width": 1560,
+            "height": 2883,
+            "format": "PNG RGB",
+            "status": "complete",
+            "harness": "tests/e2e/app-driver.mjs AppDriver (Chromium headless via CDP), E2E_CHROME_NO_SANDBOX=1, 1440x900 viewport, dist build",
+            "frames": [
+                {
+                    "label": "A ROYAL",
+                    "unit": "hero",
+                    "model": "sovereign_male",
+                    "show": "House Card: The Sand Decides",
+                    "pausedElapsedMs": 600,
+                    "attempt": 1,
+                    "wheelEvents": 1,
+                    "wheelDeltaY": -2600,
+                    "aimPixel": [
+                        560,
+                        463
+                    ],
+                    "raw": {
+                        "path": "docs/art/immersive-cast/capture-raw/t91_retry_royal_z1.png",
+                        "bytes": 1151833,
+                        "sha256": "2a9ae495782eef7099c019ed9374a668ae0ffeb05231427e4ec75be0ad3d9660",
+                        "md5": "5a85a6a74a23ea4667a887f7239034ec"
+                    },
+                    "headPxApprox": {
+                        "height": 120,
+                        "width": 120
+                    },
+                    "readable": [
+                        "gold circlet",
+                        "dark hair",
+                        "brow",
+                        "blue-grey donor iris",
+                        "nose",
+                        "lips"
+                    ],
+                    "verdict": "passes - royal face at in-engine portrait scale"
+                },
+                {
+                    "label": "B SLAVE",
+                    "unit": "slave_e2e_6",
+                    "model": "ancilla_alba",
+                    "name": "Tullia the Alabaster",
+                    "weapon": "Barbed Axe 96/96",
+                    "opponent": {
+                        "unit": "enemy_bout_murmillo",
+                        "model": "murmillo_bulwark"
+                    },
+                    "show": "The Slave Games: Ludi Servorum",
+                    "pausedElapsedMs": 500,
+                    "attempt": 2,
+                    "wheelEvents": 2,
+                    "wheelDeltaYEach": -2650,
+                    "totalWheelDeltaY": -5300,
+                    "aimPixel": [
+                        466,
+                        462
+                    ],
+                    "cameraDistanceMApprox": {
+                        "before": 9.9,
+                        "after": 0.65
+                    },
+                    "raw": {
+                        "path": "docs/art/immersive-cast/capture-raw/t91_a2_final.png",
+                        "bytes": 1073383,
+                        "sha256": "55a0c4f648d79515e940353a3c68ffdc7176d36bd340104f5c974630b4175ba4",
+                        "md5": "9704b143df7c8815f74f2dd69902a532"
+                    },
+                    "headPxApprox": {
+                        "width": 290,
+                        "height": 260,
+                        "includes": "linen cap"
+                    },
+                    "readable": [
+                        "blue-grey donor irises",
+                        "lid crease",
+                        "lashes",
+                        "brows",
+                        "lips",
+                        "ear",
+                        "skin pores and mottling on face and neck",
+                        "gold necklace and rag top"
+                    ],
+                    "sameSessionCheckpoints": [
+                        {
+                            "path": "docs/art/immersive-cast/capture-raw/t91_a2_base.png",
+                            "bytes": 1177469,
+                            "sha256": "c6656e0431fe657ffc8f6f87d6ec65a52e51f0f5a129472b232215cbedf481f5",
+                            "md5": "6f3ad9a1102ff2313839aa7cba3a443d",
+                            "note": "paused baseline before wheel"
+                        },
+                        {
+                            "path": "docs/art/immersive-cast/capture-raw/t91_a2_z1.png",
+                            "bytes": 1069247,
+                            "sha256": "a45e625f9828bcdb8ab3cdcb648d7384936ca6bf9c8545111b4c40f6733849e6",
+                            "md5": "f2ef45d4021ddc010fc39f190e9f1d90",
+                            "note": "after first wheel deltaY -2650"
+                        }
+                    ],
+                    "verdict": "passes - slave face close-up at in-engine portrait scale"
+                }
+            ],
+            "attempts": [
+                {
+                    "attempt": 1,
+                    "outcome": "partial-cdp-1006",
+                    "detail": "First zoom run saved t91_zs_0..3 then LivenessError code=1006 aborted Input.dispatchMouseEvent (#81) in the 4th wheel batch. The single allowed retry captured royal frame A then next wheel command failed code=1006 'browser connection is dead' / GPU state invalid. Stopped and recorded. Best attempt-1 slave frame (not used in final plate): /tmp/t91_zs_3.png, 1,126,296 B, sha256 364568b0b6bd26d7e3ad42078cd1d3fb890cc3b8411357a7dc37be6cbf08c88c, figure about 253 px tall, face about 30 px: medium shot only."
+                },
+                {
+                    "attempt": 2,
+                    "outcome": "complete",
+                    "detail": "One fresh AppDriver session (E2E_CHROME_NO_SANDBOX=1), built game, seeded 7 valid female slaves including e2e_6, launched [data-testid=arena-own-bout-slave-e2e_6] under Polity > Arena. Theatre true, elapsed 500 ms, paused true, animators [{slave_e2e_6,ancilla_alba,idle},{enemy_bout_murmillo,murmillo_bulwark,idle}]. Paused -> shot t91_a2_base; mouse at (466,462), wheel deltaY -2650 -> t91_a2_z1; wheel deltaY -2650 -> t91_a2_final; no CDP error; clean exit. Logs /tmp/t91_a2.log, /tmp/t91_a2_status.txt."
+                }
+            ],
+            "cdp1006": {
+                "attempt1": "two occurrences as recorded; stopped after the single retry",
+                "attempt2": "none - fresh single session succeeded and exited fatal=false"
+            }
+        }
+    }
+}

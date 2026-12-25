@@ -880,7 +880,8 @@ class Cast:
         UV = np.concatenate([p["UV"] for p in self.parts])
         mi = np.concatenate([np.full(len(p["T"]), self.slots.index(p["slot"])) for p in self.parts])
         nf = {f.replace("_1024", "_normal_512") for f in (self.slotdef[m].get("base_color_texture") for m in self.slots) if f}
-        NORMAL_CAP[0] = min(62000, 184000 // max(1, sum(os.path.exists(os.path.join(ROOT, f)) for f in nf)))
+        face_budget = any(d.get("pbr") in ("face_skin", "face_lips", "face_iris") for d in (self.slotdef[m] for m in self.slots))
+        NORMAL_CAP[0] = min(43500 if face_budget else 62000, 184000 // max(1, sum(os.path.exists(os.path.join(ROOT, f)) for f in nf)))
         me = bpy.data.meshes.new("BODY_" + self.id)
         me.from_pydata(V.tolist(), [], T.tolist())
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", UV.reshape(-1).astype(np.float32))
@@ -951,6 +952,27 @@ class Cast:
         return rep
 
 
+def _cast_face_detail(self, iris="brown", fullness=1.0, width=.98):
+    """t50 opt-in face v2 for any Cast created from a brief: upgrades Skin/Lips and adds
+    Iris/Cornea/Lid/Crease/Eyelash/Brow, then sculpts real eyeballs, lids, lashes, brows and
+    separate upper/lower lips. Call AFTER c.head(..., features=False). The six new slots are
+    written back to the active runtime brief so finish()/audit() agree. Returns the new slots."""
+    global BRIEF
+    new = apply_face_materials(self.spec["materials"], iris=iris)
+    self.spec["materials"] = new
+    self.slots = [m["slot"] for m in new]; self.slotdef = {m["slot"]: m for m in new}
+    data = json.load(open(BRIEF)); cc = next(x for x in data["characters"] if x["id"] == self.id); cc["materials"] = new
+    path = os.path.join(TMP, "face_v2_brief_%s.json" % self.id); os.makedirs(TMP, exist_ok=True)
+    json.dump(data, open(path, "w")); BRIEF = path
+    for f in ("__face_skin_donor__", "__face_lips_donor__", "__face_iris_donor__"): self.tiles[f] = 1.0
+    from immersive_cast_slave import eyes_jennifer, lips as donor_lips
+    eyes_jennifer(self); donor_lips(self, fullness=fullness, width=width)
+    return [m["slot"] for m in new]
+
+
+Cast.face_detail = _cast_face_detail
+
+
 def select(*obs):
     bpy.ops.object.select_all(action="DESELECT")
     for o in obs:
@@ -998,7 +1020,96 @@ _TEX = {}
 NORMAL_CAP = [60000]        # set per character by finish(): 184 kB shared by its normal maps
 
 
+FACE_DIR = "public/textures/immersive-cast/faces/"
+
+
+def _face_tex(name, cap, data=False):
+    k = ("face-donor", name, cap, data)
+    if k not in _TEX:
+        _TEX[k] = texture(FACE_DIR + name, cap, data, 512)
+    return _TEX[k]
+
+
+def face_material(d):
+    """GIMP t49 donor maps on real material slots. Kept separate from the painted flat slots so
+    the original kit/material() path and every older caller remain byte-compatible."""
+    kind = d.get("pbr")
+    m = bpy.data.materials.new(d["slot"]); m.use_nodes = True; m.use_backface_culling = True
+    nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Metallic"].default_value = float(d.get("metallic", 0.0))
+    b.inputs["Roughness"].default_value = float(d.get("roughness", .46))
+    if kind == "face_skin":
+        im, mean = _face_tex("ic_face_skin_detail_512.jpg", int(d.get("color_cap", 22000)), False)
+        want = lin(d["srgb"]); k = np.clip(want / np.maximum(mean, 1e-5), 0, 3.0)
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; t.interpolation = "Cubic"
+        x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1
+        x.inputs[7].default_value = (*k, 1)
+        nt.links.new(t.outputs["Color"], x.inputs[6]); nt.links.new(x.outputs[2], b.inputs["Base Color"])
+        _, slope = _face_tex("ic_face_skin_normal_512.jpg", int(d.get("normal_cap", 22000)), True)
+        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = _face_tex("ic_face_skin_normal_512.jpg", int(d.get("normal_cap", 22000)), True)[0]
+        nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = float(d.get("normal_strength", 1.30))
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    elif kind == "face_lips":
+        im, mean = _face_tex("ic_face_lips_color_512.jpg", int(d.get("color_cap", 18000)), False)
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; t.interpolation = "Cubic"; t.extension = "EXTEND"
+        nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = _face_tex("ic_face_lips_normal_512.jpg", int(d.get("normal_cap", 18000)), True)[0]
+        nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = float(d.get("normal_strength", 1.15))
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    elif kind == "face_iris":
+        col = d.get("iris_color", "bluegrey")
+        if col not in ("bluegrey", "brown", "green"): col = "bluegrey"
+        im, mean = _face_tex("ic_face_iris_%s_512.jpg" % col, int(d.get("cap", 28000)), False)
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; t.interpolation = "Cubic"; t.extension = "EXTEND"
+        nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    if "Specular IOR Level" in b.inputs: b.inputs["Specular IOR Level"].default_value = float(d.get("specular", .52))
+    if "Coat Weight" in b.inputs and d.get("coat", 0) > 0: b.inputs["Coat Weight"].default_value = float(d["coat"])
+    if float(d.get("alpha", 1.0)) < 1.0:
+        b.inputs["Alpha"].default_value = float(d["alpha"]); m.use_backface_culling = False
+        for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+            try: setattr(m, attr, val)
+            except Exception: pass
+    return m
+
+
+def apply_face_materials(defs, iris="brown", skin_tint=None, lip_tint=None):
+    """Opt-in v2 palette: upgrade Skin/Lips in place and add the six eye/brow/lid slots.
+    Existing flat slot names and all other materials are preserved. Call on the list that is
+    written into the brief before Cast(...) so the audit sees the same slots as the exporter."""
+    out = [dict(d) for d in defs]; by = {}
+    for d in out:
+        suffix = d["slot"].rsplit("-", 1)[-1]; by[suffix] = d
+        if suffix == "Skin":
+            if skin_tint: d["srgb"] = skin_tint
+            d.update(pbr="face_skin", base_color_texture="__face_skin_donor__", roughness=.48, normal_strength=1.30)
+        elif suffix == "Lips":
+            d.update(pbr="face_lips", base_color_texture="__face_lips_donor__", roughness=.43, normal_strength=1.15, specular=.55, coat=.10)
+            if lip_tint: d["lip_tint"] = lip_tint
+    pre = out[0]["slot"].rsplit("-", 1)[0]
+    skin = next((d for d in out if d["slot"].endswith("-Skin")), dict(srgb="#C6A78F"))
+    skc = skin["srgb"]
+    add = [dict(slot=pre + "-Iris", srgb="#6F7C88", metallic=0.0, roughness=.18, coat=.22, specular=.55, use="t49 donor iris card: radial iris pigment, limbus and pupil on a real corneal cap", pbr="face_iris", iris_color=iris, base_color_texture="__face_iris_donor__"),
+           dict(slot=pre + "-Cornea", srgb="#FFFFFF", metallic=0.0, roughness=.035, use="Clear glossy corneal dome over iris cap", alpha=.085),
+           dict(slot=pre + "-Lid", srgb="#D9B9A2", metallic=0.0, roughness=.48, use="Sculpted upper/lower eyelid shelves and margin rolls, t49 skin detail tinted to eyelid", pbr="face_skin", base_color_texture="__face_skin_donor__", normal_strength=1.1),
+           dict(slot=pre + "-Crease", srgb="#5E382E", metallic=0.0, roughness=.58, use="Upper-lid crease fold"),
+           dict(slot=pre + "-Eyelash", srgb="#1B1310", metallic=0.0, roughness=.46, use="Lash line and individual tapered upper/lower lashes"),
+           dict(slot=pre + "-Brow", srgb="#4A3324", metallic=0.0, roughness=.52, use="Shaped tapered eyebrow ridge")]
+    if "EyeWhite" not in by:
+        add.insert(0, dict(slot=pre + "-EyeWhite", srgb="#E6DDD2", metallic=0.0, roughness=.24, use="Warm off-white sclera of the modelled eyeball"))
+    if "Lips" not in by:
+        add.insert(0, dict(slot=pre + "-Lips", srgb="#9A5A52", metallic=0.0, roughness=.43, normal_strength=1.15, use="t49 vermilion donor card on the modelled separate upper/lower lip volume", pbr="face_lips", base_color_texture="__face_lips_donor__"))
+    for d in add:
+        if d["slot"].rsplit("-", 1)[-1] not in by:
+            out.append(d); by[d["slot"].rsplit("-", 1)[-1]] = d
+    return out
+
+
+def _detach_flat_material(): pass
+
+
 def material(d):
+    if str(d.get("pbr", "")).startswith("face_"):
+        return face_material(d)
     m = bpy.data.materials.new(d["slot"])
     m.use_nodes = True
     m.use_backface_culling = True
@@ -1031,6 +1142,11 @@ def material(d):
             nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = round(min(1.6, .9 / _TEX[nf][1]), 3)
             nt.links.new(t.outputs["Color"], nm.inputs["Color"])
             nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    if float(d.get("alpha", 1.0)) < 1.0:
+        b.inputs["Alpha"].default_value = float(d["alpha"]); m.use_backface_culling = False
+        for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+            try: setattr(m, attr, val)
+            except Exception: pass
     return m
 
 

@@ -16,12 +16,18 @@ import {
   spectacleDoseCount,
   spectacleDoseRoll,
   spectacleInterventionAvailable,
+  spectacleMercuriaWearerId,
   spectacleMobBought,
+  spectacleRipClothes,
   spectacleSabotage,
   spectacleUnleashBeast,
   spectacleVerdict,
+  createMadchenFamilicideCombat,
+  madchenFamilicideBoutId,
+  settleMadchenFamilicideSpectacle,
 } from './spectacleInterventions';
-import type { CampaignState, CombatState, DoctrinalOfficeId } from './types';
+import type { CampaignState, CombatState, DoctrinalOfficeId, DynastyHeir } from './types';
+import { madchenNotoriety } from './madchenHell';
 import {
   EMPTY_CUP_OBSERVANCE_ID,
   asceticStreak,
@@ -35,6 +41,7 @@ import {
   placeArenaShowLiveBet,
   startArenaShow,
 } from './arenaShow';
+import { ancillaModelForSlaveUnit as slaveCastFor } from '../components/world3d/livingCast';
 
 const defaultProfile = {
   name: 'Valerius Corvus',
@@ -103,6 +110,64 @@ function makeSpectacleCombat(campaign: CampaignState) {
     },
   });
 }
+
+/* Wave 103 (Lane C, E3) — a family-execution card: the Mädchen is Berserk
+   (bloodlust 96), her keeper is absent (= failing), a hidden bastard and a
+   legitimate heir sit in the house, and the consort is on the dynasty. */
+function familyExecutionSeed(): CampaignState {
+  const base = makeSpectacleCampaign();
+  const template = base.dynasty.heirs[0];
+  const girl: DynastyHeir = {
+    ...template,
+    id: 'heir_family_blade',
+    name: 'Sexta Vex',
+    isDesignatedHeir: false,
+    madchen: {
+      enrolled: true,
+      trainingCycles: 4,
+      graduated: true,
+      firstBloodCycle: 1,
+      bloodlust: 96,
+      heat: 0,
+      notoriety: 0,
+      operations: [],
+    },
+  };
+  const bastard: DynastyHeir = {
+    ...template,
+    id: 'heir_bastard_5_1',
+    name: 'Bastard of Livia',
+    isBastard: true,
+    isDesignatedHeir: false,
+    madchen: { enrolled: false, trainingCycles: 0, graduated: false },
+  };
+  const legit: DynastyHeir = {
+    ...template,
+    id: 'heir_legit_5_1',
+    name: 'Primus Vex',
+    gender: 'male',
+    isBastard: false,
+    isDesignatedHeir: true,
+    madchen: { enrolled: false, trainingCycles: 0, graduated: false },
+  };
+  return {
+    ...base,
+    ethicalScore: 0,
+    imperialSuspicion: 20,
+    dinarii: 1000,
+    dynasty: {
+      ...base.dynasty,
+      spouseName: 'Livia Vex',
+      spouseAgentId: 'agent_livia',
+      fear: 0,
+      heirs: [girl, bastard, legit],
+    },
+  };
+}
+
+const FAMILY_GIRL_ID = 'heir_family_blade';
+const FAMILY_BASTARD_ID = 'heir_bastard_5_1';
+const FAMILY_LEGIT_ID = 'heir_legit_5_1';
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['spectacleDose buffs the fighter and drains vice stock with addiction', () => {
@@ -1325,6 +1390,187 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const chemistDose = spectacleDose(chemist, makeSpectacleCombat(chemist), 'soma');
     assert.equal(chemistDose.ok, true, chemistDose.message);
   }],
+  ['the Humiliations clothes-rip strips the mercuria slave once and gates repeat + phase', () => {
+  const campaign = makeSpectacleCampaign();
+  const combat = makeHouseShow(campaign);
+  // Deterministic probe: find the synthetic slave id whose FNV-1a slot is mercuria.
+  let probeId: string | null = null;
+  for (let i = 0; i < 200; i += 1) {
+    const id = `slave_rip_probe_${i}`;
+    if (slaveCastFor(id) === 'mercuria') {
+      probeId = id;
+      break;
+    }
+  }
+  assert.ok(probeId, 'some probe id wears mercuria in the slave pool');
+  // Give that id a living female slave on the sand by cloning a house fighter.
+  const donor = combat.units[combat.units.length - 1];
+  const slave = {
+    ...donor,
+    id: probeId!,
+    faction: 'player' as const,
+    name: 'Mercuria · Test Slave',
+    gender: 'female' as const,
+    roleTag: 'Slave · Enlisted',
+    hp: 8,
+    maxHp: 8,
+  };
+  const withSlave = { ...combat, units: [...combat.units, slave] };
+  assert.equal(spectacleMercuriaWearerId(withSlave), probeId, 'wearer lookup finds the mercuria slave');
+
+  // Victory phase gates the rip before anything else touches state.
+  const settled = spectacleRipClothes(campaign, { ...withSlave, phase: 'victory' as CombatState['phase'] });
+  assert.equal(settled.ok, false);
+  assert.match(settled.message, /already settled/i);
+
+  const res = spectacleRipClothes(campaign, withSlave);
+  assert.equal(res.ok, true, res.message);
+  assert.match(res.combat.logs[0].text, /stripped before the tiers/);
+  assert.deepEqual(res.combat.spectacleRippedUnitIds, [probeId], 'the rip is recorded durably');
+
+  // Idempotent: a second tear finds nothing left to strip.
+  const again = spectacleRipClothes(campaign, res.combat);
+  assert.equal(again.ok, false);
+  assert.match(again.message, /nothing left to tear/i);
+  assert.deepEqual(again.combat.spectacleRippedUnitIds, [probeId], 'no duplicate rip entries');
+}],
+  ['E3 spectacle: createMadchenFamilicideCombat stages the family target behind the same gate (Berserk + failing keeper)', () => {
+  const seed = familyExecutionSeed();
+  // bloodlust 94: not Berserk — the card is refused before anything is built.
+  const low = {
+    ...seed,
+    dynasty: {
+      ...seed.dynasty,
+      heirs: seed.dynasty.heirs.map((h) =>
+        h.id === FAMILY_GIRL_ID ? { ...h, madchen: { ...h.madchen!, bloodlust: 94 } } : h
+      ),
+    },
+  };
+  const lowRes = createMadchenFamilicideCombat(low, FAMILY_GIRL_ID, FAMILY_BASTARD_ID);
+  assert.equal(lowRes.ok, false);
+  assert.match(lowRes.reason, /Berserk/);
+  assert.equal(lowRes.combat, undefined);
+  // a staffed quality-3 keeper (full-time, never failing) closes the gate.
+  const held = {
+    ...seed,
+    dynasty: {
+      ...seed.dynasty,
+      heirs: seed.dynasty.heirs.map((h) =>
+        h.id === FAMILY_GIRL_ID
+          ? { ...h, madchen: { ...h.madchen!, keeper: { staffed: true, quality: 3, cycles: 1 } } }
+          : h
+      ),
+    },
+  };
+  const heldRes = createMadchenFamilicideCombat(held, FAMILY_GIRL_ID, FAMILY_BASTARD_ID);
+  assert.equal(heldRes.ok, false);
+  assert.match(heldRes.reason, /keeper/i);
+  // the legitimate heir and the Imperator are refused.
+  const legitRes = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, FAMILY_LEGIT_ID);
+  assert.equal(legitRes.ok, false);
+  assert.match(legitRes.reason, /bastard child or the spouse/i);
+  const imperatorRes = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, 'imperium');
+  assert.equal(imperatorRes.ok, false);
+  assert.match(imperatorRes.reason, /Imperator/);
+  assert.equal(createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, FAMILY_GIRL_ID).ok, false, 'not herself');
+  // gate open: the bout carries the familicide card and the family-target opponent.
+  const staged = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, FAMILY_BASTARD_ID);
+  assert.equal(staged.ok, true, staged.reason);
+  const combat = staged.combat!;
+  const bout = combat.spectatorBout!;
+  assert.equal(bout.category, 'cruelty_match');
+  assert.equal(bout.fighter.kind, 'madchen');
+  assert.equal(bout.fighter.heirId, FAMILY_GIRL_ID);
+  assert.equal(bout.victim?.kind, 'bastard');
+  assert.equal(bout.victim?.name, 'Bastard of Livia');
+  assert.equal(bout.familicide?.targetId, FAMILY_BASTARD_ID);
+  assert.equal(bout.familicide?.targetKind, 'bastard');
+  assert.equal(bout.familicide?.settled, undefined);
+  assert.equal(bout.boutId, madchenFamilicideBoutId(seed, FAMILY_GIRL_ID, FAMILY_BASTARD_ID));
+  const enemy = combat.units.find((u) => u.faction === 'enemy')!;
+  assert.equal(enemy.name, 'Bastard of Livia', 'the enemy slot is the family target');
+  assert.match(enemy.roleTag ?? '', /Family Execution/);
+  assert.equal(
+    combat.units.some((u) => /unterkind/i.test(u.roleTag ?? '')),
+    false,
+    'no Unterkind role remains on the family-execution card'
+  );
+  assert.equal(seed.dynasty.heirs.length, 3, 'staging changes nothing until the thumbs');
+  // the consort is a valid victim on the same card.
+  const spouseRes = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, 'spouse');
+  assert.equal(spouseRes.ok, true, spouseRes.reason);
+  assert.equal(spouseRes.combat!.spectatorBout!.victim?.kind, 'spouse');
+  assert.equal(spouseRes.combat!.spectatorBout!.familicide?.targetKind, 'spouse');
+  assert.match(spouseRes.combat!.units.find((u) => u.faction === 'enemy')!.roleTag ?? '', /Consort/);
+}],
+  ['E3 spectacle: the thumbs-down publicly executes the family target — notoriety, heat, ethics, standing, fear, blood rite, deed + Acta headline', () => {
+  const seed = familyExecutionSeed();
+  const staged = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, FAMILY_BASTARD_ID);
+  assert.equal(staged.ok, true, staged.reason);
+  const victory: CombatState = {
+    ...staged.combat!,
+    phase: 'victory',
+    units: staged.combat!.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+  };
+  const res = spectacleVerdict(seed, victory, 'slay');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.combat.spectacleVerdict, 'slay');
+  assert.equal(res.combat.spectatorBout?.familicide?.settled, true);
+  const s = res.campaign;
+  // (d) the card resolves to the public execution: the target is dead.
+  assert.equal(s.dynasty.heirs.some((h) => h.id === FAMILY_BASTARD_ID), false, 'the bastard is publicly executed');
+  assert.equal(s.dynasty.heirs.length, 2);
+  const girl = s.dynasty.heirs.find((h) => h.id === FAMILY_GIRL_ID)!;
+  assert.equal(madchenNotoriety(girl), 25);
+  assert.equal(girl.madchen?.heat, 20);
+  assert.equal(s.ethicalScore, -26, 'the thumb −6 plus the family execution −20');
+  assert.equal(s.imperialSuspicion, 30, '20 + 10: −10 dynasty standing rides imperialSuspicion');
+  assert.equal(s.dynasty.fear, 10);
+  assert.equal(girl.madchen?.bloodRites?.fatalities, 1, 'the slay feeds the blood rite');
+  assert.equal(girl.madchen?.familicides?.length, 1);
+  assert.equal(girl.madchen?.familicides?.[0].mode, 'spectacle');
+  assert.equal(girl.madchen?.familicides?.[0].boutId, madchenFamilicideBoutId(seed, FAMILY_GIRL_ID, FAMILY_BASTARD_ID));
+  assert.ok(
+    s.deeds.some((d) => d.kind === 'familicide' && /publicly executed/.test(d.note)),
+    'a familicide deed is recorded'
+  );
+  const acta = s.polityChronicle[0];
+  assert.match(acta.headline, /Public execution/);
+  assert.ok(acta.headline.includes('Sexta Vex') && acta.headline.includes('Bastard of Livia'));
+  assert.equal(acta.kind, 'arena');
+  // idempotent: settling the same bout twice changes nothing.
+  const again = settleMadchenFamilicideSpectacle(res.campaign, res.combat);
+  assert.equal(again.settled, false);
+  assert.equal(again.state, res.campaign);
+  // a spare leaves the target alive: only the thumbs-down executes.
+  const sparedStaged = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, FAMILY_BASTARD_ID);
+  const sparedVictory: CombatState = {
+    ...sparedStaged.combat!,
+    phase: 'victory',
+    units: sparedStaged.combat!.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+  };
+  const spared = spectacleVerdict(seed, sparedVictory, 'spare');
+  assert.equal(spared.ok, true, spared.message);
+  assert.equal(spared.campaign.dynasty.heirs.some((h) => h.id === FAMILY_BASTARD_ID), true, 'mercy leaves the target alive');
+  assert.equal(madchenNotoriety(spared.campaign.dynasty.heirs.find((h) => h.id === FAMILY_GIRL_ID)!), 0);
+  assert.equal(spared.combat.spectatorBout?.familicide?.settled, undefined);
+  assert.equal(spared.campaign.deeds.some((d) => d.kind === 'familicide'), false);
+  assert.equal(/Public execution/.test(spared.campaign.polityChronicle[0].headline), false);
+  // the consort: a public execution through the same verdict removes the spouse.
+  const spouseStaged = createMadchenFamilicideCombat(seed, FAMILY_GIRL_ID, 'spouse');
+  const spouseVictory: CombatState = {
+    ...spouseStaged.combat!,
+    phase: 'victory',
+    units: spouseStaged.combat!.units.map((u) => (u.faction === 'enemy' ? { ...u, hp: 0 } : u)),
+  };
+  const spoused = spectacleVerdict(seed, spouseVictory, 'slay');
+  assert.equal(spoused.ok, true, spoused.message);
+  assert.equal(spoused.campaign.dynasty.spouseName, null);
+  assert.equal(spoused.campaign.dynasty.spouseAgentId, null);
+  assert.equal(spoused.campaign.dynasty.heirs.length, 3, 'killing the consort does not touch the heirs');
+  assert.match(spoused.campaign.polityChronicle[0].headline, /Public execution/);
+  assert.equal(madchenNotoriety(spoused.campaign.dynasty.heirs.find((h) => h.id === FAMILY_GIRL_ID)!), 25);
+}],
 ];
 
 
@@ -1394,12 +1640,7 @@ function heroOf(combat: CombatState) {
   return combat.units.find((u) => u.id === 'hero')!;
 }
 
-
-
-
-
-
-test('spectacleInterventions.test.ts — 42 cases', async () => {
+test('spectacleInterventions.test.ts — 45 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

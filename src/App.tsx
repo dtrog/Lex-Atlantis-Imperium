@@ -87,6 +87,7 @@ import {
   interventionEntry,
   spectacleBuyMob,
   spectacleDose,
+  spectacleRipClothes,
   spectacleSabotage,
   spectacleUnleashBeast,
   spectacleVerdict,
@@ -1452,7 +1453,17 @@ export default function App() {
     (
       category: 'beast_venatio' | 'child_ludus' | 'spouse_arena' | 'slave_ludus',
       fighterId?: string,
-      calling?: ArenaCallingId
+      calling?: ArenaCallingId,
+      /**
+       * Multi-combatant card builder (arena own-fighter options only):
+       * party = extra household fighter ids beside the lead; opponents =
+       * the opposing card the player chose. Omitted on every single-fighter
+       * button, which keeps its old card untouched.
+       */
+      card?: {
+        party?: string[];
+        opponents?: Array<{ kind: 'asylum_wolf' | 'arena_lion' | 'murmillo' | 'retiarius' | 'barbarian_warlord' }>;
+      }
     ) => {
       if (!demoActive) {
         const gate = canLaunchCombatMission(campaign, 'gladiator_games');
@@ -1487,10 +1498,30 @@ export default function App() {
         return false;
       }
       const nation = campaign.nations[0];
+      // Party members ride the same roster the lead came from: slaves on the
+      // Slave Games card, heirs (and the consort as lead) on a family card.
+      const party = (card?.party ?? [])
+        .filter((id) => id !== fighter.id)
+        .map((id) => {
+          if (category === 'slave_ludus') {
+            const slave = campaign.slaves.find((s) => s.id === id);
+            return slave ? { kind: 'slave' as const, id: slave.id, name: slave.name } : null;
+          }
+          const heir = campaign.dynasty.heirs.find((h) => h.id === id);
+          return heir ? { kind: 'child' as const, id: heir.id, name: heir.name, heirId: heir.id } : null;
+        })
+        .filter((m): m is NonNullable<typeof m> => Boolean(m))
+        .filter((m, i, arr) => arr.findIndex((x) => x.id === m.id) === i);
+      const opponents = (card?.opponents ?? []).slice(0, 5);
       audioEngine.playSealStamp();
       let encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
         spectator: true,
-        spectatorBout: { category, fighter },
+        spectatorBout: {
+          category,
+          fighter,
+          ...(party.length > 0 ? { party } : {}),
+          ...(opponents.length > 0 ? { opponents } : {}),
+        },
       });
       encounter = applySubjectPsychologyToEncounter(encounter, campaign, fighter.id);
       if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
@@ -2171,6 +2202,24 @@ export default function App() {
     },
     [combat, campaign, showToast]
   );
+
+  /** Humiliations clothes-rip: tear one slave's gown off — free, once per
+   * unit per bout; the bare form is durable combat state and the crowd feels the scandal. */
+  const handleSpectacleRipClothes = useCallback((unitId?: string) => {
+    if (!combat) return;
+    const res = spectacleRipClothes(campaign, combat, unitId);
+    if (!res.ok) {
+      showToast(res.message);
+      return;
+    }
+    setCampaign(res.campaign);
+    setCombat(res.combat);
+    setSpectacleLedger((prev) => [
+      ...prev,
+      interventionEntry('rip_clothes', combat.turn, 0, res.message),
+    ].slice(-60));
+    showToast(res.message);
+  }, [combat, campaign, showToast]);
 
   /** The sovereign's thumbs — once per bout, and never a ledger entry (its own card). */
   const handleSpectacleVerdict = useCallback(
@@ -4594,6 +4643,7 @@ export default function App() {
             onConcludeCombat={handleConcludeCombat}
             onPlaceWager={handlePlaceWager}
             onSpectacleDose={handleSpectacleDose}
+            onSpectacleRipClothes={handleSpectacleRipClothes}
             onSpectacleSabotage={handleSpectacleSabotage}
             boutEvents={boutEvents}
             spectacleLedger={spectacleLedger}

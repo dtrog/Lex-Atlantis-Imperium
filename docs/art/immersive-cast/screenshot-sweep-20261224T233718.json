@@ -1,0 +1,244 @@
+{
+ "schema": "immersive-cast-screenshot-sweep/1",
+ "task": "t55",
+ "tree": "tree-4af99d69286ccfbf",
+ "reviewer": "blender-beast-ds",
+ "attempt_id": "158a4c20-8fb0-485f-847f-f21e476fcc85",
+ "title": "Current-state live arena screenshot sweep (re-verification evidence for W2V2-10 / W2-06)",
+ "captured_window_local": "2026-12-24T23:33:44+01:00 .. 2026-12-24T23:36:50+01:00",
+ "written_at_local": "2026-12-24T23:37:18+01:00",
+ "viewport": [
+  1440,
+  900
+ ],
+ "method": "Existing real-browser (CDP-driven headless Chrome, E2E_CHROME_NO_SANDBOX=1) harnesses run from copies in /tmp/t55 against the workspace app (AppDriver.start({build:false})). Stock scripts write fixed names into docs/screenshots, so imports were rewritten to absolute tests/e2e paths and every output path was redirected to /tmp; the five chosen frames were then copied to NEW names under docs/screenshots with COPYFILE_EXCL after confirming they did not exist. No file under src/, scripts/, models, manifests or existing docs/screenshots was modified by this task.",
+ "build_note": "Four frames were captured while the served bundle was dist/assets/index-BJXe7Ob7.js (fatality log stack). During the sweep dist/ was rebuilt by another process at 23:35:25 (current dist/index.html references assets/index-D7aTHRVc.js); the multifight frame (23:36:39) comes from that rebuilt bundle. This task ran no build.",
+ "harness_runs": [
+  {
+   "name": "fatality",
+   "command": "E2E_CHROME_NO_SANDBOX=1 node /tmp/t55/fatality.mjs (cwd workspace)",
+   "exit_code": 0,
+   "log": "/tmp/t55/out/fatality.log",
+   "outputs_dir": "/tmp/t55/fat",
+   "facts": {
+    "skinned": {
+     "eligible": 11,
+     "applied": 11,
+     "meshes": 481,
+     "animators": 35,
+     "bones": 20
+    },
+    "attacker": "Valerius Corvus",
+    "victim": "Murmillo Arena Champion",
+    "word": "MORS",
+    "style": "imperial",
+    "move": "Imperial Judgment",
+    "strikeAt_ms": 1004,
+    "transitions": "153:wind-up 1004:strike 2953:none",
+    "crowdWave": "cheer:6:447:474:0.072 — liftedSeats 447, raisedArms 474, peakLiftM 0.072",
+    "audioBeats": "riser,contact,apex,hush,fall,clatter,sting",
+    "camera": {
+     "windup": {
+      "radius": 6.18,
+      "fov": 44
+     },
+     "strike": {
+      "radius": 7.68,
+      "fov": 36.1
+     }
+    },
+    "hornSpy": "calls 514, horns 4; the only horn call site is playArenaHorn (audit spy)"
+   }
+  },
+  {
+   "name": "highres",
+   "command": "E2E_CHROME_NO_SANDBOX=1 node /tmp/t55/hr.mjs (cwd workspace)",
+   "exit_code": 1,
+   "log": "/tmp/t55/out/highres.log",
+   "outputs_dir": "/tmp/t55/hr",
+   "facts": {
+    "written": [
+     "highres-cast-overview-live.png (23:34:51)",
+     "highres-cast-palace-live.png (23:34:54)",
+     "arena-highres-mob-live.png (23:34:58)"
+    ],
+    "failure": "Later in the script (after the three screenshots were written) Chrome closed: \"CDP WebSocket closed unexpectedly (code=1006)\" at CdpClient.evaluate/settleCanvasTop; EXIT=1. The run was not retried because the mob, palace and overview frames had already landed."
+   }
+  },
+  {
+   "name": "sweep2",
+   "command": "E2E_CHROME_NO_SANDBOX=1 node /tmp/t55/sweep2.mjs (cwd workspace)",
+   "exit_code": 0,
+   "log": "/tmp/t55/out/sweep2.log",
+   "outputs_dir": "/tmp/t55/extra",
+   "facts": {
+    "show_b": "theatre=true elapsed 4530 ms, rail rect x12 y64 w1416 h77, 8 cards",
+    "clicks": [
+     "Exit Full Screen",
+     "Action"
+    ],
+    "after_action": {
+     "theatre": "false",
+     "overlay": "none",
+     "elapsed_ms": 10663,
+     "rail": {
+      "x": 0,
+      "y": 574,
+      "w": 1425,
+      "h": 62
+     },
+     "cards": 8,
+     "final_cards": [
+      "Valerius Corvus 31/113 LEAD",
+      "Sentinel-IV 80/80",
+      "Brutus (Molossian War Hound) 46/46",
+      "Murmillo Arena Champion 14/68",
+      "Retiarius Trident-Master 38/46",
+      "Caspian Arena Lion 0/56 FALLEN",
+      "Praetoria Sentinel 0/9 FALLEN",
+      "Barbarian Warlord 0/9 FALLEN"
+     ]
+    },
+    "selected_frame": "action_view.png (captured after Exit Full Screen, before Action; rail at y574 with 8 cards; card HP in that frame: hero 49/113, companion 80/80, hound 46/46, murmillo 59/68, retiarius 46/46, lion 0/56 FALLEN, praetoria 1/9, barbarian 0/9 FALLEN)"
+   }
+  }
+ ],
+ "frames": [
+  {
+   "id": "show",
+   "role": "real-time arena show (clean theatre) with the crowd cast seated around the sand and the multi-fighter rail",
+   "file": "docs/screenshots/immersive-cast-arena-current-show-live.png",
+   "capturedFrom": "/tmp/t55/fat/arena-show-clean-live.png",
+   "capturedAtLocal": "2026-12-24T23:33:44+01:00",
+   "bytes": 1183620,
+   "md5": "90dcd95758590304795ce1d0ddac333e",
+   "sha256": "ac4503ffee1b803890e0a8f039d5aa1052543d1079852da80d833cb3763850e8",
+   "width": 1440,
+   "height": 900,
+   "harness": "/tmp/t55/fatality.mjs (copy of tests/e2e/arena-fatality.mjs, shot() redirected to /tmp/t55/fat)",
+   "bundle": "dist/assets/index-BJXe7Ob7.js",
+   "shows": [
+    "Header \"HOUSE CARD — THE SAND DECIDES · the tiers bay for blood\"; controls ACTION/CLOSE/IMPERATOR/CROWD/TOP/CINEMATIC/EXIT FULL SCREEN/BETS/HUMILIATIONS/SCHEMES/PAUSE/2×/SPECTACLE·LIVE.",
+    "Top fighter rail with 8 data-testid=\"arena-fighter-card\" cards: Valerius Corvus (LEAD, full-ish HP bar), Sentinel-IV 80/80, Brutus (Molossian War Hound) 46/46, Murmillo Arena Champion, Retiarius Trident-Master, Caspian Arena Lion 56/56, Praetoria Sentinel, Barbarian Warlord (HP figures quoted only where clearly legible in the frame; the sweep2 DOM dump confirmed all 8 unit ids and weapon labels: Gladius & Scutum for the humans except Retiarius \"Energy Trident\", lion \"Claws & Barding\", hound \"Fangs & Barding\").",
+    "Full clean-sand 3D arena: skinned gladiators fighting in the centre, the tawny upgraded arena lion in the foreground (russet/tawny fur, dark saddle/harness, gold band), a dark hound and shield-bearing fighters, floating damage numbers, torch braziers, and tiered stands filled with seated spectators (stylized repeated dark mannequin-like seats with a few accent figures), gate with guards above."
+   ],
+   "visual_check": "Inspected directly at 1440×900 (read_image). Clean rendered frame, no black bars, no T-pose, figures clothed; spectators read as a stylized low-poly mob rather than photoreal crowd.",
+   "caveats": [
+    "Crowd spectator meshes are stylized and repeated; the frame is evidence of presence/readability, not photoreal quality."
+   ]
+  },
+  {
+   "id": "mob",
+   "role": "world-map Amphitheatrum landmark: the mob/crowd around the sand with the real-time show running inside the ring",
+   "file": "docs/screenshots/immersive-cast-arena-current-mob-live.png",
+   "capturedFrom": "/tmp/t55/hr/arena-highres-mob-live.png",
+   "capturedAtLocal": "2026-12-24T23:34:58+01:00",
+   "bytes": 1072286,
+   "md5": "6210ed48501492ca2c99a4516a5673dc",
+   "sha256": "23d8584ed274cbb9bc3d0192190a4875e37356de23ec5007af1a4064cb6d8e61",
+   "width": 1440,
+   "height": 900,
+   "harness": "/tmp/t55/hr.mjs (copy of tests/e2e/highres-cast-arena.mjs, OUT() redirected to /tmp/t55/hr)",
+   "bundle": "dist/assets/index-BJXe7Ob7.js",
+   "shows": [
+    "Top bar \"VALERIUS CORVUS · Civis Atlantis · Domus Corvus\", DOM 20% DA 460 ETH+36 SP 2 CYC 1; left Imperium/3D IMPERIUM navigation.",
+    "\"AMPHITHEATRUM · REAL-TIME SHOW READY — Watch the sand auto-resolve in real time … ENTER THE REAL-TIME SHOW\" card over the world map.",
+    "A large ancient amphitheatre with gold ring, cyan holo-circle, and a crowd/mob of standing spectators waving placards (\"NO MERCY\", \"BREAD & BLOOD\", \"TEAR IT APART\", \"SMASH! SMASH!\", \"THE DUST IS THIRSTY\", \"THUMBS DOWN\") around the arena rim, with the live lion/gladiator fight on the sand (damage popup \"-24 SLASH\") and two large red-haired guard figures in the foreground; city backdrop of gothic towers on dark water."
+   ],
+   "visual_check": "Inspected directly at 1440×900 (read_image). No rendering crash, no missing textures or black frame; the world-map art is stylized/cartoonish and some placard figures are heavily simplified. It is the current live game state and shows the crowd around the sand, not a close-up of the 3D tier seats.",
+   "caveats": [
+    "Stock highres-cast-arena.mjs exited 1 later in its run (Chrome CDP WebSocket closed unexpectedly code=1006 during a later phase after this frame was written); the three frames written before that are valid PNGs and this one was inspected.",
+    "Not a clean-sand theatre shot: UI chrome and world map are visible."
+   ]
+  },
+  {
+   "id": "fatality",
+   "role": "fatality strike frame: MORS execution with lit sword, spark particles, blood and the fallen champion",
+   "file": "docs/screenshots/immersive-cast-arena-current-fatality-live.png",
+   "capturedFrom": "/tmp/t55/fat/arena-fatality-strike-live.png",
+   "capturedAtLocal": "2026-12-24T23:33:59+01:00",
+   "bytes": 1622198,
+   "md5": "ee572160fb399c26279bd1fc91d7320f",
+   "sha256": "866a8f5064d21c39063b03c00e1491e7ea0a77b2bddd3643408c2fd6e5925f11",
+   "width": 1440,
+   "height": 900,
+   "harness": "/tmp/t55/fatality.mjs",
+   "bundle": "dist/assets/index-BJXe7Ob7.js",
+   "shows": [
+    "Large flaming title \"MORS\" with top line \"IMPERIAL JUDGMENT\" and subtitle \"VALERIUS CORVUS EXECUTES MURMILLO ARENA CHAMPION\".",
+    "Executor in dark coat with gold/tan flank robe raising a lit sword with flame/spark particles; the defeated murmillo (red shield, crimson cape/cloth, greaves) falling backwards; blood pools on the sand; golden ring marker; embers; crowd tiers behind."
+   ],
+   "visual_check": "Inspected directly at 1440×900 (read_image). Clean, dramatic, readable; fallen fighter is tumbling rather than statically posed; no T-pose; crowd seats and a standing spectator figure visible.",
+   "caveats": [
+    "Blood decals and crowd are stylized."
+   ]
+  },
+  {
+   "id": "verdict",
+   "role": "arena verdict card frame after the fatality: THE VERDICT (BONA) with the crowd reaction",
+   "file": "docs/screenshots/immersive-cast-arena-current-verdict-live.png",
+   "capturedFrom": "/tmp/t55/fat/arena-fatality-restored-live.png",
+   "capturedAtLocal": "2026-12-24T23:34:00+01:00",
+   "bytes": 1096684,
+   "md5": "453950dadd66c748d225f63d64f2a7a1",
+   "sha256": "315a79384a658b447eab33bdfd96181777e65f882ea63ca325b861d1a66d89ef",
+   "width": 1440,
+   "height": 900,
+   "harness": "/tmp/t55/fatality.mjs",
+   "bundle": "dist/assets/index-BJXe7Ob7.js",
+   "shows": [
+    "Left: the arena with confetti falling, fallen fighters and lion/hound on the sand, the 8-card fighter rail on top now showing FALLEN states (Murmillo 0/68 FALLEN, Retiarius 0/46 FALLEN, Caspian Arena Lion 0/56 FALLEN, Praetoria 0/9 FALLEN, Barbarian Warlord 0/9 FALLEN), and the clean-theatre controls with CLOSE VERDICT / RETURN TO ARENA.",
+    "Right: dark verdict panel \"THE VERDICT — BONA — GOOD · THE MOB IS BORED AND STARTING TO TALK OVER THE SAND\", imperial nod text, rewards \"+32 DA, +7 fervor, +2 fame\", the three verdict choices (SPARE THE FALLEN — THUMB UP / SLAY THE FALLEN — THUMB DOWN / HUMILIATE THE FALLEN — THUMB SIDEWAYS), \"READ THE RECKONING\" and \"THE MOB REMEMBERS · MORS\" chronicle, and the gold button \"THE CROWD ROARS — RETURN TO THE ARENA\"."
+   ],
+   "visual_check": "Inspected directly at 1440×900 (read_image). The verdict panel is fully legible, not clipped; it is the combat verdict card, not a slave/character-specific verdict clip.",
+   "caveats": [
+    "No guenevera/ancilla-specific verdict clip was located or captured in this sweep; this is the arena combat verdict overlay reached after choosing SLAY in the fatality flow (stock frame name arena-fatality-restored-live.png)."
+   ]
+  },
+  {
+   "id": "multifight",
+   "role": "multi-fighter card view: standard (non-theatre) arena layout with the 8-card fighter rail, fight plan and live book",
+   "file": "docs/screenshots/immersive-cast-arena-current-multifight-live.png",
+   "capturedFrom": "/tmp/t55/extra/action_view.png",
+   "capturedAtLocal": "2026-12-24T23:36:39+01:00",
+   "bytes": 550808,
+   "md5": "a3fdf6d9a57935ac39f404230831a67b",
+   "sha256": "8b2555e81c1c58e9a4359fc13aeb86da07f856f7791cce19eb2c79f7cbfe4f5c",
+   "width": 1440,
+   "height": 900,
+   "harness": "/tmp/t55/sweep2.mjs (custom AppDriver script; after the clean show it clicked \"Exit Full Screen\", waited 2.5 s, captured, then clicked \"Action\")",
+   "bundle": "dist/assets/index-D7aTHRVc.js (dist rebuilt 23:35:25 by another process in the workspace; not by this task)",
+   "shows": [
+    "Header \"HOUSE CARD — THE SAND DECIDES\"; theatre off (data-arena-theatre=\"false\"), overlay \"none\", elapsed 7.8 s, round 2.",
+    "Fight plan row (BALANCED/FEROCITY/DISCIPLINE/SPECTACLE), THE LIVE BOOK (NEXT TO FALL house wins 1.27:1 / enemy wins 2.69:1, stake chips 25/50/100/250 DA, BACK THE HOUSE button), THE MOB DEMANDS · FIRST BLOOD, ARENA CAREER · SAND-ROOKIE, THE WORLD IN THE STANDS (3 envoy cards).",
+    "The fighter rail at y=574 (rect x0 y574 w1425 h62 as measured from the DOM) with 8 cards, each 170×58 px: Valerius Corvus 49/113 LEAD (house), Sentinel-IV 80/80 (house), Brutus (Molossian War Hound) 46/46 (house), Murmillo Arena Champion 59/68 (enemy), Retiarius Trident-Master 46/46 (enemy), Caspian Arena Lion 0/56 FALLEN (enemy), Praetoria Sentinel 1/9 (enemy), Barbarian Warlord 0/9 FALLEN (enemy).",
+    "IMPERATOR'S FAVOUR bar and THE MOB'S MOMENTUM bar (CROWD SURGE ACTIVE).",
+    "Bottom: the live 3D arena strip with sand, confetti/holo effects, and the BARKER'S BOX / THE MOB · BORED panels."
+   ],
+   "visual_check": "Inspected directly at 1440×900 (read_image). All 8 cards readable with portraits, weapons and HP; this is the multi-fighter card view. The expanded action drawer covers most of the 3D viewport, leaving the arena visible only as a bottom strip — it is a UI/card view, not a full battlefield shot.",
+   "caveats": [
+    "Captured after another process rebuilt dist at 23:35:25 (bundle index-D7aTHRVc.js vs index-BJXe7Ob7.js for the other four frames); both are the live app served by AppDriver with build:false.",
+    "The round state differs from the fatality run (different bout outcome): lion shows FALLEN 0/56 here."
+   ]
+  }
+ ],
+ "visual_verification": {
+  "method": "Each chosen PNG was opened at 1440×900 in the reviewer model with read_image and described from the image itself; the printed sha256 of each preview matched the file sha256 recorded above. No external vision service was reachable/needed.",
+  "all_frames_rendered": true,
+  "tpose_or_broken_frames": false
+ },
+ "not_reached": [
+  "No guenevera/ancilla-specific verdict clip frame was found or captured; the verdict frame is the combat THE VERDICT card (BONA) reached after SLAY.",
+  "highres-cast-arena.mjs did not finish its later retinue/Save-Load phase (Chrome CDP closed, EXIT=1); later frames such as retinue gear were not produced by this sweep.",
+  "No FPS/frame-time measurement was taken; these are still frames and do not by themselves prove frame rate.",
+  "No separate clean-sand frame showing only the crowd seats without UI was captured; the show frame includes the app chrome and fighter rail."
+ ],
+ "changed_paths": [
+  "docs/screenshots/immersive-cast-arena-current-show-live.png",
+  "docs/screenshots/immersive-cast-arena-current-mob-live.png",
+  "docs/screenshots/immersive-cast-arena-current-fatality-live.png",
+  "docs/screenshots/immersive-cast-arena-current-verdict-live.png",
+  "docs/screenshots/immersive-cast-arena-current-multifight-live.png",
+  "docs/art/immersive-cast/screenshot-sweep-20261224T233718.json"
+ ]
+}

@@ -40,8 +40,12 @@ import {
   PRAETORIAN_RIG_SCALE,
 } from './scene3d/arenaEnvironment';
 import {
+  HIGH_RES_CAST_MODELS,
   HighResCastLibrary,
+  ancillaModelForSlaveUnit,
   attachHighResClone,
+  CLOTHED_SLAVE_MODEL_IDS,
+  hideHighResRag,
   highResCastHeight,
   liftArenaGearToHighRes,
   type HighResModelId,
@@ -95,6 +99,7 @@ import {
   spectacleInterventionAvailable,
   spectacleDoseCount,
   spectacleMobBought,
+  spectacleRipWearers,
   type SpectacleBeast,
   type SpectacleSubstance,
 } from '../game/spectacleInterventions';
@@ -365,6 +370,8 @@ export interface CombatArena3DProps {
   grade?: SpectacleGrade | null;
   onSpectacleUnleashBeast?: (beast: SpectacleBeast) => void;
   onSpectacleBuyMob?: (kind: 'laurels' | 'chant') => void;
+  /** Humiliations clothes-rip: tear the gown off one slave unit (`arena-overlay-rip-<unitId>`) — free, once per unit per bout. */
+  onSpectacleRipClothes?: (unitId: string) => void;
   onSpectacleVerdict?: (choice: 'spare' | 'slay' | 'humiliate') => void;
   /** Leave the optional vetting trial without a verdict. */
   onSkipArenaTrial?: () => void;
@@ -397,6 +404,56 @@ interface ArenaActor {
   /** Skinned Amphitheatrum pass: the rigged GLB selected for this unit. Null means the siege turret, which keeps its procedural mortar barrels. */
   skeletalModelId?: HighResModelId | null;
   skeletalHologram?: boolean;
+  /** t84 — the Humiliations rip hid this actor's RAG_* gown mesh on the live
+   * high-res clone. The BODY mesh and its skeleton are unchanged. */
+  skeletalRipped?: boolean;
+}
+
+/** t54 — a severed head thrown from the neck by a cleave finisher. */
+interface SeveredHeadState {
+  group: THREE.Group;
+  vel: THREE.Vector3;
+  spin: THREE.Vector3;
+  rest: boolean;
+  life: number;
+  bones: Array<{ bone: THREE.Object3D; scale: THREE.Vector3 }>;
+}
+
+/** Small self-contained head proxy: the skinned body has no separate head mesh. */
+function buildSeveredHead(): THREE.Group {
+  const head = new THREE.Group();
+  head.name = 'arena-severed-head';
+  const skin = new THREE.MeshStandardMaterial({ color: 0x9c6b4d, roughness: 0.82 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x1d1712, roughness: 0.95 });
+  const gore = new THREE.MeshStandardMaterial({ color: 0x6d1218, roughness: 0.65 });
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), skin);
+  skull.scale.set(0.88, 1.08, 0.98);
+  head.add(skull);
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.121, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    hair,
+  );
+  cap.position.y = 0.012;
+  head.add(cap);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.09, 10), gore);
+  neck.position.y = -0.135;
+  head.add(neck);
+  return head;
+}
+
+function disposeSeveredHead(state: SeveredHeadState | null): void {
+  if (!state) return;
+  state.group.removeFromParent();
+  state.group.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) {
+      mesh.geometry.dispose();
+      const material = mesh.material;
+      if (Array.isArray(material)) material.forEach((m) => m.dispose());
+      else material.dispose();
+    }
+  });
+  for (const entry of state.bones) entry.bone.scale.copy(entry.scale);
 }
 
 type CameraPreset =
@@ -961,8 +1018,13 @@ export function skeletalModelForCombatUnit(
   // recorded gender pick the bespoke heir art (the First Blood victim is male).
   if (/mädchen|maedchen/i.test(unit.roleTag)) return 'heir_female';
   // Immersive cast runtime mapping. Pinned by tests: female citizen ->
-  // vanguard, male spouse -> citizen, slave_* -> executioner (except a male
-  // slave_* fighter, checked before the archetype rules), heirs unchanged.
+  // vanguard, male spouse -> citizen, race slave -> executioner (the race
+  // entrant mapper is separate), heirs unchanged. Female or unspecified
+  // slave_* combat units take one of the four ancilla bodies or Guenevera,
+  // chosen deterministically from the unit id; male slave_* fighters take the
+  // retiarius body before the archetype rules. A Mädchen tag already took
+  // the heir body above.
+  if (unit.id.startsWith('slave_') && gender !== 'male') return ancillaModelForSlaveUnit(unit.id);
   if (unit.id.startsWith('slave_') && gender === 'male') return 'retiarius_netcaster';
   switch (archetype) {
     case 'murmillo':
@@ -992,6 +1054,9 @@ export function skeletalModelForCombatUnit(
   }
   switch (archetype) {
     case 'imperator':
+      // Wave 2: the emperor has his own body; the legacy Carnifex remains the
+      // fallback for the other male roles below.
+      return 'imperator';
     case 'praetorian':
     case 'citadel_sentinel':
     case 'barbarian_raider':
@@ -1009,7 +1074,8 @@ export function skeletalModelForCombatUnit(
     case 'rival_hologram':
       return 'vanguard';
     case 'sovereign':
-      return (gender ?? campaign.profile.gender) === 'female' ? 'vanguard' : 'citizen';
+      // Wave 2: the player sovereign is a bespoke, gender-split body.
+      return (gender ?? campaign.profile.gender) === 'female' ? 'sovereign_female' : 'sovereign_male';
     case 'heir':
       return gender === 'female' ? 'heir_female' : 'heir_male';
     case 'citizen':
@@ -1555,6 +1621,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   grade,
   onSpectacleUnleashBeast,
   onSpectacleBuyMob,
+  onSpectacleRipClothes,
   onSpectacleVerdict,
   onSkipArenaTrial,
   onPlaceWager,
@@ -1569,6 +1636,31 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const arenaStageRef = useRef<HTMLDivElement | null>(null);
   const autoScrolledShowRef = useRef(false);
   const sceneRef = useRef<SceneCtx | null>(null);
+  // Humiliations clothes-rip, 3D half (t84): hide the RAG_<id> gown mesh on
+  // the live high-res clone and throw a cloth burst from the garment's bounds.
+  // The BODY_<id> mesh, its skeleton and its running mixer stay exactly where
+  // they were — there is no model swap and no animator teardown. The
+  // engine/ledger half runs in App (onSpectacleRipClothes).
+  const fireClothesRip = useCallback((unitId: string) => {
+    const ctx = sceneRef.current;
+    const actor = ctx?.actors.get(unitId);
+    if (!ctx || !actor || actor.skeletalRipped) return;
+    actor.skeletalRipped = true;
+    const rigRoot = actor.rig.root;
+    const rip = hideHighResRag(rigRoot);
+    const pos = rip.center ?? new THREE.Vector3();
+    if (!rip.center) {
+      rigRoot.getWorldPosition(pos);
+      pos.y += highResCastHeight(actor.skeletalModelId ?? 'citizen', actor.rig.scale) * 0.62;
+    }
+    ctx.vfx.spawnHitBurst({ position: pos, color: 0x241c2c, count: 26, speed: 2.8, duration: 0.75 });
+    ctx.vfx.spawnHitBurst({ position: pos, color: 0xede6d6, count: 12, speed: 2.1, duration: 0.6 });
+    try {
+      arenaAudio.playArenaCrowd('laugh');
+    } catch {
+      // Sound must never break the order.
+    }
+  }, []);
   const lastSeqRef = useRef<number>(combat.lastActionSeq ?? 0);
   const lastStadiumPhaseRef = useRef<CombatState['phase']>(combat.phase);
   const encounterSigRef = useRef<string>('');
@@ -1695,6 +1787,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   /** Live verdict-clip bearer while a slay/humiliate reaction clip plays. */
   const verdictClipRef = useRef<{ root: THREE.Object3D; name: VerdictClipName } | null>(null);
   const verdictHeadRootRef = useRef<THREE.Object3D | null>(null);
+  /** t54 — the severed head thrown free by a cleave fatality, if any. */
+  const decapHeadRef = useRef<SeveredHeadState | null>(null);
   const verdictHeadBaselineRef = useRef<number | null>(null);
   const verdictViewRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   /** Wave 95 — sampled verdict contact anchor, live from the strike beat on. */
@@ -2352,7 +2446,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // The verifier's captures read mean luma ~26-31; the arena goal needs a
     // readable dark. Lift exposure alongside the lights without clipping the
     // cyan holo seal.
-    renderer.toneMappingExposure = 1.36;
+    renderer.toneMappingExposure = 1.44;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // The PiP inset renders the same scene a second time each frame. Refresh
@@ -2369,8 +2463,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     controls.target.set(...initialFraming.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 4.2;
+    // Detail inspection: the wheel/touch pinch can come all the way in to a
+    // face, a cuirass or a wound dressing (0.35 m from the orbit target) and
+    // `zoomToCursor` walks the target toward whatever the pointer is on, so a
+    // reader can zoom straight into one fighter instead of only circling the
+    // arena centroid. The far clamp is unchanged.
+    controls.minDistance = 0.35;
     controls.maxDistance = 34;
+    controls.zoomToCursor = true;
     // The Imperator anchor is nearly level (phi ≈ 1.4645 rad); 0.46π would
     // clamp it to 1.445 and leave the camera lerp chasing an unreachable
     // target forever. 0.49π keeps the more elevated 3D tier under control
@@ -2381,10 +2481,12 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     // Lighting — eclipse palette: cool blue-grey sky fill, a warm sand key
     // thrown from the eclipse/gate side and a cyan rim from the gate arcade.
     // The environment adds two brazier PointLights and the Imperator SpotLight,
-    // keeping the whole set at six lights.
-    const hemi = new THREE.HemisphereLight(0xa9c4e2, 0x241a2a, isSoftwareGl ? 1.55 : 1.18);
+    // keeping the whole set at seven lights (t54 adds one warm sand fill).
+    // (t54) the eclipse stays, the sand reads: the three sources are lifted and
+    // a warm sand fill is added below, so fighters and crowd clear the gloom.
+    const hemi = new THREE.HemisphereLight(0xa9c4e2, 0x2e2224, isSoftwareGl ? 1.7 : 1.38);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffd9a0, isSoftwareGl ? 2.85 : 2.7);
+    const key = new THREE.DirectionalLight(0xffd9a0, isSoftwareGl ? 3.3 : 3.15);
     key.position.set(7, 16, -10);
     if (!isSoftwareGl) {
       key.castShadow = true;
@@ -2395,9 +2497,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       key.shadow.camera.bottom = -10;
     }
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x49e6d8, 0.95);
+    const rim = new THREE.DirectionalLight(0x49e6d8, 1.25);
     rim.position.set(-7, 7, -14);
     scene.add(rim);
+    // Warm low sand fill (t54) thrown from the camera side: lifts the faces
+    // and armour without touching the blood-red eclipse behind the gate.
+    const sandFill = new THREE.DirectionalLight(0xffb27a, isSoftwareGl ? 0.25 : 0.28);
+    sandFill.position.set(-0.6, 11, 3.2);
+    scene.add(sandFill);
 
     // The arena environment owns the sand (a 9.6-radius disc at y=-0.02) and
     // the podium wall closes the ring around it, so the old host floor and
@@ -2423,6 +2530,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         Boolean(campaign.imperatorArenaDemand) ||
         (campaign.imperatorWickedness ?? 0) > 35,
       crowdFervor: combat.spectacle ? 0.85 : 0.45,
+      // Immersive-cast crowd seats — recognisable skinned spectators around the
+      // sand. Software-WebGL degrades to a sparse ring; the classic instanced
+      // mob fills every other seat.
+      crowdCastSeats: isSoftwareGl ? 6 : 24,
       bannerArtUrls: [
         '/textures/arena-banner-crimson.jpg',
         '/textures/arena-banner-teal.jpg',
@@ -2485,14 +2596,29 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     if (imperatorRoot instanceof THREE.Group) {
       courtCast.push({
         root: imperatorRoot,
-        modelId: 'executioner',
-        desiredHeight: 1.85 * IMPERATOR_RIG_SCALE,
+        modelId: 'imperator',
+        desiredHeight: highResCastHeight('imperator', IMPERATOR_RIG_SCALE),
       });
     }
     for (const name of PRAETORIAN_OBJECT_NAMES) {
       const root = scene.getObjectByName(name);
       if (root instanceof THREE.Group) courtCast.push({ root, modelId: 'vanguard', desiredHeight: 1.85 * PRAETORIAN_RIG_SCALE });
     }
+    // Immersive-cast crowd seats — the stadium offers ring anchors and the
+    // library dresses them with recognisable spectators as rigs arrive (lazy:
+    // attach follows preload, so every anchor reuses an already-streamed GLB).
+    const isHighResModelId = (id: string): id is HighResModelId =>
+      Object.prototype.hasOwnProperty.call(HIGH_RES_CAST_MODELS, id);
+    const crowdCastPool = [
+      'murmillo_bulwark',
+      'praetoria_sentinel',
+      'retiarius_netcaster',
+      'barbarian_warlord',
+      'speculatrix_shade',
+      'matrona_consort',
+      ...CLOTHED_SLAVE_MODEL_IDS,
+    ].filter(isHighResModelId);
+    const crowdCastSlots = stadium.getCrowdCastSlots?.() ?? [];
     ctx.highResCast = highResCast;
     ctx.refreshHighRes = () => {
       let eligible = 0;
@@ -2512,6 +2638,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         activeRoots.add(root);
         if (attachHighResClone(root, highResCast, modelId, { desiredHeight, hologram })) {
           applied += 1;
+          // t84 — a rippable slave body whose gown was torn hides only its
+          // RAG_<id> mesh here; the clone may stream in after the rip click.
+          if (actor.skeletalRipped) hideHighResRag(root);
           liftArenaGearToHighRes(root as THREE.Group, desiredHeight, actor.rig.scale);
           // The high-res swap hides every legacy Mesh/Line result, including
           // the selection disc and enemy ring. Those are gameplay affordances,
@@ -2549,6 +2678,22 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           if ((item as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshes += 1;
         });
       }
+      // Immersive-cast crowd seats — dress the stadium anchors with skinned
+      // spectators; unattached anchors stay invisible until their rig streams.
+      let crowdApplied = 0;
+      for (let i = 0; i < crowdCastSlots.length; i += 1) {
+        const slot = crowdCastSlots[i];
+        const modelId = crowdCastPool[i % crowdCastPool.length];
+        if (attachHighResClone(slot.group, highResCast, modelId, { desiredHeight: highResCastHeight(modelId, 1) })) {
+          slot.group.visible = true;
+          crowdApplied += 1;
+          activeRoots.add(slot.group);
+        }
+        slot.group.traverse((item) => {
+          if ((item as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshes += 1;
+        });
+      }
+      container.setAttribute('data-battle-crowd-cast', String(crowdApplied));
       highResCast.pruneAnimators(activeRoots);
       container.setAttribute('data-battle-highres-eligible', String(eligible));
       container.setAttribute('data-battle-highres-applied', String(applied));
@@ -2835,6 +2980,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         container.setAttribute('data-arena-banner-textures-loaded', bannerTexturesLoaded);
       }
       vfx.update(animDt, reduced);
+      // t54 — expose the live blood-on-sand count so E2E can wait for a real decal.
+      const poolCountText = String(vfx.getBloodPoolCount());
+      if (container.getAttribute('data-arena-blood-pools') !== poolCountText) container.setAttribute('data-arena-blood-pools', poolCountText);
       controls.update();
 
       // 6) Skinned Amphitheatrum: advance the real bone tracks after every
@@ -2882,6 +3030,37 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       const contactAnchor = verdictContactRef.current;
       if (contactAnchor) {
         reportVerdictContact(container, camera, contactAnchor, verdictViewRef.current);
+      }
+
+      // t54 — the severed head flies from the neck, bounces once and rolls to rest.
+      const decap = decapHeadRef.current;
+      if (decap) {
+        if (!decap.rest) {
+          decap.vel.y -= 9.8 * dt;
+          decap.group.position.addScaledVector(decap.vel, dt);
+          decap.group.rotation.x += decap.spin.x * dt;
+          decap.group.rotation.y += decap.spin.y * dt;
+          decap.group.rotation.z += decap.spin.z * dt;
+          if (decap.group.position.y <= 0.105) {
+            decap.group.position.y = 0.105;
+            if (Math.abs(decap.vel.y) < 0.9) {
+              decap.rest = true;
+              decap.vel.set(0, 0, 0);
+            } else {
+              decap.vel.y = -decap.vel.y * 0.42;
+              decap.vel.x *= 0.6;
+              decap.vel.z *= 0.6;
+              decap.spin.multiplyScalar(0.55);
+            }
+          }
+        }
+        container.setAttribute('data-arena-decap', decap.rest ? 'rest' : 'fly');
+        decap.life -= dt;
+        if (decap.life <= 0) {
+          disposeSeveredHead(decap);
+          decapHeadRef.current = null;
+          container.removeAttribute('data-arena-decap');
+        }
       }
 
       // Wave 95 (W2-ANIM-MOTION-PROOF-01) — animation-truth phase. Derived every
@@ -3110,6 +3289,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       for (const attr of [
         'data-battle-highres-eligible',
         'data-battle-highres-applied',
+        'data-battle-crowd-cast',
         'data-battle-highres-models',
         'data-battle-skeletal-meshes',
         'data-battle-skeletal-animators',
@@ -3362,6 +3542,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               isBeast,
               isTurretCombatUnit(unit),
             ),
+            // t84 — a bout whose gown was already torn (mid-bout save/reload
+            // and fresh rebuilds) reopens with the same slave GLB; only the
+            // RAG_<id> mesh is hidden.
+            skeletalRipped: Boolean(combat.spectacleRippedUnitIds?.includes(unit.id)),
             skeletalHologram:
               !isBeast &&
               !isTurretCombatUnit(unit) &&
@@ -3398,6 +3582,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
     // 4a. Skinned Amphitheatrum: let the loaded rigged GLBs catch up with the
     // actors created or removed by this sync, then re-register active roots.
+    // t84 — a torn gown was recorded in combat state (save/reload, ledger);
+    // hide the RAG_<id> mesh of any live actor that has not hidden it yet.
+    for (const unit of combat.units) {
+      const actor = actors.get(unit.id);
+      if (!actor || actor.skeletalRipped || !combat.spectacleRippedUnitIds?.includes(unit.id)) continue;
+      actor.skeletalRipped = true;
+      hideHighResRag(actor.rig.root);
+    }
     ctx.refreshHighRes?.();
 
     // 4b. Wave 8 — Action director camera. While the show is live and the
@@ -3803,7 +3995,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
             if (bloodOnSand && Boolean(ev.strikeId) && !ev.isSplash && (ev.damage ?? 0) >= 12) {
               vfx.spawnBloodMist({
                 position: ctx.dustScratch.set(hitChest.x, hitChest.y + 0.08, hitChest.z),
-                power: Math.min(4, hitPower * 1.35),
+                power: Math.min(4, hitPower * 1.6),
               });
             }
             // Wave 8 — heavy hits leave a smaller persistent pool at the
@@ -3814,7 +4006,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               bloodOnSand &&
               Boolean(ev.strikeId) &&
               !ev.isSplash &&
-              (ev.isAoE || (ev.damage ?? 0) >= 14)
+              (ev.isAoE || (ev.damage ?? 0) >= 10)
             ) {
               const ground = actor ? actor.rig.root.position : tilePos;
               vfx.spawnBloodPool({
@@ -3838,6 +4030,16 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
                 (ev.defeated ? 0.1 : 0),
             );
             ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+            // t54 — the stands answer: a cheer that swells with fervor, and a
+            // full-stadium wave on the telling blows.
+            try {
+              arenaAudio.playArenaFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+            } catch {
+              // Sound is a nicety.
+            }
+            if ((ev.damage ?? 0) >= 16 || ev.defeated) {
+              ctx.stadium.triggerCrowdWave?.('cheer');
+            }
             if (ev.damage !== undefined) {
               vfx.spawnFloatingCallout({
                 position: tilePos.clone().add(new THREE.Vector3(0, 2.0, 0)),
@@ -4010,6 +4212,11 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
               vfx.spawnBloodMist({ position: ctx.chestScratch, power: 1.35 });
               ctx.fervorBoost = Math.min(0.4, ctx.fervorBoost + 0.16);
               ctx.stadium.setCrowdFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+              try {
+                arenaAudio.playArenaFervor(Math.min(1, ctx.baseFervor + ctx.fervorBoost));
+              } catch {
+                // Sound is a nicety.
+              }
               if (
                 actor.rig.root.userData.faction === 'enemy' &&
                 !ctx.deathPulseUnits.has(ev.unitId)
@@ -4682,13 +4889,60 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           duration: 0.55,
         });
         ctx.vfx.spawnClashSparks({ position: contactPoint, element: finisher.element, power: 2.6, direction: dir.clone() });
-        ctx.vfx.spawnBloodMist({ position: contactPoint, power: 1.7 });
+        ctx.vfx.spawnBloodMist({ position: contactPoint, power: 2.4 });
         ctx.shakeStrength = Math.max(ctx.shakeStrength, 2.6);
         ctx.shakeUntil = ctx.elapsed + 0.32;
         ctx.desiredCamPos.copy(strikePos);
         ctx.desiredTarget.copy(strikeTarget);
         ctx.desiredFov = verdictCam.strike.fovDeg;
         ctx.cameraAnimating = true;
+      }
+      // t54 — cleave finishers take the head: the skull is thrown free of the
+      // neck, spurts a heavier gush and rolls to rest on the sand while the
+      // slow-mo mist hangs. The imperial overhead (the E2E default) is left
+      // intact, and reduced motion never severs. ?arenaDecap=1 forces it.
+      const forcedDecap = (() => {
+        try { return new URLSearchParams(window.location.search).get('arenaDecap') === '1'; } catch { return false; }
+      })();
+      const cleaveStyle = finisher.id === 'maedchen' || finisher.id === 'carnifex' || finisher.id === 'gladiator';
+      if (!reduced && !victim.isBeast && (cleaveStyle || forcedDecap)) {
+        const headBones: SeveredHeadState['bones'] = [];
+        const headWorlds: THREE.Vector3[] = [];
+        victim.rig.root.updateMatrixWorld(true);
+        victim.rig.root.traverse((child) => {
+          const bone = child as THREE.Bone;
+          if (bone.isBone && bone.name === 'head') {
+            headBones.push({ bone, scale: bone.scale.clone() });
+            if (headWorlds.length === 0) {
+              const point = new THREE.Vector3();
+              bone.getWorldPosition(point);
+              headWorlds.push(point);
+            }
+          }
+        });
+        if (headBones.length > 0) {
+          containerRef.current?.removeAttribute('data-arena-decap');
+          disposeSeveredHead(decapHeadRef.current);
+          for (const entry of headBones) entry.bone.scale.setScalar(0.001);
+          const head = buildSeveredHead();
+          const at = headWorlds[0] ?? contactPoint.clone();
+          head.position.copy(at);
+          ctx.scene.add(head);
+          const launch = dir.clone();
+          launch.y = 0;
+          if (launch.lengthSq() < 1e-6) launch.set(0, 0, 1);
+          launch.normalize();
+          decapHeadRef.current = {
+            group: head,
+            vel: new THREE.Vector3(launch.x * 1.9, 2.9, launch.z * 1.9),
+            spin: new THREE.Vector3(5.5, 2.4, (Math.random() - 0.5) * 4),
+            rest: false,
+            life: 7,
+            bones: headBones,
+          };
+          ctx.vfx.spawnBloodMist({ position: at, power: 3.4 });
+          ctx.vfx.spawnBloodMist({ position: contactPoint, power: 2.6 });
+        }
       }
       // The tiers answer the thumb at the contact beat: a wave and a cheer.
       // The fatality keeps the original full-lap victory ola.
@@ -4782,7 +5036,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         maxRadius: 2.25,
         duration: 0.62,
       });
-      ctx.vfx.spawnBloodMist({ position: verdictContactRef.current?.point ?? victimSpot, power: 1.1 });
+      ctx.vfx.spawnBloodMist({ position: verdictContactRef.current?.point ?? victimSpot, power: 1.5 });
       ctx.vfx.spawnGroundDust({ position: victimSpot, radius: 1.15 });
     });
 
@@ -4791,6 +5045,10 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
       verdictBeatRef.current = 'restored';
       verdictRestoredUntilRef.current = ctx.elapsed + 0.9;
       clearHumiliationProps();
+      // t54 — the severed head is cleared with the rest of the cinematic beat.
+      containerRef.current?.removeAttribute('data-arena-decap');
+      disposeSeveredHead(decapHeadRef.current);
+      decapHeadRef.current = null;
       for (const actor of cineVictims) ctx.highResCast?.releaseVerdictClip(actor.rig.root);
       verdictClipRef.current = null;
       verdictHeadRootRef.current = null;
@@ -4856,6 +5114,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
   useEffect(() => () => {
     fatalityTokenRef.current += 1;
+    containerRef.current?.removeAttribute('data-arena-decap');
+    disposeSeveredHead(decapHeadRef.current);
+    decapHeadRef.current = null;
     for (const prop of humiliationPropsRef.current) prop.removeFromParent();
     humiliationPropsRef.current = [];
   }, []);
@@ -5658,6 +5919,46 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
           <div className="flex flex-wrap gap-1.5">
             {(['chemical', 'alcohol', 'comfort'] as const).map((method) => (<button key={method} type="button" data-testid={`arena-overlay-sabotage-${method}`} onClick={() => onSpectacleSabotage(method)} className={`${overlayChrome} border-[#7A3030] bg-[#1F1215] text-[#F08E8E]`}>{method} · {method === 'comfort' ? '150 DA' : '120 DA'}</button>))}
           </div>
+          {(() => {
+            // t40/t43/t41/t84 — the Humiliations clothes-rip. Every living
+            // slave_* wearer (one GLB: BODY_<id> + RAG_<id>) gets exactly one
+            // button, keyed by the unit on the sand; the engine keeps the
+            // once-per-unit guard (spectacleRippedUnitIds).
+            const wearers = spectacleRipWearers(combat);
+            const settled = combat.phase === 'victory' || combat.phase === 'defeat';
+            return (
+              <div className="flex flex-wrap gap-1.5">
+                {wearers.map((wearer) => {
+                  const done = Boolean(combat.spectacleRippedUnitIds?.includes(wearer.unitId));
+                  const why = !onSpectacleRipClothes
+                    ? 'The sands await an imperial order.'
+                    : done
+                      ? `${wearer.name} already fights bare — there is nothing left to tear.`
+                      : settled
+                        ? 'The sand has already settled.'
+                        : null;
+                  return (
+                    <button
+                      key={wearer.unitId}
+                      type="button"
+                      data-testid={`arena-overlay-rip-${wearer.unitId}`}
+                      data-rip-model={wearer.modelId}
+                      disabled={Boolean(why)}
+                      title={why ?? 'The mob tears her gown away — she fights bare before the tiers.'}
+                      data-action-label="Mob Rip"
+                      onClick={() => {
+                        if (!done) fireClothesRip(wearer.unitId);
+                        onSpectacleRipClothes?.(wearer.unitId);
+                      }}
+                      className={`${overlayChrome} border-[#7A5C8F] bg-[#1D1522] text-[#E6C7F5] disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      Mob Rip
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
       {arenaOverlay === 'schemes' && (

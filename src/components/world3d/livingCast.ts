@@ -37,13 +37,23 @@ export type HighResModelId =
   | 'barbarian_warlord'
   | 'speculatrix_shade'
   | 'praetoria_sentinel'
-  | 'matrona_consort';
+  | 'matrona_consort'
+  | 'sovereign_male'
+  | 'sovereign_female'
+  | 'imperator'
+  | 'ancilla_alba'
+  | 'ancilla_oliva'
+  | 'ancilla_umbra'
+  | 'ancilla_bronze'
+  | 'guenevera'
+  | 'mercuria'
+  | 'jovia';
 
 export interface HighResCastModelMeta {
   url: string;
   label: string;
   sourceUrl: string;
-  /** Companion Blender-authored verdict clip GLB — the eleven humanoid rigs. */
+  /** Companion Blender-authored verdict clip GLB — the twenty humanoid rigs. */
   verdictUrl?: string;
 }
 
@@ -67,6 +77,39 @@ export const HIGH_RES_CAST_MODELS: Record<HighResModelId, HighResCastModelMeta> 
   speculatrix_shade: { url: '/models/rigged/speculatrix_shade_rigged.glb', sourceUrl: '/models/speculatrix_shade.glb', label: 'Speculatrix Shade', verdictUrl: '/models/verdict/arena_lastbreath_speculatrix_shade.glb' },
   praetoria_sentinel: { url: '/models/rigged/praetoria_sentinel_rigged.glb', sourceUrl: '/models/praetoria_sentinel.glb', label: 'Praetoria Sentinel', verdictUrl: '/models/verdict/arena_lastbreath_praetoria_sentinel.glb' },
   matrona_consort: { url: '/models/rigged/matrona_consort_rigged.glb', sourceUrl: '/models/matrona_consort.glb', label: 'Matrona Consort', verdictUrl: '/models/verdict/arena_lastbreath_matrona_consort.glb' },
+  // Wave 2 royalties (brief: docs/art/immersive-cast). The player sovereign is
+  // split by gender; the Imperator has his own body and pulvinar seat. The
+  // rebuilt heirs, hound and lion keep their ids and are loaded from the new
+  // rig files above. Each new humanoid owns its armature-only verdict clip.
+  sovereign_male: { url: '/models/rigged/sovereign_male_rigged.glb', sourceUrl: '/models/sovereign_male.glb', label: 'Sovereign of the Dawn', verdictUrl: '/models/verdict/arena_lastbreath_sovereign_male.glb' },
+  sovereign_female: { url: '/models/rigged/sovereign_female_rigged.glb', sourceUrl: '/models/sovereign_female.glb', label: 'Sovereign of the Hearth', verdictUrl: '/models/verdict/arena_lastbreath_sovereign_female.glb' },
+  imperator: { url: '/models/rigged/imperator_rigged.glb', sourceUrl: '/models/imperator.glb', label: 'Imperator', verdictUrl: '/models/verdict/arena_lastbreath_imperator.glb' },
+  // Adult ancilla slave variants (t25): alabaster, olive, umber and bronze.
+  // Each owns an armature-only verdict companion authored from its own rest
+  // pose. Female slave fighters pick one deterministically by unit id; the
+  // race-track slave mapping and male slave fighters are unchanged.
+  // t84 — there is no separate bare model. Each of the seven slave GLBs
+  // carries TWO skinned meshes on one skeleton: BODY_<id> (skin, hair, shoes)
+  // and RAG_<id> (the gown). The Humiliations rip hides the RAG mesh on the
+  // live clone (hideHighResRag) instead of swapping the whole body.
+  ancilla_alba: { url: '/models/rigged/ancilla_alba_rigged.glb', sourceUrl: '/models/ancilla_alba.glb', label: 'Ancilla Alba · Alabaster Handmaid', verdictUrl: '/models/verdict/arena_lastbreath_ancilla_alba.glb' },
+  ancilla_oliva: { url: '/models/rigged/ancilla_oliva_rigged.glb', sourceUrl: '/models/ancilla_oliva.glb', label: 'Ancilla Oliva · Olive Courtesan', verdictUrl: '/models/verdict/arena_lastbreath_ancilla_oliva.glb' },
+  ancilla_umbra: { url: '/models/rigged/ancilla_umbra_rigged.glb', sourceUrl: '/models/ancilla_umbra.glb', label: 'Ancilla Umbra · Umber Runner', verdictUrl: '/models/verdict/arena_lastbreath_ancilla_umbra.glb' },
+  ancilla_bronze: { url: '/models/rigged/ancilla_bronze_rigged.glb', sourceUrl: '/models/ancilla_bronze.glb', label: 'Ancilla Bronze · Bronze Venus', verdictUrl: '/models/verdict/arena_lastbreath_ancilla_bronze.glb' },
+  // Slave states (t29, t84): guenevera is one GLB carrying BODY_guenevera and
+  // its removable RAG_guenevera gown mesh. She carries her own armature-only
+  // verdict companion.
+  guenevera: { url: '/models/rigged/guenevera_rigged.glb', sourceUrl: '/models/guenevera.glb', label: 'Guenevera · Sunlit Favorite', verdictUrl: '/models/verdict/arena_lastbreath_guenevera.glb' },
+  // Mercuria (t37, docs/blender/immersive_cast_mercuria_manifest.json): the
+  // swift adult courier joins the slave-cast pool. Her single GLB carries
+  // BODY_mercuria and RAG_mercuria; no verdict companion was authored, so
+  // like the scribe and the medicus she keeps the procedural defeat hold.
+  mercuria: { url: '/models/rigged/mercuria_rigged.glb', sourceUrl: '/models/mercuria.glb', label: 'Mercuria · Mercuria' },
+  // Jovia (t42, docs/blender/immersive_cast_jovia_manifest.json): the Thursday
+  // slave — a plum-and-oxblood gothic dress, one thick plait over the left
+  // shoulder. BODY_jovia + RAG_jovia in one GLB, procedural defeat hold; she
+  // joins the slave-cast pool and the rip verb.
+  jovia: { url: '/models/rigged/jovia_rigged.glb', sourceUrl: '/models/jovia.glb', label: 'Jovia · Thursday Slave' },
 };
 
 /**
@@ -85,6 +128,18 @@ export const HIGH_RES_CAST_DESIRED_HEIGHTS: Partial<Record<HighResModelId, numbe
   speculatrix_shade: 1.7511,
   praetoria_sentinel: 1.9805,
   matrona_consort: 1.7208,
+  sovereign_male: 1.9493,
+  sovereign_female: 1.8389,
+  imperator: 2.0091,
+  ancilla_alba: 1.6129,
+  ancilla_oliva: 1.6738,
+  ancilla_umbra: 1.7257,
+  ancilla_bronze: 1.7521,
+  // t84 — one height per slave body: the BODY and RAG meshes share a bind pose,
+  // so hiding the gown never rescales the rig.
+  guenevera: 1.6769,
+  mercuria: 1.6501,
+  jovia: 1.6454,
 };
 export const HIGH_RES_CAST_DEFAULT_HEIGHT = 1.85;
 export function highResCastHeight(modelId: HighResModelId, rigScale: number): number {
@@ -427,6 +482,15 @@ export class HighResCastLibrary {
   sampleBoneWorldY(ownerRoot: THREE.Object3D): number | null {
     return this.animators.get(ownerRoot)?.sampleBoneWorldY() ?? null;
   }
+  /** Drop one owner's mixer without touching the model cache — used when a
+   * high-res clone is detached from its rig root. */
+  disposeAnimator(ownerRoot: THREE.Object3D): boolean {
+    const animator = this.animators.get(ownerRoot);
+    if (!animator) return false;
+    animator.dispose();
+    this.animators.delete(ownerRoot);
+    return true;
+  }
 
   dispose(): void {
     this.disposed = true;
@@ -516,6 +580,21 @@ export function attachHighResClone(
   return true;
 }
 
+/** Remove a previously attached high-res clone (and its mixer) so a different
+ * high-res body can be attached to the same rig root. Since t84 the
+ * Humiliations clothes-rip no longer swaps bodies: it only hides the RAG_*
+ * mesh on the live clone (hideHighResRag). Legacy placeholder meshes stay
+ * hidden; callers re-attach via refreshHighRes. Returns true when an override
+ * was actually detached. */
+export function detachHighResClone(rigRoot: THREE.Group, library: HighResCastLibrary): boolean {
+  const clone = rigRoot.getObjectByName('hires_cast_override');
+  if (!clone) return false;
+  library.disposeAnimator(rigRoot);
+  clone.removeFromParent();
+  delete rigRoot.userData.highResApplied;
+  return true;
+}
+
 export type RetinueKind = 'ally' | 'slave' | 'pet';
 export interface RetinueMember {
   kind: RetinueKind;
@@ -530,6 +609,63 @@ export interface RetinueMember {
 
 function genderModel(gender: 'male' | 'female' | undefined): HighResModelId {
   return gender === 'female' ? 'vanguard' : 'citizen';
+}
+
+/** The four adult ancilla slave bodies, in manifest order. */
+export const ANCILLA_MODEL_IDS = ['ancilla_alba', 'ancilla_oliva', 'ancilla_umbra', 'ancilla_bronze'] as const;
+/** Every clothed adult slave body a female or unspecified-gender slave_* unit
+ * may wear: the four ancilla variants, Guenevera the sunlit favourite,
+ * Mercuria the swift courier and Jovia the Thursday slave. Since t84 each one
+ * is a single GLB with two skinned meshes (BODY_<id> + RAG_<id>); the
+ * Humiliations clothes-rip hides the RAG_<id> mesh on the live clone. */
+export const CLOTHED_SLAVE_MODEL_IDS = [...ANCILLA_MODEL_IDS, 'guenevera', 'mercuria', 'jovia'] as const;
+
+/** Prefix of the removable garment SkinnedMesh inside every t84 slave GLB.
+ * The other mesh (BODY_<id>) holds skin, hair and shoes and is never hidden. */
+export const HIGH_RES_RAG_MESH_PREFIX = 'RAG';
+
+export interface HighResRagRip {
+  /** How many RAG_* meshes were found beneath the rig root. */
+  meshes: number;
+  /** World-space centre of the garment (before hiding), for the cloth burst. */
+  center: THREE.Vector3 | null;
+}
+
+/** Hide the removable gown on an attached high-res slave clone: every skinned
+ * mesh whose node name starts with RAG goes invisible; the BODY mesh, its
+ * skeleton, weights and the running mixer are untouched (no model swap). The
+ * centre of the garment's bounds is returned for the cloth-burst VFX.
+ * Idempotent: a second call finds nothing left to hide. */
+export function hideHighResRag(rigRoot: THREE.Object3D): HighResRagRip {
+  rigRoot.updateWorldMatrix(true, true);
+  const box = new THREE.Box3();
+  let meshes = 0;
+  rigRoot.traverse((item) => {
+    const mesh = item as THREE.Mesh;
+    if (!mesh.isMesh || !item.name.startsWith(HIGH_RES_RAG_MESH_PREFIX)) return;
+    meshes += 1;
+    if (item.visible) {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const local = mesh.geometry.boundingBox;
+      if (local) box.union(local.clone().applyMatrix4(mesh.matrixWorld));
+    }
+    mesh.visible = false;
+  });
+  return { meshes, center: meshes > 0 && !box.isEmpty() ? box.getCenter(new THREE.Vector3()) : null };
+}
+
+/** Pick a clothed slave body deterministically from a combat unit id (FNV-1a):
+ * one of the four ancilla variants, Guenevera, Mercuria or Jovia. Female or unspecified-gender
+ * slave_* units use this instead of the legacy executioner mesh; the same
+ * unit always gets the same body in the arena battle, the real-time show
+ * roster and the battle-bound retinue. */
+export function ancillaModelForSlaveUnit(unitId: string): HighResModelId {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < unitId.length; i += 1) {
+    hash ^= unitId.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return CLOTHED_SLAVE_MODEL_IDS[(hash >>> 0) % CLOTHED_SLAVE_MODEL_IDS.length];
 }
 
 /** Heirs are bespoke art, not a recoloured adult: daughters get the teal scroll-bearer and sons the laurel-and-mantle prince. */
@@ -571,7 +707,7 @@ export function resolveLivingRetinue(campaign: CampaignState): RetinueMember[] {
       id: slave.id,
       name: slave.name,
       roleTag: 'Enlisted Slave · Battle-bound',
-      modelId: genderModel(slave.gender),
+      modelId: slave.gender === 'female' ? ancillaModelForSlaveUnit('slave_' + slave.id) : genderModel(slave.gender),
       ...(gear ? { gearId: gear.id, gearName: gear.name, humiliation: Boolean(gear.humiliation) } : {}),
     });
   }

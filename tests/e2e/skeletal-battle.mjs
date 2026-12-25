@@ -44,7 +44,7 @@ try {
   assert.ok(base.bones >= 20, 'humanoid and beast bone rigs must be live');
   assert.ok(base.meshes >= 100, 'battle stage must contain real SkinnedMeshes');
   assert.ok(base.motion > 0.0001 && base.moving > 0, 'idle bones must already be moving');
-  for (const model of ['citizen', 'executioner', 'hound', 'vanguard']) assert.ok(base.models.includes(model), 'battle cast should include ' + model);
+  for (const model of ['sovereign_male', 'murmillo_bulwark', 'executioner', 'hound', 'vanguard', 'speculatrix_shade']) assert.ok(base.models.includes(model), 'battle cast should include ' + model);
   const seen = new Set(); const record = (s) => { if (!s) return; for (const [name, n] of Object.entries(s.states)) if (n > 0) seen.add(name); }; record(base);
   let maxMotion = base.motion;
   const tiles = await driver.getGridTiles();

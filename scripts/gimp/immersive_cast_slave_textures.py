@@ -69,7 +69,7 @@ REGIONS = [
     dict(id="areola_nipple", x=0, y=768, w=256, h=256, repeat=False,
          use="Nipple/areola pigmentation band: soft-edged pigmented disc, Montgomery glands, raised papilla."),
     dict(id="vulva_labia", x=256, y=768, w=256, h=256, repeat=False,
-         use="Labia/vulva pigment band: outer labial swellings, soft central cleft, deeper mucosal line."),
+         use="Soft central cleft, deeper mucosal line."),
     dict(id="lips", x=512, y=768, w=256, h=256, repeat=False,
          use="Lips: vermilion bow and fuller lower lip, fine vertical lip lines, satin highlight."),
     dict(id="scar_brand", x=768, y=768, w=256, h=256, repeat=False,
@@ -80,7 +80,8 @@ REGIONS = [
 # pigments are mixed at photographic strength, never painted as hard decals.
 TONE_DATA = {
     "alabaster": dict(
-        seed="ic-slave-alabaster-v2", label="Warm rosy porcelain ivory",
+        seed="ic-slave-alabaster-v2", label="Warm rosy porcelain ivory", lips_k=1.05,
+        donor=(.55, .45, .058, .0014),
         shadow=(205, 176, 162), mid=(232, 209, 196), high=(248, 233, 221),
         target=(231, 206, 192),
         blush=(224, 158, 148), blush_a=.42, flush=(234, 150, 142), cap_a=.30, cool_a=.10,
@@ -97,7 +98,8 @@ TONE_DATA = {
         freckles=9, moles=17,
     ),
     "olive": dict(
-        seed="ic-slave-olive-v2", label="Warm Mediterranean olive with rose undertone",
+        seed="ic-slave-olive-v2", label="Warm Mediterranean olive with rose undertone", lips_k=.95,
+        donor=(.80, .80, .056, .0016),
         shadow=(130, 98, 82), mid=(172, 140, 118), high=(206, 174, 148),
         target=(170, 136, 112),
         blush=(180, 106, 90), blush_a=.44, flush=(184, 102, 88), cap_a=.34, cool_a=.07,
@@ -114,7 +116,8 @@ TONE_DATA = {
         freckles=26, moles=15,
     ),
     "umber": dict(
-        seed="ic-slave-umber-v2", label="Deep warm chestnut brown",
+        seed="ic-slave-umber-v2", label="Deep warm chestnut brown", lips_k=1.0,
+        donor=(.62, .55, .060, .0015),
         shadow=(98, 68, 50), mid=(142, 100, 76), high=(180, 134, 102),
         target=(138, 98, 74),
         blush=(160, 92, 78), blush_a=.42, flush=(172, 98, 82), cap_a=.30, cool_a=.05,
@@ -131,7 +134,8 @@ TONE_DATA = {
         freckles=8, moles=13,
     ),
     "bronze": dict(
-        seed="ic-slave-bronze-v2", label="Sun-warmed golden brown",
+        seed="ic-slave-bronze-v2", label="Sun-warmed golden brown", lips_k=.95,
+        donor=(.72, .68, .058, .0016),
         shadow=(140, 104, 82), mid=(186, 142, 112), high=(224, 180, 142),
         target=(180, 138, 108),
         blush=(190, 116, 96), blush_a=.38, flush=(198, 118, 100), cap_a=.34, cool_a=.05,
@@ -247,7 +251,7 @@ def make_base(tn, w, h, rng):
     sg = tn["sheen_gain"]
     for i in range(n):
         b, m, f = zb[i], zm[i], zf[i]
-        t = .5 + .040 * b + .028 * m + .013 * f
+        t = .5 + .040 * b + .028 * m + .005 * f
         r, g, bl = ramp3(t, sh, md, hi)
         # haemoglobin colour drift: warm/cool hue drift
         hw = zh[i]
@@ -277,35 +281,161 @@ def make_base(tn, w, h, rng):
         bl += (hi[2] - bl) * sat
         R[i], G[i], B[i] = r, g, bl
         # relief in arbitrary units; height512() percent-normalises at export
-        H[i] = .50 * f + .22 * m + .16 * b + .07 * zx[i]
+        H[i] = .22 * f + .22 * m + .16 * b + .03 * zx[i]
         RG[i] = clamp(rough0 + .060 * m + .055 * f + .030 * zc2[i] - .08 * sg * sm, .16, .86)
-    # real pore dots: thousands of sub-pixel to 1 px pin-pricks, each a tiny shadowed pit
-    nd = int(n * tn["pore"][0] * .30)
-    for _ in range(nd):
-        x = rng.random() * w
-        y = rng.random() * h
-        rad = .50 + .80 * rng.random() ** 1.8
-        d = rng.uniform(.45, 1.0)
-        rr = rad * 1.9 + .35
-        for yy in range(int(y - rr), int(y + rr) + 1):
-            for xx in range(int(x - rr), int(x + rr) + 1):
-                dx = xx + .5 - x
-                dy = yy + .5 - y
-                g = math.exp(-(dx * dx + dy * dy) / (rad * rad * .85 + .12))
-                if g < .02:
-                    continue
-                px, py = xx, yy
-                if px < 0 or px >= w or py < 0 or py >= h:
-                    continue
-                i = py * w + px
-                dk = 1.0 - pg * 1.9 * g * d
-                R[i] *= dk
-                G[i] *= dk
-                B[i] *= dk
-                H[i] -= pscale * g * d
-                RG[i] += .14 * g * d
+    # Micro-detail (pores, fine lines, freckles, vascular grain) is no longer synthetic noise here: it is
+    # added per swatch from the photoreal skin donor in donor_apply() (t31).
     return R, G, B, H, RG, dict(broad=_vplane(zb), mid=_vplane(zm), hue=_vplane(zh), fine=_vplane(zf),
                                 pores=_vplane(zp), micro=_vplane(zx), sheen=_vplane(zs), cap=_vplane(zc), cap2=_vplane(zc2))
+
+
+# ------------------------------------------------------------------ photoreal donors (t31)
+# Captain-supplied AI photoreal reference plates (provenance docs/art/immersive-cast/photoreal_research.json).
+# The skin plate is used ONLY as a high-pass micro-detail donor (pores, fine lines, freckles, vascular
+# mottling): its low-frequency tone and lighting gradient are removed so nothing of its olive cast leaks
+# into the four palettes. Donors are read inside GIMP; the PIL branch exists only for offline previews.
+DONOR_SKIN = "docs/art/immersive-cast/reference/skin_photoreal_olive_1024.jpg"
+DONOR_LIPS = "docs/art/immersive-cast/reference/lips_macro_reference.jpg"
+DONOR_EYE = "docs/art/immersive-cast/reference/eye_iris_bluegrey_reference.jpg"
+_DON = {}
+
+
+def load_rgb_file(path, w, h):
+    full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    if "Gimp" in globals():
+        img = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(full))
+        try:
+            if (img.get_width(), img.get_height()) != (w, h):
+                raise RuntimeError("donor bad dimensions: %s is %sx%s expected %sx%s" % (path, img.get_width(), img.get_height(), w, h))
+            return bytes(img.get_layers()[0].get_buffer().get(rect(w, h), 1.0, FMT3, Gegl.AbyssPolicy.NONE))
+        finally:
+            img.delete()
+    from PIL import Image  # offline preview only
+    return Image.open(full).convert("RGB").tobytes()
+
+
+def _box_blur(arr, w, h, r):
+    tmp = [0.0] * (w * h)
+    for y in range(h):
+        row = y * w
+        pre = [0.0] * (w + 1)
+        acc = 0.0
+        for x in range(w):
+            acc += arr[row + x]
+            pre[x + 1] = acc
+        for x in range(w):
+            a = x - r
+            if a < 0:
+                a = 0
+            b = x + r + 1
+            if b > w:
+                b = w
+            tmp[row + x] = (pre[b] - pre[a]) / (b - a)
+    out = [0.0] * (w * h)
+    for x in range(w):
+        pre = [0.0] * (h + 1)
+        acc = 0.0
+        for y in range(h):
+            acc += tmp[y * w + x]
+            pre[y + 1] = acc
+        for y in range(h):
+            a = y - r
+            if a < 0:
+                a = 0
+            b = y + r + 1
+            if b > h:
+                b = h
+            out[y * w + x] = (pre[b] - pre[a]) / (b - a)
+    return out
+
+
+def donor_detail():
+    """High-pass RGB detail of the 1024 px photoreal skin donor (box radius 20 removes its lighting drift)."""
+    if "hp" in _DON:
+        return _DON
+    w = h = 1024
+    raw = load_rgb_file(DONOR_SKIN, w, h)
+    n = w * h
+    hp = []
+    means = []
+    for c in range(3):
+        arr = [float(raw[i * 3 + c]) for i in range(n)]
+        means.append(sum(arr) / n)
+        bl = _box_blur(arr, w, h, 20)
+        hp.append([a - b for a, b in zip(arr, bl)])
+    _DON["hp"] = hp
+    _DON["mean"] = means
+    return _DON
+
+
+def _don_idx(x, y, ox, oy, v):
+    if v & 1:
+        x = 1023 - x
+    if v & 2:
+        y = 1023 - y
+    if v & 4:
+        x, y = y, x
+    return ((y + oy) & 1023) * 1024 + ((x + ox) & 1023)
+
+
+def donor_apply(rid, reg, R, G, B, H, RG, tn):
+    """Blend the donor's real pore/freckle micro-relief into one swatch, graded to the tone.
+    Each swatch gets its own random offset + flip/transpose so the same freckle never lands twice.
+    The repeating general_skin swatch crossfades two donor samples exactly one tile-width apart, which
+    makes the added detail strictly periodic (no seam) while keeping full detail contrast everywhere."""
+    hpR, hpG, hpB = donor_detail()["hp"]
+    w, h = reg["w"], reg["h"]
+    rng = random.Random("donor|" + tn["name"] + "|" + rid)
+    ox, oy, v = rng.randrange(1024), rng.randrange(1024), rng.randrange(8)
+    sl, sc, kh, krg = tn["donor"]
+    rep = reg["repeat"]
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            if rep:
+                wx = sstep(0.0, float(w - 1), float(x))
+                ia = _don_idx(x, y, ox, oy, v)
+                ib = _don_idx(x - w, y, ox, oy, v)
+                dr = hpR[ia] + (hpR[ib] - hpR[ia]) * wx
+                dg = hpG[ia] + (hpG[ib] - hpG[ia]) * wx
+                db = hpB[ia] + (hpB[ib] - hpB[ia]) * wx
+            else:
+                ia = _don_idx(x, y, ox, oy, v)
+                dr, dg, db = hpR[ia], hpG[ia], hpB[ia]
+            dl = .2126 * dr + .7152 * dg + .0722 * db
+            R[i] += sl * dl + sc * (dr - dl)
+            G[i] += sl * dl + sc * (dg - dl)
+            B[i] += sl * dl + sc * (db - dl)
+            H[i] += kh * dl
+            RG[i] += krg * dl
+    return ox, oy, v
+
+
+def donor_border_feather(rid, reg, R, G, B, H, RG, tn):
+    """Fade every non-repeating swatch's outer margin into plain donor-textured skin of the tone's own
+    target colour, so atlas neighbours never show a rectangular boundary or value step."""
+    w, h = reg["w"], reg["h"]
+    if reg["repeat"]:
+        return
+    m = 14
+    tg = tn["target"]
+    hor = tn["rough"] + .02
+    for y in range(h):
+        dy = min(y, h - 1 - y)
+        for x in range(w):
+            dx = min(x, w - 1 - x)
+            d = dx if dx < dy else dy
+            if d >= m:
+                continue
+            wgt = sstep(0.0, float(m), float(d))
+            # keep the donor microdetail at this pixel so the feathered rim still reads as skin
+            i = y * w + x
+            k = 1.0 - wgt
+            R[i] += (tg[0] - R[i]) * k
+            G[i] += (tg[1] - G[i]) * k
+            B[i] += (tg[2] - B[i]) * k
+            H[i] *= wgt
+            RG[i] += (hor - RG[i]) * k
 
 
 def spot(R, G, B, H, RG, w, h, x, y, r, color, opacity, soft=.55, raise_=0.0, rd=0.0):
@@ -420,10 +550,10 @@ def flow_vulva(u, v):
 
 # ------------------------------------------------------------------ pigment mark plans
 FRECKLE_PLAN = {
-    "alabaster": {"cheek_nose": 5, "shoulders": 4},
-    "olive": {"cheek_nose": 14, "shoulders": 12},
-    "umber": {"cheek_nose": 5, "shoulders": 3},
-    "bronze": {"cheek_nose": 36, "shoulders": 60},
+    "alabaster": {"cheek_nose": 1, "shoulders": 1},
+    "olive": {"cheek_nose": 5, "shoulders": 4},
+    "umber": {"cheek_nose": 2, "shoulders": 1},
+    "bronze": {"cheek_nose": 12, "shoulders": 20},
 }
 MOLE_PLAN = {
     "alabaster": {"cheek_nose": 7, "shoulders": 6, "underjaw_neck": 2, "wrist_forearm": 2},
@@ -990,7 +1120,7 @@ def paint_navel(tn):
 
 
 # ------------------------------------------------------------------ ROW 3 : areola / nipple
-def paint_areola(tn):
+def _paint_areola_procedural(tn):
     """Nipple / areola: ragged melanin frontier dissolving into skin, mottled areolar pigment,
     darker peripapillary zone, radial furrows, Montgomery glands of varied size and a soft papilla dome."""
     w = h = 256
@@ -1088,7 +1218,7 @@ def paint_areola(tn):
 
 
 # ------------------------------------------------------------------ ROW 3 : vulva / labia
-def paint_vulva(tn):
+def _paint_vulva_procedural(tn):
     """Vulva / labia: paired labia majora swellings painted as a soft pigment-and-form gradient that
     dissolves into surrounding skin; asymmetric mucosal folds, wandering cleft, fine creases, prepuce."""
     w = h = 256
@@ -1219,7 +1349,7 @@ def paint_vulva(tn):
 
 
 # ------------------------------------------------------------------ ROW 3 : lips (Cupid's bow, fuller lower lip)
-def paint_lips(tn):
+def _paint_lips_procedural(tn):
     """Lips: soft vermilion border that dissolves into skin, asymmetric cupid bow and fuller lower lip,
     radiating lip creases of two scales, fading corners and restrained satin sheen."""
     w = h = 256
@@ -1308,6 +1438,277 @@ def paint_lips(tn):
             B[i] += 9.0 * sp * .50
             RG[i] -= .085 * sp
     return R, G, B, H, RG
+
+
+def _donor_sample(raw, w, h, sx, sy):
+    """Bilinear RGB sample from a raw RGB byte buffer (clamped)."""
+    if sx < 0:
+        sx = 0.0
+    if sy < 0:
+        sy = 0.0
+    if sx > w - 1.001:
+        sx = w - 1.001
+    if sy > h - 1.001:
+        sy = h - 1.001
+    x0 = int(sx)
+    y0 = int(sy)
+    fx = sx - x0
+    fy = sy - y0
+    i00 = (y0 * w + x0) * 3
+    i10 = i00 + 3
+    i01 = i00 + w * 3
+    i11 = i01 + 3
+    out = []
+    for c in range(3):
+        a = raw[i00 + c] + (raw[i10 + c] - raw[i00 + c]) * fx
+        b = raw[i01 + c] + (raw[i11 + c] - raw[i01 + c]) * fx
+        out.append(a + (b - a) * fy)
+    return out
+
+
+DONOR_AREOLA = "docs/art/immersive-cast/reference/commons_areola_ccby2.jpg"
+DONOR_VULVA = "docs/art/immersive-cast/reference/commons_vulva_photo_pd_1600.jpg"   # t31: public-domain real photo, unannotated
+_DONRAW = {}
+
+
+def _donor_raw_cached(path, w, h):
+    key = (path, w, h)
+    if key not in _DONRAW:
+        _DONRAW[key] = load_rgb_file(path, w, h)
+    return _DONRAW[key]
+
+
+def _donor_crop_mean(raw, w, crop):
+    x0, y0, x1, y1 = crop
+    sr = sg = sb = 0.0
+    cnt = 0
+    for yy in range(y0, y1, 3):
+        i = (yy * w + x0) * 3
+        for xx in range(x0, x1, 3):
+            sr += raw[i]
+            sg += raw[i + 1]
+            sb += raw[i + 2]
+            cnt += 1
+            i += 9
+    return (sr / cnt, sg / cnt, sb / cnt)
+
+
+def _composite_donor_tile(R, G, B, H, RG, tn, donor_path, dw, dh, crop, anchor, k, feather, chroma=1.0):
+    """t31 photographic zone composite: a real macro photograph (areola / vulva) is resampled across
+    the full 256 px swatch, re-lit into this tone's palette by a Reinhard-style anchor
+    (out = anchor + (pixel - donorMean) * k), and cross-faded into the procedural v2 underpaint by a
+    distance-to-border weight, so no rectangular decal edge can exist. Luminance only scales relief
+    and roughness mildly so the photographic pigment pattern drives the map."""
+    w = h = 256
+    raw = _donor_raw_cached(donor_path, dw, dh)
+    md = _donor_crop_mean(raw, dw, crop)
+    x0, y0, x1, y1 = crop
+    cw = float(x1 - x0)
+    ch = float(y1 - y0)
+    Lm = .2126 * md[0] + .7152 * md[1] + .0722 * md[2]
+    gre = [.299 * md[0] + .587 * md[1] + .114 * md[2], .595 * md[0] - .274 * md[1] - .321 * md[2], .211 * md[0] - .523 * md[1] + .312 * md[2]]
+    for y in range(h):
+        dby = min(y, h - 1 - y)
+        sy = y0 + (y + .5) * ch / h - .5
+        row = y * w
+        for x in range(w):
+            dbx = min(x, w - 1 - x)
+            d = dbx if dbx < dby else dby
+            wgt = 1.0 if d >= feather else sstep(0, feather, d)
+            sx = x0 + (x + .5) * cw / w - .5
+            px = _donor_sample(raw, dw, dh, sx, sy)
+            Ld = .2126 * px[0] + .7152 * px[1] + .0722 * px[2]
+            grg = [.299 * px[0] + .587 * px[1] + .114 * px[2], .595 * px[0] - .274 * px[1] - .321 * px[2], .211 * px[0] - .523 * px[1] + .312 * px[2]]
+            i = row + x
+            # tone-graded luminance (scaled by k) + separately scaled photographic chroma deviation
+            dl = (Ld - Lm) * k
+            # t31b soft highlight knee + lifted shadow floor: baked speculars of the photo must not clip
+            # white in albedo, and deep shadows must not crush to black on lighter complexions.
+            if dl > 11.0:
+                dl = 11.0 + (dl - 11.0) * .30
+            elif dl < -26.0:
+                dl = -26.0 + (dl + 26.0) * .35
+            # NB: Opponent channel 0 (Y') IS luma, already carried by dl: adding its deviation again
+            # tints shadows cyan. Chroma opponent deviations are clamped (saturation limiter).
+            c1 = clamp((grg[1] - gre[1]) * chroma, -11.0, 11.0)
+            c2 = clamp((grg[2] - gre[2]) * chroma, -11.0, 11.0)
+            out = [clamp(anchor[0] + dl, 0.0, 250.0), clamp(anchor[1] + dl + c1, 0.0, 250.0), clamp(anchor[2] + dl + c2, 0.0, 250.0)]
+            R[i] += (out[0] - R[i]) * wgt
+            G[i] += (out[1] - G[i]) * wgt
+            B[i] += (out[2] - B[i]) * wgt
+            H[i] += wgt * .030 * (Ld - Lm) * k
+            RG[i] += wgt * ((.40 + .0010 * (Ld - Lm) * k) - RG[i]) * .7
+
+
+def paint_areola(tn):
+    """t31 areola/nipple: procedural v2 form underpaint + real photographic nipple-areola complex
+    (Montgomery glands, irregular pigmented areolar frontier, papilla folds) from the CC BY 2.0 donor.
+    Attribution: Areola photo: Elements Of This World, CC BY 2.0, via Wikimedia Commons."""
+    R, G, B, H, RG = _paint_areola_procedural(tn)
+    # Anchor = the tone's own plain-skin colour: the photograph's real light/dark structure (darker
+    # pigmented areola, lighter surrounding breast skin) is kept as deviation and only scaled.
+    anchor = mix3(tn["target"], tn["blush"], .10)
+    _composite_donor_tile(R, G, B, H, RG, tn, DONOR_AREOLA, 1400, 934, (60, 0, 1240, 934), anchor, .80, 8, chroma=.55)
+    return R, G, B, H, RG
+
+
+def paint_vulva(tn):
+    """t31 vulva/labia: procedural v2 form underpaint + real public-domain photograph of the adult
+    vulva (labia majora/minora folds, clitoral hood, introitus) graded per tone; source unannotated.
+    Attribution: Vulva photo: 'Vulva 01.jpg' by Alexkhandria2K, public domain, via Wikimedia Commons."""
+    R, G, B, H, RG = _paint_vulva_procedural(tn)
+    anchor = mix3(tn["target"], tn["blush"], .14)
+    _composite_donor_tile(R, G, B, H, RG, tn, DONOR_VULVA, 1600, 1200, (560, 140, 1260, 840), anchor, .66, 8, chroma=.50)
+    return R, G, B, H, RG
+
+
+def paint_lips(tn):
+    """Lips rebuilt from the photoreal macro donor (t31): the procedural v2 lips remain underneath, and
+    the donor's central mouth band is graded into the tone's palette and composited with a soft
+    vertical/horizontal feather so its borders dissolve into the surrounding swatch skin. Donor
+    luminance drives the height channel so the real vermilion creases appear in the normal map."""
+    R, G, B, H, RG = _paint_lips_procedural(tn)
+    w = h = 256
+    dw, dh = 1408, 768
+    raw = load_rgb_file(DONOR_LIPS, dw, dh)
+    if "lips_mean" not in _DON:
+        sr = sg = sb = 0.0
+        cnt = 0
+        for yy in range(0, dh, 4):
+            for xx in range(0, dw, 4):
+                i = (yy * dw + xx) * 3
+                sr += raw[i]
+                sg += raw[i + 1]
+                sb += raw[i + 2]
+                cnt += 1
+        _DON["lips_mean"] = (sr / cnt, sg / cnt, sb / cnt)
+        _DON["lips_sd"] = 26.0
+    md = _DON["lips_mean"]
+    tg = tn["target"]
+    k = tn["lips_k"]
+    S = w / float(dw)
+    bh = dh * S
+    top = (h - bh) * .5
+    for y in range(h):
+        dy = y + .5 - top
+        if dy < 0 or dy >= bh:
+            continue
+        # t31b: wide soft feather (no straight tonal band). The donor is a macro mouth photo whose
+        # own surrounding lip skin is brighter than the tile's skin: brighter-than-mean deviations
+        # are compressed below, so the band melts into the body skin instead of reading as a pale strip.
+        sy = dy / S - .5
+        for x in range(w):
+            wig = 7.0 * math.sin(x * .043 + .7) + 4.0 * math.sin(x * .097 + 2.1)
+            fyw = sstep(0.0, 46.0 + wig, dy) * (1 - sstep(bh - 46.0 + wig, bh, dy))
+            if fyw <= 0.001:
+                continue
+            fx = sstep(0.0, 30.0, x + .5) * (1 - sstep(w - 30.0, w, x + .5))
+            wgt = fx * fyw
+            if wgt <= 0.001:
+                continue
+            sx = (x + .5) / S - .5
+            d = _donor_sample(raw, dw, dh, sx, sy)
+            Ld = .2126 * d[0] + .7152 * d[1] + .0722 * d[2]
+            Lm = .2126 * md[0] + .7152 * md[1] + .0722 * md[2]
+            i = y * w + x
+            for c, arr in ((0, R), (1, G), (2, B)):
+                dev = (d[c] - md[c]) * k
+                if dev > 0.0:
+                    dev *= .40
+                out = tg[c] + dev
+                arr[i] += (out - arr[i]) * wgt
+            H[i] += wgt * .022 * (Ld - Lm) + wgt * .10
+            RG[i] += wgt * ((.40 + .0012 * (Ld - Lm)) - RG[i]) * .8
+    return R, G, B, H, RG
+
+
+# ------------------------------------------------------------------ eye donor: iris + sclera (NEW texture)
+EYE_SRC_W, EYE_SRC_H = 1408, 768
+EYE_CX, EYE_CY = 704.0, 384.0          # iris centre in donor pixels
+EYE_PC_X, EYE_PC_Y = 704.0, 374.0      # pupil centre
+EYE_PUPIL_R = 73.0
+EYE_REFL = (590, 194, 830, 358)        # reflection repair window x0,y0,x1,y1 (feathered)
+EYE_ROT = 2.6179939                     # +150 degrees: source sector never overlaps the reflection window
+
+
+def _eye_repaired(raw, x, y):
+    """Donor eye pixel after removing the rectangular window reflection over the upper iris/pupil.
+    Inside the feathered window the iris is re-synthesised by rotating real neighbouring iris fibres
+    about the pupil centre (radius is preserved, so pupil stays pupil and limbus stays limbus)."""
+    x0, y0, x1, y1 = EYE_REFL
+    if x < x0 or x >= x1 or y < y0 or y >= y1:
+        i = (y * EYE_SRC_W + x) * 3
+        return raw[i], raw[i + 1], raw[i + 2]
+    # distance inside the window (soft edge ~12 px)
+    dd = min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y)
+    m = sstep(0.0, 12.0, float(dd))
+    dx = x + .5 - EYE_PC_X
+    dy = y + .5 - EYE_PC_Y
+    cs, sn = math.cos(EYE_ROT), math.sin(EYE_ROT)
+    rx = EYE_PC_X + dx * cs - dy * sn - .5
+    ry = EYE_PC_Y + dx * sn + dy * cs - .5
+    # bilinear lookup of the rotated source
+    ix = int(math.floor(rx))
+    iy = int(math.floor(ry))
+    ax = rx - ix
+    ay = ry - iy
+    if ix < 0:
+        ix, ax = 0, 0.0
+    if iy < 0:
+        iy, ay = 0, 0.0
+    if ix > EYE_SRC_W - 2:
+        ix, ax = EYE_SRC_W - 2, 0.0
+    if iy > EYE_SRC_H - 2:
+        iy, ay = EYE_SRC_H - 2, 0.0
+    i00 = (iy * EYE_SRC_W + ix) * 3
+    i10 = i00 + 3
+    i01 = i00 + EYE_SRC_W * 3
+    i11 = i01 + 3
+    i = (y * EYE_SRC_W + x) * 3
+    out = []
+    for c in range(3):
+        s0 = raw[i00 + c] + (raw[i10 + c] - raw[i00 + c]) * ax
+        s1 = raw[i01 + c] + (raw[i11 + c] - raw[i01 + c]) * ax
+        src = s0 + (s1 - s0) * ay
+        out.append(raw[i + c] + (src - raw[i + c]) * m)
+    return out[0], out[1], out[2]
+
+
+def make_iris(n=512):
+    """512 px eye texture (iris + sclera + lids/lashes) from the donor with the reflection repaired."""
+    raw = load_rgb_file(DONOR_EYE, EYE_SRC_W, EYE_SRC_H)
+    x0, y0, x1, y1 = EYE_REFL
+    # build the repaired source window once
+    win = {}
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            win[(x, y)] = _eye_repaired(raw, x, y)
+    out = bytearray(n * n * 3)
+    scale = (768.0 / n)            # 1.5 source px per output px (square crop x320..1088, y0..768)
+    ox0 = 320.0
+    for y in range(n):
+        sy = y * scale + scale * .5 - .5
+        iy = int(math.floor(sy))
+        ay = sy - iy
+        for x in range(n):
+            sx = ox0 + x * scale + scale * .5 - .5
+            ix = int(math.floor(sx))
+            ax = sx - ix
+            acc = [0.0, 0.0, 0.0]
+            for (xx, yy, ww) in ((ix, iy, (1 - ax) * (1 - ay)), (ix + 1, iy, ax * (1 - ay)), (ix, iy + 1, (1 - ax) * ay), (ix + 1, iy + 1, ax * ay)):
+                if xx < x0 or xx >= x1 or yy < y0 or yy >= y1:
+                    i = (yy * EYE_SRC_W + xx) * 3
+                    p = (raw[i], raw[i + 1], raw[i + 2])
+                else:
+                    p = win[(xx, yy)]
+                acc[0] += p[0] * ww
+                acc[1] += p[1] * ww
+                acc[2] += p[2] * ww
+            o = (y * n + x) * 3
+            out[o] = clamp8(acc[0])
+            out[o + 1] = clamp8(acc[1])
+            out[o + 2] = clamp8(acc[2])
+    return bytes(out)
 
 
 # ------------------------------------------------------------------ ROW 3 : scar + brand option
@@ -1416,6 +1817,9 @@ def assemble(tone):
         R, G, B, H, RG = PAINTERS[rid](tn)
         w, h = reg["w"], reg["h"]
         assert len(R) == w * h and len(H) == w * h and len(RG) == w * h, rid
+        # photoreal donor pass: real pore/freckle micro-relief graded to this tone, then rim feathering
+        donor_apply(rid, reg, R, G, B, H, RG, tn)
+        donor_border_feather(rid, reg, R, G, B, H, RG, tn)
         # swatch white-balance: match every tile's mean luma to the tone's target so no
         # rectangle reads brighter or darker than its neighbours when mapped onto skin
         tg = .2126 * tn["target"][0] + .7152 * tn["target"][1] + .0722 * tn["target"][2]
@@ -1617,14 +2021,35 @@ def main():
             files.append(rec)
             print("IC_SLAVE_OK", p, nbytes, flush=True)
         del style, HF, RF, h512, rg512, nb, rb, db, dn, dr
+    # ---- t31 NEW shared eye texture (iris + sclera + lids) from the photographic eye donor, reflection repaired
+    iris = make_iris(512)
+    ipath = OUT + "ic_slave_iris_bluegrey_512.jpg"
+    save(ipath, 512, 512, iris, .88)
+    dib = reload_rgb(ipath, 512, 512)
+    inbytes = os.path.getsize(os.path.join(ROOT, ipath))
+    IRIS_CAP = 200000
+    if inbytes > IRIS_CAP:
+        raise RuntimeError("CAP_EXCEEDED %s %d > %d" % (ipath, inbytes, IRIS_CAP))
+    files.append(dict(path=ipath, role="eye_iris", tone="shared", width=512, height=512, bytes=inbytes, sha256=digest(ipath),
+                      generator="GIMP file-jpeg-export", quality=.88, cap=IRIS_CAP,
+                      description="Blue-grey adult eye texture: iris with limbus and pupil, sclera with fine vessels, upper lid/lash margin; upper-iris window reflection repaired by rotational iris-fibre synthesis"))
+    iris_stats = dict(meanRGB=[round(sum(dib[c::3]) / (512 * 512), 2) for c in range(3)], maxChannel=255)
+    print("IC_SLAVE_OK", ipath, inbytes, iris_stats, flush=True)
     gen_sha = digest(SCRIPT)
     man = dict(
         schema="lex-atlantis/immersive-cast-slave-textures/1",
         generator=SCRIPT,
         generatorSha256=gen_sha,
-        tool="GIMP 3.2.8 batch Python-Fu (procedural maps; no provider image generation)",
+        tool="GIMP 3.2.8 batch Python-Fu (procedural underpaint + locally tone-graded photographic donor composites; no provider image generation, no network)",
         rebuildCommand="/Applications/GIMP.app/Contents/MacOS/gimp -n -i -d -f --no-shm --batch-interpreter=python-fu-eval -b \"exec(open('scripts/gimp/immersive_cast_slave_textures.py').read())\" --quit",
-        sourceProvider="procedural fixed-seed Python in generator (no network, no image-generation credits)",
+        sourceProvider="procedural fixed-seed Python underpaint in generator + donor-derived photographic micro-detail from files in docs/art/immersive-cast/reference (see donors); no network, no image-generation credits",
+        donors=[
+            dict(use="skin micro-detail, pores, freckles, vellus relief — all non-zone swatches", file=DONOR_SKIN, generator="AI image (google-sub) supplied by captain", bytes=os.path.getsize(os.path.join(ROOT, DONOR_SKIN)), sha256=digest(DONOR_SKIN)),
+            dict(use="lips vermilion creases and mouth band in every tone's lips rectangle", file=DONOR_LIPS, generator="AI image (google-sub) macro reference supplied by captain", bytes=os.path.getsize(os.path.join(ROOT, DONOR_LIPS)), sha256=digest(DONOR_LIPS)),
+            dict(use="new shared iris texture ic_slave_iris_bluegrey_512.jpg (window reflection rotationally repaired)", file=DONOR_EYE, generator="AI image (google-sub) macro reference supplied by captain", bytes=os.path.getsize(os.path.join(ROOT, DONOR_EYE)), sha256=digest(DONOR_EYE)),
+            dict(use="areola_nipple rectangle: real nipple-areola complex with Montgomery glands and irregular areolar border, graded per tone", file=DONOR_AREOLA, generator="photograph by Elements Of This World", license="CC BY 2.0", attribution="Areola photo: Elements Of This World, CC BY 2.0, via Wikimedia Commons", bytes=os.path.getsize(os.path.join(ROOT, DONOR_AREOLA)), sha256=digest(DONOR_AREOLA)),
+            dict(use="vulva_labia rectangle: real adult vulva photograph (labia majora/minora folds, clitoral hood, introitus), graded per tone; unannotated", file=DONOR_VULVA, generator="photograph by Alexkhandria2K (own work, 2001, adult model described in source metadata)", license="Public domain", attribution="Vulva photo: 'Vulva 01.jpg' by Alexkhandria2K, public domain, via Wikimedia Commons", sourceUrl="https://commons.wikimedia.org/wiki/File:Vulva_01.jpg", bytes=os.path.getsize(os.path.join(ROOT, DONOR_VULVA)), sha256=digest(DONOR_VULVA)),
+        ],
         frozen=dict(atlasPx=N, normalPx=HN, roughPx=HN, baseCapBytes=BASE_CAP, normalCapBytes=NORMAL_CAP, roughCapBytes=ROUGH_CAP,
                     jpegQuality=.88, jpegSubsampling="4:4:4 (sub-sampling-1x1)", jpegProgressive=False,
                     colorSpace="albedo sRGB; roughness greyscale linear; normal tangent space",
@@ -1638,12 +2063,19 @@ def main():
             "Albedo carries photographic-strength pigment, pores, vellus, moles, stretch marks, joint blush and zone pigmentation bands. scar_brand is an optional healed scar and a subtle XII brand; a builder may use one, both or neither (skip if it reads as text).",
             "Designed for Principled BSDF: Base Color = albedo, Normal Map = normal, Roughness = roughness at Strength 1.0 (values are absolute, not a height mask); Metallic 0. Skin uses no emission.",
             "genital / nipple zones are painted as flat swatches matching the body UV tiles, at adult anatomical scale and with the same palette discipline as the rest of the cast; apply only to adult characters.",
+            "t31 photoreal donor pass (12 original filenames and 13 atlas rectangles unchanged): procedural pore-dot speckle removed. Micro-detail now comes from a 1024px photographic skin donor: high-pass luminance/chroma relief is mixed across every non-zone tile with per-swatch random offsets and mirrored variants and a torus crossfade at the general_skin wrap, graded to each complexion (luminance, chroma and relief gains per tone). Non-zone tile rims are feathered to their tone so no rectangle outline remains. All tiles keep per-tone luma equalisation.",
+            "Lips rectangle: real macro lip photograph composited over the procedural vermilion with a wavy wide feather; brighter-than-mean donor deviations are compressed so the band blends into body skin; donor luminance now drives lip height/roughness micro-relief.",
+            "Areola rectangle: real photograph of an adult nipple-areola complex (Montgomery glands, irregular areolar border) resampled over the whole swatch and re-lit to each tone's own skin colour; photographic luma is soft-kneed so highlights do not clip and deep shadows are lifted. Areola photo: Elements Of This World, CC BY 2.0, via Wikimedia Commons. Attribution is required for any redistribution of this atlas.",
+            "Vulva rectangle: real public-domain photograph of an adult vulva (Vulva 01.jpg by Alexkhandria2K, via Wikimedia Commons), resampled over the whole swatch and re-lit per tone; no annotation overlays remain in the pixels (the annotated KaylaEducator28 CC0 photo was used as anatomical reference only and contributes no pixels). Vulva photo: 'Vulva 01.jpg' by Alexkhandria2K, public domain, via Wikimedia Commons.",
+            "NEW shared texture ic_slave_iris_bluegrey_512.jpg (512x512, role eye_iris): blue-grey iris, pupil, limbus, sclera vessels and lids from a macro eye donor; the rectangular window reflection over the upper iris was replaced by rotating real neighbouring iris fibres about the pupil centre with a feathered blend. Register as a separate material/map in any consumer; atlas.regions still lists only the 13 skin rectangles.",
+            "Design note: all four complexions share the same donor anatomy layout (colour-graded per tone); umber is intentionally the deepest chestnut tone and bronze the sun-warmed golden brown. Areola/vulva are photographic swatches, softer in native resolution than the lips macro.",
         ],
         atlas=dict(px=N, regions=[dict(id=r["id"], x=r["x"], y=r["y"], w=r["w"], h=r["h"], repeat=r["repeat"],
                                     u0=round(r["x"] / N, 6), v0=round(r["y"] / N, 6), u1=round((r["x"] + r["w"]) / N, 6), v1=round((r["y"] + r["h"]) / N, 6),
                                     use=r["use"], mirrorU=not r["repeat"]) for r in REGIONS]),
         tones={t: {k: v for k, v in tone_stats[t].items() if k != "zones"} for t in TONES},
-        counts=dict(total=len(files), skin_albedo=len(TONES), skin_normal=len(TONES), skin_roughness=len(TONES)),
+        eye_iris=iris_stats,
+        counts=dict(total=len(files), skin_albedo=len(TONES), skin_normal=len(TONES), skin_roughness=len(TONES), eye_iris=1),
         files=files,
     )
     with open(os.path.join(ROOT, MANIFEST), "w") as f:

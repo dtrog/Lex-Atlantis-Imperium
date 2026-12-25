@@ -1,0 +1,448 @@
+{
+  "schema": "lex-atlantis.immersive-cast.jovia/1",
+  "generator": "scripts/blender/immersive_cast_ienna.py",
+  "generatorSha256": "bc9cba8728ba29377499313c569f55d15a1d4eb0ec19648a360a3c4500eda98d",
+  "rebuildCommand": "blender -b -P scripts/blender/immersive_cast_ienna.py -- --ids jovia,jovia_bare",
+  "blender": "5.3.1",
+  "units": "metres",
+  "forward_axis": "-Y in Blender / +Z in glTF",
+  "up_axis": "+Z in Blender / +Y in glTF",
+  "owner": "team immersive-cast (blender-beast-ds t42; t50 face-detail rebuild by blender-female-ds)",
+  "status": "adult (26)",
+  "slave": "Jovia (Latin: dies Iovis, Thursday) — second gothic slave, deliberately distinct from mercuria",
+  "anatomyStandard": "shared t25/t29 slave anatomy path in scripts/blender/immersive_cast_slave.py (imported read-only)",
+  "reference": [
+    "docs/art/immersive-cast/reference/jenna_overview_reference.png",
+    "docs/art/immersive-cast/reference/jenna_overview2_reference.png"
+  ],
+  "sourceTextures": [
+    "public/textures/immersive-cast/slaves/ic_slave_alabaster_skin_1024.jpg",
+    "public/textures/immersive-cast/slaves/ic_slave_alabaster_normal_512.jpg",
+    "public/textures/immersive-cast/slaves/ic_slave_alabaster_rough_512.jpg",
+    "public/textures/immersive-cast/faces/ic_face_iris_green_512.jpg",
+    "public/textures/immersive-cast/faces/ic_face_lips_color_512.jpg",
+    "public/textures/immersive-cast/faces/ic_face_lips_normal_512.jpg"
+  ],
+  "assets": {
+    "jovia": {
+      "id": "jovia",
+      "name": "Jovia",
+      "state": "clothed",
+      "slave": "Jovia",
+      "costumeKey": "jovia_gothic_plum",
+      "riggedGlb": {
+        "path": "public/models/rigged/jovia_rigged.glb",
+        "bytes": 936384,
+        "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+        "sha256": "301a3dd5f22a5902bb547a2757e0e73b3e81d726aed1f8b0ca8420e5355a3763"
+      },
+      "staticGlb": {
+        "path": "public/models/jovia.glb",
+        "bytes": 687060,
+        "md5": "1a83f595d4b5801ac9ea3f9cbf94fe88",
+        "sha256": "2ef68b18fdee227f9b0d3bd21729e31f8ba5017b88a3c76ef91191f9ab6b18f1"
+      },
+      "preview": {
+        "path": "docs/visuals/character_jovia_preview.png",
+        "bytes": 3296736,
+        "md5": "511e5cbf2ae79e195bd32056cecd1e38",
+        "sha256": "112aba7dcc7d7cab96c3ce7b8e554ae5fa1d96d96ac9ba9088aa263b9d29640e"
+      },
+      "triangles": 17134,
+      "joints": 19,
+      "primitives": 18,
+      "textureBytes": 182043,
+      "auditVerdict": "pass",
+      "auditChecks": {
+        "two meshes BODY_jovia + RAG_jovia": true,
+        "one shared skin referenced by both meshes": true,
+        "skin named Skin": true,
+        "19 joints": true,
+        "both meshes children of RIG_jovia": true,
+        "at least 11 primitives": true,
+        "every slot exported": true,
+        "12000-18000 triangles": true,
+        "250 kB-1.5 MB": true,
+        "textures at most 450 kB": true,
+        "no clips, cameras, lights": true,
+        "lowest point at 0 (5 mm)": true,
+        "bbox height (20 mm)": true,
+        "weights": true,
+        "clean triangles and normals": true,
+        "uvs everywhere": true,
+        "unrigged: two meshes, no skin, same triangles": true
+      },
+      "auditFailures": [],
+      "weights": {
+        "max_influences": 4,
+        "unweighted": 0,
+        "worst_sum_error": 1.1827796697616577e-07,
+        "second_set": false,
+        "both_meshes_skinned": true,
+        "skin_name": "Skin",
+        "joints": 19
+      },
+      "deformation": {
+        "stride and guard": {
+          "p99": 1.377,
+          "max": 1.934
+        },
+        "deep bend": {
+          "p99": 1.511,
+          "max": 1.897
+        }
+      },
+      "parts": {
+        "body": 2600,
+        "footL": 250,
+        "footR": 250,
+        "handL_palm": 140,
+        "handL_index": 66,
+        "handL_middle": 66,
+        "handL_ring": 66,
+        "handL_little": 66,
+        "handL_thumb": 56,
+        "handR_palm": 140,
+        "handR_index": 66,
+        "handR_middle": 66,
+        "handR_ring": 66,
+        "handR_little": 66,
+        "handR_thumb": 56,
+        "head": 2400,
+        "eye1_white": 196,
+        "eye1_iris": 126,
+        "eye1_cornea": 70,
+        "eye1_upperlid": 72,
+        "eye1_lowerlid": 40,
+        "eye1_lidrolU": 100,
+        "eye1_lidrolL": 84,
+        "eye1_lashlineU": 84,
+        "eye1_crease": 84,
+        "eye1_lashU00": 19,
+        "eye1_lashU01": 19,
+        "eye1_lashU02": 19,
+        "eye1_lashU03": 19,
+        "eye1_lashU04": 19,
+        "eye1_lashU05": 19,
+        "eye1_lashU06": 19,
+        "eye1_lashU07": 19,
+        "eye1_lashU08": 19,
+        "eye1_lashL00": 19,
+        "eye1_lashL01": 19,
+        "eye1_lashL02": 19,
+        "eye1_lashL03": 19,
+        "eye1_lashL04": 19,
+        "eye1_brow": 96,
+        "eye-1_white": 196,
+        "eye-1_iris": 126,
+        "eye-1_cornea": 70,
+        "eye-1_upperlid": 72,
+        "eye-1_lowerlid": 40,
+        "eye-1_lidrolU": 100,
+        "eye-1_lidrolL": 84,
+        "eye-1_lashlineU": 84,
+        "eye-1_crease": 84,
+        "eye-1_lashU00": 19,
+        "eye-1_lashU01": 19,
+        "eye-1_lashU02": 19,
+        "eye-1_lashU03": 19,
+        "eye-1_lashU04": 19,
+        "eye-1_lashU05": 19,
+        "eye-1_lashU06": 19,
+        "eye-1_lashU07": 19,
+        "eye-1_lashU08": 19,
+        "eye-1_lashL00": 19,
+        "eye-1_lashL01": 19,
+        "eye-1_lashL02": 19,
+        "eye-1_lashL03": 19,
+        "eye-1_lashL04": 19,
+        "eye-1_brow": 96,
+        "lips": 480,
+        "collar_band": 312,
+        "collar_ring": 160,
+        "collar_stud": 42,
+        "hair_cap": 400,
+        "fringe_00": 76,
+        "fringe_01": 76,
+        "fringe_02": 76,
+        "fringe_03": 76,
+        "fringe_04": 76,
+        "fringe_05": 76,
+        "fringe_06": 76,
+        "fringe_07": 76,
+        "fringe_08": 76,
+        "fringe_09": 76,
+        "facetrend_1_a": 96,
+        "facetrend_1_b": 96,
+        "facetrend_1_c": 68,
+        "facetrend_-1_a": 96,
+        "facetrend_-1_b": 96,
+        "facetrend_-1_c": 68,
+        "hair_back1_0": 76,
+        "hair_back1_1": 76,
+        "hair_back1_2": 76,
+        "hair_back-1_0": 76,
+        "hair_back-1_1": 76,
+        "hair_back-1_2": 76,
+        "lockR_a": 92,
+        "lockR_b": 92,
+        "braid_core_L": 212,
+        "braid_L_01": 28,
+        "braid_L_02": 28,
+        "braid_L_03": 28,
+        "braid_L_04": 28,
+        "braid_L_05": 28,
+        "braid_L_06": 28,
+        "braid_L_07": 28,
+        "braid_L_08": 28,
+        "braid_L_09": 28,
+        "braid_L_10": 28,
+        "braid_L_11": 28,
+        "braid_L_12": 28,
+        "braid_L_13": 28,
+        "braid_L_14": 28,
+        "braid_L_15": 28,
+        "braid_L_16": 28,
+        "braid_tip_L": 44,
+        "braid_tie_L": 100,
+        "dress_top": 1500,
+        "dress_skirt": 988,
+        "dress_sash": 320,
+        "dress_collar": 360,
+        "dress_cuffL": 128,
+        "dress_cuffbandL": 128,
+        "dress_cuffR": 128,
+        "dress_cuffbandR": 128,
+        "stockingL": 240,
+        "stockingR": 240
+      },
+      "silhouette": "Adult woman (26, 1.63 m), Jovia: pale porcelain skin, plum-black hair with a straight blunt fringe and ONE thick plait falling over her left shoulder diagonally across the chest to the waist, loose wavy locks on the right, smoked-plum eyes and rose-berry lips, wearing a deep plum gothic dress with an oxblood satin waist sash, dusky antique-rose rounded collar and wrist cuffs, long sleeves, full gathered A-line skirt, plum-black stockings and a thin plum-black slave collar with an aged bronze O-ring.",
+      "description": "Clothed state: deep plum gothic dress with oxblood satin sash and cuff bands, dusky antique-rose collar and cuffs, plum-black stockings, smoked plum eyes and rose-berry lips, plum-black hair with a straight fringe and ONE thick plait over the left shoulder across the chest, bronze O-ring slave collar.",
+      "t84_single_model_row": {
+        "id": "jovia",
+        "state": "single-model BODY+RAG; runtime hides RAG_jovia on Mob Rip",
+        "rigged": {
+          "path": "public/models/rigged/jovia_rigged.glb",
+          "bytes": 936384,
+          "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+          "sha256": "301a3dd5f22a5902bb547a2757e0e73b3e81d726aed1f8b0ca8420e5355a3763",
+          "tris": 17134,
+          "verts": 11960,
+          "prims": 18,
+          "meshes": 2
+        },
+        "unrigged": {
+          "path": "public/models/jovia.glb",
+          "bytes": 687060,
+          "md5": "1a83f595d4b5801ac9ea3f9cbf94fe88",
+          "sha256": "2ef68b18fdee227f9b0d3bd21729e31f8ba5017b88a3c76ef91191f9ab6b18f1",
+          "tris": 17134,
+          "verts": 11960,
+          "prims": 18,
+          "meshes": 2
+        },
+        "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+        "sha256": "301a3dd5f22a5902bb547a2757e0e73b3e81d726aed1f8b0ca8420e5355a3763",
+        "bytes": 936384,
+        "tris": 17134,
+        "verts": 11960,
+        "prims": 18,
+        "texBytes": 182043,
+        "meshNames": [
+          "BODY_jovia",
+          "RAG_jovia"
+        ],
+        "meshStats": {
+          "BODY_jovia": {
+            "primitives": 14,
+            "triangles": 12874,
+            "vertices": 9202,
+            "materials": [
+              "MAT-JOV-Skin",
+              "MAT-JOV-Lips",
+              "MAT-JOV-Lid",
+              "MAT-JOV-EyeWhite",
+              "MAT-JOV-Iris",
+              "MAT-JOV-Cornea",
+              "MAT-JOV-Crease",
+              "MAT-JOV-Eyelash",
+              "MAT-JOV-Brow",
+              "MAT-JOV-HairLow",
+              "MAT-JOV-Hair",
+              "MAT-JOV-HairLight",
+              "MAT-JOV-Collar",
+              "MAT-JOV-Iron"
+            ],
+            "unweighted": 0,
+            "max_influences": 4,
+            "min_weight_sum": 1.0,
+            "max_weight_sum": 1.0
+          },
+          "RAG_jovia": {
+            "primitives": 4,
+            "triangles": 4260,
+            "vertices": 2758,
+            "materials": [
+              "MAT-JOV-Dress",
+              "MAT-JOV-CollarRose",
+              "MAT-JOV-Stocking",
+              "MAT-JOV-DressTrim"
+            ],
+            "unweighted": 0,
+            "max_influences": 4,
+            "min_weight_sum": 1.0,
+            "max_weight_sum": 1.0
+          }
+        },
+        "skin": {
+          "name": "Skin",
+          "skins": 1,
+          "joints": 19,
+          "armatureNode": "RIG_jovia",
+          "bothMeshesSkinned": true,
+          "maxInfluences": 4,
+          "unweightedBody": 0,
+          "unweightedRag": 0,
+          "worstSumError": 1.1827796697616577e-07
+        },
+        "deform": {
+          "stride and guard": {
+            "p99": 1.377,
+            "max": 1.934
+          },
+          "deep bend": {
+            "p99": 1.511,
+            "max": 1.897
+          }
+        },
+        "deformDetail": {
+          "stride and guard": {
+            "edges": 21036,
+            "p99_stretch": 1.377,
+            "max_stretch": 1.934,
+            "min_ratio": 0.358,
+            "edges_over_2x": {},
+            "triangles_under_10pct_area": 0,
+            "meshes": {
+              "BODY_jovia": {
+                "edges": 14599,
+                "p99_stretch": 1.267,
+                "max_stretch": 1.855
+              },
+              "RAG_jovia": {
+                "edges": 6437,
+                "p99_stretch": 1.513,
+                "max_stretch": 1.934
+              }
+            }
+          },
+          "deep bend": {
+            "edges": 21036,
+            "p99_stretch": 1.511,
+            "max_stretch": 1.897,
+            "min_ratio": 0.317,
+            "edges_over_2x": {},
+            "triangles_under_10pct_area": 0,
+            "meshes": {
+              "BODY_jovia": {
+                "edges": 14599,
+                "p99_stretch": 1.363,
+                "max_stretch": 1.872
+              },
+              "RAG_jovia": {
+                "edges": 6437,
+                "p99_stretch": 1.678,
+                "max_stretch": 1.897
+              }
+            }
+          }
+        },
+        "audit": {
+          "failures": [],
+          "allChecks": true,
+          "checks": {
+            "two meshes BODY_jovia + RAG_jovia": true,
+            "one shared skin referenced by both meshes": true,
+            "skin named Skin": true,
+            "19 joints": true,
+            "both meshes children of RIG_jovia": true,
+            "at least 11 primitives": true,
+            "every slot exported": true,
+            "12000-18000 triangles": true,
+            "250 kB-1.5 MB": true,
+            "textures at most 450 kB": true,
+            "no clips, cameras, lights": true,
+            "lowest point at 0 (5 mm)": true,
+            "bbox height (20 mm)": true,
+            "weights": true,
+            "clean triangles and normals": true,
+            "uvs everywhere": true,
+            "unrigged: two meshes, no skin, same triangles": true
+          },
+          "source": "t83 own two-mesh GLB audit (kit.audit semantics over all meshes/prims) + kit.deform_report equivalent over BOTH skinned meshes"
+        },
+        "preview": {
+          "path": "docs/visuals/character_jovia_preview.png",
+          "bytes": 3296736,
+          "md5": "511e5cbf2ae79e195bd32056cecd1e38",
+          "sha256": "112aba7dcc7d7cab96c3ce7b8e554ae5fa1d96d96ac9ba9088aa263b9d29640e"
+        },
+        "deleted": [
+          "public/models/rigged/jovia_bare_rigged.glb",
+          "public/models/jovia_bare.glb",
+          "docs/visuals/character_jovia_bare_preview.png"
+        ],
+        "script": "scripts/blender/immersive_cast_ienna.py"
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "public/models/rigged/jovia_rigged.glb",
+      "bytes": 936384,
+      "md5": "bb685c9e5fa2e1590d1954fdfac3d753",
+      "sha256": "301a3dd5f22a5902bb547a2757e0e73b3e81d726aed1f8b0ca8420e5355a3763",
+      "role": "jovia.riggedGlb",
+      "asset": "jovia"
+    },
+    {
+      "path": "public/models/jovia.glb",
+      "bytes": 687060,
+      "md5": "1a83f595d4b5801ac9ea3f9cbf94fe88",
+      "sha256": "2ef68b18fdee227f9b0d3bd21729e31f8ba5017b88a3c76ef91191f9ab6b18f1",
+      "role": "jovia.staticGlb",
+      "asset": "jovia"
+    },
+    {
+      "path": "docs/visuals/character_jovia_preview.png",
+      "bytes": 3296736,
+      "md5": "511e5cbf2ae79e195bd32056cecd1e38",
+      "sha256": "112aba7dcc7d7cab96c3ce7b8e554ae5fa1d96d96ac9ba9088aa263b9d29640e",
+      "role": "jovia.preview",
+      "asset": "jovia"
+    }
+  ],
+  "generated_utc": "2026-12-25T01:15:27Z",
+  "t50FaceDetail": {
+    "task": "t50",
+    "iris": "green t49 donor card",
+    "lips": "t49 donor color+normal",
+    "skin": "alabaster tone atlas retained",
+    "note": "Green-hazel donor iris material and normalized donor UVs fixed; same gothic dress/nude sculpt, 19 joints, no clips."
+  },
+  "task": " | t85: .slave_rows merged; single-model BODY_+RAG_ roster",
+  "t85_single_model_merge": {
+    "merged_from": "docs/blender/.slave_rows/jovia.json",
+    "removed_bare_ids": [
+      "jovia_bare"
+    ],
+    "note": "t84/t85: one GLB javia BODY_+RAG_."
+  },
+  "t93_face_pass_resync": {
+    "jovia": {
+      "from": "docs/blender/.slave_rows/jovia.json",
+      "note": "t90 FACE-02 donor skin detail/normal maps merged: texBytes 182043",
+      "face_pass": "t90"
+    }
+  }
+}

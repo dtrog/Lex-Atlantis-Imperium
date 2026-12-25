@@ -1,0 +1,207 @@
+{
+ "id": "ancilla_oliva",
+ "task": "t78",
+ "generated_utc": "2026-12-25T00:06:08Z",
+ "state": "single-model BODY+RAG in one rigged GLB; runtime hides RAG_ancilla_oliva on Mob Rip",
+ "rigged": {
+  "path": "public/models/rigged/ancilla_oliva_rigged.glb",
+  "bytes": 961736,
+  "md5": "5e62504ad8bbd53988de9036dde0b236",
+  "sha256": "823c9cf36a7f59f3a74b2184876766b736f174a0c5f0b9d5883dd2e6da1510e1",
+  "tris": 17903,
+  "verts": 12857,
+  "prims": 18,
+  "meshes": 2
+ },
+ "unrigged": {
+  "path": "public/models/ancilla_oliva.glb",
+  "bytes": 694284,
+  "md5": "9f832e2778da9b16f9ada833af5d3131",
+  "sha256": "92f6b393a66c8018e59f571458bb2856dfb12abaabb3e290d2348e9c48f12117",
+  "tris": 17903,
+  "verts": 12857,
+  "prims": 18,
+  "meshes": 2
+ },
+ "md5": "5e62504ad8bbd53988de9036dde0b236",
+ "sha256": "823c9cf36a7f59f3a74b2184876766b736f174a0c5f0b9d5883dd2e6da1510e1",
+ "bytes": 961736,
+ "tris": 17903,
+ "verts": 12857,
+ "prims": 18,
+ "texBytes": 156100,
+ "meshNames": [
+  "BODY_ancilla_oliva",
+  "RAG_ancilla_oliva"
+ ],
+ "meshStats": {
+  "BODY_ancilla_oliva": {
+   "prims": 12,
+   "tris": 13752,
+   "verts": 9603
+  },
+  "RAG_ancilla_oliva": {
+   "prims": 6,
+   "tris": 4151,
+   "verts": 3254
+  }
+ },
+ "meshMaterials": {
+  "BODY_ancilla_oliva": [
+   "Brass",
+   "Brow",
+   "Cornea",
+   "Crease",
+   "EyeWhite",
+   "Eyelash",
+   "Hair",
+   "Iris",
+   "Iron",
+   "Lid",
+   "Lips",
+   "Skin"
+  ],
+  "RAG_ancilla_oliva": [
+   "Leather",
+   "RagHessian",
+   "RagLinen",
+   "RagPatch",
+   "RagWool",
+   "Thread"
+  ]
+ },
+ "skin": {
+  "name": "RIG_ancilla_oliva",
+  "skins": 1,
+  "joints": 19,
+  "bothMeshesSkinned": true,
+  "maxInfluences": 4,
+  "unweightedBody": 0,
+  "unweightedRag": 0,
+  "worstSumError": 1.210719347000122e-07,
+  "secondSet": false,
+  "weightsByMesh": {
+   "BODY_ancilla_oliva": {
+    "maxInfluences": 4,
+    "unweighted": 0,
+    "jointsUsed": 17
+   },
+   "RAG_ancilla_oliva": {
+    "maxInfluences": 3,
+    "unweighted": 0,
+    "jointsUsed": 5
+   }
+  },
+  "note": "both mesh nodes are children of RIG_ancilla_oliva and reference skin 0 (the one 19-joint skin); JOINTS_0 indexes the same skin.joints list on both"
+ },
+ "deform": {
+  "stride and guard": {
+   "p99": 1.304,
+   "max": 1.916,
+   "minRatio": 0.505,
+   "edgesOver2x": {},
+   "trianglesUnder10pct": 0,
+   "byMesh": {
+    "BODY_ancilla_oliva": {
+     "p99": 1.288,
+     "max": 1.916
+    },
+    "RAG_ancilla_oliva": {
+     "p99": 1.322,
+     "max": 1.688
+    }
+   }
+  },
+  "deep bend": {
+   "p99": 1.41,
+   "max": 1.931,
+   "minRatio": 0.169,
+   "edgesOver2x": {},
+   "trianglesUnder10pct": 2,
+   "byMesh": {
+    "BODY_ancilla_oliva": {
+     "p99": 1.382,
+     "max": 1.931
+    },
+    "RAG_ancilla_oliva": {
+     "p99": 1.478,
+     "max": 1.781
+    }
+   }
+  }
+ },
+ "audit": {
+  "failures": [],
+  "allChecks": true,
+  "checks": {
+   "two meshes: BODY_ancilla_oliva + RAG_ancilla_oliva": true,
+   "1 skin, 19 joints, both meshes on the same skin": true,
+   "both mesh nodes are children of the same armature": true,
+   "RAG = rag-garment materials only": true,
+   "at least 11 primitives": true,
+   "every slot exported": true,
+   "12000-18000 triangles": true,
+   "250 kB-1.5 MB": true,
+   "textures at most 450 kB": true,
+   "no clips, cameras, lights": true,
+   "lowest point at 0 (5 mm)": true,
+   "bbox height (20 mm)": true,
+   "weights": true,
+   "weights on both meshes": true,
+   "every rigged primitive skinned (JOINTS_0 + WEIGHTS_0)": true,
+   "clean triangles and normals": true,
+   "uvs everywhere": true,
+   "unrigged has no skin": true,
+   "unrigged scene shows both meshes": true
+  },
+  "source": "merged two-mesh audit: kit.audit contract generalised over BODY_ancilla_oliva + RAG_ancilla_oliva primitives + two-mesh/skin checks"
+ },
+ "checked": {
+  "rigged": {
+   "bytes": 961736,
+   "triangles": 17903,
+   "vertices": 12857,
+   "primitives": 18,
+   "meshes": 2,
+   "shadows": 1,
+   "joints": 19,
+   "bbox_min": [
+    -0.3357,
+    0.0014,
+    -0.2254
+   ],
+   "bbox_max": [
+    0.2844,
+    1.6718,
+    0.2467
+   ]
+  },
+  "unrigged": {
+   "bytes": 694284,
+   "triangles": 17903,
+   "vertices": 12857,
+   "primitives": 18,
+   "meshes": 2,
+   "skins": 0
+  },
+  "texture_bytes": 156100
+ },
+ "preview": {
+  "path": "docs/visuals/character_ancilla_oliva_preview.png",
+  "bytes": 2218454,
+  "md5": "1efd8097bb4104e1facef79caa0e5b4c",
+  "sha256": "ef41c41d8db83e068b988b676d06b3c025b5cd26088f6658ee0674b3cce62add"
+ },
+ "deleted": [
+  "public/models/rigged/ancilla_oliva_bare_rigged.glb",
+  "public/models/ancilla_oliva_bare.glb",
+  "docs/visuals/character_ancilla_oliva_bare_preview.png"
+ ],
+ "script": "scripts/blender/immersive_cast_slave_ancilla_oliva.py",
+ "sourceOneMesh": {
+  "riggedMd5": "5e62504ad8bbd53988de9036dde0b236",
+  "staticMd5": "9f832e2778da9b16f9ada833af5d3131",
+  "binMd5": "844a9ac524b520848683d53c8c5b90b0",
+  "note": "BIN chunk md5 identical before/after split; only the JSON chunk changed (mesh/prim grouping + one RAG node)"
+ }
+}
