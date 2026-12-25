@@ -138,19 +138,37 @@ function StrikeRow({
   const eliteWord = school === 'madchen' ? 'Mädchen · Elite' : 'Junge · Elite';
   const rankWord = school === 'madchen' ? 'Mädchen' : 'Junge';
   return (
-    <div className="rounded border border-[#3A2B36] bg-[#130F16] p-2.5 space-y-2">
+    <div
+      className={
+        school === 'jungen'
+          ? 'rounded border border-[#5c3a72]/60 bg-[#1e1d26] p-2.5 space-y-2'
+          : 'rounded border border-[#3A2B36] bg-[#130F16] p-2.5 space-y-2'
+      }
+    >
       <div className="flex flex-wrap items-center gap-2">
         <strong className="font-display text-xs text-[#EAE1D0]">{heir.name}</strong>
-        <span className={`text-[10px] uppercase tracking-wider ${elite ? 'text-[#F5DBA0]' : 'text-[#B4A999]'}`}>
+        <span
+          className={`text-[10px] uppercase tracking-wider ${
+            elite ? (school === 'jungen' ? 'text-[#22ccb8]' : 'text-[#F5DBA0]') : 'text-[#B4A999]'
+          }`}
+        >
           {elite ? eliteWord : rankWord}
         </span>
-        <label className="ml-auto flex items-center gap-1.5 text-[10px] font-display uppercase tracking-wider text-[#C89B54]">
+        <label
+          className={`ml-auto flex items-center gap-1.5 text-[10px] font-display uppercase tracking-wider ${
+            school === 'jungen' ? 'text-[#22ccb8]' : 'text-[#C89B54]'
+          }`}
+        >
           Target&nbsp;
           <select
             data-testid={`${school}-strike-target-${heir.id}`}
             value={chosen}
             onChange={(ev) => setTargetId(ev.target.value)}
-            className="bg-[#120F14] border border-[#4A3E33] rounded px-2 py-1 text-[#EAE1D0] text-xs"
+            className={
+              school === 'jungen'
+                ? 'bg-[#10121d] border border-[#5c3a72]/60 rounded px-2 py-1 text-[#EAE1D0] text-xs'
+                : 'bg-[#120F14] border border-[#4A3E33] rounded px-2 py-1 text-[#EAE1D0] text-xs'
+            }
           >
             {targets.map((t) => (
               <option key={t.id} value={t.id}>
@@ -176,7 +194,11 @@ function StrikeRow({
               const res = onStrike(heir.id, chosen, m.id);
               onNotice(res.message);
             }}
-            className="px-2 py-1 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+            className={
+              school === 'jungen'
+                ? 'px-2 py-1 rounded border border-[#5c3a72] bg-[#1e1d26] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed'
+                : 'px-2 py-1 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed'
+            }
           >
             {m.label}
           </button>
@@ -198,7 +220,7 @@ function StrikeRow({
               : 'Roll the darkness die — the shadow answers with 6–12. Any enrolled Junge rolls, once per cycle.'
           }
           onClick={() => onRollDie(heir.id)}
-          className="w-full px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full px-2.5 py-1 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] hover:bg-[#5c3a72] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           🎲 Darkness roll · +6–12
         </button>
@@ -232,10 +254,18 @@ export default function SchoolStrikePanel({
   return (
     <section
       data-testid={`${school}-strike-panel`}
-      className="gothic-panel rounded-lg p-4 space-y-3 border border-[#5C3148]"
+      className={
+        school === 'jungen'
+          ? 'gothic-panel rounded-lg p-4 space-y-3 border border-[#5c3a72] bg-[#10121d]'
+          : 'gothic-panel rounded-lg p-4 space-y-3 border border-[#5C3148]'
+      }
     >
       <div>
-        <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5]">
+        <h3
+          className={`font-display text-sm uppercase tracking-wider ${
+            school === 'jungen' ? 'text-[#EAE1D0]' : 'text-[#E6C7F5]'
+          }`}
+        >
           {school === 'madchen' ? 'The Strike Palette · Atlantis Mädchen' : 'The Shadow Palette · Atlantis Jungen'}
         </h3>
         <p className="text-[11px] text-[#B4A999] mt-1">
@@ -248,7 +278,7 @@ export default function SchoolStrikePanel({
           ) : (
             <>
               Anyone is fair game — citizens, beasts, pets, family, the psychiatrist. Two blades answer:{' '}
-              <strong className="text-[#E6C7F5]">Zersetzung and torture</strong> — and only a Junge · Elite may
+              <strong className="text-[#22ccb8]">Zersetzung and torture</strong> — and only a Junge · Elite may
               strike. Any enrolled Junge may roll the darkness die once per cycle. The engine prices the work;
               the ledger judges.
             </>
@@ -258,7 +288,11 @@ export default function SchoolStrikePanel({
       {notice && (
         <p
           data-testid={`${school}-strike-notice`}
-          className="text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-2"
+          className={
+            school === 'jungen'
+              ? 'text-xs text-[#EAE1D0] border-l-2 border-[#22ccb8] pl-2'
+              : 'text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-2'
+          }
         >
           {notice}
         </p>

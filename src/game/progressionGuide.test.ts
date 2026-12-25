@@ -9,6 +9,7 @@ import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './
 import { CIVIC_DUTIES } from './civicRoleEngine';
 import MadchenOperationsPanel from '../components/MadchenOperationsPanel';
 import { madchenOperationReadiness, performMadchenOperation, stepMadchenHunger } from './madchenOperations';
+import { enrollInJungen, performJungenRite } from './jungenEngine';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -417,6 +418,90 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(guidedRefarm.title, /hunger still rising/);
   assert.match(guidedRefarm.title, /Sabotage/);
 }],
+  ['Wave 116 — a Stage-4 son with the mind for the shadow school is guided to enrol him', () => {
+  const base = createInitialCampaign(PROFILE);
+  const son: DynastyHeir = {
+    id: 'heir_shadow',
+    name: 'Octavius Vex',
+    gender: 'male',
+    stats: { might: 8, agility: 6, intellect: 10, charisma: 5, cunning: 6, resilience: 4 },
+    generation: 2,
+    bornCycle: 1,
+    ageCycles: 4,
+    parentSpouseName: 'Livia Vex',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Intrigue',
+    isDesignatedHeir: false,
+    tutoringLevel: 0,
+    affinity: 40,
+    politicalStance: 'Shadow Intrigue',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    psyche: 100,
+  };
+  const household: CampaignState = {
+    ...base,
+    vetting: { ...base.vetting, completed: true },
+    currentOfficeId: 'civis',
+    unlockedOfficeIds: ['aspirans', 'civis'],
+    dominance: 30,
+    cycle: 2,
+    dynasty: { ...base.dynasty, spouseName: 'Livia Vex', heirs: [son] },
+  };
+  const guided = getGuidedNextStep(household);
+  assert.equal(guided.stage, 'domus');
+  assert.equal(guided.title, 'Send him to the Atlantis Jungen');
+  assert.equal(guided.anchor, 'jungen-panel');
+  assert.equal(guided.politySubTab, 'lineage');
+  assert.match(guided.detail, /Octavius Vex/);
+  assert.match(guided.detail, /Concilium Umbrae/);
+  assert.match(guided.detail, /Zersetzung, torture, interrogation, splicing/);
+
+  // once enrolled, the guide names the next rite in the fixed order
+  const enrolled = enrollInJungen(household, 'heir_shadow');
+  assert.equal(enrolled.ok, true, enrolled.message);
+  const drilling = getGuidedNextStep(enrolled.state);
+  assert.equal(drilling.anchor, 'jungen-panel');
+  assert.match(drilling.title, /seal the Zersetzung rite/);
+  assert.match(drilling.detail, /\(0\/4 mind rites sealed\)/);
+  assert.match(drilling.detail, /Next rite: Zersetzung/);
+  assert.match(drilling.detail, /Zersetzung → torture → interrogation → splicing/);
+  assert.match(drilling.detail, /Four drills and all four rites make him Junge · Elite/);
+
+  // seal every rite and finish the drills → the guide opens the mission board
+  let state = enrolled.state;
+  for (const kind of ['zersetzung', 'torture', 'interrogation', 'splicing'] as const) {
+    const rite = performJungenRite(state, 'heir_shadow', kind);
+    assert.equal(rite.ok, true, rite.message);
+    state = rite.state;
+  }
+  const ready = getGuidedNextStep(state);
+  assert.match(ready.title, /all four Jungen rites sealed — finish the drills/);
+  assert.equal(ready.anchor, 'jungen-panel');
+
+  const drilled: CampaignState = {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      heirs: state.dynasty.heirs.map((h) => ({ ...h, jungen: { ...h.jungen!, trainingCycles: 4 } })),
+    },
+  };
+  // graduation happens when the engine closes training; mirror that state for the guide
+  const graduated: CampaignState = {
+    ...drilled,
+    dynasty: {
+      ...drilled.dynasty,
+      heirs: drilled.dynasty.heirs.map((h) => ({ ...h, jungen: { ...h.jungen!, graduated: true } })),
+    },
+  };
+  const board = getGuidedNextStep(graduated);
+  assert.equal(board.anchor, 'jungen-mission-board');
+  assert.match(board.title, /Junge · Elite — answer a petition on the mission board/);
+  assert.match(board.detail, /Four petitions/);
+  assert.match(board.detail, /outbid/);
+  assert.equal(board.politySubTab, 'lineage');
+}],
 ];
 
 
@@ -497,7 +582,7 @@ function buttonTag(html: string, testId: string): string {
 
 
 
-test('progressionGuide.test.ts — 9 cases', async () => {
+test('progressionGuide.test.ts — 10 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

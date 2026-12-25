@@ -26,6 +26,9 @@ import {
 } from '../game/jungenBoardUi';
 import JungenMissionBoardPanel from './JungenMissionBoardPanel';
 import SchoolStrikePanel, { type SchoolStrikeMethod, type SchoolStrikeResult } from './SchoolStrikePanel';
+import { ThreadGlyph } from './ThreadGlyph';
+import { JUNGEN_DARKNESS_GRADIENT, jungenTierColour } from '../game/jungenPalette';
+import { jungenShadowTier } from '../game/jungenStory';
 
 /**
  * Wave 110 / 116 — The Atlantis Jungen (the Concilium Umbrae), below the House &
@@ -39,12 +42,6 @@ import SchoolStrikePanel, { type SchoolStrikeMethod, type SchoolStrikeResult } f
  */
 
 export type JungenPanelResult = { ok: boolean; message: string } | void;
-
-function darknessColour(darkness: number): string {
-  if (darkness >= JUNGEN_SHADOW_SEIZURE_THRESHOLD) return '#F08E8E';
-  if (darkness >= 60) return '#E6B58C';
-  return '#C9A85A';
-}
 
 function JungenGangBlock({
   heir,
@@ -60,9 +57,9 @@ function JungenGangBlock({
   const [choice, setChoice] = useState('');
   const chosen = gang.eligible.some((e) => e.id === choice) ? choice : gang.eligible[0]?.id ?? '';
   return (
-    <div data-testid={`jungen-gang-${heir.id}`} className="rounded border border-[#3A2B36] bg-[#100D12] p-2 space-y-1.5">
+    <div data-testid={`jungen-gang-${heir.id}`} className="rounded border border-[#5c3a72]/50 bg-[#10121d] p-2 space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-display uppercase tracking-wider text-[#C89B54]">Gang</span>
+        <span className="text-[10px] font-display uppercase tracking-wider text-[#22ccb8]">Gang</span>
         <span data-testid={`jungen-gang-count-${heir.id}`} className="ml-auto text-[10px] font-mono-num text-[#B4A999]">
           {gang.size}/{gang.max}
         </span>
@@ -73,7 +70,7 @@ function JungenGangBlock({
               <span
                 key={member.id}
                 data-testid={`jungen-gang-member-${member.id}`}
-                className="px-1.5 py-0.5 rounded border border-[#4A3E33] bg-[#161216]"
+                className="px-1.5 py-0.5 rounded border border-[#5c3a72]/60 bg-[#10121d]"
               >
                 {member.name}{member.rank === 'Not of the Jungen' ? '' : ` · ${member.rank}`}
               </span>
@@ -83,7 +80,7 @@ function JungenGangBlock({
       <p className="text-[10px] text-[#A39887]">A Junge walks with at most four brothers.</p>
       {onAddJungenGangBrother &&
         (gang.full ? (
-          <p data-testid={`jungen-gang-full-${heir.id}`} className="text-[10px] text-[#E6B58C]">
+          <p data-testid={`jungen-gang-full-${heir.id}`} className="text-[10px] text-[#ffcf78]">
             The gang is four strong — no fifth brother.
           </p>
         ) : gang.eligible.length === 0 ? (
@@ -96,7 +93,7 @@ function JungenGangBlock({
               data-testid={`jungen-gang-select-${heir.id}`}
               value={chosen}
               onChange={(ev) => setChoice(ev.target.value)}
-              className="bg-[#120F14] border border-[#4A3E33] rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
+              className="bg-[#10121d] border border-[#5c3a72]/60 rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
             >
               {gang.eligible.map((brother) => (
                 <option key={brother.id} value={brother.id}>
@@ -112,7 +109,7 @@ function JungenGangBlock({
                 const res = onAddJungenGangBrother(heir.id, chosen);
                 if (res) onNotice(res.message);
               }}
-              className="px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-2.5 py-1 rounded border border-[#d4a44a] bg-[#10121d] text-[#d4a44a] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Add brother
             </button>
@@ -134,8 +131,8 @@ function JungenDoseBlock({
   onNotice: (message: string) => void;
 }) {
   return (
-    <div data-testid={`jungen-dose-${heir.id}`} className="rounded border border-[#3A2B36] bg-[#100D12] p-2 space-y-1.5">
-      <p className="text-[10px] font-display uppercase tracking-wider text-[#C89B54]">
+    <div data-testid={`jungen-dose-${heir.id}`} className="rounded border border-[#5c3a72]/50 bg-[#10121d] p-2 space-y-1.5">
+      <p className="text-[10px] font-display uppercase tracking-wider text-[#22ccb8]">
         The black cabinet · one dose a cycle
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -155,7 +152,7 @@ function JungenDoseBlock({
               const res = onDoseJungeVice(heir.id, option.substance);
               if (res) onNotice(res.message);
             }}
-            className="px-2 py-1.5 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed text-left"
+            className="px-2 py-1.5 rounded border border-[#5c3a72] bg-[#1e1d26] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed text-left"
           >
             <span className="block">
               {option.label} · +{option.darkness} darkness
@@ -205,10 +202,10 @@ function JungenCard({
       <div
         data-testid={`jungen-heir-${heir.id}`}
         data-jungen-state="candidate"
-        className="rounded border border-[#4D3A2C] bg-[#110E0C] p-2.5 space-y-2"
+        className="rounded border border-[#5c3a72]/60 bg-[#1e1d26] p-2.5 space-y-2"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <strong className="font-display text-xs text-[#F5DBA0]">{heir.name}</strong>
+          <strong className="font-display text-xs text-[#EAE1D0]">{heir.name}</strong>
           <span className="text-[10px] uppercase tracking-wider text-[#B4A999]">Son of the house</span>
           <span
             data-testid={`jungen-rank-${heir.id}`}
@@ -219,7 +216,7 @@ function JungenCard({
         </div>
         <p
           data-testid={`jungen-potential-reason-${heir.id}`}
-          className={`text-[10px] leading-snug ${check.potential ? 'text-[#B9AC9A]' : 'text-[#E6B58C]'}`}
+          className={`text-[10px] leading-snug ${check.potential ? 'text-[#B9AC9A]' : 'text-[#ffcf78]'}`}
         >
           {check.reason}
         </p>
@@ -233,7 +230,7 @@ function JungenCard({
               const res = onEnrollJungen(heir.id);
               if (res) onNotice(res.message);
             }}
-            className="w-full px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#3A2916] text-[#FFE3AC] text-[10px] font-display uppercase tracking-wider hover:bg-[#4C361B] disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full px-2.5 py-1.5 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:bg-[#5c3a72] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Enrol in the Concilium Umbrae
           </button>
@@ -251,7 +248,9 @@ function JungenCard({
     Math.max(0, heir.jungen?.psychiatristSessions ?? 0)
   );
   const atCap = sessions >= JUNGEN_PSYCHIATRIST_MAX_SESSIONS;
-  const colour = darknessColour(darkness);
+  const tier = jungenShadowTier(darkness);
+  const tierColour = jungenTierColour(tier.id);
+  const darknessPercent = Math.min(100, Math.max(0, (darkness / JUNGEN_DARKNESS_MAX) * 100));
   const pastThreshold = darkness >= JUNGEN_SHADOW_SEIZURE_THRESHOLD;
   const ops = Array.isArray(heir.jungen?.operations) ? heir.jungen!.operations : [];
   const steps = jungenRiteSteps(heir);
@@ -265,19 +264,19 @@ function JungenCard({
     <div
       data-testid={`jungen-heir-${heir.id}`}
       data-jungen-state={graduated ? 'elite' : 'enrolled'}
-      className="rounded border border-[#3A2B36] bg-[#130F16] p-3 space-y-2"
+      className="rounded border border-[#5c3a72]/60 bg-[#1e1d26] p-3 space-y-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <strong className="font-display text-sm text-[#EAE1D0]">{heir.name}</strong>
         <span
           data-testid={`jungen-rank-${heir.id}`}
-          className={`text-[10px] uppercase tracking-wider ${graduated ? 'text-[#F5DBA0]' : 'text-[#B4A999]'}`}
+          className={`text-[10px] uppercase tracking-wider ${graduated ? 'text-[#22ccb8]' : 'text-[#B4A999]'}`}
         >
           {rank}
         </span>
         <span
           data-testid={`jungen-training-${heir.id}`}
-          className="ml-auto font-mono-num text-[11px] text-[#F5DBA0]"
+          className="ml-auto font-mono-num text-[11px] text-[#C7B89D]"
         >
           Drills {drills}/{JUNGEN_TRAINING_CYCLES}
         </span>
@@ -285,29 +284,64 @@ function JungenCard({
       <div className="flex items-center gap-2">
         <span className="text-[10px] uppercase tracking-wider text-[#B4A999]">Darkness</span>
         <span
+          data-testid={`jungen-darkness-tier-${heir.id}`}
+          data-tier={tier.id}
+          className="inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-wider text-[#C7B89D]"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-block h-2 w-2 rounded-full"
+            style={{ backgroundColor: tierColour }}
+          />
+          {tier.label}
+        </span>
+        <span
           data-testid={`jungen-darkness-${heir.id}`}
           className="ml-auto text-[11px] font-mono-num"
-          style={{ color: colour }}
+          style={{ color: pastThreshold ? '#22ccb8' : '#EAE1D0' }}
         >
           {darkness}/{JUNGEN_DARKNESS_MAX}
         </span>
       </div>
-      <div
-        data-testid={`jungen-darkness-bar-${heir.id}`}
-        role="meter"
-        aria-label={`${heir.name} darkness`}
-        aria-valuemin={0}
-        aria-valuemax={JUNGEN_DARKNESS_MAX}
-        aria-valuenow={darkness}
-        className="relative h-2 rounded bg-[#261E23] overflow-hidden"
-      >
-        <div className="h-full transition-all" style={{ width: `${(darkness / JUNGEN_DARKNESS_MAX) * 100}%`, background: colour }} />
+      <div className="relative pt-4">
+        <div
+          data-testid={`jungen-darkness-bar-${heir.id}`}
+          role="meter"
+          aria-label={`${heir.name} darkness`}
+          aria-valuemin={0}
+          aria-valuemax={JUNGEN_DARKNESS_MAX}
+          aria-valuenow={darkness}
+          aria-valuetext={`${tier.label} · ${darkness}/${JUNGEN_DARKNESS_MAX}`}
+          className="relative h-2 rounded bg-[#1e1d26] overflow-hidden"
+        >
+          <div
+            data-testid={`jungen-darkness-fill-${heir.id}`}
+            className="h-full transition-all"
+            style={{ width: `${darknessPercent}%`, background: JUNGEN_DARKNESS_GRADIENT }}
+          />
+          {darkness > 0 && (
+            <div
+              data-testid={`jungen-darkness-sliver-${heir.id}`}
+              aria-hidden="true"
+              className="absolute top-0 bottom-0 w-px bg-[#22ccb8]"
+              style={{ left: `calc(${darknessPercent}% - 1px)` }}
+            />
+          )}
+        </div>
         <div
           data-testid={`jungen-darkness-threshold-${heir.id}`}
           title={`Shadow seizure threshold ${JUNGEN_SHADOW_SEIZURE_THRESHOLD}`}
-          className="absolute top-0 bottom-0 w-px bg-[#F08E8E]"
+          className="pointer-events-none absolute top-0 -translate-x-1/2 drop-shadow-[0_1px_0_#04060b]"
           style={{ left: `${JUNGEN_SHADOW_SEIZURE_THRESHOLD}%` }}
-        />
+        >
+          <ThreadGlyph
+            height={16}
+            className="block"
+            threadColor="#5c3a72"
+            knotColor="#22ccb8"
+            title={`The thread at ${JUNGEN_SHADOW_SEIZURE_THRESHOLD} — the shadow's seizure ceiling`}
+          />
+        </div>
       </div>
       <p className="text-[10px] font-mono-num text-[#A39887]">
         Threshold {JUNGEN_SHADOW_SEIZURE_THRESHOLD} —{' '}
@@ -324,10 +358,10 @@ function JungenCard({
             title={`Rite ${step.order} of ${steps.length} · darkness +${step.rise}`}
             className={`px-1.5 py-0.5 rounded border text-[10px] font-display uppercase tracking-wider ${
               step.sealed
-                ? 'border-[#8E6B36] bg-[#252014] text-[#F5DBA0]'
+                ? 'border-[#22ccb8]/60 bg-[#10121d] text-[#22ccb8]'
                 : step.next
-                  ? 'border-[#D4A44A] bg-[#161216] text-[#F5DBA0]'
-                  : 'border-[#302A26] bg-[#161216] text-[#9D9184]'
+                  ? 'border-[#5c3a72] bg-[#10121d] text-[#EAE1D0]'
+                  : 'border-[#1e1d26] bg-[#10121d] text-[#9D9184]'
             }`}
           >
             {step.sealed ? '✓' : '◇'} {step.order}. {step.label} · {step.sealed ? 'sealed' : 'unsealed'} · +{step.rise}
@@ -343,7 +377,7 @@ function JungenCard({
             const res = onPerformJungenRite(heir.id, nextStep.kind);
             if (res) onNotice(res.message);
           }}
-          className="w-full px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#3A2916] text-[#FFE3AC] text-[10px] font-display uppercase tracking-wider hover:bg-[#4C361B]"
+          className="w-full px-2.5 py-1.5 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:bg-[#5c3a72]"
         >
           Seal the {nextStep.label} rite · darkness +{nextStep.rise}
         </button>
@@ -352,7 +386,7 @@ function JungenCard({
         <p
           data-testid={`jungen-graduation-hint-${heir.id}`}
           data-graduation-ready={ready ? 'true' : 'false'}
-          className={`text-[10px] leading-snug ${ready ? 'text-[#89D7A6]' : 'text-[#A39887]'}`}
+          className={`text-[10px] leading-snug ${ready ? 'text-[#22ccb8]' : 'text-[#A39887]'}`}
         >
           {hint}
         </p>
@@ -376,13 +410,13 @@ function JungenCard({
             const res = onTreatJungen(heir.id);
             if (res) onNotice(res.message);
           }}
-          className="w-full px-2.5 py-1 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full px-2.5 py-1 rounded border border-[#5c3a72] bg-[#1e1d26] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Psychiatrist session
         </button>
       )}
       {graduated && (
-        <p data-testid={`jungen-graduated-${heir.id}`} className="text-[10px] text-[#89D7A6]">
+        <p data-testid={`jungen-graduated-${heir.id}`} className="text-[10px] text-[#22ccb8]">
           Four mind drills and all four mind rites sealed — Junge · Elite of the Concilium Umbrae.
         </p>
       )}
@@ -448,24 +482,33 @@ export default function JungenOperationsPanel({
   return (
     <section
       data-testid="jungen-panel"
-      className="gothic-panel rounded-lg p-4 space-y-3 border border-[#5C3148]"
+      className="gothic-panel rounded-lg p-4 space-y-3 border border-[#5c3a72] bg-[#10121d]"
     >
       <div>
-        <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
-          The Concilium Umbrae · Atlantis Jungen
-        </h3>
+        <div className="flex items-center gap-2">
+          <ThreadGlyph
+            height={18}
+            className="shrink-0"
+            threadColor="#5c3a72"
+            knotColor="#22ccb8"
+            title="The thread: closed eye, needle and knot"
+          />
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#EAE1D0]">
+            The Concilium Umbrae · Atlantis Jungen
+          </h3>
+        </div>
         <p className="text-[11px] text-[#C7B89D] mt-1">
           A son of mind is taken into the shadow council and drilled in the mind. Four cycles of drills and four
-          mind rites — <strong className="text-[#F5DBA0]">Zersetzung, torture, interrogation, splicing</strong>, sealed
-          in that order — make him <strong className="text-[#F5DBA0]">Junge · Elite</strong>. Every rite raises his
+          mind rites — <strong className="text-[#22ccb8]">Zersetzung, torture, interrogation, splicing</strong>, sealed
+          in that order — make him <strong className="text-[#22ccb8]">Junge · Elite</strong>. Every rite raises his
           darkness; at {JUNGEN_SHADOW_SEIZURE_THRESHOLD} the shadow takes him and he breaks a mind without your leave.
           Only an Elite may strike, and the Concilium's two blades answer:{' '}
-          <strong className="text-[#E6C7F5]">Zersetzung and torture</strong>. A graduate may also answer the petitions
+          <strong className="text-[#22ccb8]">Zersetzung and torture</strong>. A graduate may also answer the petitions
           of the mission board.
         </p>
       </div>
       {notice && (
-        <p data-testid="jungen-panel-notice" className="text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-2">
+        <p data-testid="jungen-panel-notice" className="text-xs text-[#EAE1D0] border-l-2 border-[#22ccb8] pl-2">
           {notice}
         </p>
       )}
@@ -473,8 +516,8 @@ export default function JungenOperationsPanel({
         <SchoolStrikePanel school="jungen" campaign={campaign} onStrike={onJungeStrike} onRollDie={onRollJungeDarkness} />
       )}
       {enrolled.length > 0 && (
-        <details data-testid="jungen-shadow-work" className="rounded border border-[#3A2B36] bg-[#0F0C12] p-2">
-          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#E6C7F5]">
+        <details data-testid="jungen-shadow-work" className="rounded border border-[#5c3a72]/60 bg-[#10121d] p-2">
+          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#22ccb8]">
             🕯 Shadow work · {enrolled.length} drilled son{enrolled.length === 1 ? '' : 's'}
           </summary>
           <div className="grid gap-3 lg:grid-cols-2 mt-2">
@@ -498,9 +541,9 @@ export default function JungenOperationsPanel({
         <details
           data-testid="jungen-candidates"
           open={enrolled.length === 0}
-          className="rounded border border-[#A46B3A] bg-[#18110D] p-2"
+          className="rounded border border-[#5c3a72]/60 bg-[#10121d] p-2"
         >
-          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#F5DBA0]">
+          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#EAE1D0]">
             Sons of the house · {candidates.length} candidate{candidates.length === 1 ? '' : 's'}
           </summary>
           <div className="grid gap-3 lg:grid-cols-2 mt-2">

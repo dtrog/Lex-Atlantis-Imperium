@@ -35,6 +35,8 @@ import {
   madchenOperationReadiness,
 } from './madchenOperations';
 import { arenaTrialPending } from './arenaTrial';
+import { hasJungenPotential } from './jungenEngine';
+import { JUNGEN_RITE_LABELS, jungenGraduationHint, jungenRiteSteps, nextJungenRite } from './jungenBoardUi';
 
 /** In-page targets a guided CTA can scroll to once its theater has mounted. */
 export type GuideAnchor =
@@ -42,6 +44,8 @@ export type GuideAnchor =
   | 'domus-heir-card'
   | 'madchen-blood-rites'
   | 'madchen-operations-panel'
+  | 'jungen-panel'
+  | 'jungen-mission-board'
   | 'civic-instruments'
   | 'civic-role-panel';
 
@@ -703,6 +707,67 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         theater: 'polity',
         politySubTab: 'lineage',
         anchor: 'domus-heir-card',
+      };
+    }
+    // ── Wave 116 — the Atlantis Jungen ('shadow school'): rites → Elite → mission board ──
+    const graduateJunge = heirs.find((heir) => heir.jungen?.enrolled && heir.jungen.graduated);
+    if (graduateJunge) {
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: `${graduateJunge.name} is Junge · Elite — answer a petition on the mission board`,
+        detail:
+          'Open the Jungen Mission Board under Polity → House & Lineage. Four petitions wait each cycle; ' +
+          'the purse decides the queue (outbid a rival petition to jump ahead), then choose a method for ' +
+          'every target and answer the leading petition. Resolve the board before the cycle turns.',
+        cta: 'Open the Jungen Mission Board',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'jungen-mission-board',
+      };
+    }
+    const drillingJunge = heirs.find((heir) => heir.jungen?.enrolled && !heir.jungen.graduated);
+    if (drillingJunge) {
+      const nextRite = nextJungenRite(drillingJunge);
+      const steps = jungenRiteSteps(drillingJunge);
+      const sealed = steps.filter((step) => step.sealed).length;
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: nextRite
+          ? `${drillingJunge.name}: seal the ${JUNGEN_RITE_LABELS[nextRite]} rite for the Atlantis Jungen`
+          : `${drillingJunge.name}: all four Jungen rites sealed — finish the drills`,
+        detail:
+          `${drillingJunge.name} is of the Atlantis Jungen (${sealed}/4 mind rites sealed). ` +
+          (nextRite
+            ? `The rites are sealed in order: Zersetzung → torture → interrogation → splicing. Seal the ${JUNGEN_RITE_LABELS[nextRite]} rite next — each one raises his darkness. `
+            : 'Seal the next rite in order from the Jungen Panel; each one raises his darkness. ') +
+          `${jungenGraduationHint(drillingJunge) ?? ''} Four drills and all four rites make him Junge · Elite.`,
+        cta: 'Open the Jungen Panel',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'jungen-panel',
+      };
+    }
+    const eligibleJunge = heirs.find((heir) => !heir.jungen?.enrolled && hasJungenPotential(heir).potential);
+    if (eligibleJunge) {
+      return {
+        stage,
+        stageNumber: 4,
+        totalStages: 5,
+        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+        title: 'Send him to the Atlantis Jungen',
+        detail:
+          `${eligibleJunge.name} has the mind for the Atlantis Jungen. Open his heir card under House & Lineage ` +
+          'and enrol him in the Concilium Umbrae — four drills and four mind rites (Zersetzung, torture, interrogation, splicing) make him Junge · Elite.',
+        cta: 'Open the Jungen Panel',
+        theater: 'polity',
+        politySubTab: 'lineage',
+        anchor: 'jungen-panel',
       };
     }
     if (hasHeirs) {
