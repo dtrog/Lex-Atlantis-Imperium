@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import type { CampaignState, DynastyHeir, JungenMindRiteKind } from '../game/types';
+import type {
+  CampaignState,
+  DynastyHeir,
+  JungenMindRiteKind,
+  JungenMissionMethod,
+  SubstanceId,
+} from '../game/types';
 import {
   JUNGEN_DARKNESS_MAX,
   JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
@@ -7,26 +13,32 @@ import {
   JUNGEN_TRAINING_CYCLES,
   hasJungenPotential,
   heirJungenDarkness,
+  jungenGraduationReady,
   jungenRankLabel,
 } from '../game/jungenEngine';
+import {
+  jungenDoseOptions,
+  jungenGangView,
+  jungenGraduationHint,
+  jungenRiteSteps,
+  type JungenDoseOption,
+  type JungenGangView,
+} from '../game/jungenBoardUi';
+import JungenMissionBoardPanel from './JungenMissionBoardPanel';
 import SchoolStrikePanel, { type SchoolStrikeMethod, type SchoolStrikeResult } from './SchoolStrikePanel';
 
 /**
- * Wave 110 — The Atlantis Jungen (the Concilium Umbrae), below the House & Heirs
- * roster. Wave 114 keeps it compact: one Shadow Palette strip (the darkness
- * die plus the four-method strike palette on any target), then collapsed
- * ledgers for the drilled sons and the candidate pool. All rules live in
- * jungenEngine.ts — this panel only renders and calls back.
+ * Wave 110 / 116 — The Atlantis Jungen (the Concilium Umbrae), below the House &
+ * Heirs roster. One Shadow Palette strip (the darkness die plus the two Junge
+ * strike methods: Zersetzung and torture), collapsed ledgers for the drilled
+ * sons and the candidate pool, the four ordered mind rites with the next-rite
+ * button, the gang (max four), the black cabinet's dosing tray, and the
+ * mission board for graduates. All rules live in jungenEngine.ts,
+ * jungeTargetOps.ts, jungenOperations.ts and jungenMissionBoard.ts — this
+ * panel only renders and calls back.
  */
 
 export type JungenPanelResult = { ok: boolean; message: string } | void;
-
-const MIND_RITES: { kind: JungenMindRiteKind; label: string }[] = [
-  { kind: 'zersetzung', label: 'Zersetzung' },
-  { kind: 'torture', label: 'Torture' },
-  { kind: 'interrogation', label: 'Interrogation' },
-  { kind: 'splicing', label: 'Splicing' },
-];
 
 function darknessColour(darkness: number): string {
   if (darkness >= JUNGEN_SHADOW_SEIZURE_THRESHOLD) return '#F08E8E';
@@ -34,15 +46,155 @@ function darknessColour(darkness: number): string {
   return '#C9A85A';
 }
 
-function JungenCard({
+function JungenGangBlock({
   heir,
-  onEnrollJungen,
-  onTreatJungen,
+  gang,
+  onAddJungenGangBrother,
   onNotice,
 }: {
   heir: DynastyHeir;
+  gang: JungenGangView;
+  onAddJungenGangBrother?: (heirId: string, brotherId: string) => JungenPanelResult;
+  onNotice: (message: string) => void;
+}) {
+  const [choice, setChoice] = useState('');
+  const chosen = gang.eligible.some((e) => e.id === choice) ? choice : gang.eligible[0]?.id ?? '';
+  return (
+    <div data-testid={`jungen-gang-${heir.id}`} className="rounded border border-[#3A2B36] bg-[#100D12] p-2 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[10px] font-display uppercase tracking-wider text-[#C89B54]">Gang</span>
+        <span data-testid={`jungen-gang-count-${heir.id}`} className="ml-auto text-[10px] font-mono-num text-[#B4A999]">
+          {gang.size}/{gang.max}
+        </span>
+      </div>
+      <p data-testid={`jungen-gang-members-${heir.id}`} className="flex flex-wrap gap-1.5 text-[10px] text-[#C7B89D]">
+        {gang.members.length > 0
+          ? gang.members.map((member) => (
+              <span
+                key={member.id}
+                data-testid={`jungen-gang-member-${member.id}`}
+                className="px-1.5 py-0.5 rounded border border-[#4A3E33] bg-[#161216]"
+              >
+                {member.name}{member.rank === 'Not of the Jungen' ? '' : ` · ${member.rank}`}
+              </span>
+            ))
+          : 'No brothers walk with him yet.'}
+      </p>
+      <p className="text-[10px] text-[#A39887]">A Junge walks with at most four brothers.</p>
+      {onAddJungenGangBrother &&
+        (gang.full ? (
+          <p data-testid={`jungen-gang-full-${heir.id}`} className="text-[10px] text-[#E6B58C]">
+            The gang is four strong — no fifth brother.
+          </p>
+        ) : gang.eligible.length === 0 ? (
+          <p data-testid={`jungen-gang-none-${heir.id}`} className="text-[10px] text-[#A39887]">
+            No other enrolled brother is free to join.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              data-testid={`jungen-gang-select-${heir.id}`}
+              value={chosen}
+              onChange={(ev) => setChoice(ev.target.value)}
+              className="bg-[#120F14] border border-[#4A3E33] rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
+            >
+              {gang.eligible.map((brother) => (
+                <option key={brother.id} value={brother.id}>
+                  {brother.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-testid={`jungen-gang-add-${heir.id}`}
+              disabled={!chosen}
+              onClick={() => {
+                const res = onAddJungenGangBrother(heir.id, chosen);
+                if (res) onNotice(res.message);
+              }}
+              className="px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Add brother
+            </button>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function JungenDoseBlock({
+  heir,
+  options,
+  onDoseJungeVice,
+  onNotice,
+}: {
+  heir: DynastyHeir;
+  options: JungenDoseOption[];
+  onDoseJungeVice?: (heirId: string, substance: SubstanceId) => JungenPanelResult;
+  onNotice: (message: string) => void;
+}) {
+  return (
+    <div data-testid={`jungen-dose-${heir.id}`} className="rounded border border-[#3A2B36] bg-[#100D12] p-2 space-y-1.5">
+      <p className="text-[10px] font-display uppercase tracking-wider text-[#C89B54]">
+        The black cabinet · one dose a cycle
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        {options.map((option) => (
+          <button
+            key={option.substance}
+            type="button"
+            data-testid={`jungen-dose-${option.substance}-${heir.id}`}
+            data-dose-available={option.available ? 'true' : 'false'}
+            disabled={!option.available || !onDoseJungeVice}
+            title={
+              option.reason ||
+              `${option.label}: stock ${option.stock} · ${option.cost} DA · darkness +${option.darkness}, psyche ${option.psyche}, dependence +${option.dependence} — bends the ${option.rite} rite.`
+            }
+            onClick={() => {
+              if (!onDoseJungeVice) return;
+              const res = onDoseJungeVice(heir.id, option.substance);
+              if (res) onNotice(res.message);
+            }}
+            className="px-2 py-1.5 rounded border border-[#6C4262] bg-[#241627] text-[#E6C7F5] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed text-left"
+          >
+            <span className="block">
+              {option.label} · +{option.darkness} darkness
+            </span>
+            <span className="block normal-case tracking-normal text-[9px] text-[#B4A999]">
+              {option.usedThisCycle
+                ? 'dosed this cycle'
+                : option.stock <= 0
+                  ? 'no stock'
+                  : `${option.cost} DA · stock ${option.stock}`}{' '}
+              · feeds {option.rite}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[9px] text-[#A39887]">
+        A dose raises his darkness and bends the next rite — the black cabinet's own price.
+      </p>
+    </div>
+  );
+}
+
+function JungenCard({
+  campaign,
+  heir,
+  onEnrollJungen,
+  onTreatJungen,
+  onPerformJungenRite,
+  onAddJungenGangBrother,
+  onDoseJungeVice,
+  onNotice,
+}: {
+  campaign: CampaignState;
+  heir: DynastyHeir;
   onEnrollJungen?: (heirId: string) => JungenPanelResult;
   onTreatJungen?: (heirId: string) => JungenPanelResult;
+  onPerformJungenRite?: (heirId: string, kind: JungenMindRiteKind) => JungenPanelResult;
+  onAddJungenGangBrother?: (heirId: string, brotherId: string) => JungenPanelResult;
+  onDoseJungeVice?: (heirId: string, substance: SubstanceId) => JungenPanelResult;
   onNotice: (message: string) => void;
 }) {
   const check = hasJungenPotential(heir);
@@ -99,10 +251,15 @@ function JungenCard({
     Math.max(0, heir.jungen?.psychiatristSessions ?? 0)
   );
   const atCap = sessions >= JUNGEN_PSYCHIATRIST_MAX_SESSIONS;
-  const rites = heir.jungen?.mindRites;
   const colour = darknessColour(darkness);
   const pastThreshold = darkness >= JUNGEN_SHADOW_SEIZURE_THRESHOLD;
   const ops = Array.isArray(heir.jungen?.operations) ? heir.jungen!.operations : [];
+  const steps = jungenRiteSteps(heir);
+  const nextStep = steps.find((step) => step.next) ?? null;
+  const hint = jungenGraduationHint(heir);
+  const ready = jungenGraduationReady(heir);
+  const gang = jungenGangView(campaign, heir.id);
+  const doseOptions = jungenDoseOptions(campaign, heir.id);
 
   return (
     <div
@@ -157,24 +314,49 @@ function JungenCard({
         {pastThreshold ? 'the shadow is at the ledge: he seizes without leave.' : 'below the ledge, for now.'}
       </p>
       <div className="flex flex-wrap gap-1.5" data-testid={`jungen-mind-rites-${heir.id}`}>
-        {MIND_RITES.map((rite) => {
-          const sealed = Boolean(rites?.[rite.kind]?.sealed);
-          return (
-            <span
-              key={rite.kind}
-              data-testid={`jungen-mind-rite-${rite.kind}-${heir.id}`}
-              data-rite-state={sealed ? 'sealed' : 'unsealed'}
-              className={`px-1.5 py-0.5 rounded border text-[10px] font-display uppercase tracking-wider ${
-                sealed
-                  ? 'border-[#8E6B36] bg-[#252014] text-[#F5DBA0]'
+        {steps.map((step) => (
+          <span
+            key={step.kind}
+            data-testid={`jungen-mind-rite-${step.kind}-${heir.id}`}
+            data-rite-state={step.sealed ? 'sealed' : 'unsealed'}
+            data-rite-order={step.order}
+            data-rite-rise={step.rise}
+            title={`Rite ${step.order} of ${steps.length} · darkness +${step.rise}`}
+            className={`px-1.5 py-0.5 rounded border text-[10px] font-display uppercase tracking-wider ${
+              step.sealed
+                ? 'border-[#8E6B36] bg-[#252014] text-[#F5DBA0]'
+                : step.next
+                  ? 'border-[#D4A44A] bg-[#161216] text-[#F5DBA0]'
                   : 'border-[#302A26] bg-[#161216] text-[#9D9184]'
-              }`}
-            >
-              {sealed ? '✓' : '◇'} {rite.label} · {sealed ? 'sealed' : 'unsealed'}
-            </span>
-          );
-        })}
+            }`}
+          >
+            {step.sealed ? '✓' : '◇'} {step.order}. {step.label} · {step.sealed ? 'sealed' : 'unsealed'} · +{step.rise}
+          </span>
+        ))}
       </div>
+      {!graduated && nextStep && onPerformJungenRite && (
+        <button
+          type="button"
+          data-testid={`jungen-rite-next-${heir.id}`}
+          data-rite-kind={nextStep.kind}
+          onClick={() => {
+            const res = onPerformJungenRite(heir.id, nextStep.kind);
+            if (res) onNotice(res.message);
+          }}
+          className="w-full px-2.5 py-1.5 rounded border border-[#D4A44A] bg-[#3A2916] text-[#FFE3AC] text-[10px] font-display uppercase tracking-wider hover:bg-[#4C361B]"
+        >
+          Seal the {nextStep.label} rite · darkness +{nextStep.rise}
+        </button>
+      )}
+      {!graduated && hint && (
+        <p
+          data-testid={`jungen-graduation-hint-${heir.id}`}
+          data-graduation-ready={ready ? 'true' : 'false'}
+          className={`text-[10px] leading-snug ${ready ? 'text-[#89D7A6]' : 'text-[#A39887]'}`}
+        >
+          {hint}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span data-testid={`jungen-psychiatrist-${heir.id}`} className="text-[10px] font-mono-num text-[#B4A999]">
           Psychiatrist sessions {sessions}/{JUNGEN_PSYCHIATRIST_MAX_SESSIONS}
@@ -201,9 +383,16 @@ function JungenCard({
       )}
       {graduated && (
         <p data-testid={`jungen-graduated-${heir.id}`} className="text-[10px] text-[#89D7A6]">
-          Four mind drills complete — Junge · Elite of the Concilium Umbrae.
+          Four mind drills and all four mind rites sealed — Junge · Elite of the Concilium Umbrae.
         </p>
       )}
+      <JungenGangBlock
+        heir={heir}
+        gang={gang}
+        onAddJungenGangBrother={onAddJungenGangBrother}
+        onNotice={onNotice}
+      />
+      <JungenDoseBlock heir={heir} options={doseOptions} onDoseJungeVice={onDoseJungeVice} onNotice={onNotice} />
       {ops.length > 0 && (
         <p className="text-[10px] text-[#A39887] font-mono-num">
           Ops: {ops.slice(-4).map((o) => `${o.kind} ${o.success ? '✓' : '✗'} ${o.targetName}`).join(' · ')}
@@ -219,14 +408,37 @@ export default function JungenOperationsPanel({
   onTreatJungen,
   onRollJungeDarkness,
   onJungeStrike,
+  onPerformJungenRite,
+  onAddJungenGangBrother,
+  onDoseJungeVice,
+  onEnsureJungenMissionBoard,
+  onOutbidJungenMission,
+  onResolveJungenMission,
 }: {
   campaign: CampaignState;
   onEnrollJungen?: (heirId: string) => JungenPanelResult;
   onTreatJungen?: (heirId: string) => JungenPanelResult;
-  /** Wave 114 — roll the Atlantis Jungen darkness die (6–12, refuses before graduation). */
+  /** Wave 114 / 116 — roll the Jungen darkness die (6–12; any enrolled Junge, once per cycle). */
   onRollJungeDarkness?: (heirId: string) => void;
-  /** Wave 114 — order a four-method strike (assassinate / Zersetzung / torture / humiliate) on any target. */
+  /** Wave 114 / 116 — order a strike: the Jungen answer only Zersetzung and torture, and only a Junge · Elite may strike. */
   onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => SchoolStrikeResult;
+  /** Wave 116 — seal the next mind rite in the fixed order (performJungenRite). */
+  onPerformJungenRite?: (heirId: string, kind: JungenMindRiteKind) => JungenPanelResult;
+  /** Wave 116 — add an enrolled brother to a Junge's gang (max four). */
+  onAddJungenGangBrother?: (heirId: string, brotherId: string) => JungenPanelResult;
+  /** Wave 116 — dose a Junge from the black cabinet (doseJungeVice). */
+  onDoseJungeVice?: (heirId: string, substance: SubstanceId) => JungenPanelResult;
+  /** Wave 116 — write this cycle's mission board to the save (ensureJungenMissionBoard). */
+  onEnsureJungenMissionBoard?: (jungeId: string) => JungenPanelResult;
+  /** Wave 116 — sweeten one petition so it jumps the queue (outbidJungenMission). */
+  onOutbidJungenMission?: (jungeId: string, missionId: string) => JungenPanelResult;
+  /** Wave 116 — answer the leading petition with a method for every target (resolveJungenMission). */
+  onResolveJungenMission?: (
+    jungeId: string,
+    missionId: string,
+    methods: Record<string, JungenMissionMethod>,
+    escalate: boolean
+  ) => JungenPanelResult;
 }) {
   const [notice, setNotice] = useState('');
   const boys = campaign.dynasty.heirs.filter((h) => h.gender === 'male');
@@ -243,11 +455,13 @@ export default function JungenOperationsPanel({
           The Concilium Umbrae · Atlantis Jungen
         </h3>
         <p className="text-[11px] text-[#C7B89D] mt-1">
-          A son of mind is taken into the shadow council and drilled in the mind: four cycles make him{' '}
-          <strong className="text-[#F5DBA0]">Junge · Elite</strong>. Every rite raises his darkness; at{' '}
-          {JUNGEN_SHADOW_SEIZURE_THRESHOLD} the shadow takes him and he breaks a mind without your leave. Now
-          anyone is fair game — citizens, beasts, pets, family, the psychiatrist himself — and four methods answer:{' '}
-          <strong className="text-[#E6C7F5]">assassinate, Zersetzung, torture, humiliate</strong>.
+          A son of mind is taken into the shadow council and drilled in the mind. Four cycles of drills and four
+          mind rites — <strong className="text-[#F5DBA0]">Zersetzung, torture, interrogation, splicing</strong>, sealed
+          in that order — make him <strong className="text-[#F5DBA0]">Junge · Elite</strong>. Every rite raises his
+          darkness; at {JUNGEN_SHADOW_SEIZURE_THRESHOLD} the shadow takes him and he breaks a mind without your leave.
+          Only an Elite may strike, and the Concilium's two blades answer:{' '}
+          <strong className="text-[#E6C7F5]">Zersetzung and torture</strong>. A graduate may also answer the petitions
+          of the mission board.
         </p>
       </div>
       {notice && (
@@ -267,9 +481,13 @@ export default function JungenOperationsPanel({
             {enrolled.map((heir) => (
               <JungenCard
                 key={heir.id}
+                campaign={campaign}
                 heir={heir}
                 onEnrollJungen={onEnrollJungen}
                 onTreatJungen={onTreatJungen}
+                onPerformJungenRite={onPerformJungenRite}
+                onAddJungenGangBrother={onAddJungenGangBrother}
+                onDoseJungeVice={onDoseJungeVice}
                 onNotice={setNotice}
               />
             ))}
@@ -289,15 +507,25 @@ export default function JungenOperationsPanel({
             {candidates.map((heir) => (
               <JungenCard
                 key={heir.id}
+                campaign={campaign}
                 heir={heir}
                 onEnrollJungen={onEnrollJungen}
                 onTreatJungen={onTreatJungen}
+                onPerformJungenRite={onPerformJungenRite}
+                onAddJungenGangBrother={onAddJungenGangBrother}
+                onDoseJungeVice={onDoseJungeVice}
                 onNotice={setNotice}
               />
             ))}
           </div>
         </details>
       )}
+      <JungenMissionBoardPanel
+        campaign={campaign}
+        onEnsureJungenMissionBoard={onEnsureJungenMissionBoard}
+        onOutbidJungenMission={onOutbidJungenMission}
+        onResolveJungenMission={onResolveJungenMission}
+      />
     </section>
   );
 }

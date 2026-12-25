@@ -2,19 +2,19 @@ import { useState } from 'react';
 import type { CampaignState, DynastyHeir } from '../game/types';
 import * as madchenExecutions from '../game/madchenExecutions';
 import * as jungeTargetOps from '../game/jungeTargetOps';
+import { strikeTargetDetail } from '../game/jungenBoardUi';
 
 /**
- * Wave 114 — the shared Strike Palette, one compact panel per school.
- * Everyone is fair game: citizens, beasts, pets, family, the psychiatrist
- * himself. Four methods answer for both schools: assassinate, Zersetzung,
- * torture, humiliate. The engine prices the work and writes the ledger; this
- * panel only marks the target, orders the method and prints the verdict.
+ * Wave 114 / 116 — the shared Strike Palette, one compact panel per school.
+ * Everyone is fair game: citizens, beasts, pets, family, the psychiatrist.
+ * The schools hold disjoint blades: the Mädchen answer with assassinate and
+ * humiliate; the Jungen with Zersetzung and torture. Only a graduate
+ * (· Elite) may strike. The darkness die is open to any enrolled Junge, once
+ * per cycle, and refuses after the roll.
  *
- * The engine exports (madchenTargetList / madchenStrike in madchenOperations,
- * jungeTargetList / jungeStrike / rollJungeDarkness in jungenEngine) are
- * landed by Lanes A and B in parallel with this UI. Until they exist on disk
- * the bridges below answer with an in-world "still being drawn" refusal; the
- * moment the exports land, the palette lights up without any further UI work.
+ * The engine exports live in madchenExecutions.ts and jungeTargetOps.ts; the
+ * bridges below only resolve them at call time. The engine prices the work
+ * and writes the ledger; this panel marks the target and prints the verdict.
  */
 
 export type SchoolStrikeMethod = 'assassinate' | 'zersetzung' | 'torture' | 'humiliate';
@@ -35,7 +35,7 @@ export type SchoolDarknessRollFn = (
   heirId: string
 ) => { state: CampaignState; ok: boolean; message: string };
 
-export type SchoolTarget = { id: string; name: string; detail: string };
+export type SchoolTarget = { id: string; name: string; detail?: string; kind?: string };
 
 export type SchoolTargetListFn = (
   campaign: CampaignState,
@@ -122,6 +122,7 @@ function StrikeRow({
   onStrike,
   onNotice,
   onRollDie,
+  rollSpent,
 }: {
   heir: DynastyHeir;
   school: 'madchen' | 'jungen';
@@ -130,6 +131,7 @@ function StrikeRow({
   onStrike: (heirId: string, targetId: string, method: SchoolStrikeMethod) => SchoolStrikeResult;
   onNotice: (message: string) => void;
   onRollDie?: (heirId: string) => void;
+  rollSpent?: boolean;
 }) {
   const [targetId, setTargetId] = useState<string>(targets[0]?.id ?? '');
   const chosen = targets.some((t) => t.id === targetId) ? targetId : targets[0]?.id ?? '';
@@ -152,7 +154,7 @@ function StrikeRow({
           >
             {targets.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} · {t.detail}
+                {t.name} · {strikeTargetDetail(t)}
               </option>
             ))}
           </select>
@@ -189,11 +191,11 @@ function StrikeRow({
         <button
           type="button"
           data-testid={`${school}-darkness-roll-${heir.id}`}
-          disabled={!elite}
+          disabled={rollSpent}
           title={
-            elite
-              ? 'Roll the darkness die — the shadow answers with 6–12.'
-              : `Only a ${eliteWord} of the Concilium Umbrae may roll the darkness die.`
+            rollSpent
+              ? 'The darkness die has answered this cycle — a Junge rolls once per cycle.'
+              : 'Roll the darkness die — the shadow answers with 6–12. Any enrolled Junge rolls, once per cycle.'
           }
           onClick={() => onRollDie(heir.id)}
           className="w-full px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
@@ -237,9 +239,20 @@ export default function SchoolStrikePanel({
           {school === 'madchen' ? 'The Strike Palette · Atlantis Mädchen' : 'The Shadow Palette · Atlantis Jungen'}
         </h3>
         <p className="text-[11px] text-[#B4A999] mt-1">
-          Anyone is fair game — citizens, beasts, pets, family, the psychiatrist himself. Four methods answer:{' '}
-          <strong className="text-[#E6C7F5]">assassinate, Zersetzung, torture, humiliate</strong>. The engine prices
-          the work; the ledger judges.
+          {school === 'madchen' ? (
+            <>
+              Anyone is fair game — citizens, beasts, pets, family, the psychiatrist. Two blades answer:{' '}
+              <strong className="text-[#E6C7F5]">assassinate and humiliate</strong>. Only a Mädchen · Elite may
+              strike. The engine prices the work; the ledger judges.
+            </>
+          ) : (
+            <>
+              Anyone is fair game — citizens, beasts, pets, family, the psychiatrist. Two blades answer:{' '}
+              <strong className="text-[#E6C7F5]">Zersetzung and torture</strong> — and only a Junge · Elite may
+              strike. Any enrolled Junge may roll the darkness die once per cycle. The engine prices the work;
+              the ledger judges.
+            </>
+          )}
         </p>
       </div>
       {notice && (
@@ -261,6 +274,7 @@ export default function SchoolStrikePanel({
             onStrike={onStrike}
             onNotice={setNotice}
             onRollDie={school === 'jungen' ? onRollDie : undefined}
+            rollSpent={school === 'jungen' && campaign.cycle === heir.jungen?.darknessRollCycle}
           />
         ))}
       </div>

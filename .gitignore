@@ -21,4 +21,4 @@ __pycache__/
 
 # Raw image-generation downloads: the tracked dsh-image-gen/*.jpg stay as cited
 # provenance sources; only the untouched dump under images/ is scratch.
-/dsh-image-gen/images/
+.dsh-image-gen/images/

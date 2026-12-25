@@ -12,6 +12,7 @@ import {
   shadowizeLight,
 } from './scene3d';
 import { CinematicOverlay } from './CinematicOverlay';
+import { ThreadGlyph } from './ThreadGlyph';
 import { disposeSceneResources } from './scene3d/disposeSceneResources';
 import { ZERSETZUNG_TECHNIQUES, zersetzungPsycheHit } from '../game/propagandaEngine';
 
@@ -131,13 +132,28 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
     auraLight.position.set(0, 1.3, 0.4);
     scene.add(auraLight);
 
-    // Shadow observers closing in.
+    // Shadow observers closing in — and one Junge of the Concilium Umbrae among
+    // them, wearing the shadow school's silhouette: the councillor rig in ink
+    // and thread-violet, no holo halo (the same fallback the world post uses).
     const shadowRigs: Array<{ rig: ReturnType<typeof buildArticulatedHumanoid>; angle: number; radius: number }> = [];
     for (let i = 0; i < 4; i += 1) {
-      const rig = buildArticulatedHumanoid({ archetype: 'shadow_agent', scale: 1.0 });
+      const isJunge = i === 3;
+      const rig = isJunge
+        ? buildArticulatedHumanoid({
+            archetype: 'councillor',
+            gender: 'male',
+            cloakColor: 0x14131c,
+            armorColor: 0x5c3a72,
+            weaponKind: 'none',
+            crestStyle: 'none',
+            hasHoloHalo: false,
+            scale: 0.96,
+          })
+        : buildArticulatedHumanoid({ archetype: 'shadow_agent', scale: 1.0 });
       const angle = (i / 4) * Math.PI * 2 + 0.4;
       rig.root.position.set(Math.cos(angle) * 4.6, 0, Math.sin(angle) * 3.4 - 0.4);
       rig.root.rotation.y = -angle + Math.PI / 2;
+      rig.root.userData.observer = isJunge ? 'jungen' : 'shadow_agent';
       scene.add(rig.root);
       shadowRigs.push({ rig, angle, radius: 4.6 });
     }
@@ -177,7 +193,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
     } else if (techniqueId === 'time_is_a_circle') {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.9, 0.05, 8, 40),
-        new THREE.MeshStandardMaterial({ color: 0xb778d6, emissive: 0x7a3aa0, emissiveIntensity: 1.0 })
+        new THREE.MeshStandardMaterial({ color: 0x5c3a72, emissive: 0x4a2c5e, emissiveIntensity: 1.0 })
       );
       ring.position.set(0, 2.3, 0.4);
       scene.add(ring);
@@ -249,7 +265,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
           whisperTimer = 0;
           vfx.spawnHitBurst({
             position: new THREE.Vector3((Math.random() - 0.5) * 2.4, 1.6 + Math.random() * 0.8, 0.4),
-            color: 0xb778d6,
+            color: 0x5c3a72,
             count: 6,
             speed: 1.1,
             duration: 0.8,
@@ -258,7 +274,7 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
         pressTimer += dt;
         if (pressTimer > 1.4) {
           pressTimer = 0;
-          targetCtrl.setState('hit', { hitColor: 0xb778d6 });
+          targetCtrl.setState('hit', { hitColor: 0x5c3a72 });
         }
       }
 
@@ -325,10 +341,19 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
   const severe = psycheHit >= FRACTURE_THRESHOLD;
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col bg-[#050407]/95">
-      <div className="flex items-center justify-between px-5 py-3 border-b border-[#3B322B]">
-        <h2 className="font-display text-lg text-[#E6C7F5]">Zersetzung — Decomposition in Progress</h2>
-        <span className="font-mono-num text-xs text-[#B778D6]">
+    <div className="fixed inset-0 z-[70] flex flex-col bg-[#10121d]/95">
+      <div className="flex items-center justify-between gap-4 px-5 py-3 border-b-2 border-[#1e1d26] shadow-[0_1px_0_#04060b]">
+        <div className="flex items-center gap-3 min-w-0">
+          <ThreadGlyph
+            height={22}
+            className="shrink-0"
+            threadColor="#4a2c5e"
+            knotColor="#22ccb8"
+            title="The thread: closed eye, needle and knot"
+          />
+          <h2 className="font-display text-lg text-[#ffcf78] truncate">Zersetzung — Decomposition in Progress</h2>
+        </div>
+        <span className="font-mono-num text-xs text-[#22ccb8]">
           {phase === 'broken' ? (severe ? 'WILL FRACTURED' : 'WILL STRAINED') : 'DECOMPOSING'} · {techniqueName} · PSYCHE −{psycheHit}
         </span>
       </div>
@@ -336,23 +361,23 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
         <div ref={containerRef} className="absolute inset-0" />
         <CinematicOverlay intensity={0.72} />
         <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none max-w-[80%] text-center">
-          <div className="bg-[#0B0A0C]/85 border border-[#3B322B] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6]">
+          <div className="bg-[#10121d]/90 border border-[#1e1d26] rounded px-3 py-1 font-mono-num text-[11px] text-[#C6BAA6] shadow-[0_1px_0_#04060b]">
             Target: {targetName} · Technique: {techniqueName}
           </div>
         </div>
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none max-w-[80%] text-center">
-          <div className="bg-[#0B0A0C]/80 border border-[#3B322B] rounded px-3 py-1 text-[10px] text-[#A39887] italic">
+          <div className="bg-[#10121d]/90 border border-[#1e1d26] border-l-2 border-l-[#22ccb8] rounded px-3 py-1 text-[10px] text-[#C6BAA6] italic shadow-[0_1px_0_#04060b]">
             {hint}
           </div>
         </div>
         {phase === 'broken' && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="bg-[#0B0A0C]/92 border-2 border-[#6E487D] rounded-lg px-8 py-5 text-center shadow-[0_0_60px_rgba(183,120,214,0.45)]">
-              <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#B778D6]">
+            <div className="bg-[#10121d]/95 border-2 border-[#1e1d26] rounded-lg px-8 py-5 text-center shadow-[0_1px_0_#04060b,0_0_60px_rgba(4,6,11,0.9)]">
+              <div className="font-mono-num text-[11px] uppercase tracking-[0.3em] text-[#22ccb8]">
                 {severe ? 'Decomposed' : 'Strained'}
               </div>
-              <div className="font-display text-2xl font-bold text-[#F5DBA0] mt-1">{targetName}</div>
-              <div className="font-mono-num text-sm text-[#F08E8E] mt-1">
+              <div className="font-display text-2xl font-bold text-[#ffcf78] mt-1">{targetName}</div>
+              <div className="font-mono-num text-sm text-[#C6BAA6] mt-1">
                 {severe
                   ? `the will fractures under ${techniqueName} (−${psycheHit} psyche)`
                   : `the will bends under ${techniqueName} (−${psycheHit} psyche)`}
@@ -361,12 +386,12 @@ export const Zersetzung3D: React.FC<Zersetzung3DProps> = ({
           </div>
         )}
       </div>
-      <div className="p-4 flex justify-center border-t border-[#3B322B]">
+      <div className="p-4 flex justify-center border-t-2 border-[#1e1d26] shadow-[0_-1px_0_#04060b]">
         <button
           type="button"
           onClick={onClose}
           disabled={phase !== 'broken'}
-          className="px-8 py-2.5 rounded bg-[#6E487D] hover:bg-[#8a5a9e] text-[#F5DBA0] font-display font-bold text-xs uppercase tracking-[0.2em] disabled:opacity-40"
+          className="px-8 py-2.5 rounded bg-[#4a2c5e] hover:bg-[#5c3a72] text-[#e6e1d8] font-display font-bold text-xs uppercase tracking-[0.2em] disabled:opacity-40"
         >
           {phase === 'broken' ? 'Leave the Apartment' : 'The decomposition proceeds…'}
         </button>

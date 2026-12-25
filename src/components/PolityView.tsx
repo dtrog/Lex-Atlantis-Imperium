@@ -29,8 +29,11 @@ import {
   DoctrinalOfficeId,
   HeirDoctrineFocus,
   ImperialLaw,
+  JungenMindRiteKind,
+  JungenMissionMethod,
   MissionType,
   OperativeRoleId,
+  SubstanceId,
   SwarmCommsChannel,
   SwarmOperationKind,
   SwarmTheaterDomain,
@@ -360,10 +363,27 @@ interface PolityViewProps {
   onExecuteMadchenExecution?: (heirId: string, targetId: string) => { ok: boolean; message: string };
   /** Wave 114 — the Atlantis Mädchen Strike Palette: assassinate / Zersetzung / torture / humiliate on any target. */
   onMadchenStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
-  /** Wave 114 — roll the Atlantis Jungen darkness die (6–12, refuses before graduation). */
+  /** Wave 114 / 116 — roll the Atlantis Jungen darkness die (6–12; any enrolled Junge, once per cycle). */
   onRollJungeDarkness?: (heirId: string) => void;
-  /** Wave 114 — the Atlantis Jungen take the same four-method Strike Palette as the Mädchen. */
+  /** Wave 114 / 116 — the Jungen's two strike methods: Zersetzung and torture, and only a Junge · Elite may strike. */
   onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
+  /** Wave 116 — seal the next mind rite in the fixed order (performJungenRite). */
+  onPerformJungenRite?: (heirId: string, kind: JungenMindRiteKind) => JungenPanelResult;
+  /** Wave 116 — add an enrolled brother to a Junge's gang (max four). */
+  onAddJungenGangBrother?: (heirId: string, brotherId: string) => JungenPanelResult;
+  /** Wave 116 — dose a Junge from the black cabinet (doseJungeVice). */
+  onDoseJungeVice?: (heirId: string, substance: SubstanceId) => JungenPanelResult;
+  /** Wave 116 — write this cycle's mission board to the save (ensureJungenMissionBoard). */
+  onEnsureJungenMissionBoard?: (jungeId: string) => JungenPanelResult;
+  /** Wave 116 — sweeten one petition so it jumps the queue (outbidJungenMission). */
+  onOutbidJungenMission?: (jungeId: string, missionId: string) => JungenPanelResult;
+  /** Wave 116 — answer the leading petition with a method for every target (resolveJungenMission). */
+  onResolveJungenMission?: (
+    jungeId: string,
+    missionId: string,
+    methods: Record<string, JungenMissionMethod>,
+    escalate: boolean
+  ) => JungenPanelResult;
   /** Wave 105 — praise, bribe or gift an heir: affinity and mood move. */
   onHeirInteract?: (heirId: string, kind: 'compliment' | 'bribe' | 'gift') => { ok: boolean; message: string };
   /** Wave 107 — the family psychiatrist: engage, dismiss or request a session. */
@@ -574,6 +594,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onMadchenStrike,
   onRollJungeDarkness,
   onJungeStrike,
+  onPerformJungenRite,
+  onAddJungenGangBrother,
+  onDoseJungeVice,
+  onEnsureJungenMissionBoard,
+  onOutbidJungenMission,
+  onResolveJungenMission,
   onHeirInteract,
   onHireFamilyPsychiatrist,
   onDismissFamilyPsychiatrist,
@@ -4913,6 +4939,12 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onTreatJungen={onTreatJungen}
               onRollJungeDarkness={onRollJungeDarkness}
               onJungeStrike={onJungeStrike}
+              onPerformJungenRite={onPerformJungenRite}
+              onAddJungenGangBrother={onAddJungenGangBrother}
+              onDoseJungeVice={onDoseJungeVice}
+              onEnsureJungenMissionBoard={onEnsureJungenMissionBoard}
+              onOutbidJungenMission={onOutbidJungenMission}
+              onResolveJungenMission={onResolveJungenMission}
             />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}

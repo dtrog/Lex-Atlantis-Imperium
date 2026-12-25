@@ -286,10 +286,24 @@ import { buyArenaWeapon, equipArenaWeapon, unequipArenaWeapon, isHybridBeast } f
 import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
-import { enrollInJungen, treatJungeDarkness } from './game/jungenEngine';
+import {
+  addJungenGangBrother,
+  enrollInJungen,
+  graduateJungenIfReady,
+  performJungenRite,
+  treatJungeDarkness,
+} from './game/jungenEngine';
+import { jungeStrike, rollJungeDarkness } from './game/jungeTargetOps';
+import { doseJungeVice } from './game/jungenOperations';
+import {
+  ensureJungenMissionBoard,
+  jungenMissionBoardLock,
+  outbidJungenMission,
+  resolveJungenMission,
+} from './game/jungenMissionBoard';
 import { performMadchenOperation, rollMadchenBloodlust, type MadchenOperationKind } from './game/madchenOperations';
 import { performMadchenExecution } from './game/madchenExecutions';
-import { jungeDarknessRollFn, jungeStrikeFn, madchenStrikeFn, type SchoolStrikeMethod } from './components/SchoolStrikePanel';
+import { madchenStrikeFn, type SchoolStrikeMethod } from './components/SchoolStrikePanel';
 import { complimentHeir, bribeHeir, giftHeir } from './game/heirInteractions';
 import { hireFamilyPsychiatrist, dismissFamilyPsychiatrist, requestFamilyIntervention } from './game/familyPsychiatrist';
 import { madchenStrikeSceneForExecution, madchenStrikeSceneForOperation, type MadchenStrikeScene } from './game/madchenStrikeCine';
@@ -369,6 +383,8 @@ import {
   GeopoliticalNewsEvent,
   HeirDoctrineFocus,
   ImperialLaw,
+  JungenMindRiteKind,
+  JungenMissionMethod,
   MissionType,
   NationState,
   Prisoner,
@@ -377,6 +393,7 @@ import {
   RaceInterventionKind,
   SpectacleInterventionEntry,
   SpectacleInterventionKind,
+  SubstanceId,
   WorldArenaLaunch,
 } from './game/types';
 import {
@@ -481,6 +498,8 @@ const GUIDE_ANCHORS = new Set([
   'domus-heir-card',
   'madchen-blood-rites',
   'madchen-operations-panel',
+  'jungen-panel',
+  'jungen-mission-board',
   'civic-instruments',
   'civic-role-panel',
 ]);
@@ -3864,10 +3883,8 @@ export default function App() {
               return { ok: res.ok, message: res.message };
             }}
             onMadchenStrike={(heirId: string, targetId: string, method: SchoolStrikeMethod) => {
-              // Wave 114 — the four-method Strike Palette (assassinate / Zersetzung /
-              // torture / humiliate) on any target: citizens, beasts, pets, family,
-              // the psychiatrist himself. The engine export madchenStrike lands in
-              // Lane B; until then the palette answers with an in-world refusal.
+              // Wave 114 — the Mädchen Strike Palette (assassinate / humiliate) on
+              // any target: citizens, beasts, pets, family, the psychiatrist.
               const strike = madchenStrikeFn();
               if (!strike) {
                 const message = 'The Strike Palette is still being drawn in the engine — the Atlantis Mädchen cannot strike yet.';
@@ -3885,28 +3902,21 @@ export default function App() {
               return { ok: res.ok, message: res.message };
             }}
             onRollJungeDarkness={(heirId: string) => {
-              // Wave 114 — the Atlantis Jungen darkness die, mirroring the
-              // Mädchen's bloodlust die. The engine export rollJungeDarkness
-              // lands in Lane A; until then the die answers in-world.
-              const roll = jungeDarknessRollFn();
-              if (!roll) {
-                showToast('The darkness die is still being carved in the engine — the Atlantis Jungen cannot roll yet.');
-                return;
-              }
-              const res = roll(campaign, heirId);
+              // Wave 116 — the Atlantis Jungen darkness die: any enrolled Junge,
+              // once per cycle (rollJungeDarkness gates both in the engine).
+              const res = rollJungeDarkness(campaign, heirId);
               if (res.ok) setCampaign(res.state);
               showToast(res.message);
             }}
             onJungeStrike={(heirId: string, targetId: string, method: SchoolStrikeMethod) => {
-              // Wave 114 — the Atlantis Jungen take the same four-method palette.
-              // The engine export jungeStrike lands in Lane A.
-              const strike = jungeStrikeFn();
-              if (!strike) {
-                const message = 'The Concilium Umbrae palette is still being drawn in the engine — the Atlantis Jungen cannot strike yet.';
+              // Wave 116 — the Jungen's two blades: Zersetzung and torture on any
+              // fair-game target; only a Junge · Elite may strike.
+              if (method !== 'zersetzung' && method !== 'torture') {
+                const message = 'The Atlantis Jungen answer only Zersetzung and torture.';
                 showToast(message);
                 return { ok: false, message };
               }
-              const res = strike(campaign, heirId, targetId, method);
+              const res = jungeStrike(campaign, heirId, targetId, method);
               if (res.ok) {
                 setCampaign(res.state);
                 showToast(res.message);
@@ -3914,6 +3924,84 @@ export default function App() {
               } else {
                 showToast(res.message);
               }
+              return { ok: res.ok, message: res.message };
+            }}
+            onPerformJungenRite={(heirId: string, kind: JungenMindRiteKind) => {
+              // Wave 116 — seal the next mind rite in the fixed order; the fourth
+              // rite plus four drills graduates him through graduateJungenIfReady.
+              const res = performJungenRite(campaign, heirId, kind);
+              if (!res.ok) {
+                showToast(res.message);
+                return { ok: false, message: res.message };
+              }
+              const graded = graduateJungenIfReady(res.state, heirId);
+              const graduatedNow = graded !== res.state;
+              setCampaign(graded);
+              audioEngine.playSealStamp();
+              const message = graduatedNow ? `${res.message} ${graded.markusBriefing ?? ''}`.trim() : res.message;
+              showToast(message);
+              return { ok: true, message };
+            }}
+            onAddJungenGangBrother={(heirId: string, brotherId: string) => {
+              // Wave 116 — a Junge's gang, at most four brothers.
+              const res = addJungenGangBrother(campaign, heirId, brotherId);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playClick();
+              }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onDoseJungeVice={(heirId: string, substance: SubstanceId) => {
+              // Wave 116 — one dose per cycle from the black cabinet.
+              const res = doseJungeVice(campaign, heirId, substance);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playClick();
+              }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onEnsureJungenMissionBoard={(jungeId: string) => {
+              // Wave 116 — write this cycle's four petitions to the save.
+              const ensured = ensureJungenMissionBoard(campaign, jungeId);
+              if (ensured.created) {
+                setCampaign(ensured.state);
+                audioEngine.playSealStamp();
+                const message = `The mission board is drawn for the cycle: ${ensured.offers.length} petitions wait on the purse.`;
+                showToast(message);
+                return { ok: true, message };
+              }
+              const message =
+                ensured.offers.length > 0
+                  ? `The mission board already stands for this cycle — ${ensured.offers.length} petitions wait on the purse.`
+                  : jungenMissionBoardLock(campaign, jungeId).reason || 'The board could not be drawn.';
+              showToast(message);
+              return { ok: false, message };
+            }}
+            onOutbidJungenMission={(jungeId: string, missionId: string) => {
+              // Wave 116 — sweeten one petition so it jumps the patronage queue.
+              const res = outbidJungenMission(campaign, jungeId, missionId);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playClick();
+              }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onResolveJungenMission={(
+              jungeId: string,
+              missionId: string,
+              methods: Record<string, JungenMissionMethod>,
+              escalate: boolean
+            ) => {
+              // Wave 116 — answer the leading petition with a method for every target.
+              const res = resolveJungenMission(campaign, jungeId, missionId, methods, { escalate });
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playSealStamp();
+              }
+              showToast(res.message);
               return { ok: res.ok, message: res.message };
             }}
             onSpawnOperative={(roleId) => {

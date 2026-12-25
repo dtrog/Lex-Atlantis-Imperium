@@ -106,6 +106,7 @@ import {
   madchenYardTrainerLine,
 } from '../game/madchenYardStory';
 import { jungenUmbraBlurb, jungenUmbraStatsLine } from '../game/jungenStory';
+import { drawThreadGlyph } from './ThreadGlyph';
 import { cityMoodLine, cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
 import { BROKERS_SCALE_COPY, BROKERS_SCALE_NAME } from '../game/worldRites';
 import {
@@ -520,7 +521,8 @@ const JUNGEN_UMBRA_SITE = { x: 9.78, z: 11.8 } as const;
 const JUNGEN_UMBRA_MODEL_URL = '/models/jungen_umbra.glb';
 const JUNGEN_UMBRA_NAME = 'Junge Umbra';
 const JUNGEN_UMBRA_SUBTITLE = 'Concilium Umbrae · Shadow-Council Aspirant';
-const JUNGEN_UMBRA_LABEL_COLOR = '#B58AD9';
+/** Wave 116: the Junge label's badge and subtitle wear the doctrine thread-teal. */
+const JUNGEN_UMBRA_LABEL_COLOR = '#22ccb8';
 
 /** District/venue labels stay visible at any distance; actor labels are close-up only. */
 function isDistrictLabel(title: string): boolean {
@@ -6623,8 +6625,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     jungenPostGroup.position.set(JUNGEN_UMBRA_SITE.x, 0, JUNGEN_UMBRA_SITE.z);
 
     const jungenBasaltMat = createSurfaceMat(0x14131c, 0.9, 0.06);
-    const jungenThreadMat = new THREE.MeshBasicMaterial({ color: 0x7b4fa6 });
-    const jungenThreadDarkMat = createSurfaceMat(0x3f2a52, 0.82, 0.08);
+    const jungenThreadMat = new THREE.MeshBasicMaterial({ color: 0x5c3a72 });
+    const jungenThreadDarkMat = createSurfaceMat(0x4a2c5e, 0.82, 0.08);
 
     // Low basalt watch-post dais (0.84 × 0.7 m clears the 0.751 × 0.652 m
     // figure footprint): a shadow-violet thread inlay and a wound spool.
@@ -6654,10 +6656,32 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       flange.position.set(-0.3, flangeY, -0.24);
       jungenPostGroup.add(flange);
     }
-    const jungenSigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), jungenThreadMat);
+    // Wave 116 — the thread seal replaces the old octahedron sigil: the same
+    // closed eye / needle / knot glyph as the panel and the Zersetzung overlay,
+    // painted onto a canvas with drawThreadGlyph (thread-violet, cyan knot) and
+    // hung above the dais corner facing the camera. No new geometry.
+    const jungenSigilCanvas = document.createElement('canvas');
+    jungenSigilCanvas.width = 384;
+    jungenSigilCanvas.height = 160;
+    const jungenSigilCtx = jungenSigilCanvas.getContext('2d');
+    if (jungenSigilCtx) {
+      drawThreadGlyph(jungenSigilCtx, 384, 160, { thread: '#5c3a72', knot: '#22ccb8' });
+    }
+    const jungenSigilTexture = new THREE.CanvasTexture(jungenSigilCanvas);
+    jungenSigilTexture.colorSpace = THREE.SRGBColorSpace;
+    jungenSigilTexture.minFilter = THREE.LinearFilter;
+    const jungenSigilMaterial = new THREE.SpriteMaterial({
+      map: jungenSigilTexture,
+      transparent: true,
+      depthWrite: false,
+    });
+    const jungenSigil = new THREE.Sprite(jungenSigilMaterial);
+    jungenSigil.name = 'jungen_thread_sigil';
     jungenSigil.position.set(0.32, 0.36, -0.26);
-    jungenSigil.scale.set(1, 1.4, 0.4);
+    jungenSigil.scale.set(0.24, 0.1, 1);
     jungenPostGroup.add(jungenSigil);
+    staticTextures.push(jungenSigilTexture);
+    staticSpriteMats.push(jungenSigilMaterial);
 
     // The Junge: the Blender-built jungen_umbra.glb swaps into this slot.
     const jungenUmbraSlot = new THREE.Group();

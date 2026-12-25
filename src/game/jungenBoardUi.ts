@@ -258,6 +258,8 @@ export interface JungenBoardView {
   /** Queue order, highest bid first. Empty until the Junge has earned Elite. */
   offers: JungenBoardOfferView[];
   leaderId: string | null;
+  /** True when this cycle's board has been written to the save (ensureJungenMissionBoard). */
+  boardDrawn: boolean;
   resolvedCount: number;
   total: number;
   perks: JungenMissionPerkId[];
@@ -305,6 +307,7 @@ export function jungenBoardView(campaign: CampaignState, jungeId: string): Junge
     heat: heirJungenHeat(heir),
     offers,
     leaderId: queue.length > 0 ? queue[0].id : null,
+    boardDrawn: Boolean(current && Array.isArray(board?.offers) && board!.offers!.length > 0),
     resolvedCount: resolutions.length,
     total: queue.length,
     perks,
