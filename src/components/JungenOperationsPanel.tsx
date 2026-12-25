@@ -452,7 +452,7 @@ export default function JungenOperationsPanel({
   campaign: CampaignState;
   onEnrollJungen?: (heirId: string) => JungenPanelResult;
   onTreatJungen?: (heirId: string) => JungenPanelResult;
-  /** Wave 114 / 116 — roll the Jungen darkness die (6–12; any enrolled Junge, once per cycle). */
+  /** Wave 114 / 116 — roll the Jungen darkness die (6–12; any enrolled Junge, repeatable within the cycle). */
   onRollJungeDarkness?: (heirId: string) => void;
   /** Wave 114 / 116 — order a strike: the Jungen answer only Zersetzung and torture, and only a Junge · Elite may strike. */
   onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => SchoolStrikeResult;

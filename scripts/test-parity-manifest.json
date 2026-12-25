@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 280,
-    "registeredCases": 2924,
-    "assertCallsRaw": 28250,
-    "assertCallsLexical": 28250,
-    "logicalCases": 2924
+    "files": 283,
+    "registeredCases": 2962,
+    "assertCallsRaw": 28657,
+    "assertCallsLexical": 28657,
+    "logicalCases": 2962
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -2806,9 +2806,33 @@
       "logicalCaseCount": 14,
       "registeredCaseCount": 14
     },
+    "src/game/jungenBoardUi.test.ts": {
+      "assertCallsRaw": 164,
+      "assertCallsLexical": 164,
+      "caseNames": [
+        "strikeTargetKindLabel maps every engine target kind, with a Citizen fallback",
+        "strikeTargetDetail prefers an explicit detail and otherwise falls back to target.kind",
+        "jungenRiteSteps lists the four rites in the engine order with rise and the next one only",
+        "sealing a rite through the engine moves the next marker and darkens the Junge by its rise",
+        "nextJungenRite is null for a boy not of the school and for a graduated Junge",
+        "jungenGraduationHint is null outside the school and names the next rite while drilling",
+        "jungenGraduationHint says ready once four rites and four drills are done, else reports the gap",
+        "jungenDoseOptions returns the three-dose tray in order with the engine’s own specs",
+        "jungenDoseOptions prices each dose as round(price × darkness / 20) and mirrors doseJungeVice toasts",
+        "jungenGangView shows the current gang, max four, and only free enrolled brothers as eligible",
+        "jungenBoardView locks the board before graduation and names the engine reason",
+        "jungenBoardView ranks the queue by the purse, marks only the leader servable, and prices the outbid",
+        "jungenBoardView reports boardDrawn once ensureJungenMissionBoard writes the cycle",
+        "outbidJungenMission moves the sweetened petition to the head of the view",
+        "defaultJungenMissionMethods starts every target on talk and returns a fresh map each call",
+        "resolveJungenMission attaches the engine resolution and marks the offer answered"
+      ],
+      "logicalCaseCount": 16,
+      "registeredCaseCount": 16
+    },
     "src/game/jungenCareer.test.ts": {
-      "assertCallsRaw": 56,
-      "assertCallsLexical": 56,
+      "assertCallsRaw": 60,
+      "assertCallsLexical": 60,
       "caseNames": [
         "normalizeJungenRecord round-trips the mission board and drops a malformed one",
         "an answered petition stays answered after a reload",
@@ -2816,7 +2840,7 @@
         "the psychiatrist needs a hire, sits once per cycle and still stops at four sessions",
         "a landed torture kills through the sentient ledger and the consort grieves +15",
         "a landed zersetzung leaves trauma and the consort grieves +6",
-        "the darkness die is rolled once per cycle and a target struck once per cycle",
+        "the darkness die may be rolled again in the same cycle, and a target struck only once",
         "the gang takes at most four brothers and refuses a fifth",
         "a seizure commits the broken citizen to the Asylum and unhires the psychiatrist",
         "forged and legacy Jungen saves: a graduate below four drills is refused, a legacy graduate keeps his mark"
@@ -2886,6 +2910,27 @@
       "logicalCaseCount": 12,
       "registeredCaseCount": 12
     },
+    "src/game/jungenPalette.test.ts": {
+      "assertCallsRaw": 139,
+      "assertCallsLexical": 139,
+      "caseNames": [
+        "palette constants are the doctrine hexes",
+        "banned-colour guard catches hex, 0x, rgb/rgba and lets the thread palette through",
+        "assertJungenColour passes thread tokens and throws a useful message on banned colours",
+        "findBannedJungenColours finds every banned literal in a source string",
+        "every JUNGEN_SHADOW_TIER resolves to a doctrine thread dye",
+        "darkness values cross the tier thresholds at 25 / 50 / 75 / 85",
+        "ThreadGlyph renders a pure, themeable SVG: closed eye + needle + knot without ids",
+        "drawThreadGlyph paints the same six paths on a canvas with thread-violet and the cyan knot",
+        "Jungen panels and the Zersetzung overlay carry the thread palette and no banned colour",
+        "the darkness meter is a shadow-violet to basalt gradient with an ink bar, cyan sliver, tier label and a ThreadGlyph marker at 85%",
+        "SchoolStrikePanel keeps every Mädchen literal byte-identical and paints only the Jungen branch shadow-violet",
+        "Zersetzung overlay: ink panel, basalt border, soot shadow, warm speaker label, cyan whisper-tail, shadow-violet burst and one Junge among the observers",
+        "world dais: thread seal replaces the octahedron, keeps the light-touch footprint and palette"
+      ],
+      "logicalCaseCount": 13,
+      "registeredCaseCount": 13
+    },
     "src/game/jungenStage.test.ts": {
       "assertCallsRaw": 51,
       "assertCallsLexical": 51,
@@ -2915,6 +2960,22 @@
       ],
       "logicalCaseCount": 10,
       "registeredCaseCount": 10
+    },
+    "src/game/jungenUi.test.ts": {
+      "assertCallsRaw": 78,
+      "assertCallsLexical": 78,
+      "caseNames": [
+        "the panel renders four ordered rites with rise values and a next-rite button for the first one",
+        "sealing a rite flips its span to sealed and moves the next-rite button along",
+        "a graduation-ready Junge is told so in the hint",
+        "the gang block shows the current member count and adds an eligible enrolled brother",
+        "the dosing tray renders three substances, their cost, and closes after a dose",
+        "the mission board renders for a graduate, locks the fresh Junge, and shows answered petitions",
+        "the Shadow Palette lists readable target kinds, only the two Junge blades, and the dice stay open to any enrolled Junge",
+        "the stale Jungen copy is gone: five methods no longer promised, no psychiatrist “himself”, two blades per school"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
     },
     "src/game/languageForgeEngine.test.ts": {
       "assertCallsRaw": 18,
@@ -3771,8 +3832,8 @@
       "registeredCaseCount": 20
     },
     "src/game/progressionGuide.test.ts": {
-      "assertCallsRaw": 133,
-      "assertCallsLexical": 133,
+      "assertCallsRaw": 155,
+      "assertCallsLexical": 155,
       "caseNames": [
         "a new campaign starts with the vetting objective",
         "objectives complete as the campaign advances (first_arena uses gladiatorWins)",
@@ -3782,10 +3843,11 @@
         "W2-KINDS-02 — the Broker's Scale objective is shown until the last result paid coin",
         "W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domus Hub",
         "W2-ONBOARD-01: the requirement text lives in the guide title because the detail is hidden below 1024px",
-        "W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and the hunger hint names the next threshold"
+        "W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and the hunger hint names the next threshold",
+        "Wave 116 — a Stage-4 son with the mind for the shadow school is guided to enrol him"
       ],
-      "logicalCaseCount": 9,
-      "registeredCaseCount": 9
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
     },
     "src/game/progressionGuideLayers.test.ts": {
       "assertCallsRaw": 86,

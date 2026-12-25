@@ -6624,7 +6624,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     jungenPostGroup.name = 'jungen_umbra_post';
     jungenPostGroup.position.set(JUNGEN_UMBRA_SITE.x, 0, JUNGEN_UMBRA_SITE.z);
 
-    const jungenBasaltMat = createSurfaceMat(0x14131c, 0.9, 0.06);
+    const jungenBasaltMat = createSurfaceMat(0x10121d, 0.9, 0.06);
     const jungenThreadMat = new THREE.MeshBasicMaterial({ color: 0x5c3a72 });
     const jungenThreadDarkMat = createSurfaceMat(0x4a2c5e, 0.82, 0.08);
 

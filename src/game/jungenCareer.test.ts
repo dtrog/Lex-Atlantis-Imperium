@@ -217,14 +217,22 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(res.outcome?.removed, false, 'not removed while the mind holds');
     assert.equal(res.state.spouseState?.grievance, Math.min(100, grief0 + 6), 'the consort grieves +6');
   }],
-  ['the darkness die is rolled once per cycle and a target struck once per cycle', () => {
+  ['the darkness die may be rolled again in the same cycle, and a target struck only once', () => {
     const c = baseCampaign();
+    const before = heirJungenDarkness(c.dynasty.heirs[0]);
     const first = rollJungeDarkness(c, 'heir_j');
     assert.equal(first.ok, true);
     const second = rollJungeDarkness(first.state, 'heir_j');
-    assert.equal(second.ok, false, 'one roll per cycle');
-    assert.match(second.message, /already rolled/);
-    const next = rollJungeDarkness({ ...first.state, cycle: first.state.cycle + 1 }, 'heir_j');
+    assert.equal(second.ok, true, 'the darkness die keeps rolling within the cycle');
+    assert.ok(second.roll >= 6 && second.roll <= 12, 'the repeat roll stays in 6..12');
+    assert.notEqual(second.roll, first.roll, 'each roll in the cycle takes the next seed');
+    const afterTwo = second.state.dynasty.heirs.find((h) => h.id === 'heir_j');
+    assert.equal(heirJungenDarkness(afterTwo), Math.min(100, before + first.roll + second.roll), 'both rolls book into darkness');
+    const third = rollJungeDarkness(second.state, 'heir_j');
+    assert.equal(third.ok, true, 'there is no per-cycle roll cap');
+    const reloaded = rollJungeDarkness(normalizeCampaign(second.state), 'heir_j');
+    assert.equal(reloaded.roll, third.roll, 'the roll counter survives a reload');
+    const next = rollJungeDarkness({ ...third.state, cycle: third.state.cycle + 1 }, 'heir_j');
     assert.equal(next.ok, true, 'the next cycle rolls again');
     const agent = c.autonomousAgents[0];
     const landed = landedAt(c, agent.id, 'zersetzung');

@@ -12,7 +12,7 @@
     {
       "key": "sky",
       "file": "public/textures/living-atmosphere/aether-eclipse-sky.jpg",
-      "source": "dsh-image-gen/image-9f973c45.jpg",
+      "source": ".dsh-image-gen/image-9f973c45.jpg",
       "mime": "image/jpeg",
       "width": 2048,
       "height": 1024,
@@ -28,7 +28,7 @@
     {
       "key": "water",
       "file": "public/textures/living-atmosphere/tidal-caustics.jpg",
-      "source": "dsh-image-gen/image-692cc4ed.jpg",
+      "source": ".dsh-image-gen/image-692cc4ed.jpg",
       "mime": "image/jpeg",
       "width": 1024,
       "height": 1024,
@@ -44,7 +44,7 @@
     {
       "key": "aquila",
       "file": "public/textures/living-atmosphere/aquila-hologram.png",
-      "source": "dsh-image-gen/image-bc621f61.jpg",
+      "source": ".dsh-image-gen/image-bc621f61.jpg",
       "mime": "image/png",
       "width": 1024,
       "height": 1024,

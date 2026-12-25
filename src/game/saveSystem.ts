@@ -1715,6 +1715,9 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
     ...(typeof value.darknessRollCycle === 'number' && Number.isFinite(value.darknessRollCycle)
       ? { darknessRollCycle: Math.max(0, Math.floor(value.darknessRollCycle)) }
       : {}),
+    ...(typeof value.darknessRollCount === 'number' && Number.isFinite(value.darknessRollCount)
+      ? { darknessRollCount: Math.max(0, Math.floor(value.darknessRollCount)) }
+      : {}),
     ...(Object.keys(lastStrikeCycle).length > 0 ? { lastStrikeCycle } : {}),
     ...(missionBoard ? { missionBoard } : {}),
   };

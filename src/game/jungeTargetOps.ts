@@ -15,8 +15,11 @@
  *    `consumeSentient` for kills, relationship ledgers, and
  *    `propagandaBelief` for Zersetzung.
  *
- * Both rolls are deterministic: `hashUnit` over the campaign cycle, the heir
- * and the action — the same state yields the same die.
+ * The die is deterministic: `hashUnit` over the campaign cycle, the heir,
+ * the action and how many times he has already rolled this cycle — the same
+ * state yields the same die. Like the Mädchen bloodlust roll it may be rolled
+ * again within the same cycle (each roll takes the next seed off the counter),
+ * so the player can speed the shadow up instead of waiting for the next cycle.
  */
 
 import type {
@@ -192,6 +195,8 @@ function updateHeir(
  * The Jungen darkness die: a seeded 6–12 rise (the mirror of the Atlantis
  * Mädchen bloodlust die), applied through `addJungenDarkness`. Refused —
  * state untouched — unless the heir is enrolled in the Atlantis Jungen.
+ * May be rolled again within the same cycle (mirroring `rollMadchenBloodlust`):
+ * the per-cycle roll counter moves the seed on, so repeats do not repeat the die.
  */
 export function rollJungeDarkness(
   campaign: CampaignState,
@@ -211,26 +216,23 @@ export function rollJungeDarkness(
     };
   }
   const cycle = finiteCycle(campaign.cycle);
-  if (heir.jungen.darknessRollCycle === cycle) {
-    return {
-      state: campaign,
-      ok: false,
-      roll: 0,
-      message: heir.name + ' has already rolled the darkness die this cycle.',
-    };
-  }
+  // A legacy save with a darknessRollCycle but no counter has already rolled
+  // once this cycle, so its next roll takes the second seed (never a repeat).
+  const rollsThisCycle =
+    heir.jungen.darknessRollCycle === cycle ? (heir.jungen.darknessRollCount ?? 1) : 0;
   const forced = opts?.unit;
+  const seed = `${cycle}|${heirId}|junge-darkness-roll`;
   const rawUnit =
     typeof forced === 'number' && Number.isFinite(forced)
       ? forced
-      : hashUnit(`${cycle}|${heirId}|junge-darkness-roll`);
+      : hashUnit(rollsThisCycle === 0 ? seed : `${seed}|${rollsThisCycle}`);
   const unit = Math.max(0, Math.min(0.999999, rawUnit));
   const roll = 6 + Math.floor(unit * 7);
   const before = heirJungenDarkness(heir);
   const state = addJungenDarkness(campaign, heirId, roll);
   const rolled = updateHeir(state, heirId, (h) => ({
     ...h,
-    jungen: { ...h.jungen!, darknessRollCycle: cycle },
+    jungen: { ...h.jungen!, darknessRollCycle: cycle, darknessRollCount: rollsThisCycle + 1 },
   }));
   const after = heirJungenDarkness(state.dynasty.heirs.find((h) => h.id === heirId));
   return {

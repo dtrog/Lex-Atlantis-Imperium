@@ -3903,7 +3903,7 @@ export default function App() {
             }}
             onRollJungeDarkness={(heirId: string) => {
               // Wave 116 — the Atlantis Jungen darkness die: any enrolled Junge,
-              // once per cycle (rollJungeDarkness gates both in the engine).
+              // repeatable within a cycle like the Mädchen bloodlust roll.
               const res = rollJungeDarkness(campaign, heirId);
               if (res.ok) setCampaign(res.state);
               showToast(res.message);

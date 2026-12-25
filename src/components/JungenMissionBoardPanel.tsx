@@ -24,6 +24,7 @@ import {
   type JungenBoardOfferView,
 } from '../game/jungenBoardUi';
 import { jungenRankLabel } from '../game/jungenEngine';
+import { ThreadGlyph } from './ThreadGlyph';
 
 export type JungenBoardPanelResult = { ok: boolean; message: string } | void;
 
@@ -80,17 +81,17 @@ function OfferCard({
       data-testid={`jungen-board-offer-${offer.id}`}
       data-board-state={resolved ? 'resolved' : view.leading ? 'leading' : 'queued'}
       className={`rounded border p-2.5 space-y-2 ${
-        view.leading ? 'border-[#D4A44A] bg-[#1B1710]' : 'border-[#3A2B36] bg-[#130F16]'
+        view.leading ? 'border-[#22ccb8] bg-[#1e1d26]' : 'border-[#5c3a72]/50 bg-[#10121d]'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span data-testid={`jungen-board-rank-${offer.id}`} className="text-[10px] font-mono-num text-[#F5DBA0]">
+        <span data-testid={`jungen-board-rank-${offer.id}`} className="text-[10px] font-mono-num text-[#22ccb8]">
           #{view.rank} · {statusText}
         </span>
         <span className="text-[10px] uppercase tracking-wider text-[#B4A999]">
           {patronLabel(offer.patronClass)} · {offer.patronName}
         </span>
-        <span data-testid={`jungen-board-bid-${offer.id}`} className="ml-auto text-[10px] font-mono-num text-[#F5DBA0]">
+        <span data-testid={`jungen-board-bid-${offer.id}`} className="ml-auto text-[10px] font-mono-num text-[#EAE1D0]">
           Bid {view.bid} DA{offer.sweetener ? ` (sweetened +${offer.sweetener})` : ''}
         </span>
       </div>
@@ -110,7 +111,7 @@ function OfferCard({
               <span className="text-[#EAE1D0]">
                 {target.name} · {target.role} · resolve {target.resolve}
               </span>
-              <label className="ml-auto flex items-center gap-1.5 text-[10px] font-display uppercase tracking-wider text-[#C89B54]">
+              <label className="ml-auto flex items-center gap-1.5 text-[10px] font-display uppercase tracking-wider text-[#22ccb8]">
                 Method&nbsp;
                 <select
                   data-testid={`jungen-board-method-${offer.id}-${target.id}`}
@@ -121,7 +122,7 @@ function OfferCard({
                     const next = ev.target.value as JungenMissionMethod;
                     setMethods((prev) => ({ ...prev, [target.id]: next }));
                   }}
-                  className="bg-[#120F14] border border-[#4A3E33] rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
+                  className="bg-[#10121d] border border-[#5c3a72]/60 rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
                 >
                   {JUNGEN_MISSION_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -147,7 +148,7 @@ function OfferCard({
       {view.resolution && (
         <p
           data-testid={`jungen-board-resolution-${offer.id}`}
-          className="text-[11px] text-[#89D7A6] border-l-2 border-[#89D7A6] pl-2"
+          className="text-[11px] text-[#22ccb8] border-l-2 border-[#22ccb8] pl-2"
         >
           {view.resolution.summary}
         </p>
@@ -169,7 +170,7 @@ function OfferCard({
               const res = onOutbid(jungeId, offer.id);
               if (res) onNotice(res.message);
             }}
-            className="px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A] disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 rounded border border-[#5c3a72] bg-[#10121d] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Outbid · +{view.shortfall} DA
           </button>
@@ -184,14 +185,14 @@ function OfferCard({
               const res = onResolve(jungeId, offer.id, methods, escalate);
               if (res) onNotice(res.message);
             }}
-            className="ml-auto px-2.5 py-1 rounded border border-[#D4A44A] bg-[#3A2916] text-[#FFE3AC] text-[10px] font-display uppercase tracking-wider hover:bg-[#4C361B] disabled:opacity-40 disabled:cursor-not-allowed"
+            className="ml-auto px-2.5 py-1 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:bg-[#5c3a72] hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Answer with the chosen methods
           </button>
         )}
       </div>
       {!resolved && !view.canServe && view.serveReason && (
-        <p data-testid={`jungen-board-serve-reason-${offer.id}`} className="text-[10px] text-[#E6B58C]">
+        <p data-testid={`jungen-board-serve-reason-${offer.id}`} className="text-[10px] text-[#ffcf78]">
           {view.serveReason}
         </p>
       )}
@@ -224,17 +225,17 @@ function BoardJungeCard({
   return (
     <div
       data-testid={`jungen-board-junge-${heir.id}`}
-      className="rounded border border-[#3A2B36] bg-[#0F0C12] p-3 space-y-2"
+      className="rounded border border-[#5c3a72]/50 bg-[#1e1d26] p-3 space-y-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <strong className="font-display text-sm text-[#EAE1D0]">{heir.name}</strong>
         <span className="text-[10px] uppercase tracking-wider text-[#B4A999]">{rank}</span>
-        <span data-testid={`jungen-board-heat-${heir.id}`} className="ml-auto text-[10px] font-mono-num text-[#E6B58C]">
+        <span data-testid={`jungen-board-heat-${heir.id}`} className="ml-auto text-[10px] font-mono-num text-[#ffcf78]">
           Heat {view.heat}/{JUNGEN_MISSION_HEAT_MAX}
         </span>
       </div>
       {!view.lock.ok ? (
-        <p data-testid={`jungen-board-lock-${heir.id}`} className="text-[10px] text-[#E6B58C]">
+        <p data-testid={`jungen-board-lock-${heir.id}`} className="text-[10px] text-[#ffcf78]">
           {view.lock.reason}
         </p>
       ) : (
@@ -242,7 +243,7 @@ function BoardJungeCard({
           <div className="flex flex-wrap items-center gap-2">
             {onEnsure ? (
               view.boardDrawn ? (
-                <span data-testid={`jungen-board-drawn-${heir.id}`} className="text-[10px] font-mono-num text-[#89D7A6]">
+                <span data-testid={`jungen-board-drawn-${heir.id}`} className="text-[10px] font-mono-num text-[#22ccb8]">
                   Board drawn for cycle {campaign.cycle} · {view.resolvedCount}/{view.total} answered
                 </span>
               ) : (
@@ -253,7 +254,7 @@ function BoardJungeCard({
                     const res = onEnsure(heir.id);
                     if (res) onNotice(res.message);
                   }}
-                  className="px-2.5 py-1 rounded border border-[#7A5630] bg-[#231710] text-[#F5DBA0] text-[10px] font-display uppercase tracking-wider hover:border-[#D4A44A]"
+                  className="px-2.5 py-1 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] hover:bg-[#5c3a72]"
                 >
                   Draw the board · cycle {campaign.cycle}
                 </button>
@@ -271,7 +272,7 @@ function BoardJungeCard({
                   key={perk}
                   data-testid={`jungen-board-perk-${heir.id}-${perk}`}
                   title={(JUNGEN_MISSION_PERKS as Record<string, { description?: string }>)[perk]?.description ?? ''}
-                  className="px-1.5 py-0.5 rounded border border-[#8E6B36] bg-[#252014] text-[10px] font-display uppercase tracking-wider text-[#F5DBA0]"
+                  className="px-1.5 py-0.5 rounded border border-[#5c3a72] bg-[#10121d] text-[10px] font-display uppercase tracking-wider text-[#22ccb8]"
                 >
                   {(JUNGEN_MISSION_PERKS as Record<string, { label?: string }>)[perk]?.label ?? perk}
                 </span>
@@ -321,21 +322,30 @@ export default function JungenMissionBoardPanel({
   return (
     <section
       data-testid="jungen-mission-board"
-      className="gothic-panel rounded-lg p-4 space-y-3 border border-[#5C3148]"
+      className="gothic-panel rounded-lg p-4 space-y-3 border border-[#5c3a72] bg-[#10121d]"
     >
       <div>
-        <h3 className="font-display text-sm uppercase tracking-wider text-[#F5DBA0]">
-          The Mission Board · Atlantis Jungen
-        </h3>
+        <div className="flex items-center gap-2">
+          <ThreadGlyph
+            height={18}
+            className="shrink-0"
+            threadColor="#5c3a72"
+            knotColor="#22ccb8"
+            title="The thread: closed eye, needle and knot"
+          />
+          <h3 className="font-display text-sm uppercase tracking-wider text-[#EAE1D0]">
+            The Mission Board · Atlantis Jungen
+          </h3>
+        </div>
         <p className="text-[11px] text-[#C7B89D] mt-1">
           The Concilium Umbrae's petitions, four to a cycle: an Authority errand, a rival's dirty work, a
           neighbour's grudge. The purse decides the queue — sweeten a bid to jump it, then answer the leading
-          petition with a method for every target. Only a <strong className="text-[#F5DBA0]">Junge · Elite</strong>{' '}
+          petition with a method for every target. Only a <strong className="text-[#22ccb8]">Junge · Elite</strong>{' '}
           may serve; the board keeps his heat, and the city remembers every answered name.
         </p>
       </div>
       {notice && (
-        <p data-testid="jungen-board-notice" className="text-xs text-[#F5DBA0] border-l-2 border-[#D4A44A] pl-2">
+        <p data-testid="jungen-board-notice" className="text-xs text-[#EAE1D0] border-l-2 border-[#22ccb8] pl-2">
           {notice}
         </p>
       )}

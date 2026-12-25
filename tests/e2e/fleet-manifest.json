@@ -1,14 +1,14 @@
 {
  "schema": 1,
  "generated": "2026-12-25",
- "note": "Current tests/e2e/*.mjs fleet after the Wave 93 retirement. Keep in sync when adding/removing files; see tests/e2e/README.md.",
+ "note": "Current tests/e2e/*.mjs fleet. Wave 116 Lane E registered the four orphan scripts and added jungen-shadow-proof.mjs + fleet-manifest.test.mjs; node --test tests/e2e/fleet-manifest.test.mjs fails when disk, counts or the README drift apart.",
  "counts": {
-  "total": 71,
+  "total": 77,
   "suites": 7,
-  "harness": 5,
+  "harness": 6,
   "manifest": 1,
-  "selftest": 1,
-  "focused": 57,
+  "selftest": 2,
+  "focused": 61,
   "registeredTests": 248
  },
  "registeredTestsBySuite": {
@@ -392,6 +392,37 @@
    "file": "madchen-strike-cinematic.mjs",
    "kind": "focused",
    "group": "arena-theatre"
+  },
+  {
+   "file": "arena-cinematic-wait.mjs",
+   "kind": "harness",
+   "purpose": "shared continuous in-page rAF sampler for arena verdict cinematics (Slay/Humiliate stage transitions), installed before the thumb click"
+  },
+  {
+   "file": "arena-verdict-auto.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "immersive-cast-arena-t54.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "immersive-cast-face-pass-t85.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "jungen-shadow-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "fleet-manifest.test.mjs",
+   "kind": "selftest",
+   "purpose": "node:test honest-fleet self-test: disk tests/e2e/*.mjs, fleet-manifest.json counts and README inventory/group lists must agree (no browser)",
+   "runner": "node --test tests/e2e/fleet-manifest.test.mjs"
   }
  ]
 }

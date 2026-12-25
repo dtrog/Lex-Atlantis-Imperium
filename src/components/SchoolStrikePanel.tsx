@@ -122,7 +122,6 @@ function StrikeRow({
   onStrike,
   onNotice,
   onRollDie,
-  rollSpent,
 }: {
   heir: DynastyHeir;
   school: 'madchen' | 'jungen';
@@ -131,12 +130,15 @@ function StrikeRow({
   onStrike: (heirId: string, targetId: string, method: SchoolStrikeMethod) => SchoolStrikeResult;
   onNotice: (message: string) => void;
   onRollDie?: (heirId: string) => void;
-  rollSpent?: boolean;
 }) {
   const [targetId, setTargetId] = useState<string>(targets[0]?.id ?? '');
   const chosen = targets.some((t) => t.id === targetId) ? targetId : targets[0]?.id ?? '';
   const eliteWord = school === 'madchen' ? 'Mädchen · Elite' : 'Junge · Elite';
   const rankWord = school === 'madchen' ? 'Mädchen' : 'Junge';
+  // SCHOOL_METHODS holds the engine's singular school key ('junge'); the panel
+  // prop is the plural surface name ('jungen'). Translate once so the Junge
+  // blades (torture, zersetzung) actually render for the shadow school.
+  const methodSchool = school === 'jungen' ? 'junge' : 'madchen';
   return (
     <div
       className={
@@ -179,7 +181,7 @@ function StrikeRow({
         </label>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        {SCHOOL_METHODS.filter((m) => m.schools === school).map((m) => (
+        {SCHOOL_METHODS.filter((m) => m.schools === methodSchool).map((m) => (
           <button
             key={m.id}
             type="button"
@@ -213,12 +215,7 @@ function StrikeRow({
         <button
           type="button"
           data-testid={`${school}-darkness-roll-${heir.id}`}
-          disabled={rollSpent}
-          title={
-            rollSpent
-              ? 'The darkness die has answered this cycle — a Junge rolls once per cycle.'
-              : 'Roll the darkness die — the shadow answers with 6–12. Any enrolled Junge rolls, once per cycle.'
-          }
+          title="Roll the darkness die — the shadow answers with 6–12. Any enrolled Junge may keep rolling within the cycle."
           onClick={() => onRollDie(heir.id)}
           className="w-full px-2.5 py-1 rounded border border-[#5c3a72] bg-[#4a2c5e] text-[#EAE1D0] text-[10px] font-display uppercase tracking-wider hover:border-[#22ccb8] hover:bg-[#5c3a72] disabled:opacity-40 disabled:cursor-not-allowed"
         >
@@ -279,7 +276,7 @@ export default function SchoolStrikePanel({
             <>
               Anyone is fair game — citizens, beasts, pets, family, the psychiatrist. Two blades answer:{' '}
               <strong className="text-[#22ccb8]">Zersetzung and torture</strong> — and only a Junge · Elite may
-              strike. Any enrolled Junge may roll the darkness die once per cycle. The engine prices the work;
+              strike. Any enrolled Junge may roll the darkness die as often as he likes within a cycle. The engine prices the work;
               the ledger judges.
             </>
           )}
@@ -308,7 +305,6 @@ export default function SchoolStrikePanel({
             onStrike={onStrike}
             onNotice={setNotice}
             onRollDie={school === 'jungen' ? onRollDie : undefined}
-            rollSpent={school === 'jungen' && campaign.cycle === heir.jungen?.darknessRollCycle}
           />
         ))}
       </div>

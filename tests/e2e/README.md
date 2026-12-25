@@ -4,9 +4,10 @@ Real-browser proofs for Lex Atlantis: Imperium: the AppDriver spawns the real Ex
 ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs, DOM + autosave
 assertions). Unit tests are a different fleet: `src/game/*.test.ts`, run by `npm test`.
 
-**Fleet inventory:** 71 `.mjs` files — 7 registered suites, 5 harness modules, 1 smoke manifest, 1
-watchdog self-test, 57 focused standalone proofs. `fleet-manifest.json` is the machine-readable
-classification of every file; keep it in sync when adding or retiring a script.
+**Fleet inventory:** 77 `.mjs` files — 7 registered suites, 6 harness modules, 1 smoke manifest, 2
+self-tests, 61 focused standalone proofs. `fleet-manifest.json` is the machine-readable
+classification of every file; `node --test tests/e2e/fleet-manifest.test.mjs` fails when the disk,
+the manifest and this README drift apart, so keep it in sync when adding or retiring a script.
 
 ## Canonical suites (registered, 248 tests)
 
@@ -41,25 +42,28 @@ By track: `baseline_interaction` 77, `r1_tactical_anim` 40, `r2_world3d_anim` 41
 | `png-diff.mjs` | Helpers `analyzePng`, `diffPng`, `compareFrameSequence` for pixel assertions. |
 | `verb-smoke-manifest.mjs` | Seven-verb manifest (six eligible + one expected-disabled) consumed by `scripts/verb-smoke.mjs`. |
 | `watchdog.test.mjs` | `node:test` self-test for the CDP/AppDriver watchdog. No browser by default; `E2E_WATCHDOG_REAL_CHROME=1` adds the real-Chrome case. |
+| `arena-cinematic-wait.mjs` | Shared in-page `requestAnimationFrame` sampler for arena verdict cinematics (Slay/Humiliate stage transitions), installed before the thumb click by the arena proofs. |
+| `fleet-manifest.test.mjs` | `node:test` self-test that fails when disk `*.mjs`, `fleet-manifest.json` counts and these README group lists drift apart. No browser. |
 
 Changing the shared harness (`run-e2e.mjs`, `app-driver.mjs`, `cdp-client.mjs`) needs the watchdog
 self-test plus one focused E2E; do not edit them from a feature/test-cleanup task.
 
-## Focused standalone proofs (57)
+## Focused standalone proofs (61)
 
 One script = one feature proof, with its own `AppDriver.start` and hard `assert` exits. Run it directly.
 They are referenced by docs, root `README.md`, and several `src/game/*.test.ts` source pins — check
 before moving or retiring one.
 
-- **Arena & character theatre (13):** `arena-fatality`, `arena-humiliation`, `arena-postfight`,
-  `arena-return`, `arena-theatre`, `arena-trial`, `eugenics-cinematic`, `highres-cast-arena`,
-  `luck-dice`, `madchen-arena-gameplay`, `madchen-blood-rites`, `madchen-strike-cinematic`, `wave-two-playtest`.
-- **Civic, Domus & dark-verb proofs (31):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
+- **Arena & character theatre (16):** `arena-fatality`, `arena-humiliation`, `arena-postfight`,
+  `arena-return`, `arena-theatre`, `arena-trial`, `arena-verdict-auto`, `eugenics-cinematic`,
+  `highres-cast-arena`, `immersive-cast-arena-t54`, `immersive-cast-face-pass-t85`, `luck-dice`,
+  `madchen-arena-gameplay`, `madchen-blood-rites`, `madchen-strike-cinematic`, `wave-two-playtest`.
+- **Civic, Domus & dark-verb proofs (32):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
   `asylum-discharge`, `asylum-twin-care`, `beast-breeding-cast`, `chancery-district`, `chancery-veil`,
   `city-story-truth`, `civic-instruments`, `civic-role-open-world`, `dark-verbs-full`,
   `deed-cinematic`, `deed-status-ledger`, `domus-ceremonies`, `domus-rite-poisoned`,
-  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `madchen-yard`,
-  `marble-remains`, `nocturne-district`, `office-cast`, `officina-rites`,
+  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `jungen-shadow-proof`,
+  `madchen-yard`, `marble-remains`, `nocturne-district`, `office-cast`, `officina-rites`,
   `onboarding-codex-handoff`, `palace-throne`, `player-vice`, `propaganda-mood`, `vetting-in-world`,
   `war-table-return`.
 - **World3D, art & perf (13):** `battle-fullscreen`, `living-atmosphere`, `living-world`,
@@ -133,5 +137,8 @@ Reference timings and pass counts are snapshots, not guarantees; always read the
 - Do not edit this folder's scripts in a review wave; the lead owns shared harness changes from a
   focused, disjoint task.
 - 2026-12-24 Wave 93: retired 16 zero-reference capture scripts (4,185 lines) and one Python asset
-  collage script (93 lines) — 4,278 lines removed. Current fleet: 70 `.mjs` (including `watchdog.test.mjs` and the Wave-95 `arena-animation-truth.mjs`,
-  added concurrently by e2e-watchdog); see `fleet-manifest.json`.
+  collage script (93 lines) — 4,278 lines removed. Current fleet: 77 `.mjs` (2026-12-25 Wave 116
+  registered the four files Wave 115 found on disk but missing from the manifest —
+  `arena-cinematic-wait.mjs`, `arena-verdict-auto.mjs`, `immersive-cast-arena-t54.mjs`,
+  `immersive-cast-face-pass-t85.mjs` — plus `jungen-shadow-proof.mjs` and
+  `fleet-manifest.test.mjs`); `node --test tests/e2e/fleet-manifest.test.mjs` guards the counts.

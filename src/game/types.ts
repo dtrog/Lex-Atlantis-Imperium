@@ -627,8 +627,10 @@ export interface JungenRecord {
   viceDoses?: JungenViceDose[];
   /** Wave 116 — cycle in which the psychiatrist last sat with him: one session per cycle. */
   treatCycle?: number;
-  /** Wave 116 — cycle in which the darkness die was last rolled: one roll per cycle. */
+  /** Wave 116 — cycle in which the darkness die was last rolled (seeds the per-cycle roll counter). */
   darknessRollCycle?: number;
+  /** Wave 116 — how many darkness rolls have been taken in that cycle: the die may be rolled again, each roll takes the next seed. */
+  darknessRollCount?: number;
   /** Wave 116 — per-target cycle of the last strike: a target may be struck once per cycle. */
   lastStrikeCycle?: Record<string, number>;
   /**

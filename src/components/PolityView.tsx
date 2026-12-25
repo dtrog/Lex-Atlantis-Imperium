@@ -363,7 +363,7 @@ interface PolityViewProps {
   onExecuteMadchenExecution?: (heirId: string, targetId: string) => { ok: boolean; message: string };
   /** Wave 114 — the Atlantis Mädchen Strike Palette: assassinate / Zersetzung / torture / humiliate on any target. */
   onMadchenStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
-  /** Wave 114 / 116 — roll the Atlantis Jungen darkness die (6–12; any enrolled Junge, once per cycle). */
+  /** Wave 114 / 116 — roll the Atlantis Jungen darkness die (6–12; any enrolled Junge, repeatable within the cycle). */
   onRollJungeDarkness?: (heirId: string) => void;
   /** Wave 114 / 116 — the Jungen's two strike methods: Zersetzung and torture, and only a Junge · Elite may strike. */
   onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
