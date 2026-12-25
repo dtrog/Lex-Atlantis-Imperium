@@ -11,6 +11,7 @@ import {
   madchenGraduateCombatBonus,
   stepMadchenTraining,
 } from './madchenEngine';
+import { MADCHEN_DISCIPLINE_MAX_LEVEL } from './madchenTraining';
 import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -67,15 +68,19 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['four drills raise an elite candidate, but drills alone never graduate her', () => {
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
+  assert.deepEqual(state.dynasty.heirs[0].madchen?.disciplines, { gladius: 0, silence: 0, venom: 0, beastmastery: 0 }, 'enrolment seeds all four disciplines at zero');
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state);
   const drilled = state.dynasty.heirs[0];
   assert.equal(drilled.madchen?.graduated, false);
   assert.equal(drilled.madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES);
+  assert.equal(drilled.madchen?.disciplines?.gladius, MADCHEN_DISCIPLINE_MAX_LEVEL, 'the default tutor drills the gladius');
+  assert.equal(drilled.madchen?.disciplines?.silence, 0, 'one chosen discipline per cycle');
   assert.equal(drilled.madchen?.bloodRites?.completed ?? 0, 0);
   assert.ok((drilled.combatLevel ?? 0) > 0, 'the camps raised her blade');
   assert.equal(isGraduatedMadchen(drilled), false, 'without four bloods she is not Elite');
   state = stepMadchenTraining(state);
   assert.equal(state.dynasty.heirs[0].madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES, 'drills stop at four until the bloods are sealed');
+  assert.equal(state.dynasty.heirs[0].madchen?.disciplines?.gladius, MADCHEN_DISCIPLINE_MAX_LEVEL, 'a maxed discipline is never double-counted');
 }],
   ['boys and the ungifted are refused the Mädchen', () => {
   assert.equal(enrollInMadchen(withHeir(heir({ gender: 'male' })), 'heir_m').ok, false);
@@ -99,6 +104,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   state = graduateMadchenIfReady(state, 'heir_m');
   const h = state.dynasty.heirs[0];
   assert.equal(h.madchen?.graduated, true);
+  assert.equal(h.madchen?.disciplines?.gladius, MADCHEN_DISCIPLINE_MAX_LEVEL, 'graduation needs a maxed discipline');
+  assert.deepEqual(h.madchen?.legend, { rank: 'knife', tier: 0, updatedCycle: state.cycle }, 'graduation plants the Knife rung of the legend ladder');
   assert.equal(state.dinarii, dinariiBefore + 30, '+30 DA once all four bloods and drills are complete');
   assert.equal(state.arenaRecord?.crowdFervor, 35, '+5 arena favour');
   assert.equal(state.arenaRecord?.tournamentsHeld, 2, 'existing record counters preserved');
@@ -127,6 +134,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   state = stepMadchenTraining(state);
 
   assert.equal(state.dynasty.heirs.filter((h) => h.madchen?.graduated).length, 2);
+  assert.deepEqual(state.dynasty.heirs.map((h) => h.madchen?.disciplines?.gladius), [4, 4], 'both mastered the gladius before the bloods were sealed');
   assert.equal(state.dinarii, 1060, '+30 DA per graduate, not once per cycle');
   assert.equal(state.arenaRecord?.crowdFervor, 40, '+5 glory per graduate');
   assert.match(state.markusBriefing, /Julia Vex and Claudia Vex graduate/);
@@ -138,6 +146,46 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(madchenGraduateCombatBonus(graduated), 8);
   const stillTraining = heir({ madchen: { enrolled: true, trainingCycles: 2, graduated: false } });
   assert.equal(madchenGraduateCombatBonus(stillTraining), 0);
+  const drilledButUnblooded = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } });
+  assert.equal(madchenGraduateCombatBonus(drilledButUnblooded), 0, 'the graduation bonus needs the Elite latch, not drills alone');
+}],
+  ['a legacy drill count alone never graduates her', () => {
+  const bloods = { completed: 4, fatalities: 3, humiliations: 3 };
+  const legacy = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } });
+  const state = withHeir(legacy);
+  assert.equal(graduateMadchenIfReady(state, 'heir_m'), state, 'no maxed discipline: graduateMadchenIfReady refuses the legacy counter');
+  const step1 = stepMadchenTraining(state);
+  assert.equal(step1.dynasty.heirs[0].madchen?.graduated, false, 'one camp cycle after the legacy grant still does not graduate her');
+  assert.equal(step1.dynasty.heirs[0].madchen?.disciplines?.gladius, 1, 'trainingCycles 4 does not mean gladius 4');
+  assert.equal(step1.dynasty.heirs[0].madchen?.trainingCycles, 5, 'the legacy counter keeps ticking for display');
+  // Four real gladius cycles from the legacy state DO finish the discipline and, bloods being sealed, graduate her.
+  let progressed = state;
+  for (let i = 0; i < MADCHEN_DISCIPLINE_MAX_LEVEL; i += 1) progressed = stepMadchenTraining(progressed);
+  assert.equal(progressed.dynasty.heirs[0].madchen?.graduated, true, 'one discipline at 4 plus all four bloods is the only road');
+  assert.equal(progressed.dinarii, state.dinarii + 30, 'the graduation purse is paid on the new gate');
+}],
+  ['any one discipline at level four opens graduation, chosen per cycle', () => {
+  const make = (madchen: DynastyHeir['madchen']): CampaignState => withHeir(heir({ madchen }));
+  const bloods = { completed: 4, fatalities: 3, humiliations: 3 };
+  const three = make({ enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 3, silence: 3, venom: 3, beastmastery: 3 } });
+  assert.equal(graduateMadchenIfReady(three, 'heir_m'), three, 'level 3 in every discipline is not enough');
+  const silenceMaster = make({ enrolled: true, trainingCycles: 0, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 0, silence: 4, venom: 0, beastmastery: 0 } });
+  const graduated = graduateMadchenIfReady(silenceMaster, 'heir_m');
+  assert.equal(graduated.dynasty.heirs[0].madchen?.graduated, true, 'Silence at 4 opens the Elite gate just as Gladius does');
+  let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
+  for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state, 'venom');
+  const poisoner = state.dynasty.heirs[0];
+  assert.equal(poisoner.madchen?.disciplines?.venom, MADCHEN_DISCIPLINE_MAX_LEVEL);
+  assert.equal(poisoner.madchen?.disciplines?.gladius, 0, 'the chosen discipline is the only one that advances');
+  assert.equal(poisoner.madchen?.graduated, false, 'Venom at 4 without the bloods is not Elite');
+  state = {
+    ...state,
+    dynasty: { ...state.dynasty, heirs: state.dynasty.heirs.map((h) => ({ ...h, madchen: { ...h.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } })) },
+  };
+  state = stepMadchenTraining(state, 'venom');
+  assert.equal(state.dynasty.heirs[0].madchen?.graduated, true, 'the backstop recognises a maxed chosen discipline plus all four bloods');
+  const capState = stepMadchenTraining(state, 'venom');
+  assert.equal(capState.dynasty.heirs[0].madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES, 'a graduated girl is never drilled again');
 }],
 ];
 
@@ -147,7 +195,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('madchenEngine.test.ts — 7 cases', async () => {
+test('madchenEngine.test.ts — 9 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

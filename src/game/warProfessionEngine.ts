@@ -5,7 +5,15 @@
  * tactical fighting now resolves through CombatArena3D. The cycle advances only
  * their readiness; it never auto-resolves hidden bouts.
  */
-import type { CampaignState, CombatOutcome, WarProfession, WarProfessional, WarTargetKind } from './types';
+import type {
+  CampaignState,
+  CombatOutcome,
+  MadchenLegendRankId,
+  MadchenLegendRecord,
+  WarProfession,
+  WarProfessional,
+  WarTargetKind,
+} from './types';
 import { canUseStageGatedFeature } from './actionGating';
 
 export const MERCENARY_PAY = 90;
@@ -14,6 +22,180 @@ export const WAR_BLOODLUST_IDLE_GAIN = 8;
 /** A graduated Atlantis Mädchen commands the elite professional circuit rates. */
 export const MADCHEN_CONTRACT_BONUS_DA = 30;
 export const MADCHEN_CONTRACT_GLORY_BONUS = 5;
+
+/* ------------------------------------------------------------------------- *
+ * Wave 103 (E5) — the Mädchen legend ladder.
+ *
+ * The rank is DERIVED from her record — successful covert operations, contract
+ * wins, successful assassinations — and gated on graduation: a girl still in
+ * the camps is always a Knife. Graduation is no longer terminal; the Legend
+ * rung is the ceiling. Each rung raises her contract pay multiplier and resists
+ * a slice of the heat decay, and tier 2+ unlocks the "request anything" favour
+ * (read by the arena request lane). `madchen.legend` is only a snapshot.
+ * ------------------------------------------------------------------------- */
+
+/** One rung of the legend ladder, lowest first. */
+export interface MadchenLegendRankDef {
+  id: MadchenLegendRankId;
+  label: string;
+  /** Arena byname a Legend carries (read via fighterProgression). */
+  byname: string;
+  /** 0-based rung index into MADCHEN_LEGEND_RANKS. */
+  tier: number;
+  /** Successful covert operations needed; 0 means the ops path is not offered here. */
+  minOps: number;
+  /** Contract wins needed; 0 means the wins path is not offered here. */
+  minContractWins: number;
+  /** Successful assassinations needed; 0 means the assassination path is not offered here. */
+  minAssassinations: number;
+  /** Multiplier on her contract pay at settlement. */
+  payMultiplier: number;
+  /** Fraction of the per-cycle heat decay this rung resists (0–1). */
+  heatDecayResistance: number;
+}
+
+export const MADCHEN_LEGEND_RANKS: readonly MadchenLegendRankDef[] = [
+  {
+    id: 'knife',
+    label: 'Knife',
+    byname: 'the Knife',
+    tier: 0,
+    minOps: 0,
+    minContractWins: 0,
+    minAssassinations: 0,
+    payMultiplier: 1,
+    heatDecayResistance: 0,
+  },
+  {
+    id: 'silent_knife',
+    label: 'Silent Knife',
+    byname: 'the Silent Knife',
+    tier: 1,
+    minOps: 5,
+    minContractWins: 5,
+    minAssassinations: 0,
+    payMultiplier: 1.1,
+    heatDecayResistance: 0.1,
+  },
+  {
+    id: 'night_regulator',
+    label: 'Night Regulator',
+    byname: 'the Night Regulator',
+    tier: 2,
+    minOps: 15,
+    minContractWins: 0,
+    minAssassinations: 3,
+    payMultiplier: 1.25,
+    heatDecayResistance: 0.25,
+  },
+  {
+    id: 'legend',
+    label: 'Legend',
+    byname: 'the Legend',
+    tier: 3,
+    minOps: 30,
+    minContractWins: 0,
+    minAssassinations: 8,
+    payMultiplier: 1.5,
+    heatDecayResistance: 0.4,
+  },
+];
+
+/** Rung at which a Mädchen may "request anything" of the arena (tier 2, Night Regulator). */
+export const MADCHEN_LEGEND_REQUEST_ANYTHING_TIER = 2;
+
+/** What the ladder counts: successful ops, contract wins, successful assassinations. */
+export interface MadchenLegendProgress {
+  operations: number;
+  contractWins: number;
+  assassinations: number;
+}
+
+/**
+ * Count the deeds the legend ladder reads. Only successful operations count
+ * (any kind); assassinations are the successful `assassination` kind. Contract
+ * wins are the sum of `wins` on her heir contracts; garbage is treated as zero.
+ */
+export function madchenLegendProgress(campaign: CampaignState, heirId: string): MadchenLegendProgress {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  const ops = Array.isArray(heir?.madchen?.operations) ? heir!.madchen!.operations! : [];
+  let operations = 0;
+  let assassinations = 0;
+  for (const op of ops) {
+    if (!op || op.success !== true) continue;
+    operations += 1;
+    if (op.kind === 'assassination') assassinations += 1;
+  }
+  let contractWins = 0;
+  for (const p of campaign.warProfessionals ?? []) {
+    if (p.targetKind !== 'heir' || p.targetId !== heirId) continue;
+    contractWins += Number.isFinite(p.wins) ? Math.max(0, Math.floor(p.wins)) : 0;
+  }
+  return { operations, contractWins, assassinations };
+}
+
+/** Tolerant reader for a persisted snapshot; unknown or missing data reads as the Knife rung. */
+export function normalizeMadchenLegend(value: unknown): MadchenLegendRecord {
+  const raw = (value && typeof value === 'object' ? value : {}) as Partial<MadchenLegendRecord>;
+  const rank = MADCHEN_LEGEND_RANKS.find((r) => r.id === raw.rank) ?? MADCHEN_LEGEND_RANKS[0];
+  const updated = typeof raw.updatedCycle === 'number' && Number.isFinite(raw.updatedCycle) ? raw.updatedCycle : undefined;
+  return updated === undefined
+    ? { rank: rank.id, tier: rank.tier }
+    : { rank: rank.id, tier: rank.tier, updatedCycle: updated };
+}
+
+/**
+ * Derive a Mädchen's legend rung. Non-enrolled, ungraduated or unknown heirs are
+ * always the base Knife; a graduate holds the HIGHEST rung any threshold
+ * qualifies for (ops OR contract wins OR assassinations).
+ */
+export function madchenLegendRank(campaign: CampaignState, heirId: string): MadchenLegendRankDef {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir?.madchen?.enrolled || !heir.madchen.graduated) return MADCHEN_LEGEND_RANKS[0];
+  const { operations, contractWins, assassinations } = madchenLegendProgress(campaign, heirId);
+  let best = MADCHEN_LEGEND_RANKS[0];
+  for (const rank of MADCHEN_LEGEND_RANKS) {
+    if (rank.tier === 0) continue;
+    const qualifies =
+      (rank.minOps > 0 && operations >= rank.minOps) ||
+      (rank.minContractWins > 0 && contractWins >= rank.minContractWins) ||
+      (rank.minAssassinations > 0 && assassinations >= rank.minAssassinations);
+    if (qualifies && rank.tier > best.tier) best = rank;
+  }
+  return best;
+}
+
+/** 0–3 rung index of her derived legend rank. */
+export function madchenLegendTier(campaign: CampaignState, heirId: string): number {
+  return madchenLegendRank(campaign, heirId).tier;
+}
+
+/** 1.0 / 1.1 / 1.25 / 1.5 contract-pay multiplier of her derived legend rank. */
+export function madchenLegendPayMultiplier(campaign: CampaignState, heirId: string): number {
+  return madchenLegendRank(campaign, heirId).payMultiplier;
+}
+
+/** Tier 2 (Night Regulator) and above may "request anything" of the arena. */
+export function madchenLegendUnlocksRequestAnything(campaign: CampaignState, heirId: string): boolean {
+  return madchenLegendTier(campaign, heirId) >= MADCHEN_LEGEND_REQUEST_ANYTHING_TIER;
+}
+
+/** Fraction of the base per-cycle heat decay her legend rank resists (0–0.4). */
+export function madchenLegendHeatDecayResistance(campaign: CampaignState, heirId: string): number {
+  return madchenLegendRank(campaign, heirId).heatDecayResistance;
+}
+
+/** Effective per-cycle heat decay after her legend rank's resistance (rounded to whole heat). */
+export function madchenLegendHeatDecay(campaign: CampaignState, heirId: string, baseDecay: number): number {
+  const base = Number.isFinite(baseDecay) ? Math.max(0, baseDecay) : 0;
+  return Math.round(base * (1 - madchenLegendHeatDecayResistance(campaign, heirId)));
+}
+
+/** The snapshot persisted on `heir.madchen.legend` at settlement time. */
+export function madchenLegendSnapshot(campaign: CampaignState, heirId: string, cycle: number): MadchenLegendRecord {
+  const rank = madchenLegendRank(campaign, heirId);
+  return { rank: rank.id, tier: rank.tier, updatedCycle: cycle };
+}
 
 export function warProfessionals(campaign: CampaignState): WarProfessional[] {
   return campaign.warProfessionals ?? [];
@@ -151,8 +333,13 @@ export function settleWarProfessionContracts(
       p.targetKind === 'heir'
         ? campaign.dynasty.heirs.find((h) => h.id === p.targetId)
         : undefined;
-    const eliteMadchen = Boolean(graduate?.madchen?.graduated);
-    const contractPay = pay + (eliteMadchen ? MADCHEN_CONTRACT_BONUS_DA : 0);
+    const eliteMadchen = Boolean(graduate?.madchen?.enrolled && graduate?.madchen?.graduated);
+    // Wave 103 (E5): the rank she already holds on entering this settlement
+    // sets her pay multiplier on top of the elite circuit bonus.
+    const basePay = pay + (eliteMadchen ? MADCHEN_CONTRACT_BONUS_DA : 0);
+    const contractPay = eliteMadchen
+      ? Math.round(basePay * madchenLegendRank(campaign, p.targetId).payMultiplier)
+      : basePay;
     purse += contractPay;
     names.push(p.name);
     return {
@@ -165,12 +352,23 @@ export function settleWarProfessionContracts(
     };
   });
 
-  return {
+  const settled: CampaignState = {
     ...campaign,
     warProfessionals: next,
     dinarii: (Number.isFinite(campaign.dinarii) ? campaign.dinarii : 0) + purse,
     markusBriefing: `${outcome.victory ? 'Victory' : 'Defeat'} on the sand. ${names.join(', ')} settled a contract (+${purse} DA).`,
   };
+
+  // Wave 103 (E5) — refresh the derived legend snapshot on every Mädchen who
+  // deployed, so the persisted ladder rung matches her newly banked record.
+  const deployedHeirIds = new Set(deployed.filter((p) => p.targetKind === 'heir').map((p) => p.targetId));
+  let legendChanged = false;
+  const heirs = settled.dynasty.heirs.map((h) => {
+    if (!deployedHeirIds.has(h.id) || !h.madchen?.enrolled || !h.madchen.graduated) return h;
+    legendChanged = true;
+    return { ...h, madchen: { ...h.madchen, legend: madchenLegendSnapshot(settled, h.id, campaign.cycle) } };
+  });
+  return legendChanged ? { ...settled, dynasty: { ...settled.dynasty, heirs } } : settled;
 }
 
 /**

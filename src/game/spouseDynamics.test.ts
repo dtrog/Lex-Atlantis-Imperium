@@ -7,6 +7,7 @@ import {
   applyFamilyChatOutcome,
   bribeSpouse,
   chatWarmth,
+  consortTarget,
   consultChildren,
   defySpouseDemand,
   disciplineSpouse,
@@ -358,6 +359,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const neutralStats = { ...base.characterStats, luck: 6 };
   let sawCaught = false;
   let sawHidden = false;
+  const bastardSexes = new Set<string>();
   for (let cycle = 1; cycle <= 12; cycle += 1) {
     const state: CampaignState = {
       ...base,
@@ -385,6 +387,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       sawHidden = true;
       assert.equal(commitDeeds, 0, 'an unseen affair leaves no Adulterer brand');
       assert.equal(commitHeirs, 2, 'an unseen affair adds a secret heir');
+      const bastard = commit.state.dynasty.heirs[commit.state.dynasty.heirs.length - 1];
+      assert.equal(bastard.isBastard, true, 'Wave 103 E3: the adultery roll flags the child as a bastard');
+      assert.equal(bastard.id.startsWith('heir_bastard_'), true, 'the legacy id prefix agrees with the flag');
+      bastardSexes.add(bastard.gender);
     } else {
       sawCaught = true;
       assert.equal(commitDeeds, 1, 'a caught affair records the Adulterer deed');
@@ -394,6 +400,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }
   assert.ok(sawCaught, 'at least one seeded cycle is caught');
   assert.ok(sawHidden, 'at least one seeded cycle is unseen');
+  assert.ok(bastardSexes.has('male') && bastardSexes.has('female'), 'Wave 105: adultery produces children of both sexes');
 }],
   ['an evil spouse previews a 35% poison exposure and no poison risk for a kind one', () => {
   const base = withSpouse(createInitialCampaign(PROFILE));
@@ -423,6 +430,19 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(previewDisciplineSpouse({ ...base, dynasty: { ...base.dynasty, spouseName: null } }).ok, false);
   assert.equal(previewAdultery({ ...state, dynasty: { ...state.dynasty, spouseName: null } }, 'slave_test').ok, false);
 }],
+  ['E3: consortTarget reads the dynasty consort by agent id, name, legacy name-only, and null when unmarried', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  assert.deepEqual(consortTarget(base), { id: 'agent_livia', agentId: 'agent_livia', name: 'Livia' });
+  const nameOnly: CampaignState = { ...base, dynasty: { ...base.dynasty, spouseAgentId: null } };
+  assert.deepEqual(consortTarget(nameOnly), { id: 'Livia', agentId: null, name: 'Livia' });
+  const agentOnly: CampaignState = { ...base, dynasty: { ...base.dynasty, spouseName: null } };
+  assert.equal(consortTarget(agentOnly)?.id, 'agent_livia');
+  assert.equal(consortTarget(agentOnly)?.name, 'the consort');
+  const single: CampaignState = { ...base, dynasty: { ...base.dynasty, spouseName: null, spouseAgentId: null } };
+  assert.equal(consortTarget(single), null);
+  const blank: CampaignState = { ...base, dynasty: { ...base.dynasty, spouseName: '   ', spouseAgentId: '  ' } };
+  assert.equal(consortTarget(blank), null, 'whitespace is not a consort');
+}],
 ];
 
 
@@ -445,7 +465,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('spouseDynamics.test.ts — 21 cases', async () => {
+test('spouseDynamics.test.ts — 22 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

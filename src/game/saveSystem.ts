@@ -46,6 +46,11 @@ import {
   ChanceryVeilRecord,
   DoctrinalOfficeId,
   ImperialLaw,
+  JungenMindRiteKind,
+  JungenMindRiteRecord,
+  JungenOperationRecord,
+  JungenRecord,
+  JungenViceDose,
   MaintenanceObligation,
   RaceCareer,
   ResourceId,
@@ -55,6 +60,12 @@ import {
 } from './types';
 import { initialTavernState } from './tavernEngine';
 import { initialViceState } from './viceEngine';
+import { normalizeFamilyPsychiatrist } from './familyPsychiatrist';
+import {
+  JUNGEN_DARKNESS_MAX,
+  JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
+  JUNGEN_TRAINING_CYCLES,
+} from './jungenEngine';
 
 export const SAVE_ARCHIVE_KEY = 'lex_atlantis_imperium_slots_v2';
 export const LEGACY_AUTOSAVE_KEY = 'lex_atlantis_imperium_save_v2';
@@ -962,6 +973,8 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   lineageLaws: (value) => stringArray(value),
   imperialDictates: (value) => stringArray(value),
   imperialSuspicion: (value) => finiteNumber(value, 0),
+  // Wave 107 — the hired family psychiatrist; missing on old saves stays undefined.
+  familyPsychiatrist: (value) => normalizeFamilyPsychiatrist(value),
   // Debitum Cruentum — due-dated reprisals; empty for old saves.
   atrocityDebts: (value) =>
     Array.isArray(value)
@@ -1109,7 +1122,17 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
         typeof dynasty.marriedCycle === 'number' && Number.isFinite(dynasty.marriedCycle)
           ? dynasty.marriedCycle
           : null,
-      heirs: objectArray(dynasty.heirs),
+      // Wave 110 — a present `jungen` record is repaired field by field; a
+      // legacy heir without one is left untouched (the field stays absent).
+      heirs: objectArray<RawRecord>(dynasty.heirs).map((heir) => {
+        if (!('jungen' in heir)) return heir;
+        const jungen = normalizeJungenRecord(heir.jungen);
+        if (jungen === undefined) {
+          const { jungen: _dropped, ...rest } = heir;
+          return rest;
+        }
+        return { ...heir, jungen };
+      }),
       ancestors: objectArray(dynasty.ancestors),
       activeArgument: nullableRecord(dynasty.activeArgument),
     };
@@ -1428,6 +1451,124 @@ function normalizeChanceryVeils(value: unknown): ChanceryVeilRecord[] {
         ...(declined ? { declined: true } : {}),
       };
     });
+}
+
+const JUNGEN_RITE_KINDS = new Set<string>(['zersetzung', 'torture', 'interrogation', 'splicing']);
+const JUNGEN_VICE_SUBSTANCES = new Set<string>(['soma', 'nectar', 'dust', 'morphia']);
+
+/**
+ * Wave 110 — repair the `jungen` block on a DynastyHeir. A legacy heir has no
+ * `jungen` key and never reaches this function (the field stays undefined);
+ * a present record is coerced field by field so a hand-edited save cannot
+ * forge a sealed rite without provenance or a darkness outside 0–100. A
+ * non-object `jungen` is dropped (returns undefined).
+ */
+export function normalizeJungenRecord(value: unknown): JungenRecord | undefined {
+  if (!isRawRecord(value)) return undefined;
+  const integer = (v: unknown, lo: number, hi: number, fallback: number): number =>
+    Math.max(lo, Math.min(hi, Math.floor(finiteNumber(v, fallback))));
+  const nonEmpty = (v: unknown): string => (typeof v === 'string' && v.length > 0 ? v : '');
+
+  // The four mind rites: each survives only with its provenance id, so a
+  // `sealed: true` flag without a named target/victim/prisoner/subject is dropped.
+  const rites = isRawRecord(value.mindRites) ? value.mindRites : {};
+  const mindRites: JungenMindRiteRecord = {};
+  const zersetzung = isRawRecord(rites.zersetzung) ? rites.zersetzung : null;
+  if (zersetzung && nonEmpty(zersetzung.targetId)) {
+    mindRites.zersetzung = {
+      sealed: booleanOr(zersetzung.sealed, false),
+      cycle: integer(zersetzung.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      targetId: nonEmpty(zersetzung.targetId),
+      beliefErosion: Math.max(0, finiteNumber(zersetzung.beliefErosion, 0)),
+    };
+  }
+  const torture = isRawRecord(rites.torture) ? rites.torture : null;
+  if (torture && nonEmpty(torture.victimId) && nonEmpty(torture.techniqueId)) {
+    mindRites.torture = {
+      sealed: booleanOr(torture.sealed, false),
+      cycle: integer(torture.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      victimId: nonEmpty(torture.victimId),
+      techniqueId: nonEmpty(torture.techniqueId),
+    };
+  }
+  const interrogation = isRawRecord(rites.interrogation) ? rites.interrogation : null;
+  if (interrogation && nonEmpty(interrogation.prisonerId)) {
+    mindRites.interrogation = {
+      sealed: booleanOr(interrogation.sealed, false),
+      cycle: integer(interrogation.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      prisonerId: nonEmpty(interrogation.prisonerId),
+      infoYield: Math.max(0, finiteNumber(interrogation.infoYield, 0)),
+      ...(nonEmpty(interrogation.badCopHeirId) ? { badCopHeirId: nonEmpty(interrogation.badCopHeirId) } : {}),
+    };
+  }
+  const splicing = isRawRecord(rites.splicing) ? rites.splicing : null;
+  if (splicing && nonEmpty(splicing.beastId) && nonEmpty(splicing.subjectId) && nonEmpty(splicing.mutagenId)) {
+    mindRites.splicing = {
+      sealed: booleanOr(splicing.sealed, false),
+      cycle: integer(splicing.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      beastId: nonEmpty(splicing.beastId),
+      subjectId: nonEmpty(splicing.subjectId),
+      mutagenId: nonEmpty(splicing.mutagenId),
+    };
+  }
+
+  const operations: JungenOperationRecord[] = objectArray<RawRecord>(value.operations)
+    .filter((op) => nonEmpty(op.id).length > 0 && nonEmpty(op.kind).length > 0)
+    .map((op) => ({
+      id: op.id as string,
+      kind: op.kind as JungenOperationRecord['kind'],
+      targetId: typeof op.targetId === 'string' ? op.targetId : '',
+      targetName: typeof op.targetName === 'string' ? op.targetName : '',
+      cycle: integer(op.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      success: booleanOr(op.success, false),
+      ...(typeof op.darknessDelta === 'number' && Number.isFinite(op.darknessDelta)
+        ? { darknessDelta: op.darknessDelta }
+        : {}),
+      ...(typeof op.heatDelta === 'number' && Number.isFinite(op.heatDelta) ? { heatDelta: op.heatDelta } : {}),
+      ...(typeof op.detail === 'string' ? { detail: op.detail } : {}),
+    }));
+
+  const gang = Array.from(new Set(stringArray(value.gang).filter((id) => id.length > 0)));
+
+  const viceDoses: JungenViceDose[] = objectArray<RawRecord>(value.viceDoses)
+    .filter((dose) => typeof dose.substance === 'string' && JUNGEN_VICE_SUBSTANCES.has(dose.substance))
+    .map((dose) => ({
+      substance: dose.substance as JungenViceDose['substance'],
+      mission: (JUNGEN_RITE_KINDS.has(dose.mission as string)
+        ? dose.mission
+        : 'zersetzung') as JungenMindRiteKind,
+      bonus: Math.max(0, finiteNumber(dose.bonus, 0)),
+      cycle: integer(dose.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
+      ...(typeof dose.consumedCycle === 'number' && Number.isFinite(dose.consumedCycle)
+        ? { consumedCycle: Math.max(0, Math.floor(dose.consumedCycle)) }
+        : {}),
+      ...(typeof dose.psycheDelta === 'number' && Number.isFinite(dose.psycheDelta)
+        ? { psycheDelta: dose.psycheDelta }
+        : {}),
+      ...(typeof dose.dependenceDelta === 'number' && Number.isFinite(dose.dependenceDelta)
+        ? { dependenceDelta: dose.dependenceDelta }
+        : {}),
+      ...(typeof dose.ethicalDelta === 'number' && Number.isFinite(dose.ethicalDelta)
+        ? { ethicalDelta: dose.ethicalDelta }
+        : {}),
+    }));
+
+  const firstDemolitionCycle = value.firstDemolitionCycle;
+  return {
+    enrolled: booleanOr(value.enrolled, false),
+    trainingCycles: integer(value.trainingCycles, 0, JUNGEN_TRAINING_CYCLES, 0),
+    graduated: booleanOr(value.graduated, false),
+    ...(typeof firstDemolitionCycle === 'number' && Number.isFinite(firstDemolitionCycle)
+      ? { firstDemolitionCycle: Math.max(0, Math.floor(firstDemolitionCycle)) }
+      : {}),
+    darkness: integer(value.darkness, 0, JUNGEN_DARKNESS_MAX, 0),
+    psychiatristSessions: integer(value.psychiatristSessions, 0, JUNGEN_PSYCHIATRIST_MAX_SESSIONS, 0),
+    heat: integer(value.heat, 0, 100, 0),
+    operations,
+    mindRites,
+    gang,
+    viceDoses,
+  };
 }
 
 /**

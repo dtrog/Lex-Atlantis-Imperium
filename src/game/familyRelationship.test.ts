@@ -9,7 +9,10 @@ import {
   commitSpouseToAsylum,
   complimentSpouse,
   exilePet,
+  familyExecutionTargets,
   giveSpouseGift,
+  isBastardHeir,
+  resolveFamilyExecutionTarget,
   helpSpouseCareer,
   terminatePetInFrontOfFamily,
   zersetzSpouseRival,
@@ -292,6 +295,68 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(neglected.childrenHappyDelta, -12, 'neglected devotion caps at −12');
   assert.equal(neglected.grievanceDelta, 8, 'neglected grievance caps at +8');
 }],
+  ['E3: family-execution targets are only bastard children and the consort — Imperator and legitimate heirs are refused', () => {
+  const base = withSpouse(createInitialCampaign(PROFILE));
+  const legitimate = base.dynasty.heirs[0];
+  const bastard: DynastyHeir = {
+    ...legitimate,
+    id: 'heir_bastard_2_7',
+    name: 'Bastard of Livia',
+    isDesignatedHeir: false,
+  };
+  const flagged: DynastyHeir = {
+    ...legitimate,
+    id: 'heir_flagged',
+    name: 'Flagged Bastard',
+    isBastard: true,
+    isDesignatedHeir: false,
+  };
+  assert.equal(isBastardHeir(bastard), true, 'the legacy heir_bastard_ id prefix marks a bastard');
+  assert.equal(isBastardHeir(flagged), true, 'the explicit isBastard flag marks a bastard');
+  assert.equal(isBastardHeir(legitimate), false, 'a legitimate heir is never a bastard');
+  const state: CampaignState = {
+    ...base,
+    dynasty: { ...base.dynasty, heirs: [legitimate, bastard, flagged] },
+  };
+  const targets = familyExecutionTargets(state);
+  assert.deepEqual(targets.map((t) => t.id), [bastard.id, flagged.id, 'agent_livia']);
+  assert.equal(targets[0].kind, 'bastard');
+  assert.equal(targets[2].kind, 'spouse');
+  assert.equal(targets[2].name, 'Livia');
+  assert.equal(targets.some((t) => t.id === legitimate.id), false, 'the legitimate heir is not even listed');
+  const okBastard = resolveFamilyExecutionTarget(state, bastard.id);
+  assert.equal(okBastard.ok, true);
+  assert.equal(okBastard.target?.kind, 'bastard');
+  assert.equal(okBastard.target?.name, 'Bastard of Livia');
+  const okFlagged = resolveFamilyExecutionTarget(state, flagged.id);
+  assert.equal(okFlagged.ok, true);
+  assert.equal(okFlagged.target?.name, 'Flagged Bastard');
+  // the consort resolves by spouseAgentId, spouseName or the `spouse` handle.
+  assert.equal(resolveFamilyExecutionTarget(state, 'agent_livia').target?.kind, 'spouse');
+  assert.equal(resolveFamilyExecutionTarget(state, 'Livia').target?.kind, 'spouse');
+  assert.equal(resolveFamilyExecutionTarget(state, 'spouse').target?.kind, 'spouse');
+  // a non-bastard legitimate heir is refused with the explicit reason.
+  const legit = resolveFamilyExecutionTarget(state, legitimate.id);
+  assert.equal(legit.ok, false);
+  assert.match(legit.reason, /bastard child or the spouse/);
+  assert.equal(legit.target, undefined);
+  // the Imperator — reserved handles and the sovereign's own name — is refused.
+  for (const handle of ['imperator', 'imperium', 'sovereign', 'player', 'self', PROFILE.name, PROFILE.name.toLowerCase()]) {
+    const res = resolveFamilyExecutionTarget(state, handle);
+    assert.equal(res.ok, false, `${handle} is refused`);
+    assert.match(res.reason, /Imperator/);
+  }
+  // empty and unknown handles refuse.
+  assert.equal(resolveFamilyExecutionTarget(state, '').ok, false);
+  assert.equal(resolveFamilyExecutionTarget(state, '  ').ok, false);
+  assert.equal(resolveFamilyExecutionTarget(state, 'no_such_heir').ok, false);
+  // a marriage-less dynasty has no consort target, only its bastards.
+  const widowed: CampaignState = {
+    ...state,
+    dynasty: { ...state.dynasty, spouseName: null, spouseAgentId: null },
+  };
+  assert.deepEqual(familyExecutionTargets(widowed).map((t) => t.id), [bastard.id, flagged.id]);
+}],
 ];
 
 
@@ -306,7 +371,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('familyRelationship.test.ts — 13 cases', async () => {
+test('familyRelationship.test.ts — 14 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

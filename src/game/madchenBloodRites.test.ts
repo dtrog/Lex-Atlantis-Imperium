@@ -4,20 +4,24 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createInitialCampaign, applyCombatOutcome } from './strategyEngine';
 import { buildCombatOutcome, createCombatEncounter } from './combatEngine';
+import { startArenaShow, advanceArenaShow } from './arenaShow';
 import { sentenceUnfitToOrphanage } from './eugenicsEngine';
 import { graduateMadchenIfReady } from './madchenEngine';
 import { madchenBloodlust, recordMadchenArenaVictory } from './madchenOperations';
 import {
+  MADCHEN_BEAST_PET_SLAY_GLORY,
   MADCHEN_FIRST_BLOOD_NO_CANDIDATE,
   MADCHEN_BLOOD_RITES,
   madchenBloodRiteRecord,
   madchenBloodRites,
   madchenBloodRitesComplete,
   madchenFirstBloodOpponent,
+  madchenRiteBoutSetup,
   nextMadchenBloodRite,
   recordMadchenBloodRiteBout,
   resolveFirstBloodLaunch,
 } from './madchenBloodRites';
+import { madchenArenaRequestPending, requestMadchenOpponent } from './madchenArenaRequest';
 import type { CampaignState, DynastyHeir, SpectacleVerdict } from './types';
 
 const PROFILE = {
@@ -49,7 +53,7 @@ function heir(overrides: Partial<DynastyHeir> = {}): DynastyHeir {
     autonomyMood: 'Harmonious',
     willingToJoinMission: true,
     psyche: 100,
-    madchen: { enrolled: true, trainingCycles: 4, graduated: false },
+    madchen: { enrolled: true, trainingCycles: 4, graduated: false, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } },
     combatXp: 0,
     combatLevel: 1,
     ...overrides,
@@ -84,6 +88,32 @@ function playLudiBout(campaign: CampaignState, verdict: SpectacleVerdict, round:
   return applyCombatOutcome(ready, outcome);
 }
 
+function playMarkedBout(
+  campaign: CampaignState,
+  verdict: SpectacleVerdict,
+  round: number,
+  bloodRite: 2 | 3,
+  victims: Array<{ kind: 'unterkind' | 'beast'; id: string; name: string; gender?: 'male' | 'female' }>,
+): CampaignState {
+  const victim = maleUnterkind(`rite_${bloodRite}_${round}`);
+  const ready = { ...campaign, unterkind: [...(campaign.unterkind ?? []).filter((u) => u.id !== victim.id), victim] };
+  const state = createCombatEncounter(ready.nations[0], 'gladiator_games', ready, {
+    spectator: true,
+    spectatorBout: {
+      category: 'unterkind_practice',
+      fighter: { kind: 'madchen', id: 'heir_blade', name: 'Sexta Vex', heirId: 'heir_blade' },
+      victim: { kind: 'unterkind', id: victim.id, name: victim.name, gender: 'male' },
+      bloodRite,
+      victims,
+    },
+  });
+  const won = { ...state, phase: 'victory' as const, spectacleVerdict: verdict };
+  const outcome = buildCombatOutcome(won, ready);
+  assert.ok(outcome.spectatorBout?.boutId, 'each marked rite bout gets a stable settlement id');
+  assert.equal(outcome.spectatorBout?.bloodRite, bloodRite, 'the rite marker survives settlement');
+  return applyCombatOutcome(ready, outcome);
+}
+
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['the Ludi selects an explicitly male Unterkind and never promotes a female child into First Blood', () => {
   const female = { ...maleUnterkind('unterkind_female'), gender: 'female' as const };
@@ -105,70 +135,122 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(branded.ok, true);
   assert.deepEqual(branded.state.unterkind?.map((u) => u.gender), ['female', 'male'], 'eugenics brands a child without changing her or his sex');
 }],
-  ['six wins seal the four bloods only with alternating slay and humiliation behind the bloodlust thresholds', () => {
+  ['First Blood seals on the male Unterkind bout; ordinary single-victim slays and humiliations never advance the ladder past 1', () => {
   const id = 'heir_blade';
-  const sequence: SpectacleVerdict[] = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'];
-  const expectedCompleted = [1, 2, 2, 3, 3, 4];
-  const expectedLust = [22, 30, 38, 46, 54, 62];
   let state = fresh();
   assert.equal(recordMadchenBloodRiteBout(state, id, 'slay', 'before-first-blood'), state, 'verdicts before First Blood cannot count');
   assert.equal(madchenBloodRites(state.dynasty.heirs[0])[0].requirements[0].current, 0);
-  for (let i = 0; i < sequence.length; i += 1) {
-    state = recordMadchenArenaVictory(state, id);
-    state = recordMadchenBloodRiteBout(state, id, sequence[i], `bout-${i + 1}`);
-    const after = state.dynasty.heirs[0];
-    const record = madchenBloodRiteRecord(after);
-    assert.equal(record.completed, expectedCompleted[i], `completed bloods after win ${i + 1}`);
-    assert.equal(madchenBloodlust(after), expectedLust[i], `bloodlust after win ${i + 1}`);
-    assert.equal(after.madchen?.graduated, false, 'a win before all four bloods never sets Elite');
-    if (i === 0) {
-      const views = madchenBloodRites(after);
-      assert.equal(views[0].completed, true);
-      assert.equal(views[1].active, true);
-      assert.equal(views[2].locked, true);
-      assert.equal(views[1].requirements.find((r) => r.label === 'Bloodlust')?.current, 22);
-      const spare = recordMadchenBloodRiteBout(state, id, 'spare', 'bout-spare');
-      assert.equal(madchenBloodRiteRecord(spare.dynasty.heirs[0]).fatalities, 1, 'a spare neither adds a fatality nor a humiliation');
-      assert.equal(madchenBloodRiteRecord(spare.dynasty.heirs[0]).completed, 1);
-    }
-  }
-  let maxed = state.dynasty.heirs[0];
+  state = recordMadchenArenaVictory(state, id);
+  const afterFirst = state.dynasty.heirs[0];
+  assert.ok(afterFirst.madchen?.firstBloodCycle !== undefined, 'the Ludi bout sets First Blood');
+  assert.equal(madchenBloodRiteRecord(afterFirst).completed, 1);
+  assert.equal(madchenBloodlust(afterFirst), 22);
+  // Two separate single-victim slays are NOT the double execution.
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'single-1');
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'single-2');
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).completed, 1, 'two single slays do not seal Second Blood');
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).fatalities, 2);
+  // Nor does a single humiliation.
+  state = recordMadchenBloodRiteBout(state, id, 'humiliate', 'single-3');
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).completed, 1);
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).humiliations, 1);
+  const spare = recordMadchenBloodRiteBout(state, id, 'spare', 'bout-spare');
+  assert.equal(madchenBloodRiteRecord(spare.dynasty.heirs[0]).fatalities, 2, 'a spare adds neither a fatality nor a humiliation');
+  assert.equal(madchenBloodRiteRecord(spare.dynasty.heirs[0]).completed, 1);
+  // The views carry the new milestone charges.
   assert.deepEqual(MADCHEN_BLOOD_RITES.map((d) => d.number), [1, 2, 3, 4]);
-  assert.equal(madchenBloodRitesComplete(maxed), true);
-  assert.equal(nextMadchenBloodRite(maxed), null);
-  const dup = recordMadchenBloodRiteBout(state, id, 'humiliate', 'bout-6');
+  assert.equal(MADCHEN_BLOOD_RITES[1].title, 'Second Blood');
+  assert.equal(MADCHEN_BLOOD_RITES[2].title, 'Third Blood');
+  assert.equal(MADCHEN_BLOOD_RITES[3].title, 'Fourth Blood');
+  const views = madchenBloodRites(state.dynasty.heirs[0]);
+  assert.equal(views[0].completed, true);
+  assert.equal(views[1].active, true);
+  assert.equal(views[1].requirements[0].label, 'Slay two Unterkind in one bout');
+  assert.equal(views[2].requirements[0].label, 'Slay a beast and three Unterkind in one bout');
+  assert.equal(views[3].requirements[0].label, 'Bloodlust');
+  assert.equal(views[3].requirements[0].required, 90);
+  const dup = recordMadchenBloodRiteBout(state, id, 'slay', 'single-3');
   assert.strictEqual(dup, state, 'settling the same bout id twice is a no-op');
-  assert.equal(maxed.madchen?.graduated, false, 'rites still need the training latch');
-  state = graduateMadchenIfReady(state, id);
-  maxed = state.dynasty.heirs[0];
-  assert.equal(maxed.madchen?.graduated, true);
-  assert.equal(maxed.madchen?.trainingCycles, 4);
 }],
-  ['real combat settlements wire slay and humiliation verdicts into the four bloods and graduate her on the sixth', () => {
+  ['Second Blood seals only on a bloodRite:2 bout slay — a humiliation verdict of that same bout does not', () => {
+  const id = 'heir_blade';
   let state = fresh();
-  const sequence: SpectacleVerdict[] = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'];
-  const expected = [1, 2, 2, 3, 3, 4];
-  for (let i = 0; i < sequence.length; i += 1) {
-    state = playLudiBout(state, sequence[i], i + 1);
-    const girl = state.dynasty.heirs[0];
-    assert.equal(madchenBloodRiteRecord(girl).completed, expected[i]);
-    assert.equal(girl.madchen?.firstBloodCycle, state.cycle);
-    assert.equal(girl.madchen?.graduated, i === sequence.length - 1, 'only the final blood promotes after four drills');
-  }
-  const elite = state.dynasty.heirs[0];
-  assert.equal(madchenBloodlust(elite), 62);
-  assert.equal(madchenBloodRiteRecord(elite).humiliations, 3);
-  assert.equal(madchenBloodRiteRecord(elite).fatalities, 3);
-  assert.equal(madchenBloodRites(elite).every((mission) => mission.completed), true);
+  state = recordMadchenArenaVictory(state, id);
+  const two = [
+    { kind: 'unterkind' as const, id: 'u1', name: 'Branded Child u1', gender: 'male' as const },
+    { kind: 'unterkind' as const, id: 'u2', name: 'Branded Child u2', gender: 'male' as const },
+  ];
+  const hum = recordMadchenBloodRiteBout(state, id, 'humiliate', 'rite2-hum', undefined, { bloodRite: 2, victims: two });
+  assert.equal(madchenBloodRiteRecord(hum.dynasty.heirs[0]).completed, 1, 'a humiliation on a marked rite bout does not seal Second Blood');
+  assert.equal(madchenBloodRiteRecord(hum.dynasty.heirs[0]).humiliations, 1);
+  const sealed = recordMadchenBloodRiteBout(state, id, 'slay', 'rite2-slay', undefined, { bloodRite: 2, victims: two });
+  const girl = sealed.dynasty.heirs[0];
+  assert.equal(madchenBloodRiteRecord(girl).completed, 2);
+  assert.equal(madchenBloodRiteRecord(girl).fatalities, 1);
+  assert.equal(madchenBloodRites(girl)[1].completed, true);
+  assert.equal(nextMadchenBloodRite(girl)?.title, 'Third Blood');
+}],
+  ['the full settlement path seals Second Blood when the bout carries bloodRite:2', () => {
+  const id = 'heir_blade';
+  let state = fresh();
+  state = recordMadchenArenaVictory(state, id);
+  const two = [
+    { kind: 'unterkind' as const, id: 'fu1', name: 'Branded Child fu1', gender: 'male' as const },
+    { kind: 'unterkind' as const, id: 'fu2', name: 'Branded Child fu2', gender: 'male' as const },
+  ];
+  state = playMarkedBout(state, 'slay', 1, 2, two);
+  const girl = state.dynasty.heirs[0];
+  assert.equal(madchenBloodRiteRecord(girl).completed, 2);
+  assert.equal(girl.madchen?.graduated, false, 'Second Blood alone never promotes');
+}],
+  ['Third Blood seals only on a bloodRite:3 bout slay; a beast-only or single-Unterkind slay never does, and drills alone still cannot graduate her', () => {
+  const id = 'heir_blade';
+  let state = fresh();
+  state = recordMadchenArenaVictory(state, id);
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'r2', undefined, {
+    bloodRite: 2,
+    victims: [
+      { kind: 'unterkind' as const, id: 'x1', name: 'x1', gender: 'male' as const },
+      { kind: 'unterkind' as const, id: 'x2', name: 'x2', gender: 'male' as const },
+    ],
+  });
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).completed, 2);
+  // A beast-only slay (no rite marker) never seals Third Blood.
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'beast-only', 'beasts');
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).completed, 2);
+  // A single-Unterkind slay (no rite marker) never seals Third Blood either.
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'single-unter');
+  assert.equal(madchenBloodRiteRecord(state.dynasty.heirs[0]).completed, 2);
+  // The marked rite bout seals it.
+  const three = [
+    { kind: 'beast' as const, id: 'wolf', name: 'Starved Arena Wolf' },
+    { kind: 'unterkind' as const, id: 't1', name: 't1', gender: 'male' as const },
+    { kind: 'unterkind' as const, id: 't2', name: 't2', gender: 'male' as const },
+    { kind: 'unterkind' as const, id: 't3', name: 't3', gender: 'male' as const },
+  ];
+  state = recordMadchenBloodRiteBout(state, id, 'slay', 'rite3-slay', undefined, { bloodRite: 3, victims: three });
+  const girl = state.dynasty.heirs[0];
+  assert.equal(madchenBloodRiteRecord(girl).completed, 3);
+  assert.equal(nextMadchenBloodRite(girl)?.title, 'Fourth Blood');
+  assert.equal(madchenBloodRitesComplete(girl), false, 'three bloods are not yet all four');
+  state = graduateMadchenIfReady(state, id);
+  assert.equal(state.dynasty.heirs[0].madchen?.graduated, false, 'four drills plus three bloods still cannot make an Elite — only the Fourth Blood rampage does');
 }],
   ['a pre-rites graduate stays Elite and is not sent back down the blood ladder', () => {
   const legacy = fresh({ dynasty: { ...fresh().dynasty, heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: true } })] } });
   assert.equal(madchenBloodRiteRecord(legacy.dynasty.heirs[0]).completed, 4);
   assert.equal(nextMadchenBloodRite(legacy.dynasty.heirs[0]), null);
 }],
-  ['a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite', () => {
+  ['a win over a female Unterkind eases bloodlust but cannot open First Blood or count a rite', () => {
   const female = { ...maleUnterkind('blood_female'), gender: 'female' as const };
-  const start = fresh({ unterkind: [female] });
+  const seeded = fresh({ unterkind: [female] });
+  const start: CampaignState = {
+    ...seeded,
+    dynasty: {
+      ...seeded.dynasty,
+      heirs: seeded.dynasty.heirs.map((h) => ({ ...h, madchen: { ...h.madchen!, bloodlust: 30 } })),
+    },
+  };
   const state = createCombatEncounter(start.nations[0], 'gladiator_games', start, {
     spectator: true,
     spectatorBout: {
@@ -183,7 +265,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const after = applyCombatOutcome(start, outcome);
   const girl = after.dynasty.heirs[0];
   assert.equal(girl.madchen?.firstBloodCycle, undefined, 'a female Unterkind is not the First Blood opponent');
-  assert.equal(madchenBloodlust(girl), 8, 'the win still feeds bloodlust');
+  assert.equal(madchenBloodlust(girl), 22, 'a later win eases bloodlust by 8 but cannot open First Blood');
   assert.equal(madchenBloodRiteRecord(girl).completed, 0);
   assert.match(after.markusBriefing, /First Blood still awaits/i);
   const falseStart = recordMadchenArenaVictory(start, 'heir_blade', { firstBloodEligible: false });
@@ -292,7 +374,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(guard, 'the !ok path shows the resolver reason as a toast and returns false');
   const guardAt = app.indexOf('if (category === \'unterkind_practice\' && !madchen) {');
   const fighterAt = app.indexOf('const fighter =', guardAt);
-  const victimAt = app.indexOf('const firstBloodVictim = madchen ? madchenFirstBloodOpponent(campaign) : undefined;', guardAt);
+  const victimAt = app.indexOf('const firstBloodVictim = madchen && !riteBout ? madchenFirstBloodOpponent(campaign) : undefined;', guardAt);
   assert.ok(fighterAt > guardAt && victimAt > guardAt, 'the refusal returns before a fighter or victim is constructed');
   // For unterkind_practice the roster Unterkind slot is deliberately undefined;
   // the only way into the `kind: 'unterkind'` fighter branch is unreachable there.
@@ -312,6 +394,227 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(opponent.gender, 'male');
   assert.equal(opponent.fromRoster, true);
 }],
+  ['E4: a pending beast request adds crowd favour on a slay, counts the fatality, and settlement consumes the request latch', () => {
+    const id = 'heir_blade';
+    const ready = fresh({ arenaRecord: { tournamentsHeld: 1, tournamentsWon: 1, spectacleHigh: 4, crowdFervor: 20 } });
+    const started: CampaignState = {
+      ...ready,
+      dynasty: {
+        ...ready.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 40, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const asked = requestMadchenOpponent(started, id, 'beasts');
+    assert.equal(asked.ok, true);
+    assert.equal(asked.opponent?.name, 'Starved Arena Wolf');
+    assert.equal(asked.firstBlood, false);
+    assert.equal(asked.bloodlustAfter, 30);
+    assert.equal(madchenArenaRequestPending(asked.state, id)?.gloryClass, 'beasts');
+    const settled = recordMadchenBloodRiteBout(asked.state, id, 'slay', 'e4-beast-bout');
+    assert.equal(settled.arenaRecord?.crowdFervor, 20 + MADCHEN_BEAST_PET_SLAY_GLORY);
+    assert.equal(settled.arenaRecord?.tournamentsHeld, 1, 'the rest of the arena record is preserved');
+    assert.equal(madchenBloodRiteRecord(settled.dynasty.heirs[0]).fatalities, 1);
+    assert.equal(madchenArenaRequestPending(settled, id), null, 'settlement consumes the pending request');
+    assert.equal(settled.dynasty.heirs[0].madchen?.arenaRequests?.requests, 1, 'the request count is kept');
+    // The same verdict with neither a class nor a pending request leaves crowd favour alone.
+    const plain = fresh({ arenaRecord: { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 20 } });
+    const plainStarted: CampaignState = {
+      ...plain,
+      dynasty: {
+        ...plain.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 40, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const plainSettled = recordMadchenBloodRiteBout(plainStarted, id, 'slay', 'plain-bout');
+    assert.equal(plainSettled.arenaRecord?.crowdFervor, 20, 'a slay with no class never invents glory');
+    assert.equal(madchenBloodRiteRecord(plainSettled.dynasty.heirs[0]).fatalities, 1);
+  }],
+  ['E4: pet slays credit glory explicitly; spare, humiliation and a named-rival slay do not; the arena cap holds at 100', () => {
+    const id = 'heir_blade';
+    const started = fresh({ arenaRecord: { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 50 } });
+    const ready: CampaignState = {
+      ...started,
+      dynasty: {
+        ...started.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 30, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const pet = recordMadchenBloodRiteBout(ready, id, 'slay', 'pet-bout', 'pets');
+    assert.equal(pet.arenaRecord?.crowdFervor, 52);
+    assert.equal(madchenBloodRiteRecord(pet.dynasty.heirs[0]).fatalities, 1);
+    const spare = recordMadchenBloodRiteBout(pet, id, 'spare', 'spare-bout', 'pets');
+    assert.equal(spare.arenaRecord?.crowdFervor, 52, 'a spare adds no crowd favour');
+    const humiliate = recordMadchenBloodRiteBout(spare, id, 'humiliate', 'hum-bout', 'beasts');
+    assert.equal(humiliate.arenaRecord?.crowdFervor, 52, 'a humiliation adds no crowd favour');
+    assert.equal(madchenBloodRiteRecord(humiliate.dynasty.heirs[0]).humiliations, 1);
+    const rival = recordMadchenBloodRiteBout(humiliate, id, 'slay', 'rival-bout', 'named_rivals');
+    assert.equal(rival.arenaRecord?.crowdFervor, 52, 'a named-rival slay counts the fatality but no crowd favour');
+    assert.equal(madchenBloodRiteRecord(rival.dynasty.heirs[0]).fatalities, 2);
+    const hot: CampaignState = { ...rival, arenaRecord: { ...rival.arenaRecord!, crowdFervor: 99 } };
+    assert.equal(recordMadchenBloodRiteBout(hot, id, 'slay', 'hot-bout', 'beasts').arenaRecord?.crowdFervor, 100);
+  }],
+  ['E4: a replayed bout id cannot credit crowd favour twice, and a fresh request credits again on a new bout id', () => {
+    const id = 'heir_blade';
+    const started = fresh({ arenaRecord: { tournamentsHeld: 0, tournamentsWon: 0, spectacleHigh: 0, crowdFervor: 10 } });
+    const ready: CampaignState = {
+      ...started,
+      dynasty: {
+        ...started.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 1, fatalities: 0, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const asked = requestMadchenOpponent(ready, id, 'beasts');
+    assert.equal(asked.ok, true);
+    const settled = recordMadchenBloodRiteBout(asked.state, id, 'slay', 'e4-dedupe');
+    assert.equal(settled.arenaRecord?.crowdFervor, 12);
+    const replay = recordMadchenBloodRiteBout(settled, id, 'slay', 'e4-dedupe');
+    assert.equal(replay, settled, 'the replayed outcome is a no-op');
+    assert.equal(replay.arenaRecord?.crowdFervor, 12);
+    const askedAgain = requestMadchenOpponent(settled, id, 'beasts');
+    assert.equal(askedAgain.ok, true);
+    assert.equal(askedAgain.opponent?.name, 'Ravenous Dire Wolf');
+    const second = recordMadchenBloodRiteBout(askedAgain.state, id, 'slay', 'e4-dedupe-2');
+    assert.equal(second.arenaRecord?.crowdFervor, 14);
+    assert.equal(madchenBloodRiteRecord(second.dynasty.heirs[0]).fatalities, 2);
+    assert.equal(madchenArenaRequestPending(second, id), null);
+  }],
+  ['Wave 105 — Second Blood fields two opponents, and the real settlement kills both and seals the rite', () => {
+    const id = 'heir_blade';
+    const base = fresh();
+    const start: CampaignState = {
+      ...base,
+      dynasty: {
+        ...base.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 1, fatalities: 1, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const setup = madchenRiteBoutSetup(start, id);
+    assert.ok(setup, 'a rite 2 girl gets a prepared bout');
+    assert.equal(setup!.bloodRite, 2);
+    assert.equal(setup!.victims.length, 2, 'Second Blood is two Unterkind, not one');
+    assert.ok(setup!.victims.every((v) => v.kind === 'unterkind'));
+    const encounter = createCombatEncounter(start.nations[0], 'gladiator_games', start, {
+      spectator: true,
+      spectatorBout: {
+        category: 'unterkind_practice',
+        fighter: { kind: 'madchen', id, name: 'Sexta Vex', heirId: id },
+        bloodRite: setup!.bloodRite,
+        victims: setup!.victims,
+      },
+    });
+    const foes = encounter.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+    assert.equal(foes.length, 2, 'the arena fields both Second Blood opponents');
+    const won = { ...encounter, phase: 'victory' as const, spectacleVerdict: 'slay' as const };
+    const outcome = buildCombatOutcome(won, start);
+    const after = applyCombatOutcome(start, outcome);
+    assert.equal(madchenBloodRiteRecord(after.dynasty.heirs[0]).completed, 2, 'slaying the pair seals Second Blood');
+    assert.equal(after.dynasty.heirs[0].madchen?.graduated, false);
+  }],
+  ['Wave 105 — Third Blood fields three Unterkind and the beast', () => {
+    const id = 'heir_blade';
+    const base = fresh();
+    const start: CampaignState = {
+      ...base,
+      dynasty: {
+        ...base.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 2, fatalities: 2, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const setup = madchenRiteBoutSetup(start, id);
+    assert.ok(setup);
+    assert.equal(setup!.bloodRite, 3);
+    assert.equal(setup!.victims.filter((v) => v.kind === 'unterkind').length, 3);
+    assert.equal(setup!.victims.filter((v) => v.kind === 'beast').length, 1);
+  }],
+  ['Wave 105 — Third Blood fields the house beast, kills all four victims and seals the rite', () => {
+    const id = 'heir_blade';
+    const base = fresh();
+    const beast = {
+      id: 'pet_wolf',
+      name: 'Grey Wolf',
+      species: 'Wolf',
+      tamed: true,
+      stats: { maxHp: 40, attack: 12, armor: 1, moveRange: 3 },
+    } as unknown as CampaignState['pets'][number];
+    const start: CampaignState = {
+      ...base,
+      activePetId: 'pet_wolf',
+      pets: [beast],
+      unterkind: [maleUnterkind('rite_a'), { ...maleUnterkind('rite_b'), gender: 'female' as const }, maleUnterkind('rite_c')],
+      dynasty: {
+        ...base.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 2, fatalities: 2, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const setup = madchenRiteBoutSetup(start, id);
+    assert.ok(setup, 'a rite 3 girl gets a prepared bout');
+    assert.equal(setup!.bloodRite, 3);
+    assert.equal(setup!.victims.filter((v) => v.kind === 'unterkind').length, 3);
+    assert.equal(setup!.victims.find((v) => v.kind === 'beast')?.id, 'pet_wolf', 'the house beast is the rite beast');
+    const encounter = createCombatEncounter(start.nations[0], 'gladiator_games', start, {
+      spectator: true,
+      spectatorBout: {
+        category: 'unterkind_practice',
+        fighter: { kind: 'madchen', id, name: 'Sexta Vex', heirId: id },
+        bloodRite: setup!.bloodRite,
+        victims: setup!.victims,
+      },
+    });
+    const foes = encounter.units.filter((u) => u.faction === 'enemy' && u.hp > 0);
+    assert.equal(foes.length, 4, 'the arena fields three Unterkind and the beast');
+    assert.ok(foes.some((u) => u.beastArchetype), 'the beast is a beast on the sand');
+    const won = { ...encounter, phase: 'victory' as const, spectacleVerdict: 'slay' as const };
+    const outcome = buildCombatOutcome(won, start);
+    const after = applyCombatOutcome(start, outcome);
+    assert.equal(madchenBloodRiteRecord(after.dynasty.heirs[0]).completed, 3, 'slaying all four seals Third Blood');
+    assert.equal(after.unterkind?.length ?? 0, 0, 'all three Unterkind leave the roll');
+    assert.equal(after.pets.length, 0, 'the slain beast leaves the house roster');
+    assert.equal(after.activePetId, null, 'the active beast is cleared');
+  }],
+  ['Wave 105 — synthetic rite victims get ids that never collide with a real roster id', () => {
+    const base = fresh();
+    const start: CampaignState = {
+      ...base,
+      unterkind: [maleUnterkind('arena_rite_orphan_2')],
+      dynasty: {
+        ...base.dynasty,
+        heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed: 1, fatalities: 1, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+      },
+    };
+    const setup = madchenRiteBoutSetup(start, 'heir_blade');
+    assert.equal(setup?.victims.length, 2);
+    assert.equal(new Set(setup!.victims.map((v) => v.id)).size, 2, 'the orphan does not reuse the roster id');
+    assert.equal(setup!.victims[0].id, 'arena_rite_orphan_2');
+  }],
+  ['Wave 105 — the real arena show runs both Second and Third Blood to a victory', () => {
+    const id = 'heir_blade';
+    for (const completed of [1, 2]) {
+      const base = fresh();
+      const start: CampaignState = {
+        ...base,
+        dynasty: {
+          ...base.dynasty,
+          heirs: [heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: { completed, fatalities: completed, humiliations: 0 }, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } })],
+        },
+      };
+      const setup = madchenRiteBoutSetup(start, id);
+      assert.ok(setup);
+      const encounter = createCombatEncounter(start.nations[0], 'gladiator_games', start, {
+        spectator: true,
+        spectatorBout: {
+          category: 'unterkind_practice',
+          fighter: { kind: 'madchen', id, name: 'Sexta Vex', heirId: id },
+          bloodRite: setup!.bloodRite,
+          victims: setup!.victims,
+        },
+      });
+      let combat = startArenaShow(encounter, start);
+      for (let step = 0; step < 400 && combat.phase === 'player'; step += 1) {
+        combat = advanceArenaShow(start, combat, 2000).combat;
+      }
+      assert.equal(combat.phase, 'victory', `blood rite ${setup!.bloodRite} is winnable by the lone Mädchen`);
+    }
+  }],
 ];
 
 
@@ -337,7 +640,7 @@ function instrumentCard(source: string, testId: string): string {
   return source.slice(start, end);
 }
 
-test('madchenBloodRites.test.ts — 8 cases', async () => {
+test('madchenBloodRites.test.ts — 18 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

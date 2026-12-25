@@ -6,11 +6,19 @@
  * deception (§2.10 Memoranda on Asymmetric Personnel). Send her at once, if she
  * has potential.
  */
-import type { CampaignState, DynastyHeir } from './types';
-import { madchenBloodRitesComplete } from './madchenBloodRites';
+import type { CampaignState, DynastyHeir, MadchenDisciplineId } from './types';
+import {
+  advanceMadchenDiscipline,
+  emptyMadchenDisciplines,
+  madchenTrainingGraduationReady,
+} from './madchenTraining';
 
 /** Grit threshold (might + agility + resilience) for Mädchen potential. */
 export const MADCHEN_POTENTIAL = 14;
+/**
+ * Legacy drill count kept for display and old saves. Wave 103 (E1): graduation
+ * is driven by the discipline tree (`madchenTraining.ts`), not by this counter.
+ */
 export const MADCHEN_TRAINING_CYCLES = 4;
 export const MADCHEN_MAX_COMBAT_LEVEL = 6;
 /** Graduation purse: +30 DA, and +5 arena glory (crowd favour). */
@@ -75,7 +83,9 @@ export function enrollInMadchen(
       dynasty: {
         ...campaign.dynasty,
         heirs: campaign.dynasty.heirs.map((h) =>
-          h.id === heirId ? { ...h, madchen: { enrolled: true, trainingCycles: 0, graduated: false } } : h
+          h.id === heirId
+            ? { ...h, madchen: { enrolled: true, trainingCycles: 0, graduated: false, disciplines: emptyMadchenDisciplines() } }
+            : h
         ),
       },
       markusBriefing: `${heir.name} is sent to the Atlantis Mädchen training camps. She will learn the blade before she learns to weep.`,
@@ -86,15 +96,26 @@ export function enrollInMadchen(
 }
 
 /**
- * The one graduation gate. Four drills AND all four bloods are required; a
- * guarded legacy-shaped fixture may still seed graduated: true directly.
+ * The one graduation gate. ONE discipline at level 4 AND all four bloods are
+ * required (Wave 103 E1); a guarded legacy-shaped fixture may still seed
+ * graduated: true directly. Graduation plants the Knife rung of the E5 legend
+ * ladder on her ledger; the rank itself is always re-derived from her record.
  */
 function awardMadchenGraduation(campaign: CampaignState, heirIds: string[]): CampaignState {
   const ids = new Set(heirIds);
   const graduates = campaign.dynasty.heirs.filter((h) => ids.has(h.id)).map((h) => h.name);
   if (graduates.length === 0) return campaign;
   const graduatedHeirs = campaign.dynasty.heirs.map((h) =>
-    ids.has(h.id) ? { ...h, madchen: { ...h.madchen!, graduated: true } } : h
+    ids.has(h.id)
+      ? {
+          ...h,
+          madchen: {
+            ...h.madchen!,
+            graduated: true,
+            legend: { rank: 'knife' as const, tier: 0, updatedCycle: campaign.cycle },
+          },
+        }
+      : h
   );
   const rewardDa = MADCHEN_GRADUATE_REWARD_DA * graduates.length;
   const crowdFervor = Math.min(
@@ -118,36 +139,55 @@ function awardMadchenGraduation(campaign: CampaignState, heirIds: string[]): Cam
   };
 }
 
-/** Each cycle the camps drill their girls; drills alone never make an Elite. */
-export function stepMadchenTraining(campaign: CampaignState): CampaignState {
+/** Which discipline a tutor drills this cycle: one id for all, or a per-heir map. */
+export type MadchenTrainingFocus = MadchenDisciplineId | Partial<Record<string, MadchenDisciplineId>>;
+
+function focusForHeir(focus: MadchenTrainingFocus, heirId: string): MadchenDisciplineId {
+  if (typeof focus === 'string') return focus;
+  return focus[heirId] ?? 'gladius';
+}
+
+/**
+ * Each cycle the camps drill each girl in her CHOSEN discipline. A girl already
+ * at that discipline's cap is a no-op for the cycle; graduating needs one
+ * discipline at level 4 plus all four bloods, never the legacy counter alone.
+ * The per-cycle +1 combatLevel (cap 6) is kept from the original training loop.
+ */
+export function stepMadchenTraining(
+  campaign: CampaignState,
+  focus: MadchenTrainingFocus = 'gladius',
+): CampaignState {
   const heirs = campaign.dynasty.heirs;
   // Defensive backstop for a state loaded exactly at the final gate.
-  const alreadyReady = heirs
-    .filter((h) => h.madchen?.enrolled && !h.madchen.graduated && h.madchen.trainingCycles >= MADCHEN_TRAINING_CYCLES && madchenBloodRitesComplete(h))
-    .map((h) => h.id);
+  const alreadyReady = heirs.filter((h) => madchenTrainingGraduationReady(h)).map((h) => h.id);
   if (alreadyReady.length > 0) return awardMadchenGraduation(campaign, alreadyReady);
-  if (!heirs.some((h) => h.madchen?.enrolled && !h.madchen.graduated && h.madchen.trainingCycles < MADCHEN_TRAINING_CYCLES)) return campaign;
-  const ready: string[] = [];
+
+  let changed = false;
   const trained = heirs.map((h) => {
-    if (!h.madchen?.enrolled || h.madchen.graduated || h.madchen.trainingCycles >= MADCHEN_TRAINING_CYCLES) return h;
-    const trainingCycles = h.madchen.trainingCycles + 1;
+    if (!h.madchen?.enrolled || h.madchen.graduated) return h;
+    const discipline = focusForHeir(focus, h.id);
+    const advanced = advanceMadchenDiscipline(h, discipline);
+    if (!advanced) return h;
+    changed = true;
+    const baseCycles = Number.isFinite(h.madchen.trainingCycles) ? h.madchen.trainingCycles : 0;
+    const trainingCycles = baseCycles + 1;
     const combatLevel = Math.min(MADCHEN_MAX_COMBAT_LEVEL, (h.combatLevel ?? 0) + 1);
-    if (trainingCycles >= MADCHEN_TRAINING_CYCLES && madchenBloodRitesComplete(h)) ready.push(h.id);
-    return { ...h, combatLevel, madchen: { ...h.madchen, trainingCycles } };
+    return { ...advanced, combatLevel, madchen: { ...advanced.madchen!, trainingCycles } };
   });
+  if (!changed) return campaign;
 
   const drilled: CampaignState = { ...campaign, dynasty: { ...campaign.dynasty, heirs: trained } };
+  const ready = trained.filter((h) => madchenTrainingGraduationReady(h)).map((h) => h.id);
   return ready.length > 0 ? awardMadchenGraduation(drilled, ready) : drilled;
 }
 
 /**
- * Called after a victorious arena bout settles its final blood rite. If her
- * four drills are already done she immediately earns the Elite mark and the
- * graduation purse — never before, and never twice (graduated is the latch).
+ * Called after a victorious arena bout settles its final blood rite. If she has
+ * already mastered one discipline (level 4) she immediately earns the Elite mark
+ * and the graduation purse — never before, and never twice (graduated is the latch).
  */
 export function graduateMadchenIfReady(campaign: CampaignState, heirId: string): CampaignState {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
-  if (!heir?.madchen?.enrolled || heir.madchen.graduated) return campaign;
-  if (heir.madchen.trainingCycles < MADCHEN_TRAINING_CYCLES || !madchenBloodRitesComplete(heir)) return campaign;
+  if (!heir || !madchenTrainingGraduationReady(heir)) return campaign;
   return awardMadchenGraduation(campaign, [heirId]);
 }

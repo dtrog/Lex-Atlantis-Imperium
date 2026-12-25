@@ -803,6 +803,75 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.doesNotMatch(dosed.message, /Vow of the Empty Cup/);
     assert.equal(emptyCupBrokenThisCycle(dosed.state), false);
   }],
+  ['a zero-argument buildDrugLab call still builds a Soma lab', () => {
+    const household = withHousehold(createInitialCampaign(PROFILE));
+    const built = buildDrugLab(household);
+    assert.equal(built.ok, true, built.message);
+    const lab = built.state.drugLabs![0];
+    assert.equal(lab.produces, 'soma');
+    assert.match(lab.name, /Soma/, 'the lab name names its substance');
+    assert.equal(built.state.dinarii, household.dinarii - 600);
+    assert.equal(built.state.resources.promethium, household.resources.promethium - 3);
+    assert.equal(built.state.resources.aetherCores, household.resources.aetherCores - 2);
+  }],
+  ['a lab can be built for nectar or dust and produces that substance', () => {
+    for (const substance of ['nectar', 'dust'] as const) {
+      const household = withHousehold(createInitialCampaign(PROFILE));
+      const built = buildDrugLab(household, substance);
+      assert.equal(built.ok, true, `${substance}: ${built.message}`);
+      const lab = built.state.drugLabs![0];
+      assert.equal(lab.produces, substance);
+      assert.match(lab.name, new RegExp(substance, 'i'), 'the lab name names its substance');
+
+      const assigned = assignLabWorker(built.state, lab.id, 'slave', 'slave_vice_1');
+      assert.equal(assigned.ok, true, `${substance}: ${assigned.message}`);
+      const before = assigned.state.viceState!.substances;
+      const stepped = stepVice({ ...assigned.state, cycle: assigned.state.cycle + 1 });
+      const after = stepped.viceState!.substances;
+      assert.ok(after[substance].stock > before[substance].stock, `${substance} stock rises`);
+      const other = substance === 'nectar' ? 'dust' : 'nectar';
+      assert.equal(after[other].stock, before[other].stock, `${other} stock is untouched`);
+    }
+  }],
+  ['multiple labs each refine their own substance and carry its name', () => {
+    const household = withHousehold(createInitialCampaign(PROFILE));
+    const twoWorkers: CampaignState = {
+      ...household,
+      slaves: [
+        ...household.slaves,
+        { ...household.slaves[0], id: 'slave_vice_2', name: 'Caeso' },
+      ],
+    };
+    const nectarLab = buildDrugLab(twoWorkers, 'nectar');
+    assert.equal(nectarLab.ok, true, nectarLab.message);
+    const dustLab = buildDrugLab(nectarLab.state, 'dust');
+    assert.equal(dustLab.ok, true, dustLab.message);
+    assert.equal(dustLab.state.drugLabs!.length, 2);
+    const [labA, labB] = dustLab.state.drugLabs!;
+    assert.equal(labA.produces, 'nectar');
+    assert.equal(labB.produces, 'dust');
+    assert.notEqual(labA.name, labB.name, 'each lab has a distinct name');
+
+    let campaign = assignLabWorker(dustLab.state, labA.id, 'slave', 'slave_vice_1').state;
+    campaign = assignLabWorker(campaign, labB.id, 'slave', 'slave_vice_2').state;
+    const before = campaign.viceState!.substances;
+    const stepped = stepVice({ ...campaign, cycle: campaign.cycle + 1 });
+    const after = stepped.viceState!.substances;
+    assert.ok(after.nectar.stock > before.nectar.stock, 'the nectar lab makes nectar');
+    assert.ok(after.dust.stock > before.dust.stock, 'the dust lab makes dust');
+    assert.equal(after.soma.stock, before.soma.stock, 'neither lab makes soma');
+  }],
+  ['building a lab for an unknown substance is refused without charging', () => {
+    const household = withHousehold(createInitialCampaign(PROFILE));
+    const refused = buildDrugLab(household, 'meth' as unknown as SubstanceId);
+    assert.equal(refused.ok, false);
+    assert.match(refused.message, /Unknown substance/);
+    assert.equal(refused.state, household, 'the campaign is returned untouched');
+    assert.equal(refused.state.dinarii, household.dinarii);
+    assert.equal(refused.state.resources.promethium, household.resources.promethium);
+    assert.equal(refused.state.resources.aetherCores, household.resources.aetherCores);
+    assert.equal(refused.state.drugLabs?.length ?? 0, 0);
+  }],
 ];
 
 
@@ -833,7 +902,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('viceEngine.test.ts — 31 cases', async () => {
+test('viceEngine.test.ts — 33 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

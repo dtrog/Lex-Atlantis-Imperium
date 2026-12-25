@@ -41,10 +41,10 @@ const CLASH_FAN_MIN_COUNT = 6;
 const CLASH_FAN_MAX_COUNT = 14;
 const DUST_MIN_COUNT = 6;
 const DUST_MAX_COUNT = 12;
-const BLOOD_MIN_COUNT = 8;
-const BLOOD_MAX_COUNT = 16;
+const BLOOD_MIN_COUNT = 10;
+const BLOOD_MAX_COUNT = 24;
 /** Persistent blood decals live outside the timed VFX pool and never expire. */
-const BLOOD_POOL_MAX_COUNT = 16;
+const BLOOD_POOL_MAX_COUNT = 28;
 const BLOOD_POOL_FALLBACK_COLOR = 0x5a0d16;
 
 const DUST_COLOR = 0xd8c39a;
@@ -711,14 +711,16 @@ export class CombatVfxManager {
 
   /**
    * Persistent flat blood decal on the sand. Pools are kept in their own
-   * 16-entry ring (oldest recycled first) and are untouched by the timed-VFX
+   * 28-entry ring (oldest recycled first) and are untouched by the timed-VFX
    * cap and update loop. Deterministic per-spawn-index shape/rotation/texture
    * variation keeps repeated pools from reading as identical stamps.
    */
   spawnBloodPool(opts: BloodPoolOptions): void {
     if (this.disposed) return;
     const position = assignVec3(this.scratchVecA, opts.position);
-    const scale = clampOr(opts.scale, 1, 0.2, 4);
+    // t54: the ring holds more decals and each reads a third larger, so the
+    // sand keeps a record of the bout.
+    const scale = clampOr(opts.scale, 1, 0.2, 4) * 1.35;
 
     while (this.bloodPools.length >= BLOOD_POOL_MAX_COUNT) {
       const oldest = this.bloodPools.shift();
@@ -779,7 +781,7 @@ export class CombatVfxManager {
     this.bloodPools.push({ mesh, geometry, material, texture });
   }
 
-  /** Number of live persistent blood pools (capped at 16). */
+  /** Number of live persistent blood pools (capped at 28). */
   getBloodPoolCount(): number {
     return this.bloodPools.length;
   }
@@ -1176,7 +1178,7 @@ export class CombatVfxManager {
     if (this.disposed) return;
     const power = clampOr(opts.power, 1, 0.2, 4);
     const count = clampCount(
-      6 + 6 * power,
+      8 + 8 * power,
       BLOOD_MIN_COUNT,
       BLOOD_MAX_COUNT,
     );
@@ -1209,7 +1211,7 @@ export class CombatVfxManager {
     const bloodSprite = this.castBloodTexture;
     const material = new THREE.PointsMaterial({
       color: bloodSprite ? CAST_BLOOD_SPRITE_TINT : BLOOD_COLOR,
-      size: 0.12 + 0.02 * power,
+      size: 0.16 + 0.025 * power,
       map: bloodSprite ?? this.softPuffTexture,
       transparent: true,
       opacity: 0.78,
@@ -1225,7 +1227,8 @@ export class CombatVfxManager {
       kind: 'bloodMist',
       object: points,
       elapsed: 0,
-      duration: clampOr(0.4 + 0.1 * power, 0.5, 0.4, 0.6),
+      // t54: the mist hangs longer and spreads wider so blows read from the stands.
+      duration: clampOr(0.62 + 0.16 * power, 0.85, 0.62, 1.1),
       geometries: [geo],
       materials: [material],
       textures: [],
@@ -1235,10 +1238,10 @@ export class CombatVfxManager {
       positions,
       velocities,
       count,
-      gravity: 9,
+      gravity: 7.5,
       drag: 0.35,
-      baseSize: 0.12 + 0.02 * power,
-      sizeGrowth: 0.5,
+      baseSize: 0.16 + 0.025 * power,
+      sizeGrowth: 0.7,
       startOpacity: 0.78,
       fadePower: 1.2,
       floorY: -1e9,

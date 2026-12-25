@@ -9,6 +9,8 @@
  */
 import type { CampaignState, CharacterStats } from './types';
 import { madchenGraduateCombatBonus } from './madchenEngine';
+import { madchenGladiusCombatBonus } from './madchenTraining';
+import { madchenLegendRank } from './warProfessionEngine';
 import { arenaWoundModifiersForFighter } from './arenaWounds';
 import { arenaEpithetBoonForFighter } from './arenaHonour';
 
@@ -178,7 +180,10 @@ export function getFighterCombatStats(
   if (kind === 'child') {
     const heir = campaign.dynasty.heirs.find((h) => h.id === id);
     if (!heir) return null;
-    const bonus = fighterPowerBonus(heir.combatLevel ?? 1);
+    // Wave 103 (E1) — the Gladius discipline adds an effective combat level for
+    // every 2 levels trained (levels 2–3 → +1, level 4 → +2), on top of the
+    // legacy combatLevel and the +8 Elite graduation bonus below.
+    const bonus = fighterPowerBonus((heir.combatLevel ?? 1) + madchenGladiusCombatBonus(heir));
     const graduateBonus = madchenGraduateCombatBonus(heir);
     const wound = arenaWoundModifiersForFighter(campaign, kind, id);
     // Old saves predate tutoring: a missing level must not poison combat with NaN.
@@ -208,4 +213,22 @@ export function getFighterCombatStats(
     attack: Math.max(1, base.attack + bonus + wound.attack + boon.attack),
     maxHp: Math.max(1, base.maxHp + bonus + wound.maxHp + boon.maxHp),
   };
+}
+
+/**
+ * Wave 103 (E5) — the arena byname a graduated Mädchen has earned on the legend
+ * ladder ("the Knife" → "the Silent Knife" → "the Night Regulator" → "the
+ * Legend"). Returns null for anyone who is not enrolled and graduated, so the
+ * ladder never labels a girl still in the camps.
+ */
+export function madchenLegendByname(campaign: CampaignState, heirId: string): string | null {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir?.madchen?.enrolled || !heir.madchen.graduated) return null;
+  return madchenLegendRank(campaign, heirId).byname;
+}
+
+/** Fighter-facing wrapper: only Mädchen children carry a legend byname. */
+export function fighterLegendByname(campaign: CampaignState, kind: FighterKind, id: string): string | null {
+  if (kind !== 'child') return null;
+  return madchenLegendByname(campaign, id);
 }

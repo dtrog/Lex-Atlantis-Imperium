@@ -559,7 +559,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   // defender's feet; hazard ticks and splash must never churn the pool ring.
   assert.match(
     arena,
-    /bloodOnSand &&\s*Boolean\(ev\.strikeId\) &&\s*!ev\.isSplash &&\s*\(ev\.isAoE \|\| \(ev\.damage \?\? 0\) >= 14\)/
+    /bloodOnSand &&\s*Boolean\(ev\.strikeId\) &&\s*!ev\.isSplash &&\s*\(ev\.isAoE \|\| \(ev\.damage \?\? 0\) >= 10\)/
   );
   assert.match(arena, /scale: Math\.max\(0\.4, Math\.min\(0\.72, 0\.42 \+ \(ev\.damage \?\? 14\) \/ 160\)\),/);
   // Defeat: larger pool (0.8-1.25) at the fallen actor or target-tile world

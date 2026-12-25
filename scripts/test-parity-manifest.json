@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 266,
-    "registeredCases": 2778,
-    "assertCallsRaw": 27090,
-    "assertCallsLexical": 27090,
-    "logicalCases": 2778
+    "files": 274,
+    "registeredCases": 2859,
+    "assertCallsRaw": 27675,
+    "assertCallsLexical": 27675,
+    "logicalCases": 2859
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -2412,6 +2412,23 @@
       "logicalCaseCount": 14,
       "registeredCaseCount": 14
     },
+    "src/game/familyPsychiatrist.test.ts": {
+      "assertCallsRaw": 42,
+      "assertCallsLexical": 42,
+      "caseNames": [
+        "engaging a quality-3 psychiatrist charges the first stipend and records the post",
+        "a poor purse refuses the engagement and changes nothing",
+        "a session with the consort lowers grievance and re-reads her mood",
+        "a session with an offspring restores psyche and lifts affinity and mood",
+        "a Mädchen session bleeds bloodlust and heat",
+        "a patient is seen once per cycle, and the next cycle reopens the session",
+        "without a hired psychiatrist every session is refused",
+        "stepFamilyPsychiatrist charges the stipend and lets the post lapse on an empty purse",
+        "a legacy or corrupt save normalizes to the empty post, never undefined"
+      ],
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
+    },
     "src/game/familyRelationship.test.ts": {
       "assertCallsRaw": 89,
       "assertCallsLexical": 89,
@@ -2516,8 +2533,8 @@
         "the victory still seals First Blood with spare thumb — the rule is unchanged",
         "the victory still seals First Blood with humiliate thumb — the rule is unchanged",
         "the victory still seals First Blood with no thumb — the rule is unchanged",
-        "a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 30, ladder holds at 1/4",
-        "a third bout that meets the Second Blood requirements advances the narrated ladder to 2/4 and names Third Blood",
+        "a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 14, ladder holds at 1/4",
+        "a third ordinary bout no longer advances the ladder — Second Blood now waits for a marked bloodRite:2 bout",
         "a win over a female Unterkind narrates the honest non-seal: First Blood still awaits",
         "a defeat narrates no seal, no heir XP and does not promise the ladder",
         "non-Mädchen bouts return null and the derivation never mutates either campaign",
@@ -2581,6 +2598,22 @@
       ],
       "logicalCaseCount": 7,
       "registeredCaseCount": 7
+    },
+    "src/game/heirInteractions.test.ts": {
+      "assertCallsRaw": 36,
+      "assertCallsLexical": 36,
+      "caseNames": [
+        "praise is free, lifts affinity and can carry a child across a mood band",
+        "bribe refuses an empty purse and changes nothing",
+        "bribe spends DA and raises affinity more than a compliment",
+        "the gift is the most generous lever and is refused when unaffordable",
+        "affinity is clamped at 100 and the mood band is re-read",
+        "an unknown heir is refused and the state is returned untouched",
+        "the LLM chat delta moves the child both in affinity and in mood",
+        "applyFamilyChatOutcome (the App calls this) now re-reads the child mood too"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
     },
     "src/game/heirModels.test.ts": {
       "assertCallsRaw": 22,
@@ -2751,6 +2784,45 @@
       ],
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
+    },
+    "src/game/jungenEngine.test.ts": {
+      "assertCallsRaw": 124,
+      "assertCallsLexical": 124,
+      "caseNames": [
+        "the Jungen gate takes a son of intellect and cunning at exactly 16",
+        "a daughter is refused the Jungen however sharp her mind",
+        "a boy already of the Jungen cannot be enrolled twice",
+        "a second son of mind enrols independently of the first",
+        "each cycle of drills advances a Junge one training cycle",
+        "four training cycles graduate a Junge with the +30 DA purse and +5 glory, exactly once",
+        "darkness rises by each rite table amount and the meter clamps to 0–100",
+        "the Psychiatrist eases d6+3 of darkness but only four sessions",
+        "at 85 darkness the shadow takes him: a victim, the ledger, the fallen meter",
+        "the shadow falls first on a gang brother, then a citizen, the psychiatrist, a guard",
+        "a malformed Jungen record is repaired and a legacy save still loads"
+      ],
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
+    },
+    "src/game/jungenOperations.test.ts": {
+      "assertCallsRaw": 94,
+      "assertCallsLexical": 94,
+      "caseNames": [
+        "the dosing table holds exactly the three vices with the documented rites and numbers",
+        "each dose consumes one stock of its own substance and books its rite, bonus and cycle",
+        "the darkness bonus is clamped to the meter and the dose still spends its stock",
+        "one dose per Junge per cycle: the second of the cycle is refused, the next cycle opens again",
+        "a dose given to one Junge does not gate his brother in the same cycle",
+        "Nectar and Soma book their psyche and dependence side effects; Dust books psyche and ethical debt",
+        "psyche, dependence and ethical debt are clamped to their bounds and the ledger records only what was applied",
+        "an unknown substance — including the dropped morphia — is refused and spends nothing",
+        "a boy who is not of the Jungen — or no heir at all — is refused",
+        "no stock refuses the dose before any state changes",
+        "the dose costs the substance price × current darkness / 20 in dinarii",
+        "a graduated Junge is still of the Jungen and may be dosed"
+      ],
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
     },
     "src/game/languageForgeEngine.test.ts": {
       "assertCallsRaw": 18,
@@ -3044,23 +3116,30 @@
       "registeredCaseCount": 8
     },
     "src/game/madchenBloodRites.test.ts": {
-      "assertCallsRaw": 108,
-      "assertCallsLexical": 108,
+      "assertCallsRaw": 148,
+      "assertCallsLexical": 148,
       "caseNames": [
         "the Ludi selects an explicitly male Unterkind and never promotes a female child into First Blood",
-        "six wins seal the four bloods only with alternating slay and humiliation behind the bloodlust thresholds",
-        "real combat settlements wire slay and humiliation verdicts into the four bloods and graduate her on the sixth",
+        "First Blood seals on the male Unterkind bout; ordinary single-victim slays and humiliations never advance the ladder past 1",
+        "Second Blood seals only on a bloodRite:2 bout slay — a humiliation verdict of that same bout does not",
+        "the full settlement path seals Second Blood when the bout carries bloodRite:2",
+        "Third Blood seals only on a bloodRite:3 bout slay; a beast-only or single-Unterkind slay never does, and drills alone still cannot graduate her",
         "a pre-rites graduate stays Elite and is not sent back down the blood ladder",
-        "a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite",
+        "a win over a female Unterkind eases bloodlust but cannot open First Blood or count a rite",
         "W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting",
         "W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains",
         "W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built",
         "E4: a pending beast request adds crowd favour on a slay, counts the fatality, and settlement consumes the request latch",
         "E4: pet slays credit glory explicitly; spare, humiliation and a named-rival slay do not; the arena cap holds at 100",
-        "E4: a replayed bout id cannot credit crowd favour twice, and a fresh request credits again on a new bout id"
+        "E4: a replayed bout id cannot credit crowd favour twice, and a fresh request credits again on a new bout id",
+        "Wave 105 — Second Blood fields two opponents, and the real settlement kills both and seals the rite",
+        "Wave 105 — Third Blood fields three Unterkind and the beast",
+        "Wave 105 — Third Blood fields the house beast, kills all four victims and seals the rite",
+        "Wave 105 — synthetic rite victims get ids that never collide with a real roster id",
+        "Wave 105 — the real arena show runs both Second and Third Blood to a victory"
       ],
-      "logicalCaseCount": 11,
-      "registeredCaseCount": 11
+      "logicalCaseCount": 18,
+      "registeredCaseCount": 18
     },
     "src/game/madchenEngine.test.ts": {
       "assertCallsRaw": 51,
@@ -3079,6 +3158,25 @@
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
     },
+    "src/game/madchenExecutions.test.ts": {
+      "assertCallsRaw": 88,
+      "assertCallsLexical": 88,
+      "caseNames": [
+        "the execution ladder prices the three classes, and the girl is never her own target",
+        "the bloodlust gate: a citizen is refused at 29 bloodlust and allowed at 30",
+        "heat at the 80 lock and a short purse both refuse the blade",
+        "a successful citizen execution (injected low roll) spends bloodlust and writes an execution deed",
+        "a failed citizen attempt writes no deed and leaves the bloodlust spent",
+        "a successful heir execution removes the victim from dynasty.heirs and records a familicide deed; a failed roll leaves her alive",
+        "a successful pet execution removes the pet and clears activePetId; a failure leaves the pet at home",
+        "the consort is fair game as family: a successful execution clears the marriage",
+        "a girl without First Blood is refused even at 100 bloodlust",
+        "an unenrolled or unknown girl and an unknown target are refused with honest reasons",
+        "rollMadchenBloodlust adds the injected 6..12 die and leaves training and graduation untouched"
+      ],
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
+    },
     "src/game/madchenHell.test.ts": {
       "assertCallsRaw": 120,
       "assertCallsLexical": 120,
@@ -3095,13 +3193,13 @@
       "registeredCaseCount": 7
     },
     "src/game/madchenKeeper.test.ts": {
-      "assertCallsRaw": 220,
-      "assertCallsLexical": 220,
+      "assertCallsRaw": 225,
+      "assertCallsLexical": 225,
       "caseNames": [
         "E6 — keeper normalization is tolerant of legacy saves and corrupted values",
         "E6 — the stipend is quality-scaled and assignment clamps, refuses non-enrolled girls",
         "E6 — a funded full-time keeper is paid 26 DA, counts the cycle and drains bloodlust by 10",
-        "E6 — a full-time keeper suppresses the roll even at Berserk bloodlust and notoriety 80",
+        "E6 — a full-time keeper cannot reach a berserk Mädchen: she outbursts anyway",
         "E6 — below the gate a failing keeper loses no outburst (bloodlust 94, notoriety 74)",
         "E6 — citizen tier at notoriety 75: a random citizen attacked, suspicion +8, a deed recorded",
         "E6 — authority tier at notoriety 85 (or Berserk 95–98): heat +12 and stability −6",
@@ -3122,7 +3220,7 @@
       "assertCallsRaw": 266,
       "assertCallsLexical": 266,
       "caseNames": [
-        "a Mädchen victory draws first blood once at +22, later wins at +8, and stays bounded",
+        "a Mädchen victory draws first blood once at +22, later wins ease it by −8, and satiation floors at 0",
         "the quiet ladder requires graduation, first blood, a prior sabotage and a prior bombing",
         "every rung is priced in bloodlust: 15 sabotage, 25 bombing, 40 assassination",
         "heat cools 8 per cycle: the 80 lock is a rest beat, not a sentence",
@@ -3145,6 +3243,35 @@
       ],
       "logicalCaseCount": 20,
       "registeredCaseCount": 20
+    },
+    "src/game/madchenRampage.test.ts": {
+      "assertCallsRaw": 22,
+      "assertCallsLexical": 22,
+      "caseNames": [
+        "an eligible girl at ≥90 with rites 1–3 rampages once and graduates to the Fourth Blood",
+        "the rampage does not fire below 90 bloodlust",
+        "the rampage does not fire before rites 1–3 are complete",
+        "an already-graduated girl never rampages",
+        "victim consequences are applied: suspicion, heat, deeds, and household victims are slain or humiliated",
+        "the rampage is deterministic for a fixed campaign and roll",
+        "stepMadchenRampage returns only the resulting state (the pipeline form)"
+      ],
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
+    },
+    "src/game/madchenStrikeCine.test.ts": {
+      "assertCallsRaw": 36,
+      "assertCallsLexical": 36,
+      "caseNames": [
+        "the wound ladder follows bloodlust and a failure is always a miss",
+        "a family execution names the consort and the household",
+        "a pet or a citizen execution reads the right class",
+        "a failed execution is a miss with no blood",
+        "an assassination is an authority, sabotage is a citizen",
+        "an unknown heir has no scene"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/madchenTraining.test.ts": {
       "assertCallsRaw": 94,
@@ -3311,6 +3438,20 @@
       ],
       "logicalCaseCount": 8,
       "registeredCaseCount": 8
+    },
+    "src/game/newPlayerPath.test.ts": {
+      "assertCallsRaw": 70,
+      "assertCallsLexical": 70,
+      "caseNames": [
+        "Wave 105 new player path — the five milestones are in the owner’s order and a fresh campaign points at “Be vetted”",
+        "Wave 105 new player path — each milestone ticks from real campaign state, in order, until the road is complete",
+        "Wave 105 new player path — a different office does not count as becoming a Vetting Agent, and progress never hides the first unfinished step",
+        "Wave 105 new player path — the panel renders the five steps, with only the first active and its CTA present",
+        "Wave 105 new player path — the real engines walk the arc: inquiries → duel → office → courtship → marriage → heir → Mädchen",
+        "Wave 105 new player path — the panel folds for a mid-path save and a collapsed row still offers the next CTA"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/newsEngine.test.ts": {
       "assertCallsRaw": 10,
@@ -3517,8 +3658,8 @@
       "registeredCaseCount": 20
     },
     "src/game/progressionGuide.test.ts": {
-      "assertCallsRaw": 134,
-      "assertCallsLexical": 134,
+      "assertCallsRaw": 133,
+      "assertCallsLexical": 133,
       "caseNames": [
         "a new campaign starts with the vetting objective",
         "objectives complete as the campaign advances (first_arena uses gladiatorWins)",
@@ -3528,7 +3669,7 @@
         "W2-KINDS-02 — the Broker's Scale objective is shown until the last result paid coin",
         "W2-ONBOARD-01: a fresh Elite is sent to the Mädchen Dossier, not the Domus Hub",
         "W2-ONBOARD-01: the requirement text lives in the guide title because the detail is hidden below 1024px",
-        "W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and Feed the ledger offers the 3 wins"
+        "W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and the hunger hint names the next threshold"
       ],
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
@@ -4022,8 +4163,8 @@
       "registeredCaseCount": 2
     },
     "src/game/spouseDynamics.test.ts": {
-      "assertCallsRaw": 104,
-      "assertCallsLexical": 104,
+      "assertCallsRaw": 105,
+      "assertCallsLexical": 105,
       "caseNames": [
         "moodForGrievance maps grievance to mood bands",
         "a neglected spouse escalates from grievance to abuse and flight",
@@ -4341,8 +4482,8 @@
       "registeredCaseCount": 9
     },
     "src/game/viceEngine.test.ts": {
-      "assertCallsRaw": 219,
-      "assertCallsLexical": 219,
+      "assertCallsRaw": 247,
+      "assertCallsLexical": 247,
       "caseNames": [
         "vice availability follows the Imperator temperament",
         "a chemist can build a lab, assign labour, produce and sell",
@@ -4374,10 +4515,14 @@
         "W2-PK-02: the high lasts one cycle — the next unsupplied cycle is the existing withdrawal crash",
         "W2-PK-02: a corrupt or missing Aether stockpile neither crashes the dose nor leaks NaN",
         "W2-CHEM-EMPTY-CUP-98: a Domus dose voids a kept Empty Cup this cycle — the vow is undone, the high still lands",
-        "W2-CHEM-EMPTY-CUP-98: only the Empty Cup is voided by a Domus dose — alms keeps its Auctoritas and streak"
+        "W2-CHEM-EMPTY-CUP-98: only the Empty Cup is voided by a Domus dose — alms keeps its Auctoritas and streak",
+        "a zero-argument buildDrugLab call still builds a Soma lab",
+        "a lab can be built for nectar or dust and produces that substance",
+        "multiple labs each refine their own substance and carry its name",
+        "building a lab for an unknown substance is refused without charging"
       ],
-      "logicalCaseCount": 31,
-      "registeredCaseCount": 31
+      "logicalCaseCount": 35,
+      "registeredCaseCount": 35
     },
     "src/game/voiceEngine.test.ts": {
       "assertCallsRaw": 225,

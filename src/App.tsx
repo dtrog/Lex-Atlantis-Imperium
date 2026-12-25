@@ -286,8 +286,13 @@ import { buyArenaWeapon, equipArenaWeapon, unequipArenaWeapon, isHybridBeast } f
 import { treatArenaWounds } from './game/arenaWounds';
 import { trainArenaFighter } from './game/arenaTraining';
 import { enrollInMadchen } from './game/madchenEngine';
-import { performMadchenOperation, type MadchenOperationKind } from './game/madchenOperations';
-import { madchenFirstBloodOpponent, resolveFirstBloodLaunch } from './game/madchenBloodRites';
+import { enrollInJungen, treatJungeDarkness } from './game/jungenEngine';
+import { performMadchenOperation, rollMadchenBloodlust, type MadchenOperationKind } from './game/madchenOperations';
+import { performMadchenExecution } from './game/madchenExecutions';
+import { complimentHeir, bribeHeir, giftHeir } from './game/heirInteractions';
+import { hireFamilyPsychiatrist, dismissFamilyPsychiatrist, requestFamilyIntervention } from './game/familyPsychiatrist';
+import { madchenStrikeSceneForExecution, madchenStrikeSceneForOperation, type MadchenStrikeScene } from './game/madchenStrikeCine';
+import { madchenFirstBloodOpponent, madchenRiteBoutSetup, resolveFirstBloodLaunch } from './game/madchenBloodRites';
 import { spawnOperative, dismissOperative, directOperative } from './game/operativeEngine';
 import { trainBeast, breedBeasts } from './game/beastArenaEngine';
 import { armBeast, exposeBeast, crossBreedBeasts, sellBeast, tradeBeast, beastAppearance, spliceBeastGenetics, hybridBreedSentient, cloneBeast, deployLegioSuperorganico, feedLegioOnState, feedLegioOnEnemies, feedLegioOnCivilians, releaseFeralLegio, runBeastExperiment, type BeastAppearance } from './game/beastLabEngine';
@@ -295,6 +300,7 @@ import { RaceTrack3D } from './components/RaceTrack3D';
 import { TechTreeModal } from './components/TechTreeModal';
 import { CompanionGuideModal } from './components/CompanionGuideModal';
 import { CampaignObjectivesPanel } from './components/CampaignObjectivesPanel';
+import NewPlayerPathPanel from './components/NewPlayerPathPanel';
 import { CommandPalette, type CommandPaletteAction } from './components/CommandPalette';
 import { FieldManualModal } from './components/FieldManualModal';
 import {
@@ -323,6 +329,7 @@ import {
   type DomusCeremonyScene,
 } from './game/domusCeremony';
 import { DeedCinematic3D } from './components/DeedCinematic3D';
+import { MadchenStrikeCinematic3D } from './components/MadchenStrikeCinematic3D';
 import {
   announceDeedCinematic,
   deedCinematicScene,
@@ -558,6 +565,8 @@ export default function App() {
   const [domusCeremony, setDomusCeremony] = useState<DomusCeremonyScene | null>(null);
   useEffect(() => subscribeDomusCeremony((scene) => setDomusCeremony(scene)), []);
   const [deedCinematic, setDeedCinematic] = useState<DeedCinematicScene | null>(null);
+  // Wave 108 — the Mädchen's strike cinema (an execution or operation just landed).
+  const [strikeCine, setStrikeCine] = useState<MadchenStrikeScene | null>(null);
   const deedQueueRef = useRef<DeedCinematicScene[]>([]);
   const deedCinematicOpenRef = useRef(false);
   const heavyOverlayRef = useRef(false);
@@ -1415,7 +1424,11 @@ export default function App() {
       }
       // First Blood's opponent is explicitly the Ludi's male Unterkind. Other
       // Unterkinder keep their own recorded sex; no blanket recast here.
-      const firstBloodVictim = madchen ? madchenFirstBloodOpponent(campaign) : undefined;
+      // Wave 105 — the next blood rite decides the card: Second Blood fields
+      // the Mädchen vs two Unterkind (2-vs-1); Third Blood a beast and three
+      // Unterkind. Everything else keeps the single First Blood opponent.
+      const riteBout = madchen ? madchenRiteBoutSetup(campaign, madchen.id) : null;
+      const firstBloodVictim = madchen && !riteBout ? madchenFirstBloodOpponent(campaign) : undefined;
       const victim =
         fighter.kind === 'madchen' && firstBloodVictim
           ? {
@@ -1427,9 +1440,12 @@ export default function App() {
           : undefined;
       const nation = campaign.nations[0];
       audioEngine.playSealStamp();
+      const spectatorBout = riteBout
+        ? { category, fighter, bloodRite: riteBout.bloodRite, victims: riteBout.victims }
+        : { category, fighter, victim };
       let encounter = createCombatEncounter(nation, 'gladiator_games', campaign, {
         spectator: true,
-        spectatorBout: { category, fighter, victim },
+        spectatorBout,
       });
       encounter = applySubjectPsychologyToEncounter(encounter, campaign, fighter.id);
       if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);
@@ -2918,6 +2934,24 @@ export default function App() {
             onOpenManual={() => setFieldManualOpen(true)}
           />
         )}
+        {!demoActive && (
+          <NewPlayerPathPanel
+            campaign={campaign}
+            onGo={(step) =>
+              handleSelectObjective({
+                id: `newplayer_${step.id}`,
+                title: step.title,
+                detail: step.instruction,
+                cta: step.cta,
+                theater: step.theater,
+                politySubTab: step.politySubTab,
+                anchor: step.anchor,
+                done: false,
+                priority: 0,
+              })
+            }
+          />
+        )}
         {theater === 'polity' && (
           <PolityView
             campaign={campaign}
@@ -3745,15 +3779,86 @@ export default function App() {
                 return res.state;
               });
             }}
+            onEnrollJungen={(heirId) => {
+              // Wave 110 — the Concilium Umbrae takes a son of mind.
+              const res = enrollInJungen(campaign, heirId);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playSealStamp();
+              }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onTreatJungen={(heirId) => {
+              // Wave 110 — the psychiatrist eases darkness by d6+3, four sessions at most.
+              const res = treatJungeDarkness(campaign, heirId);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playClick();
+              }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
             onEnterMadchenBloodRite={(heirId: string) =>
               launchSpectatorBout('unterkind_practice', undefined, undefined, heirId)
             }
+            onRollMadchenBloodlust={(heirId: string) => {
+              // Wave 105 — the bloodlust die only: training cycles (and so the
+              // four-cycle road to Elite) are deliberately left untouched.
+              const res = rollMadchenBloodlust(campaign, heirId);
+              if (res.ok) {
+                setCampaign(res.state);
+                showToast(res.message);
+              } else {
+                showToast(res.message);
+              }
+            }}
+            onExecuteMadchenExecution={(heirId: string, targetId: string) => {
+              const res = performMadchenExecution(campaign, heirId, targetId);
+              if (res.ok) {
+                setCampaign(res.state);
+                showToast(res.message);
+                audioEngine.playSealStamp();
+                const cine = madchenStrikeSceneForExecution(campaign, heirId, targetId, res.success);
+                if (cine) setStrikeCine(cine);
+              }
+              return { ok: res.ok, message: res.message };
+            }}
+            onHeirInteract={(heirId: string, kind: 'compliment' | 'bribe' | 'gift') => {
+              // Wave 105 — the child's affinity and mood answer to words, a purse, a gift.
+              const res =
+                kind === 'compliment' ? complimentHeir(campaign, heirId) : kind === 'bribe' ? bribeHeir(campaign, heirId) : giftHeir(campaign, heirId);
+              if (res.ok) setCampaign(res.state);
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onHireFamilyPsychiatrist={(quality) => {
+              const res = hireFamilyPsychiatrist(campaign, quality);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playSealStamp();
+              }
+              showToast(res.message);
+            }}
+            onDismissFamilyPsychiatrist={() => {
+              const res = dismissFamilyPsychiatrist(campaign);
+              if (res.ok) setCampaign(res.state);
+              showToast(res.message);
+            }}
+            onFamilyIntervention={(targetId) => {
+              const res = requestFamilyIntervention(campaign, targetId);
+              if (res.ok) setCampaign(res.state);
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
             onExecuteMadchenOperation={(heirId: string, kind: MadchenOperationKind, targetId: string) => {
               const res = performMadchenOperation(campaign, heirId, kind, targetId);
               if (res.ok) {
                 setCampaign(res.state);
                 showToast(res.message);
                 audioEngine.playSealStamp();
+                const cine = madchenStrikeSceneForOperation(campaign, heirId, kind, targetId, res.success);
+                if (cine) setStrikeCine(cine);
               }
               return { ok: res.ok, message: res.message };
             }}
@@ -5062,6 +5167,10 @@ export default function App() {
       )}
       {deedCinematic && (
         <DeedCinematic3D {...deedCinematic} onClose={flushDeedQueue} />
+      )}
+
+      {strikeCine && (
+        <MadchenStrikeCinematic3D scene={strikeCine} onClose={() => setStrikeCine(null)} />
       )}
 
       {zersetzung3D && <Zersetzung3D {...zersetzung3D} onClose={() => setZersetzung3D(null)} />}

@@ -142,6 +142,19 @@
 ![The Atlantis Mädchen — Frontier Vanguard](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
 *Plate XXXVI — **The Atlantis Mädchen Vanguard** (`lore_atlantis_madchen_vanguard.jpg`): Three pre-puberty front-line operatives in obsidian-and-gold dress coats with crimson sashes, gilded daggers, holo-gauntlet, plasma carbine, and cyber-hound overlooking rain-slicked Neo-Roma (§2.10).*
 
+### The Jungen — Shadow Before the Word (Plates XCVIII–C)
+
+The hooded sons of the Concilium Umbrae — ink-black cowls, antique-gold piping and a single shadow-violet thread (`#4a2c5e` / `#5c3a72`) — who break minds on the street before they ever hold a blade.
+
+![The Concilium Umbrae — the Jungen Shadow Council](../src/assets/images/lore_atlantis_jungen_council.jpg)
+*Plate XCVIII — **The Concilium Umbrae** (`lore_atlantis_jungen_council.jpg`): Three hooded Jungen draw a glowing shadow-violet thread-web across a map of Neo-Roma beneath the basalt vaults of their shadow council.*
+
+![The Zersetzung Street — a Junge breaks a rival with a whisper](../src/assets/images/lore_atlantis_jungen_street.jpg)
+*Plate XCIX — **The Zersetzung Street** (`lore_atlantis_jungen_street.jpg`): A hooded Junge whispers ink-smoke into a rival citizen's ear in a rain-slicked Civic Quarter alley while three cowled gang members watch from the shadows.*
+
+![The Junge · Elite — a graduated Junge leads his gang](../src/assets/images/lore_atlantis_jungen_elite.jpg)
+*Plate C — **The Junge · Elite** (`lore_atlantis_jungen_elite.jpg`): The graduated Elite raises a gloved hand before his hooded gang in the Civic Quarter dusk, a shadow-violet thread knot glowing upon his cloak.*
+
 ![The Man and the Chicken — Supplicium Gallinaceum](../src/assets/images/lore_poultry_humiliation_rooster.jpg)
 *Plate XXXVII — **The Man and the Chicken** (`lore_poultry_humiliation_rooster.jpg`): A condemned man dressed in a feathered chicken suit, clutching a squealing rubber chicken, facing a battle-fed rooster on the Amphitheatrum sand — the inter-species "easy win" that becomes humiliation from the first step (§A.1).*
 

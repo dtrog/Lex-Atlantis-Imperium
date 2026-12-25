@@ -8,15 +8,20 @@ import { advanceArenaShow, startArenaShow } from './arenaShow';
 import {
   MADCHEN_BLOODLUST_MAX,
   MADCHEN_HEAT_DECAY_PER_CYCLE,
+  MADCHEN_OPERATIONS,
   decayMadchenHeat,
   madchenBloodlust,
   madchenBloodlustTier,
   madchenHeat,
   madchenOperationDef,
+  madchenFamilicideReadiness,
   madchenOperationReadiness,
+  performMadchenFamilicide,
   performMadchenOperation,
   recordMadchenArenaVictory,
 } from './madchenOperations';
+import type { MadchenOperationKind } from './madchenOperations';
+import { madchenNotoriety } from './madchenHell';
 import { computeNotorietyFromDeeds } from './deedsEngine';
 import type { CampaignState, CombatState, DynastyHeir } from './types';
 
@@ -84,6 +89,71 @@ function withBloodlust(state: CampaignState, bloodlust: number): CampaignState {
   };
 }
 
+/* Wave 103 (Lane C, E3) — family-execution fixtures: a Berserk Mädchen, a
+   hidden bastard of the adultery roll, a legitimate designated heir, and the
+   consort on the dynasty (spouseAgentId + spouseName). */
+const BASTARD: DynastyHeir = {
+  ...GIRL,
+  id: 'heir_bastard_3_1',
+  name: 'Bastard of Livia',
+  isBastard: true,
+  isDesignatedHeir: false,
+  madchen: { enrolled: false, trainingCycles: 0, graduated: false },
+};
+
+const LEGIT: DynastyHeir = {
+  ...GIRL,
+  id: 'heir_legit_1',
+  name: 'Primus Vex',
+  gender: 'male',
+  isBastard: false,
+  isDesignatedHeir: true,
+  madchen: { enrolled: false, trainingCycles: 0, graduated: false },
+};
+
+function familySeed(over: Partial<NonNullable<DynastyHeir['madchen']>> = {}): CampaignState {
+  const base = campaign();
+  const girl: DynastyHeir = {
+    ...GIRL,
+    madchen: {
+      enrolled: true,
+      trainingCycles: 3,
+      graduated: true,
+      firstBloodCycle: 1,
+      bloodlust: 95,
+      heat: 0,
+      notoriety: 0,
+      operations: [],
+      ...over,
+    },
+  };
+  return {
+    ...base,
+    dinarii: 1000,
+    ethicalScore: 0,
+    imperialSuspicion: 20,
+    dynasty: {
+      ...base.dynasty,
+      spouseName: 'Livia Vex',
+      spouseAgentId: 'agent_livia',
+      fear: 0,
+      heirs: [girl, { ...BASTARD }, { ...LEGIT }],
+    },
+  };
+}
+
+function withKeeper(state: CampaignState, keeper: NonNullable<NonNullable<DynastyHeir['madchen']>['keeper']>): CampaignState {
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      heirs: state.dynasty.heirs.map((h) =>
+        h.id === GIRL.id ? { ...h, madchen: { ...h.madchen!, keeper } } : h
+      ),
+    },
+  };
+}
+
 function withHeat(state: CampaignState, heat: number): CampaignState {
   return {
     ...state,
@@ -96,23 +166,35 @@ function withHeat(state: CampaignState, heat: number): CampaignState {
   };
 }
 
+function withNotoriety(state: CampaignState, notoriety: number): CampaignState {
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      heirs: state.dynasty.heirs.map((heir) =>
+        heir.id === GIRL.id ? { ...heir, madchen: { ...heir.madchen!, notoriety } } : heir
+      ),
+    },
+  };
+}
+
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
-  ['a Mädchen victory draws first blood once at +22, later wins at +8, and stays bounded', () => {
+  ['a Mädchen victory draws first blood once at +22, later wins ease it by −8, and satiation floors at 0', () => {
   const start = campaign();
   const first = recordMadchenArenaVictory(start, GIRL.id);
   assert.equal(madchenBloodlust(first.dynasty.heirs[0]), 22);
   assert.equal(first.dynasty.heirs[0].madchen?.firstBloodCycle, start.cycle);
   const again = recordMadchenArenaVictory(first, GIRL.id);
-  assert.equal(madchenBloodlust(again.dynasty.heirs[0]), 30, 'subsequent wins feed the meter more slowly');
+  assert.equal(madchenBloodlust(again.dynasty.heirs[0]), 14, 'subsequent wins ease the hunger');
   assert.equal(again.dynasty.heirs[0].madchen?.firstBloodCycle, start.cycle, 'first blood is never overwritten');
   assert.equal(madchenBloodlustTier(0).id, 'cold');
   assert.equal(madchenBloodlustTier(50).id, 'thirsting');
   assert.equal(madchenBloodlustTier(95).id, 'berserk');
-  const maxed = recordMadchenArenaVictory(
-    { ...first, dynasty: { ...first.dynasty, heirs: [{ ...first.dynasty.heirs[0], madchen: { ...first.dynasty.heirs[0].madchen!, bloodlust: 99 } }] } },
+  const floored = recordMadchenArenaVictory(
+    { ...first, dynasty: { ...first.dynasty, heirs: [{ ...first.dynasty.heirs[0], madchen: { ...first.dynasty.heirs[0].madchen!, bloodlust: 3 } }] } },
     GIRL.id
   );
-  assert.equal(madchenBloodlust(maxed.dynasty.heirs[0]), MADCHEN_BLOODLUST_MAX);
+  assert.equal(madchenBloodlust(floored.dynasty.heirs[0]), 0, 'satiation never goes below zero');
 }],
   ['the quiet ladder requires graduation, first blood, a prior sabotage and a prior bombing', () => {
   const cold = campaign();
@@ -179,9 +261,12 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['heat cools 8 per cycle: the 80 lock is a rest beat, not a sentence', () => {
   const base = blooded(campaign());
+  // Wave 103 (E6): the keeper's Berserk outburst can add heat inside advanceGlobalCycle,
+  // so the pure decay assertions below rest on a sub-Berserk girl (bloodlust 0).
+  const resting = withBloodlust(base, 0);
   const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
 
-  const at67 = withHeat(base, 67);
+  const at67 = withHeat(withBloodlust(base, 40), 67);
   const failed = performMadchenOperation(at67, GIRL.id, 'sabotage', target.id, { roll: 1 });
   assert.equal(failed.success, false);
   assert.equal(madchenHeat(failed.state.dynasty.heirs[0]), 81, 'a failed operation at 67 adds 14 heat');
@@ -194,10 +279,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(madchenHeat(after.dynasty.heirs[0]), 73);
   assert.equal(madchenOperationReadiness(after, GIRL.id, 'sabotage', target.id).ok, true, 'one rest cycle reopens the rung');
 
-  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 4)).dynasty.heirs[0]), 0, 'heat never goes below zero');
-  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 0)).dynasty.heirs[0]), 0, 'zero stays zero');
-  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 100)).dynasty.heirs[0]), 92, 'the cap cools, never exceeds 100');
-  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(base, 130)).dynasty.heirs[0]), 92, 'over-cap input is clamped before the cool');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(resting, 4)).dynasty.heirs[0]), 0, 'heat never goes below zero');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(resting, 0)).dynasty.heirs[0]), 0, 'zero stays zero');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(resting, 100)).dynasty.heirs[0]), 92, 'the cap cools, never exceeds 100');
+  assert.equal(madchenHeat(advanceGlobalCycle(withHeat(resting, 130)).dynasty.heirs[0]), 92, 'over-cap input is clamped before the cool');
 
   const cold = withHeat(base, 0);
   assert.equal(decayMadchenHeat(cold), cold, 'no heat means the same campaign reference');
@@ -435,6 +520,302 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.doesNotMatch(copy, /25\s*notoriety|notoriety\s*\+?\s*25/i, 'the stale +25 notoriety is gone');
   assert.match(copy, /\+25 heat/, 'the +25 belongs to heat, not notoriety');
 }],
+  ['E2: the four hell ops append after assassination at frozen prices and need no ladder', () => {
+  assert.deepEqual(
+    MADCHEN_OPERATIONS.map((o) => o.kind),
+    ['sabotage', 'bombing', 'assassination', 'kidnapping', 'arson', 'garrison_turn', 'spectacle_execution'],
+    'the legacy ladder stays first and the hell ops append after it'
+  );
+  const expected: Array<{ kind: MadchenOperationKind; cost: number; baseChance: number; bloodCost: number }> = [
+    { kind: 'kidnapping', cost: 70, baseChance: 0.58, bloodCost: 20 },
+    { kind: 'arson', cost: 80, baseChance: 0.55, bloodCost: 22 },
+    { kind: 'garrison_turn', cost: 120, baseChance: 0.48, bloodCost: 30 },
+    { kind: 'spectacle_execution', cost: 140, baseChance: 0.45, bloodCost: 45 },
+  ];
+  const base = blooded(campaign());
+  const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  for (const { kind, cost, baseChance, bloodCost } of expected) {
+    const def = madchenOperationDef(kind);
+    assert.equal(def.cost, cost, `${kind} costs ${cost} DA`);
+    assert.equal(def.baseChance, baseChance, `${kind} base chance is ${baseChance}`);
+    assert.equal(def.bloodCost, bloodCost, `${kind} is priced at ${bloodCost} bloodlust`);
+    assert.ok(def.label.length > 0 && def.description.length > 0, `${kind} has player-facing copy`);
+    const ready = madchenOperationReadiness(withBloodlust(base, bloodCost), GIRL.id, kind, target.id);
+    assert.equal(ready.ok, true, `${kind} needs no sabotage/bombing ladder`);
+    assert.equal(ready.cost, cost);
+    const short = madchenOperationReadiness(withBloodlust(base, bloodCost - 1), GIRL.id, kind, target.id);
+    assert.equal(short.ok, false, `${kind} is gated at ${bloodCost} bloodlust`);
+    assert.match(short.reason, new RegExp(String(bloodCost)));
+    assert.equal(short.chance, 0, 'a refused rung quotes no odds');
+  }
+}],
+  ['E2: the shared heat lock 80 gates every hell op', () => {
+  const base = blooded(campaign());
+  const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  for (const kind of ['kidnapping', 'arson', 'garrison_turn', 'spectacle_execution'] as const) {
+    const ready = withHeat(withBloodlust(base, 100), 79);
+    assert.equal(madchenOperationReadiness(ready, GIRL.id, kind, target.id).ok, true, `${kind} works at heat 79`);
+    const locked = madchenOperationReadiness(withHeat(ready, 80), GIRL.id, kind, target.id);
+    assert.equal(locked.ok, false, `${kind} locks at heat 80`);
+    assert.match(locked.reason, /Heat is too high/);
+  }
+}],
+  ['E2: the new ops land their frozen nation deltas, coin, heat and hell notoriety on success', () => {
+  const rows: Array<{
+    kind: MadchenOperationKind;
+    cost: number;
+    bloodCost: number;
+    stability: number;
+    infiltration: number;
+    garrisonPower: number;
+    heat: number;
+    notoriety: number;
+    deed: 'zersetzung' | 'execution';
+  }> = [
+    { kind: 'kidnapping', cost: 70, bloodCost: 20, stability: 72, infiltration: 16, garrisonPower: 50, heat: 8, notoriety: 8, deed: 'zersetzung' },
+    { kind: 'arson', cost: 80, bloodCost: 22, stability: 68, infiltration: 10, garrisonPower: 44, heat: 12, notoriety: 10, deed: 'zersetzung' },
+    { kind: 'garrison_turn', cost: 120, bloodCost: 30, stability: 80, infiltration: 20, garrisonPower: 35, heat: 14, notoriety: 12, deed: 'zersetzung' },
+    { kind: 'spectacle_execution', cost: 140, bloodCost: 45, stability: 60, infiltration: 10, garrisonPower: 50, heat: 25, notoriety: 18, deed: 'execution' },
+  ];
+  for (const row of rows) {
+    const seed = withBloodlust(blooded(campaign()), 100);
+    const target = seed.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+    const seeded: CampaignState = {
+      ...seed,
+      nations: seed.nations.map((n) =>
+        n.id === target.id ? { ...n, stability: 80, infiltration: 10, garrisonPower: 50, regulatorAlive: true } : n
+      ),
+    };
+    const result = performMadchenOperation(seeded, GIRL.id, row.kind, target.id, { roll: 0 });
+    assert.equal(result.ok, true, `${row.kind} is attemptable`);
+    assert.equal(result.success, true, `${row.kind} succeeds at roll 0`);
+    const s = result.state;
+    const nation = s.nations.find((n) => n.id === target.id)!;
+    assert.equal(nation.stability, row.stability, `${row.kind} stability`);
+    assert.equal(nation.infiltration, row.infiltration, `${row.kind} infiltration`);
+    assert.equal(nation.garrisonPower, row.garrisonPower, `${row.kind} garrison`);
+    assert.equal(nation.regulatorAlive, true, `${row.kind} does not kill the Regulator`);
+    assert.equal(s.dinarii, 1000 - row.cost, `${row.kind} coin`);
+    assert.equal(madchenBloodlust(s.dynasty.heirs[0]), 100 - row.bloodCost, `${row.kind} bloodlust`);
+    assert.equal(s.dynasty.heirs[0].madchen?.heat, row.heat, `${row.kind} heat`);
+    assert.equal(madchenNotoriety(s.dynasty.heirs[0]), row.notoriety, `${row.kind} hell notoriety`);
+    const record = s.dynasty.heirs[0].madchen?.operations?.at(-1);
+    assert.equal(record?.kind, row.kind);
+    assert.equal(record?.success, true);
+    assert.equal(s.deeds.at(-1)?.kind, row.deed, `${row.kind} books a ${row.deed} deed`);
+    assert.match(result.message, /Heat \d+/);
+  }
+}],
+  ['E2: a failed hell op burns its coin and adds 14 heat, but leaves hell notoriety and the city untouched', () => {
+  const rows: Array<[MadchenOperationKind, number, number]> = [
+    ['kidnapping', 70, 20],
+    ['arson', 80, 22],
+    ['garrison_turn', 120, 30],
+    ['spectacle_execution', 140, 45],
+  ];
+  for (const [kind, cost, bloodCost] of rows) {
+    const seed0 = withBloodlust(blooded(campaign()), 100);
+    const target = seed0.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+    const seeded: CampaignState = {
+      ...seed0,
+      nations: seed0.nations.map((n) =>
+        n.id === target.id ? { ...n, stability: 80, infiltration: 10, garrisonPower: 50, regulatorAlive: true } : n
+      ),
+      dynasty: {
+        ...seed0.dynasty,
+        heirs: seed0.dynasty.heirs.map((h) =>
+          h.id === GIRL.id ? { ...h, madchen: { ...h.madchen!, notoriety: 7 } } : h
+        ),
+      },
+    };
+    const result = performMadchenOperation(seeded, GIRL.id, kind, target.id, { roll: 1 });
+    assert.equal(result.ok, true, `${kind} is attemptable`);
+    assert.equal(result.success, false, `${kind} fails at roll 1`);
+    const nation = result.state.nations.find((n) => n.id === target.id)!;
+    assert.equal(nation.stability, 80, `${kind} failure leaves stability`);
+    assert.equal(nation.infiltration, 10);
+    assert.equal(nation.garrisonPower, 50);
+    assert.equal(nation.regulatorAlive, true);
+    assert.equal(result.state.dinarii, 1000 - cost, `${kind} coin is spent on the attempt`);
+    assert.equal(madchenBloodlust(result.state.dynasty.heirs[0]), 100 - bloodCost + 5, `${kind} failure refunds 5 bloodlust`);
+    assert.equal(result.state.dynasty.heirs[0].madchen?.heat, 14, `${kind} failure is a flat +14 heat`);
+    assert.equal(madchenNotoriety(result.state.dynasty.heirs[0]), 7, `${kind} failure adds no hell notoriety`);
+    assert.equal(result.state.dynasty.heirs[0].madchen?.operations?.at(-1)?.success, false);
+    assert.equal(result.state.deeds.length, seeded.deeds.length, `${kind} failure records no deed`);
+    assert.match(result.message, /fails/i);
+  }
+}],
+  ['E2: hell notoriety is bounded at 100 and only a success moves it', () => {
+  const seed = withNotoriety(withBloodlust(blooded(campaign()), 100), 97);
+  const target = seed.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  const arson = performMadchenOperation(seed, GIRL.id, 'arson', target.id, { roll: 0 });
+  assert.equal(arson.success, true);
+  assert.equal(madchenNotoriety(arson.state.dynasty.heirs[0]), 100, '97 + 10 is clamped at 100');
+  const failed = performMadchenOperation(seed, GIRL.id, 'spectacle_execution', target.id, { roll: 1 });
+  assert.equal(failed.success, false);
+  assert.equal(madchenNotoriety(failed.state.dynasty.heirs[0]), 97, 'failure leaves notoriety untouched');
+  const legacy = blooded(campaign());
+  assert.equal(legacy.dynasty.heirs[0].madchen?.notoriety, undefined, 'legacy save has no notoriety field');
+  assert.equal(madchenNotoriety(legacy.dynasty.heirs[0]), 0, 'legacy saves read as zero');
+}],
+  ['E2: the legacy ladder feeds hell notoriety 4 / 8 / 18, and the new ops inherit the standing refusal gates', () => {
+  const seed = blooded(campaign());
+  const target = seed.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  const s1 = performMadchenOperation(seed, GIRL.id, 'sabotage', target.id, { roll: 0 }).state;
+  assert.equal(madchenNotoriety(s1.dynasty.heirs[0]), 4);
+  const s2 = performMadchenOperation(s1, GIRL.id, 'bombing', target.id, { roll: 0 }).state;
+  assert.equal(madchenNotoriety(s2.dynasty.heirs[0]), 12);
+  const s3 = performMadchenOperation(s2, GIRL.id, 'assassination', target.id, { roll: 0 }).state;
+  assert.equal(madchenNotoriety(s3.dynasty.heirs[0]), 30, 'sabotage 4 + bombing 8 + assassination 18');
+
+  const fresh = blooded(campaign());
+  const t = fresh.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+  const noBlood = madchenOperationReadiness(campaign(), GIRL.id, 'kidnapping', t.id);
+  assert.equal(noBlood.ok, false, 'first blood still gates the hell ops');
+  assert.match(noBlood.reason, /First she must bleed/);
+  const notElite = madchenOperationReadiness(
+    {
+      ...fresh,
+      dynasty: {
+        ...fresh.dynasty,
+        heirs: [{ ...fresh.dynasty.heirs[0], madchen: { enrolled: true, trainingCycles: 1, graduated: false } }],
+      },
+    },
+    GIRL.id,
+    'spectacle_execution',
+    t.id
+  );
+  assert.equal(notElite.ok, false, 'graduation to Mädchen · Elite still gates the hell ops');
+  assert.match(notElite.reason, /Elite/);
+  const poor = madchenOperationReadiness(withBloodlust({ ...fresh, dinarii: 69 }, 100), GIRL.id, 'kidnapping', t.id);
+  assert.equal(poor.ok, false);
+  assert.match(poor.reason, /70 DA/);
+  const dead = madchenOperationReadiness(
+    withBloodlust(
+      { ...fresh, nations: fresh.nations.map((n) => (n.id === t.id ? { ...n, regulatorAlive: false } : n)) },
+      100
+    ),
+    GIRL.id,
+    'garrison_turn',
+    t.id
+  );
+  assert.equal(dead.ok, false);
+  assert.match(dead.reason, /already dead/);
+  const missing = madchenOperationReadiness(withBloodlust(fresh, 100), GIRL.id, 'arson', 'no_such_nation');
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /No such target/);
+}],
+  ['E3: the familicide gate needs Berserk (≥95) + a failing keeper, and refuses the Imperator, legitimate heirs and herself', () => {
+  const seed = familySeed();
+  // (a) bloodlust 94 is not Berserk yet.
+  const notBerserk = madchenFamilicideReadiness(familySeed({ bloodlust: 94 }), GIRL.id, BASTARD.id);
+  assert.equal(notBerserk.ok, false);
+  assert.match(notBerserk.reason, /Berserk/);
+  assert.match(notBerserk.reason, /94\/100/);
+  // (a) a holding keeper (staffed quality 3 = full-time, never failing) closes the gate.
+  const held = withKeeper(familySeed(), { staffed: true, quality: 3, cycles: 1 });
+  const keeperOk = madchenFamilicideReadiness(held, GIRL.id, BASTARD.id);
+  assert.equal(keeperOk.ok, false);
+  assert.match(keeperOk.reason, /keeper/i);
+  const blocked = performMadchenFamilicide(held, GIRL.id, BASTARD.id, { roll: 0 });
+  assert.equal(blocked.ok, false, 'the blocked op refuses');
+  assert.equal(blocked.state, held, 'a blocked op changes nothing');
+  // (a) absent keeper = failing + Berserk = gate open, cost 200, chance 0.40, blood 50.
+  const open = madchenFamilicideReadiness(seed, GIRL.id, BASTARD.id);
+  assert.equal(open.ok, true);
+  assert.equal(open.cost, 200);
+  assert.equal(open.chance, 0.4);
+  assert.equal(open.bloodCost, 50);
+  assert.equal(open.target?.kind, 'bastard');
+  assert.equal(open.target?.name, BASTARD.name);
+  // a staffed but under-tier keeper (quality 0 < her Berserk tier) also counts as failing.
+  const weakKeeper = withKeeper(familySeed(), { staffed: true, quality: 0, cycles: 1 });
+  assert.equal(madchenFamilicideReadiness(weakKeeper, GIRL.id, 'spouse').ok, true);
+  // the consort resolves by name, agent id, or the `spouse` handle.
+  const byName = madchenFamilicideReadiness(seed, GIRL.id, 'Livia Vex');
+  const byAgent = madchenFamilicideReadiness(seed, GIRL.id, 'agent_livia');
+  const byHandle = madchenFamilicideReadiness(seed, GIRL.id, 'spouse');
+  assert.equal(byName.target?.kind, 'spouse');
+  assert.equal(byAgent.target?.kind, 'spouse');
+  assert.equal(byHandle.target?.kind, 'spouse');
+  assert.equal(byHandle.target?.id, 'agent_livia');
+  // (b) the Imperator, a legitimate (non-bastard) heir, and the blade herself are refused.
+  const imperator = madchenFamilicideReadiness(seed, GIRL.id, 'imperium');
+  assert.equal(imperator.ok, false);
+  assert.match(imperator.reason, /Imperator/);
+  const sovereignName = madchenFamilicideReadiness(seed, GIRL.id, PROFILE.name);
+  assert.equal(sovereignName.ok, false, 'the sovereign own name is refused too');
+  const legit = madchenFamilicideReadiness(seed, GIRL.id, LEGIT.id);
+  assert.equal(legit.ok, false);
+  assert.match(legit.reason, /bastard child or the spouse/i);
+  const self = madchenFamilicideReadiness(seed, GIRL.id, GIRL.id);
+  assert.equal(self.ok, false);
+  assert.match(self.reason, /herself/i);
+  const missing = madchenFamilicideReadiness(seed, GIRL.id, 'no_such_target');
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /No such family target/);
+  // cost: 50 DA is not enough for a 200 DA family execution.
+  const broke = madchenFamilicideReadiness({ ...seed, dinarii: 50 }, GIRL.id, BASTARD.id);
+  assert.equal(broke.ok, false);
+  assert.match(broke.reason, /200 DA/);
+}],
+  ['E3: covert familicide removes a bastard or the consort — +25 notoriety, +20 heat, −20 ethics, −10 standing, +10 fear, deed + Acta', () => {
+  const seed = familySeed();
+  // (c) a bastard is removed on success.
+  const result = performMadchenFamilicide(seed, GIRL.id, BASTARD.id, { roll: 0 });
+  assert.equal(result.ok, true);
+  assert.equal(result.success, true);
+  const s = result.state;
+  assert.equal(s.dinarii, 800, '200 DA is spent');
+  assert.equal(s.dynasty.heirs.some((h) => h.id === BASTARD.id), false, 'the bastard is removed from the house');
+  assert.equal(s.dynasty.heirs.length, 2);
+  const girl = s.dynasty.heirs.find((h) => h.id === GIRL.id)!;
+  assert.equal(madchenBloodlust(girl), 45, '95 − 50 blood');
+  assert.equal(madchenHeat(girl), 20);
+  assert.equal(madchenNotoriety(girl), 25);
+  assert.equal(s.ethicalScore, -20);
+  assert.equal(s.imperialSuspicion, 30, '20 + 10: −10 dynasty standing rides imperialSuspicion');
+  assert.equal(s.dynasty.fear, 10);
+  assert.equal(s.deeds.at(-1)?.kind, 'familicide');
+  assert.match(s.deeds.at(-1)?.note ?? '', /killed in the dark/);
+  assert.match(s.polityChronicle[0].headline, /quiet death/i);
+  assert.ok(s.polityChronicle[0].headline.includes(BASTARD.name), 'the Acta names the dead');
+  assert.equal(s.polityChronicle[0].kind, 'civic_life');
+  assert.equal(s.polityChronicle[0].speakers[0], 'Acta Diurna');
+  assert.equal(girl.madchen?.familicides?.length, 1);
+  assert.equal(girl.madchen?.familicides?.[0].mode, 'covert');
+  assert.equal(girl.madchen?.familicides?.[0].targetKind, 'bastard');
+  assert.equal(girl.madchen?.familicides?.[0].success, true);
+  assert.match(result.message, /quiet knife/i);
+  // failure: the coin is spent, no body, +14 heat, no notoriety, no deed.
+  const failed = performMadchenFamilicide(seed, GIRL.id, BASTARD.id, { roll: 1 });
+  assert.equal(failed.ok, true);
+  assert.equal(failed.success, false);
+  assert.equal(failed.state.dinarii, 800);
+  assert.equal(failed.state.dynasty.heirs.some((h) => h.id === BASTARD.id), true, 'failure leaves the bastard alive');
+  const girlF = failed.state.dynasty.heirs.find((h) => h.id === GIRL.id)!;
+  assert.equal(madchenBloodlust(girlF), 50, '95 − 50 + 5');
+  assert.equal(madchenHeat(girlF), 14);
+  assert.equal(madchenNotoriety(girlF), 0);
+  assert.equal(failed.state.deeds.length, seed.deeds.length);
+  assert.equal(failed.state.ethicalScore, 0);
+  assert.equal(failed.state.imperialSuspicion, 20);
+  assert.equal(girlF.madchen?.familicides?.[0].success, false);
+  // the consort: removed by handle, the dynasty keeps its standing hit.
+  const spoused = performMadchenFamilicide(seed, GIRL.id, 'spouse', { roll: 0 });
+  assert.equal(spoused.success, true);
+  assert.equal(spoused.state.dynasty.spouseName, null);
+  assert.equal(spoused.state.dynasty.spouseAgentId, null);
+  assert.equal(spoused.state.dynasty.heirs.length, 3, 'the heirs are untouched by the consort killing');
+  const girlS = spoused.state.dynasty.heirs.find((h) => h.id === GIRL.id)!;
+  assert.equal(madchenNotoriety(girlS), 25);
+  assert.equal(girlS.madchen?.familicides?.[0].targetKind, 'spouse');
+  assert.match(spoused.state.polityChronicle[0].headline, /quiet death/i);
+  // the blood is spent: a second covert killing is refused until she is Berserk again.
+  const again = performMadchenFamilicide(spoused.state, GIRL.id, LEGIT.id, { roll: 0 });
+  assert.equal(again.ok, false, 'after the killing her bloodlust (45) is below Berserk — no second knife');
+  assert.match(again.message, /Berserk/);
+}],
 ];
 
 
@@ -449,7 +830,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('madchenOperations.test.ts — 12 cases', async () => {
+test('madchenOperations.test.ts — 20 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

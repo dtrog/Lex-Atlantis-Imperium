@@ -1053,7 +1053,8 @@ export function createCombatEncounter(
   // the Unterkind victim faces her alone.
   if (isSpectator && options?.spectatorBout) {
     const bout = options.spectatorBout;
-    if (bout.fighter.kind === 'madchen' && bout.victim) {
+    const boutVictims = bout.victims ?? [];
+    if (bout.fighter.kind === 'madchen' && (boutVictims.length > 0 || bout.victim)) {
       // First blood used to fall in 7.8s — half a house card — because a 26 hp
       // branded child met a freshly graduated Mädchen's 22 attack. Field him as
       // a cornered but dangerous opponent: 52 hp at 22 attack, then scale hp
@@ -1065,6 +1066,78 @@ export function createCombatEncounter(
       const gear = heir ? arenaWeaponForFighter(campaign, 'child', heir.id) : null;
       const attack = Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0));
       const firstBloodHp = Math.max(52, Math.ceil(attack * 2.36));
+      if (boutVictims.length > 0) {
+        // Wave 105 — a named rite bout fields its whole victim set: Second
+        // Blood is the Mädchen vs two Unterkind; Third Blood adds the arena
+        // beast to three Unterkind. Each Unterkind is lighter than the lone
+        // First Blood opponent (so 2-vs-1 is a fight, not a formality), and
+        // their combined hp still scales with her live attack.
+        const unterkindVictims = boutVictims.filter((v) => v.kind === 'unterkind');
+        const beastVictims = boutVictims.filter((v) => v.kind === 'beast');
+        // A Third Blood pack is four bodies: one beast plus three Unterkind.
+        // The arena show's minimum hit is 3 whatever the attacker's attack, so
+        // four foes chip 12 hp a cycle — the pack must be much lighter than a
+        // Second Blood pair or the lone girl falls in ~8s. Both halves scale
+        // with her live attack so tutoring cannot make the set-piece trivial.
+        const thirdBlood = beastVictims.length > 0;
+        const perUnterkindHp = thirdBlood
+          ? Math.max(12, Math.ceil(firstBloodHp * 0.27))
+          : Math.max(30, Math.ceil((firstBloodHp * 1.05) / Math.max(1, unterkindVictims.length)));
+        const riteUnits: CombatUnit[] = [];
+        unterkindVictims.forEach((v, i) => {
+          riteUnits.push({
+            id: `enemy_bout_unterkind_${i + 1}`,
+            name: v.name,
+            faction: 'enemy',
+            roleTag: 'Unterkind Branded Child',
+            archetype: 'enforcer',
+            visualArchetype: 'heir',
+            gender: v.gender ?? 'male',
+            x: 4 + (i % 2),
+            y: 1 + ((i * 2) % 4),
+            hp: perUnterkindHp,
+            maxHp: perUnterkindHp,
+            shield: 0,
+            ap: 2,
+            maxAp: 2,
+            attack: 10,
+            armor: 0,
+            moveRange: 2,
+            hasMoved: false,
+            prime: null,
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          });
+        });
+        beastVictims.forEach((v, i) => {
+          const beastHp = Math.max(24, Math.ceil(firstBloodHp * 0.54));
+          riteUnits.push({
+            id: `enemy_bout_beast_${i + 1}`,
+            name: v.name,
+            faction: 'enemy',
+            roleTag: 'Arena Rite Beast',
+            archetype: 'enforcer',
+            beastArchetype: 'dire_wolf',
+            x: 4,
+            y: 2,
+            hp: beastHp,
+            maxHp: beastHp,
+            shield: 0,
+            ap: 2,
+            maxAp: 2,
+            attack: 14,
+            armor: 2,
+            moveRange: 3,
+            hasMoved: false,
+            prime: null,
+            stunned: false,
+            abilityIds: [],
+            facing: 'left',
+          });
+        });
+        enemies.splice(0, enemies.length, ...riteUnits);
+      } else if (bout.victim) {
       enemies.splice(0, enemies.length, {
         id: 'enemy_bout_unterkind',
         name: bout.victim.name,
@@ -1089,6 +1162,7 @@ export function createCombatEncounter(
         abilityIds: [],
         facing: 'left',
       });
+      }
     } else {
       const boutOpponents: Record<SpectatorBout['category'], CombatUnit[]> = {
       monstrum_match: [
@@ -1783,6 +1857,15 @@ export function createCombatEncounter(
       if (heir) {
         const live = getFighterCombatStats(campaign, 'child', heir.id);
         const gear = arenaWeaponForFighter(campaign, 'child', heir.id);
+        // Wave 105 — Third Blood fields four bodies against one girl. The
+        // arena show's minimum hit is 3 whatever the attacker's attack, so a
+        // 58 hp Mädchen fell in ~8s before the beast was ever added. The rite's
+        // fever carries her through: a Third Blood bout fights with at least
+        // 140 hp, while its victims stay scaled to her live attack. Simulated
+        // from the real arena show: 18s victory at 8 hp, and a win at
+        // tutoring 2/4/6 too.
+        const thirdBloodBout = bout.bloodRite === 3 && (bout.victims?.length ?? 0) > 0;
+        const boutHp = thirdBloodBout ? Math.max(live?.maxHp ?? 52, 140) : live?.maxHp ?? 52;
         alliedUnits.push({
           id: `ally_${heir.id}`,
           name: own.name,
@@ -1793,8 +1876,8 @@ export function createCombatEncounter(
           gender: canonicalSpectatorGender('madchen', heir.gender),
           x: 0,
           y: 2,
-          hp: live?.maxHp ?? 52,
-          maxHp: live?.maxHp ?? 52,
+          hp: boutHp,
+          maxHp: boutHp,
           shield: 8,
           ap: 2,
           maxAp: 2,

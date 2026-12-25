@@ -9,11 +9,11 @@
  *
  * Deterministic (seeded by cycle + spouse/pet ids), like the rest of the engine.
  */
-import type { AsylumInmate, CampaignState, HeirDoctrineFocus, SpouseState } from './types';
+import type { AsylumInmate, CampaignState, DynastyHeir, HeirDoctrineFocus, SpouseState } from './types';
 import { mulberry32 } from './lifeSimEngine';
 import { heirGenderForOrdinal, nextHeirBirthOrdinal, welcomeHeir } from './lifeSimEngine';
 import { computeNotorietyFromDeeds, recordDeed, snapshotClearedDeedIds } from './deedsEngine';
-import { initialSpouseState, moodForGrievance } from './spouseDynamics';
+import { consortTarget, initialSpouseState, moodForGrievance } from './spouseDynamics';
 import { attemptAdultery, bribeSpouse as bribeSpouseCore } from './spouseDynamics';
 import { applyTitheReputation } from './titheEngine';
 import { suggestHeirNames } from './characterGeneration';
@@ -43,6 +43,88 @@ function spouse(campaign: CampaignState) {
   // that writes the household persists the repaired state.
   const state = campaign.spouseState ?? (name ? initialSpouseState() : null);
   return { name, agent, state };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 103 (Lane C, E3) — who in the house may be made a target              */
+/* -------------------------------------------------------------------------- */
+
+export type FamilyExecutionTargetKind = 'bastard' | 'spouse';
+
+export interface FamilyExecutionTarget {
+  /** The handle the Mädchen's domestic op takes (heir id, or the consort's id/name). */
+  id: string;
+  kind: FamilyExecutionTargetKind;
+  name: string;
+}
+
+/** Reserved handles for the sovereign — never a target of her own Mädchen. */
+export const FAMILY_EXECUTION_IMPERATOR_IDS: readonly string[] = ['imperator', 'imperium', 'sovereign', 'player', 'self'];
+
+export const FAMILY_EXECUTION_REFUSE_IMPERATOR = 'The Imperator is not a target of her own Mädchen.';
+export const FAMILY_EXECUTION_REFUSE_LEGITIMATE =
+  'Only a bastard child or the spouse may be chosen — a legitimate heir is not a target.';
+export const FAMILY_EXECUTION_REFUSE_NONE = 'No such family target in the house.';
+
+/**
+ * A bastard is born of the sovereign's adultery. New births carry
+ * `isBastard: true`; a save written before the flag existed is read through
+ * the `heir_bastard_*` id prefix (the only ids the adultery roll ever minted).
+ */
+export function isBastardHeir(heir: Pick<DynastyHeir, 'id' | 'isBastard'> | undefined | null): boolean {
+  if (!heir) return false;
+  return heir.isBastard === true || (typeof heir.id === 'string' && heir.id.startsWith('heir_bastard_'));
+}
+
+/** Every domestic target she may be pointed at: the bastards first, then the consort. */
+export function familyExecutionTargets(campaign: CampaignState): FamilyExecutionTarget[] {
+  const targets: FamilyExecutionTarget[] = [];
+  const heirs = campaign?.dynasty?.heirs ?? [];
+  for (const heir of heirs) {
+    if (isBastardHeir(heir)) targets.push({ id: heir.id, kind: 'bastard', name: heir.name });
+  }
+  const consort = consortTarget(campaign);
+  if (consort) targets.push({ id: consort.id, kind: 'spouse', name: consort.name });
+  return targets;
+}
+
+export interface FamilyExecutionTargetResolution {
+  ok: boolean;
+  target?: FamilyExecutionTarget;
+  reason: string;
+}
+
+/**
+ * Resolve a chosen family target. Only a bastard child or the consort may be
+ * named: the Imperator (reserved handles, or the sovereign's own name) and
+ * every legitimate, non-bastard heir are refused with their own reason.
+ * Accepts the consort under spouseAgentId, spouseName or the `spouse` handle.
+ */
+export function resolveFamilyExecutionTarget(
+  campaign: CampaignState,
+  targetId: string | null | undefined
+): FamilyExecutionTargetResolution {
+  const id = typeof targetId === 'string' ? targetId.trim() : '';
+  if (!id) return { ok: false, reason: FAMILY_EXECUTION_REFUSE_NONE };
+  const sovereignName = typeof campaign?.profile?.name === 'string' ? campaign.profile.name.trim().toLowerCase() : '';
+  const lower = id.toLowerCase();
+  if (FAMILY_EXECUTION_IMPERATOR_IDS.includes(lower) || (sovereignName !== '' && lower === sovereignName)) {
+    return { ok: false, reason: FAMILY_EXECUTION_REFUSE_IMPERATOR };
+  }
+  const heir = (campaign?.dynasty?.heirs ?? []).find((h) => h.id === id);
+  if (heir) {
+    return isBastardHeir(heir)
+      ? { ok: true, target: { id: heir.id, kind: 'bastard', name: heir.name }, reason: '' }
+      : { ok: false, reason: FAMILY_EXECUTION_REFUSE_LEGITIMATE };
+  }
+  const consort = consortTarget(campaign);
+  if (
+    consort &&
+    (id === consort.id || id === consort.name || id === 'spouse' || (consort.agentId !== null && id === consort.agentId))
+  ) {
+    return { ok: true, target: { id: consort.id, kind: 'spouse', name: consort.name }, reason: '' };
+  }
+  return { ok: false, reason: FAMILY_EXECUTION_REFUSE_NONE };
 }
 
 /** A deterministic, unused name for an unexpected offspring, drawn from the heir pool. */

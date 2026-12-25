@@ -7,11 +7,21 @@ import {
   GLADIATOR_PAY,
   MADCHEN_CONTRACT_BONUS_DA,
   MADCHEN_CONTRACT_GLORY_BONUS,
+  MADCHEN_LEGEND_RANKS,
+  MADCHEN_LEGEND_REQUEST_ANYTHING_TIER,
+  madchenLegendHeatDecay,
+  madchenLegendHeatDecayResistance,
+  madchenLegendPayMultiplier,
+  madchenLegendProgress,
+  madchenLegendRank,
+  madchenLegendTier,
+  madchenLegendUnlocksRequestAnything,
+  normalizeMadchenLegend,
   stepWarProfessions,
   takeUpWarProfession,
   warProfessionals,
 } from './warProfessionEngine';
-import type { CampaignState, CombatOutcome, DynastyHeir } from './types';
+import type { CampaignState, CombatOutcome, DynastyHeir, MadchenOperationRecord } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -57,6 +67,59 @@ const withHeir = (): CampaignState => {
   const base = readyCampaign();
   return { ...base, dynasty: { ...base.dynasty, heirs: [heir()] } };
 };
+
+/** A graduated Mädchen heir with her war contract already enlisted. */
+const campaignWithMadchen = (
+  madchen: Partial<NonNullable<DynastyHeir['madchen']>> = {},
+): CampaignState => {
+  const enlisted = takeUpWarProfession(withHeir(), 'gladiator', 'heir', 'heir_war').state;
+  return {
+    ...enlisted,
+    dynasty: {
+      ...enlisted.dynasty,
+      heirs: enlisted.dynasty.heirs.map((h) =>
+        h.id === 'heir_war'
+          ? { ...h, madchen: { enrolled: true, trainingCycles: 4, graduated: true, ...madchen } }
+          : h
+      ),
+    },
+  };
+};
+
+/** A synthetic covert-operation ledger of `count` records. */
+const opLog = (
+  count: number,
+  kind: MadchenOperationRecord['kind'] = 'sabotage',
+  success = true,
+): MadchenOperationRecord[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `op_${kind}_${success ? 'ok' : 'fail'}_${i}`,
+    kind,
+    targetId: 'n_target',
+    targetName: 'Target',
+    cycle: i + 1,
+    success,
+  }));
+
+/** A victorious gladiator contract outcome. */
+const contractOutcome = (victory = true): CombatOutcome => ({
+  victory,
+  nationId: '',
+  missionType: 'gladiator_games',
+  turnsTaken: 3,
+  combosTriggered: 0,
+  enemiesDefeated: 1,
+  regulatorsAssassinated: 0,
+  xpEarned: 0,
+  dinariiEarned: 0,
+  lootDrop: null,
+  materialsEarned: {},
+});
+
+const withContractWins = (state: CampaignState, wins: number): CampaignState => ({
+  ...state,
+  warProfessionals: warProfessionals(state).map((p) => ({ ...p, wins })),
+});
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['the player can assume either trade; a child-heir of any gender can be sent (no discrimination)', () => {
@@ -315,17 +378,154 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'the same fighter must not deploy twice'
   );
 }],
+  ['the legend ladder derives its rank from successful operations and exact thresholds', () => {
+  const fresh = campaignWithMadchen();
+  assert.equal(madchenLegendRank(fresh, 'heir_war').id, 'knife');
+  assert.equal(madchenLegendTier(fresh, 'heir_war'), 0);
+  assert.equal(madchenLegendPayMultiplier(fresh, 'heir_war'), 1);
+  assert.deepEqual(madchenLegendProgress(fresh, 'heir_war'), { operations: 0, contractWins: 0, assassinations: 0 });
+  assert.deepEqual([...MADCHEN_LEGEND_RANKS].map((r) => [r.id, r.tier, r.payMultiplier]), [
+    ['knife', 0, 1],
+    ['silent_knife', 1, 1.1],
+    ['night_regulator', 2, 1.25],
+    ['legend', 3, 1.5],
+  ]);
+
+  // Operations path: 5 / 15 / 30 successful ops, exact boundaries.
+  const opsRank = (n: number) => madchenLegendRank(campaignWithMadchen({ operations: opLog(n) }), 'heir_war');
+  assert.equal(opsRank(4).id, 'knife', '4 successful ops is still a Knife');
+  assert.equal(opsRank(5).id, 'silent_knife');
+  assert.equal(opsRank(14).id, 'silent_knife');
+  assert.equal(opsRank(15).id, 'night_regulator');
+  assert.equal(opsRank(29).id, 'night_regulator');
+  assert.equal(opsRank(30).id, 'legend');
+  assert.equal(opsRank(60).id, 'legend', 'the ladder has a ceiling');
+
+  // Failed operations never count toward any rung.
+  const failed = campaignWithMadchen({ operations: [...opLog(10, 'assassination', false), ...opLog(4, 'sabotage', true)] });
+  assert.deepEqual(madchenLegendProgress(failed, 'heir_war'), { operations: 4, contractWins: 0, assassinations: 0 });
+  assert.equal(madchenLegendRank(failed, 'heir_war').id, 'knife');
+  assert.equal(madchenLegendRank(campaignWithMadchen({ operations: opLog(5, 'assassination', false) }), 'heir_war').id, 'knife', 'failed assassinations do not count');
+
+  // Assassination path: 3 → Night Regulator, 8 → Legend, without needing the ops thresholds.
+  const killRank = (n: number) => madchenLegendRank(campaignWithMadchen({ operations: opLog(n, 'assassination') }), 'heir_war');
+  assert.equal(killRank(2).id, 'knife', '2 assassinations is still a Knife');
+  assert.equal(killRank(3).id, 'night_regulator');
+  assert.equal(killRank(7).id, 'night_regulator');
+  assert.equal(killRank(8).id, 'legend');
+  assert.deepEqual(madchenLegendProgress(campaignWithMadchen({ operations: opLog(6, 'assassination') }), 'heir_war'), { operations: 6, contractWins: 0, assassinations: 6 });
+
+  // Contract-win path: 5 wins → Silent Knife; wins alone never open a higher rung.
+  const winRank = (wins: number) => madchenLegendRank(withContractWins(campaignWithMadchen(), wins), 'heir_war');
+  assert.equal(winRank(0).id, 'knife');
+  assert.equal(winRank(4).id, 'knife');
+  assert.equal(winRank(5).id, 'silent_knife');
+  assert.equal(winRank(29).id, 'silent_knife', '29 contract wins does not reach Night Regulator');
+  assert.equal(madchenLegendProgress(withContractWins(campaignWithMadchen(), 7), 'heir_war').contractWins, 7);
+  // Wins banked for someone else's contract do not count for her.
+  const otherWins: CampaignState = {
+    ...campaignWithMadchen(),
+    warProfessionals: warProfessionals(campaignWithMadchen()).map((p) => ({ ...p, targetKind: 'player' as const, targetId: 'player', wins: 40 })),
+  };
+  assert.equal(madchenLegendRank(otherWins, 'heir_war').id, 'knife', 'the wins path reads her own heir contract only');
+  assert.equal(madchenLegendProgress(otherWins, 'heir_war').contractWins, 0);
+}],
+  ['only a graduated Mädchen climbs the legend ladder', () => {
+  const candidate: CampaignState = {
+    ...withHeir(),
+    dynasty: { ...withHeir().dynasty, heirs: withHeir().dynasty.heirs.map((h) => ({ ...h, madchen: { enrolled: true, trainingCycles: 4, graduated: false, operations: opLog(30) } })) },
+  };
+  assert.equal(madchenLegendRank(candidate, 'heir_war').id, 'knife', '30 ops as a candidate still read Knife');
+  assert.equal(madchenLegendPayMultiplier(candidate, 'heir_war'), 1);
+  assert.equal(madchenLegendUnlocksRequestAnything(candidate, 'heir_war'), false);
+  const unenrolled: CampaignState = {
+    ...withContractWins(withHeir(), 30),
+    dynasty: { ...withHeir().dynasty, heirs: withHeir().dynasty.heirs.map((h) => ({ ...h, madchen: { enrolled: false, trainingCycles: 0, graduated: false, operations: opLog(30, 'assassination') } })) },
+  };
+  assert.equal(madchenLegendRank(unenrolled, 'heir_war').id, 'knife', 'no enrolment, no legend');
+  assert.equal(madchenLegendRank(withContractWins(campaignWithMadchen(), 30), 'heir_war').id, 'silent_knife', 'contract wins beyond 5 never open a higher rung');
+  assert.equal(madchenLegendRank(campaignWithMadchen({ operations: opLog(30, 'assassination') }), 'heir_war').id, 'legend', 'a graduated Mädchen with 30 successful assassinations is a Legend');
+  assert.equal(madchenLegendRank(campaignWithMadchen(), 'no_such_heir').id, 'knife', 'unknown heirs read the base rung');
+}],
+  ['legend rank multiplies her contract pay on settlement and refreshes the snapshot', () => {
+  const outcome = contractOutcome(true);
+  const expectations: Array<[number, number, string]> = [
+    [0, 100, 'knife'],
+    [5, 110, 'silent_knife'],
+    [15, 125, 'night_regulator'],
+    [30, 150, 'legend'],
+  ];
+  for (const [ops, pay, id] of expectations) {
+    const state = campaignWithMadchen({ operations: opLog(ops) });
+    const before = state.dinarii;
+    const settled = applyCombatOutcome(state, outcome);
+    const control = applyCombatOutcome({ ...state, warProfessionals: [] }, outcome);
+    assert.equal(settled.dinarii - control.dinarii, pay, `${id}: expected ${pay} DA total contract pay on settlement`);
+    assert.ok(settled.dinarii > before, 'the mission reward is still paid on top of the contract purse');
+    assert.equal(warProfessionals(settled)[0].glory, 3 + MADCHEN_CONTRACT_GLORY_BONUS, 'the legend multiplier never touches glory');
+    const h = settled.dynasty.heirs.find((x) => x.id === 'heir_war')!;
+    assert.deepEqual(h.madchen?.legend, { rank: id, tier: MADCHEN_LEGEND_RANKS.find((r) => r.id === id)!.tier, updatedCycle: state.cycle });
+  }
+
+  // A non-graduated Mädchen with 30 ops is paid base Elite rates only, never a legend rate.
+  const notYet: CampaignState = {
+    ...campaignWithMadchen({ operations: opLog(30) }),
+    dynasty: { ...campaignWithMadchen().dynasty, heirs: campaignWithMadchen().dynasty.heirs.map((h) => ({ ...h, madchen: { enrolled: true, trainingCycles: 4, graduated: false, operations: opLog(30) } })) },
+  };
+  const notYetSettled = applyCombatOutcome(notYet, outcome);
+  const notYetControl = applyCombatOutcome({ ...notYet, warProfessionals: [] }, outcome);
+  assert.equal(notYetSettled.dinarii - notYetControl.dinarii, GLADIATOR_PAY, 'a candidate is paid plain contract rates: no Elite bonus, no legend multiplier before graduation');
+
+  // The multiplier is the rank she held on entering the bout: the 5th win is
+  // paid at Knife rates, and only the next settlement pays Silent Knife rates.
+  const fourWins = withContractWins(campaignWithMadchen(), 4);
+  const fifth = applyCombatOutcome(fourWins, outcome);
+  assert.equal(warProfessionals(fifth)[0].wins, 5);
+  const fifthControl = applyCombatOutcome({ ...fourWins, warProfessionals: [] }, outcome);
+  assert.equal(fifth.dinarii - fifthControl.dinarii, 100, 'the win that crosses the threshold is paid at the rank held on entry');
+  assert.equal(fifth.dynasty.heirs.find((x) => x.id === 'heir_war')!.madchen?.legend?.rank, 'silent_knife', 'the snapshot reflects the newly banked win');
+  const sixth = applyCombatOutcome(fifth, outcome);
+  const sixthControl = applyCombatOutcome({ ...fifth, warProfessionals: [] }, outcome);
+  assert.equal(sixth.dinarii - sixthControl.dinarii, 110, 'the next contract pays the Silent Knife multiplier');
+}],
+  ['the legend grants heat-decay resistance and unlocks request-anything from tier two', () => {
+  assert.equal(MADCHEN_LEGEND_REQUEST_ANYTHING_TIER, 2);
+  assert.deepEqual([...MADCHEN_LEGEND_RANKS].map((r) => r.heatDecayResistance), [0, 0.1, 0.25, 0.4]);
+  const byOps = (ops: number) => campaignWithMadchen({ operations: opLog(ops) });
+  assert.equal(madchenLegendHeatDecayResistance(byOps(0), 'heir_war'), 0);
+  assert.equal(madchenLegendHeatDecayResistance(byOps(5), 'heir_war'), 0.1);
+  assert.equal(madchenLegendHeatDecayResistance(byOps(15), 'heir_war'), 0.25);
+  assert.equal(madchenLegendHeatDecayResistance(byOps(30), 'heir_war'), 0.4);
+  // 8 heat/cycle base decay resisted at 0 / 10 / 25 / 40 percent.
+  assert.deepEqual([0, 5, 15, 30].map((n) => madchenLegendHeatDecay(byOps(n), 'heir_war', 8)), [8, 7, 6, 5]);
+  assert.equal(madchenLegendHeatDecay(byOps(30), 'heir_war', 0), 0);
+  assert.equal(madchenLegendHeatDecay(byOps(30), 'heir_war', Number.NaN), 0, 'garbage base decay is treated as zero');
+  // Request-anything is a tier 2+ (Night Regulator and Legend) privilege.
+  assert.equal(madchenLegendUnlocksRequestAnything(byOps(0), 'heir_war'), false);
+  assert.equal(madchenLegendUnlocksRequestAnything(byOps(5), 'heir_war'), false);
+  assert.equal(madchenLegendUnlocksRequestAnything(byOps(15), 'heir_war'), true);
+  assert.equal(madchenLegendUnlocksRequestAnything(byOps(30), 'heir_war'), true);
+  assert.equal(madchenLegendUnlocksRequestAnything(withContractWins(campaignWithMadchen(), 29), 'heir_war'), false, 'contract wins alone never unlock request-anything');
+  assert.equal(madchenLegendUnlocksRequestAnything(campaignWithMadchen({ operations: opLog(2, 'assassination') }), 'heir_war'), false);
+  assert.equal(madchenLegendUnlocksRequestAnything(campaignWithMadchen({ operations: opLog(3, 'assassination') }), 'heir_war'), true);
+}],
+  ['the legend snapshot normalizes garbage and supports old saves', () => {
+  assert.deepEqual(normalizeMadchenLegend(undefined), { rank: 'knife', tier: 0 });
+  assert.deepEqual(normalizeMadchenLegend(null), { rank: 'knife', tier: 0 });
+  assert.deepEqual(normalizeMadchenLegend('legend'), { rank: 'knife', tier: 0 });
+  assert.deepEqual(normalizeMadchenLegend({ rank: 'bogus', tier: 99 }), { rank: 'knife', tier: 0 });
+  assert.deepEqual(normalizeMadchenLegend({ rank: 'silent_knife' }), { rank: 'silent_knife', tier: 1 });
+  assert.deepEqual(normalizeMadchenLegend({ rank: 'legend', tier: 0, updatedCycle: 12 }), { rank: 'legend', tier: 3, updatedCycle: 12 });
+  assert.deepEqual(normalizeMadchenLegend({ rank: 'night_regulator', tier: 2, updatedCycle: Number.NaN }), { rank: 'night_regulator', tier: 2 });
+  // A legacy graduate with no `legend` key still reads the base rung via the derived rank.
+  const legacy = campaignWithMadchen();
+  assert.equal(legacy.dynasty.heirs[0].madchen?.legend, undefined);
+  assert.deepEqual(madchenLegendRank(legacy, 'heir_war').id, 'knife');
+  assert.equal(madchenLegendPayMultiplier(legacy, 'heir_war'), 1);
+}],
 ];
 
-
-
-
-
-
-
-
-
-test('warProfessionEngine.test.ts — 9 cases', async () => {
+test('warProfessionEngine.test.ts — 14 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

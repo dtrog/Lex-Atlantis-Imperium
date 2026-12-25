@@ -145,6 +145,24 @@ export const PSYCH_STATE_LABELS: Record<PsychState, string> = {
 
 const PSYCH_STATES: readonly PsychState[] = ['steady', 'feral', 'serene', 'devout', 'lucid'];
 
+/**
+ * Wave 103 (Lane E, E6) — the state labels of a Mädchen's keeper post.
+ * `full_time` is the staffed, funded quality-3+ psychiatrist who drains
+ * bloodlust and suppresses the outburst roll; the other states leave her
+ * unguarded (or under-guarded) when the bloodlust or notoriety gate opens.
+ */
+export type KeeperStanding = 'full_time' | 'attending' | 'lapsed' | 'unfunded' | 'none';
+
+export const KEEPER_STATE_LABELS: Record<KeeperStanding, string> = {
+  full_time: 'Full-time psychiatrist — bloodlust −10/cycle, outbursts suppressed',
+  attending: 'Attending keeper — not full-time; fails when her bloodlust outruns his care',
+  lapsed: 'Keeper lapsed — the post stands empty',
+  unfunded: 'Keeper unfunded — the stipend went unpaid this cycle',
+  none: 'No keeper assigned',
+};
+
+const KEEPER_STANDINGS: readonly KeeperStanding[] = ['full_time', 'attending', 'lapsed', 'unfunded', 'none'];
+
 const REMAINS_KIND_LABELS: Record<string, string> = {
   heir: 'Heir',
   spouse: 'Spouse',
@@ -411,6 +429,18 @@ export function psychStateOf(value: unknown): PsychState {
 
 export function psychStateLabel(value: unknown): string {
   return PSYCH_STATE_LABELS[psychStateOf(value)];
+}
+
+/** Tolerant read of a keeper standing id; unknown values read as `none`. */
+export function keeperStandingOf(value: unknown): KeeperStanding {
+  return typeof value === 'string' && (KEEPER_STANDINGS as readonly string[]).includes(value)
+    ? (value as KeeperStanding)
+    : 'none';
+}
+
+/** The shared label for a keeper standing — the ward board and any card read the same words. */
+export function keeperStandingLabel(value: unknown): string {
+  return KEEPER_STATE_LABELS[keeperStandingOf(value)];
 }
 
 /**

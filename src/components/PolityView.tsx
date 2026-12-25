@@ -88,7 +88,11 @@ import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerL
 import { warProfessionals } from '../game/warProfessionEngine';
 import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
 import { madchenBloodRiteRecord, madchenFirstBloodOpponent, resolveFirstBloodLaunch } from '../game/madchenBloodRites';
+import { hasJungenPotential, JUNGEN_TRAINING_CYCLES } from '../game/jungenEngine';
+import { HEIR_BRIBE_COST, HEIR_GIFT_COST } from '../game/heirInteractions';
 import MadchenOperationsPanel from './MadchenOperationsPanel';
+import JungenOperationsPanel, { type JungenPanelResult } from './JungenOperationsPanel';
+import FamilyPsychiatristPanel from './FamilyPsychiatristPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
   arenaWoundEffectLabel,
@@ -343,8 +347,22 @@ interface PolityViewProps {
   onTreatArenaWounds: (fighterKey: string) => void;
   onTrainArenaFighter: (fighterKey: string) => void;
   onEnrollMadchen: (heirId: string) => void;
+  /** Wave 110 — enrol a son of mind in the Atlantis Jungen (Concilium Umbrae). */
+  onEnrollJungen?: (heirId: string) => JungenPanelResult;
+  /** Wave 110 — one psychiatrist session eases a Junge's darkness (d6+3, max four). */
+  onTreatJungen?: (heirId: string) => JungenPanelResult;
   /** Send this exact daughter from her blood-rite mission card to the Ludi. */
   onEnterMadchenBloodRite?: (heirId: string) => void;
+  /** Wave 105 — roll the 6–12 bloodlust die now (no cycle/training advance). */
+  onRollMadchenBloodlust?: (heirId: string) => void;
+  /** Wave 105 — execute any named target (family / pets / citizens) at bloodlust. */
+  onExecuteMadchenExecution?: (heirId: string, targetId: string) => { ok: boolean; message: string };
+  /** Wave 105 — praise, bribe or gift an heir: affinity and mood move. */
+  onHeirInteract?: (heirId: string, kind: 'compliment' | 'bribe' | 'gift') => { ok: boolean; message: string };
+  /** Wave 107 — the family psychiatrist: engage, dismiss or request a session. */
+  onHireFamilyPsychiatrist?: (quality: number) => void;
+  onDismissFamilyPsychiatrist?: () => void;
+  onFamilyIntervention?: (targetId: string) => { ok: boolean; message: string };
   onExecuteMadchenOperation: (
     heirId: string,
     kind: import('../game/madchenOperations').MadchenOperationKind,
@@ -541,7 +559,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onTreatArenaWounds,
   onTrainArenaFighter,
   onEnrollMadchen,
+  onEnrollJungen,
+  onTreatJungen,
   onEnterMadchenBloodRite,
+  onRollMadchenBloodlust,
+  onExecuteMadchenExecution,
+  onHeirInteract,
+  onHireFamilyPsychiatrist,
+  onDismissFamilyPsychiatrist,
+  onFamilyIntervention,
   onExecuteMadchenOperation,
   onSpawnOperative,
   onDismissOperative,
@@ -4574,6 +4600,18 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 </span>
               </div>
 
+              <FamilyPsychiatristPanel
+                campaign={campaign}
+                onHire={(quality) => onHireFamilyPsychiatrist?.(quality)}
+                onDismiss={() => onDismissFamilyPsychiatrist?.()}
+                onIntervene={(targetId) =>
+                  onFamilyIntervention?.(targetId) ?? {
+                    ok: false,
+                    message: 'The family psychiatrist is not available.',
+                  }
+                }
+              />
+
               {campaign.dynasty.heirs.length === 0 ? (
                 <p className="text-xs text-[#A39887] italic py-2">
                   No heirs inscribed yet. Seal a Matrimonium pact and register an heir to perpetuate {campaign.dynasty.houseName}.
@@ -4734,6 +4772,26 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               : `Mädchen camp ${heir.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES} · bloods ${madchenBloodRiteRecord(heir).completed}/4`}
                           </span>
                         )}
+                        {heir.gender === 'male' && !heir.jungen?.enrolled && hasJungenPotential(heir).potential && onEnrollJungen && (
+                          <button
+                            type="button"
+                            data-testid={`heir-jungen-enrol-${heir.id}`}
+                            onClick={() => onEnrollJungen(heir.id)}
+                            className="px-3 py-1.5 rounded border border-[#8C7A4B] bg-[#1E1A12] text-[#F5DBA0] text-xs font-display uppercase tracking-wider"
+                          >
+                            Concilium Umbrae
+                          </button>
+                        )}
+                        {heir.jungen?.enrolled && (
+                          <span
+                            data-testid={`heir-jungen-badge-${heir.id}`}
+                            className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C7A4B] bg-[#1E1A12] text-[#F5DBA0]"
+                          >
+                            {heir.jungen.graduated
+                              ? 'Junge · Elite'
+                              : `Junge camp ${Math.min(JUNGEN_TRAINING_CYCLES, heir.jungen.trainingCycles)}/${JUNGEN_TRAINING_CYCLES}`}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -4791,6 +4849,30 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           </div>
                         </details>
                       )}
+                      <div className="flex flex-wrap gap-1.5 mt-1.5" data-testid={`heir-interactions-${heir.id}`}>
+                        {([
+                          { id: 'compliment' as const, label: 'Praise', cost: 0 },
+                          { id: 'bribe' as const, label: 'Bribe', cost: HEIR_BRIBE_COST },
+                          { id: 'gift' as const, label: 'Gift', cost: HEIR_GIFT_COST },
+                        ]).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`heir-${opt.id}-${heir.id}`}
+                            disabled={opt.cost > campaign.dinarii}
+                            title={
+                              opt.cost > campaign.dinarii
+                                ? `${opt.label} ${heir.name} — needs ${opt.cost} DA`
+                                : `${opt.label} ${heir.name} (${opt.cost > 0 ? `${opt.cost} DA · ` : ''}affinity + mood)`
+                            }
+                            onClick={() => onHeirInteract?.(heir.id, opt.id)}
+                            className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35] disabled:opacity-40"
+                          >
+                            {opt.label}
+                            {opt.cost > 0 ? ` · ${opt.cost} DA` : ''}
+                          </button>
+                        ))}
+                      </div>
                       <div className="text-[11px] font-mono-num text-[#A39887] pt-1 border-t border-[#2E2722]">
                         Free Will Mood: <strong className="text-[#EAE1D0]">{heir.autonomyMood}</strong> · Stance:{' '}
                         <strong className="text-[#C89B54]">{heir.politicalStance}</strong> · Affinity:{' '}
@@ -4807,6 +4889,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
               campaign={campaign}
               onExecute={onExecuteMadchenOperation}
               onEnterBloodRite={onEnterMadchenBloodRite}
+              onRollBloodlust={onRollMadchenBloodlust}
+              onExecuteExecution={onExecuteMadchenExecution}
+            />
+
+            <JungenOperationsPanel
+              campaign={campaign}
+              onEnrollJungen={onEnrollJungen}
+              onTreatJungen={onTreatJungen}
             />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}

@@ -556,7 +556,22 @@ export function consumeSubstance(
   return { state, ok: true, message: slave!.name + ' is given the ' + label + '. The work will be faster, for now.' };
 }
 
-export function buildDrugLab(campaign: CampaignState): { state: CampaignState; ok: boolean; message: string } {
+/**
+ * Commission a drug laboratory for a chosen substance. Multiple labs are
+ * allowed; each names its output so the player can tell them apart. Existing
+ * zero-argument callers keep building a Soma lab.
+ */
+export function buildDrugLab(
+  campaign: CampaignState,
+  produces: SubstanceId = 'soma'
+): { state: CampaignState; ok: boolean; message: string } {
+  if (typeof produces !== 'string' || !Object.prototype.hasOwnProperty.call(SUBSTANCE_META, produces)) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'Unknown substance "' + String(produces) + '". A lab can make Soma, Nectar or Dust.',
+    };
+  }
   const blocked = blockedViceAction(campaign);
   if (blocked) return blocked;
   if (campaign.currentOfficeId !== 'chemist' && campaign.currentOfficeId !== 'imperator') {
@@ -567,15 +582,16 @@ export function buildDrugLab(campaign: CampaignState): { state: CampaignState; o
   if ((campaign.resources.promethium ?? 0) < 3 || (campaign.resources.aetherCores ?? 0) < 2) {
     return { state: campaign, ok: false, message: 'Requires 3 Promethium and 2 Aether Cores.' };
   }
+  const substance = SUBSTANCE_META[produces];
   const lab: DrugLab = {
     id: 'lab_' + campaign.cycle + '_' + (campaign.drugLabs?.length ?? 0),
-    name: 'Vivarium Annex ' + ((campaign.drugLabs?.length ?? 0) + 1),
+    name: 'Vivarium Annex ' + ((campaign.drugLabs?.length ?? 0) + 1) + ' — ' + substance.label,
     level: 1,
     capacity: 20,
     assignedSlaveIds: [],
     assignedHeirIds: [],
     assignedSpouseIds: [],
-    produces: 'soma',
+    produces,
     purity: 55,
   };
   return {
@@ -588,7 +604,7 @@ export function buildDrugLab(campaign: CampaignState): { state: CampaignState; o
         aetherCores: campaign.resources.aetherCores - 2,
       },
       drugLabs: [...(campaign.drugLabs ?? []), lab],
-      markusBriefing: 'A new drug laboratory has been commissioned. The Vivarium smells of solvent and ambition.',
+      markusBriefing: 'A new ' + substance.label + ' laboratory has been commissioned. The Vivarium smells of solvent and ambition.',
     },
     ok: true,
     message: 'Built ' + lab.name + '.',

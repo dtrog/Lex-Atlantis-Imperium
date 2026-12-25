@@ -57,6 +57,12 @@ interface HouseholdHubPanelProps {
 
 const card = 'rounded border border-[#3B322B] bg-[#141118] p-3 space-y-1.5';
 const btn = 'px-2 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#EAE1D0] hover:border-[#D4A44A] disabled:opacity-40';
+/** The three compounds a commissioned laboratory can be built to refine. */
+const LAB_BUILD_OPTIONS: Array<{ id: SubstanceId; description: string }> = [
+  { id: 'soma', description: 'For the nerves — cheap, steady demand.' },
+  { id: 'nectar', description: 'For the courage — stronger and richer.' },
+  { id: 'dust', description: 'For the night you will not remember — the premium compound.' },
+];
 
 export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, onUpdate }) => {
   const [notice, setNotice] = useState<string | null>(null);
@@ -742,7 +748,31 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
             </div>
             <div className="flex flex-wrap gap-1">
               {canBuildDrugLab && (
-                <button type="button" className={btn} onClick={() => apply(buildDrugLab(campaign))}>Build Lab (600 DA · 3 Prom · 2 Aether)</button>
+                <div
+                  className="w-full grid grid-cols-1 sm:grid-cols-3 gap-1.5"
+                  data-testid="vice-build-lab-options"
+                >
+                  {LAB_BUILD_OPTIONS.map((opt) => (
+                    <div
+                      key={opt.id}
+                      className="rounded border border-[#3B322B] px-2 py-1.5 text-[10px] font-mono-num space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#F5DBA0] uppercase">{substanceLabel(opt.id)}</span>
+                        <span className="text-[#A39887]">600 DA · 3 Prom · 2 Aether</span>
+                      </div>
+                      <div className="text-[#A39887] leading-tight">{opt.description}</div>
+                      <button
+                        type="button"
+                        className={btn}
+                        data-testid={`vice-build-lab-${opt.id}`}
+                        onClick={() => apply(buildDrugLab(campaign, opt.id))}
+                      >
+                        Build {substanceLabel(opt.id)} Lab
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
               {(vice?.heat ?? 0) > 0 && (
                 <button type="button" className={btn} onClick={() => apply(bribeViceRegulators(campaign))}>Bribe Regulators (200 DA)</button>

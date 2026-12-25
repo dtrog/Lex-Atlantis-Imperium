@@ -31,7 +31,6 @@ import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
 import { nextMadchenBloodRite } from './madchenBloodRites';
 import {
   MADCHEN_OPERATIONS,
-  MADCHEN_VICTORY_GAIN,
   madchenBloodlust,
   madchenOperationReadiness,
 } from './madchenOperations';
@@ -356,7 +355,7 @@ interface EliteMadchenGuide {
   reason: string;
   bloodCost: number;
   bloodlust: number;
-  winsToGo: number;
+  bloodBlocked: boolean;
 }
 
 function nextEliteMadchenGuide(campaign: CampaignState): EliteMadchenGuide | undefined {
@@ -390,9 +389,7 @@ function nextEliteMadchenGuide(campaign: CampaignState): EliteMadchenGuide | und
     reason: readiness.reason,
     bloodCost: nextOperation.bloodCost,
     bloodlust,
-    winsToGo: bloodBlocked
-      ? Math.max(1, Math.ceil((nextOperation.bloodCost - bloodlust) / MADCHEN_VICTORY_GAIN))
-      : 0,
+    bloodBlocked,
   };
 }
 
@@ -640,14 +637,14 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
           totalStages: 5,
           stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
           title: nextRite
-            ? `${drilling.name}: seal the ${nextRite.title} to become Elite — needs ${nextRite.fatalities} slay + ${nextRite.humiliations} ${nextRite.humiliations === 1 ? 'humiliation' : 'humiliations'} at ${nextRite.bloodlust} bloodlust`
+            ? `${drilling.name}: seal the ${nextRite.title} to become Elite — ${nextRite.charge}`
             : `${drilling.name}: seal her Elite rank`,
           detail:
             `She has finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills, but drills alone do not make a Mädchen Elite. ` +
             (nextRite
               ? `${nextRite.charge} Current mission: ${requirements}. `
               : 'All four bloods are sealed; close her training cycle to claim the Elite mark. ') +
-            'Win the Ludi Unterkind bout, then give a slay or humiliation verdict at the thumbs — both count only when chosen.',
+            'Seal the First Blood in the Ludi Unterkind bout, then each named rite bout; her near-berserk rampage is the Fourth Blood.',
           cta: 'Open the Blood Rite Missions',
           theater: 'polity',
           politySubTab: 'lineage',
@@ -671,19 +668,18 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
     }
     const eliteGuide = nextEliteMadchenGuide(campaign);
     if (eliteGuide) {
-      const winsWord = eliteGuide.winsToGo === 1 ? 'win' : 'wins';
       return {
         stage,
         stageNumber: 4,
         totalStages: 5,
         stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
         title:
-          eliteGuide.winsToGo > 0
-            ? `${eliteGuide.heirName}: feed the ledger — ${eliteGuide.winsToGo} ${winsWord} to go for ${eliteGuide.label} ${eliteGuide.targetName}`
+          eliteGuide.bloodBlocked
+            ? `${eliteGuide.heirName}: hunger still rising — ${eliteGuide.label} ${eliteGuide.targetName}`
             : `${eliteGuide.heirName} · Elite — ${eliteGuide.label} ${eliteGuide.targetName}`,
         detail:
-          (eliteGuide.winsToGo > 0
-            ? `${eliteGuide.reason} Each Ludi Unterkind win feeds ${MADCHEN_VICTORY_GAIN} bloodlust — the Dossier has the one-click Feed the ledger bout. `
+          (eliteGuide.bloodBlocked
+            ? `${eliteGuide.reason} Her hunger rises with each cycle — the arena only eases it. `
             : `${eliteGuide.reason}. `) +
           'Open the Mädchen Dossier under Polity → House & Lineage for sabotage, bombing and assassination.',
         cta: 'Open the Mädchen Dossier',

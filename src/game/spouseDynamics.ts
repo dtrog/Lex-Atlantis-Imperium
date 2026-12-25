@@ -13,6 +13,7 @@ import { consumeSentient } from './beastLabEngine';
 import { pragmaticTithe } from './titheEngine';
 import { DEED_DEFINITIONS, recordDeed } from './deedsEngine';
 import { favourRoll, luckBias, statValue, weaknessExposure } from './attributes';
+import { applyHeirChatOutcome } from './heirInteractions';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -407,6 +408,28 @@ export function consultChildren(campaign: CampaignState): ChildReport | null {
  * spouse is allowed — if the affair is discovered, the sovereign is branded an
  * Adulterer, and an evil spouse may poison and slay the sovereign.
  */
+/**
+ * Wave 103 (Lane C, E3) — the consort as a domestic-target handle: the
+ * spouseAgentId when the agent exists, else the spouseName, else null. The
+ * family-execution resolver in familyRelationships.ts accepts all three
+ * handles (agent id, name, `spouse`).
+ */
+export interface ConsortTarget {
+  /** The id the family-execution resolver hands on (agent id, else the name). */
+  id: string;
+  agentId: string | null;
+  name: string;
+}
+
+export function consortTarget(campaign: Pick<CampaignState, 'dynasty'>): ConsortTarget | null {
+  const rawName = campaign?.dynasty?.spouseName;
+  const rawAgent = campaign?.dynasty?.spouseAgentId;
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
+  const agentId = typeof rawAgent === 'string' ? rawAgent.trim() : '';
+  if (!name && !agentId) return null;
+  return { id: agentId || name, agentId: agentId || null, name: name || 'the consort' };
+}
+
 export interface AdulteryPreview {
   state: CampaignState;
   ok: boolean;
@@ -459,7 +482,13 @@ export function previewAdultery(campaign: CampaignState, slaveId: string): Adult
     const bastard: DynastyHeir = {
       id: `heir_bastard_${campaign.cycle}_${campaign.dynasty.heirs.length}`,
       name: `Bastard of ${slave.name.split(' ')[0]}`,
-      gender: 'male',
+      // Wave 103 (Lane C, E3): flagged as a bastard so she may be made a
+      // family-execution target; legitimate heirs stay off the list.
+      isBastard: true,
+      // Wave 105 — both sexes: the child's sex is the same seeded die as the
+      // affair roll, never a hardcoded male. A caught affair draws no sex die
+      // (no child), so the caught-branch rng sequence is unchanged.
+      gender: rng() < 0.5 ? 'female' : 'male',
       stats: { ...slave.stats },
       generation: campaign.dynasty.generation + 1,
       bornCycle: campaign.cycle,
@@ -611,14 +640,10 @@ export function applyFamilyChatOutcome(
 
   const heir = campaign.dynasty.heirs.find((h) => h.id === memberId);
   if (!heir) return campaign;
+  // Wave 105 — the child's mood is re-read from the new affinity, not left stale.
+  const afterHeir = applyHeirChatOutcome(campaign, memberId, cDelta);
   return {
-    ...campaign,
-    dynasty: {
-      ...campaign.dynasty,
-      heirs: campaign.dynasty.heirs.map((h) =>
-        h.id === memberId ? { ...h, affinity: clamp(h.affinity + cDelta, -100, 100) } : h
-      ),
-    },
+    ...afterHeir,
     spouseState: campaign.spouseState
       ? {
           ...campaign.spouseState,

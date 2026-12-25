@@ -49,6 +49,7 @@ import { generatePersona } from './characterGeneration';
 import { ARENA_XP_WIN, fighterLevel, grantDeployedFighterXp, grantFighterXp } from './fighterProgression';
 import { canPerformAction, canUseStageGatedFeature, resolveIntercessio } from './actionGating';
 import { stepSpouseDynamics } from './spouseDynamics';
+import { stepFamilyPsychiatrist } from './familyPsychiatrist';
 import {
   CITIZEN_ROLES,
   CRAFTING_RECIPES,
@@ -92,6 +93,7 @@ import { stepMadchenKeeper } from './madchenKeeper';
 import { stepMadchenHell } from './madchenHell';
 import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, madchenBloodRiteRequirementLine, nextMadchenBloodRite, recordMadchenBloodRiteBout } from './madchenBloodRites';
 import { stepMadchenRampage } from './madchenRampage';
+import { checkJungenShadowSeizure, stepJungenTraining } from './jungenEngine';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
@@ -3963,32 +3965,57 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
         // verdict leaves the Unterkind on the orphanage roll — no remains, no
         // execution deed. First Blood still seals on the victory itself.
         const slain = outcome.spectacleVerdict === 'slay';
-        let next: CampaignState = slain && victim
-          ? { ...campaign, unterkind: (campaign.unterkind ?? []).filter((u) => u.id !== victim.id) }
+        // Wave 105 — a named rite bout settles its whole victim set: Second
+        // Blood is two Unterkind, Third Blood a beast and three Unterkind.
+        const riteVictims = outcome.spectatorBout.victims ?? [];
+        const riteBout = riteVictims.length > 0;
+        const slainUnterkindIds = new Set(riteVictims.filter((v) => v.kind === 'unterkind').map((v) => v.id));
+        const slainBeastIds = new Set(riteVictims.filter((v) => v.kind === 'beast').map((v) => v.id));
+        let next: CampaignState = slain
+          ? {
+              ...campaign,
+              unterkind: (campaign.unterkind ?? []).filter((u) =>
+                riteBout ? !slainUnterkindIds.has(u.id) : u.id !== victim?.id
+              ),
+              // A slain arena beast leaves the house's beast roster too, and
+              // can no longer be the active companion.
+              ...(riteBout
+                ? {
+                    pets: (campaign.pets ?? []).filter((p) => !slainBeastIds.has(p.id)),
+                    ...(campaign.activePetId && slainBeastIds.has(campaign.activePetId)
+                      ? { activePetId: null }
+                      : {}),
+                  }
+                : {}),
+            }
           : campaign;
         const beforeRites = madchenBloodRiteRecord(next.dynasty.heirs.find((h) => h.id === heirKey));
         const hadFirstBlood = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.firstBloodCycle !== undefined;
         const wasElite = next.dynasty.heirs.find((h) => h.id === heirKey)?.madchen?.graduated ?? false;
         const killWord = hadFirstBlood ? 'another kill' : 'her first kill';
         if (slain) {
-          next = recordRemains(next, {
-            name: victim?.name ?? 'an Unterkind',
-            kind: 'other',
-            cause: hadFirstBlood ? 'the Mädchen\'s kill on the sand' : 'the Mädchen\'s first kill on the sand',
-          });
+          const cause = hadFirstBlood ? 'the Mädchen\'s kill on the sand' : 'the Mädchen\'s first kill on the sand';
+          if (riteBout) {
+            for (const v of riteVictims) next = recordRemains(next, { name: v.name, kind: 'other', cause });
+          } else {
+            next = recordRemains(next, { name: victim?.name ?? 'an Unterkind', kind: 'other', cause });
+          }
         }
         next = grantFighterXp(next, 'child', heirKey, ARENA_XP_WIN);
         if (slain) {
           next = recordDeed(
             next,
             'execution',
-            `${fighter.name} took ${killWord} — ${victim?.name ?? 'an Unterkind'} died on the sand.`
+            riteBout
+              ? `${fighter.name} took ${killWord} — ${riteVictims.map((v) => v.name).join(', ')} died on the sand.`
+              : `${fighter.name} took ${killWord} — ${victim?.name ?? 'an Unterkind'} died on the sand.`
           );
         }
         // The arena feeds the Mädchen ledger: first blood is set once and
         // lifts bloodlust sharply; later victories add a smaller surge.
         const firstBloodEligible =
           outcome.spectatorBout.category === 'unterkind_practice' &&
+          !(outcome.spectatorBout.victims?.length) &&
           outcome.spectatorBout.victim?.kind === 'unterkind' &&
           outcome.spectatorBout.victim?.gender === 'male';
         next = recordMadchenArenaVictory(next, heirKey, { firstBloodEligible });
@@ -4009,7 +4036,7 @@ function applyCombatOutcomeBase(campaign: CampaignState, outcome: CombatOutcome)
           ? 'Four bloods are sealed.'
           : `${afterRites.completed}/4 bloods sealed. Next: ${nextRite?.title ?? '—'} — ${nextRite?.charge ?? ''}`;
         const firstSealedNow = !hadFirstBlood && afterHeir?.madchen?.firstBloodCycle !== undefined;
-        const victimName = victim?.name ?? 'the Unterkind';
+        const victimName = riteBout ? riteVictims.map((v) => v.name).join(', ') : victim?.name ?? 'the Unterkind';
         const boutWord = slain
           ? killWord
           : outcome.spectacleVerdict === 'humiliate'
@@ -4800,12 +4827,16 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // Wave 104 (blood-rites) — the Fourth Blood rampage resolves after the keeper
   // post and before Hell's reprisal so a graduating girl's bloodlust is settled.
   const withKeeper = stepMadchenHell(stepMadchenRampage(stepMadchenKeeper(stepMadchenHunger(cycled))));
+  // Wave 110 — the Jungen: one cycle of mind drills each, then the shadow
+  // seizure check. Additive, after every Mädchen step, so a Junge who crosses
+  // the darkness ceiling seizes in the same cycle he crossed it.
+  const withJungen = checkJungenShadowSeizure(stepJungenTraining(withKeeper));
   const settledCycle = evaluateSuspicion(
-    reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(withKeeper)))))))
+    reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(withJungen)))))))
   );
   // W2-ECON-98-01: the household's standing bill is paid once per cycle at
   // settlement, from the personal purse only and floored at 0.
-  const withHousehold = chargePersonalUpkeep(settledCycle);
+  const withHousehold = stepFamilyPsychiatrist(chargePersonalUpkeep(settledCycle));
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice
@@ -4910,7 +4941,10 @@ export function firstBloodAftermath(
     verdictLine: outcome.victory
       ? FIRST_BLOOD_VERDICT_LINES[verdict]
       : `${fighter.name} fell on the sand — the ledger keeps what it had.`,
-    victimName: victim?.name ?? 'the Unterkind',
+    victimName:
+      bout.victims && bout.victims.length > 0
+        ? bout.victims.map((v) => v.name).join(', ')
+        : victim?.name ?? 'the Unterkind',
     briefing: after.markusBriefing ?? '',
     firstBloodSealedNow: outcome.victory && !sealedBefore && afterHeir?.madchen?.firstBloodCycle !== undefined,
     firstBloodSealed: cycle !== null,

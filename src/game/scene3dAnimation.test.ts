@@ -818,23 +818,23 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   vfx.dispose();
 
   // ------------------------------------------------------------------
-  // Cap at 16, oldest recycled first; disposed resources counted.
+  // Cap at 28 (t54), oldest recycled first; disposed resources counted.
   // ------------------------------------------------------------------
   const capScene = new THREE.Scene();
   const capVfx = new CombatVfxManager(capScene);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 28; i++) {
     capVfx.spawnBloodPool({ position: [i, 0, 0], scale: 1 });
   }
-  assert.equal(capVfx.getBloodPoolCount(), 16);
+  assert.equal(capVfx.getBloodPoolCount(), 28);
   const disposedAtCap = capVfx.getStats().disposedResources;
-  for (let i = 16; i < 20; i++) {
+  for (let i = 28; i < 32; i++) {
     capVfx.spawnBloodPool({ position: [i, 0, 0], scale: 1 });
   }
-  assert.equal(capVfx.getBloodPoolCount(), 16, 'blood pool cap is 16');
-  assert.equal(capScene.children.length, 16);
+  assert.equal(capVfx.getBloodPoolCount(), 28, 'blood pool cap is 28');
+  assert.equal(capScene.children.length, 28);
   assert.ok(capVfx.getStats().disposedResources > disposedAtCap, 'recycled pool resources are disposed');
   const xs = capScene.children.map((c) => c.position.x).sort((a, b) => a - b);
-  assert.deepEqual(xs, Array.from({ length: 16 }, (_, i) => i + 4), 'oldest four pools recycled');
+  assert.deepEqual(xs, Array.from({ length: 28 }, (_, i) => i + 4), 'oldest four pools recycled');
 
   // ------------------------------------------------------------------
   // NaN / Infinity / out-of-range options never throw or produce NaN.

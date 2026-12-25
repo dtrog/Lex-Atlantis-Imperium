@@ -2516,6 +2516,21 @@ export const arenaAudio = {
     }
   },
 
+  /**
+   * t54 — the crowd answers the blood: louder as fervor (0..1) climbs, and a
+   * short apex roar once the stands are at fever pitch. Uses the existing
+   * crowd_cheer / crowd_apex cues so the shared voice cap still applies.
+   */
+  playArenaFervor(fervor: number): void {
+    try {
+      const level = Math.max(0, Math.min(1, Number.isFinite(fervor) ? fervor : 0));
+      if (level < 0.2) return;
+      playCueInternal(level >= 0.72 ? 'crowd_apex' : 'crowd_cheer', 0.42 + level * 0.58);
+    } catch {
+      // never throw into React
+    }
+  },
+
   /** Intervention ledger cue: 'dose' | 'sabotage' | 'unleash' | 'rally' (+ aliases). */
   playArenaIntervention(kind: ArenaInterventionKind | string): void {
     try {

@@ -10,7 +10,7 @@ import test from 'node:test';
 import { asylumWardBoard } from './asylumWard';
 import { createInitialCampaign } from './strategyEngine';
 import { psychStateLabel, stateOf } from './officePractices';
-import type { AsylumInmate, CampaignState, Slave } from './types';
+import type { AsylumInmate, CampaignState, DynastyHeir, Slave } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -33,6 +33,29 @@ const inmate = (overrides: Partial<AsylumInmate> = {}): AsylumInmate => ({
   enslaved: false,
   tortured: false,
   committedCycle: 1,
+  ...overrides,
+});
+
+const enrolledHeir = (overrides: Partial<DynastyHeir> = {}): DynastyHeir => ({
+  id: 'heir_keeper',
+  name: 'Julia Vex',
+  gender: 'female',
+  stats: { might: 6, agility: 6, intellect: 5, charisma: 5, cunning: 4, resilience: 5 },
+  generation: 2,
+  bornCycle: 1,
+  ageCycles: 4,
+  parentSpouseName: 'Livia Vex',
+  inheritedTraitIds: [],
+  potentialStats: {},
+  doctrineFocus: 'Martial',
+  isDesignatedHeir: false,
+  tutoringLevel: 0,
+  affinity: 40,
+  politicalStance: 'Civic Reform',
+  autonomyMood: 'Harmonious',
+  willingToJoinMission: true,
+  psyche: 100,
+  madchen: { enrolled: true, trainingCycles: 2, graduated: false },
   ...overrides,
 });
 
@@ -87,12 +110,100 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(view.includes(token), `world view missing ${token}`);
   }
 }],
+  ['Wave 103 (E6) — an enrolled Mädchen prints her full-time keeper line on the ward board', () => {
+  const base = createInitialCampaign(PROFILE);
+  const campaign: CampaignState = {
+    ...base,
+    asylumInmates: [inmate()],
+    dinarii: 1000,
+    dynasty: {
+      ...base.dynasty,
+      heirs: [
+        enrolledHeir({
+          madchen: {
+            enrolled: true,
+            trainingCycles: 2,
+            graduated: false,
+            keeper: { staffed: true, quality: 3, cycles: 2 },
+          },
+        }),
+      ],
+    },
+  };
+  const board = asylumWardBoard(campaign);
+  assert.equal(board.keeperCount, 1);
+  assert.equal(board.keeperLines.length, 1);
+  const line = board.keeperLines[0];
+  assert.equal(line.id, 'heir_keeper');
+  assert.equal(line.name, 'Julia Vex');
+  assert.equal(line.standing, 'full_time');
+  assert.equal(line.quality, 3);
+  assert.equal(line.cycles, 2);
+  assert.equal(line.staffed, true);
+  assert.ok(line.detail.startsWith('keeper: Full-time psychiatrist'), line.detail);
+  assert.ok(line.detail.includes('quality 3/5'), line.detail);
+  assert.ok(line.detail.includes('2 cycles'), line.detail);
+  assert.ok(line.detail.includes('26 DA/cycle'), line.detail);
+}],
+  ['Wave 103 (E6) — the keeper roll lists only enrolled Mädchen and reads a missing keeper as none', () => {
+  const base = createInitialCampaign(PROFILE);
+  const campaign: CampaignState = {
+    ...base,
+    dynasty: {
+      ...base.dynasty,
+      heirs: [
+        enrolledHeir({ id: 'heir_no_keeper', name: 'Claudia Vex' }),
+        enrolledHeir({
+          id: 'heir_not_enrolled',
+          name: 'Tullia Vex',
+          madchen: { enrolled: false, trainingCycles: 0, graduated: false },
+        }),
+      ],
+    },
+  };
+  const board = asylumWardBoard(campaign);
+  assert.equal(board.keeperCount, 1);
+  assert.equal(board.keeperLines.length, 1);
+  assert.equal(board.keeperLines[0].id, 'heir_no_keeper');
+  assert.equal(board.keeperLines[0].standing, 'none');
+  assert.equal(board.keeperLines[0].staffed, false);
+  assert.equal(board.keeperLines[0].quality, 0);
+  assert.equal(board.keeperLines[0].detail, 'keeper: No keeper assigned');
+  assert.equal(board.count, 0, 'the inmate roll is untouched by the keeper roll');
+  assert.equal(board.emptyLine, 'The ward is empty. No minds await the Medicus.');
+}],
+  ['Wave 103 (E6) — an unfunded keeper post reads unfunded rather than full-time', () => {
+  const base = createInitialCampaign(PROFILE);
+  const campaign: CampaignState = {
+    ...base,
+    dinarii: 0,
+    dynasty: {
+      ...base.dynasty,
+      heirs: [
+        enrolledHeir({
+          madchen: {
+            enrolled: true,
+            trainingCycles: 2,
+            graduated: false,
+            keeper: { staffed: true, quality: 4, cycles: 5 },
+          },
+        }),
+      ],
+    },
+  };
+  const line = asylumWardBoard(campaign).keeperLines[0];
+  assert.equal(line.standing, 'unfunded');
+  assert.equal(line.staffed, true);
+  assert.equal(line.quality, 4);
+  assert.ok(line.detail.startsWith('keeper: Keeper unfunded'), line.detail);
+  assert.ok(line.detail.includes('40 DA/cycle'), line.detail);
+}],
 ];
 
 
 
 
-test('asylumWard.test.ts — 4 cases', async () => {
+test('asylumWard.test.ts — 7 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

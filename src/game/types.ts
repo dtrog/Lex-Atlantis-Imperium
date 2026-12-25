@@ -544,6 +544,87 @@ export interface MadchenArenaRequestsRecord {
   lastClass?: MadchenOpponentClass;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Wave 110 — The Atlantis Jungen (the Concilium Umbrae).                     */
+/* -------------------------------------------------------------------------- */
+
+/** The four sequential mind rites a Junge must seal to earn the Elite mark. */
+export type JungenMindRiteKind = 'zersetzung' | 'torture' | 'interrogation' | 'splicing';
+
+/**
+ * The per-rite ledger. Each rite carries `sealed` plus provenance (cycle and
+ * the target it was worked on) so a hand-edited save cannot claim a sealed
+ * rite without naming who it was done to.
+ */
+export interface JungenMindRiteRecord {
+  zersetzung?: { sealed: boolean; cycle: number; targetId: string; beliefErosion: number };
+  torture?: { sealed: boolean; cycle: number; victimId: string; techniqueId: string };
+  interrogation?: { sealed: boolean; cycle: number; prisonerId: string; infoYield: number; badCopHeirId?: string };
+  splicing?: { sealed: boolean; cycle: number; beastId: string; subjectId: string; mutagenId: string };
+}
+
+export type JungenOperationKind = JungenMindRiteKind | 'seizure' | 'vice' | 'gang';
+
+/** One operation in a Junge's ledger — mirrors MadchenOperationRecord. */
+export interface JungenOperationRecord {
+  id: string;
+  /** Operation family; kept open so later lanes can add kinds without editing types.ts. */
+  kind: JungenOperationKind | (string & {});
+  targetId: string;
+  targetName: string;
+  cycle: number;
+  success: boolean;
+  /** Darkness booked by the operation (negative for a shadow seizure's relief). */
+  darknessDelta?: number;
+  /** Imperial scrutiny booked by the operation. */
+  heatDelta?: number;
+  detail?: string;
+}
+
+/**
+ * One dose given to a Junge: a temporary darkness bonus for his next rite of
+ * the matching kind, with the substance's side-effects booked on the heir.
+ */
+export interface JungenViceDose {
+  substance: SubstanceId | 'morphia';
+  /** The rite the dose sharpens; the dose is spent when that rite next resolves. */
+  mission: JungenMindRiteKind;
+  /** Darkness added to the next matching rite. */
+  bonus: number;
+  cycle: number;
+  /** Cycle the dose was consumed; missing while the dose is still pending. */
+  consumedCycle?: number;
+  psycheDelta?: number;
+  dependenceDelta?: number;
+  ethicalDelta?: number;
+}
+
+/** Wave 110 — the Concilium Umbrae: a son of mind, drilled and sent to break minds. */
+export interface JungenRecord {
+  enrolled: boolean;
+  /** 0–JUNGEN_TRAINING_CYCLES: mind drills, not blade drills. */
+  trainingCycles: number;
+  graduated: boolean;
+  /** Cycle of his first Zersetzung demolition; set once. */
+  firstDemolitionCycle?: number;
+  /**
+   * Darkness 0–100: the shadow of his mind. Rises with every successful rite;
+   * at JUNGEN_SHADOW_SEIZURE_THRESHOLD the Junge seizes his own satisfaction.
+   */
+  darkness?: number;
+  /** Psychiatrist sessions spent; treatment stops once this reaches the cap. */
+  psychiatristSessions?: number;
+  /** Imperial scrutiny 0–100. */
+  heat?: number;
+  operations?: JungenOperationRecord[];
+  /** The four cumulative mind rites, with per-rite sealed flags and provenance. */
+  mindRites?: JungenMindRiteRecord;
+  /** The gang: other enrolled Jungen (heirIds) this one can call. */
+  gang?: string[];
+  /** Vice ledger: what substances he has been given and their effects. */
+  viceDoses?: JungenViceDose[];
+}
+
 export interface DynastyHeir {
   id: string;
   name: string;
@@ -610,6 +691,8 @@ export interface DynastyHeir {
     /** Wave 103 (E3) — her domestic executions, covert and on the sand; missing on old saves. */
     familicides?: MadchenFamilicideRecord[];
   };
+  /** Wave 110 — The Atlantis Jungen: the Concilium Umbrae's training for sons of mind. */
+  jungen?: JungenRecord;
   /** A generated character sketch (personality) for chat and the lineage UI. */
   persona?: string;
   /** A generated backstory for chat and the lineage UI. */
@@ -3527,6 +3610,18 @@ export interface ChanceryVeilRecord {
   declined?: boolean;
 }
 
+/**
+ * Wave 107 — the household's hired family psychiatrist (the Medicus Familiae).
+ * `quality` 1–5 scales both the per-cycle stipend and every intervention;
+ * `treated` remembers the targets already seen this cycle (one session each).
+ */
+export interface FamilyPsychiatristState {
+  hired: boolean;
+  quality: number;
+  cycles: number;
+  treated?: Array<{ cycle: number; targetId: string }>;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   progressionStage?: ProgressionStage;
@@ -3829,6 +3924,8 @@ export interface CampaignState {
   asceticVow?: { streak: number; total: number; lastCycle: number };
   /** Wave 89 — Auctoritas from kept observances (0–100), read by the title only. */
   auctoritas?: number;
+  /** Wave 107 — the hired family psychiatrist; absent until one is engaged. */
+  familyPsychiatrist?: FamilyPsychiatristState | null;
 }
 
 export type ArchitectFeatureEffect =

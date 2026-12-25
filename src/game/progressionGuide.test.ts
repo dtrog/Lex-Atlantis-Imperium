@@ -8,7 +8,7 @@ import { createInitialCampaign } from './strategyEngine';
 import { answerVettingInquiry, completeVettingDuel, VETTING_INQUIRIES } from './polityEngine';
 import { CIVIC_DUTIES } from './civicRoleEngine';
 import MadchenOperationsPanel from '../components/MadchenOperationsPanel';
-import { madchenOperationReadiness, performMadchenOperation, recordMadchenArenaVictory } from './madchenOperations';
+import { madchenOperationReadiness, performMadchenOperation, stepMadchenHunger } from './madchenOperations';
 import {
   canAccessStageFeature,
   deriveProgressionStage,
@@ -312,14 +312,14 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(guided.cta, 'Open the Blood Rite Missions');
   assert.equal(guided.anchor, 'madchen-blood-rites');
   assert.match(guided.title, /Fourth Blood/);
-  assert.match(guided.title, /3 slay \+ 3 humiliations/);
-  assert.match(guided.title, /60 bloodlust/);
+  assert.match(guided.title, /Near-berserk \(bloodlust ≥ 90\)/);
+  assert.match(guided.title, /rampage resolves and she graduates Elite/);
   // The banner renders guided.detail only at lg and up; the title is always shown.
   const banner = readFileSync(new URL('../components/CampaignObjectivesPanel.tsx', import.meta.url), 'utf8');
   assert.match(banner, /className="hidden lg:inline[^"]*"> — \{guided\.detail\}/);
   assert.match(banner, /font-display text-\[13px\] font-bold text-\[#F5DBA0\]">\{guided\.title\}</);
 }],
-  ['W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and Feed the ledger offers the 3 wins', () => {
+  ['W2-ONBOARD-01: at BL 22 the assassination button explains itself inline, aria-describedby resolves, and the hunger hint names the next threshold', () => {
   const fresh = eliteCampaign(62);
   const target = fresh.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive);
   assert.ok(target, 'a live foreign regulator is the first target');
@@ -332,21 +332,21 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
   const readiness = madchenOperationReadiness(afterTwo, 'heir_blade', 'assassination', target!.id);
   assert.equal(readiness.ok, false);
-  assert.equal(readiness.reason, 'Assassination needs 40 bloodlust (has 22). Win more arena bouts to feed the ledger.');
+  assert.equal(readiness.reason, 'Assassination needs 40 bloodlust (has 22). She is too calm to take this work — let her hunger rise.');
 
   const guided = getGuidedNextStep(afterTwo);
   assert.equal(guided.cta, 'Open the Mädchen Dossier');
   assert.equal(guided.anchor, 'madchen-operations-panel');
   assert.equal(guided.politySubTab, 'lineage');
   assert.match(guided.title, /Assassination/);
-  assert.match(guided.title, /3 wins to go/);
+  assert.match(guided.title, /hunger still rising/);
 
   const html = renderOpsPanel(afterTwo);
   // The sentence is a real text node, not only a title attribute.
   assert.ok(html.includes(`>${readiness.reason}</p>`), 'the refusal reason is visible text');
   const assassinationTag = buttonTag(html, 'madchen-op-assassination-heir_blade');
   assert.match(assassinationTag, / disabled=""/, 'assassination is disabled until 40 bloodlust');
-  assert.match(assassinationTag, /title="Assassination needs 40 bloodlust \(has 22\)\. Win more arena bouts to feed the ledger\."/);
+  assert.match(assassinationTag, /title="Assassination needs 40 bloodlust \(has 22\)\. She is too calm to take this work — let her hunger rise\."/);
   const describedBy = assassinationTag.match(/aria-describedby="([^"]+)"/)?.[1];
   assert.ok(describedBy, 'the disabled button is described by the visible reason');
   const describedText = html.match(new RegExp(`<p id="${describedBy}"[^>]*>([^<]*)</p>`))?.[1];
@@ -365,28 +365,28 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   // The only refusal left on the board is the next rung: assassination.
   assert.equal((html.match(/data-testid="madchen-op-reason-/g) ?? []).length, 1, 'one blocked rung, one reason');
 
-  const feedBox = html.match(/data-testid="madchen-op-feed-heir_blade"/)?.[0] ?? '';
-  assert.ok(feedBox, 'the panel offers the next click that removes the block');
-  assert.match(html, /<button[^>]*data-testid="madchen-op-feed-ledger-heir_blade"[^>]*>Feed the ledger — 3 wins to go<\/button>/);
-  assert.match(html, /Ludi Unterkind bout · each win adds 8 bloodlust\. Assassination opens at 40\./);
+  const feedBox = html.match(/data-testid="madchen-op-hunger-heir_blade"/)?.[0] ?? '';
+  assert.ok(feedBox, 'the panel names the next threshold for her rising hunger');
+  assert.match(html, /Her hunger rises with each cycle — the arena only eases it\. Assassination opens at 40 bloodlust \(has 22\)\./);
 
   // The feed button is wired to the same callback as the blood-rite CTA, which
   // App routes to the Ludi Unterkind bout with this exact heir id.
   const panel = readFileSync(new URL('../components/MadchenOperationsPanel.tsx', import.meta.url), 'utf8');
-  assert.match(panel, /data-testid=\{`madchen-op-feed-ledger-\$\{heir\.id\}`\}\s+onClick=\{\(\) => onEnterBloodRite\?\.\(heir\.id\)\}/);
+  assert.match(panel, /Her hunger rises with each cycle — the arena only eases it\. \{feedShortfall\.label\} opens at/);
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
-  assert.match(polity, /<MadchenOperationsPanel\s+campaign=\{campaign\}\s+onExecute=\{onExecuteMadchenOperation\}\s+onEnterBloodRite=\{onEnterMadchenBloodRite\}\s+\/>/);
+  assert.match(polity, /<MadchenOperationsPanel\s+campaign=\{campaign\}\s+onExecute=\{onExecuteMadchenOperation\}\s+onEnterBloodRite=\{onEnterMadchenBloodRite\}\s+onRollBloodlust=\{onRollMadchenBloodlust\}\s+onExecuteExecution=\{onExecuteMadchenExecution\}\s+\/>/);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /onEnterMadchenBloodRite=\{\(heirId: string\) =>\s+launchSpectatorBout\('unterkind_practice', undefined, undefined, heirId\)\s+\}/);
 
-  // Three more victories feed the ledger to 46: the rung flips enabled and the feed prompt disappears.
+  // Her hunger rises each cycle; two cycles at the 12-point ceiling lift 22 to 46.
   let fed = afterTwo;
-  for (let i = 0; i < 3; i += 1) fed = recordMadchenArenaVictory(fed, 'heir_blade');
-  assert.equal(fed.dynasty.heirs[0].madchen?.bloodlust, 46, '22 + 3 × 8 = 46');
+  fed = stepMadchenHunger(fed, { roll: 0.99 });
+  fed = stepMadchenHunger(fed, { roll: 0.99 });
+  assert.equal(fed.dynasty.heirs[0].madchen?.bloodlust, 46, '22 + 2 × 12 = 46');
   assert.equal(madchenOperationReadiness(fed, 'heir_blade', 'assassination', target!.id).ok, true);
   const readyHtml = renderOpsPanel(fed);
   assert.doesNotMatch(buttonTag(readyHtml, 'madchen-op-assassination-heir_blade'), / disabled=""/);
-  assert.equal(readyHtml.includes('data-testid="madchen-op-feed-heir_blade"'), false, 'no Feed prompt once the rung is affordable');
+  assert.equal(readyHtml.includes('data-testid="madchen-op-hunger-heir_blade"'), false, 'no hunger hint once the rung is affordable');
   assert.equal(readyHtml.includes('data-testid="madchen-op-reason-assassination-heir_blade"'), false);
   // At BL 46 a sealed rung would pass its bloodlust check again — the board
   // must still keep it shut, and never offer a paid repeat of finished work.
@@ -395,7 +395,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(readyHtml.includes('data-testid="madchen-op-sealed-sabotage-heir_blade"'));
   assert.equal(readyHtml.includes('data-testid="madchen-op-reason-sabotage-heir_blade"'), false);
 
-  // After the assassination the board refarms against the next live regulator: a visible refusal + the wins to go.
+  // After the assassination the board refarms against the next live regulator: a visible refusal + the hunger hint.
   const assassinationResult = performMadchenOperation(fed, 'heir_blade', 'assassination', target!.id, { roll: 0.01 });
   assert.equal(assassinationResult.success, true, assassinationResult.message);
   const refarm = assassinationResult.state;
@@ -405,16 +405,16 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const refarmHtml = renderOpsPanel(refarm);
   const refarmReadiness = madchenOperationReadiness(refarm, 'heir_blade', 'sabotage', nextTarget!.id);
   assert.equal(refarmReadiness.ok, false);
-  assert.equal(refarmReadiness.reason, 'Sabotage needs 15 bloodlust (has 6). Win more arena bouts to feed the ledger.');
+  assert.equal(refarmReadiness.reason, 'Sabotage needs 15 bloodlust (has 6). She is too calm to take this work — let her hunger rise.');
   assert.ok(refarmHtml.includes(`>${refarmReadiness.reason}</p>`), 'the silent disabled row is replaced by the refusal sentence');
-  assert.match(refarmHtml, /<button[^>]*data-testid="madchen-op-feed-ledger-heir_blade"[^>]*>Feed the ledger — 2 wins to go<\/button>/);
+  assert.match(refarmHtml, /Her hunger rises with each cycle — the arena only eases it\. Sabotage opens at 15 bloodlust \(has 6\)\./);
   assert.ok(refarmHtml.includes(`data-testid="madchen-op-reason-sabotage-heir_blade"`));
   const refarmSabotage = buttonTag(refarmHtml, 'madchen-op-sabotage-heir_blade');
   const refarmId = refarmSabotage.match(/aria-describedby="([^"]+)"/)?.[1];
   assert.equal(refarmId, 'madchen-op-reason-sabotage-heir_blade');
   const guidedRefarm = getGuidedNextStep(refarm);
   assert.equal(guidedRefarm.anchor, 'madchen-operations-panel');
-  assert.match(guidedRefarm.title, /2 wins to go/);
+  assert.match(guidedRefarm.title, /hunger still rising/);
   assert.match(guidedRefarm.title, /Sabotage/);
 }],
 ];

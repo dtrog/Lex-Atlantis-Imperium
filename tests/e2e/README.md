@@ -4,8 +4,8 @@ Real-browser proofs for Lex Atlantis: Imperium: the AppDriver spawns the real Ex
 ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs, DOM + autosave
 assertions). Unit tests are a different fleet: `src/game/*.test.ts`, run by `npm test`.
 
-**Fleet inventory:** 70 `.mjs` files — 7 registered suites, 5 harness modules, 1 smoke manifest, 1
-watchdog self-test, 56 focused standalone proofs. `fleet-manifest.json` is the machine-readable
+**Fleet inventory:** 71 `.mjs` files — 7 registered suites, 5 harness modules, 1 smoke manifest, 1
+watchdog self-test, 57 focused standalone proofs. `fleet-manifest.json` is the machine-readable
 classification of every file; keep it in sync when adding or retiring a script.
 
 ## Canonical suites (registered, 248 tests)
@@ -45,15 +45,15 @@ By track: `baseline_interaction` 77, `r1_tactical_anim` 40, `r2_world3d_anim` 41
 Changing the shared harness (`run-e2e.mjs`, `app-driver.mjs`, `cdp-client.mjs`) needs the watchdog
 self-test plus one focused E2E; do not edit them from a feature/test-cleanup task.
 
-## Focused standalone proofs (56)
+## Focused standalone proofs (57)
 
 One script = one feature proof, with its own `AppDriver.start` and hard `assert` exits. Run it directly.
 They are referenced by docs, root `README.md`, and several `src/game/*.test.ts` source pins — check
 before moving or retiring one.
 
-- **Arena & character theatre (12):** `arena-fatality`, `arena-humiliation`, `arena-postfight`,
+- **Arena & character theatre (13):** `arena-fatality`, `arena-humiliation`, `arena-postfight`,
   `arena-return`, `arena-theatre`, `arena-trial`, `eugenics-cinematic`, `highres-cast-arena`,
-  `luck-dice`, `madchen-arena-gameplay`, `madchen-blood-rites`, `wave-two-playtest`.
+  `luck-dice`, `madchen-arena-gameplay`, `madchen-blood-rites`, `madchen-strike-cinematic`, `wave-two-playtest`.
 - **Civic, Domus & dark-verb proofs (31):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
   `asylum-discharge`, `asylum-twin-care`, `beast-breeding-cast`, `chancery-district`, `chancery-veil`,
   `city-story-truth`, `civic-instruments`, `civic-role-open-world`, `dark-verbs-full`,

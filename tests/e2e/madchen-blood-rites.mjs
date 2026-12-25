@@ -1,4 +1,5 @@
-// Official E2E: Mädchen rites from First Blood to Elite through six real-time arena victories.
+// Official E2E: Mädchen rites from First Blood to Elite on the Wave-104 hunger model —
+// three slay rites (bloodlust 22 -> 14 -> 6), the 6–12 bloodlust die to the gate of 90, then the cycle's Fourth Blood rampage.
 // Each bout runs in a fresh headless Chrome: a second WebGL arena on this Mac's hardware GPU
 // kills the browser's GPU channel in the harness (GPU state invalid after WaitForGetOffsetInRange).
 // The campaign's real autosave is handed to the next browser through the Save / Load Autosave dialog,
@@ -10,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 const OUT=fileURLToPath(new URL('../../docs/screenshots/', import.meta.url));
 const HEIR_ID='heir_e2e_lyra'; const SLOT_KEY='lex_atlantis_imperium_slots_v2';
 const MALE_NAMES=['Corrupted Brother','Second Branded Son','Third Branded Son','Fourth Branded Son','Fifth Branded Son','Sixth Branded Son'];
-const VERDICTS=['slay','humiliate','slay','humiliate','slay','humiliate'];
-const EXPECT=[{bloodlust:22,completed:1,fatalities:1,humiliations:0,graduated:false},{bloodlust:30,completed:2,fatalities:1,humiliations:1,graduated:false},{bloodlust:38,completed:2,fatalities:2,humiliations:1,graduated:false},{bloodlust:46,completed:3,fatalities:2,humiliations:2,graduated:false},{bloodlust:54,completed:3,fatalities:3,humiliations:2,graduated:false},{bloodlust:62,completed:4,fatalities:3,humiliations:3,graduated:true}];
+const VERDICTS=['slay','slay','slay'];
+// Wave 104 hunger model: the first blood grants 22; every later arena win satiates 8. Only a slay seals a rite.
+const EXPECT=[{bloodlust:22,completed:1,fatalities:1,humiliations:0,graduated:false},{bloodlust:14,completed:2,fatalities:2,humiliations:0,graduated:false},{bloodlust:6,completed:3,fatalities:3,humiliations:0,graduated:false}];
 // The handoff string is scoped to this process: it is deleted before the run and written only after a settlement.
 const HANDOFF=fileURLToPath(new URL('../../.e2e-madchen-rites-handoff.json', import.meta.url));
 let driver=await AppDriver.start({build:false}); let cdp=driver.cdp;
@@ -45,8 +47,50 @@ try{
   await cdp.evaluate(()=>document.querySelector('[data-testid="combat-conclude"]')?.click());await waitFor(()=>!document.querySelector('[data-testid="combat-arena-3d"]'),14000);await sleep(900);
   const c=await readCampaign();const e=EXPECT[i];console.log('SETTLED '+(i+1),JSON.stringify(c));assert.equal(c.firstBloodCycle,1);assert.equal(c.bloodlust,e.bloodlust,'bloodlust ledger after bout '+(i+1));assert.equal(c.rites?.completed,e.completed,'sealed bloods after bout '+(i+1));assert.equal(c.rites?.fatalities,e.fatalities,'slay count after bout '+(i+1));assert.equal(c.rites?.humiliations,e.humiliations,'humiliation count after bout '+(i+1));assert.equal(c.graduated,e.graduated,'Elite status after bout '+(i+1));
   dom=await ensureRites();console.log('RITES DOM '+(i+1),JSON.stringify({progress:dom.progress,states:dom.states,enter:dom.enterText}));assert.ok(dom.progress.startsWith('Bloods '+e.completed+'/4'),'card reflects the sealed mission progress');
-  if(i===2)await shot('madchen-rites-second-blood-sealed-live.png');if(i===5){assert.equal(dom.enterText,null);assert.match(dom.text,/Mädchen · Elite/i);await cdp.evaluate((id)=>document.querySelector('[data-testid="madchen-blood-rite-missions-'+id+'"]')?.scrollIntoView({block:'center'}),HEIR_ID);await sleep(500);await shot('madchen-rites-elite-live.png');}
+  if(i===1)await shot('madchen-rites-second-blood-sealed-live.png');
   if(i<VERDICTS.length-1){const slots=await cdp.evaluate((key)=>localStorage.getItem(key),SLOT_KEY);if(!slots||slots.length<1000)throw new Error('no campaign autosave to hand off after bout '+(i+1));await writeFile(HANDOFF,slots);console.log('HANDOFF '+(i+1),slots.length);}
  }
+ dom=await ensureRites();
+ console.log('THIRD BLOOD SEALED',JSON.stringify({progress:dom.progress,states:dom.states,enter:dom.enterText}));
+ assert.match(dom.progress,/^Bloods 3\/4/);
+ // Each arena bout leaves this Chrome's GPU channel fragile; the rolls start in a fresh browser.
+ {const slots=await cdp.evaluate((key)=>localStorage.getItem(key),SLOT_KEY);if(!slots||slots.length<1000)throw new Error('no campaign autosave to hand off after Third Blood');await writeFile(HANDOFF,slots);console.log('HANDOFF 3',slots.length);}
+ await bootAfterSettlement(); dom=await ensureRites();
+ // Fourth Blood: her hunger must reach 90 — roll the 6–12 bloodlust die, not the calendar.
+ let rolls=0;
+ for(;rolls<40;rolls++){
+  const value=await cdp.evaluate((id)=>Number((document.querySelector('[data-testid="madchen-bloodlust-value-'+id+'"]')?.textContent||'0').split('/')[0])||0,HEIR_ID);
+  if(value>=90)break;
+  await cdp.evaluate((id)=>document.querySelector('[data-testid="madchen-bloodlust-roll-'+id+'"]')?.click(),HEIR_ID);
+  await waitFor((v,id)=>Number((document.querySelector('[data-testid="madchen-bloodlust-value-'+id+'"]')?.textContent||'0').split('/')[0])>v,4000,80,[value,HEIR_ID]);
+ }
+ const bloodAfterRolls=await cdp.evaluate((id)=>Number((document.querySelector('[data-testid="madchen-bloodlust-value-'+id+'"]')?.textContent||'0').split('/')[0])||0,HEIR_ID);
+ console.log('BLOODLUST ROLLS',rolls,bloodAfterRolls);
+ assert.ok(bloodAfterRolls>=90,'the 6–12 bloodlust die must reach the Fourth Blood gate of 90, got '+bloodAfterRolls);
+ await sleep(1400); // autosave is debounced 700 ms — let the rolled bloodlust reach localStorage before the handoff
+ const beforeCycle=await readCampaign(); assert.equal(beforeCycle.graduated,false,'rolls alone do not graduate her');
+ // The cycle advance remounts the 3D world; like every bout, hand the autosave to a fresh Chrome.
+ {const slots=await cdp.evaluate((key)=>localStorage.getItem(key),SLOT_KEY);if(!slots||slots.length<1000)throw new Error('no campaign autosave to hand off after the rolls');await writeFile(HANDOFF,slots);console.log('HANDOFF ROLLS',slots.length);}
+ await bootAfterSettlement(); dom=await ensureRites();
+ await cdp.evaluate(()=>document.querySelector('[data-testid="polity-advance-cycle-btn"]')?.click());
+ await sleep(500);
+ const preflight=await cdp.evaluate(()=>Boolean(document.querySelector('#cycle-preflight-title')));
+ if(preflight){
+  console.log('PREFLIGHT',await cdp.evaluate(()=>document.querySelector('#cycle-preflight-title')?.parentElement?.parentElement?.textContent?.replace(/\s+/g,' ').slice(0,300)));
+  await cdp.evaluate(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>/^Cross the Cycle$/i.test((x.textContent||'').trim()));b?.click();});
+  await sleep(300);
+ }
+ console.log('DIALOGS',await cdp.evaluate(()=>Array.from(document.querySelectorAll('[role="dialog"]')).map(d=>(d.textContent||'').replace(/\s+/g,' ').slice(0,120))));
+ await waitFor(()=>Array.from(document.querySelectorAll('[role="dialog"]')).some(d=>/Seal the Ledger/i.test(d.textContent||'')),6000,120);
+ await cdp.evaluate(()=>{const d=Array.from(document.querySelectorAll('[role="dialog"]')).find(x=>/Seal the Ledger/i.test(x.textContent||''));const b=Array.from(d?.querySelectorAll('button')||[]).find(x=>/^Seal the Ledger$/i.test((x.textContent||'').trim()));b?.click();});
+ await sleep(1600);
+ const ended=await readCampaign(); console.log('FOURTH BLOOD',JSON.stringify(ended));
+ assert.equal(ended.graduated,true,'bloodlust ≥ 90 at the cycle settle must resolve the rampage and graduate her Elite');
+ assert.equal(ended.rites?.completed,4,'the Fourth Blood seals the fourth rite');
+ dom=await ensureRites();
+ console.log('ELITE CARD',JSON.stringify({progress:dom.progress,states:dom.states,enter:dom.enterText,text:dom.text.slice(0,400)}));
+ assert.equal(dom.enterText,null,'no blood-rite CTA remains for an Elite Mädchen');
+ assert.match(dom.text,/Mädchen · Elite/i);
+ await cdp.evaluate((id)=>document.querySelector('[data-testid="madchen-blood-rite-missions-'+id+'"]')?.scrollIntoView({block:'center'}),HEIR_ID); await sleep(400); await shot('madchen-rites-elite-live.png');
  console.log('MADCHEN_BLOOD_RITES_OK');
 }catch(e){console.error('E2E FAIL',e.stack||e);try{console.error('BROWSER ERRORS',JSON.stringify(driver.cdp.getErrors()).slice(0,4000));}catch{}process.exitCode=1;}finally{try{await driver.close();}catch{} }

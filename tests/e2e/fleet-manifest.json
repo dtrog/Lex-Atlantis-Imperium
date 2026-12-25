@@ -1,392 +1,397 @@
 {
-  "schema": 1,
-  "generated": "2026-12-24",
-  "note": "Current tests/e2e/*.mjs fleet after the Wave 93 retirement. Keep in sync when adding/removing files; see tests/e2e/README.md.",
-  "counts": {
-    "total": 70,
-    "suites": 7,
-    "harness": 5,
-    "manifest": 1,
-    "selftest": 1,
-    "focused": 56,
-    "registeredTests": 248
+ "schema": 1,
+ "generated": "2026-12-25",
+ "note": "Current tests/e2e/*.mjs fleet after the Wave 93 retirement. Keep in sync when adding/removing files; see tests/e2e/README.md.",
+ "counts": {
+  "total": 71,
+  "suites": 7,
+  "harness": 5,
+  "manifest": 1,
+  "selftest": 1,
+  "focused": 57,
+  "registeredTests": 248
+ },
+ "registeredTestsBySuite": {
+  "tier1-features.e2e.mjs": 80,
+  "tier2-boundaries.e2e.mjs": 86,
+  "tier3-combinations.e2e.mjs": 20,
+  "tier4-scenarios.e2e.mjs": 8,
+  "overhaul-playthrough.e2e.mjs": 6,
+  "living-arena.e2e.mjs": 46,
+  "arena-animation-truth.mjs": 2
+ },
+ "entries": [
+  {
+   "file": "acta-diurna.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
   },
-  "registeredTestsBySuite": {
-    "tier1-features.e2e.mjs": 80,
-    "tier2-boundaries.e2e.mjs": 86,
-    "tier3-combinations.e2e.mjs": 20,
-    "tier4-scenarios.e2e.mjs": 8,
-    "overhaul-playthrough.e2e.mjs": 6,
-    "living-arena.e2e.mjs": 46,
-    "arena-animation-truth.mjs": 2
+  {
+   "file": "aether-overture.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
   },
-  "entries": [
-    {
-      "file": "acta-diurna.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "aether-overture.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "aether-sanctuary.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "app-driver.mjs",
-      "kind": "harness",
-      "purpose": "AppDriver: server spawn, CDP browser, screenshots, assertions, WebGL sampling"
-    },
-    {
-      "file": "arena-animation-truth.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 1,
-      "tests": 2,
-      "standalone": "--humiliation / --both"
-    },
-    {
-      "file": "arena-fatality.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "arena-humiliation.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "arena-postfight.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "arena-return.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "arena-theatre.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "arena-trial.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "asylum-discharge.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "asylum-twin-care.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "battle-fullscreen.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "beast-breeding-cast.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "cdp-client.mjs",
-      "kind": "harness",
-      "purpose": "dependency-free CDP client with liveness detection (LivenessError)"
-    },
-    {
-      "file": "chancery-district.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "chancery-veil.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "city-story-truth.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "civic-instruments.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "civic-role-open-world.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "dark-verbs-full.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "deed-cinematic.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "deed-status-ledger.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "domus-ceremonies.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "domus-rite-poisoned.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "eugenics-cinematic.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "guide-dark-signpost.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "heir-household.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "heir-identity.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "heir-wardrobe.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "highres-cast-arena.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "living-arena.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 1,
-      "tests": 46
-    },
-    {
-      "file": "living-atmosphere.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "living-world.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "luck-dice.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "madchen-arena-gameplay.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "madchen-blood-rites.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "madchen-yard.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "marble-remains.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "nocturne-district.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "office-cast.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "officina-rites.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "onboarding-codex-handoff.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "overhaul-playthrough.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 4,
-      "tests": 6
-    },
-    {
-      "file": "palace-throne.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "player-vice.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "png-diff.mjs",
-      "kind": "harness",
-      "purpose": "helper: analyzePng/diffPng/compareFrameSequence pixel diffs"
-    },
-    {
-      "file": "propaganda-mood.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "run-e2e.mjs",
-      "kind": "harness",
-      "purpose": "orchestrator + watchdog, imports the six suites; exports parseArgs/pinDriverToCdp/timeouts"
-    },
-    {
-      "file": "skeletal-arena.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "skeletal-battle.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "skeletal-race.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "texture-decal.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "texture-expansion.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "texture-pass.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "tier1-features.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 1,
-      "tests": 80
-    },
-    {
-      "file": "tier2-boundaries.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 2,
-      "tests": 86
-    },
-    {
-      "file": "tier3-combinations.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 3,
-      "tests": 20
-    },
-    {
-      "file": "tier4-scenarios.e2e.mjs",
-      "kind": "suite",
-      "registeredBy": "run-e2e.mjs",
-      "tier": 4,
-      "tests": 8
-    },
-    {
-      "file": "verb-smoke-manifest.mjs",
-      "kind": "manifest",
-      "purpose": "the 7-verb smoke manifest consumed by scripts/verb-smoke.mjs",
-      "consumedBy": "scripts/verb-smoke.mjs"
-    },
-    {
-      "file": "vetting-in-world.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "war-table-return.mjs",
-      "kind": "focused",
-      "group": "civic-domus-dark-verbs"
-    },
-    {
-      "file": "watchdog.test.mjs",
-      "kind": "selftest",
-      "purpose": "node:test self-test for the CDP/AppDriver watchdog (no browser by default; E2E_WATCHDOG_REAL_CHROME=1 for the real-Chrome case)",
-      "runner": "node --test tests/e2e/watchdog.test.mjs"
-    },
-    {
-      "file": "wave-two-playtest.mjs",
-      "kind": "focused",
-      "group": "arena-theatre"
-    },
-    {
-      "file": "world-click-pick.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "world-dynamic-rebuilds.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "world-label-legibility.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "world-perf-budget.mjs",
-      "kind": "focused",
-      "group": "world3d-art-perf"
-    },
-    {
-      "file": "world-travel.mjs",
-      "kind": "harness",
-      "purpose": "helper: openWorldTravel() shared by world proofs"
-    }
-  ]
+  {
+   "file": "aether-sanctuary.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "app-driver.mjs",
+   "kind": "harness",
+   "purpose": "AppDriver: server spawn, CDP browser, screenshots, assertions, WebGL sampling"
+  },
+  {
+   "file": "arena-animation-truth.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 1,
+   "tests": 2,
+   "standalone": "--humiliation / --both"
+  },
+  {
+   "file": "arena-fatality.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "arena-humiliation.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "arena-postfight.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "arena-return.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "arena-theatre.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "arena-trial.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "asylum-discharge.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "asylum-twin-care.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "battle-fullscreen.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "beast-breeding-cast.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "cdp-client.mjs",
+   "kind": "harness",
+   "purpose": "dependency-free CDP client with liveness detection (LivenessError)"
+  },
+  {
+   "file": "chancery-district.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "chancery-veil.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "city-story-truth.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "civic-instruments.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "civic-role-open-world.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "dark-verbs-full.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "deed-cinematic.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "deed-status-ledger.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "domus-ceremonies.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "domus-rite-poisoned.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "eugenics-cinematic.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "guide-dark-signpost.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "heir-household.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "heir-identity.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "heir-wardrobe.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "highres-cast-arena.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "living-arena.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 1,
+   "tests": 46
+  },
+  {
+   "file": "living-atmosphere.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "living-world.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "luck-dice.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "madchen-arena-gameplay.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "madchen-blood-rites.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "madchen-yard.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "marble-remains.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "nocturne-district.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "office-cast.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "officina-rites.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "onboarding-codex-handoff.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "overhaul-playthrough.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 4,
+   "tests": 6
+  },
+  {
+   "file": "palace-throne.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "player-vice.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "png-diff.mjs",
+   "kind": "harness",
+   "purpose": "helper: analyzePng/diffPng/compareFrameSequence pixel diffs"
+  },
+  {
+   "file": "propaganda-mood.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "run-e2e.mjs",
+   "kind": "harness",
+   "purpose": "orchestrator + watchdog, imports the six suites; exports parseArgs/pinDriverToCdp/timeouts"
+  },
+  {
+   "file": "skeletal-arena.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "skeletal-battle.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "skeletal-race.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "texture-decal.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "texture-expansion.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "texture-pass.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "tier1-features.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 1,
+   "tests": 80
+  },
+  {
+   "file": "tier2-boundaries.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 2,
+   "tests": 86
+  },
+  {
+   "file": "tier3-combinations.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 3,
+   "tests": 20
+  },
+  {
+   "file": "tier4-scenarios.e2e.mjs",
+   "kind": "suite",
+   "registeredBy": "run-e2e.mjs",
+   "tier": 4,
+   "tests": 8
+  },
+  {
+   "file": "verb-smoke-manifest.mjs",
+   "kind": "manifest",
+   "purpose": "the 7-verb smoke manifest consumed by scripts/verb-smoke.mjs",
+   "consumedBy": "scripts/verb-smoke.mjs"
+  },
+  {
+   "file": "vetting-in-world.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "war-table-return.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "watchdog.test.mjs",
+   "kind": "selftest",
+   "purpose": "node:test self-test for the CDP/AppDriver watchdog (no browser by default; E2E_WATCHDOG_REAL_CHROME=1 for the real-Chrome case)",
+   "runner": "node --test tests/e2e/watchdog.test.mjs"
+  },
+  {
+   "file": "wave-two-playtest.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  },
+  {
+   "file": "world-click-pick.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "world-dynamic-rebuilds.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "world-label-legibility.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "world-perf-budget.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
+   "file": "world-travel.mjs",
+   "kind": "harness",
+   "purpose": "helper: openWorldTravel() shared by world proofs"
+  },
+  {
+   "file": "madchen-strike-cinematic.mjs",
+   "kind": "focused",
+   "group": "arena-theatre"
+  }
+ ]
 }

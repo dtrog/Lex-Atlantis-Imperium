@@ -84,7 +84,8 @@ import {
   stepMadchenTraining,
 } from './madchenEngine';
 import { recordMadchenArenaVictory } from './madchenOperations';
-import { recordMadchenBloodRiteBout } from './madchenBloodRites';
+import { MADCHEN_RAMPAGE_BLOODLUST, recordMadchenBloodRiteBout } from './madchenBloodRites';
+import { stepMadchenRampage } from './madchenRampage';
 import { takeUpWarProfession } from './warProfessionEngine';
 import { canTendTheDead, disposeRemains, pendingRemains, recordRemains } from './undertakerEngine';
 
@@ -1824,15 +1825,50 @@ export function executeDemoStep(
         : undefined;
       const graduatedAfterDrillsAlone = isGraduatedMadchen(drilledOnly);
 
-      // Four drills give her the blade; four bloods make her Elite. Play out
-      // the minimum six arena wins: First Blood, then alternating slay and
-      // humiliation verdicts at rising bloodlust (30, 45, 60).
+      // Four drills give her the blade; the four bloods come from the ladder
+      // itself — First Blood in the Ludi, the double execution (Second Blood),
+      // the beast-and-three (Third Blood), then the near-berserk rampage
+      // (Fourth Blood) that graduates her to Elite.
       if (seededHeir) {
-        const verdicts = ['slay', 'humiliate', 'slay', 'humiliate', 'slay', 'humiliate'] as const;
-        for (const verdict of verdicts) {
-          state = recordMadchenArenaVictory(state, seededHeir.id);
-          state = recordMadchenBloodRiteBout(state, seededHeir.id, verdict);
-        }
+        const unterkind = (id: string) => ({
+          kind: 'unterkind' as const,
+          id,
+          name: 'Unterkind',
+          gender: 'male' as const,
+        });
+        // First Blood — defeat the arena's male Unterkind.
+        state = recordMadchenArenaVictory(state, seededHeir.id);
+        state = recordMadchenBloodRiteBout(state, seededHeir.id, 'slay', 'demo-first-blood');
+        // Second Blood — two Unterkind slain in a single bout.
+        state = recordMadchenArenaVictory(state, seededHeir.id);
+        state = recordMadchenBloodRiteBout(state, seededHeir.id, 'slay', 'demo-second-blood', undefined, {
+          bloodRite: 2,
+          victims: [unterkind('demo_unterkind_1'), unterkind('demo_unterkind_2')],
+        });
+        // Third Blood — one beast and three Unterkind slain in a single bout.
+        state = recordMadchenArenaVictory(state, seededHeir.id);
+        state = recordMadchenBloodRiteBout(state, seededHeir.id, 'slay', 'demo-third-blood', undefined, {
+          bloodRite: 3,
+          victims: [
+            { kind: 'beast', id: 'demo_beast', name: 'Arena Beast' },
+            unterkind('demo_unterkind_3'),
+            unterkind('demo_unterkind_4'),
+            unterkind('demo_unterkind_5'),
+          ],
+        });
+        // Fourth Blood — near-berserk: the rampage resolves and graduates her.
+        state = {
+          ...state,
+          dynasty: {
+            ...state.dynasty,
+            heirs: state.dynasty.heirs.map((h) =>
+              h.id === seededHeir.id && h.madchen
+                ? { ...h, madchen: { ...h.madchen, bloodlust: MADCHEN_RAMPAGE_BLOODLUST } }
+                : h
+            ),
+          },
+        };
+        state = stepMadchenRampage(state);
         state = graduateMadchenIfReady(state, seededHeir.id);
       }
       const graduated = seededHeir

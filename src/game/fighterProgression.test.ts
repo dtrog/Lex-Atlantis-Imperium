@@ -4,15 +4,17 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import {
   BATTLE_XP_WIN,
+  fighterLegendByname,
   fighterLevel,
   fighterLethality,
   fighterPowerBonus,
   getFighterCombatStats,
   grantDeployedFighterXp,
   grantFighterXp,
+  madchenLegendByname,
 } from './fighterProgression';
 import { createCombatEncounter } from './combatEngine';
-import type { CampaignState, DynastyHeir } from './types';
+import type { CampaignState, DynastyHeir, MadchenOperationRecord } from './types';
 
 const PROFILE = {
   name: 'Valerius Corvus',
@@ -69,6 +71,48 @@ function withSlave(campaign: CampaignState): CampaignState {
       },
     ],
   };
+}
+
+/** A Mädchen child heir builder shared by the Wave 103 gladius / legend cases. */
+function madchenChild(
+  base: CampaignState,
+  id: string,
+  madchen?: DynastyHeir['madchen'],
+  combatLevel?: number,
+): DynastyHeir {
+  return {
+    id,
+    name: 'Julia Vex',
+    gender: 'female',
+    stats: STATS,
+    generation: 2,
+    bornCycle: base.cycle,
+    ageCycles: 4,
+    parentSpouseName: 'Livia',
+    inheritedTraitIds: [],
+    potentialStats: {},
+    doctrineFocus: 'Martial',
+    isDesignatedHeir: false,
+    tutoringLevel: 1,
+    affinity: 50,
+    politicalStance: 'Iron Tyranny',
+    autonomyMood: 'Harmonious',
+    willingToJoinMission: true,
+    ...(combatLevel !== undefined ? { combatLevel } : {}),
+    madchen,
+  };
+}
+
+/** A ledger of successful sabotage operations for legend-ladder tests. */
+function sabotageOps(count: number): MadchenOperationRecord[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `op_${i}`,
+    kind: 'sabotage' as const,
+    targetId: 'n_test',
+    targetName: 'Test',
+    cycle: i + 1,
+    success: true,
+  }));
 }
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
@@ -187,6 +231,72 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(after, base, 'a broken XP award leaves the campaign untouched');
   assert.equal(fighterLevel(Number.NaN), 1);
 }],
+  ['the gladius discipline adds an effective combat level for every two levels', () => {
+  const base = createInitialCampaign(PROFILE);
+  const madchen = (gladius: number, graduated = false): NonNullable<DynastyHeir['madchen']> => ({
+    enrolled: true,
+    trainingCycles: gladius,
+    graduated,
+    disciplines: { gladius, silence: 0, venom: 0, beastmastery: 0 },
+  });
+  const heirs = [
+    madchenChild(base, 'heir_plain'),
+    madchenChild(base, 'heir_g1', madchen(1)),
+    madchenChild(base, 'heir_g2', madchen(2)),
+    madchenChild(base, 'heir_g3', madchen(3)),
+    madchenChild(base, 'heir_g4', madchen(4)),
+    madchenChild(base, 'heir_elite3', { ...madchen(4, true) }, 3),
+    madchenChild(base, 'heir_veteran3', undefined, 3),
+  ];
+  const campaign: CampaignState = { ...base, dynasty: { ...base.dynasty, heirs } };
+  const stats = (id: string) => getFighterCombatStats(campaign, 'child', id)!;
+  const plain = stats('heir_plain');
+
+  assert.equal(stats('heir_g1').attack, plain.attack, 'gladius 1 adds no effective level yet');
+  assert.equal(stats('heir_g1').maxHp, plain.maxHp);
+  assert.equal(stats('heir_g2').attack, plain.attack + 3, 'gladius 2 → +1 effective level → +3 attack');
+  assert.equal(stats('heir_g2').maxHp, plain.maxHp + 3, 'gladius 2 → +3 maxHp');
+  assert.equal(stats('heir_g3').attack, plain.attack + 3, 'gladius 3 stays at +1 effective level');
+  assert.equal(stats('heir_g4').attack, plain.attack + 6, 'gladius 4 → +2 effective levels → +6 attack');
+  assert.equal(stats('heir_g4').maxHp, plain.maxHp + 6, 'gladius 4 → +6 maxHp');
+  assert.equal(
+    stats('heir_elite3').attack - stats('heir_veteran3').attack,
+    6 + 8,
+    'at combatLevel 3 the gladius mastery (+6) and the Elite bonus (+8) stack without double-counting'
+  );
+  // The discipline survives an XP grant and keeps its effective-level bonus.
+  const trained = grantFighterXp(campaign, 'child', 'heir_g4', 100);
+  assert.equal(trained.dynasty.heirs.find((h) => h.id === 'heir_g4')!.madchen?.disciplines?.gladius, 4);
+  const leveled = getFighterCombatStats(trained, 'child', 'heir_g4')!;
+  assert.equal(leveled.attack, stats('heir_g4').attack + 3, 'combatLevel 1 → 2 adds +3 on top of the gladius bonus');
+}],
+  ['legend bynames ascend with rank and stay off candidates and other fighters', () => {
+  const base = createInitialCampaign(PROFILE);
+  const mk = (id: string, madchen?: DynastyHeir['madchen']): DynastyHeir => madchenChild(base, id, madchen);
+  const baseMadchen = { enrolled: true, trainingCycles: 4, graduated: true };
+  const heirs = [
+    mk('heir_knife', baseMadchen),
+    mk('heir_silent', { ...baseMadchen, operations: sabotageOps(5) }),
+    mk('heir_night', { ...baseMadchen, operations: sabotageOps(15) }),
+    mk('heir_legend', { ...baseMadchen, operations: sabotageOps(30) }),
+    mk('heir_candidate', { enrolled: true, trainingCycles: 4, graduated: false, operations: sabotageOps(40) }),
+    mk('heir_plain_legend'),
+  ];
+  const campaign: CampaignState = { ...base, dynasty: { ...base.dynasty, heirs } };
+
+  assert.equal(madchenLegendByname(campaign, 'heir_knife'), 'the Knife');
+  assert.equal(madchenLegendByname(campaign, 'heir_silent'), 'the Silent Knife');
+  assert.equal(madchenLegendByname(campaign, 'heir_night'), 'the Night Regulator');
+  assert.equal(madchenLegendByname(campaign, 'heir_legend'), 'the Legend');
+  assert.equal(madchenLegendByname(campaign, 'heir_candidate'), null, 'a candidate with 40 ops carries no byname');
+  assert.equal(madchenLegendByname(campaign, 'heir_plain_legend'), null, 'a non-Mädchen heir carries no byname');
+  assert.equal(madchenLegendByname(campaign, 'no_such_heir'), null);
+
+  assert.equal(fighterLegendByname(campaign, 'child', 'heir_legend'), 'the Legend');
+  assert.equal(fighterLegendByname(campaign, 'child', 'heir_candidate'), null);
+  assert.equal(fighterLegendByname(campaign, 'slave', 'heir_legend'), null, 'the byname helper never labels non-child kinds');
+  assert.equal(fighterLegendByname(campaign, 'spouse', 'heir_knife'), null);
+}],
 ];
 
 
@@ -197,7 +307,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('fighterProgression.test.ts — 9 cases', async () => {
+test('fighterProgression.test.ts — 11 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

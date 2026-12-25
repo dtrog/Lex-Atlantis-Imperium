@@ -5301,10 +5301,14 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     ? {
         // Engine titles are the source of truth; the local map supplies the
         // crowd's line (and a fallback title for any legacy category).
+        // Wave 105 — a rite bout carries its own title: Second Blood fields
+        // two Unterkind, Third Blood a beast and three.
         title:
-          BOUT_TITLES[combat.spectatorBout.category] ??
-          SPECTACLE_TITLES[combat.spectatorBout.category]?.title ??
-          combat.spectatorBout.category,
+          combat.spectatorBout.category === 'unterkind_practice' && combat.spectatorBout.bloodRite
+            ? `Ludi Unterkind — ${combat.spectatorBout.bloodRite === 2 ? 'Second Blood' : 'Third Blood'}`
+            : BOUT_TITLES[combat.spectatorBout.category] ??
+              SPECTACLE_TITLES[combat.spectatorBout.category]?.title ??
+              combat.spectatorBout.category,
         crowd: SPECTACLE_TITLES[combat.spectatorBout.category]?.crowd ?? '',
       }
     : undefined;
@@ -5334,7 +5338,9 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
   const spectacleFighterLine = combat.spectatorBout
     ? combat.spectatorBout.victim
       ? `${combat.spectatorBout.fighter.name} vs ${combat.spectatorBout.victim.name}`
-      : combat.spectatorBout.fighter.name
+      : (combat.spectatorBout.victims?.length ?? 0) > 0
+        ? `${combat.spectatorBout.fighter.name} vs ${(combat.spectatorBout.victims ?? []).map((v) => v.name).join(', ')}`
+        : combat.spectatorBout.fighter.name
     : '';
   const showHeading = isArenaTrial
     ? 'Trial of the Thumb — Nonlethal House Card'
