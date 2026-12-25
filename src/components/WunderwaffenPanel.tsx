@@ -36,7 +36,7 @@ export const WunderwaffenPanel: React.FC<WunderwaffenPanelProps> = ({ campaign, 
   const gate = canPerformAction(campaign, 'develop_wonder_weapon');
   const deployGate = canPerformAction(campaign, 'deploy_wonder_weapon');
   const developedCount = campaign.wonderWeapons.length;
-  // Additive potency from the three Wunderwerk nodes (docs/finance-engine.md §IV).
+  // Additive potency from the three Wunderwerk nodes (doctrine/finance-engine.md §IV).
   const potency =
     1 +
     (campaign.researchedTechs.includes('wunderwaffe_ballistics') ? 0.1 : 0) +

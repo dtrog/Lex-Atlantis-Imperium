@@ -1,16 +1,16 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 274,
-    "registeredCases": 2859,
-    "assertCallsRaw": 27675,
-    "assertCallsLexical": 27675,
-    "logicalCases": 2859
+    "files": 280,
+    "registeredCases": 2924,
+    "assertCallsRaw": 28250,
+    "assertCallsLexical": 28250,
+    "logicalCases": 2924
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
-      "assertCallsRaw": 228,
-      "assertCallsLexical": 228,
+      "assertCallsRaw": 268,
+      "assertCallsLexical": 268,
       "caseNames": [
         "the board repeats cityMoodLine and cityWarFooting().line verbatim",
         "the newest non-empty chronicle headline is posted with its cycle",
@@ -30,10 +30,14 @@
         "the Acta Diurna slab clears the civic posts, Chancery and Aetherium",
         "the world view mounts exactly one new Acta Diurna pickable and the veteran reads it",
         "Wave 99/102 — the Acta face carries the arena verdict, prints the victim whole once and stays ≤ 56 chars",
-        "Wave 102 — the Acta face never prints a fragment of a victim name: whole once or none at all"
+        "Wave 102 — the Acta face never prints a fragment of a victim name: whole once or none at all",
+        "a landed Jungen strike posts a whispered fifth Acta line naming the target",
+        "a failed Jungen roll adds no Acta line: the board keeps exactly the four lines it had",
+        "with no Junge record the board is exactly today’s four lines",
+        "the Junge’s own chronicle act stands when it names the target; a newer act still leads"
       ],
-      "logicalCaseCount": 19,
-      "registeredCaseCount": 19
+      "logicalCaseCount": 23,
+      "registeredCaseCount": 23
     },
     "src/game/actionGating.test.ts": {
       "assertCallsRaw": 57,
@@ -463,7 +467,7 @@
         "buyArenaWeapon rejects gear above the current circuit tier",
         "equipArenaWeapon fits an owned weapon to a loadout and refuses unowned gear",
         "arenaWeaponForFighter resolves a beast fitting for its hybrid racing entry",
-        "the armory roster matches the documented gear table (docs/arena-breeding-gambling.md §III)",
+        "the armory roster matches the documented gear table (doctrine/arena-breeding-gambling.md §III)",
         "buyArenaWeapon refuses when the purse is too light",
         "unequipArenaWeapon strips only the chosen loadout and refuses unfitted or unknown keys",
         "unequipArenaWeapon strips the beast:/hybrid: twin fitting in both directions",
@@ -1051,7 +1055,7 @@
         "the artwork catalogue covers every ASSET_PATHS plate exactly once",
         "every catalogued plate maps to a real non-empty .jpg in src/assets/images",
         "every category is valid and populated, and plate numbers/ids are unique",
-        "the catalogue matches docs/artwork-gallery.md plate-for-plate",
+        "the catalogue matches docs/dev/artwork-gallery.md plate-for-plate",
         "every plate ships a lightweight gallery thumbnail",
         "catalogue lookup helpers resolve plates and filter by category",
         "the in-game Illustrated Atlas is driven by the catalogue rather than a hardcoded list"
@@ -1991,8 +1995,8 @@
       "registeredCaseCount": 20
     },
     "src/game/docParityArena.test.ts": {
-      "assertCallsRaw": 1243,
-      "assertCallsLexical": 1243,
+      "assertCallsRaw": 1240,
+      "assertCallsLexical": 1240,
       "caseNames": [
         "doc parity: arena-monstrum-card",
         "doc parity: arena-wager-limits-and-spectacle-floor",
@@ -2060,8 +2064,8 @@
       "registeredCaseCount": 61
     },
     "src/game/docParityCivic.test.ts": {
-      "assertCallsRaw": 917,
-      "assertCallsLexical": 917,
+      "assertCallsRaw": 905,
+      "assertCallsLexical": 905,
       "caseNames": [
         "doc parity: office-practica-gate-and-common-contract",
         "doc parity: office-practica-costs",
@@ -2099,8 +2103,8 @@
       "registeredCaseCount": 31
     },
     "src/game/docParityWorld.test.ts": {
-      "assertCallsRaw": 400,
-      "assertCallsLexical": 400,
+      "assertCallsRaw": 391,
+      "assertCallsLexical": 391,
       "caseNames": [
         "doc parity: office-dossier-matrix",
         "doc parity: office-operations-definition",
@@ -2154,14 +2158,10 @@
         "doc parity: torture-aether-coil-wave24",
         "doc parity: envoy-letter-tones",
         "doc parity: arena-iteration-4-fallen-and-training",
-        "doc parity: wave-26-cross-links",
-        "doc parity: wave-29-cross-links",
         "doc parity: arena-laurel-shower",
         "doc parity: arena-wave32-demand-brackets",
         "doc parity: arena-crowd-arms",
-        "doc parity: wave-34-cross-links",
         "doc parity: arena-race-careers",
-        "doc parity: wave-38-cross-links",
         "doc parity: constitutional-core-intercessio",
         "doc parity: constitutional-core-quorum",
         "doc parity: constitutional-core-provocatio",
@@ -2174,18 +2174,18 @@
         "doc parity: arena-autofocus",
         "doc parity: living-world-favor-called"
       ],
-      "logicalCaseCount": 71,
-      "registeredCaseCount": 71
+      "logicalCaseCount": 67,
+      "registeredCaseCount": 67
     },
     "src/game/docs.test.ts": {
-      "assertCallsRaw": 73,
-      "assertCallsLexical": 73,
+      "assertCallsRaw": 62,
+      "assertCallsLexical": 62,
       "caseNames": [
         "DOCUMENTATION.md directory lists every guide in docs/",
         "DOCUMENTATION.md references only existing guide files",
         "all exposed documentation has one H1 and valid internal guide links",
         "documentation artwork links are valid and unique within each document",
-        "every artwork asset in src/assets/images/ is non-empty and embedded in docs/artwork-gallery.md",
+        "every artwork asset in src/assets/images/ is non-empty and embedded in docs/dev/artwork-gallery.md",
         "docs/ files stay in Markus Vellus voice with zero repeated disclaimers or self-links",
         "exposed docs contain zero retired non-AP combat modes or Markus subordination heresy",
         "DocMarkdown keeps `&` inside Mermaid node labels intact",
@@ -2195,15 +2195,14 @@
         "aether decay attribution and beast origin pricing stay single-sourced",
         "DocMarkdown renders nested emphasis and rejects display-math source in exposed docs",
         "DocMarkdown nests triple-asterisk emphasis without leaking delimiters",
-        "audit-path payouts and raid accruals stay in parity with the engine",
-        "Wave 87 records the Iteration 4 arena/save fixes above Wave 86"
+        "audit-path payouts and raid accruals stay in parity with the engine"
       ],
-      "logicalCaseCount": 16,
-      "registeredCaseCount": 16
+      "logicalCaseCount": 15,
+      "registeredCaseCount": 15
     },
     "src/game/doctrineFidelity.test.ts": {
-      "assertCallsRaw": 63,
-      "assertCallsLexical": 63,
+      "assertCallsRaw": 64,
+      "assertCallsLexical": 64,
       "caseNames": [
         "§2.10: narrative chapters and endings never dissolve or subordinate Markus Vellus",
         "§2.10: proclaimDivus, Imperator office, audiences, and child reckoning uphold shadow rule",
@@ -2785,9 +2784,49 @@
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
     },
+    "src/game/jungeFairGame.test.ts": {
+      "assertCallsRaw": 97,
+      "assertCallsLexical": 97,
+      "caseNames": [
+        "rollJungeDarkness: seeded 6–12, deterministic, applied through addJungenDarkness",
+        "rollJungeDarkness refuses an unenrolled or unknown heir without touching state",
+        "rollJungeDarkness clamps at the darkness ceiling",
+        "jungeTargetList: citizens, beasts, pets, family, the consort and the hired psychiatrist — never the executor",
+        "jungeStrike refuses a Junge who has not earned Junge · Elite",
+        "jungeStrike refuses unknown methods, unknown targets and a bare purse",
+        "jungeStrike: torture lands on a citizen — the victim is booked into the remains ledger",
+        "jungeStrike: a slipped torture spends the coin and books fail heat only",
+        "jungeStrike: zersetzung lands on a sibling — the bond falls, nothing is removed",
+        "jungeStrike: zersetzung lands — propagandaBelief moves and the citizen's affinity falls",
+        "jungeStrike: torture lands on the consort — grievance climbs and the mood re-reads",
+        "jungeStrike: zersetzung lands on a pet — loyalty falls, the pet survives",
+        "the family psychiatrist is fair game only while hired; torture breaks her will, not her life",
+        "jungeStrike operations survive save normalization"
+      ],
+      "logicalCaseCount": 14,
+      "registeredCaseCount": 14
+    },
+    "src/game/jungenCareer.test.ts": {
+      "assertCallsRaw": 56,
+      "assertCallsLexical": 56,
+      "caseNames": [
+        "normalizeJungenRecord round-trips the mission board and drops a malformed one",
+        "an answered petition stays answered after a reload",
+        "the four rites are sealed in order; graduation needs four drills and all four rites",
+        "the psychiatrist needs a hire, sits once per cycle and still stops at four sessions",
+        "a landed torture kills through the sentient ledger and the consort grieves +15",
+        "a landed zersetzung leaves trauma and the consort grieves +6",
+        "the darkness die is rolled once per cycle and a target struck once per cycle",
+        "the gang takes at most four brothers and refuses a fifth",
+        "a seizure commits the broken citizen to the Asylum and unhires the psychiatrist",
+        "forged and legacy Jungen saves: a graduate below four drills is refused, a legacy graduate keeps his mark"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
     "src/game/jungenEngine.test.ts": {
-      "assertCallsRaw": 124,
-      "assertCallsLexical": 124,
+      "assertCallsRaw": 129,
+      "assertCallsLexical": 129,
       "caseNames": [
         "the Jungen gate takes a son of intellect and cunning at exactly 16",
         "a daughter is refused the Jungen however sharp her mind",
@@ -2803,6 +2842,29 @@
       ],
       "logicalCaseCount": 11,
       "registeredCaseCount": 11
+    },
+    "src/game/jungenMissionBoard.test.ts": {
+      "assertCallsRaw": 171,
+      "assertCallsLexical": 171,
+      "caseNames": [
+        "the lock ladder: a non-Junge and a non-graduate draw nothing; a Junge · Elite draws four petitions",
+        "the board is deterministic, pure and redrawn by cycle",
+        "the authority's private errands never name the petitioner: the three authored cases, deniable, and a rival petition is aimed at a rival faction",
+        "patronage is first come, first served: bids rank the queue with favour, silence and perks weighted in",
+        "outbidding: the house tops up a lower bid, becomes the leader and pays the shortfall",
+        "resolving the leading petition: every target is attempted once, the ledgers move, and the offer is then spent",
+        "refusals: the board is strict about the rank, the queue, the methods and the hire purse",
+        "the seeded roll is stable and each method is a different lever (talk erodes harder as darkness rises)",
+        "hired actors cost their fee up front; destroy character always breaks on a hit; a slip is not a break",
+        "when every target breaks: the full reward, favour on the patron's existing owedFavors ledger, and the perk outlasts the cycle",
+        "when no target breaks: no dinarii, no favour and no perk — but the attempt still costs darkness and heat",
+        "silence rubs heat off the deed; the heat ledger itself never exceeds 100",
+        "a council-rival petition lowers that rival faction's influence on the existing ledger",
+        "escalation — the extra wickedness beyond the letter of the errand — books extra darkness, heat and a torture deed",
+        "a patron with no citizen record books favour on the board's fallback ledger; rewards read as one plain line"
+      ],
+      "logicalCaseCount": 15,
+      "registeredCaseCount": 15
     },
     "src/game/jungenOperations.test.ts": {
       "assertCallsRaw": 94,
@@ -2823,6 +2885,36 @@
       ],
       "logicalCaseCount": 12,
       "registeredCaseCount": 12
+    },
+    "src/game/jungenStage.test.ts": {
+      "assertCallsRaw": 51,
+      "assertCallsLexical": 51,
+      "caseNames": [
+        "the Junge Umbra is a cast entity of the Atlantis Jungen in the 3D world view",
+        "the Blender-built jungen_umbra.glb swaps into its named slot (Flamen pattern)",
+        "jungen_umbra.glb is the measured 1.72 m static display model, grounded at y = 0",
+        "the shadow post stands on the shore lane, clear of the yard, arena wall and water"
+      ],
+      "logicalCaseCount": 4,
+      "registeredCaseCount": 4
+    },
+    "src/game/jungenStory.test.ts": {
+      "assertCallsRaw": 94,
+      "assertCallsLexical": 94,
+      "caseNames": [
+        "the darkness meter keeps the doctrine’s five labels at exact thresholds",
+        "an empty house falls back deterministically to the standing post and the waiting line",
+        "an enrolled Junge speaks through the blurb and stats line",
+        "after a shadow seizure the blurb says Seized and names the broken mind",
+        "a real shadow seizure feeds the blurb the broken mind it records",
+        "the whisper names the target of a landed strike and never a failed roll",
+        "the newest landed strike across the house wins, not the latest failed one",
+        "a real jungeStrike: a landed blow reaches the Acta and a failed roll adds nothing",
+        "the world view reads the Umbra dossier from the story module — no literal paragraph",
+        "malformed Jungen data never throws or prints undefined"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
     },
     "src/game/languageForgeEngine.test.ts": {
       "assertCallsRaw": 18,
@@ -3176,6 +3268,27 @@
       ],
       "logicalCaseCount": 11,
       "registeredCaseCount": 11
+    },
+    "src/game/madchenFairGame.test.ts": {
+      "assertCallsRaw": 96,
+      "assertCallsLexical": 96,
+      "caseNames": [
+        "the strike method table rides the bloodlust rungs: one method per tier above Cold, each priced, heated, and deed-booked",
+        "madchenTargetList widens the roster: citizens, beasts, pets, family, and the psychiatrist — never herself",
+        "an un-hired alienist and a runaway consort simply absent themselves from the roster",
+        "the hunger gate: humiliate refuses at 24 bloodlust and answers at 25, with an in-world reason",
+        "each rung gates in turn: humiliation at 24, the knife at 94 — both refused with their tier named",
+        "a successful assassinate on a sibling removes her blood from the dynasty and books every ledger",
+        "a failed assassinate leaves the victim alive: coin spent, heat +14, bloodlust residue +5, no deed",
+        "a successful assassinate on a citizen agent removes her from the Polity roster; a forum face vanishes without one",
+        "a successful assassinate on a pet or a wild beast removes it from the house and clears the active pet",
+        "the consort is fair game: a successful assassinate empties the marriage",
+        "the family psychiatrist is fair game: a successful assassinate empties the post",
+        "humiliation books its deed and spares the target",
+        "refusals are honest and change nothing: unenrolled, unblooded, hot cell, empty purse, unknown target"
+      ],
+      "logicalCaseCount": 13,
+      "registeredCaseCount": 13
     },
     "src/game/madchenHell.test.ts": {
       "assertCallsRaw": 120,
@@ -4874,8 +4987,8 @@
       "registeredCaseCount": 14
     },
     "src/game/wave44QuickLoad.test.ts": {
-      "assertCallsRaw": 12,
-      "assertCallsLexical": 12,
+      "assertCallsRaw": 11,
+      "assertCallsLexical": 11,
       "caseNames": [
         "Wave 44 — F9 quick-loads Ledger Slot 1 through the shared applyLoadedPayload flow",
         "Wave 44 — keyboard shortcut documentation and quick-save copy mention F9"

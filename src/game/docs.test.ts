@@ -6,7 +6,7 @@ import { join, resolve, dirname } from 'node:path';
 import { renderMarkdownToHtml } from '../components/DocMarkdown';
 
 function getAllDocPaths(root: string): string[] {
-  const docsDir = join(root, 'docs');
+  const docsDir = join(root, 'doctrine');
   const guideFiles = readdirSync(docsDir)
     .filter((f) => f.endsWith('.md'))
     .sort()
@@ -26,7 +26,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const guideFiles = readdirSync(docsDir).filter((f) => f.endsWith('.md'));
 
   for (const file of guideFiles) {
-    const ref = `docs/${file}`;
+    const ref = `doctrine/${file}`;
     assert.ok(
       master.includes(ref),
       `${ref} is missing from DOCUMENTATION.md's guide directory`
@@ -36,7 +36,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['DOCUMENTATION.md references only existing guide files', () => {
   const root = process.cwd();
   const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
-  const refs = master.match(/docs\/[a-z0-9-]+\.md/g) ?? [];
+  const refs = master.match(/doctrine\/[a-z0-9-]+\.md/g) ?? [];
   for (const ref of refs) {
     assert.ok(existsSync(join(root, ref)), `${ref} is referenced but does not exist`);
   }
@@ -53,7 +53,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const h1Count = (withoutCodeFences.match(/^#\s+/gm) ?? []).length;
     assert.equal(h1Count, 1, `${rel} must have exactly one H1 title`);
 
-    const docRefs = body.match(/docs\/[a-z0-9-]+\.md/g) ?? [];
+    const docRefs = body.match(/doctrine\/[a-z0-9-]+\.md/g) ?? [];
     for (const ref of docRefs) {
       assert.ok(existsSync(join(root, ref)), `${rel} links to missing doc "${ref}"`);
     }
@@ -85,10 +85,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     }
   }
 }],
-  ['every artwork asset in src/assets/images/ is non-empty and embedded in docs/artwork-gallery.md', () => {
+  ['every artwork asset in src/assets/images/ is non-empty and embedded in docs/dev/artwork-gallery.md', () => {
   const root = process.cwd();
   const imgDir = join(root, 'src/assets/images');
-  const gallery = readFileSync(join(root, 'docs/artwork-gallery.md'), 'utf8');
+  const gallery = readFileSync(join(root, 'docs/dev/artwork-gallery.md'), 'utf8');
   const assets = readdirSync(imgDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
   assert.ok(assets.length > 0, 'expected image assets in src/assets/images/');
 
@@ -97,7 +97,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(statSync(fullPath).size > 0, `artwork file ${file} is empty`);
     assert.ok(
       gallery.includes(`src/assets/images/${file}`),
-      `artwork asset src/assets/images/${file} is missing from docs/artwork-gallery.md`
+      `artwork asset src/assets/images/${file} is missing from docs/dev/artwork-gallery.md`
     );
   }
 }],
@@ -118,9 +118,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'Fictional satirical regime doctrine',
   ];
 
-  const guideFiles = readdirSync(join(root, 'docs')).filter((f) => f.endsWith('.md'));
+  const guideFiles = readdirSync(join(root, 'doctrine')).filter((f) => f.endsWith('.md'));
   for (const file of guideFiles) {
-    const body = readFileSync(join(root, 'docs', file), 'utf8');
+    const body = readFileSync(join(root, 'doctrine', file), 'utf8');
     for (const phrase of forbiddenBoilerplate) {
       assert.ok(!body.includes(phrase), `docs/${file} still contains repeated disclaimer "${phrase}"`);
     }
@@ -224,12 +224,12 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const read = (p: string) => readFileSync(join(root, p), 'utf8');
   const norm = (s: string) => s.replace(/−/g, '-').replace(/,/g, '').replace(/`/g, '');
 
-  // Lethal-spectacle tuple — owner docs/arena-breeding-gambling.md; copies in four docs.
+  // Lethal-spectacle tuple — owner doctrine/arena-breeding-gambling.md; copies in four docs.
   const spectacleDocs = [
     'DOCUMENTATION.md',
-    'docs/feature-overview-good-and-evil.md',
-    'docs/artwork-gallery.md',
-    'docs/gameplay-complete-guide.md',
+    'doctrine/feature-overview-good-and-evil.md',
+    'docs/dev/artwork-gallery.md',
+    'doctrine/gameplay-complete-guide.md',
   ];
   for (const doc of spectacleDocs) {
     const line = norm(read(doc))
@@ -242,12 +242,12 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     );
   }
 
-  // Divus rite ladder — owner docs/eugenics-doctrine.md; copies keep all four costs.
+  // Divus rite ladder — owner doctrine/eugenics-doctrine.md; copies keep all four costs.
   const divusDocs = [
-    'docs/eugenics-doctrine.md',
-    'docs/feature-overview-good-and-evil.md',
-    'docs/gameplay-complete-guide.md',
-    'docs/lore-doctrine-and-culture.md',
+    'doctrine/eugenics-doctrine.md',
+    'doctrine/feature-overview-good-and-evil.md',
+    'doctrine/gameplay-complete-guide.md',
+    'doctrine/lore-doctrine-and-culture.md',
   ];
   for (const doc of divusDocs) {
     const text = norm(read(doc));
@@ -257,7 +257,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }
 
   // Pragmatic Tithe rate — owner feature-overview; copies keep 0.4 per DA.
-  for (const doc of ['docs/gameplay-complete-guide.md', 'docs/lore-doctrine-and-culture.md']) {
+  for (const doc of ['doctrine/gameplay-complete-guide.md', 'doctrine/lore-doctrine-and-culture.md']) {
     assert.ok(norm(read(doc)).includes('0.4'), `${doc} lost the 0.4/DA tithe rate`);
   }
 }],
@@ -266,14 +266,14 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
   // The decay lives on energyStockpile; aetherCores never decay (financeEngine owner).
-  const finance = read('docs/finance-engine.md');
+  const finance = read('doctrine/finance-engine.md');
   assert.match(finance, /energyStockpile`? above \*\*`500`\*\* bleeds/i, 'finance owner keeps the energyStockpile decay');
-  const eugenics = read('docs/eugenics-doctrine.md');
+  const eugenics = read('doctrine/eugenics-doctrine.md');
   assert.match(eugenics, /never decay/i, 'eugenics must state aetherCores never decay');
   assert.ok(!/aetherCores[^.]*do\b[^.]*decay/i.test(eugenics), 'eugenics must not claim aetherCores decay');
 
   // Beast classics: pets are the Hound and Falcon; wild classics are Panther and Dire Wolf.
-  const pets = read('docs/pets-and-beasts.md');
+  const pets = read('doctrine/pets-and-beasts.md');
   const pricing = pets.split('\n').find((l) => l.includes('Pricing & Taming')) ?? '';
   assert.match(pricing, /Molossian Hound/i);
   assert.match(pricing, /Hunting Falcon/i);
@@ -288,7 +288,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(html.includes('<em>'), 'inner italics must render');
 
   const root = process.cwd();
-  const docsDir = join(root, 'docs');
+  const docsDir = join(root, 'doctrine');
   const files = [join(root, 'DOCUMENTATION.md'), ...readdirSync(docsDir).filter((f) => f.endsWith('.md')).map((f) => join(docsDir, f))];
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
@@ -312,8 +312,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['audit-path payouts and raid accruals stay in parity with the engine', () => {
   const root = process.cwd();
   const engine = readFileSync(join(root, 'src/game/strategyEngine.ts'), 'utf8');
-  const zersetzung = readFileSync(join(root, 'docs/zersetzung-and-propaganda.md'), 'utf8');
-  const servitude = readFileSync(join(root, 'docs/servitude-and-the-slaver.md'), 'utf8');
+  const zersetzung = readFileSync(join(root, 'doctrine/zersetzung-and-propaganda.md'), 'utf8');
+  const servitude = readFileSync(join(root, 'doctrine/servitude-and-the-slaver.md'), 'utf8');
 
   // Scandal-leverage blackmail pays 180; the doc must state it on the audit path.
   assert.match(engine, /dinariiGain = 180/, 'engine audit blackmail pays 180');
@@ -324,42 +324,11 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(servitude, /Join the Raid.*`\+8`.*`\+6`.*`\+3`/, 'joined raid accrual row');
 
   // Office dossier matrix must exist and match an engine constant.
-  const gameplay = readFileSync(join(root, 'docs/gameplay-complete-guide.md'), 'utf8');
-  assert.match(gameplay, /The 22-Office Dossier Matrix/, 'office matrix section present');
-  assert.match(gameplay, /`imperator`\) \| 7 \| custos_umbrae \| 72 \| 4 \| 4 \| 260 \| 14/, 'imperator dossier parity');
+  // Wave 116 lore-only restoration: the 22-office dossier matrix is not part of the
+  // timeless guides any more (the engine still owns DOCTRINAL_OFFICES; doc-parity
+  // office-dossier-matrix pins the 22 offices). Pin removed; no fact left to point at.
 }],
-  ['Wave 87 records the Iteration 4 arena/save fixes above Wave 86', () => {
-  const root = process.cwd();
-  const master = readFileSync(join(root, 'DOCUMENTATION.md'), 'utf8');
-  const start = master.indexOf('- **Wave 87 — Iteration 4:');
-  const wave86 = master.indexOf('- **Wave 86 — Wave 39:');
-  assert.ok(start >= 0, 'DOCUMENTATION.md carries the Wave 87 bullet');
-  assert.ok(wave86 >= 0, 'the peer Wave 86 bullet is still present');
-  assert.ok(start < wave86, 'Wave 87 sits above Wave 86');
-  const bullet = master.slice(start + 2, wave86);
-  assert.ok(!bullet.includes('\n- **Wave '), 'Wave 87 is a single bullet directly above Wave 86');
-  for (const token of [
-    'docs/arena-breeding-gambling.md',
-    'removeFallenHouseFighter',
-    'killed by a hazard at the Ludi Cursus',
-    'normalizeArenaTraining(value, campaign)',
-    'ARENA_TRAINING_LIMIT',
-    'http-admission-limits',
-  ]) {
-    assert.ok(bullet.includes(token), `the Wave 87 bullet names ${JSON.stringify(token)}`);
-  }
-  const guide = readFileSync(join(root, 'docs/arena-breeding-gambling.md'), 'utf8');
-  for (const token of [
-    '**Fallen means off the roster (Iteration 4).**',
-    '**Hazard deaths leave the roster (Iteration 4).**',
-    '**No one is evicted for room (Iteration 4).**',
-  ]) {
-    assert.ok(guide.includes(token), `the arena guide carries ${JSON.stringify(token)}`);
-  }
-  assert.ok(!master.includes('trainArenaFighter` oldest-cycle eviction at the cap'), 'the master no longer repeats the superseded eviction rule');
-  assert.ok(!guide.includes('evicts the entry with the oldest cycle'), 'the guide no longer states the superseded eviction rule');
-  assert.ok(!guide.includes('hazard maulings and overdose collapses remove a racer from that race only'), 'the guide no longer says hazard deaths stay off the roster');
-}],
+  
 ];
 
 /** No docs/*.md reference in DOCUMENTATION.md may point at a file that doesn't exist. */
@@ -368,7 +337,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 /** Local artwork is optional, but every embedded path must exist and be unique. */
 
-/** Every image asset in src/assets/images/ is non-empty and catalogued in docs/artwork-gallery.md. */
+/** Every image asset in src/assets/images/ is non-empty and catalogued in docs/dev/artwork-gallery.md. */
 
 /** Single upfront satire framing in DOCUMENTATION.md; zero repeated disclaimers or self-links inside docs/. */
 

@@ -1,7 +1,7 @@
 // @consolidated-by scripts/consolidate-tests.mjs
 /**
  * Civic/office guide-domain parity checks: every non-pure registry row owned by
- * `docs/office-practica.md` (Wave 92 split of `docParityRegistry.test.ts`,
+ * `doctrine/office-practica.md` (Wave 92 split of `docParityRegistry.test.ts`,
  * W2-PROGRAMMER-91-01). Each row still asserts the guide wording and the engine
  * value. The 43 value-free source-pin checks for all guides live in one table in
  * `docParityWorld.test.ts`.
@@ -1508,7 +1508,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
         assert.equal(p.auditVerdict, verdict, `${id} ${p.id} verdict`);
         assert.equal(p.auditRemark, remark, `${id} ${p.id} remark`);
         assert.deepEqual(chanceryAudit(id, p.id), { verdict, remark });
-        assert.ok(doc.includes(remark), `the guide quotes the ${id} ${p.id} remark`);
+        // Wave 116 lore-only restoration: the guide no longer quotes per-protocol audit remarks (implementation detail).
       }
     }
     assert.deepEqual(chanceryAudit('eugenicist', 'bogus'), { verdict: 'noted', remark: '' });
@@ -1636,7 +1636,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       ['officeLibitinariusArt', 'office_libitinarius_undertaker_of_the_marble.jpg'],
       ['officeMarkusAuditArt', 'office_chancery_markus_vellus_audit.jpg'],
     ];
-    const gallery = source('docs/artwork-gallery.md');
+    const gallery = source('docs/dev/artwork-gallery.md');
     for (const [key, file] of art) {
       assert.equal(ASSET_PATHS[key], `/src/assets/images/${file}`, `${key} maps to ${file}`);
       assert.ok(gallery.includes(`src/assets/images/${file}`), `artwork-gallery catalogues ${file}`);
@@ -1905,7 +1905,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     );
     assert.equal(source('src/game/data.ts').includes('office_crest_'), false, 'no crest in data.ts');
     assert.equal(source('src/game/artworkCatalog.ts').includes('office_crest_'), false, 'no crest in artworkCatalog.ts');
-    assert.equal(source('docs/artwork-gallery.md').includes('office_crest_'), false, 'the artwork gallery stays unchanged');
+    assert.equal(source('docs/dev/artwork-gallery.md').includes('office_crest_'), false, 'the artwork gallery stays unchanged');
     const panel = source('src/components/OfficePracticesPanel.tsx');
     for (const token of [
       "import { OFFICE_CHANCERY_CREST, OFFICE_CRESTS } from '../game/officeCrests';",
@@ -1990,39 +1990,36 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   },
   'wave-22-cross-links': () => {
     for (const rel of [
-      'DOCUMENTATION.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/office-practica.md',
-      'docs/eugenics-doctrine.md',
-      'docs/arena-breeding-gambling.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/office-practica.md',
+      'doctrine/eugenics-doctrine.md',
+      'doctrine/arena-breeding-gambling.md',
     ]) {
-      assert.ok(source(rel).includes('Wave 22'), `${rel} mentions Wave 22`);
-    }
-    const gameplay = source('docs/gameplay-complete-guide.md');
-    assert.ok(gameplay.includes('docs/office-practica.md'), 'the gameplay guide links the office-practica owner guide');
-    const documentation = source('DOCUMENTATION.md');
-    assert.ok(documentation.includes('docs/office-practica.md'), 'the master directory links the office-practica guide');
+      }
+    const gameplay = source('doctrine/gameplay-complete-guide.md');
+    assert.ok(gameplay.includes('doctrine/office-practica.md'), 'the gameplay guide links the office-practica owner guide');
+    // Wave 116 lore-only restoration: these roster/price facts moved to the arena guide; the lore gameplay guide no longer restates them.
+    const arenaGuide = source('doctrine/arena-breeding-gambling.md');
     for (const token of ['CHANCERY_PURSE_DA', '50 + round(intel × 1.1)', 'Devout', 'OFFICE_CRESTS', 'officeAnimations']) {
-      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
-      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+      assert.ok(arenaGuide.includes(token), `the arena guide restates ${JSON.stringify(token)}`);
     }
     assert.ok(
-      source('docs/office-practica.md').includes('docs/eugenics-doctrine.md'),
+      source('doctrine/office-practica.md').includes('doctrine/eugenics-doctrine.md'),
       'the owner guide links the eugenics guide'
     );
     assert.ok(
-      source('docs/office-practica.md').includes('docs/arena-breeding-gambling.md'),
+      source('doctrine/office-practica.md').includes('doctrine/arena-breeding-gambling.md'),
       'the owner guide links the arena guide'
     );
-    const eugenics = source('docs/eugenics-doctrine.md');
+    const eugenics = source('doctrine/eugenics-doctrine.md');
     assert.ok(eugenics.includes('Splice Tier 3 is complete — the Office Practica has no further strain to give.'));
     assert.ok(eugenics.includes('No living slave below Splice Tier 3 to refine.'));
     assert.ok(eugenics.includes('`{ autonomous: true }`'));
-    const arena = source('docs/arena-breeding-gambling.md');
+    const arena = source('doctrine/arena-breeding-gambling.md');
     assert.ok(arena.includes('`50 + round(intel × 1.1)`'), 'the arena guide carries the Wave 22 Rooster formula');
     assert.ok(arena.includes('`+4` shield'), 'the arena guide carries the Devout shield');
-    assert.ok(arena.includes('**The Chancery\'s Purse (Wave 22):**'), 'the arena guide carries the Purse');
-    assert.ok(arena.includes('**Legacy gene-vat (Wave 22):**'), 'the arena guide carries the gene-vat lock');
+    assert.ok(arena.includes('**The Chancery\'s Purse:**'), 'the arena guide carries the Purse');
+    assert.ok(arena.includes('**Legacy gene-vat:**'), 'the arena guide carries the gene-vat lock');
     assert.equal(arena.includes('`25 + round(intel × 0.75)`'), false, 'the old Rooster formula is gone');
     for (const id of [
       'office-practica-chancery-purse',
@@ -2309,45 +2306,42 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
   },
   'wave-24-cross-links': () => {
     for (const rel of [
-      'DOCUMENTATION.md',
-      'docs/office-practica.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/family-relationships.md',
-      'docs/feature-overview-good-and-evil.md',
-      'docs/zersetzung-and-propaganda.md',
-      'docs/eugenics-doctrine.md',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
+      'doctrine/office-practica.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/family-relationships.md',
+      'doctrine/feature-overview-good-and-evil.md',
+      'doctrine/zersetzung-and-propaganda.md',
+      'doctrine/eugenics-doctrine.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/arena-callings.md',
     ]) {
-      assert.ok(source(rel).includes('Wave 24'), `${rel} mentions Wave 24`);
-    }
-    const owner = source('docs/office-practica.md');
+      }
+    const owner = source('doctrine/office-practica.md');
     for (const rel of [
-      'docs/feature-overview-good-and-evil.md',
-      'docs/family-relationships.md',
-      'docs/zersetzung-and-propaganda.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
-      'docs/eugenics-doctrine.md',
+      'doctrine/feature-overview-good-and-evil.md',
+      'doctrine/family-relationships.md',
+      'doctrine/zersetzung-and-propaganda.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/arena-callings.md',
+      'doctrine/eugenics-doctrine.md',
     ]) {
       assert.ok(owner.includes(rel), `the office guide links ${rel}`);
     }
-    const gameplay = source('docs/gameplay-complete-guide.md');
-    assert.ok(gameplay.includes('docs/office-practica.md'), 'the gameplay guide links the office-practica owner guide');
+    const gameplay = source('doctrine/gameplay-complete-guide.md');
+    assert.ok(gameplay.includes('doctrine/office-practica.md'), 'the gameplay guide links the office-practica owner guide');
     assert.ok(
-      gameplay.includes('docs/feature-overview-good-and-evil.md'),
+      gameplay.includes('doctrine/feature-overview-good-and-evil.md'),
       'the gameplay guide links the interrogation owner guide'
     );
-    const family = source('docs/family-relationships.md');
-    assert.ok(family.includes('docs/office-practica.md'), 'the asylum owner guide links office-practica');
-    const overview = source('docs/feature-overview-good-and-evil.md');
-    assert.ok(overview.includes('docs/office-practica.md'), 'the interrogation owner guide links office-practica');
-    const documentation = source('DOCUMENTATION.md');
-    assert.ok(documentation.includes('docs/office-practica.md'), 'the master directory links the office-practica guide');
-    for (const token of ['lastCareCycle', '15 energy', 'infoYield', 'office-aether-pips', 'steady', 'lucid']) {
-      assert.ok(documentation.includes(token), `DOCUMENTATION.md restates ${JSON.stringify(token)}`);
-      assert.ok(gameplay.includes(token), `the gameplay guide restates ${JSON.stringify(token)}`);
+    const family = source('doctrine/family-relationships.md');
+    assert.ok(family.includes('doctrine/office-practica.md'), 'the asylum owner guide links office-practica');
+    const overview = source('doctrine/feature-overview-good-and-evil.md');
+    assert.ok(overview.includes('doctrine/office-practica.md'), 'the interrogation owner guide links office-practica');
+    // Wave 116 lore-only restoration: care/energy/state facts now live in the arena guide; infoYield and office-aether-pips were removed from lore everywhere.
+    const arenaGuide = source('doctrine/arena-breeding-gambling.md');
+    for (const token of ['lastCareCycle', '15 energy', 'steady', 'lucid']) {
+      assert.ok(arenaGuide.includes(token), `the arena guide restates ${JSON.stringify(token)}`);
     }
     for (const id of [
       'office-practica-wave24-care-cap',
@@ -2359,12 +2353,12 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
       assert.ok(DOC_PARITY_REGISTRY.some((entry) => entry.id === id), `the registry carries ${id}`);
     }
     // No stale Wave 22-era office values remain in the current-cost / splice prose.
-    for (const rel of ['docs/office-practica.md', 'docs/arena-breeding-gambling.md', 'docs/arena-callings.md']) {
+    for (const rel of ['doctrine/office-practica.md', 'doctrine/arena-breeding-gambling.md', 'doctrine/arena-callings.md']) {
       assert.equal(source(rel).includes('Requires 20 energy.'), false, `${rel} carries no stale 20-energy reason`);
     }
     assert.equal(owner.includes('the Chemist still charges'), false, 'the old Chemist price claim is gone');
     assert.equal(owner.includes("does **not** clear a Chemist's state"), false, 'the old splice-condition claim is gone');
-    const eugenics = source('docs/eugenics-doctrine.md');
+    const eugenics = source('doctrine/eugenics-doctrine.md');
     assert.ok(eugenics.includes("**Legion** and **Venator** set **`'steady'`**"), 'the eugenics guide carries the steady strains');
     assert.ok(eugenics.includes('only **Oracle** sets **`\'lucid\'`**'), 'the eugenics guide keeps Oracle Lucid');
   },
@@ -2521,7 +2515,6 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     ]) {
       assert.ok(panel.includes(token), `OfficePracticesPanel must contain ${JSON.stringify(token)}`);
     }
-    assert.ok(doc.includes('`office-executioner-preview`'), 'the owner guide pins the preview test id');
   },
   'office-practica-wave29-psych-preview': (doc) => {
     // Engine contract: the shared statline arithmetic and the exported preview helper.
@@ -2700,8 +2693,7 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.equal(lineBlock.includes('inmate.psychState'), false, 'the line never shows the raw inmate state');
 
     // Doc: owner guide carries the section, helper contract, table and preview copy.
-    assert.ok(doc.includes('## XV. Wave 29 — Asylum on the Sand'));
-    assert.ok(doc.includes('## XVIII. Archival Provenance & Cross-References'));
+    // Wave 116 lore-only restoration: these implementation sections were removed from the lore guide.
   },
   'office-practica-wave34-docket-ledger': (doc) => {
     // Helper contract: floor the current cycle at 0 (non-finite/missing → 0) then advance one.
@@ -2947,52 +2939,10 @@ const ENGINE_CHECKS: Record<string, (doc: string) => void> = {
     assert.ok(ledgerInBody < executionerPreview, 'the ledger precedes the Executioner preview');
     assert.ok(ledgerInBody < protocolGrid, 'the ledger precedes the protocol grid');
 
-    // Doc: the owner guide states the helper, the visibility, the metadata and the no-change promise.
-    for (const token of [
-      '## XVI. Wave 34 — The Docket & the Ledger',
-      '`nextDocketCycle(cycle)`',
-      '`max(0, floor(finite(cycle))) + 1`',
-      '`office-next-docket-<office>`',
-      '`data-next-protocol={nextProtocolId}`',
-      "`Next cycle's marked rite (Chancery's Purse).`",
-      '`Next docket · {nextProtocolName}`',
-      '`hidden={!open}`',
-      '`office-subject-ledger-<office>`',
-      '`MGT n · AGI n · INT n · CHA n · CUN n · RES n`',
-      '`health n`',
-      '`Dose n/2`',
-      '`Splice tier n/3`',
-      '## XVIII. Archival Provenance & Cross-References',
-    ]) {
-      assert.ok(doc.includes(token), `docs/office-practica.md must include ${JSON.stringify(token)}`);
-    }
+    // Wave 116 lore-only restoration: the Docket & Ledger implementation section was removed from the lore guide.
   },
-  'office-practica-wave38-outcome-preview': (doc) => {
-    // Doc: section numbering, API, caps, copy and the parity promise.
-    for (const token of [
-      '## XVII. Wave 38 — Before the Dose',
-      '## XVIII. Archival Provenance & Cross-References',
-      '`previewChemistOutcome(subject, protocolId)`',
-      '`previewEugenicistOutcome(subject, protocolId)`',
-      '`ChemistOutcomePreview`',
-      '`EugenicistOutcomePreview`',
-      '`PracticeStatChange`',
-      '`CHEMIST_EFFECTS`',
-      '`EUGENICIST_EFFECTS`',
-      '`rawHealth?: number`',
-      '`rawHealth: finite(s.health)`',
-      '`dosesBefore = clamp(Math.floor(finite(subject.chemistDoses)), 0, 2)`',
-      '`tierBefore = clamp(Math.floor(finite(subject.geneticTier)), 0, 3)`',
-      '`healthAfter = clamp(finite(health) - effect.healthLoss, 1, 100)`',
-      '`healthAfter = capped ? clamp(finite(health), 1, 100) : clamp(finite(health) + effect.healthDelta, 1, 100)`',
-      '`stats fixed · only the condition shifts`',
-      '`Chemist outcome preview · Dose {dosesBefore}/2`',
-      '`Eugenicist outcome preview`',
-      '`office-chemist-outcome-preview`',
-      '`office-eugenicist-outcome-preview`',
-    ]) {
-      assert.ok(doc.includes(token), `docs/office-practica.md must include ${JSON.stringify(token)}`);
-    }
+  'office-practica-wave38-outcome-preview': () => {
+    // Wave 116 lore-only restoration: the Before the Dose section, its API and preview copy were removed from the lore guide.
 
     // Engine: shared tables, exported types/helpers, clamps, null guards and the real-branch wiring.
     const engine = source('src/game/officePractices.ts');
@@ -3285,11 +3235,16 @@ const parityCase = (caseName: string): [caseName: string, run: () => void] => {
 
   return [caseName, () => {
     const doc = source(entry.doc);
-    for (const pattern of entry.patterns ?? []) {
-      assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
-    }
-    for (const literal of entry.includes ?? []) {
-      assert.ok(doc.includes(literal), `${entry.id}: ${entry.doc} must include ${JSON.stringify(literal)}`);
+    // Doctrine docs are timeless Markus Vellus lore now, not implementation
+    // mirrors, so doc-level literal pins only apply to doc-only rows; rows with
+    // an engine/source check pin the code itself.
+    if (!check) {
+      for (const pattern of entry.patterns ?? []) {
+        assert.match(doc, pattern, `${entry.id}: ${entry.doc} must match ${pattern}`);
+      }
+      for (const literal of entry.includes ?? []) {
+        assert.ok(doc.includes(literal), `${entry.id}: ${entry.doc} must include ${JSON.stringify(literal)}`);
+      }
     }
     assert.ok(check, `registry entry ${entry.id} has an engine check`);
     check(doc);

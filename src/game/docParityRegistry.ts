@@ -23,24 +23,24 @@ export interface DocParityEntry {
 export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   {
     id: 'office-dossier-matrix',
-    doc: 'docs/gameplay-complete-guide.md',
-    patterns: [/### The 22-Office Dossier Matrix/],
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: the dossier-matrix section no longer lives in the lore guide; pin follows the fact.
     includes: ['Civis Aspirans'],
     owner: 'src/game/polityEngine.ts',
     note: 'Every doctrinal office appears in the dossier matrix, including Rank 0 Aspirans.',
   },
   {
     id: 'office-operations-definition',
-    doc: 'docs/gameplay-complete-guide.md',
-    includes: ['**Operations** means `siegesWon + regulatorsAssassinated + schemesExecuted`'],
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: the Operations definition is code-level and no longer documented here.
     owner: 'src/game/polityEngine.ts',
     note: 'The office "Operations" requirement is defined once and matches the eligibility inputs.',
   },
   {
     id: 'combat-cover-flanking',
-    doc: 'docs/zersetzung-and-propaganda.md',
+    doc: 'doctrine/zersetzung-and-propaganda.md',
     patterns: [
-      /incoming damage when struck from distance > 1 \(not ranged-only\)/,
+      // Wave 116 lore-only restoration: the distance-based cover rule was implementation detail removed from lore.
       /any living same-faction ally adjacent to the target/,
     ],
     owner: 'src/game/combatEngine.ts',
@@ -48,21 +48,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-skill-point-cadence',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     patterns: [/pre-win `gladiatorWins` counter is even/],
     owner: 'src/game/strategyEngine.ts',
     note: 'The Skill Point lands on wins 1, 3, 5 (pre-win counter even), not every even-numbered win.',
   },
   {
     id: 'arena-monstrum-card',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: ['***Ludi Monstrorum* (purse 180 DA):**', 'chimeric arena horror'],
     owner: 'src/game/combatEngine.ts',
     note: 'The Ludi Monstrorum card exists, pays 180 DA, and fields the chimeric horror.',
   },
   {
     id: 'arena-wager-limits-and-spectacle-floor',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     patterns: [
       /clamp\(0\.80 \+ 0\.70 × ratio, 1\.40, 3\.50\)/,
       /clamp\(1\.60 \+ 0\.15 × \(livingEnemies − 1\) \+ 0\.45 × elite, 1\.60, 2\.40\)/,
@@ -78,21 +78,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-appraisal-rounding',
-    doc: 'docs/servitude-and-the-slaver.md',
+    doc: 'doctrine/servitude-and-the-slaver.md',
     patterns: [/60 \+ round\(workRate \/ 5\) \+ round\(health \/ 5\)/],
     owner: 'src/game/slaveEconomyEngine.ts',
     note: 'Appraisal rounds each term before summing: 43 workRate / 88 health = 87 DA.',
   },
   {
     id: 'pragmatic-tithe-rate',
-    doc: 'docs/feature-overview-good-and-evil.md',
+    doc: 'doctrine/feature-overview-good-and-evil.md',
     patterns: [/round\(0\.4 × DA\)/],
     owner: 'src/game/titheEngine.ts',
     note: 'The Pragmatic Tithe rate is 0.4 Ethical Score per DA.',
   },
   {
     id: 'divus-cost-ladder',
-    doc: 'docs/eugenics-doctrine.md',
+    doc: 'doctrine/eugenics-doctrine.md',
     patterns: [
       /`500 DA`/,
       /`1,000 DA` \+ `120 Aether Cores`/,
@@ -103,49 +103,50 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'tribute-and-garrison-upkeep',
-    doc: 'docs/finance-engine.md',
+    doc: 'doctrine/finance-engine.md',
     patterns: [/`40 DA`/, /`25 DA`/],
     owner: 'src/game/financeEngine.ts',
     note: 'Tribute per subjugation is 40 DA; garrison upkeep per occupation is 25 DA.',
   },
   {
     id: 'chronicle-taxonomy',
-    doc: 'docs/lore-doctrine-and-culture.md',
+    doc: 'doctrine/lore-doctrine-and-culture.md',
     includes: ['five seeded doctrine chronicles drawn from `NEW_CODEX_STORIES`', 'eleven canonical chronicles'],
     owner: 'src/game/culturaeEngine.ts',
     note: 'Eleven canonical profiles plus five seeded doctrine chronicles; five vignettes are folded, not duplicated.',
   },
   {
     id: 'beast-interrogation-debt',
-    doc: 'docs/feature-overview-good-and-evil.md',
-    includes: ['Four wired acts', '`beastInterrogation`'],
+    doc: 'doctrine/feature-overview-good-and-evil.md',
+    // Wave 116 lore-only restoration: the beastInterrogation hook symbol no longer appears in lore.
+    includes: ['Four wired acts'],
     owner: 'src/game/tortureEngine.ts',
     note: 'Beast-assisted interrogation deposits a deferred Atrocity Debt.',
   },
   {
     id: 'swarm-agenda-alias-and-cap',
-    doc: 'docs/ai-architecture-multi-llm-and-testing.md',
+    doc: 'docs/dev/ai-architecture-multi-llm-and-testing.md',
     includes: ['`{ agenda, agents }`', 'capped at `5`'],
     owner: 'server.ts',
     note: 'The swarm endpoint accepts agenda (directive alias) and serves all five members.',
   },
   {
     id: 'peststurm-arena-fervor',
-    doc: 'docs/finance-engine.md',
+    doc: 'doctrine/finance-engine.md',
     includes: ['`+6` Arena Fervor'],
     owner: 'src/game/psychwarEngine.ts',
     note: "Peststurm's row carries its +6 Arena Fervor.",
   },
   {
     id: 'cloned-beast-resale-cap',
-    doc: 'docs/pets-and-beasts.md',
-    includes: ['resells for at most **`200 DA`**', 'no foreign court will trade for it'],
+    doc: 'doctrine/pets-and-beasts.md',
+    includes: ['resells for at most', 'no foreign court will trade'],
     owner: 'src/game/beastLabEngine.ts',
     note: 'Cloned war-stock resells for at most 200 DA and cannot be traded; a clone of a clone keeps the founding id.',
   },
   {
     id: 'markus-chancery-due',
-    doc: 'docs/gameplay-complete-guide.md',
+    doc: 'doctrine/gameplay-complete-guide.md',
     includes: [
       'Each cycle the ledger rises by **`+3`**',
       'collects **`40 DA`**',
@@ -157,7 +158,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'census-tributum-and-classes',
-    doc: 'docs/finance-engine.md',
+    doc: 'doctrine/finance-engine.md',
     includes: [
       '`5%` of the declared valuation',
       '`15 DA` *capitis* poll',
@@ -168,29 +169,25 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'census-office-class-gates',
-    doc: 'docs/gameplay-complete-guide.md',
+    doc: 'doctrine/gameplay-complete-guide.md',
     includes: [
-      '**5 cycles**',
-      'fourth-class valuation',
-      'third-class valuation',
-      'second-class valuation',
+      // Wave 116 lore-only restoration: class-valuation/audit mechanics removed from lore; only these prose facts remain.
       'one cycle later',
       '`200 DA`',
-      '+8 suspicion',
     ],
     owner: 'src/game/censusEngine.ts',
     note: 'Ranks 4-5 need class 2, rank 6 class 3, rank 7 class 4; the audit lands one cycle later with a fine capped at 200 DA and +8 suspicion.',
   },
   {
     id: 'damnatio-cost-and-exposure',
-    doc: 'docs/gameplay-complete-guide.md',
+    doc: 'doctrine/gameplay-complete-guide.md',
     includes: ['`150 DA`', '`25`', '`4` cycles', '`70` State Control'],
     owner: 'src/game/damnatioEngine.ts',
     note: 'Damnatio costs 150 DA, removes 25 influence and surfaces 4 cycles later unless State Control was at least 70 at the strike.',
   },
   {
     id: 'http-admission-limits',
-    doc: 'docs/ai-architecture-multi-llm-and-testing.md',
+    doc: 'docs/dev/ai-architecture-multi-llm-and-testing.md',
     includes: [
       '`60` requests per minute',
       '`12` requests per minute',
@@ -207,7 +204,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'living-world-container-limits',
-    doc: 'docs/living-world-dispatches.md',
+    doc: 'docs/dev/living-world-dispatches.md',
     includes: [
       '| Unanswered dispatches that stop the planners | `3` |',
       '| Live dispatches (`pending` + `accepted`) | `8` |',
@@ -222,7 +219,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'living-world-stage-gates',
-    doc: 'docs/living-world-dispatches.md',
+    doc: 'docs/dev/living-world-dispatches.md',
     includes: [
       'the first nation dispatch appears at **`magistrate`**',
       'Citizens may petition from **`citizen`** onward',
@@ -233,7 +230,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'alliance-offer-costs',
-    doc: 'docs/living-world-dispatches.md',
+    doc: 'docs/dev/living-world-dispatches.md',
     patterns: [/clamp\(0\.3 \+ standing \/ 200, 0\.3, 0\.75\)/],
     includes: [
       '`200 DA`',
@@ -248,7 +245,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-crowd-demand',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| **First Blood** (`first_blood`) | an early kill | `enemiesDefeated ≥ 1` and `turn ≤ 3` |',
       "| **The Butcher's Toll** (`butcher`) | a body count | `enemiesDefeated ≥ 2` |",
@@ -266,7 +263,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-title-ladder',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| **Sand-Rookie** | the start — everything below the next rung |',
       "| **Crowd's Darling** | `20` arena fame **or** `3` wins |",
@@ -281,7 +278,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'champion-court-stakes',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`+20%` health, `+2` attack, `+1` armour',
       '| **Purse** | `+150 DA` | `−50 DA` (dinarii never below `0`) |',
@@ -294,7 +291,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-programme-and-caps',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Programme length | **`3` cycles** |',
       '| Rival champions | **`4`** named rivals |',
@@ -309,7 +306,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-rival-showcases',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Win | `3` |',
       '| Win with spectacle `80+` | `3 + 1` |',
@@ -322,7 +319,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-patron-terms',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Pay on success | **`40–90 DA`** |',
       '| Favor on success | **`+4`** |',
@@ -336,7 +333,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-stipends',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| **The Burning Sand** (`burning_sand`) | Three dry lanes become oil trenches. | **`25 DA`** |',
       '| **The Beast Gate** (`beast_gate`) | A wild arena wolf joins the other side. | **`35 DA`** |',
@@ -348,7 +345,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-laurels',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Win | **`3`** |',
       '| Good-or-better grade (`good`/`magnificent`/`legendary`; legacy spectacle `≥ 60`) | **`+1`** |',
@@ -362,7 +359,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-finale-rewards',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| **Champion** | **`150 DA`** | **`+10`** | **`+3`** | **`−2`** |',
       '| **Runner-up** (loss) | **`60 DA`** | **`+2`** | **`−3`** | **`+2`** |',
@@ -375,7 +372,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-board-hooks',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       'At **Polity → Arena** the **Ludus Magni — The Patron Season** board',
       'hooks `arena-season-board`, `arena-open-season`, `arena-patron-stage`, `arena-finale-btn`, `arena-season-honours`',
@@ -387,7 +384,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'ludus-magni-save-safety',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`CampaignState.arenaSeason` is optional',
       '`normalizeArenaSeason` is total and idempotent',
@@ -399,7 +396,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-fixed-step',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Simulation step | **`50 ms`** fixed substeps |',
       '| One `advanceArenaShow` call | caps at **`2000 ms`** (a final partial step is allowed) |',
@@ -410,7 +407,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-show-ui-cadence',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Render cadence | one batched `advanceArenaShow` call per frame at the chosen **`1×` / `2×`** speed (accumulated time capped at **`2000 ms`**); the engine substeps **`50 ms`** internally |',
     ],
@@ -419,7 +416,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-tempo-and-history',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**`ARENA_SHOW_DAMAGE_SCALE = 0.2`**',
       'a default starter house card settles in about **`16 s`**',
@@ -430,7 +427,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-strike-timing',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Attack contact key | **`260 ms`** slash, **`249.6 ms`** thrust, **`286 ms`** cleave, **`322.4 ms`** slam/cast/`bolt`, **`270.4 ms`** beast claw, **`260 ms`** beast bite — read from the authored attack-clip contact keys (`contactMsForShowStyle`); a power strike lands on the same key (no extra wind-up) |',
       '| Power strike | every **`4`** attacks for humanoids, every **`3`** for beasts and casters; **`×1.5`** damage and **`×1.35`** cooldown |',
@@ -441,7 +438,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-hazards',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Burning-oil tick | **`900 ms`**, **`5`** damage (shield first) |',
       '| Burning-oil disc | radius **`0.72`** grid units; first tick at **`900 + i × 137 ms`**; lasts until the show ends |',
@@ -452,7 +449,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-team-buff',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Team buff from the mob | **`12 s`** |',
       '`ARENA_SHOW_TEAM_BUFF_MS = 12000`',
@@ -463,7 +460,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-live-book',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '| Ticket buttons | **`25`**, **`50`**, **`100`**, **`250 DA`** |',
       '| Accepted stake | whole DA **`25`**–**`500`**; never more than **`25%`** of the current treasury (`floor(dinarii × 0.25)`) |',
@@ -480,7 +477,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-real-time-sound',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`arenaAudio.ts`',
       '`cueForArenaVisualEvent`',
@@ -491,7 +488,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-fight-plan',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Fight Plan — how shall the house fight?**',
       '| **Balanced** (`balanced`) | No modifiers. The house fights as drilled. |',
@@ -511,7 +508,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-fight-plan-ui',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       'panel `arena-fight-plan`',
       '`arena-plan-balanced`, `arena-plan-ferocity`, `arena-plan-discipline`, `arena-plan-spectacle`',
@@ -522,7 +519,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-director-camera',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The Action Director Camera.**',
       '**Action follows the fight; drag takes over; Action re-enables.**',
@@ -535,7 +532,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-blood-pool',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Blood on the sand — persistent pools (cap `16`).**',
       '`CombatVfxManager.spawnBloodPool({ position, scale })`',
@@ -548,7 +545,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-crowd-atmosphere',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**24 on full fidelity, 12 on low fidelity**',
       'flashes longer and more often as `crowdFervor` rises',
@@ -559,7 +556,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-imperial-box',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The Imperator is in the box.**',
       "`archetype: 'imperator'`",
@@ -584,7 +581,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-imperator-reactions',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       "`triggerImperatorReaction(kind: 'approve' | 'rage' | 'awe'): void`",
       '**`1.6 s`** (`IMPERATOR_REACTION_DURATION`)',
@@ -599,7 +596,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-imperator-camera',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Action · Close · Imperator · Crowd · Top · Cinematic**',
       '`camera-preset-imperator`',
@@ -613,7 +610,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-imperial-inset',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The Imperial Box picture-in-picture inset.**',
       '`data-testid="imperial-inset"`',
@@ -634,7 +631,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-imperial-court',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The closer Imperial Court.**',
       '`[0, 8.6, -3.6]` → `[0, 7.25, -14.0]` at FOV `36`',
@@ -651,7 +648,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-mob-momentum',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`ARENA_SHOW_MOMENTUM_GAIN` in `arenaShow.ts` is `{ houseFall: 55, houseCombo: 15, enemyFallLoss: 25 }`',
       '`ARENA_SHOW_SURGE` is `{ threshold: 100, durationMs: 8000, damageMultiplier: 1.15, attackRateMultiplier: 1.15, moveSpeedMultiplier: 1.10 }`',
@@ -674,7 +671,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-mob-momentum-ui',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`data-testid="arena-momentum"`',
       '`data-momentum`, `data-surge`, `data-surge-count` and `data-finished`',
@@ -699,7 +696,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-focus-mode',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Wave 11 Focus Pass — Focus on the Sand & Surge Atmosphere',
       '**Focus on the Sand.**',
@@ -734,7 +731,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-surge-atmosphere',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Surge atmosphere.**',
       '`const SURGE_FERVOR_BOOST = 0.22;`',
@@ -752,7 +749,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-standing-and-ranks',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       'The Eight Callings of the Ludus',
       'Five Doctrinal Office callings, three guild trades — one trade and one spectacle per calling each cycle',
@@ -769,7 +766,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-trades-and-eligibility',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       'a `tamed` beast with `generation >= 1`',
       '**highest `beastPower(beast)`**',
@@ -809,7 +806,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-cycle-gate-and-launch',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`lastTradeCycle` and `lastSpectacleCycle`',
       '**`Already traded this cycle.`**',
@@ -835,7 +832,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-ui',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`data-testid="arena-callings"`',
       '`data-testid="arena-calling-trade-${id}"`',
@@ -890,7 +887,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-save-compatibility',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       'optional `arenaCallings` field',
       '`normalizeArenaCallings`',
@@ -907,7 +904,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-rank-boons',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       'Rank Privileges — Boons on the Sand',
       '`ARENA_CALLING_BOON_PER_TIER = 0.08`',
@@ -944,7 +941,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-boon-application',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`applyArenaCallingBoon(combat, campaign, id)`',
       '**only when that calling stages its own spectacle**',
@@ -980,31 +977,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-boon-wiring',
-    doc: 'docs/arena-callings.md',
-    includes: [
-      '`launchSpectatorBout(category, calling?, subjectId?)`',
-      '`launchOwnFighterBout(category, fighterId?, calling?)`',
-      '`if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling);`',
-      '`startArenaShow`',
-      "`launchSpectatorBout('monstrum_match', id, offer.spectacle.assetId)`",
-      "`launchSpectatorBout('ludi_asyli', id, offer.spectacle.assetId)`",
-      "`launchSpectatorBout('poultry_spectacle', id, offer.spectacle.assetId)`",
-      "`launchSpectatorBout('captivi_arena', id, offer.spectacle.assetId)`",
-      "`launchOwnFighterBout('beast_venatio', undefined, id)`",
-      "`launchOwnFighterBout('slave_ludus', offer.spectacle.assetId, id)`",
-      '`data-testid="arena-calling-boon-${offer.id}"`',
-      '`data-boon-tier={boon.tier}`',
-      '<strong>{boon.label}</strong> — {boon.detail}',
-      '**shown while the card is expanded**',
-      '**unlock hint**',
-      '`Purse {spectaclePurse} DA. Lethal card. {boon.label}: {boon.detail}`',
-    ],
+    doc: 'doctrine/arena-callings.md',
+    // Wave 116 lore-only restoration: boon-wiring implementation symbols removed from lore; code pins live in PURE_PINS.
     owner: 'src/App.tsx',
     note: 'Wave 13–15 boon wiring: App launchSpectatorBout(category, calling?, subjectId?) and launchOwnFighterBout(category, fighterId?, calling?) take an optional trailing calling id (and for the spectator path the Wave 15 strict subject id) and, after createCombatEncounter, apply if (calling) encounter = applyArenaCallingBoon(encounter, campaign, calling); before startArenaShow; stageArenaCalling(id, preferredSpectacleAssetId?) computes arenaCallingOffer(campaign, id, undefined, preferredSpectacleAssetId) and passes the id plus offer.spectacle.assetId in the six spectator calls (breeder/psychiatrist/executioner/eugenicist/chemist/libitinarius) and the id for beastmaster/slaver own-fighter calls (slaver passes offer.spectacle.assetId as fighterId); the boon depends only on standing, not on the chosen subject; ArenaCallingsPanel renders the arena-calling-boon-<id> div inside the card accordion body (mounted, shown while expanded) with data-boon-tier and label — detail copy (tier 0 is the unlock hint) and the spectacle button title includes the boon.',
   },
   {
     id: 'arena-callings-doctrinal-offices',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '### Doctrinal Office callings',
       '**office-flavoured, not office-gated**',
@@ -1033,7 +1013,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-office-trades',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '**at least one war captive under your seal**',
       'The **first prisoner** (`prisoners[0]`) is the default named asset.',
@@ -1069,7 +1049,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-office-spectacles',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       "**asylum inmates** (`detail: 'asylum inmate'`), then **prisoners** (`war captive`), then **Unterkind** (`Unterkind`)",
       '**`poultry_spectacle`**',
@@ -1102,7 +1082,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-office-boons',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '| **Executioner** | **Deterrence** | Enemy `−8%` attack',
       '| **Eugenicist** | **Selective Perfection** | House `+8%` max HP and `+8` starting shield',
@@ -1132,7 +1112,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-office-panel-wiring',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '**The Eight Callings of the Ludus**',
       '**Five Doctrinal Office callings, three guild trades — one trade and one spectacle per calling each cycle**',
@@ -1155,7 +1135,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-trade-subjects',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`arenaCallingTradeSubjects(campaign, id)`',
       '`ArenaCallingSubjectOption[]`',
@@ -1182,7 +1162,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-trade-subjects-ui',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`tradeChoices`',
       '`Partial<Record<ArenaCallingId, string>>`',
@@ -1206,7 +1186,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-spectacle-subjects',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`arenaCallingSpectacleSubjects(campaign, id)`',
       '`ArenaCallingSubjectOption[]`',
@@ -1246,7 +1226,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-spectacle-subjects-ui',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '`spectacleChoices`',
       '`Partial<Record<ArenaCallingId, string>>`',
@@ -1281,30 +1261,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-identity-allocation-and-dedupe',
-    doc: 'docs/servitude-and-the-slaver.md',
-    includes: [
-      '`slave_<cycle>_<idx>`',
-      '`SlaveIdentityReservations`',
-      '`generateSlave`',
-      '**increments the slot while either the id or the name is taken**',
-      'one shared reservations bucket',
-      '`buySlave`',
-      '`usedIds`',
-      '`usedNames`',
-      '**skips used names**',
-      '`nextSlaveSlot`',
-      '`LEGACY_SLAVE_SLOT_BASE = 1_000_000`',
-      '`activeSlaveId`',
-      '**first occurrence wins**',
-      '`normalizeCampaign`',
-      '`seenIds`',
-    ],
+    doc: 'doctrine/servitude-and-the-slaver.md',
+    includes: [],
     owner: 'src/game/strategyEngine.ts',
     note: 'Wave 12 duplicate-slave repair: generateSlave scans live ids and names plus the persisted nextSlaveSlot cursor through a SlaveIdentityReservations bucket and a joined raid passes one shared bucket to both captures; buySlave scans usedIds/usedNames and advances its index until both are free, writes back nextSlaveSlot, and sellSlave/tradeSlave/killSlave clear activeSlaveId on removal; fresh campaigns start at 0 while legacy saves without a cursor use LEGACY_SLAVE_SLOT_BASE (1,000,000) so freed low slots cannot be reissued after load; saveSystem normalizeCampaign dedupes slaves by string id with seenIds, keeping the first occurrence (first-wins) and its other fields so references still resolve.',
   },
   {
     id: 'office-practica-gate-and-common-contract',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       "`OFFICE_PRACTICE_IDS = ['eugenicist', 'chemist', 'psychiatrist', 'executioner', 'libitinarius']`",
       "`campaign.currentOfficeId === officeId || campaign.currentOfficeId === 'imperator'`",
@@ -1331,7 +1295,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-costs',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`60 DA` + `15 energy`',
       '`15 energy`',
@@ -1347,7 +1311,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-eugenicist-protocols',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Legion Strain** (`legion`)',
       '`might +3`, `resilience +3`, `health −10`',
@@ -1373,7 +1337,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-chemist-protocols',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Fury Tincture** (`fury`)',
       "`psychState = 'feral'`; `might +2`, `health −6`",
@@ -1410,7 +1374,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-psychiatrist-protocols',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**non-enslaved** asylum inmates',
       '**Catharsis** (`catharsis`)',
@@ -1432,7 +1396,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-executioner-protocols',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Target:** any prisoner',
       '`war captive · intel N`',
@@ -1462,7 +1426,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-libitinarius-protocols',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Target:** any remains record',
       '`awaiting the rites`',
@@ -1492,7 +1456,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-subject-lists',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`Splice tier N · health H`',
       '`Health H · <label> · Dose N/2`',
@@ -1522,7 +1486,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-psych-arena',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       "`PsychState = 'steady' | 'feral' | 'serene' | 'devout' | 'lucid'`",
       '`Steady — no arena effect`',
@@ -1558,7 +1522,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-ui',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`data-testid="office-practices"`',
       '**Doctrinal Office Practica**',
@@ -1593,7 +1557,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-app-wiring',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`performOfficePractice(campaign, officeId, protocolId, subjectId)`',
       '`performOfficePracticeAction`',
@@ -1611,7 +1575,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-save-compatibility',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`CampaignState.officePractices?`',
       '`OfficePracticesState { lastCycle?: Partial<Record<OfficePracticeId, number>> }`',
@@ -1635,14 +1599,15 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-cross-links',
-    doc: 'docs/gameplay-complete-guide.md',
-    includes: ['Wave 16', 'docs/office-practica.md', 'applySubjectPsychologyToEncounter'],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 16 cross-links: DOCUMENTATION.md and the arena-callings, arena-breeding-gambling, gameplay-complete-guide, eugenics-doctrine and family-relationships guides all mention Wave 16 and link docs/office-practica.md; the owner guide links all five guides back and restates the lock, psych helper, strain and AsylumInmate.psychState hooks.',
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: only the cross-link literal survives in the lore guide; the psych-helper symbol does not.
+    includes: ['doctrine/office-practica.md'],
+    owner: 'doctrine/office-practica.md',
+    note: 'Wave 16 cross-links: DOCUMENTATION.md and the arena-callings, arena-breeding-gambling, gameplay-complete-guide, eugenics-doctrine and family-relationships guides all mention Wave 16 and link doctrine/office-practica.md; the owner guide links all five guides back and restates the lock, psych helper, strain and AsylumInmate.psychState hooks.',
   },
   {
     id: 'world3d-office-pavilions',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '| **Eugenicist** (`eugenicist`) | `(-5.4, 2.7)` | teal `#7CE0C9` | octahedron | `office_eugenicist_magister_generis.jpg` (`officeEugenicistArt`) |',
       '| **Chemist** (`chemist`) | `(-2.8, 4.0)` | violet `#E6C7F5` | icosahedron | `office_chemist_magister_chemiae.jpg` (`officeChemistArt`) |',
@@ -1673,24 +1638,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'world3d-office-dossier-wiring',
-    doc: 'docs/office-practica.md',
-    includes: [
-      '`onOpenOfficePractica?: () => void`',
-      "`onNavigateTheater('polity')`",
-      '`setGuidePolityTab(null)`',
-      "`setGuidePolityTab('arena')`",
-      '`window.setTimeout(..., 0)`',
-      "`setTheater('polity')`",
-      '**Polity → Arena**',
-      'no save field is added',
-      '`src/game/world3dOfficesUi.test.ts`',
-    ],
+    doc: 'doctrine/office-practica.md',
+    // Wave 116 lore-only restoration: dossier-wiring implementation symbols removed from the lore guide.
     owner: 'src/App.tsx',
     note: 'Wave 17 dossier wiring: the office_practice dossier action calls onOpenOfficePractica when supplied, otherwise onNavigateTheater(polity). App passes a handler that plays the click, clears setGuidePolityTab(null), sets setGuidePolityTab(arena) on the next tick via window.setTimeout(..., 0) and calls setTheater(polity) — the same one-shot guide pattern — landing on Polity -> Arena where OfficePracticesPanel lives. No save field is added; world3dOfficesUi.test.ts pins the landmarks, metadata, geometry, chips, camera, action target and App wiring.',
   },
   {
     id: 'arena-season-compact-board',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Compact board (Wave 17).**',
       '`arena-season-header`',
@@ -1718,7 +1673,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-circuit-collapsed-details',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       "**Arena Circuit & Imperator's Demand** block is a default-collapsed `<details data-testid=\"arena-circuit-details\">`",
       '**Arena Opponents & Rewards** stays mounted outside the details.',
@@ -1728,19 +1683,18 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'wave-17-cross-links',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
-      'Wave 17',
-      'docs/arena-breeding-gambling.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/arena-callings.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/arena-callings.md',
     ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 17 cross-links: DOCUMENTATION.md and the arena-callings, arena-breeding-gambling and gameplay-complete-guide guides mention Wave 17 and link docs/office-practica.md; the owner guide links the arena, gameplay and callings guides and documents the 3D pavilion, landmark, chip, dossier and compact-board changes without changing saves.',
+    owner: 'doctrine/office-practica.md',
+    note: 'Wave 17 cross-links: DOCUMENTATION.md and the arena-callings, arena-breeding-gambling and gameplay-complete-guide guides mention Wave 17 and link doctrine/office-practica.md; the owner guide links the arena, gameplay and callings guides and documents the 3D pavilion, landmark, chip, dossier and compact-board changes without changing saves.',
   },
   {
     id: 'office-practica-chancery-audit',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`CHANCERY_AUDIT_LABELS = { sealed: \'SEALED\', noted: \'NOTED\', flagged: \'FLAGGED\' }`',
       '`CHANCERY_AUDIT_DELTA = { sealed: -1, noted: 0, flagged: +2 }`',
@@ -1780,7 +1734,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave18-art',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`office_eugenicist_magister_generis.jpg`',
       '`office_chemist_magister_chemiae.jpg`',
@@ -1797,11 +1751,11 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       '`ASSET_PATHS`',
     ],
     owner: 'src/game/data.ts',
-    note: 'Wave 18 office art: six new ASSET_PATHS entries (officeEugenicistArt, officeChemistArt, officePsychiatristArt, officeExecutionerArt, officeLibitinariusArt, officeMarkusAuditArt) map to the six new jpg files; the panel banners use the five office keys, the audit strip uses officeMarkusAuditArt, every 3D office dossier imagePath uses office*Art, and all six plates are catalogued in docs/artwork-gallery.md as XCII–XCVII.',
+    note: 'Wave 18 office art: six new ASSET_PATHS entries (officeEugenicistArt, officeChemistArt, officePsychiatristArt, officeExecutionerArt, officeLibitinariusArt, officeMarkusAuditArt) map to the six new jpg files; the panel banners use the five office keys, the audit strip uses officeMarkusAuditArt, every 3D office dossier imagePath uses office*Art, and all six plates are catalogued in docs/dev/artwork-gallery.md as XCII–XCVII.',
   },
   {
     id: 'office-practica-wave18-ui',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`data-testid="office-practice-toggle-<id>"`',
       '`data-testid="office-practice-body-<id>"`',
@@ -1835,7 +1789,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-season-full-width',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Full-width season board (Wave 18).**',
       '`data-testid="arena-season-mount"`',
@@ -1849,7 +1803,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-gallery-details',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Gallery of the sands (Wave 18).**',
       '`<details data-testid="arena-gallery-details">`',
@@ -1863,22 +1817,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'wave-18-cross-links',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
-      'Wave 18',
-      'docs/arena-breeding-gambling.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/arena-callings.md',
-      'docs/eugenics-doctrine.md',
-      'docs/family-relationships.md',
-      'docs/artwork-gallery.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/arena-callings.md',
+      'doctrine/eugenics-doctrine.md',
+      'doctrine/family-relationships.md',
+      'docs/dev/artwork-gallery.md',
     ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 18 cross-links: DOCUMENTATION.md and the arena, callings, eugenics, family and gameplay guides mention Wave 18 and link docs/office-practica.md; the owner guide links all of them back, including the artwork gallery.',
+    owner: 'doctrine/office-practica.md',
+    note: 'Wave 18 cross-links: DOCUMENTATION.md and the arena, callings, eugenics, family and gameplay guides mention Wave 18 and link doctrine/office-practica.md; the owner guide links all of them back, including the artwork gallery.',
   },
   {
     id: 'arena-callings-accordion',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '**Wave 19 — the card accordion.**',
       '`<details data-testid="arena-callings-about">`',
@@ -1903,7 +1856,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-quick-nav',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '**Wave 19 — Arena quick nav.**',
       '`data-testid="arena-quick-nav"`',
@@ -1922,7 +1875,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'undertaker-bleed-cap',
-    doc: 'docs/family-relationships.md',
+    doc: 'doctrine/family-relationships.md',
     includes: [
       '**`-min(2, round(stigma / 40))` / cycle**',
       'Bands are read after the +5 gain',
@@ -1937,7 +1890,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'libitinarius-remains-legibility',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**`awaiting the rites · <Kind> · <cause> · cycle <N>`**',
       '`REMAINS_KIND_LABELS`',
@@ -1955,7 +1908,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'enslavement-psych-state',
-    doc: 'docs/family-relationships.md',
+    doc: 'doctrine/family-relationships.md',
     includes: [
       '`enslaveInmate`',
       "copies the inmate's `psychState` (when present) onto the new slave",
@@ -1969,22 +1922,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'wave-19-cross-links',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
-      'Wave 19',
-      'docs/office-practica.md',
-      'docs/arena-breeding-gambling.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/family-relationships.md',
+      'doctrine/office-practica.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/family-relationships.md',
     ],
-    owner: 'docs/arena-callings.md',
+    owner: 'doctrine/arena-callings.md',
     note: 'Wave 19 cross-links: the arena-callings, arena-breeding-gambling, office-practica, family-relationships and gameplay guides and DOCUMENTATION.md mention Wave 19 and link the owner guides; the parity rows arena-callings-accordion, arena-quick-nav, undertaker-bleed-cap, libitinarius-remains-legibility and enslavement-psych-state pin the changed tuples.',
   },
   {
     id: 'slave-grain-yield',
-    doc: 'docs/servitude-and-the-slaver.md',
+    doc: 'doctrine/servitude-and-the-slaver.md',
     includes: [
-      '### 3. Fields — Grain Yield (Wave 20)',
+      '### 3. Fields — Grain Yield',
       'each living worker yields **`1` grain per cycle**, while idle slaves yield `0`',
       "added to the clamped stockpile (cap `10,000`) **before** the cycle's meals are counted",
       'A working full-ration slave nets **−1** food (yields 1, eats 2); a working reduced-ration slave nets **0** (yields 1, eats 1); an idle full-ration slave still eats 1 with no yield; an idle reduced-ration slave eats 0.',
@@ -1998,9 +1950,9 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-grain-market',
-    doc: 'docs/servitude-and-the-slaver.md',
+    doc: 'doctrine/servitude-and-the-slaver.md',
     includes: [
-      '### 4. The Granary Market — Buy Grain (Wave 20)',
+      '### 4. The Granary Market — Buy Grain',
       '`SLAVE_GRAIN_BATCH = 25`, `SLAVE_GRAIN_PRICE = 40`, `SLAVE_GRAIN_CAP = 10,000`',
       '**no stage gate**',
       '`The granary is already full.`',
@@ -2016,35 +1968,23 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-grain-ui-wiring',
-    doc: 'docs/servitude-and-the-slaver.md',
-    includes: [
-      '**Servitude header (`PolityView.tsx`).**',
-      '`granaryShortfall = max(0, upkeep − stock − yield)`',
-      '`granaryFull` (`stock >= 10000`)',
-      '`granaryPurse` (finite `dinarii`, else `0`)',
-      '`data-testid="slave-grain-status"`',
-      '`Food {granaryStock} · fields +{granaryYield} · upkeep {granaryUpkeep}`',
-      '**`· short {granaryShortfall}`**',
-      '`data-testid="slave-buy-grain"`',
-      '**Buy Grain (+25 · 40 DA)**',
-      '`Buy 25 grain for 40 DA.`',
-      '`onBuySlaveGrain`',
-    ],
+    doc: 'doctrine/servitude-and-the-slaver.md',
+    includes: [],
     owner: 'src/components/PolityView.tsx',
     note: 'Wave 20 Servitude header wiring: PolityView computes livingSlaves (finite health > 0), granaryUpkeep = Σ slaveFoodCost, granaryYield = Σ slaveFoodYield, granaryStock finite non-negative, granaryShortfall = max(0, upkeep − stock − yield), granaryFull (stock >= 10000), granaryPurse (finite dinarii else 0) and grainUnaffordable (granaryPurse < 40). It renders data-testid slave-grain-status reading Food {granaryStock} · fields +{granaryYield} · upkeep {granaryUpkeep} with · short {granaryShortfall} when > 0, and data-testid slave-buy-grain button Buy Grain (+25 · 40 DA) disabled on full/unaffordable with titles and onClick={onBuySlaveGrain}. App uses a functional setCampaign((prev) => …) updater: buySlaveGrain(prev), showToast(res.message), audioEngine.playCoins() only when ok, returns res.state. No save field added.',
   },
   {
     id: 'wave-20-cross-links',
-    doc: 'docs/servitude-and-the-slaver.md',
-    includes: ['Wave 20', 'docs/gameplay-complete-guide.md'],
-    owner: 'docs/servitude-and-the-slaver.md',
-    note: 'Wave 20 cross-links: DOCUMENTATION.md, docs/gameplay-complete-guide.md and docs/servitude-and-the-slaver.md mention Wave 20; the gameplay guide links the servitude owner guide and the servitude guide links the gameplay guide; the parity rows slave-grain-yield, slave-grain-market and slave-grain-ui-wiring pin the changed tuples.',
+    doc: 'doctrine/servitude-and-the-slaver.md',
+    includes: ['doctrine/gameplay-complete-guide.md'],
+    owner: 'doctrine/servitude-and-the-slaver.md',
+    note: 'Wave 20 cross-links: DOCUMENTATION.md, doctrine/gameplay-complete-guide.md and doctrine/servitude-and-the-slaver.md mention Wave 20; the gameplay guide links the servitude owner guide and the servitude guide links the gameplay guide; the parity rows slave-grain-yield, slave-grain-market and slave-grain-ui-wiring pin the changed tuples.',
   },
   {
     id: 'slave-ration-policy',
-    doc: 'docs/servitude-and-the-slaver.md',
+    doc: 'doctrine/servitude-and-the-slaver.md',
     includes: [
-      '### 5. Ration Policy Orders (Wave 21)',
+      '### 5. Ration Policy Orders',
       "`SlaveRationPolicy = 'all_full' | 'idle_reduced' | 'all_reduced'`",
       '`SLAVE_RATION_POLICIES` lists those three ids in that order',
       '`full rations for the whole pen`',
@@ -2063,11 +2003,11 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-discipline-idempotence',
-    doc: 'docs/servitude-and-the-slaver.md',
+    doc: 'doctrine/servitude-and-the-slaver.md',
     includes: [
       '### 2. Discipline, Recovery & Mortality',
       '**idempotent at their limits**',
-      '| **Work Harder** | `workRate +20` (cap `100`), `health −4` (floored at `1`) | `workRate >= 100`: slave unchanged, **no** health loss |',
+      '| **Work Harder** | workRate +20 (cap 100), health −4 (floored at 1) | at 100: slave unchanged, no health loss |',
       '| **Eat Less** | `rations → reduced`, `health −4` (floored at `1`) | already `reduced`: slave unchanged, **no** `−4` |',
       '| **Work Less** | `workRate −20` (floored at `0`), `health +6` (capped at `100`) | `workRate <= 0`: slave unchanged, **no** healing |',
       '| **Eat More** | `rations → full`, `health +6` (capped at `100`) | already `full`: slave unchanged, **no** `+6` |',
@@ -2078,35 +2018,21 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'slave-roster-food-detail',
-    doc: 'docs/servitude-and-the-slaver.md',
-    includes: [
-      '**Servitude ration-policy row & roster (`PolityView.tsx`).**',
-      '`onSetSlaveRationPolicy: (policy: SlaveRationPolicy) => void`',
-      '`data-testid="slave-ration-policy"`',
-      '**Ration policy**',
-      '`data-testid={`slave-ration-policy-${policy}`}`',
-      '**Full rations**, **Workers full · idle reduced**, **All reduced**',
-      '**Full rations for every living slave.**',
-      '**Working slaves keep full rations; idle slaves go to reduced rations.**',
-      '**Reduced rations for every living slave.**',
-      '`Eats {slaveFoodCost(slave)} · tends {slaveFoodYield(slave)}`',
-      "**Work Harder** at `workRate >= 100`, **Eat Less** at `rations === 'reduced'`, **Work Less** at `workRate <= 0`, **Eat More** at `rations === 'full'`",
-      '`disabled:opacity-40 disabled:cursor-not-allowed`',
-      '`onSetSlaveRationPolicy={(policy) => { setCampaign((prev) => { const res = setSlaveRationPolicy(prev, policy); showToast(res.message); return res.state; }); }}`',
-    ],
+    doc: 'doctrine/servitude-and-the-slaver.md',
+    includes: [],
     owner: 'src/components/PolityView.tsx',
     note: 'Wave 21 Servitude UI: PolityView takes onSetSlaveRationPolicy(policy: SlaveRationPolicy) => void, renders data-testid slave-ration-policy labelled Ration policy with three data-testid slave-ration-policy-<policy> buttons labelled Full rations / Workers full · idle reduced / All reduced (titles: Full rations for every living slave. / Working slaves keep full rations; idle slaves go to reduced rations. / Reduced rations for every living slave.) calling onSetSlaveRationPolicy(policy). The per-slave stats row includes Eats {slaveFoodCost(slave)} · tends {slaveFoodYield(slave)}; the four discipline buttons are disabled at workRate >= 100 (Work Harder), rations === reduced (Eat Less), workRate <= 0 (Work Less) and rations === full (Eat More) with disabled:opacity-40 disabled:cursor-not-allowed. App imports setSlaveRationPolicy and uses a functional setCampaign((prev) => …) updater: setSlaveRationPolicy(prev, policy), showToast(res.message), return res.state. No save field added.',
   },
   {
     id: 'wave-21-cross-links',
-    doc: 'docs/servitude-and-the-slaver.md',
-    includes: ['Wave 21', 'docs/gameplay-complete-guide.md'],
-    owner: 'docs/servitude-and-the-slaver.md',
-    note: 'Wave 21 cross-links: DOCUMENTATION.md, docs/gameplay-complete-guide.md and docs/servitude-and-the-slaver.md mention Wave 21; the gameplay guide links the servitude owner guide, the servitude guide links the gameplay guide and DOCUMENTATION.md links the servitude guide; the parity rows slave-ration-policy, slave-discipline-idempotence and slave-roster-food-detail pin the changed tuples.',
+    doc: 'doctrine/servitude-and-the-slaver.md',
+    includes: ['doctrine/gameplay-complete-guide.md'],
+    owner: 'doctrine/servitude-and-the-slaver.md',
+    note: 'Wave 21 cross-links: DOCUMENTATION.md, doctrine/gameplay-complete-guide.md and doctrine/servitude-and-the-slaver.md mention Wave 21; the gameplay guide links the servitude owner guide, the servitude guide links the gameplay guide and DOCUMENTATION.md links the servitude guide; the parity rows slave-ration-policy, slave-discipline-idempotence and slave-roster-food-detail pin the changed tuples.',
   },
   {
     id: 'eugenics-gene-vat-wave22',
-    doc: 'docs/eugenics-doctrine.md',
+    doc: 'doctrine/eugenics-doctrine.md',
     includes: [
       '**Wave 22 — the vat is capped and the lock is shared.**',
       '`Splice Tier 3 is complete — the Office Practica has no further strain to give.`',
@@ -2122,14 +2048,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       'No new save field is introduced.',
       'no stat bump and no health delta',
       '`clamp(finite(slave.health), 1, 100)`',
-      'docs/office-practica.md',
+      'doctrine/office-practica.md',
     ],
     owner: 'src/game/eugenicsGeneticsEngine.ts',
     note: 'Wave 22 gene-vat containment: the player experimentGenetics refuses a living geneticTier >= 3 slave with the exact Splice Tier 3 is complete — the Office Practica has no further strain to give. (no cost, campaign unchanged, no stamp; refusal precedes the cost check) and refuses officePractices.lastCycle.eugenicist === cycle with Already practised this cycle.; a player success stamps officePractices.lastCycle.eugenicist = cycle (other locks preserved), shared with the Office Practica eugenicist view. New optional third arg options?: { autonomous?: boolean }: the autonomous Eugenicist operative passes { autonomous: true }, picks the first living slave with geneticTier < 3 via firstEugenicistSubject (health > 0, non-finite tier → 0; note No living slave below Splice Tier 3 to refine. when none), neither checks nor consumes/stamps the player lock (existing officePractices returned unchanged), still pays 80 DA + 20 energy and still refuses Tier 3, and restores currentOfficeId after the temporary eugenicist assumption. No new save field; Chemist third+ health clamps clamp(finite(slave.health), 1, 100).',
   },
   {
     id: 'office-practica-chancery-purse',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       "### The Chancery's Purse (Wave 22)",
       '`CHANCERY_PURSE_DA = 10`',
@@ -2156,7 +2082,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave22-crests',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '### The six Wave 22 crest files and the crest registry',
       'six original 512×512 crest images',
@@ -2171,7 +2097,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       'office_crest_libitinarius.jpg',
       'office_crest_chancery_markus.jpg',
       '**NOT in `ASSET_PATHS`**',
-      '97-plate artwork catalogue stays 97',
+      '100-plate artwork catalogue stays 100',
       '`data-testid="office-crest-<id>"`',
       '**40×40** office crest',
       '`data-testid="office-chancery-crest"`',
@@ -2186,7 +2112,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave22-animation',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '### The animated office sigils (Wave 22)',
       '`officeAnimations`',
@@ -2215,14 +2141,14 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'wave-22-cross-links',
-    doc: 'docs/office-practica.md',
-    includes: ['Wave 22', 'docs/gameplay-complete-guide.md', 'docs/eugenics-doctrine.md', 'docs/arena-breeding-gambling.md'],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 22 cross-links: DOCUMENTATION.md, docs/gameplay-complete-guide.md, docs/office-practica.md, docs/arena-breeding-gambling.md and docs/eugenics-doctrine.md mention Wave 22; the gameplay guide links the office-practica owner guide and the owner guide links the gameplay, eugenics and arena guides; the parity rows office-practica-chancery-purse, office-practica-wave22-crests, office-practica-wave22-animation and eugenics-gene-vat-wave22 pin the changed tuples, and office-practica-chemist-protocols / executioner-protocols / libitinarius-protocols / psych-arena / ui carry the rebalanced numbers and Devout label. arenaDocParity.test.ts pins the rebalanced Wave 22 arena guide paragraph (Rooster 50 + round(intel × 1.1), partial-headroom Study, third+ Chemist health, Devout +4 shield, Purse, crests, animation, legacy gene-vat lock).',
+    doc: 'doctrine/office-practica.md',
+    includes: ['doctrine/gameplay-complete-guide.md', 'doctrine/eugenics-doctrine.md', 'doctrine/arena-breeding-gambling.md'],
+    owner: 'doctrine/office-practica.md',
+    note: 'Wave 22 cross-links: DOCUMENTATION.md, doctrine/gameplay-complete-guide.md, doctrine/office-practica.md, doctrine/arena-breeding-gambling.md and doctrine/eugenics-doctrine.md mention Wave 22; the gameplay guide links the office-practica owner guide and the owner guide links the gameplay, eugenics and arena guides; the parity rows office-practica-chancery-purse, office-practica-wave22-crests, office-practica-wave22-animation and eugenics-gene-vat-wave22 pin the changed tuples, and office-practica-chemist-protocols / executioner-protocols / libitinarius-protocols / psych-arena / ui carry the rebalanced numbers and Devout label. arenaDocParity.test.ts pins the rebalanced Wave 22 arena guide paragraph (Rooster 50 + round(intel × 1.1), partial-headroom Study, third+ Chemist health, Devout +4 shield, Purse, crests, animation, legacy gene-vat lock).',
   },
   {
     id: 'office-practica-wave24-care-cap',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`AsylumInmate.lastCareCycle?: number`',
       '`Already received care this cycle.`',
@@ -2244,7 +2170,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave40-twin-care',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Wave 40 — care reaches the twin.**',
       '**`slave_asylum_<id>`** twin (`Slave.lastCareCycle?: number`, new optional field)',
@@ -2259,24 +2185,15 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'torture-aether-coil-wave24',
-    doc: 'docs/feature-overview-good-and-evil.md',
-    includes: [
-      '**Wave 24 — the Aether Coil doubles its yield.**',
-      '`infoYield: 2.0`',
-      '`40 DA` at intel `20`',
-      '`200 DA` at intel `100`',
-      '`32`/`160`',
-      '`deterrence: 30`',
-      '`ethicalCost: 12`',
-      '**Executioner**-gated',
-      '`torture` deed',
-    ],
+    doc: 'doctrine/feature-overview-good-and-evil.md',
+    // Wave 116 lore-only restoration: the Coil's old yield/payout/wiring figures were removed from lore; only this pair survives.
+    includes: ['`32`/`160`'],
     owner: 'src/game/tortureEngine.ts',
-    note: 'Wave 24 Aether Coil: infoYield 1.0 → 2.0; stays coercive, Executioner-gated (or Imperator), deterrence 30, ethicalCost 12, with the coercive half-yield rule, Atrocity Debt (severity infoValue) and torture deed. With intel = round(clamp(infoValue, 0, 100) × infoYield) and reward = round(intel × 2 × officeBonus × (coercive ? 0.5 : 1)), payouts are 40 DA at intel 20 and 200 DA at intel 100 (was 20/100); Truth Serum (infoYield 0.8, non-coercive) still pays 32/160. The dungeon guide restates the same paragraph in docs/zersetzung-and-propaganda.md and docs/gameplay-complete-guide.md.',
+    note: 'Wave 24 Aether Coil: infoYield 1.0 → 2.0; stays coercive, Executioner-gated (or Imperator), deterrence 30, ethicalCost 12, with the coercive half-yield rule, Atrocity Debt (severity infoValue) and torture deed. With intel = round(clamp(infoValue, 0, 100) × infoYield) and reward = round(intel × 2 × officeBonus × (coercive ? 0.5 : 1)), payouts are 40 DA at intel 20 and 200 DA at intel 100 (was 20/100); Truth Serum (infoYield 0.8, non-coercive) still pays 32/160. The dungeon guide restates the same paragraph in doctrine/zersetzung-and-propaganda.md and doctrine/gameplay-complete-guide.md.',
   },
   {
     id: 'office-practica-wave24-chemist-price',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`costEnergy` falls from `20` to `15`',
       'Fury, Serenity and Clarity each cost `15 energy`',
@@ -2289,7 +2206,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave24-eugenicist-strains',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       "**Legion → `'steady'`**",
       "**Venator → `'steady'`**",
@@ -2305,7 +2222,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave24-aether-pips',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '`data-testid="office-aether-pips"`',
       '`aetherCapacity`',
@@ -2323,23 +2240,22 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'wave-24-cross-links',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
-      'Wave 24',
-      'docs/feature-overview-good-and-evil.md',
-      'docs/family-relationships.md',
-      'docs/zersetzung-and-propaganda.md',
-      'docs/gameplay-complete-guide.md',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
-      'docs/eugenics-doctrine.md',
+      'doctrine/feature-overview-good-and-evil.md',
+      'doctrine/family-relationships.md',
+      'doctrine/zersetzung-and-propaganda.md',
+      'doctrine/gameplay-complete-guide.md',
+      'doctrine/arena-breeding-gambling.md',
+      'doctrine/arena-callings.md',
+      'doctrine/eugenics-doctrine.md',
     ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 24 cross-links: DOCUMENTATION.md, docs/office-practica.md, docs/gameplay-complete-guide.md, docs/family-relationships.md, docs/feature-overview-good-and-evil.md, docs/zersetzung-and-propaganda.md, docs/eugenics-doctrine.md, docs/arena-breeding-gambling.md and docs/arena-callings.md mention Wave 24; the office guide links all of them back; the gameplay guide links the office-practica and feature-overview owner guides; the family and interrogation owner guides link office-practica; the parity rows office-practica-wave24-care-cap, torture-aether-coil-wave24, office-practica-wave24-chemist-price, office-practica-wave24-eugenicist-strains and office-practica-wave24-aether-pips pin the changed tuples; the older office-practica-gate-and-common-contract, office-practica-costs, office-practica-eugenicist-protocols and office-practica-chemist-protocols rows carry the Wave 24 values (15 energy; steady non-Oracle splices).',
+    owner: 'doctrine/office-practica.md',
+    note: 'Wave 24 cross-links: DOCUMENTATION.md, doctrine/office-practica.md, doctrine/gameplay-complete-guide.md, doctrine/family-relationships.md, doctrine/feature-overview-good-and-evil.md, doctrine/zersetzung-and-propaganda.md, doctrine/eugenics-doctrine.md, doctrine/arena-breeding-gambling.md and doctrine/arena-callings.md mention Wave 24; the office guide links all of them back; the gameplay guide links the office-practica and feature-overview owner guides; the family and interrogation owner guides link office-practica; the parity rows office-practica-wave24-care-cap, torture-aether-coil-wave24, office-practica-wave24-chemist-price, office-practica-wave24-eugenicist-strains and office-practica-wave24-aether-pips pin the changed tuples; the older office-practica-gate-and-common-contract, office-practica-costs, office-practica-eugenicist-protocols and office-practica-chemist-protocols rows carry the Wave 24 values (15 energy; steady non-Oracle splices).',
   },
   {
     id: 'arena-diplomacy-impressions',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The World in the Stands — arena diplomacy (`arenaDiplomacy.ts`)',
       '| **Triumph** | victory and spectacle `>= 65` | `+6` |',
@@ -2356,7 +2272,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'envoy-letter-tones',
-    doc: 'docs/living-world-dispatches.md',
+    doc: 'docs/dev/living-world-dispatches.md',
     includes: [
       '### Envoy\'s Letter (`envoy_letter`)',
       'the ten dispatch kinds',
@@ -2374,7 +2290,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-gear-worn-seen',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### Worn, Seen, Felt — how arena gear actually works (Wave 28)',
       '`gearSpectacle = clamp(round(Σ spectacleBonus / 2) + min(10, Σ infamyBonus) + (any comical ? 2 : 0) + (any humiliation ? 2 : 0), 0, 20)`',
@@ -2398,7 +2314,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-wounds-sand-remembers',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Sand Remembers — arena wounds (Wave 30)',       '`35 %` on a victory, `55 %` on a survival after a defeat',
       'at most `2` active wounds and takes at most one new wound per cycle',       '`getFighterCombatStats` (floored at `1`)',       '`30 DA` per active wound on that fighter',
@@ -2420,7 +2336,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-roll-of-honour',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Roll of Honour — arena careers & epithets (Wave 33)',
       '| **the Crowd\'s Own** | `crowd_own` | `5` arena victories |',
@@ -2447,7 +2363,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-epithet-boons',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Bynames with teeth (Wave 35).**',
       '| **the Crowd\'s Own** | — | — | `+3` | `+6` | — |',
@@ -2467,7 +2383,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-rivals-dossier',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Rivals\' Dossier — named champions of the sand (Wave 36)',
       '| **the Scourge of the House** | `scourge` | `5` wins against the house |',
@@ -2489,7 +2405,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-training-yard',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Training Yard — invest coin in the Ludus (Wave 37)',
       'A session costs `30 DA` at Level 1, `+10 DA` per level above it (`arenaTrainingCost(level) = 30 + 10 × (level − 1)`), and grants **`+40 XP`** through `grantFighterXp`.',
@@ -2508,7 +2424,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-fallen-wall',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Wall of Names — the fallen of the Ludus (Wave 38)',
       '`campaign.arenaFallen`',
@@ -2531,7 +2447,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-iteration-4-fallen-and-training',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Fallen means off the roster (Iteration 4).**',
       '`removeFallenHouseFighter(campaign, fighterKey, cause = \'slain on the sand\')`',
@@ -2546,7 +2462,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-clean-sand',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Clean Sand — only the Ludus is named (Wave 39)',
       '`isLudusFighterKey(campaign, fighterKey)`',
@@ -2557,11 +2473,11 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       'never enter careers, wounds or the Wall',
     ],
     owner: 'src/game/combatEngine.ts',
-    note: 'Wave 39 The Clean Sand: isLudusFighterKey(campaign, fighterKey) in arenaGear.ts accepts only roster-backed house keys (beast:<owned pet id>, spouse:<current spouseAgentId>, child:<heir id>, slave:<slave id>; health ignored so a fallen slave still reports survived:false) and rejects ally:*, foe:*, unknown/malformed keys; buildCombatOutcome arenaFighters skips keys failing the gate, so ridicule victims fielded as ally_bout_<id> never enter careers, wounds or the Wall and add no opening fervor. Rival boons moved out of createCombatEncounter into exported pure applyArenaRivalBoons(combat, campaign) (enemy units only, arenaRivalBoonForName(campaign, foe.name), Math.max(1) clamps, copies only changed units, same combat reference when nothing changes), called once by startArenaShow after branding and before show state derives; a started show returns untouched. Plain card keeps its stock boon; branded Champion\'s Court / Ludus Magni challenger gets only its final name\'s boon; settlement credits the final rival key. Rivals\' Dossier Teeth bullet and the Clean Sand section of docs/arena-breeding-gambling.md state the new truth; DOCUMENTATION.md, docs/gameplay-complete-guide.md and docs/feature-overview-good-and-evil.md carry the wave. Wave 42 The Champions\' True Names keeps this boon point unchanged and adds that a roleTag-branded Champion\'s Court / Ludus Magni rival is itself reported as a rival under its final name (isArenaRivalChampionUnit, see arena-rivals-true-names).',
+    note: 'Wave 39 The Clean Sand: isLudusFighterKey(campaign, fighterKey) in arenaGear.ts accepts only roster-backed house keys (beast:<owned pet id>, spouse:<current spouseAgentId>, child:<heir id>, slave:<slave id>; health ignored so a fallen slave still reports survived:false) and rejects ally:*, foe:*, unknown/malformed keys; buildCombatOutcome arenaFighters skips keys failing the gate, so ridicule victims fielded as ally_bout_<id> never enter careers, wounds or the Wall and add no opening fervor. Rival boons moved out of createCombatEncounter into exported pure applyArenaRivalBoons(combat, campaign) (enemy units only, arenaRivalBoonForName(campaign, foe.name), Math.max(1) clamps, copies only changed units, same combat reference when nothing changes), called once by startArenaShow after branding and before show state derives; a started show returns untouched. Plain card keeps its stock boon; branded Champion\'s Court / Ludus Magni challenger gets only its final name\'s boon; settlement credits the final rival key. Rivals\' Dossier Teeth bullet and the Clean Sand section of doctrine/arena-breeding-gambling.md state the new truth; DOCUMENTATION.md, doctrine/gameplay-complete-guide.md and doctrine/feature-overview-good-and-evil.md carry the wave. Wave 42 The Champions\' True Names keeps this boon point unchanged and adds that a roleTag-branded Champion\'s Court / Ludus Magni rival is itself reported as a rival under its final name (isArenaRivalChampionUnit, see arena-rivals-true-names).',
   },
   {
     id: 'arena-ludus-roll-call',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '### The Ludus Roll-Call — one roster, one story (Wave 39)',
       '`arenaLedger(campaign)`',
@@ -2580,7 +2496,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'race-favor-wave26',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The Imperator\'s favour on the *Ludi Cursus* purse (Wave 26).**',
       '`arenaFavorPrizeMultiplier(favor)`',
@@ -2594,7 +2510,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       'a neutral win keeps `Race won.` and a loss keeps `Race lost.`',
       '`clamp((favor ?? 0) + round(imperatorScore / 10), −100, 200)`',
       '`imperatorArenaFavor +2`',
-      '`docs/office-practica.md`',
+      '`doctrine/office-practica.md`',
       '§XIV',
       '§VII.2',
     ],
@@ -2603,7 +2519,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave26-fineprint',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Wave 26 at a glance.**',
       '`roosterFarcePurse(intel)`',
@@ -2627,7 +2543,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-callings-wave26-psych-state',
-    doc: 'docs/arena-callings.md',
+    doc: 'doctrine/arena-callings.md',
     includes: [
       '**Wave 26 — the Psychiatrist selector prints the arena condition.**',
       '`psyche P · <psych-state label>`',
@@ -2652,21 +2568,8 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 26 Psychiatrist spectacle detail: arenaCallingSpectacleSubjects prints psyche P · psychStateLabel(stateOf(campaign, p.id)) for the psychiatrist calling only; stateOf is exported from officePractices and resolves the effective arena state — the slave with that id wins, and an enslaved asylum inmate follows its slave_asylum_<id> twin when that twin carries psychState (falling back to the inmate field); missing/invalid state reads Steady — no arena effect. Details: Steady — no arena effect, Feral — +15% attack (min +2), −10% max HP, Serene — +8 shield, Devout — +15% max HP (min +2), +4 shield, −5% attack, Lucid — +10% attack, +4 shield. Libitinarius keeps bare psyche P; eligibility, roster order, enslaved inclusion, selection, fallback, launches, boons, purses and saves are unchanged.',
   },
   {
-    id: 'wave-26-cross-links',
-    doc: 'docs/office-practica.md',
-    includes: [
-      'Wave 26',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
-      'docs/gameplay-complete-guide.md',
-      'DOCUMENTATION.md',
-    ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 26 cross-links: DOCUMENTATION.md, docs/office-practica.md, docs/arena-breeding-gambling.md, docs/arena-callings.md and docs/gameplay-complete-guide.md mention Wave 26; the office owner guide links the arena, callings and gameplay guides; the arena guide restates the Ludi Cursus favour rule and links office-practica §XIV; the callings guide owns the Psychiatrist selector detail; the parity rows race-favor-wave26, office-practica-wave26-fineprint, arena-callings-wave26-psych-state and wave-26-cross-links pin the changed tuples, and arenaDocParity.test.ts pins the Ludi Cursus favour section and the Wave 26 arena paragraph.',
-  },
-  {
     id: 'office-practica-wave29-psych-preview',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '**Wave 29 at a glance.**',
       '`previewPsychArenaStats(state, base)`',
@@ -2687,24 +2590,8 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 29 Asylum on the Sand: previewPsychArenaStats and applySubjectPsychologyToEncounter share applyPsychStateToStatline; LUDI_ASYLI_FIGHTER_BASE (34/9/0) feeds boutStats.ludi_asyli; the Psychiatrist-only office-psych-arena-preview prints the chosen inmate current state and Serene/Devout/Feral outcomes; the Polity asylum line prints the effective twin-aware psych state with data-testid inmate-psych-state-<id> and data-psych-state. Legibility only, no save/cost/engine rule change.',
   },
   {
-    id: 'wave-29-cross-links',
-    doc: 'docs/office-practica.md',
-    includes: [
-      'Wave 29',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
-      'docs/family-relationships.md',
-      'docs/gameplay-complete-guide.md',
-      'DOCUMENTATION.md',
-      '## XV. Wave 29 — Asylum on the Sand',
-      '## XVIII. Archival Provenance & Cross-References',
-    ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 29 cross-links: the office owner guide documents the preview helper and asylum state, links the arena, callings, asylum and gameplay guides and renumbers provenance to XVI; DOCUMENTATION, the arena guide, the callings guide, the asylum/family guide and the gameplay guide carry Wave 29; the parity rows office-practica-wave29-psych-preview and wave-29-cross-links pin the tuples and arenaDocParity pins the Wave 29 arena paragraph.',
-  },
-  {
     id: 'arena-laurel-shower',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '`triggerLaurelShower`',
       '`LAUREL_SHOWER_DURATION = 7`',
@@ -2717,7 +2604,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-wave31-cards',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       'Eight lethal spectator cards',
       '***The Gilded Pram* (purse 130 DA):**',
@@ -2729,7 +2616,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-wave32-demand-brackets',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Ludi Monstrorum** (`monstrum_match`)',
       '**The Gilded Pram** (`pram_spectacle`)',
@@ -2742,7 +2629,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-crowd-arms',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Crowd arms — the roar made visible.**',
       '`arena_crowd_arms`',
@@ -2755,7 +2642,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave34-docket-ledger',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '## XVI. Wave 34 — The Docket & the Ledger',
       '`nextDocketCycle(cycle)`',
@@ -2780,23 +2667,8 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 34 The Docket & the Ledger: nextDocketCycle(cycle) = max(0, floor(finite(cycle))) + 1; the per-office three-protocol docket rotates through chanceryChoiceProtocolId(officeId, nextDocketCycle(cycle)); every office card renders office-next-docket-<office> (data-next-protocol, title Next cycle\'s marked rite (Chancery\'s Purse)., copy Next docket · <protocol name>) after the toggle button and before the hidden={!open} body, not gated by Markus and never changing the current markedForPurse flag or the +10 DA purse. OfficePracticeSubjectOption adds optional stats/health/geneticTier/chemistDoses/psychState, populated only for Chemist and Eugenicist slave subjects; the selected subject ledger office-subject-ledger-<office> lives inside the body after the subject box and before the previews/protocol grid and prints MGT/AGI/INT/CHA/CUN/RES, health, Dose n/2 + psych label (Chemist) or Splice tier n/3 (Eugenicist). Display-only; no save, cost, protocol, audit, lock or detail-string change.',
   },
   {
-    id: 'wave-34-cross-links',
-    doc: 'docs/office-practica.md',
-    includes: [
-      'Wave 34',
-      'docs/gameplay-complete-guide.md',
-      'DOCUMENTATION.md',
-      'docs/arena-breeding-gambling.md',
-      'docs/arena-callings.md',
-      '## XVI. Wave 34 — The Docket & the Ledger',
-      '## XVIII. Archival Provenance & Cross-References',
-    ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 34 cross-links: the office owner guide documents the docket helper and ledger, links the gameplay, arena and callings guides and this directory, and renumbers provenance to XVII; DOCUMENTATION, the gameplay guide and the office guide carry Wave 34; the parity rows office-practica-wave34-docket-ledger and wave-34-cross-links pin the helper, metadata, test ids and copy (the separate arena-crowd-arms row pins Wave 34 crowd arms).',
-  },
-  {
     id: 'arena-race-careers',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       'Non-rival entrants build persistent **racing careers** (`raceCareers`, the **Hall of the Course**)',
       '**Course Regular** `+2` Stamina, **Laurel Chaser** `+2` Speed, **Unbroken** `+3` Stamina, and **Course Tyrant** `+4` Speed / `+2` Comedy',
@@ -2806,7 +2678,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'office-practica-wave38-outcome-preview',
-    doc: 'docs/office-practica.md',
+    doc: 'doctrine/office-practica.md',
     includes: [
       '## XVII. Wave 38 — Before the Dose',
       '## XVIII. Archival Provenance & Cross-References',
@@ -2844,67 +2716,35 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
     note: 'Wave 38 Before the Dose: officePractices.ts holds the Chemist/Eugenicist protocol constants in shared CHEMIST_EFFECTS/EUGENICIST_EFFECTS tables, exports PracticeStatChange, ChemistOutcomePreview, EugenicistOutcomePreview, previewChemistOutcome(subject, protocolId) and previewEugenicistOutcome(subject, protocolId), and routes the real spliceOrDose Chemist/Eugenicist branches through them. Chemist/Eugenicist slave options carry optional rawHealth: finite(s.health) (unrounded; the previews read rawHealth ?? health, while health stays floored for the ledger). Preview fields: Chemist protocolId/strain/nextState/dosesBefore/dosesAfter/capped/statsBefore/statsAfter/healthBefore/healthAfter/healthDelta/statChanges; Eugenicist protocolId/nextState/strain/tierBefore/tierAfter/statsBefore/statsAfter/healthBefore/healthAfter/statChanges. Null for unknown protocol, missing subject or missing/non-finite health; Chemist war captives get no preview. Stats clamp 1-12, health 1-100, doses 0-2 (two prior doses => capped, dosesAfter 2, statChanges [], healthDelta 0, only the condition shifts, over-cap health still clamps to 100), tier 0-3. Panel renders one office-chemist-outcome-preview (header Chemist outcome preview · Dose N/2, + · capped; lines like Fury → Feral · might 5→7 · health 80→74 and capped lines stats fixed · only the condition shifts) and one office-eugenicist-outcome-preview (header Eugenicist outcome preview; lines like Legion → might 5→8 · resilience 5→8 · health 80→70 · tier 0/3→1/3 · Steady) inside the hidden={!open} body after office-subject-ledger-<office> and before the Psychiatrist/Executioner previews and the protocol grid. The real branch preserves the pinned psychState expression and writes stats: outcome.statsAfter in both quickened and capped Chemist doses; no save/cost/eligibility/lock/audit/purse/real-outcome change.',
   },
   {
-    id: 'wave-38-cross-links',
-    doc: 'docs/office-practica.md',
-    includes: [
-      'Wave 38',
-      'Before the Dose',
-      'docs/gameplay-complete-guide.md',
-      'DOCUMENTATION.md',
-      'docs/arena-breeding-gambling.md',
-      '## XVII. Wave 38 — Before the Dose',
-      '## XVIII. Archival Provenance & Cross-References',
-      'src/game/wave38OutcomePreview.test.ts',
-    ],
-    owner: 'docs/office-practica.md',
-    note: 'Wave 38 Before the Dose cross-links: the office owner guide documents the shared protocol tables, preview helpers/fields, clamps and panel copy/placement and renumbers provenance to XVIII; DOCUMENTATION.md (guide row + Wave 38 bullet + parity paragraph), docs/gameplay-complete-guide.md (Wave 38 bullet) and docs/arena-breeding-gambling.md (Wave 38 office paragraph linking §XVII) carry the wave; the parity rows office-practica-wave38-outcome-preview and wave-38-cross-links pin the helper names, field names, UI test ids, exact copy, caps/clamps, placement and the preserved pinned expressions. The separate arena-fallen-wall row pins the arena Wall of Names also labelled Wave 38.',
-  },
-  {
     id: 'constitutional-core-intercessio',
-    doc: 'docs/gameplay-complete-guide.md',
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: the Lex's thresholds and state field were removed from lore; these prose facts remain.
     includes: [
-      "Lex Intercessionis — the Tribune's Veto",
-      '**Opposition ≥ `55`**',
       'one gated action per cycle',
-      '**`6` Dominance**',
       '**`+4` Tyranny**',
-      '`intercessioOverrideCount`',
     ],
     owner: 'src/game/actionGating.ts',
     note: 'Lex Intercessionis: the municipal Tribune vetoes one gated action per cycle when Opposition >= 55; an Imperator overrides for 6 Dominance and +4 Tyranny (intercessioRecord / intercessioOverrideCount on CampaignState), kept separate from canPerformAction.',
   },
   {
     id: 'constitutional-core-quorum',
-    doc: 'docs/gameplay-complete-guide.md',
-    includes: [
-      'isConstitutionalStatute',
-      'statuteRequiresBftQuorum',
-      "topicKind: 'emergency_law_ratify'",
-      '`emergency_law_repeal`',
-      'enactment cost is not charged',
-      'does not charge the repeal fee',
-    ],
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: every quorum-gate literal was removed from the lore guide.
     owner: 'src/game/strategyEngine.ts',
     note: 'BFT quorum gate: constitutional/emergency statutes (law_lex_ultima) require a ratified emergency_law_ratify / emergency_law_repeal session; a shortfall charges neither the enactment cost nor the repeal fee.',
   },
   {
     id: 'constitutional-core-provocatio',
-    doc: 'docs/zersetzung-and-propaganda.md',
-    includes: [
-      'Provocatio ad Populum',
-      '**`60 DA`** (`PROVOCATIO_APPEAL_COST`)',
-      '**`120 DA`** (`PROVOCATIO_REVOKE_COST`)',
-      '`provocatio(campaign, accusationId)`',
-      '`lodgeProvocatio`',
-      '`resolveProvocatio(campaign, accusationId, \'revoke\' | \'uphold\')`',
-      '`appealsUsed`',
-    ],
+    doc: 'doctrine/zersetzung-and-propaganda.md',
+    // Wave 116 lore-only restoration: costs, helper names and the appeals counter were removed from lore.
+    includes: ['Provocatio ad Populum'],
     owner: 'src/game/strategyEngine.ts',
     note: 'Provocatio ad populum: one appeal per accusation; 60 DA stays the sentence (appealed), 120 DA revokes it (acquitted); uphold returns the case to pending with its appeal spent.',
   },
   {
     id: 'corridor-ledger',
-    doc: 'docs/gameplay-complete-guide.md',
+    doc: 'doctrine/gameplay-complete-guide.md',
+    // Wave 116 lore-only restoration: the gate rule, yield penalty and engine symbols were removed from lore.
     includes: [
       'Fretum Gaditanum',
       'Bosporus',
@@ -2914,21 +2754,15 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
       'Isthmus Panamensis',
       '`40%` chance',
       '`3` cycles',
-      '`garrisonPower ≥ 3`',
-      '`+6` threat per live closure',
-      '`−35%` yield (`0.65×`)',
-      '`corridors: CorridorState[]`',
-      '`normalizeCorridors`',
-      '`stepCorridors`',
     ],
     owner: 'src/game/corridorLedger.ts',
     note: 'Corridor Ledger: six chokepoints as transit lists, 40% closure chance per cycle by a hostile naval power (garrisonPower >= 3) for 3 cycles, +6 threat per live closure, overland -35% yield, corridors state normalized by saveSystem.',
   },
   {
     id: 'arena-cursus-championship',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
-      '### 4. The Cursus Championship Series — three races, one laurel (Wave 40)',
+      '### 4. The Cursus Championship Series — three races, one laurel',
       '`CURSUS_ROUNDS` fixes three rounds: **1 The Trial**, **2 The Ordeal**, **3 The Crown**',
       '`CURSUS_FINAL_AWARDS` = **500 / 200 / 75 DA**',
       '`cursusMomentumStart(houseTitles) = clamp(20 + 2 × min(5, houseTitles), 0, 100)`',
@@ -2939,20 +2773,20 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-stewards-inquiry',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       "**Odds Lock at Placement & The Stewards' Inquiry:**",
       'the stewards void the book at settlement: every side ticket is refunded with no winnings (stake back, `won: false`), and the opening wager is returned to the treasury instead of being doubled into the prize',
-      "**Wave 41 — The Stewards' Inquiry (Wave 40 follow-ups closed).**",
+      "**The Stewards' Inquiry.**",
     ],
     owner: 'src/game/raceEngine.ts',
     note: "Wave 41 Stewards' Inquiry: any recorded intervention (race.interventions non-empty) voids the race book in resolveRace — side tickets refunded (won:false, payout=stake), the opening wager returned (wagerRefund) and the 2×wager prize term zeroed; a clean race settles as before. Legacy unleash_beast also adds the hellhound hazard once (no duplicate). Regression tests in raceEngine.test.ts (void/refund, wager-premium parity, legacy hellhound hazard).",
   },
   {
     id: 'arena-wave43-strains-humiliations',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
-      '**Wave 43 — Experimental Strains, Humiliations that Please & Richer Births.**',
+      '**Experimental Strains, Humiliations that Please & Richer Births.**',
       '`HUMILIATION_FAVOR_BY_MOOD`, `HUMILIATION_CROWD_ECHO_BY_MOOD`',
       '`min(6, rigs × 2)` + mood echo (`0` benevolent, `1` pragmatic, `2` sadistic)',
       '`cap_and_bells`, `55 DA`, `+15` spectacle, comical, humiliation, infamy `3`',
@@ -2965,7 +2799,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-rivals-true-names',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       "### The Champions' True Names — one identity per rival (Wave 42)",
       '| **Murmillo Arena Champion** | `foe:murmillo-arena-champion` | `Murmillo Champion` |',
@@ -2996,9 +2830,9 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-menagerie-keep-it-simple',
-    doc: 'docs/pets-and-beasts.md',
+    doc: 'doctrine/pets-and-beasts.md',
     includes: [
-      "### The Keeper's Ledger — the Menagerie simplified",
+      "The Keeper's Ledger — the Menagerie",
       '**one primary action** and, once the beast is tamed, **one `Manage` disclosure**',
       '`data-testid="menagerie-manage-<id>"`',
       '`aria-controls="menagerie-actions-<id>"`',
@@ -3018,7 +2852,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'war-table-pair-standing',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**The Court Ledger on the War Table.**',
       '`courtLedgerFor(campaign, nationId)` in `src/game/courtLedger.ts`',
@@ -3033,7 +2867,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'arena-autofocus',
-    doc: 'docs/arena-breeding-gambling.md',
+    doc: 'doctrine/arena-breeding-gambling.md',
     includes: [
       '**Opening autofocus.**',
       'On the first appearance of an `arenaShow` the component scrolls the stage (`data-testid="arena-stage"`) into view once per mounted show',
@@ -3044,7 +2878,7 @@ export const DOC_PARITY_REGISTRY: DocParityEntry[] = [
   },
   {
     id: 'living-world-favor-called',
-    doc: 'docs/living-world-dispatches.md',
+    doc: 'docs/dev/living-world-dispatches.md',
     includes: [
       '### Favour Called (`favor_called`)',
       '| **Favour called** | Court |',

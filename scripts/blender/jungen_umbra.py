@@ -804,17 +804,18 @@ HOLO_TILT = math.radians(12.0)
 
 
 def _ring_at(rings, z):
-    """Interpolate a ring tuple by z (rings sorted by z)."""
-    if z <= rings[0][0]:
-        return rings[0]
-    if z >= rings[-1][0]:
-        return rings[-1]
-    for i in range(len(rings) - 1):
-        a, b = rings[i], rings[i + 1]
+    """Interpolate a ring tuple by z; accepts rings sorted either way."""
+    seq = rings if rings[0][0] < rings[-1][0] else rings[::-1]
+    if z <= seq[0][0]:
+        return seq[0]
+    if z >= seq[-1][0]:
+        return seq[-1]
+    for i in range(len(seq) - 1):
+        a, b = seq[i], seq[i + 1]
         if a[0] <= z <= b[0]:
             f = (z - a[0]) / (b[0] - a[0])
             return tuple(a[k] + (b[k] - a[k]) * f for k in range(len(a)))
-    return rings[-1]
+    return seq[-1]
 
 
 def _super_y(ring, x, pad, sign):
@@ -962,6 +963,8 @@ def build_mantle(m):
     for f, tag in ((0.0, "L"), (1.0, "R")):
         pts = [_mantle_point(ri, f, -0.003) for ri in range(len(MANTLE_ROWS))]
         tube("MantleEdgeTrim" + tag, pts, 0.0042, m["gold"], sides=4)
+        p = _mantle_point(2, f, -0.003)
+        ellipsoid("MantleStud" + tag, (0.008, 0.008, 0.008), (p[0] * 0.985, p[1], p[2] + 0.012), m["gold_hi"], segs=8, rings=3)
 
 
 def build_mantle_clasp(m):
@@ -1088,6 +1091,8 @@ def build_arms(m):
     ):
         sh, el, wr = Vector(sh), Vector(el), Vector(wr)
         ellipsoid("ShoulderCap" + tag, (0.063, 0.060, 0.058), tuple(sh), m["basalt"], segs=12, rings=5)
+        cuff("ShoulderRing" + tag, tuple(sh + (el - sh) * 0.22), tuple((el - sh).normalized()),
+             0.0585, 0.0032, m["gold"], major_seg=14, minor_seg=3)
         limb("SleeveUpper" + tag, tuple(sh), tuple(el), 0.058, 0.046, m["basalt"], segs=12)
         ellipsoid("Elbow" + tag, (0.047, 0.047, 0.045), tuple(el), m["basalt"], segs=10, rings=4)
         limb("SleeveFore" + tag, tuple(el), tuple(wr), 0.046, 0.036, m["basalt"], segs=12)
@@ -1160,7 +1165,7 @@ def build_head(m):
     ellipsoid("NoseTip", (0.0095, 0.0078, 0.0078), (0.0, face_y(1.608, 0.0) - 0.008, 1.608), m["skin"], segs=10, rings=4)
     ellipsoid("LipsUpper", (0.0160, 0.0056, 0.0038), (0.0, face_y(1.5940, 0.0) - 0.0010, 1.5948), m["lips"], segs=10, rings=4)
     ellipsoid("LipsLower", (0.0128, 0.0058, 0.0042), (0.0, face_y(1.5865, 0.0) - 0.0006, 1.5862), m["lips"], segs=10, rings=4)
-    ellipsoid("Chin", (0.017, 0.011, 0.010), (0.0, face_y(1.5600, 0.0) + 0.002, 1.5585), m["skin"], segs=10, rings=4)
+    ellipsoid("Chin", (0.016, 0.008, 0.009), (0.0, face_y(1.5600, 0.0) + 0.004, 1.5590), m["skin"], segs=10, rings=4)
 
 
 def build_hair(m):
@@ -1190,11 +1195,18 @@ def build_hood(m):
         tube("HoodEdgeTrim" + tag, pts, 0.0042, m["gold"], sides=3)
 
     seam = [hood_pt(180.0, z, 1.007) for z in (1.530, 1.600, 1.660, 1.710, 1.742)]
-    seam += [(0.0, 0.093, 1.772), (0.0, 0.058, 1.790), (0.0, 0.0, 1.799)]
+    seam += [(0.0, 0.092, 1.770), (0.0, 0.060, 1.786)]
     tube("HoodBackSeam", seam, 0.0030, m["violet"], sides=3)
     for k, i in enumerate((1, 3)):
         x, y, z = seam[i]
         ellipsoid("HoodSeamBead%d" % (k + 1), (0.0052, 0.0052, 0.0052), (x, y, z), m["violet_hi"], segs=8, rings=3)
+    # crown seam ring + gold tip bead
+    ring = []
+    for k in range(18):
+        a = 2.0 * math.pi * k / 18
+        ring.append((0.118 * 1.008 * math.sin(a), -0.024 - 0.134 * 1.008 * math.cos(a), 1.744))
+    tube("HoodCrownTrim", ring + [ring[0]], 0.0036, m["gold"], sides=3)
+    ellipsoid("HoodTipBead", (0.0075, 0.0075, 0.0075), (0.0, 0.0, 1.7935), m["gold_hi"], segs=8, rings=3)
 
 
 # ---------------------------------------------------------------------------

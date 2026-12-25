@@ -200,8 +200,8 @@ Complete task-XX and reply with ≤10 lines + the path.
   the guard is intact.
 - Keep a wave small enough that one focused E2E proves it. If an E2E flakes under
   SwiftShader, fix the test race (wait for real state), do not hand-wave it.
-- Docs are gameplay: update `docs/civic-life-and-quarter.md`,
-  `docs/civic-art-direction.md`, `DOCUMENTATION.md` for new features; docs/parity
+- Docs are gameplay: update `doctrine/civic-life-and-quarter.md`,
+  `docs/dev/civic-art-direction.md`, `DOCUMENTATION.md` for new features; docs/parity
   tests must stay green. Reports under `docs/gamedev-team/` are not top-level
   guides and do not need a DOCUMENTATION directory row.
 

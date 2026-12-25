@@ -105,6 +105,7 @@ import {
   madchenYardStatsLine,
   madchenYardTrainerLine,
 } from '../game/madchenYardStory';
+import { jungenUmbraBlurb, jungenUmbraStatsLine } from '../game/jungenStory';
 import { cityMoodLine, cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
 import { BROKERS_SCALE_COPY, BROKERS_SCALE_NAME } from '../game/worldRites';
 import {
@@ -224,6 +225,7 @@ export interface WorldEntityMetadata {
     | 'Doctrinal Office'
     | 'Aetheric Faith'
     | 'Mädchen Vanguard'
+    | 'Atlantis Jungen'
     | 'Forum Gazette';
   description: string;
   imagePath: string;
@@ -504,6 +506,22 @@ const MARBLE_POS: [number, number] = [4.0, 11.8];
 const LIBITINARIUS_POS: [number, number] = [5.2, 12.45];
 const MARBLE_INTERACT_RADIUS = 4.4;
 
+/**
+ * Wave 113 — the Junge Umbra's shadow post. The Concilium Umbrae has no
+ * separate hall in the world yet; its first visible agent holds the shore
+ * lane at the east flank of the Atlantis Mädchen yard, where the shadow
+ * watches the drill. The 0.84 x 0.7 m dais seats at x 9.36–10.20, z
+ * 11.45–12.15: 0.21 m clear of the yard plinth (x ≤ 9.15) and 0.15 m clear
+ * of the pell arms (x ≤ 9.21), 0.33 m outside the Amphitheatre wall (4.92 m
+ * around 10.2, 6.2), and every corner inside the r = 15.2 island walk mask
+ * around (0, 1) (worst corner r = 15.11).
+ */
+const JUNGEN_UMBRA_SITE = { x: 9.78, z: 11.8 } as const;
+const JUNGEN_UMBRA_MODEL_URL = '/models/jungen_umbra.glb';
+const JUNGEN_UMBRA_NAME = 'Junge Umbra';
+const JUNGEN_UMBRA_SUBTITLE = 'Concilium Umbrae · Shadow-Council Aspirant';
+const JUNGEN_UMBRA_LABEL_COLOR = '#B58AD9';
+
 /** District/venue labels stay visible at any distance; actor labels are close-up only. */
 function isDistrictLabel(title: string): boolean {
   // `^NOCTURNE` matches only the hall's district plate; the Tapster's own
@@ -656,7 +674,7 @@ const OFFICE_CAST_GLB: Partial<
 const OFFICINA_LEDGER_OFFSET: [number, number] = [0.64, 0.52];
 
 // The Illustrated Atlas is driven by the canonical plate catalogue in
-// src/game/artworkCatalog.ts — all 97 plates of the documented archive.
+// src/game/artworkCatalog.ts — all 100 plates of the documented archive.
 
 /** Built family members the 3D household can seat at once (five-child houses use a staggered fan). */
 const RENDERED_HEIRS_LIMIT = 8;
@@ -1162,6 +1180,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       statsLine: madchenYardStatsLine(campaign),
       position: [MADCHEN_DRILLMASTER_WORLD.x, 0, MADCHEN_DRILLMASTER_WORLD.z],
       actionLabel: MADCHEN_YARD_ACTION_LABEL,
+      actionTarget: { kind: 'theater', theater: 'polity' },
+    });
+    // 1j2) The Atlantis Jungen — the Concilium Umbrae's shadow post (W113).
+    // The Junge Umbra watches the Atlantis Mädchen yard from the shore lane at its
+    // east flank; the Blender-built jungen_umbra.glb swaps into the named
+    // slot below. Presence only — no new save field, no new mechanic.
+    list.push({
+      id: 'entity_jungen_umbra',
+      name: JUNGEN_UMBRA_NAME,
+      subtitle: JUNGEN_UMBRA_SUBTITLE,
+      category: 'Atlantis Jungen',
+      description: jungenUmbraBlurb(campaign),
+      imagePath: ASSET_PATHS.loreAtlantisJungenElite,
+      statsLine: jungenUmbraStatsLine(campaign),
+      position: [JUNGEN_UMBRA_SITE.x, 0, JUNGEN_UMBRA_SITE.z],
+      actionLabel: 'Open Civic Dossier',
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
@@ -6578,6 +6612,147 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     // The former static /models/madchen_vanguard.glb hand-off is superseded;
     // the file is retained as archival source, not loaded twice at run time.
 
+    // ==================== 7a8. THE ATLANTIS JUNGEN — JUNGE UMBRA (W113) ====================
+    // The Concilium Umbrae keeps no hall in the city yet; its first visible
+    // agent holds a shadow post on the shore lane at the east flank of the
+    // Atlantis Mädchen yard, watching the blade. The Blender-built jungen_umbra.glb
+    // (public/models/jungen_umbra.glb, 1.72 m as exported, static/unrigged)
+    // swaps into the named slot and replaces the procedural watcher.
+    const jungenPostGroup = new THREE.Group();
+    jungenPostGroup.name = 'jungen_umbra_post';
+    jungenPostGroup.position.set(JUNGEN_UMBRA_SITE.x, 0, JUNGEN_UMBRA_SITE.z);
+
+    const jungenBasaltMat = createSurfaceMat(0x14131c, 0.9, 0.06);
+    const jungenThreadMat = new THREE.MeshBasicMaterial({ color: 0x7b4fa6 });
+    const jungenThreadDarkMat = createSurfaceMat(0x3f2a52, 0.82, 0.08);
+
+    // Low basalt watch-post dais (0.84 × 0.7 m clears the 0.751 × 0.652 m
+    // figure footprint): a shadow-violet thread inlay and a wound spool.
+    const jungenDais = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.7), jungenBasaltMat);
+    jungenDais.position.y = 0.05;
+    jungenDais.castShadow = castShadow;
+    jungenDais.receiveShadow = receiveShadow;
+    jungenPostGroup.add(jungenDais);
+    const jungenThreadInlay = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.014, 0.026),
+      jungenThreadMat,
+    );
+    jungenThreadInlay.position.set(0, 0.106, 0.26);
+    jungenPostGroup.add(jungenThreadInlay);
+    const jungenSpoolCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.1, 8),
+      jungenThreadDarkMat,
+    );
+    jungenSpoolCore.position.set(-0.3, 0.152, -0.24);
+    jungenSpoolCore.castShadow = castShadow;
+    jungenPostGroup.add(jungenSpoolCore);
+    for (const flangeY of [0.104, 0.2] as const) {
+      const flange = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.052, 0.012, 10),
+        jungenThreadMat,
+      );
+      flange.position.set(-0.3, flangeY, -0.24);
+      jungenPostGroup.add(flange);
+    }
+    const jungenSigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), jungenThreadMat);
+    jungenSigil.position.set(0.32, 0.36, -0.26);
+    jungenSigil.scale.set(1, 1.4, 0.4);
+    jungenPostGroup.add(jungenSigil);
+
+    // The Junge: the Blender-built jungen_umbra.glb swaps into this slot.
+    const jungenUmbraSlot = new THREE.Group();
+    jungenUmbraSlot.name = 'jungen_umbra_slot';
+    jungenUmbraSlot.position.set(0, 0.1, 0);
+    jungenUmbraSlot.rotation.y = -1.18;
+    jungenPostGroup.add(jungenUmbraSlot);
+    const jungenUmbraFallback = buildArticulatedHumanoid({
+      archetype: 'councillor',
+      gender: 'male',
+      cloakColor: 0x14131c,
+      armorColor: 0x5c3a72,
+      weaponKind: 'none',
+      crestStyle: 'none',
+      hasHoloHalo: false,
+      scale: 1.34,
+      castShadow,
+      receiveShadow,
+    });
+    jungenUmbraSlot.add(jungenUmbraFallback.root);
+    const jungenUmbraLabel = addStaticLabel(
+      jungenUmbraSlot,
+      'JUNGE UMBRA',
+      JUNGEN_UMBRA_LABEL_COLOR,
+      2.14,
+      JUNGEN_UMBRA_SUBTITLE,
+      0.5,
+    );
+    const jungenUmbraCtrl = createActorAnimController(jungenUmbraFallback, {
+      phaseOffset: 2.35,
+    });
+    jungenUmbraCtrl.update(0, 0, true);
+    asylumActorControllers.push(jungenUmbraCtrl);
+    staticRigs.push(jungenUmbraFallback);
+
+    addInkOutline(jungenPostGroup);
+    attachPickableTo(staticPickables, jungenPostGroup, 'entity_jungen_umbra');
+    scene.add(jungenPostGroup);
+
+    // The Blender-built Junge Umbra (W111/W113, public/models/jungen_umbra.glb)
+    // swaps into the named slot once loaded: the procedural watcher and its
+    // label are removed, the 196-mesh Junge takes the same pick target, the
+    // close-up label is re-added on the unscaled slot (as Flamen does), and
+    // `data-jungen-umbra-loaded="1"` is only set on success (mirrors Flamen).
+    let jungenUmbraDisposed = false;
+    const jungenUmbraLoader = new GLTFLoader();
+    jungenUmbraLoader.load(
+      JUNGEN_UMBRA_MODEL_URL,
+      (gltf) => {
+        if (jungenUmbraDisposed) return;
+        const jungeModel = gltf.scene;
+        jungeModel.name = 'jungen_umbra_glb';
+        jungeModel.position.set(0, 0, 0);
+        jungeModel.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const standard = mat as THREE.MeshStandardMaterial;
+              if (standard && 'envMapIntensity' in standard) standard.envMapIntensity = 0.9;
+            }
+          }
+        });
+        addInkOutline(jungeModel);
+        jungeModel.traverse((child) => {
+          child.userData.entityId = 'entity_jungen_umbra';
+        });
+        jungenUmbraFallback.root.visible = false;
+        const labelIndex = labelSprites.findIndex(
+          (entry) => entry.sprite === jungenUmbraLabel,
+        );
+        if (labelIndex >= 0) labelSprites.splice(labelIndex, 1);
+        jungenUmbraLabel.removeFromParent();
+        jungenUmbraSlot.add(jungeModel);
+        // The close-up label rides the unscaled slot, never the GLB's own transform.
+        addStaticLabel(jungenUmbraSlot, 'JUNGE UMBRA', JUNGEN_UMBRA_LABEL_COLOR, 2.14, JUNGEN_UMBRA_SUBTITLE, 0.5);
+        staticPickables.push(jungeModel);
+        if (runtimeRef.current) {
+          runtimeRef.current.pickableObjects = [
+            ...runtimeRef.current.staticPickables,
+            ...(runtimeRef.current.dynamic?.pickables ?? []),
+          ];
+        }
+        container.setAttribute('data-jungen-umbra-loaded', '1');
+        renderOnceRef.current?.();
+      },
+      undefined,
+      () =>
+        console.warn(
+          'Junge Umbra GLB could not be loaded; the procedural watcher holds the post.',
+        ),
+    );
+
     // ==================== 8. COMBAT VFX MANAGER & DYNAMIC ACTORS LAYER ====================
     const vfxManager = new CombatVfxManager(scene, { maxActive: 64 });
     const dynamicRoot = new THREE.Group();
@@ -8895,6 +9070,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       chanceryMarkusDisposed = true;
       chanceryScribeDisposed = true;
       aetherFlamenDisposed = true;
+      jungenUmbraDisposed = true;
       officeCastDisposed = true;
       libitinariusGlbDisposed = true;
       runtimeRef.current = null;

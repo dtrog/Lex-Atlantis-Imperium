@@ -221,7 +221,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     !selectBlock.includes('campaign.rivalFactions.map((f) => ('),
     'no unfiltered rival list remains in the Zersetzung faction picker'
   );
-  const doc = readFileSync(new URL('../../docs/zersetzung-and-propaganda.md', import.meta.url), 'utf8');
+  const doc = readFileSync(new URL('../../doctrine/zersetzung-and-propaganda.md', import.meta.url), 'utf8');
   assert.ok(doc.includes('A disenfranchised rival cannot be targeted.'), 'docs sentence present');
 }],
 ];

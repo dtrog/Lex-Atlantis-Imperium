@@ -29,7 +29,7 @@ import {
 import { cityMoodLine, cityWarFooting, NO_HOSTILE_WAR_LINE } from './cityChronicle';
 import { verdictBeliefLine } from './propagandaEngine';
 import { createInitialCampaign } from './strategyEngine';
-import type { CampaignState, PolityChronicleEntry, WorldDispatch } from './types';
+import type { CampaignState, DynastyHeir, PolityChronicleEntry, WorldDispatch } from './types';
 
 const PROFILE = {
   name: 'Aurelia Vex',
@@ -918,7 +918,150 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(!actaDiurnaVeteranBlurb(later).includes(verdictBeliefLine(v)!));
   }
 }],
+  ['a landed Jungen strike posts a whispered fifth Acta line naming the target', () => {
+    const clean = actaDiurnaBoard(base);
+    assert.equal(clean.jungenWhisper, null);
+    assert.equal(clean.lines.length, 4);
+    const before = JSON.stringify(base);
+    const struck = withShadowOps(base, [landedStrike()]);
+    const board = actaDiurnaBoard(struck);
+    const whisper = 'A whisper in the Civic Quarter: Marcus the baker is said to have turned on their friends.';
+    assert.equal(board.jungenWhisper, whisper);
+    assert.ok(board.jungenWhisper!.includes('Marcus the baker'), 'the whisper names the target');
+    assert.equal(board.lines.length, 5);
+    assert.equal(board.lines[4], whisper);
+    assert.equal(board.lines[0], clean.lines[0]);
+    assert.equal(board.lines[1], clean.lines[1]);
+    assert.equal(board.lines[3], clean.lines[3]);
+    assert.ok(board.chronicleLine.includes('Marcus the baker'), board.chronicleLine);
+    assert.deepEqual(board.chronicle, { cycle: 12, headline: whisper, clipped: false });
+    assert.ok(board.chronicleLine.includes('cycle 12'));
+    assert.ok(actaDiurnaCrierLine(struck).includes(whisper), 'the crier reads the whisper');
+    assert.equal(actaDiurnaInscription(struck).lines.length, 3, 'the bronze face stays three lines');
+    assert.deepEqual(actaDiurnaBoard(struck), board, 'the board is deterministic');
+    assert.equal(JSON.stringify(base), before, 'the base campaign was not mutated');
+    // A torture whisper has its own voice.
+    const tortured = withShadowOps(base, [
+      landedStrike({
+        id: 'op_torture',
+        targetId: 'pet_p',
+        targetName: 'Brutus',
+        detail: 'Torture: landed against Brutus (pet).',
+      }),
+    ]);
+    assert.equal(
+      actaDiurnaBoard(tortured).jungenWhisper,
+      'A whisper in the Civic Quarter: Brutus is said to have fallen silent.'
+    );
+  }],
+  ['a failed Jungen roll adds no Acta line: the board keeps exactly the four lines it had', () => {
+    const clean = actaDiurnaBoard(base);
+    const failed = withShadowOps(base, [
+      landedStrike({ success: false, detail: 'Zersetzung: slipped against Marcus the baker (citizen).' }),
+    ]);
+    const board = actaDiurnaBoard(failed);
+    assert.equal(board.jungenWhisper, null);
+    assert.equal(board.lines.length, 4);
+    assert.deepEqual(board.lines, clean.lines);
+    assert.deepEqual(board.chronicle, newestActaChronicle(base));
+    assert.deepEqual(newestActaChronicle(failed), newestActaChronicle(base));
+    assert.equal(actaDiurnaCrierLine(failed), actaDiurnaCrierLine(base));
+    // Even a failed roll stamped with a newer cycle adds nothing.
+    assert.deepEqual(actaDiurnaBoard(withShadowOps(base, [landedStrike({ success: false, cycle: 40 })])), clean);
+  }],
+  ['with no Junge record the board is exactly today’s four lines', () => {
+    const civilian = {
+      ...base,
+      dynasty: { ...base.dynasty, heirs: [{ id: 'heir_civ', name: 'Civilian Son' } as unknown as DynastyHeir] },
+    };
+    for (const state of [base, civilian]) {
+      const board = actaDiurnaBoard(state);
+      assert.equal(board.jungenWhisper, null);
+      assert.equal(board.lines.length, 4);
+      assert.deepEqual(board.lines, [board.moodLine, board.warLine, board.chronicleLine, board.dispatchLine]);
+      assert.equal(board.lines.some((line) => /whisper/i.test(line)), false);
+    }
+    assert.deepEqual(actaDiurnaBoard(civilian), actaDiurnaBoard(base));
+  }],
+  ['the Junge’s own chronicle act stands when it names the target; a newer act still leads', () => {
+    const struck = withShadowOps(base, [landedStrike()]);
+    const whisper = 'A whisper in the Civic Quarter: Marcus the baker is said to have turned on their friends.';
+    const targetNamed = withChronicle(struck, [
+      chronicleEntry({
+        id: 'jungen_strike_12',
+        cycle: 12,
+        headline: 'The shadow moved in the Civic Quarter: Marcus the baker turned on his friends',
+        body: '',
+      }),
+      ...base.polityChronicle,
+    ]);
+    const board = actaDiurnaBoard(targetNamed);
+    assert.equal(
+      board.chronicle?.headline,
+      'The shadow moved in the Civic Quarter: Marcus the baker turned on his friends',
+      'the richer city chronicle entry is kept'
+    );
+    assert.equal(board.chronicle?.cycle, 12);
+    assert.equal(board.jungenWhisper, whisper);
+    assert.equal(board.lines.length, 5);
+    assert.equal(board.lines[4], board.jungenWhisper);
+    // A strictly newer chronicle act beats the whisper as the newest headline; the whisper still posts.
+    const newer = withChronicle(struck, [
+      chronicleEntry({ id: 'newer_act', cycle: 13, headline: 'The Senate sits late again' }),
+      ...base.polityChronicle,
+    ]);
+    const newerBoard = actaDiurnaBoard(newer);
+    assert.equal(newerBoard.chronicle?.headline, 'The Senate sits late again');
+    assert.equal(newerBoard.chronicle?.cycle, 13);
+    assert.equal(newerBoard.jungenWhisper, whisper);
+    assert.equal(newerBoard.lines.length, 5);
+    // Same cycle and the chronicle does not name the target: the whisper becomes the newest act.
+    assert.equal(newestActaChronicle(withShadowOps(base, [landedStrike({ cycle: 1 })]))?.headline, whisper);
+    // An undated whisper never displaces a dated chronicle act.
+    const undated = withChronicle(
+      withShadowOps(base, [landedStrike({ id: 'op_undated', cycle: null as unknown as number })]),
+      [chronicleEntry({ id: 'dated', cycle: 3, headline: 'A dated act' })]
+    );
+    assert.equal(actaDiurnaBoard(undated).chronicle?.headline, 'A dated act');
+  }],
 ];
+
+type ShadowOp = {
+  id: string;
+  kind: string;
+  targetId: string;
+  targetName: string;
+  cycle: number;
+  success: boolean;
+  detail?: string;
+};
+
+/** A campaign whose one heir carries a Junge record with the given operations. */
+const withShadowOps = (campaign: CampaignState, operations: ShadowOp[]): CampaignState => ({
+  ...campaign,
+  dynasty: {
+    ...campaign.dynasty,
+    heirs: [
+      {
+        id: 'heir_shadow',
+        name: 'Octavius Vex',
+        jungen: { enrolled: true, trainingCycles: 4, graduated: true, darkness: 40, operations },
+      } as unknown as DynastyHeir,
+    ],
+  },
+});
+
+/** A landed shadow strike operation, shaped as jungeStrike records it. */
+const landedStrike = (over: Partial<ShadowOp> = {}): ShadowOp => ({
+  id: 'jungen_strike_12_heir_shadow_agent_baker_zersetzung_0',
+  kind: 'strike',
+  targetId: 'agent_baker',
+  targetName: 'Marcus the baker',
+  cycle: 12,
+  success: true,
+  detail: 'Zersetzung: landed against Marcus the baker (citizen).',
+  ...over,
+});
 
 
 
@@ -990,7 +1133,7 @@ const KEEP_CLEAR: Box[] = [
 // ---------------------------------------------------------------------------
 
 
-test('actaDiurna.test.ts — 19 cases', async () => {
+test('actaDiurna.test.ts — 23 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

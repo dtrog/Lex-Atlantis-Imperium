@@ -92,6 +92,7 @@ import { hasJungenPotential, JUNGEN_TRAINING_CYCLES } from '../game/jungenEngine
 import { HEIR_BRIBE_COST, HEIR_GIFT_COST } from '../game/heirInteractions';
 import MadchenOperationsPanel from './MadchenOperationsPanel';
 import JungenOperationsPanel, { type JungenPanelResult } from './JungenOperationsPanel';
+import SchoolStrikePanel, { type SchoolStrikeMethod } from './SchoolStrikePanel';
 import FamilyPsychiatristPanel from './FamilyPsychiatristPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
@@ -357,6 +358,12 @@ interface PolityViewProps {
   onRollMadchenBloodlust?: (heirId: string) => void;
   /** Wave 105 — execute any named target (family / pets / citizens) at bloodlust. */
   onExecuteMadchenExecution?: (heirId: string, targetId: string) => { ok: boolean; message: string };
+  /** Wave 114 — the Atlantis Mädchen Strike Palette: assassinate / Zersetzung / torture / humiliate on any target. */
+  onMadchenStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
+  /** Wave 114 — roll the Atlantis Jungen darkness die (6–12, refuses before graduation). */
+  onRollJungeDarkness?: (heirId: string) => void;
+  /** Wave 114 — the Atlantis Jungen take the same four-method Strike Palette as the Mädchen. */
+  onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
   /** Wave 105 — praise, bribe or gift an heir: affinity and mood move. */
   onHeirInteract?: (heirId: string, kind: 'compliment' | 'bribe' | 'gift') => { ok: boolean; message: string };
   /** Wave 107 — the family psychiatrist: engage, dismiss or request a session. */
@@ -564,6 +571,9 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onEnterMadchenBloodRite,
   onRollMadchenBloodlust,
   onExecuteMadchenExecution,
+  onMadchenStrike,
+  onRollJungeDarkness,
+  onJungeStrike,
   onHeirInteract,
   onHireFamilyPsychiatrist,
   onDismissFamilyPsychiatrist,
@@ -4893,10 +4903,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onExecuteExecution={onExecuteMadchenExecution}
             />
 
+            {onMadchenStrike && (
+              <SchoolStrikePanel school="madchen" campaign={campaign} onStrike={onMadchenStrike} />
+            )}
+
             <JungenOperationsPanel
               campaign={campaign}
               onEnrollJungen={onEnrollJungen}
               onTreatJungen={onTreatJungen}
+              onRollJungeDarkness={onRollJungeDarkness}
+              onJungeStrike={onJungeStrike}
             />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}

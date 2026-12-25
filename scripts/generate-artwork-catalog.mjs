@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Generates src/game/artworkCatalog.ts from the canonical plate archive
- * (docs/artwork-gallery.md) and the ASSET_PATHS registry (src/game/data.ts).
+ * (doctrine/artwork-gallery.md) and the ASSET_PATHS registry (src/game/data.ts).
  *
- * Every plate in docs/artwork-gallery.md is parsed into a typed entry so the
+ * Every plate in doctrine/artwork-gallery.md is parsed into a typed entry so the
  * in-game Atlas, Codex and screen banners can address the same catalogue the
  * documentation describes. Run: node scripts/generate-artwork-catalog.mjs
  */
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DOC = path.join(REPO_ROOT, 'docs', 'artwork-gallery.md');
+const DOC = path.join(REPO_ROOT, 'docs', 'dev', 'artwork-gallery.md');
 const DATA = path.join(REPO_ROOT, 'src', 'game', 'data.ts');
 const OUT = path.join(REPO_ROOT, 'src', 'game', 'artworkCatalog.ts');
 
@@ -117,7 +117,7 @@ const body = plates.map((p) => `  {
 
 const out = `/**
  * Canonical Imperial Plate Archive — every artwork plate in \x60src/assets/images\x60,
- * generated from \x60docs/artwork-gallery.md\x60 by \x60scripts/generate-artwork-catalog.mjs\x60.
+ * generated from \x60doctrine/artwork-gallery.md\x60 by \x60scripts/generate-artwork-catalog.mjs\x60.
  *
  * Pure data (no React): the in-game Illustrated Atlas, Codex and per-screen art
  * banners all address this single catalogue so the game artwork matches the

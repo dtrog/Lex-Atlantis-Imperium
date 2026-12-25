@@ -16,7 +16,7 @@ The 2D plates of the Imperial archive have always set the look: black ink, cross
 - **The sound:** the world gets its own hostile mood, **Vigil of Ash** — low, Phrygian, with a filtered crowd swell and distant iron under the music — and the combat mood gets the same hostile breath.
 - **The limits:** this is original, stylised geometry and procedural material, not copied art. The character models are static displays (no rig or animation); the transcription from portrait to model keeps silhouette, palette and iconography, not a literal facial likeness.
 
-![The full-width overview of the living city after a sealed civic duty: crisp ink-edged gothic skyline towers with lit lancets and banners, the palace, the Amphitheatrum and the civic plaza, all beneath the 3D header](screenshots/civic-role-quarter-live.png)
+![The full-width overview of the living city after a sealed civic duty: crisp ink-edged gothic skyline towers with lit lancets and banners, the palace, the Amphitheatrum and the civic plaza, all beneath the 3D header](../docs/screenshots/civic-role-quarter-live.png)
 
 *Live capture (`docs/screenshots/civic-role-quarter-live.png`, 1440 × 1120 top-page clip) from `tests/e2e/civic-role-open-world.mjs`: the **Imperium Overview** after the Citizen duty was sealed. The 3D city is the full-width hero; the dossier, roster and **Civic Role** panel sit below it.*
 
@@ -60,7 +60,7 @@ The plates were read as a style bible — palette, silhouette, motif and composi
 | `lore_sanctuary_aether_1796066304415.jpg` — *Sanctuarium Aetheris* | Gothic lamp-ribs, steam, cyan core-light and the gold/ink machine-religion |
 | `lore_sentient_arena.jpg` — *The Sentient Arena* | The gate's iron teeth, packed cavea, banners, braziers and the cyan scale hologram |
 
-The plate index is in [`docs/artwork-gallery.md`](artwork-gallery.md); the art-direction rules on the game side are the `lex-blender-world-art` and `lex-civic-role-design` skills in `.agents/skills/`.
+The plate index is in [`doctrine/../docs/dev/artwork-gallery.md`](../docs/dev/artwork-gallery.md); the art-direction rules on the game side are the `lex-blender-world-art` and `lex-civic-role-design` skills in `.agents/skills/`.
 
 ## II. The living city — what this pass added
 
@@ -102,7 +102,7 @@ The first topic-level district built on the new east bridge (`SOVEREIGN_BOUNDS.m
 - **The asylum hall.** A marble east wing carries two spire towers, eight barred lancet windows (warm and cyan), a brass-ringed watching-eye sigil over the door, a twin-post archway with cyan lanterns, and crimson banners.
 - **The people.** The **Medicus Animi** (crimson-and-gold councillor rig, pickable as `entity_medicus_animi`), two steel-clad orderlies and three pale-clad inmates stand in the court. All six use animated `ActorAnimController` rigs; the doctor and the building both have dossiers, and the landmark bar gained **Asylum Isle · Medicus Animi**.
 
-![Live capture of Asylum Isle: the Panopticon colonnade and brass mind-ring around the Speculum Mentis, the Medicus Animi and inmates, with the marble hall and spires behind](screenshots/asylum-isle-live.png)
+![Live capture of Asylum Isle: the Panopticon colonnade and brass mind-ring around the Speculum Mentis, the Medicus Animi and inmates, with the marble hall and spires behind](../docs/screenshots/asylum-isle-live.png)
 
 *Live capture (`docs/screenshots/asylum-isle-live.png`, from `tests/e2e/civic-role-open-world.mjs`): the Asylum Isle landmark jump, dossier and canvas are asserted by the E2E.*
 
@@ -120,7 +120,7 @@ The first district built after the W2-C repair pass is **The Marble**, the Libit
 - **Voice & bubble.** `libitinariusLine(remainsCount, lastRite?)` in `src/game/marbleStory.ts` gives three distinct count-aware lines; a compact proximity bubble (`data-testid="marble-bubble"`) appears within 4.4 units of the Libitinarius. There is **no** dossier **♪ Speak** button and **no** TTS call site — `voiceEngine` is unwired and the cast is mute (see *Voices — the TTS engine, not wired* below). `marbleStory.test.ts` covers the lines/bier count/board.
 - **Label LOD (three tiers).** District plates (Basilica, Asylum, Marble, PANEM; and Nocturne from Wave 3) persist at any distance and grow in the overview (`2.8×` beyond 26 m, `1.8×` beyond 16 m); office/venue plates (the four glyph offices, Officina Generis, The Broker's Scale) show within 14 m; every other actor/room plate within 9.5 m. Labels whose centre leaves the canvas safe area (`|NDC.x| ≤ 0.93`, `|NDC.y| ≤ 0.88`) are hidden instead of clipping. That leaves five district signs in `civic-role-quarter-live.png` and only the district's own labels in the Marble capture.
 
-![Live capture of The Marble with three shrouded biers, the columbarium wall, the cyan reading lattice, the brazier and the Libitinarius at the gate](screenshots/marble-live.png)
+![Live capture of The Marble with three shrouded biers, the columbarium wall, the cyan reading lattice, the brazier and the Libitinarius at the gate](../docs/screenshots/marble-live.png)
 
 *Live capture (`docs/screenshots/marble-live.png`, from `tests/e2e/marble-remains.mjs`): seeded with three remains; the Remains board showed all three office-practica lines and `3/3 biers shrouded` before the shot.*
 
@@ -132,7 +132,7 @@ The Eugenicist's pavilion at `(-5.4, 2.7)` was upgraded in place (same entity `e
 - **Bloodline Ledger.** A marble lectern with a brass eagle, open pages, five holo pedigree nodes and four edges — and a new pickable **`entity_bloodline_ledger`** (roster entry *The Bloodline Ledger / Officina Generis · Bloodline Registry*, action **Open Office Practica**). The eugenicist dossier gets a **Read the Bloodline Ledger** button (`world3d-open-bloodline-ledger`) and the selected ledger renders `bloodline-ledger-lines` (≤5 lines, each `bloodline-ledger-line-<id>` + `data-kind`) from `buildBloodlineRegistry` / `bloodlineLedgerLines` in `src/game/bloodlineRegistry.ts`: Trait Standard — ACTIVE or ABOLISHED (+12 Ethical); heirs with **FIT** / **UNFIT — struck through** (crimson CSS line-through; UNFIT spelled out); stock (`Oracle Strain · Tier 2/3 · Lucid`, etc.); and `Vats heated · −3 Aether/cycle · N struck from the roll`. No new save field, no new engine; the panel is a window, not a dashboard.
 - **Magister Generis GLB.** The procedural Registrar was retired; the Blender-crafted **`public/models/magister_generis.glb`** now stands at the lectern (330 objects, 8,244 verts, 15,448 tris, 16 materials, 1.796 m, 557,428 B; audit mesh **pass** / scene **pass**; static, no rig; sha256 `324de882…eab3`). It comes from `scripts/blender/magister_generis.py`, with a 1200² preview at `docs/visuals/character_magister_preview.png` and its own `docs/blender/magister_generis_manifest.json`. Design: thin stooped old clerk in an oxblood cassock, brass head-caliper arc and monocle, a caliper in one hand and a skull-topped ledger in the other, cyan vials at the belt.
 
-![Live capture of Officina Generis: the cyan gene-vat with its beast silhouette, the Magister Generis GLB, the phrenology table, the Bloodline Ledger lectern and the offices landmark view](screenshots/officina-generis-live.png)
+![Live capture of Officina Generis: the cyan gene-vat with its beast silhouette, the Magister Generis GLB, the phrenology table, the Bloodline Ledger lectern and the offices landmark view](../docs/screenshots/officina-generis-live.png)
 
 *Live capture (`docs/screenshots/officina-generis-live.png`, 1440×1260, from `tests/e2e/officina-rites.mjs`): the offices landmark after opening the ledger — Officina Generis with its fifth cyan sigil above the cold gene-vat, the Magister Generis GLB, and the Broker's Scale at lower left. The fresh campaign's ledger lines (ABOLISHED Trait Standard, empty heir/stock rows, cold vats) were asserted from the dossier in the same run, below this scroll-0 clip.*
 
@@ -145,15 +145,15 @@ A new pure module `src/game/worldRites.ts` turns the three player-persona fantas
 - **`whisperOffer(campaign, rivalId)`** at a rival leader: **The Whisper** — *Rumor Seeding* through `applyZersetzung(rivalId,'rival_faction','rumor_seeding')`, gated by the exact Council `canPerformStageGatedAction('zersetzung')` (Custos Umbrae / Speculator / Imperium, hegemon, 60 DA); shows the applied `influence −9` (or the clamped −5 at influence 5) with its before → after, `Shadow +3`, and `60 DA`; clamped chips carry the `world3d-rite-whisper-clamped` note; **Whisper it → Seal the whisper** (two-step confirm).
 - `WorldRitesPanel.tsx` renders `world3d-rite-gutter` / `-sentence` / `-whisper` with `data-status`, action/confirm/cancel buttons, a `world3d-rite-feedback` live region and cancel-on-campaign-move; wrong selection returns `null`. App owns the callbacks (`performWorldSentence`, `performWorldWhisper`, existing `onPerformCivicDuty`), passed to the world via `{...worldRiteCallbacks}`. Audio: `audioEngine.playWhisper()` (two low filtered tones) on the whisper confirm, `playCoins` after the cut, `playSealStamp` + arena horn after the axe. `worldRites.test.ts` (28) + `worldRitesMachine.test.ts` (9) pin applied/clamped engine parity, gates, determinism, the confirm/disarm reducer and focus restore, including the pre-Trial gate.
 
-![Live capture of The Broker's Scale and the Gutter's Cut dossier panel](screenshots/dark-rites-live.png)
+![Live capture of The Broker's Scale and the Gutter's Cut dossier panel](../docs/screenshots/dark-rites-live.png)
 
 *Live capture (`docs/screenshots/dark-rites-live.png`, from `officina-rites.mjs`): the dossier's Gutter's Cut offer scrolled into view — nominal engine deltas `+10 XP · trust −5 · +6 DA`, one-click **Take the cut**, and the sealed Water Rota result verified against the autosave (`DA 460 → 466`). The scale itself is visible in the same run's `officina-generis-live.png` (lower left) and the run's `world3d-dossier` assertion records the Broker's Scale entity.*
 
-![The Sentence panel at the Carnifex's Dais — Public Example on Titus the Captive, READY with nominal +4 Dominance / +2 Tyranny / −4 Ethics / −3 Suspicion / −2 stability chips](screenshots/dark-verb-sentence-live.png)
+![The Sentence panel at the Carnifex's Dais — Public Example on Titus the Captive, READY with nominal +4 Dominance / +2 Tyranny / −4 Ethics / −3 Suspicion / −2 stability chips](../docs/screenshots/dark-verb-sentence-live.png)
 
 *`dark-verb-sentence-live.png`, from `tests/e2e/dark-verbs-full.mjs`: the Imperator sees the war captive and the exact chips; clicking **Pronounce the sentence** arms **Let the axe fall**.*
 
-![The Whisper panel against High Commissioner Astrid Lindholm — Rumor Seeding 60 DA, influence 78 → 69, Shadow +3](screenshots/dark-verb-whisper-live.png)
+![The Whisper panel against High Commissioner Astrid Lindholm — Rumor Seeding 60 DA, influence 78 → 69, Shadow +3](../docs/screenshots/dark-verb-whisper-live.png)
 
 *`dark-verb-whisper-live.png`: after the Sentence, the Whisper is READY against the rival leader; **Whisper it → Seal the whisper** applies −9 influence, +3 Shadow and −60 DA (verified against the autosave).*
 
@@ -171,7 +171,7 @@ The next walkable district is **The Nocturne**, the tavern and vice hall from th
 - **Landmark & dossiers.** New landmark **The Nocturne · Tavern & Vice Domus**, camera `[-8.0, 5.4, 18.4] → [-5.7, 1.85, 12.0]`, ordered after The Marble and before the offices; pickables **`entity_nocturne`** (hall) and **`entity_nocturne_tapster`** (keeper), new category **Vice & Nightlife**, action **Open Tavern & Vice** → Polity. `nocturneStory.ts` (7 tests) builds the live dossier block `nocturne-ledger-lines` (five lines + `nocturne-tapster-quip`): Soma/Nectar/Dust supply, price and quality (or dry), the tap-room licence/regulars/cellar/till, and household alcohol/drug dependence + spouse counters. Missing/corrupt fields fail safe to cold-but-readable copy. A `nocturne-bubble` proximity quip shows within 4.2 m of the hall. No TTS voice is wired for the Tapster or hall (the former dossier Speak mapping was removed; see *Voices — the TTS engine, not wired*).
 - **Proof.** `tests/e2e/nocturne-district.mjs` lands on the landmark, asserts `entity_nocturne`, five live ledger lines (Soma/Nectar/Dust/tap-room/household, no NaN/undefined), the Tapster GLB requested + `data-tapster-loaded="1"`, the Tapster roster dossier, and captures `nocturne-live.png`.
 
-![Live capture of The Nocturne: vaulted tavern hall with columns, crimson banners, bar with copper still and glowing bottles, holo dice, hooded patrons and the Tapster at the bar](screenshots/nocturne-live.png)
+![Live capture of The Nocturne: vaulted tavern hall with columns, crimson banners, bar with copper still and glowing bottles, holo dice, hooded patrons and the Tapster at the bar](../docs/screenshots/nocturne-live.png)
 
 *Live capture (`docs/screenshots/nocturne-live.png`, 1440×1260, from `tests/e2e/nocturne-district.mjs`): The Nocturne at a fresh Citizen campaign — the live ledger reads `Soma — 12 doses · 18 DA`, `Nectar — 6 doses · 35 DA`, `Dust — dry`, a licensed tap-room with 35 regulars, and no household dependence on the ledger.*
 
@@ -185,7 +185,7 @@ The actual ruler finally gets an address. The Storyteller placed the Chancery at
 - **Entities & dossier.** `entity_chancery` (hall), `entity_chancery_markus`, `entity_chancery_scribe` (category **Shadow Chancery**, action **Open the Civic Dossier** → Polity). `chanceryStory.ts` (7 tests) builds `chancery-lines`, `chancery-line-{cursus,legitimacy,lacuna,markus,briefing,door}`, `chancery-markus-line`, `chancery-lacuna-line`: the live 22-seat Cursus (current office/rank/tier), chain of title, Lacuna plaques + Witness Chain count/hash, both Storyteller Markus quotes + clipped `markusBriefing` when present (≤168 chars), and the handle-less door line; fresh = 5 or 6 lines, corrupt state fails safe, cap 6. TTS: no voice is wired for Markus, the hall or the scribe (see *Voices — the TTS engine, not wired*). `jumpToLandmark('chancery') → entity_chancery`; a roster click on any `entity_chancery*` uses the Chancery camera rather than the generic south-east roster orbit.
 - **Proof.** `tests/e2e/chancery-district.mjs`: landmark → `entity_chancery`, Cursus `Civis Atlantis lit at rank 2 of 22 · tier 1`, Lacuna `12 plaques · 0 chiselled`, Markus quote, five–six capped lines, The Margin GLB requested + `data-scribe-loaded="1"`, both Markus and The Margin roster dossiers keep `chancery-lines`; captures `chancery-live.png`.
 
-![Live capture of the Chancery of the Veil: the handle-less basalt door, brass knocker, Cursus Honorum plaques, Lacuna wall, ledger/map desk, seated Markus and The Margin](screenshots/chancery-live.png)
+![Live capture of the Chancery of the Veil: the handle-less basalt door, brass knocker, Cursus Honorum plaques, Lacuna wall, ledger/map desk, seated Markus and The Margin](../docs/screenshots/chancery-live.png)
 
 *Live capture (`docs/screenshots/chancery-live.png`, 1440×1260, from `tests/e2e/chancery-district.mjs`): the Chancery at a fresh Citizen campaign — Civis Atlantis lit at rank 2 of 22 · tier 1, 0 chiselled lacuna plaques, the Witness Chain silent.*
 
@@ -198,7 +198,7 @@ Until Wave 5 every mesh in the city was an untextured colour/emission material. 
 - **What this proves.** (1) The existing 2D artwork can supply usable texture sources: a 134 px crop becomes a readable, glowing rose window with a real `baseColorTexture` and `emissiveTexture`; (2) the pipeline is plain Blender + Pillow + glTF, with source crop rects, hashes, node/tri/image counts and audit in `docs/blender/texture_sources_manifest.json` and `basilica_rose_window_manifest.json`; (3) the runtime can load and dispose embedded GLB textures and a sibling JPG without new libraries. **Still procedural:** all character GLBs, the Civic Quarter, Marble, Nocturne, Chancery and Basilica stone/brass remain colour/emission materials; a second crop pass could turn the candidate files (`scripts/blender/textures/basilica_floor_ring.jpg`, `nocturne_bar_still.jpg`, `cursus_pulvinar_panel.jpg`) into decals, and tiling marble on floors/walls is the next affordability decision.
 - **Proof.** `tests/e2e/texture-decal.mjs` (new) loads the world at the Councils camera, asserts both resources are requested with real transfer sizes, waits for `data-rose-texture-loaded="1"` and `data-marble-texture-loaded="1"`, and captures `docs/screenshots/basilica-rose-textured-live.png` (1440×1260); the GLB/resource sizes are also asserted in `textureDecalAsset.test.ts`. The texture manifest files are `docs/blender/basilica_rose_window_manifest.json`, `docs/blender/texture_sources_manifest.json`, `docs/blender/generated_textures_manifest.json`.
 
-![Live capture of the Basilica rose window decal from the 2D plate and the generated Atlantean marble apse backdrop, behind the brass tracery and spokes](screenshots/basilica-rose-textured-live.png)
+![Live capture of the Basilica rose window decal from the 2D plate and the generated Atlantean marble apse backdrop, behind the brass tracery and spokes](../docs/screenshots/basilica-rose-textured-live.png)
 
 *Live capture (`docs/screenshots/basilica-rose-textured-live.png`, 1440×1260, from `tests/e2e/texture-decal.mjs`): the Councils camera — the 768² rose-window decal (base + emissive) sits behind the 12-spoke brass ring, with the generated dark-marble wall panel behind it; a failure fallback keeps the previous procedural glow.*
 
@@ -219,19 +219,19 @@ Wave 6 expands the map from the Basilica apse to six further surfaces across the
 - **Fallback and tests.** `worldTextures.test.ts` (3 tests) checks the manifest hygiene, JPEG bytes/sha against both provenance manifests and the single-loader wiring. `tests/e2e/texture-expansion.mjs` loads the world, waits for all eight success markers (six Wave-6 + rose + marble) at four landmark cameras, asserts no fallback markers and captures the four screenshots below; a blocked-URL remount sets all seven Wave-6 fallback markers and throws zero console errors. The Wave-5 `data-marble-texture-loaded` gap is also closed (`data-marble-texture-fallback` / `data-rose-texture-fallback` on failure).
 - **Limits.** These are image *surfaces*, not a remade material library: character GLBs, the Civic Quarter, structures and most props remain colour/emission materials. The generated sheets are seamless *attempts* used with gentle repeats (damask 1×2.8; sand 2×2; bronze 2×1; ashlar 2×1; opus 2×1), not tile-verified PBR sets; there are no normal or roughness maps. The opus apron intentionally covers a 2.2 m stretch of the central ley road (its top y = 0.07 clears the road at 0.06). The pulvinar and floor-ring crops remain unused candidates.
 
-![Live capture of The Nocturne with the back-bar still mural, gilded-bronze bar front and damask banners](screenshots/texture-expansion-nocturne-live.png)
+![Live capture of The Nocturne with the back-bar still mural, gilded-bronze bar front and damask banners](../docs/screenshots/texture-expansion-nocturne-live.png)
 
 *Live capture (`docs/screenshots/texture-expansion-nocturne-live.png`, 1440×1260, from `tests/e2e/texture-expansion.mjs`): the Nocturne camera — the cropped back-bar still mural behind the Tapster, embossed bronze on the bar front and oxblood damask on the banners.*
 
-![Live capture of the Amphitheatrum with generated arena sand, blood pools and actors](screenshots/texture-expansion-arena-live.png)
+![Live capture of the Amphitheatrum with generated arena sand, blood pools and actors](../docs/screenshots/texture-expansion-arena-live.png)
 
 *Live capture (`docs/screenshots/texture-expansion-arena-live.png`, 1440×1260): the Amphitheatrum landmark — generated trampled sand over the existing sand top cap, with the blood pools, pennants, spectators and actors untouched.*
 
-![Live capture of the opus-sectile marble apron before the palace steps at the vetting camera](screenshots/texture-expansion-paving-live.png)
+![Live capture of the opus-sectile marble apron before the palace steps at the vetting camera](../docs/screenshots/texture-expansion-paving-live.png)
 
 *Live capture (`docs/screenshots/texture-expansion-paving-live.png`, 1440×1260): the vetting camera — the tinted opus-sectile apron before the palace steps under the player and Examinator.*
 
-![Live capture of The Marble with the basalt-ashlar columbarium wall around the niches](screenshots/texture-expansion-marble-live.png)
+![Live capture of The Marble with the basalt-ashlar columbarium wall around the niches](../docs/screenshots/texture-expansion-marble-live.png)
 
 *Live capture (`docs/screenshots/texture-expansion-marble-live.png`, 1440×1260): The Marble landmark — basalt ashlar blocks around the niche grid, with the shrouded biers, lattice and brazier in front.*
 
@@ -254,15 +254,15 @@ Wave 7 added no new buildings. It measured three things Wave 6 still left unknow
   The same overview under `SWIFTSHADER=1` (no ink outlines) measures 4,041 calls / 203,185 triangles: **3,467 of the 7,508 overview calls (46.2%) are GPU-only outline draws**. This is a recorded baseline, **not** an enforced budget. The report proposes a distance LOD/cull for ink outlines (up to ~3.5k calls), merging/instancing static geometry and coalescing district outlines, with an eventual overview target of ≤4,500 calls. Counts are draw calls/triangles only — no FPS or memory claim is made, and Asylum was not sampled. Evidence: `docs/gamedev-team/wave-7/02-perf-budget.md`, `docs/screenshots/perf-budget-overview-live.png`.
 - **Texture seam audit.** `scripts/blender/textures/seam_audit.py` matched each repeated sheet's edges and rendered 16 seam contact sheets. Only `arena_sand` failed as used (a bright y-wrap step); a `candidates/arena_sand_seamless.jpg` composite (1024², 597,801 B, sha `032a7043…`) passes both axes and was adopted as `public/textures/arena_sand.jpg` (y luma step 12.43 → 0.48). `docs/blender/texture_seams_manifest.json` records before/after metrics and guard rails: never wrap `gilded_bronze` or `basalt_ashlar` on y, keep `marble_opus` safe on both axes, keep `oxblood_damask` at 1×2.8. The `cursus_pulvinar_panel.jpg` crop was evaluated as a 1.3–1.5 m framed fresco (Ludi Cursus pulvinar wall, Basilica nave side or Chancery stair hall) but is **not integrated**. Evidence: `docs/gamedev-team/wave-7/03-texture-depth.md`, `texture-seam-*.png`, `texture-seam-cursus_pulvinar-mock.png`.
 
-![Live capture of the six overview district labels after the Wave-7 legibility gate](screenshots/label-legibility-live.png)
+![Live capture of the six overview district labels after the Wave-7 legibility gate](../docs/screenshots/label-legibility-live.png)
 
 *Live capture (`docs/screenshots/label-legibility-live.png`, 1440×1120): all six district titles are 12 px em at the overview, with no overlaps — Chancery, Basilica, PANEM, Asylum, Nocturne and The Marble are individually readable.*
 
-![Close-up capture of The Nocturne with the 1× label tier and its tavern sign](screenshots/label-legibility-closeup.png)
+![Close-up capture of The Nocturne with the 1× label tier and its tavern sign](../docs/screenshots/label-legibility-closeup.png)
 
 *Live capture (`docs/screenshots/label-legibility-closeup.png`, 1440×1120): the Nocturne camera — district and venue labels stay on the untouched 1× tier (title 14.96 px em); the before/after evidence is in `01-label-gate.md`.*
 
-![Overview capture from the draw-call telemetry E2E](screenshots/perf-budget-overview-live.png)
+![Overview capture from the draw-call telemetry E2E](../docs/screenshots/perf-budget-overview-live.png)
 
 *Live capture (`docs/screenshots/perf-budget-overview-live.png`, 1440×900, scrolled to the canvas): the overview measured for the draw-call baseline — 7,508 calls / 214,841 triangles on the default GPU path.*
 
@@ -286,11 +286,11 @@ Wave 8 built the Aetherium on the southern rim and turned the five Doctrinal Off
 - **Ink-outline budget (W8-C, wired).** `src/components/world3d/inkOutlineBudget.ts` (628 lines, 9 tests) merges every **static** outline into one world-space `LineSegments` bucket (same shared material/renderOrder), hides/detaches the per-mesh line children, and applies a distance LOD with hysteresis (`showBelow 26 m` / `hideBeyond 32 m`) to the outlines that must stay dynamic (animated rigs and async GLBs). The world view now wires it after the scene and async GLB loads. Measured by `world-perf-budget.mjs` after the additions: **overview 5,792 calls** (was 7,508; **−1,716, −22.9%**) / 324,593 tris; **offices 4,001** (was 4,790; −16.5%) / 223,174; arena 1,255; Nocturne 5,093; The Marble 3,279; Chancery 1,034. The overview still exceeds the report's ≤4,500 target because Wave 8 added a district and six character GLBs on top of the Wave-7 baseline — the merge/LOD is a real saving, not a met budget. `data-world-*` telemetry is unchanged. Report `wave-8/04-outline-lod.md`.
 - **Verification.** `npm run lint` clean; `npm run build` clean; full `npm test` **2,148 pass / 0 fail** (new `aetherSanctuaryStory` 6 and `inkOutlineBudget` 9 tests); **14 focused E2Es** pass sequentially — the Wave-7 twelve plus **`aether-sanctuary.mjs`** (landmark → `entity_flamen_aetheris`, board rows, Flamen line, GLB marker, roster `entity_sanctuary_aetheris`, capture `aether-sanctuary-live.png`) and **`office-cast.mjs`** (all five keeper GLBs, chips and dossiers, `office-cast-live.png`). `world-click-pick.mjs` was updated: the new sanctuary/pickables cover the old south-lane ground point, so the open-ground click now uses **`[1.0, 0, 9.1]`** (grid-swept; walk still HUD `MOVE`→`IDLE`). `world-perf-budget.mjs` re-ran against the merged outlines. See `docs/gamedev-team/wave-8/*`.
 
-![Live capture of the Sanctuarium Aetheris: the brass lamp-rib chapel, glowing Aether core, ring pool and Flamen Aetheris](screenshots/aether-sanctuary-live.png)
+![Live capture of the Sanctuarium Aetheris: the brass lamp-rib chapel, glowing Aether core, ring pool and Flamen Aetheris](../docs/screenshots/aether-sanctuary-live.png)
 
 *Live capture (`docs/screenshots/aether-sanctuary-live.png`, 1440×1260, from `tests/e2e/aether-sanctuary.mjs`): the Aether core inside its three gyroscope rings above the pool, the Flamen Aetheris GLB at the lectern, with the plaque and landmark fully in frame.*
 
-![Live capture of the Doctrinal Offices with all five keeper GLBs in their pavilions](screenshots/office-cast-live.png)
+![Live capture of the Doctrinal Offices with all five keeper GLBs in their pavilions](../docs/screenshots/office-cast-live.png)
 
 *Live capture (`docs/screenshots/office-cast-live.png`, 1440×1260, from `tests/e2e/office-cast.mjs`): all five keepers in their pavilions — the rebuilt Magister Generis, the masked Chemist, the mirror-bearing Psychiatrist, the 2.13 m Executioner and the Libitinarius at the right; all five chips and dossiers were asserted in the same run.*
 
@@ -301,7 +301,7 @@ Wave 9 gave the three economic instruments a home inside the 3D world after the 
 - **Officina Scientiae — Research Window** (Archivist: Archivist, Scientist, Chemist, Psychiatrist, Eugenicist, Libitinarius): shows `N/11` researched and opens the existing `TechTreeModal` ("Four Lanes of the Imperium"). **Legation Licences — Tech Exchange** (Envoy: Diplomat, Secret Agent, Custos Umbrae, Speculator Civitatis): lists allied, unowned, prerequisite-ready techs at the existing 70% licence price and calls `exchangeTech` (including +3 Doctrine Spread to the ally). **Port Ledger — AMS Trade Corridors** (Steward: Debt Collector, Consiliarius Integritatis, Imperator): shows active routes and net DA/cycle, the best open lane from `listOpenableTradePairs` + `computeRouteEconomics`, and opens it for 200 DA or maximises affordable corridors. All other roles see every card locked with its role hint. The pure module `src/game/civicInstruments.ts` (5 tests) derives every option and preview; the App callbacks use the existing engines, so research, licences and routes persist through the autosave.
 - **Evidence.** `tests/e2e/civic-instruments.mjs` proves Scientist→Archivist research (`0→2`), Diplomat→Envoy licensing (`Doctrinal Kernel — 182 DA`, DA `2000→1818`) and Debt Collector→Steward trade (routes `1→2`, DA `2000→1800`, best lane `+71 DA/cycle`), with the other two cards locked in each state. Capture below. The active instrument is also announced by `data-testid="civic-instrument-active"` and the inline result by `civic-instrument-message`.
 
-![Live capture of the Civic Instruments panel as Steward: Port Ledger active, Research Window and Tech Exchange locked behind their roles](screenshots/civic-instruments-live.png)
+![Live capture of the Civic Instruments panel as Steward: Port Ledger active, Research Window and Tech Exchange locked behind their roles](../docs/screenshots/civic-instruments-live.png)
 
 *Live capture (`docs/screenshots/civic-instruments-live.png`, 1440×900, from `tests/e2e/civic-instruments.mjs`): the Steward view after opening the richest new corridor — Port Ledger is active, the two neighbouring cards are locked with the office families that unlock them, and the result line reports the 200 DA corridor.*
 
@@ -312,11 +312,11 @@ At **Magistrate+** the **War Table** is in the nav again, with its Global Strate
 - **Evidence.** `tests/e2e/war-table-return.mjs` boots a Magistrate+ campaign, asserts the War Table nav item and both launch buttons (`Launch 3D AP Tactical Siege`, `Assassinate Chief Regulator (3D AP)`), captures the table, launches a 3D AP Siege and finds `CombatArena3D` with `Bastion Enforcer` and `Regulatory Siege Turret`; two captures below.
 - **Verification (Waves 9–10).** `npm run lint` clean; `npm run build` clean; full `npm test` **2,158 pass / 0 fail**; **16 focused E2Es** pass sequentially (14 plus `civic-instruments.mjs` and `war-table-return.mjs`).
 
-![Live capture of the restored Global Strategic War Table at Magistrate+](screenshots/war-table-return-live.png)
+![Live capture of the restored Global Strategic War Table at Magistrate+](../docs/screenshots/war-table-return-live.png)
 
 *Live capture (`docs/screenshots/war-table-return-live.png`, 1440×900, from `tests/e2e/war-table-return.mjs`): the restored War Table — global map, Court Ledger, Court Ledger pair standing, the 3D AP launch buttons and the War Table tabs.*
 
-![Live capture of the 3D AP Siege opened from the War Table on the Amphitheatrum tactical grid](screenshots/war-table-siege-live.png)
+![Live capture of the 3D AP Siege opened from the War Table on the Amphitheatrum tactical grid](../docs/screenshots/war-table-siege-live.png)
 
 *Live capture (`docs/screenshots/war-table-siege-live.png`, 1440×900, from `tests/e2e/war-table-return.mjs`): a foreign `siege` launch reaching `CombatArena3D` — the Imperial Tactical Siege grid with the Bastion Enforcer and Regulatory Siege Turret present.*
 
@@ -329,11 +329,11 @@ The deterministic engine runs **before** the curtain: `onHybridBreedSentient` / 
 - **Evidence.** `tests/e2e/eugenics-cinematic.mjs` boots a seeded campaign (Genetic Splicing researched, a tamed Molossian Hound and Caspian Panther, a slave and an heir), then proves **Hybrid w/ Slave** (Aelia the Bound → Sentient Hybrid `Brutus × Aelia`), **Hybrid w/ Heir** (Caius Corvus → `Brutus × Caius`) and **Cross-Breed** (`Chimera Brutus/Nox`, no fallen card), including autosave persistence of the hybrids/chimera, the costs and the consumed slave/heir. `src/game/eugenicsCinematic.test.ts` pins the four phases, cards, phase timings, App wiring and E2E coverage. The 15 s CDP transport timeout is retried (`evaluateRetry`) because a fresh 3D scene can stall a single evaluate; the shadow map is 1024² for the same reason.
 - **Captures.** `docs/screenshots/eugenics-fallen-live.png` and `docs/screenshots/eugenics-progeny-live.png`, both 1440×900, taken by the E2E at the fallen beat (after the card rises) and 900 ms after birth.
 
-![The Fallen beat of the Eugenecist's Frankenstein operating theatre](screenshots/eugenics-fallen-live.png)
+![The Fallen beat of the Eugenecist's Frankenstein operating theatre](../docs/screenshots/eugenics-fallen-live.png)
 
 *Live capture (`docs/screenshots/eugenics-fallen-live.png`): THE FALLEN — Aelia the Bound, a slave of the house, is covered on the slab; the fallen card names her while the portal and coil arcs flare and the Magister waits at the table.*
 
-![The Progeny beat of the Eugenecist's Frankenstein operating theatre](screenshots/eugenics-progeny-live.png)
+![The Progeny beat of the Eugenecist's Frankenstein operating theatre](../docs/screenshots/eugenics-progeny-live.png)
 
 *Live capture (`docs/screenshots/eugenics-progeny-live.png`): THE PROGENY — the Sentient Hybrid `(Brutus × Aelia)` stands on the slab; the memorial fallen card remains at left, the ledger records −300 DA, −18 Ethics, +5 Tyranny, and Leave the Theatre unlocks.*
 
@@ -349,7 +349,7 @@ The other half is truthful copy: `DomusCeremonyScene.outcome` now distinguishes 
 
 Finally, the **Mädchen Yard** at `(8.15, 11.9)` gives the training path a physical home on the south-east court: basalt plinth, marble drill floor, cyan holo rings, two pells, a weapon rack, banners and the drillmaster **Vibia Ferox**, with the Blender **Mädchen Vanguard** (`madchen_vanguard.glb`, 1.86 m, 23.7k tris) in the vanguard slot. The yard uses the existing adult Mädchen order — no new canon or age framing; the vanguard is an adult elite warrior.
 
-![The Mädchen Yard in the 3D world](screenshots/madchen-yard-live.png)
+![The Mädchen Yard in the 3D world](../docs/screenshots/madchen-yard-live.png)
 
 *Live capture (`docs/screenshots/madchen-yard-live.png`): MÄDCHEN · TRAINING YARD with the Vanguard GLB, drillmaster Vibia Ferox, pells and the arena ring behind; the live board rows read `Lyra Corvus — MÄDCHEN · ELITE · MARTIAL` and `Aemilia Vex — MÄDCHEN · MARTIAL, drill 1/4`.*
 
@@ -357,7 +357,7 @@ Finally, the **Mädchen Yard** at `(8.15, 11.9)` gives the training path a physi
 
 The city's chrome now tells the truth about the war the War Table restored. Where the HUD once closed with "there is no world map and no war abroad", it now reads *"The city keeps the peace the War Table spends — its campaigns are argued from the magistrate's chair."* The palace hologram dossier — unchanged geometry, unchanged 44 pickables — appends the live footing (`Hostile War: 3` on the opening campaign, naming the Europan Regulatory Directorate, the Eurasian Iron Syndicate and the Celestial Mandate Directorate); a rival legation whose base nation is in Hostile War gets the war line with its Regulatory Grip, while a neutral rival keeps the regulatory-sanctions line; and the dynasty's villa is **Domus Corvus**, never *Domus Domus Corvus*. The chronicle is plain data (`src/game/cityChronicle.ts`: `cityWarFooting`, `rivalLegationLine`, `houseShortName`), consumed by both `ImperiumWorld3DView.tsx` and `progressionGuide.ts`.
 
-![The city header, palace dossier and war footing](screenshots/world-war-footing-live.png)
+![The city header, palace dossier and war footing](../docs/screenshots/world-war-footing-live.png)
 
 *Live capture (`docs/screenshots/world-war-footing-live.png`, 1440×1260): a Magistrate save on the overview — the War Table is back in the nav and the HUD copy points to it; the palace dossier carries `Hostile War: 3` and the three hostile powers; the villa reads `Domus Corvus & Patrician Houses`.*
 
@@ -365,11 +365,11 @@ The city's chrome now tells the truth about the war the War Table restored. Wher
 
 The top strip is the first thing a player reads, so it now says only what a click can reach. `progressionGuide.ts` gives the Domus steps concrete anchors: **Send her to the Atlantis Mädchen** (`domus-heir-card`) when a daughter has the grit, **N drills remain** while she is enrolled, and the **Domus Hub** (`household-hub-panel`) after she graduates. Research is role-gated: `hasResearchInstrument(campaign)` gives `first_research` its **Open the Tech Tree** CTA only for the Archivist family; every other role reads **Open Civic Instruments** and lands on the role-bound instruments panel. The War Table's research button follows the same gate, and App's objective handler refuses a disallowed tree request with a toast rather than opening an empty promise. `CampaignObjectivesPanel` carries each anchor, `App.tsx` scrolls whitelisted targets into view after the tab switch, and `TechTreeModal` exposes `data-testid="tech-tree-modal"` so the proof can assert what did not open.
 
-![The next-step strip sending the player to the heir card](screenshots/onboarding-domus-guide-live.png)
+![The next-step strip sending the player to the heir card](../docs/screenshots/onboarding-domus-guide-live.png)
 
 *Live capture (`docs/screenshots/onboarding-domus-guide-live.png`, 1440×900): a Domus save where the daughter is eligible — the guide reads **Send her to the Atlantis Mädchen**, CTA **Open Her Heir Card**, with the world camera reset to the Imperium overview for the shot.*
 
-![The CTA landing on the heir card](screenshots/onboarding-domus-cta-landing-live.png)
+![The CTA landing on the heir card](../docs/screenshots/onboarding-domus-cta-landing-live.png)
 
 *Live capture (`docs/screenshots/onboarding-domus-cta-landing-live.png`, 1440×900): after the CTA — Polity → House & Lineage, the heir card and her **Atlantis Mädchen** button inside the viewport.*
 
@@ -384,19 +384,19 @@ Wave 6 mapped the first six environment textures; Wave 18 adds four generated 10
 - **Mädchen training yard — `madchen_drill_floor.jpg`.** Pale ivory marble and charcoal basalt inlays with crimson chevrons, brass hairlines and rivets, mapped on the yard's 1.84 × 1.34 m drill-floor slab (repeat 1.3×1). It is a small, busy surface under the pell posts, so it reads as inlaid drill-yard stone more than as a billboard.
 - **Palatium — `palace_porphyry.jpg`.** Deep purple-red porphyry with eagle-and-laurel gold inlay on the palace steps and the large acropolis plinth. The first capture used only the steps and the Palace camera could not see them, so the plinth shares the same porphyry material; the eagle squares now read from the throne camera.
 
-![texture-pass asylum](screenshots/texture-pass-asylum-live.png)
+![texture-pass asylum](../docs/screenshots/texture-pass-asylum-live.png)
 
 *Live capture (`docs/screenshots/texture-pass-asylum-live.png`, 1440×1260): Asylum Isle court — the watchful-eye opus sectile disc inside the golden panopticon ring.*
 
-![texture-pass chancery](screenshots/texture-pass-chancery-live.png)
+![texture-pass chancery](../docs/screenshots/texture-pass-chancery-live.png)
 
 *Live capture (`docs/screenshots/texture-pass-chancery-live.png`, 1440×1260): the Chancery back wall — violet veil velvet with gold thread behind Markus and The Margin.*
 
-![texture-pass madchen](screenshots/texture-pass-madchen-live.png)
+![texture-pass madchen](../docs/screenshots/texture-pass-madchen-live.png)
 
 *Live capture (`docs/screenshots/texture-pass-madchen-live.png`, 1440×1260): the Mädchen training yard — the crimson-chevron drill floor under the Vanguard and drillmaster, with the arena beyond.*
 
-![texture-pass palace](screenshots/texture-pass-palace-live.png)
+![texture-pass palace](../docs/screenshots/texture-pass-palace-live.png)
 
 *Live capture (`docs/screenshots/texture-pass-palace-live.png`, 1440×1260): the Palatium — eagle-and-laurel porphyry on the plinth and steps beneath the throne and holo dome.*
 
@@ -412,7 +412,7 @@ The throne room now reads as a staged court. The palace camera is a front-right 
 
 **Measured.** `palace-throne.mjs` reads `data-palace-subject-visible` / `data-palace-subject-height`: **216 px** subject height (gate ≥150), dome crop mean luma **82.7** and **3.1%** pixels above 200 (gates ≤110 and <5%), `hallAshlar=1`, `porphyryLoaded=1`.
 
-![palace throne](screenshots/palace-throne-live.png)
+![palace throne](../docs/screenshots/palace-throne-live.png)
 
 *Live capture (`docs/screenshots/palace-throne-live.png`, 1440×1260): the staged Palatium — Imperator Aurelian on the throne dais at the front of the basalt hall, guards at his shoulders, with the cased columns, lancets, controlled dome and the porphyry inlay on the plinth.*
 
@@ -426,11 +426,11 @@ The truth pass touches the world chrome and the coffer, not the skyline. The 3D 
 
 On the War Table's **Covert** page, the propaganda buttons now wear their costs (`White Propaganda · 60 DA`, `Memetic Warfare · 170 DA`, `Domestic Broadcast · 60 DA`), sink to a disabled state with a native `Requires N DA` reason when the treasury is short, and feed a **Broadcast Receipts** block above the buttons: the newest three records, each with its cycle, technique → target and the engine's own outcome sentence. The State Control meter (`propaganda-state-control`) shows the live `N/100`. In **Vice & Labs**, the sovereign's own habit joins heat and dealers on the right: `Your habit N/100`, and after a dry cycle `withdrawal 3/100 · Aether grid −1 energy this cycle` with the `Take Soma` / `Take Nectar` / `Treat Your Own Addiction (150 DA)` buttons.
 
-![The HUD mood line and the restored world](screenshots/propaganda-mood-hud-live.png)
+![The HUD mood line and the restored world](../docs/screenshots/propaganda-mood-hud-live.png)
 
 *Live capture (`docs/screenshots/propaganda-mood-hud-live.png`, 1440 × 900): after domestic White → domestic Black → foreign White broadcasts, the world HUD reads `The city mutters against the throne — trust 39 · fear 36 · resentment 42.` under the Imperium overview.*
 
-![Covert page with receipts and costs](screenshots/propaganda-mood-live.png)
+![Covert page with receipts and costs](../docs/screenshots/propaganda-mood-live.png)
 
 *Live capture (`docs/screenshots/propaganda-mood-live.png`, 1440 × 900): War Table → Covert with all eight domestic crafts — domestic White then domestic Black then a foreign White broadcast; State Control 10/100 → 12/100 (White) → 18/100 (Black) and the newest-first receipts show the real outcomes and belief vectors.*
 
@@ -442,11 +442,11 @@ The deed and breeding chambers had light, ledgers and sigils but nobody to read 
 
 `BeastBreeding3D` sets the **Magister** at an observation desk with an open ledger on the left and the **assistant** across the circle on the right. Both react as the first progeny is born and again on the born beat; the stage root carries `data-testid="beast-breeding"` and `data-cast="magister,assistant"`. `src/game/cinematicCast.test.ts` (3 tests) pins the casts, reactions, ink outlines and disposal, and fails if any `*3D.tsx` stage other than the `TortureStage3D` helper lacks `buildArticulatedHumanoid` (the `BattleTransition` and `CinematicOverlay` overlays are not staged scenes).
 
-![The Censor's Ledger with the Censor, accused and witnesses](screenshots/deed-cinematic-live.png)
+![The Censor's Ledger with the Censor, accused and witnesses](../docs/screenshots/deed-cinematic-live.png)
 
 *Live capture (`docs/screenshots/deed-cinematic-live.png`, 1440 × 900): the Censor at his lectern, the accused left of the flame and two witnesses beyond, under the brand.*
 
-![Beast Breeding with the Magister and assistant at the circle](screenshots/beast-breeding-live.png)
+![Beast Breeding with the Magister and assistant at the circle](../docs/screenshots/beast-breeding-live.png)
 
 *Live capture (`docs/screenshots/beast-breeding-live.png`, 1440 × 900): the Magister at the observation desk and the assistant across from him while PROGENY BORN is announced.*
 
@@ -456,7 +456,7 @@ The deed and breeding chambers had light, ledgers and sigils but nobody to read 
 
 The Domus stage now has a door with a price on it. `PolityView` opens the shared graphite **Rite of Consequence** prompt before `Discipline`, `Adultery` and every slave order: gold small-caps title (`THE CURTAINED ROOM · AELIA THE BOUND`), the `LEX ATLANTIS · THE UNLAWFUL BED` clause, the exact ledger lines, and a two-step footer (`WITHDRAW THE RITE` beside the seal, which arms after 500 ms). `Discipline` names the rod, the threshold (20% or 50%) and the path to the brand; `Adultery` names the catch chance, the +40 grievance, `Adulterer`, deed weight 12 and the secret heir; slave orders show their health and work-rate cost. The Household Hub brawls use the same prompt with the real `diffConsequences` ledger before `Seal the blow`. The chamber then quotes the bet the player actually placed: one `LUCK CHECK` row (`42 / 100 · 50 TO CATCH · CAUGHT`), applied rows for no-roll acts (never `HELD`), no zero ETHICS row, and a `DEED WEIGHT` row in the Censor's ledger instead of a duplicate figure.
 
-![The wager before the bed is risked](screenshots/domus-wager-live.png)
+![The wager before the bed is risked](../docs/screenshots/domus-wager-live.png)
 
 *Live capture (`docs/screenshots/domus-wager-live.png`, 1440×900): the stakes prompt before `Adultery`; the gold seal is one `Risk the bed` press away.*
 
@@ -466,7 +466,7 @@ The Domus stage now has a door with a price on it. `PolityView` opens the shared
 
 The rite theatre no longer flattens every bad night into a discovery. `attemptAdultery` can return `outcome: 'poisoned'` (spouse agent `ethicalScore < −20`, 35% exposure → `murderedBySpouse: true`); `ceremonyForAdultery` now carries that structured outcome through `App.tsx` (never `poisoned → caught`), and `domusCeremonyCopy` stages the fatal branch: heading `THE UNLAWFUL BED`, title **`The Poisoned Bed`**, subtitle `Valerius Corvus and Aelia the Bound`, secondary `The spouse knows — and has already acted`, beat III `III · THE POISON` ("the wine was already bitter. Valerius Corvus does not rise from the bed."), and a `THE HOUSE: POISONED` ledger row beside `LUCK CHECK 42 / 100 · 50 TO CATCH · POISONED`. The authored `copy.title` was not rendered before — the chamber now shows it under the heading (`data-testid="domus-ceremony-title"`), and the ledger labels carry `data-testid="domus-ledger-label"` so the row reads as a pair. On stage, a small side table with a brass goblet of green poison (`0x86e09a`, one unshadowed `PointLight` `0x7fd18a` on the hardware path only) joins the bed, the door and the spouse. Both the chamber and the Deed Cinema can be skipped after their **first one-second beat** (`Skip the rite ›`, `Skip the brand ›`; `Escape` likewise) — `data-domus-skip` / `data-deed-skip` turn `true` at 1 s, the close button stays locked until the end; while either theatre is open the global `Escape` no longer pauses the campaign behind it.
 
-![The poisoned bed, beat III](screenshots/domus-rite-poisoned-live.png)
+![The poisoned bed, beat III](../docs/screenshots/domus-rite-poisoned-live.png)
 
 *Live capture (`docs/screenshots/domus-rite-poisoned-live.png`, 1440×900): `III · THE POISON` in the chamber — `The Poisoned Bed`, `THE HOUSE: POISONED`, the goblet on the side table, and the `Skip the rite ›` control already offered.*
 
@@ -478,7 +478,7 @@ The rite theatre no longer flattens every bad night into a discovery. `attemptAd
 
 Seat 11's finding was a signpost, not a new system: at Stage 4 the guidance pointed only at the Domus Hub, never at the player's own habit, and the Field Manual never sent anyone to the one place where a citizen could pay themselves first. `getGuidedNextStep` now appends to the Stage-4 sentence: "The Vice & Labs tab in the same hub owns your own habit: Take Soma, watch Your habit climb, and Treat Your Own Addiction before withdrawal takes the Aether grid." At Hegemon the guide names the instruments of the shadow state — "The Operative Cadre and its theatre of interrogation answer to High Power; the Vice & Labs tab names your own habit." `getCampaignObjectives` gains **"Weigh The Gutter's Cut at The Broker's Scale"** (`theater: 'world3d'`, `cta: "Walk to The Broker's Scale"`, detail: "The Broker's Scale stands at the corner of the Civic Quarter. Its Gutter's Cut is your role's first predatory choice — a quiet payment now, someone else's burden later. Take the cut or leave the scale clean."). It is done by `tookGutterCut(campaign)` — the campaign's own `civicRole.lastResult` names a choice whose `effects.dinarii > 0` — so **zero new save fields**: take the cut and the objective is gone. Both new guide sentences are read from state the guide already derives from, so they hold for old saves too.
 
-![The Field Manual names The Broker's Scale](screenshots/guide-dark-signpost-live.png)
+![The Field Manual names The Broker's Scale](../docs/screenshots/guide-dark-signpost-live.png)
 
 *Live capture (`docs/screenshots/guide-dark-signpost-live.png`, 1440×900): the Stage-4 Field Manual over the campaign panel — The Broker's Scale / Gutter's Cut is listed with its "Civic Quarter" placement, while the Stage-4 guide behind it carries the Vice & Labs sentence.*
 
@@ -498,7 +498,7 @@ The cloth texture is new: a generated seamless oxblood linen with a woven eye-an
 
 In `EugenicsExperiment3D.tsx` the GLB loads into `shroudGroup` at `(0, 1.055, 0.7)` (origin on the slab top; head −x, feet +x), hidden until THE FALLEN and unrolled by the original 0.55 s `scale.x` sweep. The meshes are `DoubleSide` with `envMapIntensity 0.8`, the linen is tinted to `(1.0, 0.5, 0.45)` so the violet lamps leave it oxblood rather than pink, and the shared Ink Stage Kit adds `EdgesGeometry` folds on hardware. The stage publishes `data-eugenics-shroud-loaded="1"` on success, `"fallback"` when the GLB is unavailable (the old flat box stays as fallback), and cleans the marker up. `eugenicsCinematic.test.ts` pins the asset trio (GLB magic, texture size, no factory reset) and the loader/fallback/ink/cleanup source; `eugenics-cinematic.mjs` waits for the flag before the fallen capture.
 
-![The Blender-built oxblood shroud prop, draped over a body](visuals/eugenics_shroud_preview.png)
+![The Blender-built oxblood shroud prop, draped over a body](../docs/visuals/eugenics_shroud_preview.png)
 
 *Preview (`docs/visuals/eugenics_shroud_preview.png`, 1200×800): the Blender 5.3.1 prop — oxblood woven linen, gold hems, brass chest seal, rendered in its own preview studio. Live capture: `docs/screenshots/eugenics-fallen-live.png` (THE FALLEN).*
 
@@ -532,7 +532,7 @@ Wave 2 applied the art-refiner's one-file repair list to `ImperiumWorld3DView.ts
 
 ### The high-water mark is the arena
 
-The player-facing mechanics of the city remain in [`docs/gameplay-complete-guide.md`](gameplay-complete-guide.md); this guide and the arena guide own the look, feel and sound. The rebuilt *Amphitheatrum Atlantidis* inside `CombatArena3D` remains the maximal expression of the art direction, and is documented in full in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md):
+The player-facing mechanics of the city remain in [`doctrine/gameplay-complete-guide.md`](gameplay-complete-guide.md); this guide and the arena guide own the look, feel and sound. The rebuilt *Amphitheatrum Atlantidis* inside `CombatArena3D` remains the maximal expression of the art direction, and is documented in full in [`doctrine/arena-breeding-gambling.md`](arena-breeding-gambling.md):
 
 - a six-tier *cavea* wrapped by a pointed-arch arcade and red velarium, two rows of crimson banners and pennants, four arched gates, the Imperator's canopied box, and a gothic cathedral cluster (nave, twin towers, three spires, cross finials, lit lancets, flying buttresses, rose window) behind the arcade;
 - a clouded sky dome with the blood-red annular eclipse in an additive corona, a cyan holographic seal with four tilted rune rings, bronze tripod braziers with rising embers, and an instanced crowd of **over a thousand** seated silhouettes (thinned to a few hundred on the software path), bobbing in per-seat phase with **Crowd Fervor**;
@@ -552,15 +552,15 @@ Three static Blender display models were authored from three 2D portraits by `sc
 
 The three GLBs total **700 mesh objects, 24,944 vertices, 47,496 triangles**; the full review scene (characters plus studio) audits at **701 objects / 47,692 triangles**. Each character is authored in metres, faces −Y in Blender (so it faces **+Z** after the glTF Y-up conversion), and has its origin at the feet centre on the ground (`lowest vertex z = 0.0`). The manifest records the exact bounds, material lists, hashes, per-character source-art SHA-256 and the generator SHA-256 (verified to match the checked-in script).
 
-![EXAMINATOR-III character preview: black and gold armour, cyan-lit stern visor, crimson cape and a gold-bladed polearm, on a studio floor](visuals/character_examinator_preview.png)
+![EXAMINATOR-III character preview: black and gold armour, cyan-lit stern visor, crimson cape and a gold-bladed polearm, on a studio floor](../docs/visuals/character_examinator_preview.png)
 
 *EXAMINATOR-III — 2.15 m to the helmet ring, 2.91 m to the spear tip; 218 closed mesh objects, 10 `MAT-CH-EXA-*` materials (crimson, gold, leather, steel, ruby, cyan emission).*
 
-![Veteran Citizen character preview: a grey-haired, moustached veteran in a dark greatcoat with gold pauldrons, a crimson sash, a gold eagle plate and a skull badge](visuals/character_citizen_preview.png)
+![Veteran Citizen character preview: a grey-haired, moustached veteran in a dark greatcoat with gold pauldrons, a crimson sash, a gold eagle plate and a skull badge](../docs/visuals/character_citizen_preview.png)
 
 *Veteran Citizen — 1.86 m; 227 objects, 14 `MAT-CH-CTZ-*` materials (charcoal, crimson, gold, skin, hair, steel); a stylised reading of the citizen-hero portrait, not a facial copy.*
 
-![Markus Vellus character preview: a white-bearded chancellor in black and gold robes with a high collar, chains, a monocle-like red ember, a skull chalice and a skull-topped staff](visuals/character_markus_preview.png)
+![Markus Vellus character preview: a white-bearded chancellor in black and gold robes with a high collar, chains, a monocle-like red ember, a skull chalice and a skull-topped staff](../docs/visuals/character_markus_preview.png)
 
 *Markus Vellus, Shadow Chancellor — head/hair ~1.85 m, collar tips 1.894 m, staff finial 2.12 m; 255 objects, 12 `MAT-CH-MKV-*` materials (robe, gold, bone, iron, leather, red lens, grey hair, skin).*
 
@@ -594,7 +594,7 @@ blender_run(action="wait", id="<jobId>")
 blender_run(action="collect", id="<jobId>")
 ```
 
-The job writes `public/models/examinator_iii.glb`, `public/models/civic_citizen.glb`, `public/models/markus_vellus.glb`, `scripts/blender/civic_characters.blend`, the three `docs/visuals/character_*_preview.png` renders and `docs/blender/civic_characters_manifest.json`. Set `CIVIC_CHAR_ONLY=examinator|civilian|markus` in the job environment to build one character while iterating; the delivery run builds all three. The previews use 1200 × 1200 EEVEE at 64 samples. The generated character previews are not part of the 97-plate `src/assets` gallery.
+The job writes `public/models/examinator_iii.glb`, `public/models/civic_citizen.glb`, `public/models/markus_vellus.glb`, `scripts/blender/civic_characters.blend`, the three `docs/visuals/character_*_preview.png` renders and `docs/blender/civic_characters_manifest.json`. Set `CIVIC_CHAR_ONLY=examinator|civilian|markus` in the job environment to build one character while iterating; the delivery run builds all three. The previews use 1200 × 1200 EEVEE at 64 samples. The generated character previews are not part of the 100-plate `src/assets` gallery.
 
 ## IV. FF7-style field speech
 
@@ -602,7 +602,7 @@ The Trial of Spirit now plays out in the 3D world. `src/components/VettingSpeech
 
 **Props.** `campaign`; `nearAgent` (true inside the 4.4-unit radius); `onAnswerVetting(inquiryId, optionIndex)` returning `{ accepted, feedback }` (the same engine call the Polity panel uses); `onLaunchVettingDuel()`; and optional `onFocusAgent()` for the **Face Examinator-III** button.
 
-![Live capture of the in-world Trial of Spirit: Examinator-III's black-and-gold GLB beside the plaza, the first inquiry in a right-hand speech balloon (Inquiry 1 of 4), an accepted verdict and Continue button beneath it, and the Examinator dossier below the world](screenshots/vetting-in-world-live.png)
+![Live capture of the in-world Trial of Spirit: Examinator-III's black-and-gold GLB beside the plaza, the first inquiry in a right-hand speech balloon (Inquiry 1 of 4), an accepted verdict and Continue button beneath it, and the Examinator dossier below the world](../docs/screenshots/vetting-in-world-live.png)
 
 *Live capture (`docs/screenshots/vetting-in-world-live.png`, 1440 × 900, from `tests/e2e/vetting-in-world.mjs`): the Examinator-III GLB, the first inquiry just answered, an **accepted** verdict with **Continue**, and the dossier/roster below the world.*
 
@@ -617,7 +617,7 @@ The Trial of Spirit now plays out in the 3D world. `src/components/VettingSpeech
 - **World-side details.** The initial camera and selection at the vetting stage are the `vetting` landmark (*Trial of Spirit · Examinator*) and `entity_examinator`. The dynamic name sprites (Imperator, guards, citizens, NPC labels) are suppressed while vetting is incomplete so the close-up and balloon stay legible; full labels return when citizenship is sealed. The Examinator's own static label, cyan halo and GLB remain.
 - **Accessible and quiet.** The question is a non-modal `role="dialog"` with a live status line for inquiry/pillar changes; a verdict is `role="status" aria-live="polite"`; motion is reduced under `prefers-reduced-motion`; the overlay runs no timers and no keyboard listeners (the Civic Post panel's `Escape` belongs to the role panel, not this overlay).
 
-The complete protocol — every inquiry, its options and the engine's acceptance rules — is in [`docs/civic-life-and-quarter.md`](civic-life-and-quarter.md) §III; the visual contract and its tests are in `src/game/vettingSpeechOverlayUi.test.ts` (8 tests).
+The complete protocol — every inquiry, its options and the engine's acceptance rules — is in [`doctrine/civic-life-and-quarter.md`](civic-life-and-quarter.md) §III; the visual contract and its tests are in `src/game/vettingSpeechOverlayUi.test.ts` (8 tests).
 
 ### Test ids
 
@@ -656,7 +656,7 @@ The ambience is a new optional `MoodConfig.ambience` (0–1) consumed in the com
 
 - **`audioEngine.playBattleCall()`** — the FF7-style battle call: a sawtooth brass plunge (`92 → 44 Hz`), a triangle sub (`138.5 → 69 Hz`), a rising sawtooth sweep (`277 → 554 Hz`) and a sine shimmer (`1108 → 277 Hz`). App fires it exactly on the non-combat → combat transition, alongside the `enter` transition.
 - **`audioEngine.playVettingVerdict(accepted)`** — the Gate's verdict. Accepted: a bright two-note seal (`554.37 → 622.25 Hz` sine, then `739.99 → 880 Hz` triangle). Refused: a low dissonant pair (`146.83 → 110 Hz` sawtooth and `155.56 → 103.83 Hz` square). Wired to both `onAnswerVetting` callbacks in `App.tsx` (the in-world overlay is the live one; the Polity docket is read-only).
-- **Relation to the arena audio.** The arena's own `arenaAudio.ts` cue system — the crowd-murmur bed driven by the live crowd meter, the war horn, the `ARENA_SFX_CUES` catalogue — is documented in [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) and is unchanged by this pass. The new `musicEngine` ambience and the two `audioEngine` cues are the global score and field layer that sit beneath/alongside it; they do not replace the arena's live cues or its crowd-driven sound.
+- **Relation to the arena audio.** The arena's own `arenaAudio.ts` cue system — the crowd-murmur bed driven by the live crowd meter, the war horn, the `ARENA_SFX_CUES` catalogue — is documented in [`doctrine/arena-breeding-gambling.md`](arena-breeding-gambling.md) and is unchanged by this pass. The new `musicEngine` ambience and the two `audioEngine` cues are the global score and field layer that sit beneath/alongside it; they do not replace the arena's live cues or its crowd-driven sound.
 
 ### Enriched score and combat sound (immersive cast pass)
 
@@ -773,7 +773,7 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/texture-pass.mjs
 | Character GLBs / previews | `public/models/examinator_iii.glb`, `public/models/civic_citizen.glb`, `public/models/markus_vellus.glb`, `docs/visuals/character_*_preview.png` |
 | Reference plates | `src/assets/images/title_bg_1796062836752.jpg`, `palace_throne_holograms.jpg`, `gladiator_duel_spectacle.jpg`, `lore_culture_amphitheatre_1796066281896.jpg`, `lore_doctrine_basilica_1796066279679.jpg`, `lore_forum_dynasty_1796066305251.jpg`, `citizens_houses_promenade.jpg`, `rival_leaders_cabal.jpg`, `lore_swarm_consensus.jpg`, `lore_sanctuary_aether_1796066304415.jpg`, `lore_sentient_arena.jpg` |
 | Overlay unit suite | `src/game/vettingSpeechOverlayUi.test.ts` |
-| Arena stagecraft & audio (the high-water mark, authoritative) | `src/components/scene3d/arenaEnvironment.ts`, `src/game/arenaAudio.ts`, [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md) |
-| Civic roles, the Trial protocol, layout flow, save | [`docs/civic-life-and-quarter.md`](civic-life-and-quarter.md) |
+| Arena stagecraft & audio (the high-water mark, authoritative) | `src/components/scene3d/arenaEnvironment.ts`, `src/game/arenaAudio.ts`, [`doctrine/arena-breeding-gambling.md`](arena-breeding-gambling.md) |
+| Civic roles, the Trial protocol, layout flow, save | [`doctrine/civic-life-and-quarter.md`](civic-life-and-quarter.md) |
 
-- See also: [docs/civic-life-and-quarter.md](civic-life-and-quarter.md), [docs/arena-breeding-gambling.md](arena-breeding-gambling.md), [docs/gameplay-complete-guide.md](gameplay-complete-guide.md), [docs/artwork-gallery.md](artwork-gallery.md), [docs/office-practica.md](office-practica.md), [docs/ai-architecture-multi-llm-and-testing.md](ai-architecture-multi-llm-and-testing.md)
+- See also: [doctrine/civic-life-and-quarter.md](civic-life-and-quarter.md), [doctrine/arena-breeding-gambling.md](arena-breeding-gambling.md), [doctrine/gameplay-complete-guide.md](gameplay-complete-guide.md), [doctrine/../docs/dev/artwork-gallery.md](../docs/dev/artwork-gallery.md), [doctrine/office-practica.md](office-practica.md), [docs/dev/ai-architecture-multi-llm-and-testing.md](../docs/dev/ai-architecture-multi-llm-and-testing.md)

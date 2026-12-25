@@ -9,14 +9,14 @@ import {
   heirJungenDarkness,
   jungenRankLabel,
 } from '../game/jungenEngine';
+import SchoolStrikePanel, { type SchoolStrikeMethod, type SchoolStrikeResult } from './SchoolStrikePanel';
 
 /**
  * Wave 110 — The Atlantis Jungen (the Concilium Umbrae), below the House & Heirs
- * roster. Modelled on MadchenOperationsPanel: every son is shown with the
- * engine's own potential verdict; the ones already of the Jungen carry their
- * four mind drills, the darkness meter (threshold 85, where the shadow takes
- * him), the four mind-rite seals and the psychiatrist's four-session leash.
- * All rules live in jungenEngine.ts — this panel only renders and calls back.
+ * roster. Wave 114 keeps it compact: one Shadow Palette strip (the darkness
+ * die plus the four-method strike palette on any target), then collapsed
+ * ledgers for the drilled sons and the candidate pool. All rules live in
+ * jungenEngine.ts — this panel only renders and calls back.
  */
 
 export type JungenPanelResult = { ok: boolean; message: string } | void;
@@ -217,13 +217,21 @@ export default function JungenOperationsPanel({
   campaign,
   onEnrollJungen,
   onTreatJungen,
+  onRollJungeDarkness,
+  onJungeStrike,
 }: {
   campaign: CampaignState;
   onEnrollJungen?: (heirId: string) => JungenPanelResult;
   onTreatJungen?: (heirId: string) => JungenPanelResult;
+  /** Wave 114 — roll the Atlantis Jungen darkness die (6–12, refuses before graduation). */
+  onRollJungeDarkness?: (heirId: string) => void;
+  /** Wave 114 — order a four-method strike (assassinate / Zersetzung / torture / humiliate) on any target. */
+  onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => SchoolStrikeResult;
 }) {
   const [notice, setNotice] = useState('');
   const boys = campaign.dynasty.heirs.filter((h) => h.gender === 'male');
+  const enrolled = boys.filter((b) => b.jungen?.enrolled);
+  const candidates = boys.filter((b) => !b.jungen?.enrolled);
   if (boys.length === 0) return null;
   return (
     <section
@@ -237,8 +245,9 @@ export default function JungenOperationsPanel({
         <p className="text-[11px] text-[#C7B89D] mt-1">
           A son of mind is taken into the shadow council and drilled in the mind: four cycles make him{' '}
           <strong className="text-[#F5DBA0]">Junge · Elite</strong>. Every rite raises his darkness; at{' '}
-          {JUNGEN_SHADOW_SEIZURE_THRESHOLD} the shadow takes him and he breaks a mind without your leave. The
-          psychiatrist eases the darkness by d6+3, but only for {JUNGEN_PSYCHIATRIST_MAX_SESSIONS} sessions.
+          {JUNGEN_SHADOW_SEIZURE_THRESHOLD} the shadow takes him and he breaks a mind without your leave. Now
+          anyone is fair game — citizens, beasts, pets, family, the psychiatrist himself — and four methods answer:{' '}
+          <strong className="text-[#E6C7F5]">assassinate, Zersetzung, torture, humiliate</strong>.
         </p>
       </div>
       {notice && (
@@ -246,17 +255,49 @@ export default function JungenOperationsPanel({
           {notice}
         </p>
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {boys.map((heir) => (
-          <JungenCard
-            key={heir.id}
-            heir={heir}
-            onEnrollJungen={onEnrollJungen}
-            onTreatJungen={onTreatJungen}
-            onNotice={setNotice}
-          />
-        ))}
-      </div>
+      {onJungeStrike && enrolled.length > 0 && (
+        <SchoolStrikePanel school="jungen" campaign={campaign} onStrike={onJungeStrike} onRollDie={onRollJungeDarkness} />
+      )}
+      {enrolled.length > 0 && (
+        <details data-testid="jungen-shadow-work" className="rounded border border-[#3A2B36] bg-[#0F0C12] p-2">
+          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#E6C7F5]">
+            🕯 Shadow work · {enrolled.length} drilled son{enrolled.length === 1 ? '' : 's'}
+          </summary>
+          <div className="grid gap-3 lg:grid-cols-2 mt-2">
+            {enrolled.map((heir) => (
+              <JungenCard
+                key={heir.id}
+                heir={heir}
+                onEnrollJungen={onEnrollJungen}
+                onTreatJungen={onTreatJungen}
+                onNotice={setNotice}
+              />
+            ))}
+          </div>
+        </details>
+      )}
+      {candidates.length > 0 && (
+        <details
+          data-testid="jungen-candidates"
+          open={enrolled.length === 0}
+          className="rounded border border-[#A46B3A] bg-[#18110D] p-2"
+        >
+          <summary className="cursor-pointer text-[11px] font-display uppercase tracking-wider text-[#F5DBA0]">
+            Sons of the house · {candidates.length} candidate{candidates.length === 1 ? '' : 's'}
+          </summary>
+          <div className="grid gap-3 lg:grid-cols-2 mt-2">
+            {candidates.map((heir) => (
+              <JungenCard
+                key={heir.id}
+                heir={heir}
+                onEnrollJungen={onEnrollJungen}
+                onTreatJungen={onTreatJungen}
+                onNotice={setNotice}
+              />
+            ))}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

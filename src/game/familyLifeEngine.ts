@@ -176,7 +176,7 @@ export function stepFamilyLife(campaign: CampaignState): CampaignState {
 
   // Heirs inherit the household's habits: sustained neglect or an open vice
   // district draws them toward the bottle and the chemist's vial exactly as it
-  // does the consort (docs/family-relationships.md §III.1).
+  // does the consort (doctrine/family-relationships.md §III.1).
   if (next.dynasty.heirs.length > 0 && (next.tavernState || next.viceState)) {
     const householdUnhappy = finite(next.spouseState?.grievance) >= 55;
     const drinkAvailable = Boolean(next.tavernState);

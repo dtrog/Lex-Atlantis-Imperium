@@ -14,7 +14,7 @@ import {
 
 const REPO_ROOT = process.cwd();
 const IMAGES_DIR = path.join(REPO_ROOT, 'src', 'assets', 'images');
-const GALLERY_DOC = path.join(REPO_ROOT, 'docs', 'artwork-gallery.md');
+const GALLERY_DOC = path.join(REPO_ROOT, 'docs', 'dev', 'artwork-gallery.md');
 
 function fileNameOf(webPath: string): string {
   return webPath.slice(webPath.lastIndexOf('/') + 1);
@@ -23,7 +23,7 @@ function fileNameOf(webPath: string): string {
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['the artwork catalogue covers every ASSET_PATHS plate exactly once', () => {
   const assetKeys = Object.keys(ASSET_PATHS);
-  assert.equal(assetKeys.length, 97, 'expected the documented 97-plate archive');
+  assert.equal(assetKeys.length, 113, 'expected the documented 113-plate archive');
   assert.equal(ARTWORK_PLATES.length, assetKeys.length, 'catalogue must list every plate');
   assert.equal(new Set(ARTWORK_PLATES.map((p) => p.key)).size, ARTWORK_PLATES.length, 'duplicate keys');
 
@@ -35,7 +35,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 }],
   ['every catalogued plate maps to a real non-empty .jpg in src/assets/images', () => {
   const files = fs.readdirSync(IMAGES_DIR).filter((f) => f.toLowerCase().endsWith('.jpg'));
-  assert.equal(files.length, 97, 'src/assets/images should hold exactly the 97 catalogued plates');
+  assert.equal(files.length, 113, 'src/assets/images should hold exactly the 113 catalogued plates');
   for (const plate of ARTWORK_PLATES) {
     const fileName = fileNameOf(plate.image);
     const full = path.join(IMAGES_DIR, fileName);
@@ -62,7 +62,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const romanNumbers = ARTWORK_PLATES.map((p) => p.plate);
   assert.equal(new Set(romanNumbers).size, romanNumbers.length, 'duplicate archival plate numbers');
 }],
-  ['the catalogue matches docs/artwork-gallery.md plate-for-plate', () => {
+  ['the catalogue matches docs/dev/artwork-gallery.md plate-for-plate', () => {
   const lines = fs.readFileSync(GALLERY_DOC, 'utf8').replace(/\r\n/g, '\n').split('\n');
   const documented = new Map<string, { title: string; category: string }>();
   let category = '';
@@ -80,10 +80,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     documented.set(img[1], { title: caption[1].trim(), category });
   }
 
-  assert.equal(documented.size, 97, 'artwork gallery doc should document all 97 plates');
+  assert.equal(documented.size, 113, 'artwork gallery doc should document all 113 plates');
   for (const plate of ARTWORK_PLATES) {
     const entry = documented.get(fileNameOf(plate.image));
-    assert.ok(entry, `plate ${plate.key} is missing from docs/artwork-gallery.md`);
+    assert.ok(entry, `plate ${plate.key} is missing from docs/dev/artwork-gallery.md`);
     assert.equal(plate.title, entry.title, `title drift for ${fileNameOf(plate.image)} — regenerate the catalogue`);
   }
 }],
@@ -101,8 +101,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }
   assert.equal(
     fs.readdirSync(thumbsDir).filter((f) => f.toLowerCase().endsWith('.jpg')).length,
-    97,
-    'thumbnail folder should mirror the 97-plate archive'
+    113,
+    'thumbnail folder should mirror the 113-plate archive'
   );
 }],
   ['catalogue lookup helpers resolve plates and filter by category', () => {

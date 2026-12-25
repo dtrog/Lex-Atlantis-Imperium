@@ -48,4 +48,4 @@
 - The seeded browser proof confirms visible weapons and distinct palettes in the world view. The no-duplicate finisher switch for an armed heir is a source-contract test; the existing live arena-fatality and arena-humiliation E2Es use a non-heir citizen attacker, so that branch was not separately captured with a Mädchen attacker.
 - Headless-browser screenshots are 1440×900 software WebGL; they are evidence of layout and assets, not a claim of identical GPU lighting on every machine.
 
-See also: [`docs/heir-household-five.md`](heir-household-five.md), [`docs/heir-identity-and-rigged-heirs.md`](heir-identity-and-rigged-heirs.md), and the shared arena proof [`docs/art/arena-realtime-theatre-heir-proof.json`](art/arena-realtime-theatre-heir-proof.json).
+See also: [`doctrine/heir-household-five.md`](heir-household-five.md), [`doctrine/heir-identity-and-rigged-heirs.md`](heir-identity-and-rigged-heirs.md), and the shared arena proof [`docs/art/arena-realtime-theatre-heir-proof.json`](art/arena-realtime-theatre-heir-proof.json).

@@ -5,7 +5,9 @@
  *   - its temper (`cityMoodLine`),
  *   - the war it is paying for (`cityWarFooting().line`),
  *   - the newest usable act of `polityChronicle` (headline + cycle),
- *   - the newest pending `livingWorld.dispatches` (title + actorName only).
+*   - the newest pending `livingWorld.dispatches` (title + actorName only).
+ *   - the whisper raised by the newest landed Concilium Umbrae strike
+ *     (`jungenStory.newestJungenStrike`) — a failed roll adds no line.
  *
  * No state is written, no LLM is called, no clock or dice are read: the same
  * campaign always produces the same board. Imported saves are untrusted, so
@@ -22,6 +24,7 @@
  * who set it.
  */
 import { cityMoodLine, cityWarFooting } from './cityChronicle';
+import { jungenActaWhisper, newestJungenStrike, type JungenLandedStrike } from './jungenStory';
 import { verdictBeliefLine } from './propagandaEngine';
 import type { CampaignState } from './types';
 
@@ -96,7 +99,12 @@ export interface ActaDiurnaBoard {
   dispatchLine: string;
   /** Dossier stat line: `Forum bulletin · Hostile War: N`. */
   statsLine: string;
-  /** The four posted lines, in order: mood, war, chronicle, dispatch. */
+  /** The newest landed Jungen whisper, or null when none has landed. */
+  jungenWhisper: string | null;
+  /**
+   * The posted lines, in order: mood, war, chronicle, dispatch — then the
+   * Jungen whisper as a fifth line when a shadow strike has landed.
+   */
   lines: string[];
 }
 
@@ -369,8 +377,31 @@ function verdictFaceHeadline(campaign: CampaignState, budget: number): string | 
  */
 export function newestActaChronicle(campaign: CampaignState): ActaDiurnaChronicle | null {
   const source = newestActaSource(campaign);
+  const strike = newestJungenStrike(campaign);
+  if (strike && whisperIsNewerThanSource(source, strike)) {
+    const clip = clipActaHeadline(strike.whisper);
+    return { cycle: strike.cycle, headline: clip.text, clipped: clip.clipped };
+  }
   if (!source) return null;
   return { cycle: source.cycle, headline: source.headline, clipped: source.clipped };
+}
+
+/**
+ * True when the landed strike's whisper should be the newest posted act: it is
+ * newer than the newest chronicle entry, or the same cycle and that entry
+ * does not already name the target. An undated whisper never displaces a
+ * dated entry; when the chronicle already carries the strike (naming the
+ * target), the richer chronicle entry stands.
+ */
+function whisperIsNewerThanSource(
+  source: ActaChronicleSource | null,
+  strike: JungenLandedStrike
+): boolean {
+  if (!source) return true;
+  if (strike.cycle === null) return false;
+  if (source.cycle === null) return true;
+  if (strike.cycle !== source.cycle) return strike.cycle > source.cycle;
+  return !source.rawHeadline.includes(strike.targetName);
 }
 
 /** The raw newest usable chronicle entry plus its normalised, clipped view. */
@@ -445,7 +476,8 @@ export function newestPendingActaDispatch(campaign: CampaignState): ActaDiurnaDi
 }
 
 /**
- * The four posted lines. Pure: reads only the campaign it is handed.
+ * The posted lines — mood, war, chronicle, dispatch, and the Jungen whisper
+ * when a shadow strike has landed. Pure: reads only the campaign it is handed.
  */
 export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
   const moodLine = cityMoodLine(campaign);
@@ -453,6 +485,7 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
   const warLine = footing.line;
   const chronicle = newestActaChronicle(campaign);
   const dispatch = newestPendingActaDispatch(campaign);
+  const jungenWhisper = jungenActaWhisper(campaign);
 
   const chronicleLine = chronicle
     ? chronicle.cycle === null
@@ -472,7 +505,10 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
     dispatch,
     dispatchLine,
     statsLine: `Forum bulletin · Hostile War: ${footing.count}`,
-    lines: [moodLine, warLine, chronicleLine, dispatchLine],
+    jungenWhisper,
+    lines: jungenWhisper
+      ? [moodLine, warLine, chronicleLine, dispatchLine, jungenWhisper]
+      : [moodLine, warLine, chronicleLine, dispatchLine],
   };
 }
 

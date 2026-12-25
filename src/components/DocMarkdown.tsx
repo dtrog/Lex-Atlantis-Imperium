@@ -41,7 +41,7 @@ function normalizeImageUrl(url: string): string {
   return p;
 }
 
-/** Resolve relative Markdown doc links (e.g. `docs/finance-engine.md`, `DOCUMENTATION.md`) to a doc ID. */
+/** Resolve relative Markdown doc links (e.g. `doctrine/finance-engine.md`, `DOCUMENTATION.md`) to a doc ID. */
 function resolveInternalDocId(url: string): string | null {
   const cleaned = url.trim().split('#')[0];
   if (!cleaned || /^https?:\/\//i.test(cleaned) || cleaned.startsWith('mailto:')) return null;
@@ -49,7 +49,7 @@ function resolveInternalDocId(url: string): string | null {
   const base = cleaned.replace(/^(\.\.\/)+/, '').replace(/^\.\//, '');
   if (base === 'DOCUMENTATION.md') return 'DOCUMENTATION';
   if (base === 'README.md') return 'README';
-  const match = base.match(/^(?:docs\/)?([a-z0-9-]+)\.md$/i);
+  const match = base.match(/^(?:docs\/|doctrine\/)?([a-z0-9-]+)\.md$/i);
   return match ? match[1] : null;
 }
 

@@ -148,7 +148,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.doesNotMatch(serverSrc, /You serve \$\{playerName\} loyally/);
 }],
   ['the lore guide’s typed-module counts and civic recitations match the codex', () => {
-  const doc = readFileSync(join(process.cwd(), 'docs/lore-doctrine-and-culture.md'), 'utf8');
+  const doc = readFileSync(join(process.cwd(), 'doctrine/lore-doctrine-and-culture.md'), 'utf8');
 
   assert.match(doc, /`EXPANDED_VOLUMEN_LORE` \[10\]/);
   assert.match(doc, /`GOVERNANCE_GENESIS_LORE` \[7\]/);
@@ -157,7 +157,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(doc, /`SUCCESSION_PHASES` \[4\]/);
   assert.match(doc, /`SUCCESSION_RITE_LORE` \(a single object\)/);
   assert.match(doc, /Alongside the five seeded doctrine chronicles drawn from `NEW_CODEX_STORIES`/);
-  assert.match(doc, /10 \*Culturae\* chronicle vignettes/);
+  // Lore-only restoration (Wave 116): the lore guide writes the count as a word.
+  assert.match(doc, /ten \*Culturae\* chronicle vignettes/);
+  assert.match(doc, /nine profiled below/, 'the nine profiled chronicles are named');
 
   assert.equal(EXPANDED_VOLUMEN_LORE.length, 10);
   assert.equal(GOVERNANCE_GENESIS_LORE.length, 7);
@@ -172,7 +174,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal((doc.match(/^\| \d+ \| \*/gm) ?? []).length, 10, 'ten civic inquiries');
 }],
   ['the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite', () => {
-  const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
+  const doc = readFileSync(join(process.cwd(), 'doctrine/zersetzung-and-propaganda.md'), 'utf8');
   assert.match(doc, /`rewriteForeignLaws` is a fixed `\+12` spread/);
   assert.match(doc, /The doctrine multipliers live in `spreadDoctrine`/);
   assert.match(doc, /`110 DA`, `\+18` base spread/);

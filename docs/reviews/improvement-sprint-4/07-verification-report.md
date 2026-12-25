@@ -129,7 +129,7 @@ fighters (`ARENA_TRAINING_LIMIT` 64, cost 30 DA at Lv 1, +40 XP).
   (`alive:false`, no eulogy and no remains at the dose, slave still on the roster). At `resolveRace` the collapsed
   slave is removed, `activeSlaveId` null, a eulogy is written, and the remains record is
   `{kind:'slave', cause:'killed by a hazard at the Ludi Cursus', location:'the marble'}` — exactly the boundary the
-  guide (`docs/arena-breeding-gambling.md:807`) and Wave 87 describe: the sweep cannot distinguish it and the cause
+  guide (`doctrine/arena-breeding-gambling.md:807`) and Wave 87 describe: the sweep cannot distinguish it and the cause
   string is the hazard one. Documented, not a new defect.
 
 ## 3. Save compatibility
@@ -158,11 +158,11 @@ renamed. `/tmp/i4-verify/probe-save.ts` (exit 0):
 
 | # | Claim (location) | Probe result |
 |---|---|---|
-| 1 | `normalizeArenaTraining(value, campaign)` keeps every offered fighter's marker uncapped, drops orphans, bare call caps 64 (`docs/arena-breeding-gambling.md:473,505`) | confirmed: 66/66 kept, bare 64, ghosts dropped (RF-2 probe) |
+| 1 | `normalizeArenaTraining(value, campaign)` keeps every offered fighter's marker uncapped, drops orphans, bare call caps 64 (`doctrine/arena-breeding-gambling.md:473,505`) | confirmed: 66/66 kept, bare 64, ghosts dropped (RF-2 probe) |
 | 2 | Fallen pet leaves `pets`, `activePetId` cleared, one remains `other` at `the marble`; slave/heir/spouse via `consumeSentient`; no-op same ref for absent/unknown/`ally:*`/`foe:*`; one body; career + Wall kept (`:501`) | confirmed by `probe-rf1.ts` / `probe-rf1-docs.ts` (remains `{kind:'other', cause:'slain on the sand', location:'the marble'}`, career `bouts 2→3`, Wall carved) |
 | 3 | Hazard deaths swept through `removeRacerEntity(settledRoster, entrant, 'killed by a hazard at the Ludi Cursus')`; pet leaves at `the circus track`; slave removed with same cause; rival skipped, no remains; eulogy + career stay; dead champion refused with `… can no longer run. Nominate a successor before Round N.` (`:807,817`) | confirmed by `probe-rf3.ts`, `probe-pet.ts`, `probe-career.ts`; observed message "Pigritius can no longer run. Nominate a successor before Round 2." |
 | 4 | Dose-collapse gets no eulogy at the dose but is swept at settlement with the hazard cause string (Wave 87, `:807`) | confirmed by `probe-dose.ts` (remains cause is the hazard string, location `the marble`) |
-| 5 | Canonical route matching (case, optional trailing slash, query/fragment, absolute form, defensive duplicate slashes), 18 paid routes, 60/1 general, 12/0.2 LLM, `MAX_TRACKED_KEYS = 512`, `RATE_LIMIT_IDLE_MS = 600000`, idle-sweep then least-recently-seen eviction, existing key never evicts itself (`docs/ai-architecture-multi-llm-and-testing.md:25`, registry note) | confirmed by `probe-parity.ts` against the engine (see §5) |
+| 5 | Canonical route matching (case, optional trailing slash, query/fragment, absolute form, defensive duplicate slashes), 18 paid routes, 60/1 general, 12/0.2 LLM, `MAX_TRACKED_KEYS = 512`, `RATE_LIMIT_IDLE_MS = 600000`, idle-sweep then least-recently-seen eviction, existing key never evicts itself (`doctrine/ai-architecture-multi-llm-and-testing.md:25`, registry note) | confirmed by `probe-parity.ts` against the engine (see §5) |
 | 6 | "No new save fields and no UI change" (Wave 87) | confirmed for t3–t5: `types.ts` diff peer-only, no `src/components/**` or `src/App.tsx` team edits; t4 is a documented no-op |
 | 7 | Wave 87 "npm test 2430 tests pass / 0 fail" (DOCUMENTATION.md:36) | true snapshot at DOCS time (impl-docs.md:125,138); final combined tree is 2431/2431 because a peer eugenics test landed after 22:13 (impl-docs.md:139) — F2 |
 
@@ -196,7 +196,7 @@ and earlier-earned finishes.
   suite (248-test targeted run exit 0).
 - `DOCUMENTATION.md`: Wave 87 bullet at :36 directly above peer Wave 86 (:37, peer row untouched); arena band row
   (:155) and ai-architecture row (:179) extended; Wave 39 summary bullet (:98), Wave 37–40 narrative paragraphs
-  (:242, :244, :246, :250) corrected. `docs/gameplay-complete-guide.md` :452/:454/:456 corrected. (Scope note for
+  (:242, :244, :246, :250) corrected. `doctrine/gameplay-complete-guide.md` :452/:454/:456 corrected. (Scope note for
   t9: the gameplay guide and the Wave 37–40 narrative paragraphs are outside the two guides named in the contract's
   D-items, though they are the arena's own historical statements and the corrections are truthful per probes 1–4.)
 
@@ -232,16 +232,16 @@ this task (the accepted findings carry no UI obligation, t4 is a recorded no-op)
   - Modified: `src/game/arenaTraining.ts` (48 lines changed), `src/game/raceEngine.ts` (18), `src/game/strategyEngine.ts`
     (104), `src/game/saveSystem.ts` (32), `src/game/arenaTraining.test.ts` (+106/−27), `src/game/raceEngine.test.ts`
     (+182), `src/game/docParityRegistry.ts` (28), `src/game/docParityRegistry.test.ts` (+147/−4),
-    `src/game/docs.test.ts` (+40), `DOCUMENTATION.md` (18), `docs/arena-breeding-gambling.md` (14),
-    `docs/ai-architecture-multi-llm-and-testing.md` (2), `docs/gameplay-complete-guide.md` (8).
+    `src/game/docs.test.ts` (+40), `DOCUMENTATION.md` (18), `doctrine/arena-breeding-gambling.md` (14),
+    `doctrine/ai-architecture-multi-llm-and-testing.md` (2), `doctrine/gameplay-complete-guide.md` (8).
   - New: `src/game/arenaRetinueDeath.test.ts` (252 lines, 21:43); `docs/reviews/improvement-sprint-4/` with
     `01-rf-revalidation.md` (42,688 B), `02-iteration-contracts.md` (56,623 B), `03-systems.md` = `impl-systems.md`
     (29,233 B, byte-identical), `04-ui.md` = `impl-ui.md` (15,248 B, identical), `05-docs.md` = `impl-docs.md`
     (23,283 B, identical), and this `07-verification-report.md`. `docs/reviews/` was untracked before.
   - No team file under `src/components/**`, `src/App.tsx`, `server.ts`, or dependency manifests. No team scratch in
     the repo: every probe and log I wrote lives under `/tmp/i4-verify/`.
-- **Peer-stream paths (not t3–t5; same shared tree):** `README.md`, `docs/civic-art-direction.md`,
-  `docs/civic-life-and-quarter.md`, `docs/gamedev-team/{LEARNINGS,README}.md`, 10 modified `docs/screenshots/*.png`,
+- **Peer-stream paths (not t3–t5; same shared tree):** `README.md`, `doctrine/civic-art-direction.md`,
+  `doctrine/civic-life-and-quarter.md`, `docs/gamedev-team/{LEARNINGS,README}.md`, 10 modified `docs/screenshots/*.png`,
   `src/App.tsx`, 10 `src/components/*.tsx` (CivicRolePanel, CodexView, CombatArena3D, CouncilView, DomusCeremony3D,
   EugenicsExperiment3D, ImperiumWorld3DView, MadchenOperationsPanel, OfficePracticesPanel, PolityView),
   `src/game/{arenaFinisher.test,civicRoleEngine(.test),combatEngine(.test),demoWalkthrough,domusCeremonyWiring.test,
@@ -268,7 +268,7 @@ this task (the accepted findings carry no UI obligation, t4 is a recorded no-op)
 
 | ID | Severity | File:line | Problem | Suggested action |
 |---|---|---|---|---|
-| F1 | LOW (docs precision) | `docs/arena-breeding-gambling.md:807`, `DOCUMENTATION.md:250` | "a fallen rival keeps its standing row **and points**" — `raceEngine.ts:1777-1782` `placeOf` returns `0` for `alive === false` and `:1803` writes `row.finishes[round-1] = place`, so a hazard-killed rival keeps its row and earlier-earned finishes but earns **0 points in the round it dies** (probe: The Patrician's Tears, dead in round 1, `finishes:[0,0,0]`; row present). Pre-existing scoring, not touched by RF-3. | Rephrase to "keeps its standing row and any earlier points; earns none in the round it dies." |
+| F1 | LOW (docs precision) | `doctrine/arena-breeding-gambling.md:807`, `DOCUMENTATION.md:250` | "a fallen rival keeps its standing row **and points**" — `raceEngine.ts:1777-1782` `placeOf` returns `0` for `alive === false` and `:1803` writes `row.finishes[round-1] = place`, so a hazard-killed rival keeps its row and earlier-earned finishes but earns **0 points in the round it dies** (probe: The Patrician's Tears, dead in round 1, `finishes:[0,0,0]`; row present). Pre-existing scoring, not touched by RF-3. | Rephrase to "keeps its standing row and any earlier points; earns none in the round it dies." |
 | F2 | INFO | `DOCUMENTATION.md:36`; `impl-docs.md:125,139` | Wave 87 says "npm test 2430 tests pass"; the final combined tree is 2431/2431 because a peer eugenics test landed after DOCS's 22:13 run. True snapshot at its time. | None required; integrator may refresh the number or leave as a timestamped snapshot. |
 | F3 | LOW (tidiness) | `docs/reviews/improvement-sprint-4/{03-systems,04-ui,05-docs}.md` | Three byte-identical copies of `impl-*.md` (~67 KB duplicated); 8 log files for 5 tasks. | Integrator may keep or drop the copies (contract naming is ambiguous). |
 | F4 | INFO (tree) | `.e2e-madchen-rites-handoff.json`, `tests/e2e/_debug_shroud.mjs` | Two peer-stream scratch artifacts are untracked in the repo (plus ignored `.DS_Store`). They are **not** t3–t5's; team produced no repo scratch. | Integrator/peer owner cleans up before any commit. |

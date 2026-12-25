@@ -3,7 +3,7 @@ import type { OfficePracticeId } from './types';
 /**
  * Wave 22 — wordless heraldic crests for the five playable offices and the
  * Chancery. Kept out of ASSET_PATHS on purpose: these are a separate crest
- * layer, not another set of archival plates, so the 97-plate catalogue stays
+ * layer, not another set of archival plates, so the 100-plate catalogue stays
  * untouched.
  */
 export const OFFICE_CRESTS: Record<OfficePracticeId, string> = {

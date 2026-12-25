@@ -380,7 +380,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(adjustStateControl(corrupt, 8).stateControl, 8, 'NaN control recovers from a clean base');
 }],
   ['the Zersetzung and Vox Atlantis guides list every technique at its engine cost', () => {
-  const doc = readFileSync(join(process.cwd(), 'docs/zersetzung-and-propaganda.md'), 'utf8');
+  const doc = readFileSync(join(process.cwd(), 'doctrine/zersetzung-and-propaganda.md'), 'utf8');
   const lines = doc.split('\n');
 
   assert.match(doc, /all eleven techniques of \*Zersetzung\*/);

@@ -18,11 +18,14 @@
  * interrogation, the splicing) live in their own lanes; this engine owns the
  * record they read and write, and the darkness ledger they feed.
  */
-import { hashString } from './beastLabEngine';
+import { consumeSentient, hashString } from './beastLabEngine';
+import { recordRemains } from './undertakerEngine';
 import type {
+  AsylumInmate,
   CampaignState,
   DynastyHeir,
   JungenMindRiteKind,
+  JungenMindRiteRecord,
   JungenOperationRecord,
   PolityChronicleEntry,
 } from './types';
@@ -50,6 +53,9 @@ export const JUNGEN_DARKNESS_RISE: Record<JungenMindRiteKind, number> = {
   interrogation: 15,
   splicing: 20,
 };
+
+/** The four rites are taken in this order: each one unlocks the next. */
+export const JUNGEN_RITE_ORDER: readonly JungenMindRiteKind[] = ['zersetzung', 'torture', 'interrogation', 'splicing'];
 
 /** A shadow seizure sheds this many darkness points (inclusive range). */
 export const JUNGEN_SHADOW_SEIZURE_DROP_MIN = 25;
@@ -99,9 +105,6 @@ export function hasJungenPotential(heir: DynastyHeir): JungenPotential {
   if (heir.jungen?.enrolled) {
     return { potential: false, reason: `${heir.name} is already of the Jungen.` };
   }
-  if (heir.madchen?.enrolled) {
-    return { potential: false, reason: `${heir.name} is already of the Mädchen.` };
-  }
   const mind = heir.stats.intellect + heir.stats.cunning;
   if (mind < JUNGEN_POTENTIAL) {
     return {
@@ -123,11 +126,28 @@ export function jungenRankLabel(heir: DynastyHeir | undefined): string | null {
   return heir.jungen.graduated ? 'Junge · Elite' : 'Junge';
 }
 
-/** The one graduation gate: four training cycles done and not yet graduated. */
-function jungenGraduationReady(heir: DynastyHeir): boolean {
+/** The rite kinds already sealed on this Junge's record. */
+export function sealedJungenRites(heir: DynastyHeir | undefined): JungenMindRiteKind[] {
+  const rites = heir?.jungen?.mindRites;
+  if (!rites) return [];
+  return JUNGEN_RITE_ORDER.filter((kind) => rites[kind]?.sealed === true);
+}
+
+/** All four mind rites sealed — the doctrinal condition for the Elite mark. */
+export function jungenRitesComplete(heir: DynastyHeir | undefined): boolean {
+  return sealedJungenRites(heir).length === JUNGEN_RITE_ORDER.length;
+}
+
+/**
+ * The one graduation gate: four mind drills done, all four mind rites sealed,
+ * and not yet graduated. A legacy graduate keeps his Elite mark (the latch is
+ * never unset), but no new Elite is made on drills alone.
+ */
+export function jungenGraduationReady(heir: DynastyHeir): boolean {
   const j = heir.jungen;
   if (!j?.enrolled || j.graduated) return false;
-  return (Number.isFinite(j.trainingCycles) ? Math.floor(j.trainingCycles) : 0) >= JUNGEN_TRAINING_CYCLES;
+  const drills = Number.isFinite(j.trainingCycles) ? Math.floor(j.trainingCycles) : 0;
+  return drills >= JUNGEN_TRAINING_CYCLES && jungenRitesComplete(heir);
 }
 
 /** Enrol a son of mind in the Atlantis Jungen. Pure: the input campaign is never mutated. */
@@ -136,9 +156,6 @@ export function enrollInJungen(campaign: CampaignState, heirId: string): JungenE
   if (!heir) return { state: campaign, ok: false, message: 'No such heir.' };
   if (heir.jungen?.enrolled) {
     return { state: campaign, ok: false, message: `${heir.name} is already of the Jungen.` };
-  }
-  if (heir.madchen?.enrolled) {
-    return { state: campaign, ok: false, message: `${heir.name} is already of the Mädchen.` };
   }
   const check = hasJungenPotential(heir);
   if (!check.potential) return { state: campaign, ok: false, message: check.reason };
@@ -242,6 +259,115 @@ export function graduateJungenIfReady(campaign: CampaignState, heirId: string): 
   return awardJungenGraduation(campaign, [heirId]);
 }
 
+/** What the caller knows about who a rite was worked upon. Every field is optional; */
+/** the school's own drill (the mirror) stands in when nothing is named. */
+export interface JungenRiteProof {
+  targetId?: string;
+  targetName?: string;
+  techniqueId?: string;
+  victimId?: string;
+  prisonerId?: string;
+  beastId?: string;
+  subjectId?: string;
+  mutagenId?: string;
+  infoYield?: number;
+  beliefErosion?: number;
+}
+
+export interface JungenRiteResult {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+}
+
+/**
+ * Wave 116 — perform and seal one mind rite. The four rites are taken in
+ * order (JUNGEN_RITE_ORDER): a rite refuses until the one before it is
+ * sealed. The proof names who the rite was worked upon; a landed
+ * jungeStrike supplies the real target, and the school's own drill falls
+ * back to the boy himself (the mirror). Sealing a rite books its darkness
+ * (JUNGEN_DARKNESS_RISE) and writes the operation ledger.
+ */
+export function performJungenRite(
+  campaign: CampaignState,
+  heirId: string,
+  kind: JungenMindRiteKind,
+  proof: JungenRiteProof = {}
+): JungenRiteResult {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir) return { state: campaign, ok: false, message: 'No such heir.' };
+  const j = heir.jungen;
+  if (!j?.enrolled) {
+    return { state: campaign, ok: false, message: heir.name + ' is not of the Atlantis Jungen.' };
+  }
+  if (j.graduated) {
+    return { state: campaign, ok: false, message: heir.name + ' is already Junge · Elite.' };
+  }
+  if (!JUNGEN_RITE_ORDER.includes(kind)) {
+    return { state: campaign, ok: false, message: 'Unknown mind rite.' };
+  }
+  if (sealedJungenRites(heir).includes(kind)) {
+    return { state: campaign, ok: false, message: heir.name + ' has already sealed the ' + kind + ' rite.' };
+  }
+  const earlier = JUNGEN_RITE_ORDER.slice(0, JUNGEN_RITE_ORDER.indexOf(kind)).find(
+    (k) => !sealedJungenRites(heir).includes(k)
+  );
+  if (earlier) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'The rites are taken in order: the ' + earlier + ' rite must be sealed before the ' + kind + '.',
+    };
+  }
+  const cycle = Number.isFinite(campaign.cycle) ? Math.max(0, Math.floor(campaign.cycle)) : 0;
+  const mindRites: JungenMindRiteRecord = { ...(j.mindRites ?? {}) };
+  if (kind === 'zersetzung') {
+    mindRites.zersetzung = { sealed: true, cycle, targetId: proof.targetId || heirId, beliefErosion: proof.beliefErosion ?? 0 };
+  } else if (kind === 'torture') {
+    mindRites.torture = { sealed: true, cycle, victimId: proof.victimId || proof.targetId || heirId, techniqueId: proof.techniqueId || 'graded_act' };
+  } else if (kind === 'interrogation') {
+    mindRites.interrogation = { sealed: true, cycle, prisonerId: proof.prisonerId || proof.targetId || heirId, infoYield: proof.infoYield ?? 0 };
+  } else {
+    mindRites.splicing = {
+      sealed: true,
+      cycle,
+      beastId: proof.beastId || proof.targetId || heirId,
+      subjectId: proof.subjectId || heirId,
+      mutagenId: proof.mutagenId || 'jungen_rite',
+    };
+  }
+  const rise = JUNGEN_DARKNESS_RISE[kind];
+  const operations = Array.isArray(j.operations) ? j.operations : [];
+  const record: JungenOperationRecord = {
+    id: 'jungen_rite_' + kind + '_' + cycle + '_' + heirId + '_' + operations.length,
+    kind,
+    targetId: proof.targetId || proof.victimId || proof.prisonerId || heirId,
+    targetName: proof.targetName || heir.name,
+    cycle,
+    success: true,
+    darknessDelta: rise,
+    detail: 'Sealed the ' + kind + ' rite.',
+  };
+  let state: CampaignState = {
+    ...campaign,
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) =>
+        h.id === heirId
+          ? { ...h, jungen: { ...j, mindRites, operations: [...operations, record] } }
+          : h
+      ),
+    },
+  };
+  state = addJungenDarkness(state, heirId, rise);
+  const after = heirJungenDarkness(state.dynasty.heirs.find((h) => h.id === heirId));
+  return {
+    state,
+    ok: true,
+    message: heir.name + ' seals the ' + kind + ' rite. Darkness +' + rise + ' → ' + after + '/100.',
+  };
+}
+
 /**
  * Raise (or lower, with a negative amount) a Junge's darkness, clamped to
  * 0–JUNGEN_DARKNESS_MAX. A non-enrolled or unknown heir is a no-op.
@@ -282,6 +408,23 @@ export function treatJungeDarkness(campaign: CampaignState, heirId: string): Jun
   if (!heir.jungen?.enrolled) {
     return { state: campaign, ok: false, message: `${heir.name} is not of the Jungen.`, reduced: 0 };
   }
+  const treatCycle = Number.isFinite(campaign.cycle) ? Math.floor(campaign.cycle) : 0;
+  if (!campaign.familyPsychiatrist?.hired) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'No family psychiatrist is hired — the Medicus Mentis must attend the house to sit with him.',
+      reduced: 0,
+    };
+  }
+  if (heir.jungen.treatCycle === treatCycle) {
+    return {
+      state: campaign,
+      ok: false,
+      message: 'The psychiatrist has already sat with ' + heir.name + ' this cycle — one session per cycle.',
+      reduced: 0,
+    };
+  }
   const sessions = clampInt(heir.jungen.psychiatristSessions ?? 0, 0, JUNGEN_PSYCHIATRIST_MAX_SESSIONS);
   if (sessions >= JUNGEN_PSYCHIATRIST_MAX_SESSIONS) {
     return {
@@ -308,7 +451,7 @@ export function treatJungeDarkness(campaign: CampaignState, heirId: string): Jun
           h.id === heirId
             ? {
                 ...h,
-                jungen: { ...h.jungen!, darkness: after, psychiatristSessions: sessions + 1 },
+                jungen: { ...h.jungen!, darkness: after, psychiatristSessions: sessions + 1, treatCycle },
               }
             : h
         ),
@@ -342,6 +485,73 @@ export function pickJungenSeizureVictim(campaign: CampaignState, junge: DynastyH
   return { id: 'palace_watch', name: 'a guard at his post', kind: 'guard' };
 }
 
+/** A person the shadow broke is committed to the Insane Asylum (one record per origin). */
+function asylumRecord(
+  name: string,
+  originKind: AsylumInmate['originKind'],
+  originId: string,
+  cycle: number,
+  disorder: string,
+  heirSnapshot?: AsylumInmate['heirSnapshot']
+): AsylumInmate {
+  return {
+    id: 'inmate_' + cycle + '_' + originId,
+    name,
+    originKind,
+    originId,
+    psyche: 0,
+    disorder,
+    criminalRecord: 20,
+    institutionalized: true,
+    enslaved: false,
+    tortured: true,
+    committedCycle: cycle,
+    ...(heirSnapshot ? { heirSnapshot } : {}),
+  };
+}
+
+function withAsylumRecord(state: CampaignState, record: AsylumInmate): CampaignState {
+  const list = Array.isArray(state.asylumInmates) ? state.asylumInmates : [];
+  if (list.some((i) => i.originKind === record.originKind && i.originId === record.originId)) return state;
+  return { ...state, asylumInmates: [record, ...list] };
+}
+
+/**
+ * Wave 116 — a seizure is not a line in the chronicle: the victim is broken.
+ * A citizen leaves the Polity roll and enters the Asylum; an enrolled brother
+ * is consumed through the sentient ledger and committed with his snapshot;
+ * the hired family psychiatrist is no longer hired.
+ */
+function commitSeizureVictim(
+  state: CampaignState,
+  victim: JungenSeizureVictim,
+  cycle: number,
+  cause: string
+): CampaignState {
+  if (victim.kind === 'citizen') {
+    const agent = Array.isArray(state.autonomousAgents)
+      ? state.autonomousAgents.find((a) => a.id === victim.id)
+      : undefined;
+    const name = agent?.name ?? victim.name;
+    let next = recordRemains(state, { name, kind: 'citizen', cause });
+    next = { ...next, autonomousAgents: next.autonomousAgents.filter((a) => a.id !== victim.id) };
+    return withAsylumRecord(next, asylumRecord(name, 'citizen', victim.id, cycle, 'Shadow-broken'));
+  }
+  if (victim.kind === 'junge') {
+    const heir = state.dynasty.heirs.find((h) => h.id === victim.id);
+    if (!heir) return state;
+    let next = recordRemains(state, { name: heir.name, kind: 'heir', cause });
+    next = consumeSentient(next, heir.id, 'heir');
+    return withAsylumRecord(next, asylumRecord(heir.name, 'heir', heir.id, cycle, 'Shadow-broken', heir));
+  }
+  if (victim.kind === 'psychiatrist') {
+    const fp = state.familyPsychiatrist;
+    if (!fp) return state;
+    return { ...state, familyPsychiatrist: { ...fp, hired: false } };
+  }
+  return state;
+}
+
 /**
  * The auto-satiate ceiling. Every Junge with darkness ≥ 85 breaks a mind
  * without leave: one victim is chosen by `pickJungenSeizureVictim`, darkness
@@ -363,6 +573,7 @@ export function checkJungenShadowSeizure(campaign: CampaignState): CampaignState
   const seized = new Map<string, { after: number; record: JungenOperationRecord }>();
   const entries: PolityChronicleEntry[] = [];
   const notices: string[] = [];
+  let next: CampaignState = campaign;
 
   for (const junge of marked) {
     const before = heirJungenDarkness(junge);
@@ -382,6 +593,12 @@ export function checkJungenShadowSeizure(campaign: CampaignState): CampaignState
       detail: `The shadow took him: ${junge.name} broke ${victim.name} without leave.`,
     };
     seized.set(junge.id, { after, record });
+    next = commitSeizureVictim(
+      next,
+      victim,
+      cycle,
+      'Broken by the shadow of ' + junge.name + ' — the Atlantis Jungen seizure.'
+    );
     entries.push({
       id: `jungen_seizure_${cycle}_${junge.id}`,
       cycle,
@@ -400,7 +617,7 @@ export function checkJungenShadowSeizure(campaign: CampaignState): CampaignState
     );
   }
 
-  const nextHeirs = heirs.map((h) => {
+  const nextHeirs = next.dynasty.heirs.map((h) => {
     const hit = seized.get(h.id);
     if (!hit) return h;
     const operations = Array.isArray(h.jungen?.operations) ? h.jungen!.operations : [];
@@ -411,12 +628,62 @@ export function checkJungenShadowSeizure(campaign: CampaignState): CampaignState
   });
 
   return {
-    ...campaign,
-    dynasty: { ...campaign.dynasty, heirs: nextHeirs },
+    ...next,
+    dynasty: { ...next.dynasty, heirs: nextHeirs },
     polityChronicle: [
       ...entries,
-      ...(Array.isArray(campaign.polityChronicle) ? campaign.polityChronicle : []),
+      ...(Array.isArray(next.polityChronicle) ? next.polityChronicle : []),
     ].slice(0, 24),
-    markusBriefing: [campaign.markusBriefing, ...notices].filter(Boolean).join(' '),
+    markusBriefing: [next.markusBriefing, ...notices].filter(Boolean).join(' '),
   };
+}
+
+/**
+ * Wave 116 — recruit a brother into a Junge's gang: at most JUNGEN_MAX_GANG
+ * (four) brothers, one gang, and only another enrolled son of the school.
+ */
+export function addJungenGangBrother(campaign: CampaignState, heirId: string, brotherId: string): JungenGangResult {
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  if (!heir) return { state: campaign, ok: false, message: 'No such heir.' };
+  if (!heir.jungen?.enrolled) {
+    return { state: campaign, ok: false, message: heir.name + ' is not of the Atlantis Jungen.' };
+  }
+  if (brotherId === heirId) {
+    return { state: campaign, ok: false, message: 'A Junge cannot recruit himself.' };
+  }
+  const brother = campaign.dynasty.heirs.find((h) => h.id === brotherId);
+  if (!brother) return { state: campaign, ok: false, message: 'No such brother.' };
+  if (!brother.jungen?.enrolled) {
+    return { state: campaign, ok: false, message: brother.name + ' is not of the Atlantis Jungen.' };
+  }
+  const gang = Array.isArray(heir.jungen.gang) ? heir.jungen.gang : [];
+  if (gang.includes(brotherId)) {
+    return { state: campaign, ok: false, message: brother.name + ' already walks in ' + heir.name + "’s gang." };
+  }
+  if (gang.length >= JUNGEN_MAX_GANG) {
+    return {
+      state: campaign,
+      ok: false,
+      message: heir.name + ' has a gang of ' + JUNGEN_MAX_GANG + ' already — no fifth brother.',
+    };
+  }
+  return {
+    state: {
+      ...campaign,
+      dynasty: {
+        ...campaign.dynasty,
+        heirs: campaign.dynasty.heirs.map((h) =>
+          h.id === heirId ? { ...h, jungen: { ...h.jungen!, gang: [...gang, brotherId] } } : h
+        ),
+      },
+    },
+    ok: true,
+    message: brother.name + ' joins ' + heir.name + "’s gang (" + (gang.length + 1) + '/' + JUNGEN_MAX_GANG + ').',
+  };
+}
+
+export interface JungenGangResult {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
 }

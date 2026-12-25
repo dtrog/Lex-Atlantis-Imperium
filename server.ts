@@ -977,14 +977,14 @@ async function startServer() {
         { id: 'DOCUMENTATION', title: 'Master Documentation', relPath: 'DOCUMENTATION.md' },
         { id: 'README', title: 'README', relPath: 'README.md' },
       ];
-      const docsDir = path.join(rootDir, 'docs');
+      const docsDir = path.join(rootDir, 'doctrine');
       if (fs.existsSync(docsDir)) {
         for (const file of fs.readdirSync(docsDir).filter((f) => f.toLowerCase().endsWith('.md')).sort()) {
           const base = file.replace(/\.md$/i, '');
           candidates.push({
             id: base,
             title: base.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-            relPath: path.posix.join('docs', file),
+            relPath: path.posix.join('doctrine', file),
           });
         }
       }

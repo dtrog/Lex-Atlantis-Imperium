@@ -563,7 +563,7 @@ export interface JungenMindRiteRecord {
   splicing?: { sealed: boolean; cycle: number; beastId: string; subjectId: string; mutagenId: string };
 }
 
-export type JungenOperationKind = JungenMindRiteKind | 'seizure' | 'vice' | 'gang';
+export type JungenOperationKind = JungenMindRiteKind | 'seizure' | 'vice' | 'gang' | 'mission';
 
 /** One operation in a Junge's ledger — mirrors MadchenOperationRecord. */
 export interface JungenOperationRecord {
@@ -574,6 +574,8 @@ export interface JungenOperationRecord {
   targetName: string;
   cycle: number;
   success: boolean;
+  /** Wave 116 — the strike method that produced this operation (zersetzung | torture). */
+  method?: string;
   /** Darkness booked by the operation (negative for a shadow seizure's relief). */
   darknessDelta?: number;
   /** Imperial scrutiny booked by the operation. */
@@ -623,6 +625,144 @@ export interface JungenRecord {
   gang?: string[];
   /** Vice ledger: what substances he has been given and their effects. */
   viceDoses?: JungenViceDose[];
+  /** Wave 116 — cycle in which the psychiatrist last sat with him: one session per cycle. */
+  treatCycle?: number;
+  /** Wave 116 — cycle in which the darkness die was last rolled: one roll per cycle. */
+  darknessRollCycle?: number;
+  /** Wave 116 — per-target cycle of the last strike: a target may be struck once per cycle. */
+  lastStrikeCycle?: Record<string, number>;
+  /**
+   * Wave 113 — the mission board for this cycle: the offers drawn for him,
+   * what has been answered, and the perks and favours the house has won.
+   * Optional on every save; a missing board is redrawn deterministically.
+   */
+  missionBoard?: JungenMissionBoardRecord;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 113 — The mission board: a Junge's work.                              */
+/* -------------------------------------------------------------------------- */
+
+/** How a target is worked: talk (Zersetzung), or one of the sharper methods. */
+export type JungenMissionMethod = 'talk' | 'extort' | 'intimidate' | 'hire_actors' | 'destroy_character';
+
+/** Who asks: the authorities (official or private), a council rival, a neighbour. */
+export type JungenMissionPatronClass =
+  | 'authority_official'
+  | 'authority_private'
+  | 'council_rival'
+  | 'neighbour_dispute';
+
+/** The named benefits a patron adds to the purse; they outlast the deed. */
+export type JungenMissionPerkId = 'blind_eye' | 'keep_post' | 'indulgence';
+
+/** One named target on a mission: who they are, and the spine belief must break. */
+export interface JungenMissionTarget {
+  id: string;
+  name: string;
+  /** The petitioner's word for them ("the jealous spouse", "the grain clerk", ...). */
+  role: string;
+  /** Resolve 0–100: what is left of their belief. A mission breaks them at 0. */
+  resolve: number;
+}
+
+/** What the patron pays. Not denarii alone — favour, silence and named perks. */
+export interface JungenMissionReward {
+  dinarii: number;
+  /** Favour booked to the patron's `relationship.owedFavors` (or the board's fallback ledger). */
+  favour: number;
+  /** Silence: heat the patron's protection rubs off the deed when it lands. */
+  silence: number;
+  /** Named perks (see `JUNGEN_MISSION_PERKS` in jungenMissionBoard.ts). */
+  perks: JungenMissionPerkId[];
+  /** The patronage queue's bid: dinarii + favour×weight + silence/perk×weight. */
+  bidScore: number;
+}
+
+/** One petitioner's request on the board. */
+export interface JungenMissionOffer {
+  id: string;
+  cycle: number;
+  patronClass: JungenMissionPatronClass;
+  /** Stable key for the favour ledger (the patron agent's id when they are on the roster). */
+  patronId: string;
+  patronName: string;
+  /** The roster agent the patron is, when they are one. */
+  patronAgentId?: string;
+  /** Council-rival offers name the rival faction whose influence falls when a target breaks. */
+  rivalFactionId?: string;
+  rivalFactionName?: string;
+  /** True for the authority's private errands: the petitioner's name never touches the board. */
+  deniable?: boolean;
+  title: string;
+  brief: string;
+  targets: JungenMissionTarget[];
+  reward: JungenMissionReward;
+  /** House coin added to the bid to jump the queue (`outbidJungenMission`). */
+  sweetener?: number;
+}
+
+/** What one target's method did, kept for the chronicle and the tests. */
+export interface JungenMissionTargetOutcome {
+  targetId: string;
+  targetName: string;
+  targetRole: string;
+  method: JungenMissionMethod;
+  methodLabel: string;
+  /** Seeded roll in [0, 1); the method lands when roll < chance. */
+  roll: number;
+  chance: number;
+  success: boolean;
+  broken: boolean;
+  resolveBefore: number;
+  resolveAfter: number;
+  /** Belief erosion actually dealt (0 on a failed roll). */
+  beliefErosion: number;
+  darknessDelta: number;
+  /** Gross scrutiny from this target (before the patron's silence). */
+  heatDelta: number;
+  beliefDelta: PropagandaBelief;
+}
+
+/** One answered mission on this cycle's board. */
+export interface JungenMissionResolutionRecord {
+  missionId: string;
+  cycle: number;
+  methods: Record<string, JungenMissionMethod>;
+  broken: number;
+  total: number;
+  /** Paid / booked (pro-rata for the targets that broke). */
+  dinarii: number;
+  favour: number;
+  silence: number;
+  perks: JungenMissionPerkId[];
+  darknessDelta: number;
+  heatDelta: number;
+  summary: string;
+}
+
+/**
+ * A Junge's board for one cycle. Offers are redrawn each cycle; resolutions
+ * reset with them, while perks and fallback patron favours outlast the deed.
+ * Optional everywhere: a save without it simply redraws.
+ */
+export interface JungenMissionBoardRecord {
+  cycle: number;
+  offers: JungenMissionOffer[];
+  resolutions?: JungenMissionResolutionRecord[];
+  perks?: JungenMissionPerkId[];
+  /** Favour owed to the house by patrons with no citizen record to book it on. */
+  patronFavours?: Record<string, number>;
+}
+
+/** What the board's writers return: the next campaign (same ref on refusal) and a plain report. */
+export interface JungenMissionResult {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+  outcomes?: JungenMissionTargetOutcome[];
+  paid?: JungenMissionReward;
+  cost?: number;
 }
 
 export interface DynastyHeir {

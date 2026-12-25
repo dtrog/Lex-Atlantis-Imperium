@@ -1,6 +1,6 @@
 // @consolidated-by scripts/consolidate-tests.mjs
 /**
- * Doc ↔ engine parity for docs/arena-breeding-gambling.md.
+ * Doc ↔ engine parity for doctrine/arena-breeding-gambling.md.
  *
  * The arena guide is an authoritative, in-game spec ("Docs are gameplay") and
  * it quotes exact engine numbers. These tests read the numbers straight out of
@@ -64,7 +64,7 @@ const PROFILE = {
   traitIds: ['silver_tongued' as const, 'ascetic_jurist' as const],
 };
 
-const DOC = readFileSync(join(process.cwd(), 'docs/arena-breeding-gambling.md'), 'utf8');
+const DOC = readFileSync(join(process.cwd(), 'doctrine/arena-breeding-gambling.md'), 'utf8');
 
 /** "`−16`" → -16, "`+2`" → 2, "—" → 0. */
 function cellNumber(cell: string): number {
@@ -274,7 +274,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.match(DOC, /a loss pays only \*\*`min\(2 × spectacle, 59\)`\*\*/);
   assert.match(
     DOC,
-    /\*\*The Imperator's favour on the \*Ludi Cursus\* purse \(Wave 26\)\.\*\*/
+    /\*\*The Imperator's favour on the \*Ludi Cursus\* purse\.\*\*/
   );
 
   const { campaign, playerKey } = raceCampaign();
@@ -758,7 +758,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(refundArenaShowBets(refund.campaign, refund.combat).refunded, 0, 'refund is once-only');
 }],
   ['the Wave 14 trade-subject paragraph in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('**Trade subjects (Wave 14).**');
+  const start = DOC.indexOf('**The Eight Callings of the Ludus** panel');
   assert.ok(start >= 0, 'the Wave 14 trade-subject paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -774,8 +774,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'arena-calling-trade-subject-<id>',
     'onTradeArenaCalling(offer.id, selectedSubjectId)',
     'no save change',
-    'the Wave 15 spectacle selector below completes the pair',
-    'docs/arena-callings.md',
+    'doctrine/arena-callings.md',
     '§II.1',
   ]) {
     assert.ok(section.includes(token), `the Wave 14 paragraph includes ${JSON.stringify(token)}`);
@@ -783,7 +782,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(section.includes('Chemist has no subject'), 'the paragraph records the Chemist exception');
 }],
   ['the Wave 15 spectacle-subject paragraph in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('**Spectacle subjects (Wave 15).**');
+  const start = DOC.indexOf('**Spectacle subjects.**');
   assert.ok(start >= 0, 'the Wave 15 spectacle-subject paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -817,14 +816,14 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'spectacleChoices',
     'onStageArenaCalling(offer.id, selectedSpectacleId)',
     'no new save field',
-    'docs/arena-callings.md',
+    'doctrine/arena-callings.md',
     '§II.2',
   ]) {
     assert.ok(section.includes(token), `the Wave 15 paragraph includes ${JSON.stringify(token)}`);
   }
 }],
   ['the Wave 16-22 office-practica paragraph in the arena guide points at the owner guide', () => {
-  const start = DOC.indexOf('**Office practica and the psychology of the sand (Wave 16; rebalanced Waves 18 & 22).**');
+  const start = DOC.indexOf('**Office practica and the psychology of the sand.**');
   assert.ok(start >= 0, 'the Wave 16-22 office-practica paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -852,7 +851,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     '`headroom <= 0`',
     '`The aether grid has no room for another charge.`',
     '`faith +2`',
-    '**The Chancery Audit (Wave 18):**',
+    '**The Chancery Audit:**',
     '`applySubjectPsychologyToEncounter`',
     '`serene` `+8` shield',
     '`steady` none',
@@ -865,14 +864,14 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     '`ally_<id>`',
     '`pet_<id>`',
     '`rehabilitateInmate`',
-    '**The Chancery\'s Purse (Wave 22):**',
+    '**The Chancery\'s Purse:**',
     '`CHANCERY_PURSE_DA = 10`',
     '`chanceryChoiceProtocolId(officeId, cycle)`',
     '`PROTOCOLS[office][cycle % 3].id`',
     "unknown office `''`",
     'The Chancery’s Purse: ${protocol.name} was marked on this cycle’s docket. His clerk counts out 10 DA.',
     '`+10 dinarii`',
-    '**Legacy gene-vat (Wave 22):**',
+    '**Legacy gene-vat:**',
     '`Splice Tier 3 is complete — the Office Practica has no further strain to give.`',
     '`Already practised this cycle.`',
     '`{ autonomous: true }`',
@@ -881,18 +880,18 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     '`office-chancery-crest`',
     '`world3d-office-dossier-crest`',
     '`OFFICE_CRESTS` / `OFFICE_CHANCERY_CREST`',
-    '97-plate gallery stays 97',
+    '100-plate gallery stays 100',
     '`officeAnimations`',
     '`holoRate`',
     '`reducedMotion` at 20% amplitude',
     'optional `officePractices` save field',
-    'docs/office-practica.md',
+    'doctrine/office-practica.md',
   ]) {
     assert.ok(section.includes(token), `the Wave 16-18 paragraph includes ${JSON.stringify(token)}`);
   }
 }],
   ['the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes', () => {
-  const start = DOC.indexOf('**Wave 26 — Fine Print & Favour on the sand.**');
+  const start = DOC.indexOf('**Fine Print & Favour on the Sand.**');
   assert.ok(start >= 0, 'the Wave 26 fine-print paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -923,9 +922,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     'effective state',
     '`psyche 70 · Steady — no arena effect`',
     '**Libitinarius** keeps bare `psyche P`',
-    'docs/office-practica.md',
+    'doctrine/office-practica.md',
     '§XIV',
-    'docs/arena-callings.md',
+    'doctrine/arena-callings.md',
     '§II.2',
   ]) {
     assert.ok(section.includes(token), `the Wave 26 fine-print paragraph includes ${JSON.stringify(token)}`);
@@ -951,7 +950,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(callings.includes('detail: `psyche ${finiteNonNegative(p.psyche)}`,'));
 }],
   ['the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Ludi Asyli preview', () => {
-  const start = DOC.indexOf('**Wave 29 — Asylum on the Sand.**');
+  const start = DOC.indexOf('**Asylum on the Sand.**');
   assert.ok(start >= 0, 'the Wave 29 Asylum on the Sand paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -970,9 +969,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     '`data-testid="inmate-psych-state-<id>"`',
     '`data-psych-state={psychState}`',
     '`slave_asylum_<id>`',
-    '`docs/office-practica.md`',
+    '`doctrine/office-practica.md`',
     '§XV',
-    'docs/family-relationships.md',
+    'doctrine/family-relationships.md',
     '§VIII',
   ]) {
     assert.ok(section.includes(token), `the Wave 29 arena paragraph includes ${JSON.stringify(token)}`);
@@ -1023,7 +1022,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }
 }],
   ['the Wave 38 Before the Dose paragraph in the arena guide matches the Chemist/Eugenicist previews', () => {
-  const start = DOC.indexOf('**Before the Dose — Chemist & Eugenicist outcome previews (Wave 38).**');
+  const start = DOC.indexOf('**Before the Dose — Chemist & Eugenicist outcome previews.**');
   assert.ok(start >= 0, 'the Wave 38 Before the Dose paragraph exists in the arena guide');
   const lineEnd = DOC.indexOf('\n', start);
   const section = DOC.slice(start, lineEnd < 0 ? undefined : lineEnd);
@@ -1041,7 +1040,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     '`tierAfter`',
     '`office-subject-ledger-<office>`',
     '`hidden={!open}`',
-    '`docs/office-practica.md`',
+    '`doctrine/office-practica.md`',
     '§XVII',
   ]) {
     assert.ok(section.includes(token), `the Wave 38 arena paragraph includes ${JSON.stringify(token)}`);

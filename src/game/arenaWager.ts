@@ -14,7 +14,7 @@
  * enemy card, the stake is locked at placement, and the whole wager rides on
  * `CombatState.arenaWager` so a mid-bout save cannot place or settle twice.
  *
- * Formulas (also mirrored in `docs/arena-breeding-gambling.md`):
+ * Formulas (also mirrored in `doctrine/arena-breeding-gambling.md`):
  *
  * ```
  * enemyPower  = Σ (hp + attack + armor) over living enemy units   (hp > 0)

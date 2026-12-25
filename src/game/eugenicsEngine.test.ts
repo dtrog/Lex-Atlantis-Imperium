@@ -156,8 +156,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(polity.includes("confirmLabel: 'Confirm UNFIT ascension'"), 'UNFIT ascension requires an explicit confirmation');
 }],
   ['the Eugenics doctrine §I states the Wave 88 birth rule', () => {
-  const doc = readFileSync(join(process.cwd(), 'docs/eugenics-doctrine.md'), 'utf8');
-  assert.match(doc, /Birth rule \(Wave 88\)/);
+  const doc = readFileSync(join(process.cwd(), 'doctrine/eugenics-doctrine.md'), 'utf8');
+  assert.match(doc, /Birth rule\.\*\* The Trait Standard/);
   assert.match(doc, /first approved trait in policy order replaces the second parent trait/);
 }],
 ];

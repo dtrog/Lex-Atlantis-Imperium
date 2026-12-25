@@ -280,7 +280,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(e2e.includes('data-eclipse-cathedral-loaded'), 'E2E asserts the eclipse cathedral loaded marker');
   assert.ok(e2e.includes('EXPECTED_PICKABLES = 45'), 'pickable budget is 45 after the Acta Diurna board (W2-LORE-01)');
 
-  const doc = readFileSync(join(ROOT, 'docs/civic-art-direction.md'), 'utf8');
+  const doc = readFileSync(join(ROOT, 'docs/dev/civic-art-direction.md'), 'utf8');
   assert.ok(doc.includes('Eclipse Cathedral'), 'art direction paragraph exists');
   assert.ok(doc.includes('eclipse_cathedral.py'), 'rebuild command is documented');
 }],

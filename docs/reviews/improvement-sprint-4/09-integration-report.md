@@ -11,7 +11,7 @@ report. Date: 2026-12-23 22:52–23:03 CET. Run-time HEAD: `ba28d8e2d8a83f7765f8
 - All three accepted P1 findings (RF-1, RF-2, RF-3) are implemented, independently probed, and red without the
   change. Contracts were not widened: RF-4..RF-7 stayed out.
 - UI obligation was a contract-sanctioned **no-op** (t4 documented and justified it; t8 passed it).
-- Docs and parity are closed: each accepted finding is documented once in `docs/arena-breeding-gambling.md`,
+- Docs and parity are closed: each accepted finding is documented once in `doctrine/arena-breeding-gambling.md`,
   the deferred Iteration 3 **canonical-route / 512-cap** parity row is extended and asserted, the V-1 wording
   nuance is fixed, and `DOCUMENTATION.md` carries the Wave 87 bullet above Wave 86.
 - Reviews: SYSTEMS **pass** (t7), UI **pass** (t8), DOCS round 1 (t9) **needs_revision** with four findings
@@ -92,8 +92,8 @@ RF-named tests fail 14/14; on the final tree they pass 14/14.
   `probe-rf1-docs.ts` exit 0.
 - **Save compatibility**: no new field; reuses `pets`/`slaves`/`activePetId`/`activeSlaveId`/`remains`/`arenaFallen`
   /`dynasty.spouseAgentId`/`spouseState`. No id renamed. Old saves load.
-- **UI**: none (engine reads). **Docs**: `docs/arena-breeding-gambling.md:502` ("Fallen means off the roster
-  (Iteration 4).") and `:506` save hygiene; `DOCUMENTATION.md:37`; `docs/gameplay-complete-guide.md:456`.
+- **UI**: none (engine reads). **Docs**: `doctrine/arena-breeding-gambling.md:502` ("Fallen means off the roster
+  (Iteration 4).") and `:506` save hygiene; `DOCUMENTATION.md:37`; `doctrine/gameplay-complete-guide.md:456`.
 - **Effort S–M; risk**: low (spectator branch untouched; helper no-ops on non-house keys; idempotent).
 
 ### RF-2 · P1 · Training Yard 64-key cap double-charged — **FIXED, closed**
@@ -117,8 +117,8 @@ RF-named tests fail 14/14; on the final tree they pass 14/14.
   keys (`probe-save.ts` 82-key map → 1 living key; final 67 → 64 after three racers died).
 - **UI**: none — `PolityView.tsx:6925` reads `arenaTrainingOptions(campaign)`; disabled state/reason come from
   `option.trainedThisCycle` / short purse (:6936-6941, :6953-6968), no local cap or price copy.
-- **Docs**: `docs/arena-breeding-gambling.md:474` ("One session per fighter per cycle…") and the new
-  "**No one is evicted for room (Iteration 4).**" paragraph; `DOCUMENTATION.md:37`; `docs/gameplay-complete-guide.md:454`.
+- **Docs**: `doctrine/arena-breeding-gambling.md:474` ("One session per fighter per cycle…") and the new
+  "**No one is evicted for room (Iteration 4).**" paragraph; `DOCUMENTATION.md:37`; `doctrine/gameplay-complete-guide.md:454`.
 - **Effort S–M; risk**: low–medium (load-time pruning semantics documented; old single-arg callers still cap 64).
 
 ### RF-3 · P1 · Ludi Cursus hazard deaths never left the roster — **FIXED, closed**
@@ -143,9 +143,9 @@ RF-named tests fail 14/14; on the final tree they pass 14/14.
 - **Save compatibility**: no new field; reuses `remains`, `raceCareers`, `lastRace`, `cursusChampionship`.
 - **UI**: none — `PolityView.tsx:794` `listRaceEntrants(campaign)`; `:875-886` champion/entrant/successor lists are
   engine reads; `:5947-5950` launch disabled unless a living selected entrant.
-- **Docs**: `docs/arena-breeding-gambling.md:808` ("Hazard deaths leave the roster (Iteration 4)."), the
+- **Docs**: `doctrine/arena-breeding-gambling.md:808` ("Hazard deaths leave the roster (Iteration 4)."), the
   Championship successor paragraph, and the dose-collapse boundary sentence; `DOCUMENTATION.md:37`;
-  `docs/gameplay-complete-guide.md:454`.
+  `doctrine/gameplay-complete-guide.md:454`.
 - **Effort S; risk**: low; documented boundary — a dose-collapse writes no eulogy at the dose and is therefore
   swept with the hazard cause string (pre-existing eulogy asymmetry, product unchanged, docs truthful).
 
@@ -172,14 +172,14 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
 
 ## 3. Docs and parity closure (t5 + t11, re-reviewed t12 pass)
 
-- **RF-1/RF-2/RF-3 documented once each** in `docs/arena-breeding-gambling.md` (the arena's canonical guide):
+- **RF-1/RF-2/RF-3 documented once each** in `doctrine/arena-breeding-gambling.md` (the arena's canonical guide):
   `:474` session-per-cycle, `:502` "Fallen means off the roster (Iteration 4).", `:506` save hygiene, `:808`
   "Hazard deaths leave the roster (Iteration 4)." + Championship successor + dose-collapse boundary. No stale
   "that race only" sentence remains (asserted by the new parity row).
 - **`DOCUMENTATION.md`**: new Wave 87 bullet at `:37` directly above peer Wave 86 (`:38`; later peer Wave 88 was
   inserted above at `:36` — Wave 87 still above Wave 86 and the Wave 87 docs.test holds); Band III rows for
-  `docs/arena-breeding-gambling.md` and `docs/ai-architecture-multi-llm-and-testing.md` extended; Wave 37–40
-  narrative paragraphs and the Wave 39 summary bullet corrected; `docs/gameplay-complete-guide.md:454,456,458`
+  `doctrine/arena-breeding-gambling.md` and `doctrine/ai-architecture-multi-llm-and-testing.md` extended; Wave 37–40
+  narrative paragraphs and the Wave 39 summary bullet corrected; `doctrine/gameplay-complete-guide.md:454,456,458`
   made truthful.
 - **Deferred Iteration 3 parity row — CLOSED**: `src/game/docParityRegistry.ts:195` `http-admission-limits`
   includes/note/ENGINE_CHECKS now cover `canonicalRoutePath` / `isLlmRoute` (case, optional trailing slash,
@@ -194,7 +194,7 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
   signature, `ARENA_TRAINING_LIMIT = 64`, the `saveSystem` `(value, raw)` wrapper, the guide headings and the
   absence of the stale sentence. Settlement-chain pins moved to `withFallenRemoved` / `applyArenaWounds(withFallenRemoved, outcome)`.
   `arena-training-yard`, `arena-fallen-wall`, `arena-roll-of-honour` notes updated.
-- **V-1 wording nuance fixed** in `docs/ai-architecture-multi-llm-and-testing.md:25`: only non-paid canonical
+- **V-1 wording nuance fixed** in `doctrine/ai-architecture-multi-llm-and-testing.md:25`: only non-paid canonical
   paths stay general; `/api//chat` is charged as the LLM tier as defence in depth but "does not route the
   request".
 - **`docs.test.ts:365`** new test "Wave 87 records the Iteration 4 arena/save fixes above Wave 86" (order,
@@ -203,7 +203,7 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
   finishes to `[0,0,0]` (matches `raceEngine.ts:724-731`); DOC-R1-2 Decapitate/Familicide true causes
   (`raceEngine.ts:968-975, :1076-1086, :1108-1109`); DOC-R1-3 dead rival keeps its row and earlier points but
   scores 0 in the round it dies (fixed at guide `:808/:818/:822`, `DOCUMENTATION.md:253`,
-  `docs/gameplay-complete-guide.md:454`); DOC-R1-4 fake-clock block now asserts victim identity.
+  `doctrine/gameplay-complete-guide.md:454`); DOC-R1-4 fake-clock block now asserts victim identity.
 - **Known doc imprecision left as snapshot (F2)**: the Wave 87 bullet says `npm test` 2430 tests pass — true when
   DOCS ran; the final tree is 2460/2460 because peers added tests. Not a contradiction of any mechanic; a
   timestamped snapshot.
@@ -215,7 +215,7 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
   `(value, raw)` wrapper, `settledRoster` sweep, dose-collapse boundary).
 - **Canonical/512 parity row**: registry includes ↔ `docParityRegistry.ts/.test.ts` assertions ↔ engine constants
   (`httpRateLimit.ts` 512 / 600000 / 18 routes / 60/1 / 12/0.2) ↔ guide sentence at
-  `docs/ai-architecture-multi-llm-and-testing.md:25`; probe confirms. V-1 wording matches the engine.
+  `doctrine/ai-architecture-multi-llm-and-testing.md:25`; probe confirms. V-1 wording matches the engine.
 - **Rejected/deferred stayed out**: no RF-4..7 code; those files unmodified by the team.
 - **Tests not weakened**: no `.skip`/`.todo` added; the only removed test is the old 64-key eviction test the
   contract explicitly replaced; parity pins were moved to the new settlement order, not dropped; the final suite
@@ -232,7 +232,7 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
   2460 tests — recorded, not changed.
 - **Status count**: 175 entries at 22:52 → 184 at 23:02 (shared tree still moving from peer streams); 133 modified
   tracked, 51 untracked, 0 deleted at report time. Growth is peer civic/madchen/eugenics/chancery/doctrine work
-  (`docs/art/**`, `docs/gamedev-team/wave-87/88`, `docs/madchen-blood-rites.md`, `scripts/blender/eugenics_shroud.*`,
+  (`docs/art/**`, `docs/gamedev-team/wave-87/88`, `doctrine/madchen-blood-rites.md`, `scripts/blender/eugenics_shroud.*`,
   `scripts/gimp/`, `src/game/{arenaVerdictCamera,chanceryVeil,characterTraits,madchenBloodRites,...}.ts`, screenshots,
   etc.).
 - **Team-attributable paths** (`git diff --stat HEAD`, final tree):
@@ -242,8 +242,8 @@ gating, labels, disabled reasons and shortcuts are unchanged; no engine constant
   - Tests: `src/game/arenaTraining.test.ts` 133, `src/game/raceEngine.test.ts` +182,
     `src/game/docParityRegistry.ts` 28, `src/game/docParityRegistry.test.ts` 180, `src/game/docs.test.ts` 40,
     new `src/game/arenaRetinueDeath.test.ts`.
-  - Docs: `DOCUMENTATION.md` 21, `docs/arena-breeding-gambling.md` 17,
-    `docs/ai-architecture-multi-llm-and-testing.md` 2, `docs/gameplay-complete-guide.md` 12.
+  - Docs: `DOCUMENTATION.md` 21, `doctrine/arena-breeding-gambling.md` 17,
+    `doctrine/ai-architecture-multi-llm-and-testing.md` 2, `doctrine/gameplay-complete-guide.md` 12.
   - Logs (untracked; whole `docs/reviews/` is untracked): `docs/reviews/improvement-sprint-4/{01-rf-revalidation,02-iteration-contracts,03-systems=impl-systems,04-ui=impl-ui,05-docs=impl-docs,07-verification-report,review-systems-r1,review-ui-r1,review-docs-r1,review-docs-r2,09-integration-report}.md`.
     (There is no `06-*` log — the verifier named its report `07-verification-report.md`; F3's three duplicated
     `impl-*` copies are harmless and kept for traceability.)

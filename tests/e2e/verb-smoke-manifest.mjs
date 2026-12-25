@@ -113,6 +113,21 @@ async function clickPolitySubtab(driver, subtab) {
   if (clicked !== 'clicked') throw new Error(`Polity subtab "${subtab}" is missing`);
 }
 
+/** Wave 114 — the school panels are compact: the legacy ledgers live inside collapsed <details>. Open one before a verb clicks its CTA. */
+async function openMadchenLedger(driver, ledgerTestId) {
+  await driver.waitFor(
+    () => {
+      const d = document.querySelector(`[data-testid="${ledgerTestId}"]`);
+      if (d && !d.open) d.open = true;
+      return Boolean(d?.open);
+    },
+    9000,
+    80,
+    `the ${ledgerTestId} ledger never mounted`,
+    []
+  );
+}
+
 /** Shared first-blood next-state check: the show is in theatre, bills the named Mädchen, and its clock runs. */
 async function firstBloodShowMarker(driver, name = HEIR_NAME) {
   await driver.waitForCombatArenaReady();
@@ -164,6 +179,7 @@ export const VERBS = [
     prepare: async ({ driver }) => {
       await gotoPolity(driver);
       await clickPolitySubtab(driver, 'lineage');
+      await openMadchenLedger(driver, 'madchen-blood-rites');
       await driver.waitFor(
         (id) => {
           const b = document.querySelector(`[data-testid="madchen-blood-rite-enter-${id}"]`);
@@ -235,6 +251,7 @@ export const VERBS = [
     prepare: async ({ driver }) => {
       await gotoPolity(driver);
       await clickPolitySubtab(driver, 'lineage');
+      await openMadchenLedger(driver, 'madchen-op-ladder');
       await driver.waitFor(
         (id) => {
           const panel = document.querySelector('[data-testid="madchen-operations-panel"]');
@@ -303,6 +320,7 @@ export const VERBS = [
     prepare: async ({ driver }) => {
       await gotoPolity(driver);
       await clickPolitySubtab(driver, 'lineage');
+      await openMadchenLedger(driver, 'madchen-op-ladder');
       await driver.waitFor(
         (id) => {
           const panel = document.querySelector('[data-testid="madchen-operations-panel"]');

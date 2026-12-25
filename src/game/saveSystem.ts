@@ -49,6 +49,14 @@ import {
   JungenMindRiteKind,
   JungenMindRiteRecord,
   JungenOperationRecord,
+  JungenMissionBoardRecord,
+  JungenMissionMethod,
+  JungenMissionOffer,
+  JungenMissionPatronClass,
+  JungenMissionPerkId,
+  JungenMissionResolutionRecord,
+  JungenMissionReward,
+  JungenMissionTarget,
   JungenRecord,
   JungenViceDose,
   MaintenanceObligation,
@@ -66,6 +74,11 @@ import {
   JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
   JUNGEN_TRAINING_CYCLES,
 } from './jungenEngine';
+import {
+  JUNGEN_MISSION_METHODS,
+  JUNGEN_MISSION_PATRON_CLASSES,
+  JUNGEN_MISSION_PERKS,
+} from './jungenMissionBoard';
 
 export const SAVE_ARCHIVE_KEY = 'lex_atlantis_imperium_slots_v2';
 export const LEGACY_AUTOSAVE_KEY = 'lex_atlantis_imperium_save_v2';
@@ -1455,6 +1468,122 @@ function normalizeChanceryVeils(value: unknown): ChanceryVeilRecord[] {
 
 const JUNGEN_RITE_KINDS = new Set<string>(['zersetzung', 'torture', 'interrogation', 'splicing']);
 const JUNGEN_VICE_SUBSTANCES = new Set<string>(['soma', 'nectar', 'dust', 'morphia']);
+const JUNGEN_MISSION_PATRON_CLASS_SET = new Set<string>(JUNGEN_MISSION_PATRON_CLASSES as readonly string[]);
+const JUNGEN_MISSION_METHOD_SET = new Set<string>(JUNGEN_MISSION_METHODS as readonly string[]);
+const JUNGEN_MISSION_PERK_SET = new Set<string>(Object.keys(JUNGEN_MISSION_PERKS));
+
+/**
+ * Wave 116 — repair the Jungen mission board (types.ts JungenMissionBoardRecord).
+ * A valid board round-trips field for field (offers, resolutions, perks,
+ * patron favours) so an answered petition stays answered after a reload.
+ * Anything structurally wrong drops the board (returns undefined) — a missing
+ * board is simply redrawn by ensureJungenMissionBoard.
+ */
+export function normalizeJungenMissionBoard(value: unknown): JungenMissionBoardRecord | undefined {
+  if (!isRawRecord(value)) return undefined;
+  if (typeof value.cycle !== 'number' || !Number.isFinite(value.cycle)) return undefined;
+  if (!Array.isArray(value.offers)) return undefined;
+  const boardCycle = Math.max(0, Math.floor(value.cycle));
+  const offers: JungenMissionOffer[] = [];
+  for (const raw of value.offers) {
+    if (!isRawRecord(raw)) return undefined;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    const patronClass =
+      typeof raw.patronClass === 'string' && JUNGEN_MISSION_PATRON_CLASS_SET.has(raw.patronClass)
+        ? (raw.patronClass as JungenMissionPatronClass)
+        : null;
+    if (id.length === 0 || !patronClass) return undefined;
+    if (!Array.isArray(raw.targets)) return undefined;
+    const targets: JungenMissionTarget[] = [];
+    for (const t of raw.targets) {
+      if (!isRawRecord(t)) return undefined;
+      const targetId = typeof t.id === 'string' ? t.id : '';
+      const targetName = typeof t.name === 'string' ? t.name : '';
+      if (targetId.length === 0 || targetName.length === 0) return undefined;
+      targets.push({
+        id: targetId,
+        name: targetName,
+        role: typeof t.role === 'string' ? t.role : '',
+        resolve: Math.max(0, Math.min(100, finiteNumber(t.resolve, 0))),
+      });
+    }
+    if (!isRawRecord(raw.reward)) return undefined;
+    const rw = raw.reward;
+    const reward: JungenMissionReward = {
+      dinarii: Math.max(0, finiteNumber(rw.dinarii, 0)),
+      favour: Math.max(0, finiteNumber(rw.favour, 0)),
+      silence: Math.max(0, finiteNumber(rw.silence, 0)),
+      perks: Array.isArray(rw.perks)
+        ? rw.perks.filter(
+            (p): p is JungenMissionPerkId => typeof p === 'string' && JUNGEN_MISSION_PERK_SET.has(p)
+          )
+        : [],
+      bidScore: finiteNumber(rw.bidScore, 0),
+    };
+    offers.push({
+      id,
+      cycle: Math.max(0, finiteNumber(raw.cycle, boardCycle)),
+      patronClass,
+      patronId: typeof raw.patronId === 'string' ? raw.patronId : '',
+      patronName: typeof raw.patronName === 'string' ? raw.patronName : '',
+      ...(typeof raw.patronAgentId === 'string' ? { patronAgentId: raw.patronAgentId } : {}),
+      ...(typeof raw.rivalFactionId === 'string' ? { rivalFactionId: raw.rivalFactionId } : {}),
+      ...(typeof raw.rivalFactionName === 'string' ? { rivalFactionName: raw.rivalFactionName } : {}),
+      ...(raw.deniable === true ? { deniable: true } : {}),
+      title: typeof raw.title === 'string' ? raw.title : '',
+      brief: typeof raw.brief === 'string' ? raw.brief : '',
+      targets,
+      reward,
+      ...(typeof raw.sweetener === 'number' && Number.isFinite(raw.sweetener)
+        ? { sweetener: Math.max(0, Math.floor(raw.sweetener)) }
+        : {}),
+    });
+  }
+
+  const resolutions: JungenMissionResolutionRecord[] = [];
+  if (Array.isArray(value.resolutions)) {
+    for (const raw of value.resolutions) {
+      if (!isRawRecord(raw) || typeof raw.missionId !== 'string' || raw.missionId.length === 0) continue;
+      const methods: Record<string, JungenMissionMethod> = {};
+      if (isRawRecord(raw.methods)) {
+        for (const key of Object.keys(raw.methods)) {
+          const m = raw.methods[key];
+          if (typeof m === 'string' && JUNGEN_MISSION_METHOD_SET.has(m)) methods[key] = m as JungenMissionMethod;
+        }
+      }
+      resolutions.push({
+        missionId: raw.missionId,
+        cycle: Math.max(0, finiteNumber(raw.cycle, boardCycle)),
+        methods,
+        broken: Math.max(0, finiteNumber(raw.broken, 0)),
+        total: Math.max(0, finiteNumber(raw.total, 0)),
+        dinarii: Math.max(0, finiteNumber(raw.dinarii, 0)),
+        favour: Math.max(0, finiteNumber(raw.favour, 0)),
+        silence: Math.max(0, finiteNumber(raw.silence, 0)),
+        perks: Array.isArray(raw.perks)
+          ? raw.perks.filter(
+              (p): p is JungenMissionPerkId => typeof p === 'string' && JUNGEN_MISSION_PERK_SET.has(p)
+            )
+          : [],
+        darknessDelta: finiteNumber(raw.darknessDelta, 0),
+        heatDelta: finiteNumber(raw.heatDelta, 0),
+        summary: typeof raw.summary === 'string' ? raw.summary : '',
+      });
+    }
+  }
+  const perks = Array.isArray(value.perks)
+    ? value.perks.filter((p): p is JungenMissionPerkId => typeof p === 'string' && JUNGEN_MISSION_PERK_SET.has(p))
+    : [];
+  const patronFavours: Record<string, number> = {};
+  if (isRawRecord(value.patronFavours)) {
+    for (const key of Object.keys(value.patronFavours)) {
+      const n = value.patronFavours[key];
+      if (typeof n === 'number' && Number.isFinite(n)) patronFavours[key] = n;
+    }
+  }
+  return { cycle: boardCycle, offers, resolutions, perks, patronFavours };
+}
+
 
 /**
  * Wave 110 — repair the `jungen` block on a DynastyHeir. A legacy heir has no
@@ -1554,10 +1683,22 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
     }));
 
   const firstDemolitionCycle = value.firstDemolitionCycle;
+  const trainingCycles = integer(value.trainingCycles, 0, JUNGEN_TRAINING_CYCLES, 0);
+  // Wave 116 — a forged graduate cannot exist below four mind drills; a legacy
+  // graduate who did his four drills before the rites existed keeps his mark.
+  const graduated = booleanOr(value.graduated, false) && trainingCycles >= JUNGEN_TRAINING_CYCLES;
+  const lastStrikeCycle: Record<string, number> = {};
+  if (isRawRecord(value.lastStrikeCycle)) {
+    for (const key of Object.keys(value.lastStrikeCycle)) {
+      const n = value.lastStrikeCycle[key];
+      if (typeof n === 'number' && Number.isFinite(n) && n >= 0) lastStrikeCycle[key] = Math.floor(n);
+    }
+  }
+  const missionBoard = normalizeJungenMissionBoard(value.missionBoard);
   return {
     enrolled: booleanOr(value.enrolled, false),
-    trainingCycles: integer(value.trainingCycles, 0, JUNGEN_TRAINING_CYCLES, 0),
-    graduated: booleanOr(value.graduated, false),
+    trainingCycles,
+    graduated,
     ...(typeof firstDemolitionCycle === 'number' && Number.isFinite(firstDemolitionCycle)
       ? { firstDemolitionCycle: Math.max(0, Math.floor(firstDemolitionCycle)) }
       : {}),
@@ -1568,6 +1709,14 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
     mindRites,
     gang,
     viceDoses,
+    ...(typeof value.treatCycle === 'number' && Number.isFinite(value.treatCycle)
+      ? { treatCycle: Math.max(0, Math.floor(value.treatCycle)) }
+      : {}),
+    ...(typeof value.darknessRollCycle === 'number' && Number.isFinite(value.darknessRollCycle)
+      ? { darknessRollCycle: Math.max(0, Math.floor(value.darknessRollCycle)) }
+      : {}),
+    ...(Object.keys(lastStrikeCycle).length > 0 ? { lastStrikeCycle } : {}),
+    ...(missionBoard ? { missionBoard } : {}),
   };
 }
 
@@ -1588,6 +1737,19 @@ export function normalizeCampaign(
   }
 
   const campaign = normalized as unknown as CampaignState;
+  // Wave 116 — a Junge's gang lists only other enrolled Junge heirs.
+  if (Array.isArray(campaign.dynasty?.heirs)) {
+    const enrolledIds = new Set(
+      campaign.dynasty.heirs.filter((h) => h.jungen?.enrolled).map((h) => h.id)
+    );
+    campaign.dynasty.heirs = campaign.dynasty.heirs.map((h) => {
+      const gang = h.jungen?.gang;
+      if (!Array.isArray(gang) || gang.length === 0) return h;
+      const cleaned = gang.filter((id) => id !== h.id && enrolledIds.has(id));
+      if (cleaned.length === gang.length) return h;
+      return { ...h, jungen: { ...h.jungen!, gang: cleaned } };
+    });
+  }
   // Cross-field repairs: swarm rosters must agree with the agent list.
   campaign.autonomousAgents = enrichAgentsWithSpecializations(
     Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [],

@@ -9,11 +9,13 @@
  */
 import type {
   CampaignState,
+  DeedKind,
   DynastyHeir,
   MadchenFamilicideRecord,
   MadchenOperationRecord,
   NationState,
   PolityChronicleEntry,
+  PropagandaBelief,
 } from './types';
 import { recordDeed } from './deedsEngine';
 import { chanceryVeilChanceBonus, chanceryVeilHeatDelta } from './chanceryVeil';
@@ -476,6 +478,86 @@ export function performMadchenOperation(
   }
   next = { ...next, markusBriefing: message };
   return { state: next, ok: true, success, message };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 114 (Lane B) — the strike method palette                              */
+/* -------------------------------------------------------------------------- */
+
+/** The four direct-strike methods of the Atlantis Mädchen. */
+export type MadchenStrikeMethod = 'assassinate' | 'humiliate';
+
+export interface MadchenStrikeMethodDef {
+  method: MadchenStrikeMethod;
+  label: string;
+  /** The bloodlust tier whose floor gates the method. */
+  tier: MadchenBloodlustTier['id'];
+  /** Bloodlust she must hold before the method will answer. */
+  bloodlust: number;
+  /** DA paid on the attempt, success or failure. */
+  cost: number;
+  baseChance: number;
+  /** Bloodlust the attempt spends (the satiation). */
+  bloodlustDelta: number;
+  /** Heat booked on success. */
+  heat: number;
+  /** Hell notoriety booked on success. */
+  notoriety: number;
+  /** ethicalScore delta booked on success. */
+  ethics: number;
+  /** The deed the success writes to the house ledger. */
+  deed: DeedKind;
+  /** Forum belief moved by the method (only Zersetzung moves it). */
+  belief: Partial<PropagandaBelief>;
+  description: string;
+}
+
+/**
+ * Wave 114/115 — the Mädchen holds exactly two blades: the humiliation of the
+ * forum (Hungry, 25) and the knife (Berserk, 95). Execution and assassination
+ * are her work alone; torture and Zersetzung belong to the Atlantis Jungen.
+ */
+export const MADCHEN_STRIKE_METHOD_TABLE: Readonly<Record<MadchenStrikeMethod, MadchenStrikeMethodDef>> = {
+  humiliate: {
+    method: 'humiliate',
+    label: 'Humiliate',
+    tier: 'hungry',
+    bloodlust: 25,
+    cost: 25,
+    baseChance: 0.65,
+    bloodlustDelta: 10,
+    heat: 4,
+    notoriety: 6,
+    ethics: -6,
+    deed: 'arena_humiliation',
+    belief: { trust: 0, fear: 0, resentment: 0 },
+    description: 'Drag the target\u2019s name through the forum until it is a joke. Cheap, loud, and cruel.',
+  },
+  assassinate: {
+    method: 'assassinate',
+    label: 'Assassinate',
+    tier: 'berserk',
+    bloodlust: 95,
+    cost: 120,
+    baseChance: 0.45,
+    bloodlustDelta: 40,
+    heat: 20,
+    notoriety: 18,
+    ethics: -25,
+    deed: 'assassination',
+    belief: { trust: 0, fear: 0, resentment: 0 },
+    description: 'The knife in the dark. The target does not wake — whoever they are.',
+  },
+};
+
+export function madchenStrikeMethodDef(method: MadchenStrikeMethod): MadchenStrikeMethodDef {
+  return MADCHEN_STRIKE_METHOD_TABLE[method] ?? MADCHEN_STRIKE_METHOD_TABLE.humiliate;
+}
+
+/** The bloodlust tier that gates a method (never undefined — falls back to Hungry). */
+export function madchenStrikeTier(method: MadchenStrikeMethod): MadchenBloodlustTier {
+  const def = madchenStrikeMethodDef(method);
+  return MADCHEN_BLOODLUST_TIERS.find((t) => t.id === def.tier) ?? MADCHEN_BLOODLUST_TIERS[1];
 }
 
 /* -------------------------------------------------------------------------- */

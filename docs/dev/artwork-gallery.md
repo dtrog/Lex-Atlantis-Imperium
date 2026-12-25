@@ -1,6 +1,6 @@
 # The Imperial Plate Archive & Procedural Cyber-Roman Soundtrack
 
-> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 97 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
+> **Codex Classification:** Volumen XIV — *Anima Imperii* · Complete Visual Canon (All 100 Imperial Plates, Character Portraits, System Diagrams & Scenic Dioramas) & Procedural Web Audio Score
 > **Principium:** *"Veritas in signo, fraus in falso."* — §1.9 *Falsum Signum* *(Truth resides in the verified seal; every plate below is an authentic record of the Imperium.)*
 > **Archival Seal:** *Catalogued by the Chancery of Markus Vellus, Magister Umbrae (§2.10), for Codex → Guide & Reference*
 
@@ -142,7 +142,7 @@
 ![The Atlantis Mädchen — Frontier Vanguard](../src/assets/images/lore_atlantis_madchen_vanguard.jpg)
 *Plate XXXVI — **The Atlantis Mädchen Vanguard** (`lore_atlantis_madchen_vanguard.jpg`): Three pre-puberty front-line operatives in obsidian-and-gold dress coats with crimson sashes, gilded daggers, holo-gauntlet, plasma carbine, and cyber-hound overlooking rain-slicked Neo-Roma (§2.10).*
 
-### The Jungen — Shadow Before the Word (Plates XCVIII–C)
+### The Jungen — Shadow Before the Word (Plates XCVIII–CXI)
 
 The hooded sons of the Concilium Umbrae — ink-black cowls, antique-gold piping and a single shadow-violet thread (`#4a2c5e` / `#5c3a72`) — who break minds on the street before they ever hold a blade.
 
@@ -154,6 +154,45 @@ The hooded sons of the Concilium Umbrae — ink-black cowls, antique-gold piping
 
 ![The Junge · Elite — a graduated Junge leads his gang](../src/assets/images/lore_atlantis_jungen_elite.jpg)
 *Plate C — **The Junge · Elite** (`lore_atlantis_jungen_elite.jpg`): The graduated Elite raises a gloved hand before his hooded gang in the Civic Quarter dusk, a shadow-violet thread knot glowing upon his cloak.*
+
+![The Concilium initiation — the shadow council takes a new son](../src/assets/images/lore_atlantis_jungen_concilium.jpg)
+*Plate CI — **The Concilium Initiation** (`lore_atlantis_jungen_concilium.jpg`): The Concilium Umbrae takes a new Jungen novice in a basalt chamber of ink cowls, one violet candle guttering between the shadows.*
+
+![The darkness meter — basalt and shadow-violet](../src/assets/images/lore_atlantis_jungen_darkness_meter.jpg)
+*Plate CII — **The Darkness Meter** (`lore_atlantis_jungen_darkness_meter.jpg`): The Jungen's darkness meter — a basalt bar filled with shadow-violet, a thread-glyph marker at the seizing ceiling, one cold cyan sliver at the leading edge.*
+
+![The asylum march — a mind broken is led across the bridge](../src/assets/images/lore_atlantis_jungen_asylum_march.jpg)
+*Plate CIII — **The Asylum March** (`lore_atlantis_jungen_asylum_march.jpg`): A citizen with a mind broken by the Jungen is led across the marble bridge toward Asylum Isle's Panopticon colonnade, their shadow trailing behind like a husk.*
+
+![The Psychiatrist's study — the patient she cannot reach](../src/assets/images/lore_atlantis_jungen_psychiatrist.jpg)
+*Plate CIV — **The Psychiatrist's Study** (`lore_atlantis_jungen_psychiatrist.jpg`): The Psychiatrist's Domus study — a warm lamp pool against ink shadow, the Medicus Animi in crimson and gold across from the hooded Jungen patient.*
+
+![The two schools — gold beside ink](../src/assets/images/lore_atlantis_jungen_two_schools.jpg)
+*Plate CV — **The Two Schools** (`lore_atlantis_jungen_two_schools.jpg`): The Atlantis Mädchen, gold-edged and bright, standing back to back with the Atlantis Jungen, ink-shadowed and whisper-grey — the two schools of the Imperium.*
+
+![The mission board — wax-sealed petitions](../src/assets/images/lore_atlantis_jungen_mission_board.jpg)
+*Plate CVI — **The Mission Board** (`lore_atlantis_jungen_mission_board.jpg`): Wax-sealed petition scrolls — a jealous spouse, an adulterating spouse, an asylum family, a council rival — hanging from the shadow ledger.*
+
+![The Zersetzung overlay — ink panel, basalt border](../src/assets/images/lore_atlantis_jungen_zersetzung.jpg)
+*Plate CVII — **The Zersetzung Overlay** (`lore_atlantis_jungen_zersetzung.jpg`): The street dialogue's ink panel with a thin basalt border floating over a smudged portrait, a shadow-violet thread-glyph in the corner, whisper-lines curling like smoke.*
+
+![The street whisper — words like wet ink](../src/assets/images/lore_atlantis_jungen_street_whisper.jpg)
+*Plate CVIII — **The Street Whisper** (`lore_atlantis_jungen_street_whisper.jpg`): A hooded Junge whispering in an ink-smudge alley, his words drawn as drifting shadow-violet smudge-threads into the citizen's ear.*
+
+![The Acta poster — the Junge's likeness for the crowd](../src/assets/images/lore_atlantis_jungen_acta_poster.jpg)
+*Plate CIX — **The Acta Poster** (`lore_atlantis_jungen_acta_poster.jpg`): An Acta Diurna broadsheet — a large ink-woodcut poster of the hooded Junge pasted to the news wall, shadow-violet thread-lines radiating from his cowl.*
+
+![The graded act — a gloved hand over a fading face](../src/assets/images/lore_atlantis_jungen_cell.jpg)
+*Plate CX — **The Graded Act** (`lore_atlantis_jungen_cell.jpg`): The Junge's gloved hand raised over a fading face in the underground cell — ink silhouette, the victim's features dissolving into smoke, one glint of shadow-violet thread.*
+
+![The Umbra dais — the thread sigil inlaid in stone](../src/assets/images/lore_atlantis_jungen_umbra_dais.jpg)
+*Plate CXI — **The Umbra Dais** (`lore_atlantis_jungen_umbra_dais.jpg`): The Junge Umbra on his basalt dais at the east flank of the training yard — full ink shadow, a shadow-violet thread sigil inlaid in the stone, a spool at his feet.*
+
+![The Mädchen's Manual — frontispiece: a hooded girl in a torch-lit colonnade, a thin blade held low](../src/assets/images/lore_atlantis_madchen_manual_frontispiece.jpg)
+*Plate CXII — **The Mädchen's Manual, Frontispiece** (`lore_atlantis_madchen_manual_frontispiece.jpg`): Liber I · Frontispicium of the Atlantis Mädchen's Manual — a pale young woman in a dark hooded tunic in a torch-lit marble corridor, a thin blade held low, her eyes raised toward a blood-red moon through a high window.*
+
+![The Jungen Manual — frontispiece: a hooded boy at a candle-lit desk, a violet thread between his fingers](../src/assets/images/lore_atlantis_jungen_manual_frontispiece.jpg)
+*Plate CXIII — **The Jungen Manual, Frontispiece** (`lore_atlantis_jungen_manual_frontispiece.jpg`): Liber II · Frontispicium of the Atlantis Jungen Manual — a gaunt boy in a hooded scholar's robe at a candle-lit desk in a basalt chamber, a violet thread looped between his fingers, a crowd of watching shadows behind him.*
 
 ![The Man and the Chicken — Supplicium Gallinaceum](../src/assets/images/lore_poultry_humiliation_rooster.jpg)
 *Plate XXXVII — **The Man and the Chicken** (`lore_poultry_humiliation_rooster.jpg`): A condemned man dressed in a feathered chicken suit, clutching a squealing rubber chicken, facing a battle-fed rooster on the Amphitheatrum sand — the inter-species "easy win" that becomes humiliation from the first step (§A.1).*
@@ -334,29 +373,29 @@ The hooded sons of the Concilium Umbrae — ink-black cowls, antique-gold piping
 
 ## VIII-C. Offices at Work — The Five Practica, the Mind & the Marble (Plates XCII–XCVII)
 
-The Wave 18 editorial plates for the five playable Doctrinal Offices and the Shadow Chancellor's audit. Each office plate is the banner art in its `OfficePracticesPanel` accordion card and the dossier image of its 3D office pavilion (`OFFICE_WORLD_META.imagePath`); the Markus plate opens the **Chancery Audit** strip. `ASSET_PATHS` keys are in parentheses.
+The editorial plates for the five playable Doctrinal Offices and the Shadow Chancellor's audit. Each office plate is the banner art of its office's practica card and the dossier image of its 3D office pavilion; the Markus plate opens the **Chancery Audit** strip.
 
 ![The Eugenicist — Magister Generis](../src/assets/images/office_eugenicist_magister_generis.jpg)
-*Plate XCII — **The Eugenicist, Magister Generis** (`office_eugenicist_magister_generis.jpg`, `officeEugenicistArt`): The Magister measures a living arm with brass calipers before the gene-vats — every splice is a new strain cut from living flesh.*
+*Plate XCII — **The Eugenicist, Magister Generis** (`office_eugenicist_magister_generis.jpg`): The Magister measures a living arm with brass calipers before the gene-vats — every splice is a new strain cut from living flesh.*
 
 ![The Chemist — Magister Chemiae](../src/assets/images/office_chemist_magister_chemiae.jpg)
-*Plate XCIII — **The Chemist, Magister Chemiae** (`office_chemist_magister_chemiae.jpg`, `officeChemistArt`): A violet draught is poured beneath the alembics while the seated patient's thoughts rise in smoke — the first two doses quicken, the next only bend the mind.*
+*Plate XCIII — **The Chemist, Magister Chemiae** (`office_chemist_magister_chemiae.jpg`): A violet draught is poured beneath the alembics while the seated patient's thoughts rise in smoke — the first two doses quicken, the next only bend the mind.*
 
 ![The Psychiatrist — Medicus Mentis](../src/assets/images/office_psychiatrist_medicus_mentis.jpg)
-*Plate XCIV — **The Psychiatrist, Medicus Mentis** (`office_psychiatrist_medicus_mentis.jpg`, `officePsychiatristArt`): An inmate under the neural mirror of the asylum — where psyche is the recovery measure, not the arena condition.*
+*Plate XCIV — **The Psychiatrist, Medicus Mentis** (`office_psychiatrist_medicus_mentis.jpg`): An inmate under the neural mirror of the asylum — where psyche is the recovery measure, not the arena condition.*
 
 ![The Executioner — Carnifex Imperii](../src/assets/images/office_executioner_carnifex_imperii.jpg)
-*Plate XCV — **The Executioner, Carnifex Imperii** (`office_executioner_carnifex_imperii.jpg`, `officeExecutionerArt`): The axe raised above the condemned in the forum, the crowd's roar already bought — the sentence that leaves a deed and a body for the marble.*
+*Plate XCV — **The Executioner, Carnifex Imperii** (`office_executioner_carnifex_imperii.jpg`): The axe raised above the condemned in the forum, the crowd's roar already bought — the sentence that leaves a deed and a body for the marble.*
 
 ![The Libitinarius — Undertaker of the Marble](../src/assets/images/office_libitinarius_undertaker_of_the_marble.jpg)
-*Plate XCVI — **The Libitinarius, Undertaker of the Marble** (`office_libitinarius_undertaker_of_the_marble.jpg`, `officeLibitinariusArt`): The masked Undertaker weighs the dead by candlelight — before the pyre, the grave, or the anatomical study that charges the aether grid.*
+*Plate XCVI — **The Libitinarius, Undertaker of the Marble** (`office_libitinarius_undertaker_of_the_marble.jpg`): The masked Undertaker weighs the dead by candlelight — before the pyre, the grave, or the anatomical study that charges the aether grid.*
 
 ![The Chancery Audit — Markus Vellus](../src/assets/images/office_chancery_markus_vellus_audit.jpg)
-*Plate XCVII — **Chancery Audit — Markus Vellus** (`office_chancery_markus_vellus_audit.jpg`, `officeMarkusAuditArt`): The Shadow Chancellor reads every protocol in the margin — SEALED eases the ledger by 1, FLAGGED marks it by +2, NOTED writes nothing.*
+*Plate XCVII — **Chancery Audit — Markus Vellus** (`office_chancery_markus_vellus_audit.jpg`): The Shadow Chancellor reads every protocol in the margin — SEALED eases the ledger by 1, FLAGGED marks it by +2, NOTED writes nothing.*
 
 ---
 
-## IX. The Procedural Cyber-Roman Music Engine (`src/game/musicEngine.ts`)
+## IX. The Procedural Cyber-Roman Music Engine
 
 > *Markus Vellus:* "A silent palace breeds whispers; a disciplined score commands the room before a single magistrate speaks. Every brass drone in the Basilica, every Phrygian war-drum in the Amphitheatrum, and every crystalline choir in the Sanctuary is synthesized live inside the browser from deterministic mathematics."
 
@@ -393,16 +432,6 @@ The score starts after the first user gesture, follows theater changes automatic
 
 ## X. Archival Provenance, Asset Registry & Cross-References
 
-All **97 plates** above are registered in `ASSET_PATHS` (`src/game/data.ts`), catalogued once in `ARTWORK_PLATES` (`src/game/artworkCatalog.ts`, generated from this document by `scripts/generate-artwork-catalog.mjs`), and displayed through `DocsBrowserView` in **Codex → Guide & Reference**, with zoomable artwork in the shared `<dialog>` lightbox. The same catalogue drives the in-game **Illustrated Atlas of Neo-Roma Atlantis** (3D Imperium), which lists every plate with its archival number, category filter and full-screen lightbox, and feeds the reusable `ArtworkBanner` / `ArtPlateStrip` panels (`src/components/ArtworkPanels.tsx`) that anchor Polity, Council, War Table, Codex, Skills, Armory and the Domus to their dedicated plates. All plates on disk are non-empty `.jpg` files (zero `.svg` assets are permitted in `src/assets/images/` per `src/game/artwork.test.ts`), with the 23 character portrait & diagram plates generated via `node scripts/generate-character-and-diagram-assets.mjs`.
+All **100 plates** above are authentic archival records of the Imperium, rendered in **Codex → Guide & Reference** with zoomable full-scale lightbox. The same archive drives the in-game **Illustrated Atlas of Neo-Roma Atlantis** (3D Imperium), which lists every plate with its archival number, category filter and full-screen lightbox, and anchors Polity, Council, War Table, Codex, Skills, Armory and the Domus to their dedicated plates. Every plate on disk is a non-empty record, and the 23 character portrait & diagram plates are drawn by the Chancery's drafting engines.
 
-| Concern | Source File |
-| :--- | :--- |
-| Asset registry (`ASSET_PATHS`, all 97 plates) | `src/game/data.ts` |
-| Gallery, Markdown & Lightbox UI | `src/components/DocsBrowserView.tsx`, `src/components/DocMarkdown.tsx` |
-| Canonical plate catalogue (97 entries, 9 categories) | `src/game/artworkCatalog.ts` |
-| Lightweight gallery thumbnails (`src/assets/images/thumbs/`) | `scripts/generate-artwork-thumbnails.sh` |
-| In-game Atlas, screen banners & plate strips | `src/components/ImperiumWorld3DView.tsx`, `src/components/ArtworkPanels.tsx` |
-| 9-mood ambient music director & UI SFX | `src/game/musicEngine.ts`, `src/game/audio.ts` |
-| Unit verification suites | `src/game/docs.test.ts`, `src/game/musicEngine.test.ts` |
-
-- See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`docs/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`docs/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`docs/arena-breeding-gambling.md`](arena-breeding-gambling.md)
+- See also: [`DOCUMENTATION.md`](../DOCUMENTATION.md), [`doctrine/lore-doctrine-and-culture.md`](lore-doctrine-and-culture.md), [`doctrine/ai-architecture-multi-llm-and-testing.md`](ai-architecture-multi-llm-and-testing.md), [`doctrine/arena-breeding-gambling.md`](arena-breeding-gambling.md)

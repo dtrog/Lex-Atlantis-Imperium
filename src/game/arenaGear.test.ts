@@ -91,7 +91,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(arenaWeaponForFighter(campaign, 'child', 'beast_x'), undefined);
   assert.equal(arenaWeaponForFighter(campaign, 'beast', 'missing'), undefined);
 }],
-  ['the armory roster matches the documented gear table (docs/arena-breeding-gambling.md §III)', () => {
+  ['the armory roster matches the documented gear table (doctrine/arena-breeding-gambling.md §III)', () => {
   const expected: Record<string, { cost: number; attack: number; spectacle: number }> = {
     rubber_chicken: { cost: 40, attack: 0, spectacle: 18 },
     man_dress: { cost: 50, attack: 0, spectacle: 16 },

@@ -11,13 +11,18 @@ import type { CampaignState, DeedKind } from './types';
 import { recordDeed } from './deedsEngine';
 import { consumeSentient } from './beastLabEngine';
 import {
+  MADCHEN_BLOODLUST_TIERS,
   MADCHEN_BLOODLUST_MAX,
+  MADCHEN_EXCESS_PENALTY_PER_BLOODLUST,
   MADCHEN_MAX_HEAT,
   MADCHEN_OPERATION_HEAT_LOCK,
   madchenBloodlust,
   madchenHeat,
+  madchenStrikeMethodDef,
+  type MadchenStrikeMethod,
 } from './madchenOperations';
 import { MADCHEN_NOTORIETY_MAX, madchenNotoriety } from './madchenHell';
+import { addPropagandaBelief } from './propagandaEngine';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -272,4 +277,251 @@ export function performMadchenExecution(
     : `${heir.name}'s execution of ${target.name} fails. Bloodlust ${bloodlust}/100, heat ${heat}.`;
   next = { ...next, markusBriefing: message };
   return { state: next, ok: true, success, message };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 114 (Lane B) — everyone is fair game: the strike ladder               */
+/* -------------------------------------------------------------------------- */
+
+export type MadchenStrikeTargetKind = 'citizen' | 'beast' | 'pet' | 'heir' | 'spouse' | 'psychiatrist';
+
+export interface MadchenStrikeTargetEntry {
+  id: string;
+  name: string;
+  kind: MadchenStrikeTargetKind;
+}
+
+/**
+ * The full fair-game roster for one Mädchen: citizens of the Polity (every
+ * `autonomousAgents` face plus the rotating forum names), the household's wild
+ * beasts and pets, her own family (every other heir and the consort), and the
+ * hired family psychiatrist. The executing girl is never her own target, and
+ * the consort appears once — under her own name, not as a citizen.
+ */
+export function madchenTargetList(campaign: CampaignState, heirId: string): MadchenStrikeTargetEntry[] {
+  const targets: MadchenStrikeTargetEntry[] = [];
+  for (const heir of campaign.dynasty.heirs ?? []) {
+    if (heir.id === heirId) continue;
+    targets.push({ id: heir.id, name: heir.name, kind: 'heir' });
+  }
+  const spouseRunaway = campaign.spouseState?.runaway === true;
+  if (campaign.dynasty.spouseName && !spouseRunaway) {
+    targets.push({ id: 'spouse', name: campaign.dynasty.spouseName, kind: 'spouse' });
+  }
+  for (const pet of campaign.pets ?? []) {
+    targets.push({ id: pet.id, name: pet.name, kind: pet.origin === 'Wild Beast' ? 'beast' : 'pet' });
+  }
+  const spouseAgentId = campaign.dynasty.spouseAgentId;
+  for (const agent of campaign.autonomousAgents ?? []) {
+    if (spouseAgentId && agent.id === spouseAgentId && campaign.dynasty.spouseName) continue;
+    targets.push({ id: agent.id, name: agent.name, kind: 'citizen' });
+  }
+  const start = (Math.max(0, campaign.cycle) * 3 + (campaign.dynasty.heirs?.length ?? 0)) % MADCHEN_CITIZEN_NAMES.length;
+  for (let i = 0; i < 4; i += 1) {
+    const idx = (start + i) % MADCHEN_CITIZEN_NAMES.length;
+    targets.push({
+      id: `madchen_citizen_${campaign.cycle}_${idx}`,
+      name: MADCHEN_CITIZEN_NAMES[idx],
+      kind: 'citizen',
+    });
+  }
+  if (campaign.familyPsychiatrist?.hired) {
+    targets.push({ id: 'psychiatrist', name: 'The Family Psychiatrist', kind: 'psychiatrist' });
+  }
+  return targets;
+}
+
+export type MadchenStrikeOutcome = 'refused' | 'success' | 'failure';
+
+export interface MadchenStrikeResult {
+  state: CampaignState;
+  ok: boolean;
+  success: boolean;
+  outcome: MadchenStrikeOutcome;
+  message: string;
+}
+
+/** The one resolution point: the id in the target list is the id the strike acts on. */
+function madchenStrikeTarget(
+  campaign: CampaignState,
+  heirId: string,
+  targetId: string
+): MadchenStrikeTargetEntry | null {
+  return madchenTargetList(campaign, heirId).find((t) => t.id === targetId) ?? null;
+}
+
+/** A failed strike books flat heat and leaves a little bloodlust residue. */
+const MADCHEN_STRIKE_FAIL_HEAT = 14;
+const MADCHEN_STRIKE_FAIL_BLOODLUST = 5;
+
+/**
+ * One strike against one fair-game target with one method, every effect
+ * through the existing ledgers: bloodlust satiation and the 80-heat lock
+ * (`madchenOperations`), hell notoriety (`madchenHell`), the deeds ledger
+ * (`recordDeed`), `ethicalScore`, `consumeSentient` for kills (heirs and the
+ * consort), the pet roster for beasts and pets, the Polity roster for citizen
+ * agents, the `familyPsychiatrist` post for the hired alienist, and
+ * `propagandaBelief` for Zersetzung. The hunger gate is the method's rung on
+ * `MADCHEN_BLOODLUST_TIERS`: below it the strike fails with an in-world reason.
+ *
+ * `opts.roll` (0–1) is injectable so tests are deterministic; production
+ * leaves it out. Coin is spent on the attempt; only a success kills.
+ */
+export function madchenStrike(
+  campaign: CampaignState,
+  heirId: string,
+  targetId: string,
+  method: MadchenStrikeMethod,
+  opts?: { roll?: number }
+): MadchenStrikeResult {
+  const def = madchenStrikeMethodDef(method);
+  const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+  const target = madchenStrikeTarget(campaign, heirId, targetId);
+  const refuse = (message: string): MadchenStrikeResult => ({
+    state: campaign,
+    ok: false,
+    success: false,
+    outcome: 'refused',
+    message,
+  });
+  if (!heir?.madchen?.enrolled) return refuse('She is not enrolled as a Mädchen.');
+  if (heir.madchen.firstBloodCycle === undefined) {
+    return refuse('She must take First Blood before the hunger for strikes wakes.');
+  }
+  if (!target) return refuse('No such target.');
+  const bloodlust = madchenBloodlust(heir);
+  if (bloodlust < def.bloodlust) {
+    const tier = MADCHEN_BLOODLUST_TIERS.find((t) => t.id === def.tier) ?? MADCHEN_BLOODLUST_TIERS[1];
+    return refuse(
+      `${def.label} is ${tier.label} work: she holds ${bloodlust}/100 bloodlust, and the ${tier.label.toLowerCase()} hunger wakes at ${tier.min}. Let her hunger rise.`
+    );
+  }
+  if (madchenHeat(heir) >= MADCHEN_OPERATION_HEAT_LOCK) {
+    return refuse(`Heat is too high (${madchenHeat(heir)}/100). Rest the cell — each cycle cools 8 heat.`);
+  }
+  if (campaign.dinarii < def.cost) return refuse(`The cell needs ${def.cost} DA; you have ${campaign.dinarii}.`);
+  const excess = Math.max(0, bloodlust - def.bloodlust);
+  const chance = clamp(
+    def.baseChance - excess * MADCHEN_EXCESS_PENALTY_PER_BLOODLUST - madchenHeat(heir) * 0.002,
+    0.15,
+    0.95
+  );
+  const roll = typeof opts?.roll === 'number' && Number.isFinite(opts.roll) ? opts.roll : Math.random();
+  const success = roll < chance;
+  const nextBloodlust = clamp(
+    madchenBloodlust(heir) - def.bloodlustDelta + (success ? 0 : MADCHEN_STRIKE_FAIL_BLOODLUST),
+    0,
+    MADCHEN_BLOODLUST_MAX
+  );
+  const nextHeat = clamp(madchenHeat(heir) + (success ? def.heat : MADCHEN_STRIKE_FAIL_HEAT), 0, MADCHEN_MAX_HEAT);
+  const nextNotoriety = clamp(
+    madchenNotoriety(heir) + (success ? def.notoriety : 0),
+    0,
+    MADCHEN_NOTORIETY_MAX
+  );
+  let next: CampaignState = {
+    ...campaign,
+    dinarii: campaign.dinarii - def.cost,
+    dynasty: {
+      ...campaign.dynasty,
+      heirs: campaign.dynasty.heirs.map((h) =>
+        h.id === heirId
+          ? { ...h, madchen: { ...h.madchen!, bloodlust: nextBloodlust, heat: nextHeat, notoriety: nextNotoriety } }
+          : h
+      ),
+    },
+  };
+  let message: string;
+  if (success) {
+    next = { ...next, ethicalScore: clamp((next.ethicalScore ?? 0) + def.ethics, -100, 100) };
+    const belief = def.belief;
+    if ((belief.fear ?? 0) !== 0 || (belief.trust ?? 0) !== 0 || (belief.resentment ?? 0) !== 0) {
+      next = { ...next, propagandaBelief: addPropagandaBelief(next.propagandaBelief, belief) };
+    }
+    if (def.method === 'assassinate') {
+      next = madchenStrikeKill(next, target);
+    }
+    next = recordDeed(
+      next,
+      def.deed,
+      `${heir.name} ${strikeDeedVerb(def.method)} ${target.name}${strikeTargetPhrase(target)}.`
+    );
+    message = madchenStrikeSuccessMessage(heir.name, target, def, nextBloodlust, nextHeat, nextNotoriety);
+  } else {
+    message = `${heir.name}'s ${def.label.toLowerCase()} against ${target.name} fails. The coin is gone; heat rises to ${nextHeat}.`;
+  }
+  next = { ...next, markusBriefing: message };
+  return { state: next, ok: true, success, outcome: success ? 'success' : 'failure', message };
+}
+
+/** Remove a killed target from every subsystem that can still reference them. */
+function madchenStrikeKill(campaign: CampaignState, target: MadchenStrikeTargetEntry): CampaignState {
+  switch (target.kind) {
+    case 'heir':
+      return consumeSentient(campaign, target.id, 'heir');
+    case 'spouse':
+      return consumeSentient(campaign, 'spouse', 'spouse');
+    case 'pet':
+    case 'beast':
+      return {
+        ...campaign,
+        pets: (campaign.pets ?? []).filter((p) => p.id !== target.id),
+        ...(campaign.activePetId === target.id ? { activePetId: null } : {}),
+      };
+    case 'citizen': {
+      const isAgent = (campaign.autonomousAgents ?? []).some((a) => a.id === target.id);
+      if (!isAgent) return campaign;
+      return {
+        ...campaign,
+        autonomousAgents: campaign.autonomousAgents.filter((a) => a.id !== target.id),
+        ...(campaign.activeAllySupport?.id === target.id ? { activeAllySupport: null } : {}),
+      };
+    }
+    case 'psychiatrist':
+      return { ...campaign, familyPsychiatrist: null };
+    default:
+      return campaign;
+  }
+}
+
+function strikeDeedVerb(method: MadchenStrikeMethod): string {
+  switch (method) {
+    case 'assassinate':
+      return 'assassinated';
+    case 'humiliate':
+      return 'humiliated';
+    default:
+      return 'struck';
+  }
+}
+
+function strikeTargetPhrase(target: MadchenStrikeTargetEntry): string {
+  switch (target.kind) {
+    case 'heir':
+      return ' \u2014 her own blood';
+    case 'spouse':
+      return ' \u2014 the consort';
+    case 'pet':
+      return ' \u2014 a household pet';
+    case 'beast':
+      return ' \u2014 a wild beast of the house';
+    case 'citizen':
+      return ' \u2014 a citizen of the forum';
+    case 'psychiatrist':
+      return ' \u2014 the family psychiatrist';
+    default:
+      return '';
+  }
+}
+
+function madchenStrikeSuccessMessage(
+  heirName: string,
+  target: MadchenStrikeTargetEntry,
+  def: ReturnType<typeof madchenStrikeMethodDef>,
+  bloodlust: number,
+  heat: number,
+  notoriety: number
+): string {
+  const beliefNote = '';
+  return `${heirName} ${strikeDeedVerb(def.method)} ${target.name}${strikeTargetPhrase(target)}. Bloodlust ${bloodlust}/100, heat ${heat}, notoriety ${notoriety}.${beliefNote}`;
 }

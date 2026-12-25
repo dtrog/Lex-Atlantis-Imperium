@@ -289,6 +289,7 @@ import { enrollInMadchen } from './game/madchenEngine';
 import { enrollInJungen, treatJungeDarkness } from './game/jungenEngine';
 import { performMadchenOperation, rollMadchenBloodlust, type MadchenOperationKind } from './game/madchenOperations';
 import { performMadchenExecution } from './game/madchenExecutions';
+import { jungeDarknessRollFn, jungeStrikeFn, madchenStrikeFn, type SchoolStrikeMethod } from './components/SchoolStrikePanel';
 import { complimentHeir, bribeHeir, giftHeir } from './game/heirInteractions';
 import { hireFamilyPsychiatrist, dismissFamilyPsychiatrist, requestFamilyIntervention } from './game/familyPsychiatrist';
 import { madchenStrikeSceneForExecution, madchenStrikeSceneForOperation, type MadchenStrikeScene } from './game/madchenStrikeCine';
@@ -3859,6 +3860,59 @@ export default function App() {
                 audioEngine.playSealStamp();
                 const cine = madchenStrikeSceneForOperation(campaign, heirId, kind, targetId, res.success);
                 if (cine) setStrikeCine(cine);
+              }
+              return { ok: res.ok, message: res.message };
+            }}
+            onMadchenStrike={(heirId: string, targetId: string, method: SchoolStrikeMethod) => {
+              // Wave 114 — the four-method Strike Palette (assassinate / Zersetzung /
+              // torture / humiliate) on any target: citizens, beasts, pets, family,
+              // the psychiatrist himself. The engine export madchenStrike lands in
+              // Lane B; until then the palette answers with an in-world refusal.
+              const strike = madchenStrikeFn();
+              if (!strike) {
+                const message = 'The Strike Palette is still being drawn in the engine — the Atlantis Mädchen cannot strike yet.';
+                showToast(message);
+                return { ok: false, message };
+              }
+              const res = strike(campaign, heirId, targetId, method);
+              if (res.ok) {
+                setCampaign(res.state);
+                showToast(res.message);
+                audioEngine.playSealStamp();
+              } else {
+                showToast(res.message);
+              }
+              return { ok: res.ok, message: res.message };
+            }}
+            onRollJungeDarkness={(heirId: string) => {
+              // Wave 114 — the Atlantis Jungen darkness die, mirroring the
+              // Mädchen's bloodlust die. The engine export rollJungeDarkness
+              // lands in Lane A; until then the die answers in-world.
+              const roll = jungeDarknessRollFn();
+              if (!roll) {
+                showToast('The darkness die is still being carved in the engine — the Atlantis Jungen cannot roll yet.');
+                return;
+              }
+              const res = roll(campaign, heirId);
+              if (res.ok) setCampaign(res.state);
+              showToast(res.message);
+            }}
+            onJungeStrike={(heirId: string, targetId: string, method: SchoolStrikeMethod) => {
+              // Wave 114 — the Atlantis Jungen take the same four-method palette.
+              // The engine export jungeStrike lands in Lane A.
+              const strike = jungeStrikeFn();
+              if (!strike) {
+                const message = 'The Concilium Umbrae palette is still being drawn in the engine — the Atlantis Jungen cannot strike yet.';
+                showToast(message);
+                return { ok: false, message };
+              }
+              const res = strike(campaign, heirId, targetId, method);
+              if (res.ok) {
+                setCampaign(res.state);
+                showToast(res.message);
+                audioEngine.playSealStamp();
+              } else {
+                showToast(res.message);
               }
               return { ok: res.ok, message: res.message };
             }}

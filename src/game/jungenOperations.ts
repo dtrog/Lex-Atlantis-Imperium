@@ -1,7 +1,7 @@
 /**
  * Wave 110 — The Atlantis Jungen: vice dosing (lane B).
  *
- * "Vice as a weapon and a tool" (docs/atlantis-jungen.md §Vice as a weapon and
+ * "Vice as a weapon and a tool" (doctrine/atlantis-jungen.md §Vice as a weapon and
  * a tool): the three existing vices each sharpen one rite of the mind.
  *
  *   - Nectar → the next Zersetzung dialogue: +6 darkness, −4 psyche, +12 dependence

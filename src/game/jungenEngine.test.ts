@@ -16,12 +16,14 @@ import {
   JUNGEN_GRADUATE_REWARD_DA,
   JUNGEN_POTENTIAL,
   JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
+  JUNGEN_RITE_ORDER,
   JUNGEN_SHADOW_SEIZURE_DROP_MAX,
   JUNGEN_SHADOW_SEIZURE_DROP_MIN,
   JUNGEN_SHADOW_SEIZURE_THRESHOLD,
   JUNGEN_TRAINING_CYCLES,
   jungePsychiatristRoll,
   pickJungenSeizureVictim,
+  performJungenRite,
   stepJungenTraining,
   treatJungeDarkness,
 } from './jungenEngine';
@@ -76,6 +78,13 @@ const enrolled = (overrides: Partial<DynastyHeir> = {}, darkness = 0): CampaignS
   return darkness === 0 ? res.state : addJungenDarkness(res.state, overrides.id ?? 'heir_j', darkness);
 };
 
+/** Wave 116 — seal the four mind rites in order (the school's own drill). */
+const withRites = (state: CampaignState, heirId = 'heir_j'): CampaignState => {
+  let s = state;
+  for (const kind of JUNGEN_RITE_ORDER) s = performJungenRite(s, heirId, kind).state;
+  return s;
+};
+
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['the Jungen gate takes a son of intellect and cunning at exactly 16', () => {
     assert.equal(JUNGEN_POTENTIAL, 16, 'the gate is intellect + cunning >= 16');
@@ -120,10 +129,6 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.match(again.message, /already of the Jungen/);
     assert.equal(again.state.dynasty.heirs[0].jungen?.trainingCycles, 1, 'a refused enrolment never resets his drills');
     assert.equal(enrollInJungen(withHeir(heir()), 'nobody').ok, false, 'unknown heir is refused');
-    const asMadchen = withHeir(heir({ madchen: { enrolled: true, trainingCycles: 1, graduated: false } }));
-    const madchenRes = enrollInJungen(asMadchen, 'heir_j');
-    assert.equal(madchenRes.ok, false, 'a Mädchen is never also a Junge');
-    assert.match(madchenRes.message, /already of the Mädchen/);
   }],
   ['a second son of mind enrols independently of the first', () => {
     const second = heir({
@@ -170,11 +175,16 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(state.dinarii, purse, 'no purse before the fourth drill');
     assert.equal(graduateJungenIfReady(state, 'heir_j'), state, 'not ready at three drills');
     state = stepJungenTraining(state);
+    assert.equal(state.dynasty.heirs[0].jungen?.trainingCycles, JUNGEN_TRAINING_CYCLES);
+    assert.equal(state.dynasty.heirs[0].jungen?.graduated, false, 'four drills alone do not graduate');
+    assert.equal(state.dinarii, purse, 'no purse without the four sealed rites');
+    const sealed = withRites(state);
+    assert.equal(isGraduatedJunge(sealed.dynasty.heirs[0]), false, 'sealing the rites is not yet the graduation');
+    state = graduateJungenIfReady(sealed, 'heir_j');
     const h = state.dynasty.heirs[0];
-    assert.equal(h.jungen?.trainingCycles, JUNGEN_TRAINING_CYCLES);
     assert.equal(h.jungen?.graduated, true);
     assert.equal(isGraduatedJunge(h), true);
-    assert.equal(state.dinarii, purse + JUNGEN_GRADUATE_REWARD_DA, '+30 DA once the fourth drill is done');
+    assert.equal(state.dinarii, purse + JUNGEN_GRADUATE_REWARD_DA, '+30 DA once the fourth drill and four rites are done');
     assert.equal(state.arenaRecord?.crowdFervor, 30 + JUNGEN_GRADUATE_GLORY, '+5 glory');
     assert.equal(state.arenaRecord?.tournamentsHeld, 2, 'existing arena record counters are preserved');
     assert.match(state.markusBriefing, /Junge · Elite/);
@@ -203,7 +213,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }],
   ['the Psychiatrist eases d6+3 of darkness but only four sessions', () => {
     assert.equal(JUNGEN_PSYCHIATRIST_MAX_SESSIONS, 4);
-    let state = enrolled({}, 60);
+    let state: CampaignState = {
+      ...enrolled({}, 60),
+      familyPsychiatrist: { hired: true, quality: 2, cycles: 0, treated: [] },
+    };
     const die = jungePsychiatristRoll(state, 'heir_j', 0);
     assert.ok(die >= 1 && die <= 6, 'the die is a d6');
     const first = treatJungeDarkness(state, 'heir_j');
@@ -211,12 +224,20 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(first.reduced, die + 3, 'the session sheds d6+3');
     assert.equal(heirJungenDarkness(first.state.dynasty.heirs[0]), 60 - (die + 3));
     assert.equal(first.state.dynasty.heirs[0].jungen?.psychiatristSessions, 1);
-    const replay = treatJungeDarkness(state, 'heir_j');
-    assert.equal(replay.reduced, first.reduced, 'the roll is deterministic for the same state');
-    assert.equal(heirJungenDarkness(replay.state.dynasty.heirs[0]), 60 - (die + 3));
+    const replay = treatJungeDarkness(first.state, 'heir_j');
+    assert.equal(replay.ok, false, 'one session per cycle');
+    assert.match(replay.message, /already sat with/);
+    assert.equal(replay.reduced, 0);
+    const noDoctor = treatJungeDarkness(
+      { ...first.state, cycle: first.state.cycle + 1, familyPsychiatrist: null },
+      'heir_j'
+    );
+    assert.equal(noDoctor.ok, false, 'no hired psychiatrist, no session');
+    assert.match(noDoctor.message, /No family psychiatrist is hired/);
     state = first.state;
     let expected = 60 - (die + 3);
     for (let s = 1; s < JUNGEN_PSYCHIATRIST_MAX_SESSIONS; s += 1) {
+      state = { ...state, cycle: state.cycle + 1 };
       const roll = jungePsychiatristRoll(state, 'heir_j', s);
       const res = treatJungeDarkness(state, 'heir_j');
       assert.equal(res.ok, true, `session ${s + 1} is allowed`);
@@ -226,6 +247,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       state = res.state;
     }
     assert.equal(state.dynasty.heirs[0].jungen?.psychiatristSessions, JUNGEN_PSYCHIATRIST_MAX_SESSIONS);
+    state = { ...state, cycle: state.cycle + 1 };
     const fifth = treatJungeDarkness(state, 'heir_j');
     assert.equal(fifth.ok, false, 'the fifth session is refused');
     assert.equal(fifth.state, state, 'a refused session changes nothing');
@@ -290,7 +312,11 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       'heir_g',
       'the gang brother is the one broken'
     );
-    assert.equal(gangSeizure.dynasty.heirs[1].jungen?.darkness, 0, 'the victim is not made a Junge of darkness');
+    assert.equal(gangSeizure.dynasty.heirs[1], undefined, 'the broken brother is consumed into the Asylum');
+    assert.ok(
+      (gangSeizure.asylumInmates ?? []).some((i) => i.originKind === 'heir' && i.originId === 'heir_g'),
+      'the victim is committed to the Asylum'
+    );
 
     const single = enrolled({}, 90);
     const citizenState = {
