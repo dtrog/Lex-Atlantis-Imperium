@@ -87,7 +87,9 @@ try {
     const archive = JSON.parse(localStorage.getItem(key) || 'null');
     const c = archive && archive.autosave && archive.autosave.payload && archive.autosave.payload.campaign;
     if (!c) return 'no-campaign';
-    c.vetting = { ...(c.vetting || {}), completed: true, duelWon: true };
+    const inq = Array.isArray(c.vetting && c.vetting.inquiries) ? c.vetting.inquiries : [];
+    if (!inq.length) return 'no-inquiries';
+    c.vetting = { ...(c.vetting || {}), completed: true, duelWon: true, passedInquiryIds: inq.map((q) => q.id) };
     c.unlockedOfficeIds = Array.from(new Set([...(c.unlockedOfficeIds || []), 'civis', 'legifer', 'speculator']));
     c.currentOfficeId = 'speculator';
     c.cycle = 1;
