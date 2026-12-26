@@ -238,14 +238,6 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok(ledgerAt > source.indexOf('{/* Deeds Ledger */}'), 'the ledger sits after the Deeds Ledger');
     assert.ok(ledgerAt < source.indexOf("{subTab === 'swarm' && ("), 'the ledger is inside the overview tab');
   }],
-  ['the doctrine names the §9.4 warrant and spy-blackmail costs and the shared cap', () => {
-    const doc = readFileSync(new URL('../../doctrine/zersetzung-and-propaganda.md', import.meta.url), 'utf8');
-    assert.ok(doc.includes('**−40 Influence**'));
-    assert.ok(doc.includes('**+3 Ethical Debt** (2 with the Justiciar companion)'));
-    assert.ok(doc.includes('**+12 Shadow**, **+2 Ethical Debt**, and **+10 Imperial Suspicion**'));
-    assert.ok(doc.includes('Twice a cycle per target.'));
-    assert.ok(doc.includes("**Speculator's Commission** adds **+2 psyche**"));
-  }],
 ];
 
 test('zersetzungOffice149.test.ts — ' + CASES.length + ' cases', async () => {

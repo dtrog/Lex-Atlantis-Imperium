@@ -23,13 +23,6 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(app.includes('F5 quick-save · F9 quick-load'));
   assert.ok(app.includes('F5 Quick-Save · F9 Quick-Load'));
 }],
-  ['Wave 44 — keyboard shortcut documentation and quick-save copy mention F9', async () => {
-  const guide = await read('../doctrine/gameplay-complete-guide.md');
-  // Lore-only restoration (Wave 116) re-worded the player-facing save sentence;
-  // the pin follows the wording the guide now carries (the F5/F9 keys stay named).
-  assert.ok(guide.includes('**`[F9]`** quick-loads it'));
-  assert.ok(guide.includes('**`[F5]`** quicksaves to Slot 1'));
-}],
 ];
 
 

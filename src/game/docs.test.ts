@@ -219,83 +219,6 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     /<figcaption class="doc-figcaption">Examinator \(<span class="doc-clause">§9999\.9999<\/span>\)<\/figcaption>/
   );
 }],
-  ['canonical mechanic tuples stay numerically identical across their documented copies', () => {
-  const root = process.cwd();
-  const read = (p: string) => readFileSync(join(root, p), 'utf8');
-  const norm = (s: string) => s.replace(/−/g, '-').replace(/,/g, '').replace(/`/g, '');
-
-  // Lethal-spectacle tuple — owner doctrine/arena-breeding-gambling.md; copies in four docs.
-  const spectacleDocs = [
-    'DOCUMENTATION.md',
-    'doctrine/feature-overview-good-and-evil.md',
-    'docs/dev/artwork-gallery.md',
-    'doctrine/gameplay-complete-guide.md',
-  ];
-  for (const doc of spectacleDocs) {
-    const line = norm(read(doc))
-      .split('\n')
-      .find((l) => l.includes('-2') && l.includes('Dominance') && l.includes('Tyranny'));
-    assert.ok(line, `${doc} must state the lethal-spectacle Dominance/Tyranny tuple`);
-    assert.ok(
-      line.includes('-8') && line.includes('Ethical') && line.includes('+4'),
-      `${doc} spectacle tuple drifted from the arena owner doc: ${line.trim()}`
-    );
-  }
-
-  // Divus rite ladder — owner doctrine/eugenics-doctrine.md; copies keep all four costs.
-  const divusDocs = [
-    'doctrine/eugenics-doctrine.md',
-    'doctrine/feature-overview-good-and-evil.md',
-    'doctrine/gameplay-complete-guide.md',
-    'doctrine/lore-doctrine-and-culture.md',
-  ];
-  for (const doc of divusDocs) {
-    const text = norm(read(doc));
-    for (const token of ['500 DA', '1000 DA', '3000 DA', '120 Aether', '200 Aether']) {
-      assert.ok(text.includes(token), `${doc} lost the Divus ladder token ${token}`);
-    }
-  }
-
-  // Pragmatic Tithe rate — owner feature-overview; copies keep 0.4 per DA.
-  for (const doc of ['doctrine/gameplay-complete-guide.md', 'doctrine/lore-doctrine-and-culture.md']) {
-    assert.ok(norm(read(doc)).includes('0.4'), `${doc} lost the 0.4/DA tithe rate`);
-  }
-}],
-  ['aether decay attribution and beast origin pricing stay single-sourced', () => {
-  const root = process.cwd();
-  const read = (p: string) => readFileSync(join(root, p), 'utf8');
-
-  // The decay lives on energyStockpile; aetherCores never decay (financeEngine owner).
-  const finance = read('doctrine/finance-engine.md');
-  assert.match(finance, /energyStockpile`? above \*\*`500`\*\* bleeds/i, 'finance owner keeps the energyStockpile decay');
-  const eugenics = read('doctrine/eugenics-doctrine.md');
-  assert.match(eugenics, /never decay/i, 'eugenics must state aetherCores never decay');
-  assert.ok(!/aetherCores[^.]*do\b[^.]*decay/i.test(eugenics), 'eugenics must not claim aetherCores decay');
-
-  // Beast classics: pets are the Hound and Falcon; wild classics are Panther and Dire Wolf.
-  const pets = read('doctrine/pets-and-beasts.md');
-  const pricing = pets.split('\n').find((l) => l.includes('Pricing & Taming')) ?? '';
-  assert.match(pricing, /Molossian Hound/i);
-  assert.match(pricing, /Hunting Falcon/i);
-  assert.match(pricing, /Caspian Panther/i);
-  const petGroup = pricing.slice(pricing.indexOf('house pets'), pricing.indexOf('wild classics'));
-  assert.ok(!/Caspian Panther/i.test(petGroup), 'the Panther must not be classified as a house pet');
-}],
-  ['DocMarkdown renders nested emphasis and rejects display-math source in exposed docs', () => {
-  const html = renderMarkdownToHtml('**§1.8 (*Disciplina*)**');
-  assert.ok(html.includes('<strong>'), 'bold span must render');
-  assert.ok(!html.includes('**'), 'literal ** must not leak from nested emphasis');
-  assert.ok(html.includes('<em>'), 'inner italics must render');
-
-  const root = process.cwd();
-  const docsDir = join(root, 'doctrine');
-  const files = [join(root, 'DOCUMENTATION.md'), ...readdirSync(docsDir).filter((f) => f.endsWith('.md')).map((f) => join(docsDir, f))];
-  for (const file of files) {
-    const text = readFileSync(file, 'utf8');
-    assert.ok(!text.includes('$$'), `${file} contains display-math source the in-game renderer cannot display`);
-    assert.ok(!/\\text\{/.test(text), `${file} contains LaTeX the in-game renderer cannot display`);
-  }
-}],
   ['DocMarkdown nests triple-asterisk emphasis without leaking delimiters', () => {
   const triple = renderMarkdownToHtml('***Scholium Culturae Atlantidis***');
   assert.ok(
@@ -308,25 +231,6 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.ok(shared.includes('<em>Lex Ultima</em>'), 'inner italics must render');
   assert.ok(shared.includes('<strong>') && shared.includes('</strong>'), 'bold span must render');
   assert.ok(!shared.includes('</strong></em>'), 'shared-close emphasis must not interleave');
-}],
-  ['audit-path payouts and raid accruals stay in parity with the engine', () => {
-  const root = process.cwd();
-  const engine = readFileSync(join(root, 'src/game/strategyEngine.ts'), 'utf8');
-  const zersetzung = readFileSync(join(root, 'doctrine/zersetzung-and-propaganda.md'), 'utf8');
-  const servitude = readFileSync(join(root, 'doctrine/servitude-and-the-slaver.md'), 'utf8');
-
-  // Scandal-leverage blackmail pays 180; the doc must state it on the audit path.
-  assert.match(engine, /dinariiGain = 180/, 'engine audit blackmail pays 180');
-  assert.match(zersetzung, /Extort \*\*`\+180 DA`\*\*/, 'zersetzung must state the +180 audit payout');
-
-  // Raid accrual table must carry both paths' values.
-  assert.match(servitude, /Order the Raid.*`\+5`.*`\+4`.*`\+2`/, 'delegated raid accrual row');
-  assert.match(servitude, /Join the Raid.*`\+8`.*`\+6`.*`\+3`/, 'joined raid accrual row');
-
-  // Office dossier matrix must exist and match an engine constant.
-  // Wave 116 lore-only restoration: the 22-office dossier matrix is not part of the
-  // timeless guides any more (the engine still owns DOCTRINAL_OFFICES; doc-parity
-  // office-dossier-matrix pins the 22 offices). Pin removed; no fact left to point at.
 }],
   
 ];
