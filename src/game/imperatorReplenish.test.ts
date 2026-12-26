@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -78,7 +79,8 @@ function assertCompleteAgent(agent: AutonomousAgent, label: string) {
   assert.equal(agent.status, 'Living Civic Life');
 }
 
-test('imperatorReplenish: only a seated Imperator may vet or replenish', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['imperatorReplenish: only a seated Imperator may vet or replenish', () => {
   const citizen: CampaignState = { ...fresh(), currentOfficeId: 'legifer', dinarii: 5000 };
   const candidate = suggestImperatorCandidates(imperator(), 1)[0];
   assert.ok(candidate, 'Imperator slate exists');
@@ -92,9 +94,8 @@ test('imperatorReplenish: only a seated Imperator may vet or replenish', () => {
   assert.equal(replenish.ok, false);
   assert.equal(replenish.state, citizen);
   assert.equal(citizen.autonomousAgents.length, fresh().autonomousAgents.length);
-});
-
-test('imperatorReplenish: ledger and shortfall read through safe defaults for legacy saves', () => {
+}],
+  ['imperatorReplenish: ledger and shortfall read through safe defaults for legacy saves', () => {
   const legacy = imperator();
   delete legacy.imperatorReplenishment;
   assert.deepEqual(getImperatorReplenishmentLedger(legacy), { totalVetted: 0, lastCycle: null });
@@ -102,9 +103,8 @@ test('imperatorReplenish: ledger and shortfall read through safe defaults for le
   assert.deepEqual(normalized.imperatorReplenishment, { totalVetted: 0, lastCycle: null });
   assert.equal(imperatorPopulationShortfall(legacy), Math.max(0, IMPERATOR_POPULATION_FLOOR - legacy.autonomousAgents.length));
   assert.equal(imperatorAffordableReplenishments(legacy), Math.min(imperatorPopulationShortfall(legacy), Math.floor(legacy.dinarii / IMPERATOR_REPLENISH_COST)));
-});
-
-test('imperatorReplenish: the Imperator candidate slate is deterministic and fully realised', () => {
+}],
+  ['imperatorReplenish: the Imperator candidate slate is deterministic and fully realised', () => {
   const base = imperator();
   const slate = suggestImperatorCandidates(base, 3);
   assert.equal(slate.length, 3);
@@ -124,9 +124,8 @@ test('imperatorReplenish: the Imperator candidate slate is deterministic and ful
   assert.equal(view.floor, IMPERATOR_POPULATION_FLOOR);
   assert.equal(view.population, base.autonomousAgents.length);
   assert.equal(view.shortfall, imperatorPopulationShortfall(base));
-});
-
-test('imperatorReplenish: vetting one candidate appends a complete citizen and charges 75 DA', () => {
+}],
+  ['imperatorReplenish: vetting one candidate appends a complete citizen and charges 75 DA', () => {
   const base = atPopulation(18, 1000);
   const candidate = nextImperatorCandidate(base)!;
   const before = structuredClone(base);
@@ -147,9 +146,8 @@ test('imperatorReplenish: vetting one candidate appends a complete citizen and c
   assert.ok(result.state.markusBriefing.includes(candidate.name.trim()));
   assert.deepEqual(base, before, 'engine returns a new state and never mutates its input');
   assert.equal(new Set(result.state.autonomousAgents.map((a) => a.id)).size, 19, 'ids stay unique');
-});
-
-test('imperatorReplenish: vetting refuses an unaffordable or incomplete candidate without changing state', () => {
+}],
+  ['imperatorReplenish: vetting refuses an unaffordable or incomplete candidate without changing state', () => {
   const poor = atPopulation(18, 10);
   const candidate = nextImperatorCandidate(poor)!;
   const refused = vetImperatorCandidate(poor, candidate);
@@ -162,9 +160,8 @@ test('imperatorReplenish: vetting refuses an unaffordable or incomplete candidat
   assert.equal(broken.ok, false);
   assert.equal(broken.state, rich);
   assert.equal(rich.autonomousAgents.length, 18);
-});
-
-test('imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head', () => {
+}],
+  ['imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head', () => {
   const base = atPopulation(16, 5000);
   const idsBefore = new Set(base.autonomousAgents.map((a) => a.id));
   const result = replenishImperatorPopulation(base);
@@ -187,17 +184,15 @@ test('imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per h
   const again = replenishImperatorPopulation(result.state);
   assert.equal(again.ok, false, 'never grows beyond the floor');
   assert.equal(again.state, result.state);
-});
-
-test('imperatorReplenish: replenish is deterministic for the same campaign', () => {
+}],
+  ['imperatorReplenish: replenish is deterministic for the same campaign', () => {
   const base = atPopulation(17, 5000);
   const a = replenishImperatorPopulation(base);
   const b = replenishImperatorPopulation(base);
   assert.deepEqual(a.agents, b.agents);
   assert.deepEqual(a.state, b.state);
-});
-
-test('imperatorReplenish: a thin treasury fills only what it can afford and reports the rest', () => {
+}],
+  ['imperatorReplenish: a thin treasury fills only what it can afford and reports the rest', () => {
   const base = atPopulation(16, 160);
   const result = replenishImperatorPopulation(base);
   assert.equal(result.ok, true, result.message);
@@ -210,9 +205,8 @@ test('imperatorReplenish: a thin treasury fills only what it can afford and repo
   const broke = replenishImperatorPopulation(result.state);
   assert.equal(broke.ok, false);
   assert.equal(broke.state, result.state);
-});
-
-test('imperatorReplenish: replenish can rebuild a fully emptied citizenry and keeps ledger ids unique', () => {
+}],
+  ['imperatorReplenish: replenish can rebuild a fully emptied citizenry and keeps ledger ids unique', () => {
   const empty = atPopulation(0, 5000);
   assert.equal(imperatorPopulationShortfall(empty), 21);
   const result = replenishImperatorPopulation(empty);
@@ -228,9 +222,8 @@ test('imperatorReplenish: replenish can rebuild a fully emptied citizenry and ke
   const allIds = next.state.autonomousAgents.map((a) => a.id);
   assert.equal(new Set(allIds).size, 21, 'a second replenish never reuses a ledger id');
   assert.equal(next.state.imperatorReplenishment?.totalVetted, 22);
-});
-
-test('imperatorReplenish: replenish refuses at the floor or when the throne is not held', () => {
+}],
+  ['imperatorReplenish: replenish refuses at the floor or when the throne is not held', () => {
   const full = imperator();
   const atFloor = replenishImperatorPopulation(full);
   assert.equal(atFloor.ok, false);
@@ -242,9 +235,8 @@ test('imperatorReplenish: replenish refuses at the floor or when the throne is n
   const citizen = atPopulation(5, 5000);
   citizen.currentOfficeId = 'vetting_agent';
   assert.equal(replenishImperatorPopulation(citizen).ok, false);
-});
-
-test('imperatorReplenish: the panel exposes the data-testid controls and App wires both actions', () => {
+}],
+  ['imperatorReplenish: the panel exposes the data-testid controls and App wires both actions', () => {
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
   assert.match(polity, /data-testid="imperator-replenish-panel"/);
   assert.match(polity, /data-testid="imperator-replenish-button"/);
@@ -258,4 +250,35 @@ test('imperatorReplenish: the panel exposes the data-testid controls and App wir
   assert.match(app, /onVetImperatorCandidate=\{/);
   assert.match(app, /replenishImperatorPopulation\(campaign\)/);
   assert.match(app, /vetImperatorCandidate\(campaign, candidate\)/);
+}],
+];
+
+
+
+
+
+
+
+
+
+
+
+test('imperatorReplenish.test.ts — 11 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'imperatorReplenish.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

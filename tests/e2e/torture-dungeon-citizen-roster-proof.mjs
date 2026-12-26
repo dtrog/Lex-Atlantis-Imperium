@@ -17,6 +17,8 @@
  * (App.tsx setTortureDungeon3D({ prisonerName }) for Jungen torture strikes).
  * Focused standalone proof — registered in fleet-manifest.json (group civic-domus-dark-verbs).
  * Run: CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/torture-dungeon-citizen-roster-proof.mjs
+ * The macOS Chrome BTM force-quit (~30 s after a headless launch) is outrun by handing the
+ * seeded archive to a fresh browser epoch via driver.relaunchBrowser() (madchen-arena-gameplay convention).
  */
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -41,7 +43,7 @@ let driver;
 
 try {
   driver = await AppDriver.start({ build: process.env.CIVIC_E2E_BUILD === '1', swiftshader: process.env.SWIFTSHADER === '1' });
-  const cdp = driver.cdp;
+  let cdp = driver.cdp;
 
   const readDungeon = async () => cdp.evaluate(() => {
     const h2 = Array.from(document.querySelectorAll('h2')).find((h) => (h.textContent || '').includes('Torture Dungeon'));
@@ -82,7 +84,9 @@ try {
 
   phase = 'seed';
   await driver.activateButtonByText(/^Save$/i);
+  say('save click sent');
   await driver.waitFor(() => Boolean(document.querySelector('[aria-labelledby="save-load-modal-title"]')), 5000, 60, 'Save dialog did not open');
+  say('save dialog open');
   const seeded = await cdp.evaluate(({ key, dialog, jungeId, jungeName }) => {
     const archive = JSON.parse(localStorage.getItem(key) || 'null');
     const c = archive && archive.autosave && archive.autosave.payload && archive.autosave.payload.campaign;
@@ -118,19 +122,38 @@ try {
     btn.click();
     return 'clicked';
   }, { key: KEY, dialog: DIALOG, jungeId: JUNGE_ID, jungeName: JUNGE_NAME });
+  say('seed eval returned', seeded);
   assert.equal(seeded, 'clicked', 'Load Autosave could not be clicked: ' + seeded);
   await driver.waitFor(() => !document.querySelector('[aria-labelledby="save-load-modal-title"]'), 6000, 60, 'Save dialog did not close after Load Autosave');
+  say('dialog closed');
   await sleep(600);
   say('seeded');
 
-  const dbgSeed = await cdp.evaluate(() => ({
-    badge: document.querySelector('[data-testid="progression-stage-badge"]')?.getAttribute('data-stage') || null,
-    state: document.body.dataset.state || null,
-    navs: Array.from(document.querySelectorAll('nav button')).map((b) => (b.textContent || '').trim()).slice(0, 16),
-    hasLineage: Boolean(document.querySelector('[data-testid="polity-subtab-lineage"]')),
-    ls: (() => { const c = JSON.parse(localStorage.getItem('lex_atlantis_imperium_slots_v2') || 'null')?.autosave?.payload?.campaign; return c ? { office: c.currentOfficeId, vet: Boolean(c.vetting?.completed), unlocked: c.unlockedOfficeIds, theater: null } : null; })(),
-  }));
-  say('after-seed-debug', JSON.stringify(dbgSeed));
+  // The macOS Chrome BTM force-quit lands ~30 s after a headless launch. Hand
+  // the seeded archive to a fresh browser epoch (same convention as
+  // madchen-arena-gameplay.mjs) rather than racing the kill clock.
+  phase = 'handoff';
+  const handoff = await cdp.evaluate((key) => localStorage.getItem(key), KEY);
+  assert.ok(handoff && handoff.length > 1000, 'a seeded archive exists to hand off');
+  await driver.relaunchBrowser();
+  cdp = driver.cdp;
+  await driver.resetAndBoot('?autostart=1', { unlockStage: 'vetting' });
+  await driver.waitFor(() => Boolean(document.querySelector('[data-testid="world3d-view"]')), 9000, 60, 'world3d-view did not mount after the browser handoff');
+  await driver.activateButtonByText(/^Save$/i);
+  await driver.waitFor(() => Boolean(document.querySelector('[aria-labelledby="save-load-modal-title"]')), 5000, 60, 'Save dialog did not open after the browser handoff');
+  const reloaded = await cdp.evaluate(({ key, dialog, slots }) => {
+    localStorage.setItem(key, slots);
+    const dlg = document.querySelector(dialog);
+    const btn = Array.from((dlg && dlg.querySelectorAll('button')) || []).find((x) => /^Load Autosave$/i.test((x.textContent || '').trim()));
+    if (!btn) return 'nobtn';
+    if (btn.disabled) return 'disabled';
+    btn.click();
+    return 'clicked';
+  }, { key: KEY, dialog: DIALOG, slots: handoff });
+  assert.equal(reloaded, 'clicked', 'Load Autosave could not be clicked after the handoff: ' + reloaded);
+  await driver.waitFor(() => !document.querySelector('[aria-labelledby="save-load-modal-title"]'), 6000, 60, 'Save dialog did not close after the browser handoff');
+  await driver.waitFor(() => document.querySelector('[data-testid="progression-stage-badge"]')?.getAttribute('data-stage') === 'hegemon', 4000, 60, 'the handed-off campaign did not land at hegemon');
+  say('handed off to a fresh browser');
 
   phase = 'lineage';
   await driver.clickNavTab(/^Polity$/i);
@@ -226,7 +249,7 @@ try {
     const h2 = Array.from(document.querySelectorAll('h2')).find((h) => (h.textContent || '').includes('Torture Dungeon'));
     const root = h2 && h2.closest('div.fixed');
     const text = root ? (root.innerText || '').replace(/\s+/g, ' ') : '';
-    return text.includes('Confession Extracted') && text.includes(name);
+    return /confession extracted/i.test(text) && text.includes(name);
   }, 20000, 100, 'the Cold Interrogation sequence did not break the chosen citizen', [chosenName]);
   const played = await readDungeon();
   assert.equal(played.prisonerName, chosenName, 'the chosen citizen is the one in the chair');

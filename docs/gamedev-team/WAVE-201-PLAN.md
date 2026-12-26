@@ -1,12 +1,12 @@
-# Next iteration (Wave 200) — sixteen-seat review → prioritized backlog
+# Next iteration (Wave 201) — sixteen-seat review → prioritized backlog
 
 > Persisted so the plan does not get lost. This review does **not** run in the current wave.
-> It launches the moment the current AgentTeams implementation wave (`atlantis-stage-197`) closes
+> It launches the moment the current AgentTeams implementation wave (Wave 200, team `atlantis-stage-197`) closes
 > (integrator `t10` runs the verification gate, chronicler `t5` writes the wave report).
 
 ## What it is
 The sixteen review experts are the *elicitation* step: they read the game, doctrine and working tree and
-each writes one report. The lead then merges all sixteen into `docs/gamedev-team/wave-200/00-synthesis.md` —
+each writes one report. The lead then merges all sixteen into `docs/gamedev-team/wave-201/00-synthesis.md` —
 the **playbook / prioritized backlog** ordered by criticality (P0 → P1 → P2) and importance.
 Those entries are the user stories, tasks and bugs that are then resolved step by step, wave by wave,
 by the implementation/graphics/proof agents already in use.
@@ -15,7 +15,7 @@ by the implementation/graphics/proof agents already in use.
 - 16 fresh role-named agents in parallel (the 16-agent limit).
 - Launch via subagents (`tools.subagent`), because an AgentTeams team caps at 8 members.
 - Never reuse an implementer or graphics agent as a reviewer — new agents, named for their role.
-- Review-only: each seat writes **only** `docs/gamedev-team/wave-200/<NN file>.md`.
+- Review-only: each seat writes **only** `docs/gamedev-team/wave-201/<NN file>.md`.
 
 ## The sixteen seats
 | # | name | role | file | question |
@@ -38,11 +38,11 @@ by the implementation/graphics/proof agents already in use.
 | 16 | economist | Economist | 16-economist.md | Do treasury, trade, licences, fees and rations close as a sane economy? |
 
 ## Report contract (from `.agents/skills/lex-gamedev-team/SKILL.md`)
-- H1 exactly `# Wave 200 — <Seat> Review`; frozen headings `## Verdict`, `## Evidence inspected`
+- H1 exactly `# Wave 201 — <Seat> Review`; frozen headings `## Verdict`, `## Evidence inspected`
   (≥1 executed-evidence file:line anchor), `## Findings` (ID, severity P0/P1/P2, evidence, impact/repro,
   recommended fix — include what is already strong), `## Wave-2 task` (≥1 concrete task: goal, files,
   acceptance, out of scope), `## Confidence` (high/medium/low + explicit Unverified list + read-only footer).
 - 150–250 lines; no placeholder words (TODO/TBD/FIXME, `{{}}`, `[PLACEHOLDER]`).
 
 ## Gate
-`node scripts/gamedev-wave.mjs --wave 200 --require-synthesis --json` (full review wave demands 16/16 reports).
+`node scripts/gamedev-wave.mjs --wave 201 --require-synthesis --json` (full review wave demands 16/16 reports).

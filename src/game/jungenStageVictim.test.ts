@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 // Wave 197 — t4: every Jungen victim kind reaches the world stage as itself.
 //
 // The mission board's seeded targets are citizens; real non-citizen victims come
@@ -66,7 +67,8 @@ const CAMERA: StageSavedCamera = {
   fovDeg: 44,
 };
 
-test('jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast is a beast, a slave is a slave', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast is a beast, a slave is a slave', () => {
   const campaign = fixture();
   assert.deepEqual(jungenStageVictim(campaign, { targetId: HOUND.id, targetKind: 'citizen' }), {
     targetKind: 'pet',
@@ -116,9 +118,8 @@ test('jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast
     targetKind: 'pet',
     species: 'Fell Hound',
   });
-});
-
-test('every non-citizen target the Jungen fair-game list offers resolves back to its own kind and species', () => {
+}],
+  ['every non-citizen target the Jungen fair-game list offers resolves back to its own kind and species', () => {
   const campaign = fixture();
   const targets = jungeTargetList(campaign, 'heir_absent');
   const byId = new Map(targets.map((t) => [t.id, t]));
@@ -137,9 +138,8 @@ test('every non-citizen target the Jungen fair-game list offers resolves back to
     targetKind: 'slave',
     species: null,
   });
-});
-
-test('pet, beast, slave and citizen victims reach the stage request as their own silhouette, species and framing', () => {
+}],
+  ['pet, beast, slave and citizen victims reach the stage request as their own silhouette, species and framing', () => {
   const campaign = fixture();
   const cases: Array<{ id: string; kind: string | null; expectedKind: string; species: string | null; archetype: string }> = [
     { id: HOUND.id, kind: 'pet', expectedKind: 'pet', species: 'Molossian Hound', archetype: 'household_hound' },
@@ -182,9 +182,8 @@ test('pet, beast, slave and citizen victims reach the stage request as their own
   assert.equal(beastArchetypeForSpecies('Dire Wolf'), 'dire_wolf');
   assert.equal(beastArchetypeForSpecies('Molossian Hound'), 'household_hound');
   assert.equal(beastArchetypeForSpecies('Some Unknown Beast'), 'arena_lion');
-});
-
-test('Jungen torture is staged in the asylum cell; every other Jungen deed goes to the Umbra', () => {
+}],
+  ['Jungen torture is staged in the asylum cell; every other Jungen deed goes to the Umbra', () => {
   assert.equal(jungenStageSiteForVictim('torture'), 'asylum_cell');
   assert.equal(stageSiteFor('jungen', 'torture'), 'asylum_cell');
   for (const method of ['zersetzung', 'interrogation', 'splicing'] as const) {
@@ -207,12 +206,8 @@ test('Jungen torture is staged in the asylum cell; every other Jungen deed goes 
   assert.equal(request.species, 'Wild Black Panther');
   // The Mädchen yard routing is untouched.
   assert.equal(stageSiteFor('madchen', 'torture'), 'madchen_yard');
-});
-
-const readSource = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
-
-test('App.tsx resolves victim kind and species for the strike, rite and mission-board stage paths (source pin)', () => {
+}],
+  ['App.tsx resolves victim kind and species for the strike, rite and mission-board stage paths (source pin)', () => {
   const app = readSource('src/App.tsx');
   assert.ok(app.includes("import { jungenStageVictim } from './game/jungenStageVictim';"));
   assert.ok(occurrences(app, 'jungenStageVictim(campaign') >= 3, 'all three Jungen stage paths use the resolver');
@@ -232,9 +227,8 @@ test('App.tsx resolves victim kind and species for the strike, rite and mission-
   assert.ok(board.includes('targetKind: victim.targetKind'));
   assert.ok(board.includes('species: victim.species ?? undefined'));
   assert.ok(board.includes('openWorldStageSequence(stagedInputs)'));
-});
-
-test('ImperiumWorld3DView builds stage-only victim actors for pet, beast and slave and exposes QA attributes (source pin)', () => {
+}],
+  ['ImperiumWorld3DView builds stage-only victim actors for pet, beast and slave and exposes QA attributes (source pin)', () => {
   const view = readSource('src/components/ImperiumWorld3DView.tsx');
   for (const needle of [
     "import { beastArchetypeForSpecies, strikePresentation } from '../game/strikePresentation';",
@@ -253,4 +247,33 @@ test('ImperiumWorld3DView builds stage-only victim actors for pet, beast and sla
   ]) {
     assert.ok(view.includes(needle), `ImperiumWorld3DView.tsx must contain: ${needle}`);
   }
+}],
+];
+
+
+
+
+const readSource = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
+
+
+
+test('jungenStageVictim.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'jungenStageVictim.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

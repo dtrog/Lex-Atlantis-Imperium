@@ -1,3 +1,4 @@
+// @consolidated-by scripts/consolidate-tests.mjs
 // Wave 201 — the 3D Imperium's human population (t6).
 // The world stages every living autonomous agent, every living slave on the
 // Slave Field, and the four Audience authorities; Markus at the palace steps
@@ -51,7 +52,8 @@ const slave = (id: string, overrides: Partial<Slave> = {}): Slave => ({
   ...overrides,
 });
 
-test('imperiumPopulation — four authorities, source-named, seated and touchable', () => {
+const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['imperiumPopulation — four authorities, source-named, seated and touchable', () => {
   const seats = imperiumAuthorities();
   assert.deepEqual(seats.map((s) => s.authorityId), [...IMPERIUM_AUTHORITY_IDS]);
   const defs = AUDIENCE_AUTHORITIES.filter((a) => a.id !== 'manus_velium');
@@ -74,9 +76,8 @@ test('imperiumPopulation — four authorities, source-named, seated and touchabl
   assert.equal(imperator.rigArchetype, 'imperator');
   assert.equal(seats.filter((s) => s.rigArchetype === 'councillor').length, 3);
   assert.deepEqual(imperiumAuthorityNames(), imperiumAuthorityNames(), 'stable lazy cache');
-});
-
-test('imperiumPopulation — every living agent and slave is counted and pickable', () => {
+}],
+  ['imperiumPopulation — every living agent and slave is counted and pickable', () => {
   const camp = createInitialCampaign(PROFILE);
   assert.ok(camp.autonomousAgents.length >= 21, 'the fixture carries the full civic roll');
   const counts = imperiumPopulationCounts(camp);
@@ -110,9 +111,8 @@ test('imperiumPopulation — every living agent and slave is counted and pickabl
   const none = imperiumPopulationCounts(null);
   assert.deepEqual(none, { citizens: 0, authorities: 4, slaves: 0, holograms: 1, total: 5 });
   assert.deepEqual(imperiumPopulationEntityIds(undefined).length, 5);
-});
-
-test('imperiumPopulation — Markus at the palace steps is the one untouchable hologram', () => {
+}],
+  ['imperiumPopulation — Markus at the palace steps is the one untouchable hologram', () => {
   assert.equal(isHologramEntityId('entity_markus'), true);
   assert.equal(isHologramEntityId('entity_chancery_markus'), false, 'the Shadow Chancery desk is his real seat');
   assert.equal(isHologramEntityId('entity_rival_1'), false);
@@ -122,9 +122,8 @@ test('imperiumPopulation — Markus at the palace steps is the one untouchable h
   assert.equal(isHologramEntityId(undefined), false);
   assert.match(CIVIC_HOLOGRAM_REFUSAL, /hologram/i);
   assert.match(CIVIC_HOLOGRAM_REFUSAL, /passes through/i);
-});
-
-test('imperiumPopulation — the Slave Field seats every slave inside a walkable footprint', () => {
+}],
+  ['imperiumPopulation — the Slave Field seats every slave inside a walkable footprint', () => {
   const halfW = SLAVE_FIELD_SITE.w / 2;
   const halfD = SLAVE_FIELD_SITE.d / 2;
   for (const n of [1, 2, 4, 5, 8, 13, 25]) {
@@ -141,9 +140,8 @@ test('imperiumPopulation — the Slave Field seats every slave inside a walkable
   const centre = slaveFieldPose(0, 0);
   assert.deepEqual([centre.x, centre.z], [SLAVE_FIELD_SITE.x, SLAVE_FIELD_SITE.z]);
   assert.deepEqual(slaveFieldPose(99, 5), slaveFieldPose(4, 5), 'out-of-range index clamps inside the field');
-});
-
-test('imperiumPopulation — the structural key sees the 8th+ citizen and every living slave', () => {
+}],
+  ['imperiumPopulation — the structural key sees the 8th+ citizen and every living slave', () => {
   const camp = createInitialCampaign(PROFILE);
   const base = computeStructuralSceneKey(camp, 'Arbitrator');
   const agents = camp.autonomousAgents;
@@ -159,9 +157,8 @@ test('imperiumPopulation — the structural key sees the 8th+ citizen and every 
   assert.notEqual(computeStructuralSceneKey(withSlaves, 'Arbitrator'), base, 'a living slave rebuilds the cast');
   const deadOnly: CampaignState = { ...camp, slaves: [slave('dead', { health: 0 })] };
   assert.equal(computeStructuralSceneKey(deadOnly, 'Arbitrator'), base, 'a perished slave does not');
-});
-
-test('imperiumPopulation — the crowd controller grows from 7 seats to every citizen', () => {
+}],
+  ['imperiumPopulation — the crowd controller grows from 7 seats to every citizen', () => {
   const crowd = new NpcCrowdController(7, 4);
   assert.equal(crowd.citizenPoses.length, 7);
   assert.equal(crowd.ensureCitizens(21), 21);
@@ -178,4 +175,30 @@ test('imperiumPopulation — the crowd controller grows from 7 seats to every ci
   assert.ok(Number.isFinite(direct21.x) && Number.isFinite(direct21.z));
   const defaultPose = computeCitizenPatrolPose({ index: 0, elapsed: 0 });
   assert.equal(defaultPose.x, new NpcCrowdController(7, 4).citizenPoses[0].x, 'count defaults to the legacy 7-seat arc');
+}],
+];
+
+
+
+
+
+
+test('imperiumPopulation.test.ts — 6 cases', async () => {
+  const failures: Array<{ caseName: string; error: unknown }> = [];
+  for (const [caseName, run] of CASES) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ caseName, error });
+    }
+  }
+  if (failures.length === 0) return;
+  const lines = failures.map(({ caseName, error }) => {
+    const message = error instanceof Error ? error.message : String(error);
+    return "  - " + caseName + ": " + message;
+  });
+  throw new Error(
+    failures.length + " of " + CASES.length + " case(s) failed in " + 'imperiumPopulation.test.ts' + ":\n" + lines.join("\n"),
+    { cause: failures.map(({ error }) => error) },
+  );
 });

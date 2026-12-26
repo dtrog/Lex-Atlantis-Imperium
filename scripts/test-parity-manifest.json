@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 315,
-    "registeredCases": 3351,
-    "assertCallsRaw": 32264,
-    "assertCallsLexical": 32264,
-    "logicalCases": 3351
+    "files": 320,
+    "registeredCases": 3391,
+    "assertCallsRaw": 32685,
+    "assertCallsLexical": 32685,
+    "logicalCases": 3391
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -5631,12 +5631,12 @@
       "registeredCaseCount": 3
     },
     "src/game/world3dSimulation.test.ts": {
-      "assertCallsRaw": 151,
-      "assertCallsLexical": 151,
+      "assertCallsRaw": 154,
+      "assertCallsLexical": 154,
       "caseNames": [
         "computeStructuralSceneKey ignores volatile campaign fields and reacts to structural changes",
         "computeStructuralSceneKey ignores an influence-only rival mutation (label repaints in place)",
-        "computeStructuralSceneKey is stable across one advanceGlobalCycle; a disenfranchised flip still changes it",
+        "computeStructuralSceneKey follows the living roll across one advanceGlobalCycle; influence stays volatile and a disenfranchised flip still changes it",
         "resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, and citizen roles accurately",
         "computeSovereignStep enforces bounds, acropolis elevation, WASD/target locomotion, and NaN dt safety",
         "walkable land mask rejects ocean corners and keeps WASD on the shore",
@@ -5878,6 +5878,86 @@
       ],
       "logicalCaseCount": 17,
       "registeredCaseCount": 17
+    },
+    "src/game/imperatorCull.test.ts": {
+      "assertCallsRaw": 164,
+      "assertCallsLexical": 164,
+      "caseNames": [
+        "normalizeImperatorCull reads a legacy save as an empty ledger and clamps corrupt fields",
+        "the player is never a target — exempt by reserved id and by the profile name",
+        "imperatorCullWaveSize rolls 5..10 deterministically per cycle and wave index",
+        "planImperatorCull takes waves of 5–10, never repeats a victim, and stops with three standing",
+        "the plan is seeded by cycle, honours maxWaves, and cannot take anyone once at the floor",
+        "applyImperatorCull removes the planned victims, leaves citizen remains, and writes ledger, chronicle and briefing",
+        "applyImperatorCull detaches a victim from swarms, courtship, pending accusations and ally support",
+        "a culled spouse goes through consumeSentient — the marriage is dissolved and the remains say spouse",
+        "stepImperatorCull is gated on the Imperator seat, runs once per cycle and stops at the floor",
+        "noteMadchenCullSlaughter feeds the same ledger and strikes the victim from the recorded survivors",
+        "imperatorCullHelpReadiness explains why the hand cannot be lent yet",
+        "imperatorCullPlayerHelp costs 12 DA, takes the deterministic victim, feeds madchenSlain and is once per cycle",
+        "a landed Mädchen assassinate on a citizen feeds the cull ledger (madchenStrike wiring)",
+        "advanceGlobalCycle runs the cull only for the seated Imperator; a plain advance keeps its roster and ledger"
+      ],
+      "logicalCaseCount": 14,
+      "registeredCaseCount": 14
+    },
+    "src/game/imperatorReplenish.test.ts": {
+      "assertCallsRaw": 110,
+      "assertCallsLexical": 110,
+      "caseNames": [
+        "imperatorReplenish: only a seated Imperator may vet or replenish",
+        "imperatorReplenish: ledger and shortfall read through safe defaults for legacy saves",
+        "imperatorReplenish: the Imperator candidate slate is deterministic and fully realised",
+        "imperatorReplenish: vetting one candidate appends a complete citizen and charges 75 DA",
+        "imperatorReplenish: vetting refuses an unaffordable or incomplete candidate without changing state",
+        "imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head",
+        "imperatorReplenish: replenish is deterministic for the same campaign",
+        "imperatorReplenish: a thin treasury fills only what it can afford and reports the rest",
+        "imperatorReplenish: replenish can rebuild a fully emptied citizenry and keeps ledger ids unique",
+        "imperatorReplenish: replenish refuses at the floor or when the throne is not held",
+        "imperatorReplenish: the panel exposes the data-testid controls and App wires both actions"
+      ],
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
+    },
+    "src/game/imperiumPopulation.test.ts": {
+      "assertCallsRaw": 65,
+      "assertCallsLexical": 65,
+      "caseNames": [
+        "imperiumPopulation — four authorities, source-named, seated and touchable",
+        "imperiumPopulation — every living agent and slave is counted and pickable",
+        "imperiumPopulation — Markus at the palace steps is the one untouchable hologram",
+        "imperiumPopulation — the Slave Field seats every slave inside a walkable footprint",
+        "imperiumPopulation — the structural key sees the 8th+ citizen and every living slave",
+        "imperiumPopulation — the crowd controller grows from 7 seats to every citizen"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
+    },
+    "src/game/jungenStageVictim.test.ts": {
+      "assertCallsRaw": 56,
+      "assertCallsLexical": 56,
+      "caseNames": [
+        "jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast is a beast, a slave is a slave",
+        "every non-citizen target the Jungen fair-game list offers resolves back to its own kind and species",
+        "pet, beast, slave and citizen victims reach the stage request as their own silhouette, species and framing",
+        "Jungen torture is staged in the asylum cell; every other Jungen deed goes to the Umbra",
+        "App.tsx resolves victim kind and species for the strike, rite and mission-board stage paths (source pin)",
+        "ImperiumWorld3DView builds stage-only victim actors for pet, beast and slave and exposes QA attributes (source pin)"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
+    },
+    "src/game/tortureDungeonRoster.test.ts": {
+      "assertCallsRaw": 23,
+      "assertCallsLexical": 23,
+      "caseNames": [
+        "tortureDungeonRoster — every living citizen and the non-hologram authorities are offered",
+        "tortureDungeonRoster — the struck target is first and the old prisoners are still kept",
+        "tortureDungeonRoster — household, living filter, dedupe and legacy-save tolerance"
+      ],
+      "logicalCaseCount": 3,
+      "registeredCaseCount": 3
     }
   }
 }
