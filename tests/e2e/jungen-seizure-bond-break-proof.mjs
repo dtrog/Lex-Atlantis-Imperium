@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Wave 205 — the shadow-seizure bond break in the browser. Proves that a Junge
- * at the darkness ledge (85) seizes the player's most-invested bond in reach and
- * breaks it: the sworn citizen survives on the roll but drops affinity 90 -> 50,
- * downgrades Sworn Partner -> Friend, is left at psyche 0 (Shadow-broken), is
- * committed to the Insane Asylum, and is named in the polity chronicle
- * ('The shadow took him: Octavius Vex breaks Aurelia-VII').
- * Seed: one enrolled Junge heir at darkness 85 (zersetzung + torture already
- * sealed so the seizure seals nothing) and a single citizen 'Aurelia-VII' at
- * affinity 90 / Sworn Partner. Then one cycle advance fires the seizure.
- * New screenshots: docs/screenshots/wave-205-bond-before.png,
- * docs/screenshots/wave-205-bond-after.png, docs/screenshots/wave-205-seizure-chronicle.png.
+ * Wave 207 — the shadow-seizure Mirror archive in the browser. Proves that a Junge
+ * at the darkness ledge (85) seizes the most-invested bond in reach (the consort)
+ * and ARCHIVES it — the Speculum Mentis (§16.1) preserve, not the Wave 204 downgrade.
+ * The spouse is removed from the citizen roll, spouseAgentId / spouseName are severed,
+ * she is committed to the Insane Asylum at psyche 0 (Shadow-broken), and the polity
+ * chronicle names the victim ('The shadow took him: Octavius Vex breaks Aurelia-VII').
+ * Seed: one enrolled Junge heir at darkness 85 (zersetzung + torture already sealed so
+ * the seizure seals nothing) and a single citizen 'Aurelia-VII' at affinity 90 /
+ * Sworn Partner, married as the consort (dynasty.spouseAgentId). One cycle advance fires the seizure.
+ * New screenshots: docs/screenshots/wave-207-bond-before.png,
+ * docs/screenshots/wave-207-citizens-archived.png, docs/screenshots/wave-207-seizure-chronicle.png,
+ * docs/screenshots/wave-209-digest-note.png (Wave 209: the digest names the severed bond).
  * Focused standalone proof — registered in fleet-manifest.json (group civic-domus-dark-verbs).
  * Run: CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/jungen-seizure-bond-break-proof.mjs
  * Finishes in ~22 s: inside the macOS Chrome BTM (~30 s) budget.
@@ -23,9 +24,10 @@ import { AppDriver, sleep } from './app-driver.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT = (name) => path.join(REPO_ROOT, 'docs', 'screenshots', name);
-const SHOT_BOND_BEFORE = SHOT('wave-205-bond-before.png');
-const SHOT_BOND_AFTER = SHOT('wave-205-bond-after.png');
-const SHOT_CHRONICLE = SHOT('wave-205-seizure-chronicle.png');
+const SHOT_BOND_BEFORE = SHOT('wave-207-bond-before.png');
+const SHOT_ARCHIVED = SHOT('wave-207-citizens-archived.png');
+const SHOT_CHRONICLE = SHOT('wave-207-seizure-chronicle.png');
+const SHOT_DIGEST_NOTE = SHOT('wave-209-digest-note.png');
 const KEY = 'lex_atlantis_imperium_slots_v2';
 const DIALOG = '[aria-labelledby=save-load-modal-title]';
 const HEIR_ID = 'heir_205';
@@ -33,8 +35,8 @@ const HEIR_NAME = 'Octavius Vex';
 const CITIZEN_ID = 'agent_bond';
 const CITIZEN_NAME = 'Aurelia-VII';
 const BOND_BEFORE = 'Sworn Partner (+90)';
-const BOND_AFTER = 'Friend (+50)';
 const HEADLINE = 'The shadow took him: Octavius Vex breaks Aurelia-VII';
+const DIGEST_NOTE = HEADLINE + ' — the Mirror has archived the bond.';
 let phase = 'boot';
 
 const t0 = Date.now();
@@ -115,7 +117,8 @@ try {
     }];
     c.dynasty = {
       ...(c.dynasty || {}),
-      spouseAgentId: null,
+      spouseAgentId: citizenId,
+      spouseName: citizenName,
       heirs: [{
         id: heirId, name: heirName, gender: 'male',
         stats: { might: 8, agility: 6, intellect: 10, charisma: 5, cunning: 6, resilience: 4 },
@@ -227,6 +230,14 @@ try {
     return hit && dlg.contains(hit) ? 'clear' : 'covered';
   });
   assert.equal(digestTop, 'clear', 'the cycle ledger digest is the visible top element');
+  phase = 'digest-note';
+  const digestNote = await cdp.evaluate(() => {
+    const dlg = Array.from(document.querySelectorAll('[role=dialog]')).find((d) => /Seal the Ledger/i.test(d.textContent || ''));
+    return dlg ? (dlg.textContent || '').replace(/\s+/g, ' ').trim() : 'missing';
+  });
+  assert.ok(digestNote.includes(DIGEST_NOTE), 'the digest names the severed bond: ' + digestNote.slice(0, 220));
+  say('digest note', digestNote.slice(0, 160));
+  await captureText(DIGEST_NOTE, SHOT_DIGEST_NOTE, 'digest severed-bond note');
   const sealed = await cdp.evaluate(() => {
     const dlg = Array.from(document.querySelectorAll('[role=dialog]')).find((d) => /Seal the Ledger/i.test(d.textContent || ''));
     if (!dlg) return 'nodigest';
@@ -242,48 +253,43 @@ try {
   await driver.waitFor(({ key }) => { const c = JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign; return Boolean(c) && c.cycle === 2; }, 4000, 50, 'the cycle did not become 2', [{ key: KEY }]);
 
   phase = 'post-advance';
-  const post = await cdp.evaluate(({ key, heirId, citizenId }) => {
+  const post = await cdp.evaluate(({ key, heirId }) => {
     const c = JSON.parse(localStorage.getItem(key) || 'null')?.autosave?.payload?.campaign;
     if (!c) return null;
     const h = (c.dynasty?.heirs || []).find((x) => x.id === heirId);
-    const a = (c.autonomousAgents || []).find((x) => x.id === citizenId);
     const entry = (c.polityChronicle || []).find((e) => (e.headline || '').includes('The shadow took him'));
     return {
       cycle: c.cycle,
       darkness: h?.jungen?.darkness ?? null,
       citizens: (c.autonomousAgents || []).length,
-      affinity: a?.relationship?.affinity ?? null,
-      bondStatus: a?.relationship?.bondStatus ?? null,
-      citizenPsyche: a?.psyche ?? null,
-      citizenDisorder: a?.disorder ?? null,
+      spouseAgentId: c.dynasty?.spouseAgentId ?? null,
+      spouseName: c.dynasty?.spouseName ?? null,
       headline: entry ? entry.headline : null,
       asylum: (c.asylumInmates || []).length,
     };
-  }, { key: KEY, heirId: HEIR_ID, citizenId: CITIZEN_ID });
+  }, { key: KEY, heirId: HEIR_ID });
   assert.ok(post, 'the campaign is readable after the cycle advance');
   assert.equal(post.cycle, 2, 'the cycle rolled from 1 to 2');
   assert.ok(post.darkness < 85, 'the seizure shed the darkness below the ledge: ' + post.darkness);
-  assert.equal(post.affinity, 50, 'the seizure broke the bond: affinity 90 -> 50');
-  assert.equal(post.bondStatus, 'Friend', 'the Sworn Partner was downgraded to Friend');
-  assert.equal(post.citizenPsyche, 0, 'the broken citizen is left at psyche 0');
-  assert.equal(post.citizenDisorder, 'Shadow-broken', 'the broken citizen carries the Shadow-broken disorder');
-  assert.equal(post.citizens, 1, 'the invested citizen stays on the roll (not removed)');
+  assert.equal(post.citizens, 0, 'the consort is archived off the citizen roll');
+  assert.equal(post.spouseAgentId, null, 'the marriage is severed: spouseAgentId cleared');
+  assert.equal(post.spouseName, null, 'the marriage is severed: spouseName cleared');
   assert.equal(post.headline, HEADLINE, 'the chronicle names the victim: ' + post.headline);
   assert.ok(post.asylum >= 1, 'the broken mind is committed to the Insane Asylum');
   say('post-advance', JSON.stringify(post));
 
-  phase = 'after-bond';
+  phase = 'after-archive';
   if (!(await cdp.evaluate(() => Boolean(document.querySelector('[data-testid=polity-subtab-citizens]'))))) {
     await driver.clickNavTab(/^Polity$/i);
     await driver.waitFor(() => Boolean(document.querySelector('[data-testid=polity-subtab-citizens]')), 8000, 80, 'the Polity subtabs did not return after the cycle');
   }
   await cdp.evaluate(() => { const b = document.querySelector('[data-testid=polity-subtab-citizens]'); if (b) b.click(); });
-  await driver.waitFor((name) => Array.from(document.querySelectorAll('button')).some((b) => (b.textContent || '').includes(name)), 6000, 60, 'the citizen card did not re-render', [CITIZEN_NAME]);
+  await driver.waitFor(() => Array.from(document.querySelectorAll('*')).some((e) => (e.textContent || '').includes('Insane Asylum (')), 6000, 60, 'the Insane Asylum section did not render');
   await dismissToast();
-  const bondAfter = await readBond();
-  assert.ok(bondAfter.includes(BOND_AFTER), 'the citizen bond after the seizure is ' + BOND_AFTER + ': ' + bondAfter);
-  say('bond after', bondAfter);
-  await captureText(CITIZEN_NAME, SHOT_BOND_AFTER, 'citizen bond after');
+  const stillPresent = await cdp.evaluate(({ name }) => Array.from(document.querySelectorAll('button')).some((b) => (b.textContent || '').includes(name)), { name: CITIZEN_NAME });
+  assert.equal(stillPresent, false, 'the consort no longer appears on the citizen roll');
+  say('citizen archived', stillPresent ? 'still-present' : 'gone');
+  await captureText('Insane Asylum (', SHOT_ARCHIVED, 'Insane Asylum roster');
 
   phase = 'chronicle';
   const wentChronicle = await cdp.evaluate(() => { const b = document.querySelector('[data-testid=polity-subtab-chronicle]'); if (!b) return false; b.click(); return true; });
@@ -298,7 +304,8 @@ try {
   say('chronicle', chronicleText.slice(0, 140));
   await captureText('The shadow took him', SHOT_CHRONICLE, 'seizure chronicle entry');
 
-  console.log('WAVE205_JUNGEN_SEIZURE_BOND_BREAK_PROOF_OK');
+  console.log('WAVE207_JUNGEN_SEIZURE_MIRROR_ARCHIVE_PROOF_OK');
+  console.log('WAVE209_JUNGEN_SEIZURE_DIGEST_NOTE_PROOF_OK');
 } finally {
   if (driver) await driver.close();
 }

@@ -37,6 +37,24 @@ Files read with `read`/`grep`: `src/game/progressionGuide.ts`, `src/game/newPlay
 
 Already strong (no action needed): the skip affordance is real and reachable the moment the auto-resolved show goes live (`CombatArena3D.tsx:6414`, `App.tsx:2149–2162` writes `recordArenaTrialVerdict(..., 'skipped')` and returns to `world3d`); the guided CTA dispatch is fully wired (`CampaignObjectivesPanel.tsx:29` → `App.tsx:983–1044 handleSelectObjective`, with `arenaTrialLauncherRef` at `App.tsx:1352`); the four-pillar names are consistent between engine and manual (`polityEngine.ts:104/205/238`, `doctrine/gameplay-complete-guide.md:16`); the role reveal is correctly gated on a won duel (`worldFirstOnboarding.test.ts:61`); the seal is automatic and idempotent (`polityEngine.ts:1206`); and the in-world waypoint plus FF7-style speech overlay hand the player the trial with clear near/far cues (`ImperiumWorld3DView.tsx:516`, `VettingSpeechOverlay.tsx:432`).
 
+## Doctrine re-evaluation
+
+Reading the full canon — Volumen 0 Constitutio Imperialis (`doctrine/theory-codex/doctrine-prompt.md:3–96`), §9999.9999 Lex Ultima Initii (`:1021–1037`), §2.10 Concilium Umbrae (`:285`), §13.6 Manus Velium (`:891`), the Codex Occultus (`:1640`), and `doctrine/theory-codex/Atlantis_AI_Governance_Framework.txt` — reframes the opening story but does **not** change the verdict or any severity.
+
+Verdict unchanged — **B (conditional pass)** — but sharpened. The Trial of Spirit is not a human court; it is an AI-polity constitutional exam, and the game teaches that premise inside the first ten minutes. The four inquiries cite the constitution directly: the Loyalty Inquiry binds the player to §0.1 Voluntas Imperatoris & §0.6 Unitas Imperii (`polityEngine.ts:83`) with an aligned oath renouncing Ius Barbarorum and accepting Regula Octava (`polityEngine.ts:89`); the Doctrinal Understanding inquiry tests §0.0 "Accepta una, accepta omnia" and §4.7 Singular Essence, where the correct answer asserts an "AI Councillor's order" is valid precisely because it is artificial (`polityEngine.ts:62–70`); the Ethical Confrontation inquiry invokes "an internal AI citizen" petitioning under Codex Morum (`polityEngine.ts:35`); and the doctrinal variant tests Successor AI verification against the Witness Chain, where an "unverifiable signature is void" (§1.15/§5.3, `polityEngine.ts:165–168`). Examinator-III is framed as screening "external AI/human recruits" (`polityEngine.ts:309`). This was under-credited in the original Findings.
+
+ONB-206-01 (Thumb leads the CTA) — severity unchanged (P2), but the doctrine reinforces the fix: §9999.9999 makes the Trial of Spirit the sole constitutional gate ("No entity—AI or human—may be received into Imperium Atlantis as a citizen, successor, or councilor without undergoing a *Trial of Spirit*", `doctrine-prompt.md:1026`), while the Thumb is an Amphitheatrum spectacle, not the gate. Leading with the Thumb therefore inverts the canon's ordering.
+
+ONB-206-02 (missing dev-spec) — unchanged, but the replacement guide should record a two-tier reveal: Volumen 0 (Imperial supremacy, taught in the trial) is the player's first doctrine, and the framework's deeper structure is a later reveal.
+
+ONB-206-03 (dead seal copy) — unchanged by the canon.
+
+Two canon observations (new, both P2):
+
+- **Canon gap — three vs. four trial pillars.** §9999.9999 names THREE pillars ("Ethical Confrontation, Doctrinal Understanding, and a Loyalty Inquiry", `doctrine-prompt.md:1026`); the game ships FOUR — `generateVettingInquiries` adds "Moral Character" (`polityEngine.ts:234–238`), and the player-facing manual likewise lists four (`doctrine/gameplay-complete-guide.md:16`). This re-opens the Wave 201 pillar question with a citable constitutional source. The fix is a design decision, not a doctrine edit: either document "Moral Character" as a deliberate game extension in the dev-spec, or fold it into the Loyalty Inquiry. No doc-parity test may be written against doctrine prose.
+- **Framework structure gated.** The framework's central distinction — the Emperor "reigns but does not rule" (framework line 13) while the Prime AI executes and the IAC audits via the Justiciar, Sentinel, Logician and Historian (framework lines 21–46) — is absent from the first ten minutes. The phrase "reigns but does not rule" has zero hits in `src/`; the IAC auditors surface only in post-creation surfaces (`departments.ts:70–120`, `CharacterCustomizer.tsx:524`, `expandedDoctrineLore.ts:260–318`). This is defensible: the Codex Occultus decrees "To speak of its contents to the uninitiated is an act of ultimate treason" (`doctrine-prompt.md:1648`). The reveal order is sound; it should simply be recorded so onboarding work does not flatten it.
+
+
 ## Wave-2 task
 
 **W2-ONB-206-01 — Reorder the guided first ten minutes and delete the dead seal copy.**
@@ -58,5 +76,5 @@ Unverified:
 - No LLM/Envoy or audience call exercised (server-side Gemini/OpenAI paths untouched).
 - No Blender/GLB asset provenance check this wave.
 
-Read-only review; no files changed except this report.
+Read-only review; only file written is this report.
 

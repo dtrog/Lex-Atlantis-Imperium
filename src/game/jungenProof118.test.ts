@@ -19,7 +19,6 @@ import {
   JUNGEN_DARKNESS_RISE,
   JUNGEN_GUARD_TARGET_ID,
   JUNGEN_RITE_ORDER,
-  JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY,
   JUNGEN_SHADOW_SEIZURE_DROP_MAX,
   JUNGEN_SHADOW_SEIZURE_DROP_MIN,
   jungenRiteTargets,
@@ -29,7 +28,6 @@ import {
   stepJungenTraining,
 } from './jungenEngine';
 import type { JungenRiteProof } from './jungenEngine';
-import { computeBondStatus } from './lifeSimEngine';
 import { JUNGE_STRIKE_METHOD_TABLE, jungeStrike, jungeTargetList } from './jungeTargetOps';
 import { ZERSETZUNG_DARKNESS_REWARD, ZERSETZUNG_ROUND_TABLE, isWalkingGhost } from './zersetzungResolver';
 import type { JungeStrikeMethod, JungeStrikeTarget } from './jungeTargetOps';
@@ -519,19 +517,18 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     (out.asylumInmates ?? []).some((i) => i.originKind === 'citizen' && i.originId === kSeizure.targetId),
     'the second victim is a live citizen, committed to the Asylum'
   );
-  // Wave 204 — the second son's mark is the most-invested bond in reach
-  // (agent_varied_7 at affinity 62), so it is broken, not taken: the citizen
-  // survives on the roll with the relationship severed and the mind committed.
-  const brokenVictim = out.autonomousAgents.find((a) => a.id === kSeizure.targetId);
-  assert.ok(brokenVictim, 'the invested bond survives on the roll (broken, not removed)');
-  const beforeAffinity = s.autonomousAgents.find((a) => a.id === kSeizure.targetId)?.relationship.affinity ?? 0;
+  // Wave 207 — the second son's mark is the most-invested bond in reach
+  // (agent_varied_7 at affinity 62), so it is archived (the Mirror): the husk
+  // leaves the citizen roll and is committed to the Asylum, not kept at -40.
   assert.equal(
-    brokenVictim.relationship.affinity,
-    beforeAffinity - JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY,
-    'the bond loses 40 affinity'
+    out.autonomousAgents.some((a) => a.id === kSeizure.targetId),
+    false,
+    'the invested bond is archived off the roll'
   );
-  assert.equal(brokenVictim.relationship.bondStatus, computeBondStatus(brokenVictim.relationship.affinity), 'bondStatus downgraded');
-  assert.equal(brokenVictim.psyche, 0, 'the invested bond is committed to the Asylum');
+  assert.ok(
+    (out.asylumInmates ?? []).some((i) => i.originId === kSeizure.targetId && i.originKind === 'citizen'),
+    'the invested bond is committed to the Asylum'
+  );
   assert.equal(kh.jungen?.mindRites?.zersetzung?.sealed, true);
   assert.equal(kh.jungen?.mindRites?.zersetzung?.targetId, kSeizure.targetId);
   assert.equal(jh.jungen?.mindRites?.zersetzung?.targetId, 'heir_g');

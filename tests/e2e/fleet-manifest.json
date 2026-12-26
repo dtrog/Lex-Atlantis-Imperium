@@ -3,12 +3,12 @@
  "generated": "2026-12-25",
  "note": "Current tests/e2e/*.mjs fleet. Wave 116 Lane E registered the four orphan scripts and added jungen-shadow-proof.mjs + fleet-manifest.test.mjs; Wave 120 registered the untracked world-stage-proof.mjs draft. node --test tests/e2e/fleet-manifest.test.mjs fails when disk, counts or the README drift apart.",
  "counts": {
-  "total": 113,
+  "total": 118,
   "suites": 7,
   "harness": 6,
   "manifest": 1,
   "selftest": 2,
-  "focused": 97,
+  "focused": 102,
   "registeredTests": 248
  },
  "registeredTestsBySuite": {
@@ -419,6 +419,11 @@
    "group": "civic-domus-dark-verbs"
   },
   {
+   "file": "jungen-seizure-stranger-fallback-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
    "file": "jungen-shadow-proof.mjs",
    "kind": "focused",
    "group": "civic-domus-dark-verbs"
@@ -440,12 +445,17 @@
    "group": "civic-domus-dark-verbs"
   },
   {
-   "file": "jungen-treat-cap-proof.mjs",
+  "file": "jungen-treat-cap-proof.mjs",
+  "kind": "focused",
+  "group": "civic-domus-dark-verbs"
+ },
+ {
+   "file": "zersetzung-office-closed-by-junge-proof.mjs",
    "kind": "focused",
    "group": "civic-domus-dark-verbs"
   },
   {
-   "file": "zersetzung-office-proof.mjs",
+  "file": "zersetzung-office-proof.mjs",
    "kind": "focused",
    "group": "civic-domus-dark-verbs"
   },
@@ -601,6 +611,21 @@
   },
   {
    "file": "torture-dungeon-citizen-roster-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-symmetric-cap-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-symmetric-reopen-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-symmetric-reclose-proof.mjs",
    "kind": "focused",
    "group": "civic-domus-dark-verbs"
   }

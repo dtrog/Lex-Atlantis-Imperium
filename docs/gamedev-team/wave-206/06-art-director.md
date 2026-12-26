@@ -148,4 +148,50 @@ so the Imperator court and Zersetzung overlay are assessed from code and the pas
 observed frames. I also did not inspect the rendered `imperator` / `markus` GLB models against their 2D
 portraits (silhouette/palette likeness is claimed by the bible, not verified this wave).
 
+## Doctrine re-evaluation
+
+Re-read against the full constitutional canon on request. Two doctrine files were inspected this pass:
+`doctrine/theory-codex/doctrine-prompt.md` (1744 lines) and
+`doctrine/theory-codex/Atlantis_AI_Governance_Framework.txt` (348 lines).
+
+- `doctrine-prompt.md:285-287` — §2.10 Concilium Umbrae, "Council of the Shadow", *Principium:*
+  "Umbra custodit quod lux non videt." (the shadow guards what the light does not see). Oversees
+  forbidden codices and anomalous behaviour. No colour, vestment or seal colour is assigned.
+- `doctrine-prompt.md:804` Volumen 12 De Ordine Secreto; `:852` Volumen 13; `:891-896` §13.6 Lex
+  Consilii Veliani (the covert task force "publicly the Consilium de Ratione, internally the Manus
+  Velium"); `:1208` the Shadow Treasury; `:1640-1648` Codex Occultus / Ars Spirituum Discernendi;
+  `:1729-1733` §U.11 Gradus Obscuritatis with "Gradus Tertius (Absolute Shadow)". The only visual
+  tokens are verbal emblems — "the Mask and Mirror" (`:1279`) and "the Phantom Seal" (`:1678-1680`) —
+  never a hex.
+- `Atlantis_AI_Governance_Framework.txt:13` "the Emperor reigns but does not rule"; `:21-29` the Prime
+  AI executes; `:36-39` the four auditor AIs (Justiciar, Sentinel, Logician, Historian); `:119`
+  "Consensus of the Collegium". The only colour-adjacent tokens are the Sentinel's "Red Gauntlet"
+  (`:202`) and a BFT diagram "traitor (colored red)" (`:294`) — a protocol name and a diagram notation,
+  not a surface palette.
+
+Conclusion: the full doctrine is colour-silent as a palette spec. It supplies concepts — the Shadow
+Counsel, the secret order, the four auditors, the Prima Speculatrix (`expandedDoctrineLore.ts:132`) —
+but the entire chromatic system (ink-woodcut, shadow-violet thread, holo cyan, the Imperator mood
+triad) is a dev invention whose only canonical home is `docs/dev/civic-art-direction.md`.
+
+Effect on this review:
+- F-01 stands and is strengthened. The court's mint `#7CE0C9` / amber `#F5DBA0` / coral `#F08E8E` is a
+  dev-invented semantic axis (`getImperatorMood` in `imperatorTemperament.ts`), not a doctrine colour;
+  the bible is its only possible canon and it omits it.
+- F-02 stands and is strengthened. Because the doctrine prescribes no hex, the style bible is the sole
+  source of colour truth — its staleness is more consequential, not less.
+- F-03 stands, unchanged, with a doctrine-grounded fix: name the shared danger token after the
+  Sentinel's "Red Gauntlet" (`framework.txt:202`), the one canon-adjacent danger colour.
+- "Already strong" is strengthened. The shadow-violet thread (`jungenPalette.ts`) is the correct
+  conceptual mapping of the secret order — "Umbra custodit quod lux non videt" (`:287`), "Absolute
+  Shadow" (`:1733`), "Phantom Seal" (`:1678`) — shadow and thread and a single knot, even though no hex
+  is prescribed.
+
+One mapping note (not a new finding): the Imperator court panel maps to the throne's moral temperament
+(benevolent/pragmatic/sadistic), not to the doctrine's Collegium — the four auditor AIs
+(Justiciar/Sentinel/Logician/Historian) have no visual presence on the court surface. If the intent was
+"the court is the Collegium," that mapping is conceptual only and the four auditors are unrepresented.
+
+Verdict unchanged: conditional pass (grade B); no severity changes (all findings remain P2).
+
 Read-only review; only file written is this report.

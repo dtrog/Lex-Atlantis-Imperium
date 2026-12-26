@@ -438,7 +438,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       targetId: tc.id,
       targetKind: 'agent',
       targetName: tc.name,
-      cycle: base.cycle,
+      // Wave 211 — the cap now counts the shared ledger, so the fixture's prior
+      // humiliation must live in an earlier cycle or it trips the twice-a-cycle
+      // cap before the walking-ghost branch is reached.
+      cycle: base.cycle - 1,
       summary: 'prior humiliation',
     });
     const withHistory: CampaignState = {

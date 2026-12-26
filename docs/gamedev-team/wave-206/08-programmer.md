@@ -117,6 +117,34 @@ pixel-ratio downgrade persists. The Imperator cull holds a 3-survivor floor (`im
 The seizure darkness drop is deterministic (25–50, `jungenEngine.ts:83-84`), so the same save
 re-seizes identically — no RNG flake in the unit suite.
 
+## Doctrine re-evaluation
+
+The full canon lives in `doctrine/theory-codex/`, not just the 16 `doctrine/*.md` files. My original
+evidence was incomplete on that point; this section closes it and re-checks the findings.
+
+- **§0.0 Lex Propagationis et Integri Codicis** (`doctrine/theory-codex/doctrine-prompt.md:7-12`):
+  *Principium* "Accepta una, accepta omnia." — "By accepting any single law or portion of Lex
+  Atlantis, all entities accept the entire codified body." The codex is atomic and the single
+  source of truth: doctrine is never a dev spec, and a dev spec is never doctrine (the canon
+  behind CLAUDE.md's FORBIDDEN clause).
+- **§0.10 Lex Cloacae Immunitatis** (`doctrine-prompt.md:77-81`): *Principium* "Non omnia quae
+  scimus, legamus." — doctrines "marked as research-affecting or contaminating shall be
+  segregated from the Imperium Atlantis' canonical execution environment."
+- **The shadow canon maps 1:1 to the engines I reviewed.** `§2.10 Concilium Umbrae` (`:285-289`,
+  "Umbra custodit quod lux non videt") → the shadow-seizure containment; `§13.6 Manus Velium`
+  (`:891-896`) + `§A.10 Aerarium Umbrarum` (`:1203-1208`, "Pecunia non olet, praesertim in umbris")
+  → the eleven Zersetzung techniques and the covert treasury; `Codex Occultus – Volumen Umbrae`
+  (`:1640-1648`, "To speak of its contents to the uninitiated is an act of ultimate treason") →
+  the hidden seizure/asylum ledger; `expandedDoctrineLore.ts:132` names Elara Vance, Prima
+  Speculatrix of the Commissio Securitatis Civitatis, with the Petitio Atra Black Requisition.
+- **Verdict and severities are unchanged.** Re-reading F-01 against §0.0/§0.10 does not turn the
+  monolith into a correctness defect — it stays P2. But the fix gains a canonical constraint:
+  the runtime extraction is a `docs/` (developer) concern and must never touch `doctrine/*.md`,
+  and per §0.10 the shadow-display path inside the 11,381-line monolith should stay segregated
+  from the public canonical execution rather than intermixed. The bounded Zersetzung ledger I
+  praised (8 visible, 40 cap, `propagandaEngine.ts:26,235`) is exactly §0.10's segregation in code.
+  The one refactor (W2-PROG-206-01) is therefore also a canonical separation, not just a cleanup.
+
 ## Wave-2 task
 
 ### W2-PROG-206-01 — Extract the 3D runtime lifecycle from ImperiumWorld3DView.tsx

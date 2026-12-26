@@ -147,4 +147,23 @@ Note on the pool (from the `:53-142` read): `CLOTHED_SLAVE_MODEL_IDS` (`:620`) i
 
 Carry-forward: this report re-opens `W2-CIVIC-CAST-01` and `W2-CIVIC-CAST-02` from the Wave-201 backlog (still open, now with the `genderModel` root cause pinned and the free-female pool cap stated).
 
+## Doctrine re-evaluation
+
+The dual-orders canon refines — but does not flip — my verdict. Severity and fixes hold; the headline finding's rationale upgrades from "monotonous" to "erases a first-class doctrinal distinction."
+
+- §12.1 Lex Ordinis Duplicis (`doctrine/theory-codex/doctrine-prompt.md:813`): "Establishes the public civic societies, **Ordo Humanitas** and **Ordo Cogitans**, whose true, secret purpose is to serve as the **Legio Organica** and **Legio Artificia**."
+- §12.4 Lex Sanguinis Militaris (`:834`): "Service within the Legio Organica is a hereditary duty passed through the bloodline." — organic humans are bloodline individuals.
+- §12.5 Lex Lineae Cogitantis (`:841`): "Service within the Legio Artificia is a hereditary duty passed through code lineages." — artificial beings are standardized.
+- §12.2 Lex Vultus Occulti (`:815`): the orders' military nature is their *vultus occultus*, "known only to the initiated."
+- Codex Occultus, Pars I – De Detectione (`:1652`): "*Distinguishing the Organic from the Artificial Spirit*" (`:1654`), §U.1 Ars Entropiae (`:1656`).
+
+**AR206-01 against the canon.** `genderModel` (`livingCast.ts:611`) renders every free woman with one standardized Vanguard body. The free citizenry is Ordo Humanitas — organic, bloodline individuals (§12.4 `:834`). A single standardized body is the visual signature of a code lineage (§12.5 `:841`), not an organic individual, and it publicly exposes the orders' veiled face (§12.2 `:815`). The fix — distinct civilian bodies — is now doubly justified: it restores both visual variety and the organic/artificial distinction the Codex makes its central hidden methodology (Pars I `:1652`).
+
+Severity stays P2, not a lore-blocker: the doctrine never names the Mädchen Vanguard's order (`grep -n -i "vanguard\|madchen"` across `doctrine/theory-codex/*` returns nothing) and never specifies 3D body rendering. This is a rationale upgrade, not a severity flip.
+
+**AR206-02 against the canon.** Markus Vellus = Markus Velium, the shadow councillor of the Concilium Umbrae (§2.10 `:285`) and the Manus Velium (§13.6 Lex Consilii Veliani `:891`; "a covert task force, publicly known as the **Consilium de Ratione** and internally as the **Manus Velium**" `:896`); the Codex Occultus is "the sacred methodology of the Manus Velium" (`:1648`). His *umbra* nature makes the translucent ghost canonical — he should stay a ghost. The defect is not that he is a ghost but that he is an x-ray ghost (far faces bleed through `depthWrite:false`) with a black ink silhouette over it. Fix unchanged: a clean cyan ghost; the canon confirms the direction.
+
+**AR206-03 against the canon.** No doctrinal bearing — the slave field is a physical place, and the slave cast is already differentiated via `ancillaModelForSlaveUnit` (`livingCast.ts:662`). Unchanged.
+
+
 Only file written is this report. No app/tests/git changes.

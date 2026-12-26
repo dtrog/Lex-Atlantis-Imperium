@@ -31,7 +31,6 @@ import {
 } from './beastLabEngine';
 import { recordRemains } from './undertakerEngine';
 import { consumeJungenViceDose } from './jungenOperations';
-import { computeBondStatus } from './lifeSimEngine';
 import type {
   AsylumInmate,
   AutonomousAgent,
@@ -82,8 +81,6 @@ export const JUNGEN_RITE_ORDER: readonly JungenMindRiteKind[] = ['zersetzung', '
 /** A shadow seizure sheds this many darkness points (inclusive range). */
 export const JUNGEN_SHADOW_SEIZURE_DROP_MIN = 25;
 export const JUNGEN_SHADOW_SEIZURE_DROP_MAX = 50;
-/** Wave 204 — the affinity a sworn/50+ bond loses when the shadow seizes it. */
-export const JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY = 40;
 /** Wave 129 — darkness at or below this floor leaves the interrogation yield at its base. */
 export const JUNGEN_INTERROGATION_YIELD_FLOOR = 10;
 /** Wave 129 — doctrine: each darkness point above the floor adds 1.5/1000 to the intelligence yield. */
@@ -1233,28 +1230,13 @@ function commitSeizureVictim(
       ? state.autonomousAgents.find((a) => a.id === victim.id)
       : undefined;
     const name = agent?.name ?? victim.name;
-    // Wave 204 — a bond the player chose is broken, not spent: the consort or a
-    // sworn / 50+ friend survives on the roll with the relationship severed and
-    // their mind committed to the Asylum. A stranger is still broken and taken.
-    if (agent && isInvestedCitizen(state, agent)) {
-      const affinity = clampInt(agent.relationship.affinity - JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY, -100, 100);
-      const nextAgents = state.autonomousAgents.map((a) =>
-        a.id === victim.id
-          ? {
-              ...a,
-              psyche: 0,
-              disorder: 'Shadow-broken',
-              relationship: {
-                ...a.relationship,
-                affinity,
-                bondStatus: computeBondStatus(affinity),
-                lastInteraction: `The shadow broke the bond (Cycle ${cycle}).`,
-              },
-            }
-          : a
-      );
+    // Wave 207 — the Mirror (Speculum Mentis §16.1): a consort bond is archived,
+    // not downgraded to a still-present Friend. The marriage is severed and the
+    // husk leaves the citizen roll; every other citizen — a sworn / 50+ friend or
+    // a stranger alike — is broken and taken from the roll with their remains.
+    if (state.dynasty?.spouseAgentId === victim.id) {
       return withAsylumRecord(
-        { ...state, autonomousAgents: nextAgents },
+        consumeSentient(state, victim.id, 'spouse', cause),
         asylumRecord(name, 'citizen', victim.id, cycle, 'Shadow-broken')
       );
     }
@@ -1387,6 +1369,24 @@ export function checkJungenShadowSeizure(campaign: CampaignState): CampaignState
     ].slice(0, 24),
     markusBriefing: [next.markusBriefing, ...notices].filter(Boolean).join(' '),
   };
+}
+
+/**
+ * Wave 208 — the digest names the severed bond. A shadow seizure writes a
+ * chronicle entry whose headline is "The shadow took him: {junge} breaks
+ * {victim}" (carrying the settled cycle); surface each such entry so the
+ * after-cycle digest reads who the Mirror archived, not just a darkness delta.
+ */
+export function jungenSeizureDigestNotes(campaign: CampaignState): string[] {
+  const cycle = Number.isFinite(campaign.cycle) ? campaign.cycle : 0;
+  const entries = Array.isArray(campaign.polityChronicle) ? campaign.polityChronicle : [];
+  const notes: string[] = [];
+  for (const entry of entries) {
+    if (entry.cycle !== cycle) continue;
+    if (!entry.headline || !entry.headline.startsWith('The shadow took him:')) continue;
+    notes.push(`${entry.headline} — the Mirror has archived the bond.`);
+  }
+  return notes;
 }
 
 /**

@@ -364,7 +364,10 @@ export function zersetzungHumiliationOf(campaign: CampaignState, targetId: strin
 
 /**
  * How many Zersetzung attempts the whole school has already spent on this target
- * in the given cycle — every heir's strike ledger, landed or slipped.
+ * in the given cycle. The office and the Junge share one twice-a-cycle cap, so
+ * this reads the shared zersetzungRecords ledger (every landed strike, office or
+ * Junge) plus the school's slipped attempts, which never land and so exist only
+ * on the operation log.
  */
 export function zersetzungAttemptsThisCycle(
   campaign: CampaignState,
@@ -372,7 +375,13 @@ export function zersetzungAttemptsThisCycle(
   cycle: number = campaign.cycle,
 ): number {
   const round = finiteCycle(cycle);
-  let count = 0;
+  // Every landed strike — office and Junge alike — writes a ZersetzungRecord to
+  // the shared ledger. Count those first.
+  let count = (campaign.zersetzungRecords ?? []).filter(
+    (r) => finiteCycle(r.cycle) === round && r.targetId === targetId,
+  ).length;
+  // A slipped attempt costs its price and books fail heat but never lands, so it
+  // never reaches the ledger; it still spends one of the school's two attempts.
   const heirs = Array.isArray(campaign.dynasty?.heirs) ? campaign.dynasty.heirs : [];
   for (const h of heirs) {
     const ops = Array.isArray(h?.jungen?.operations) ? h.jungen.operations : [];
@@ -382,7 +391,8 @@ export function zersetzungAttemptsThisCycle(
         op.kind === 'strike' &&
         op.method === 'zersetzung' &&
         op.targetId === targetId &&
-        finiteCycle(op.cycle) === round
+        finiteCycle(op.cycle) === round &&
+        op.success === false
       ) {
         count += 1;
       }

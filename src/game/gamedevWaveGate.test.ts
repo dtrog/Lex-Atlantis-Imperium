@@ -284,7 +284,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   });
 }],
   ['report contract: headings-only stub fails naming H1, Unverified, footer and evidence anchor', () => {
-  const stub = `# Wave 98 Stub Review
+  const stub = `# Wave 98 Stub
 
 ## Verdict
 Good.
@@ -321,7 +321,7 @@ High.
 }],
   ['report contract: each single-clause removal fails exactly once', () => {
   const mutations: Array<[string, (text: string) => string, string]> = [
-    ['H1', (text) => text.replace(/^# Wave 73 — Fixture Review/, '# Fixture Review'), 'H1'],
+    ['H1', (text) => text.replace(/^# Wave 73 — Fixture Review/, '# Fixture'), 'H1'],
     ['evidence anchor', (text) => text.replace('- src/game/fixture.ts:1 — a real anchor for the fixture.\n', ''), 'evidence anchor'],
     ['Unverified', (text) => text.replace(' Unverified: no browser run.', ''), 'Unverified'],
     ['footer', (text) => text.replace('Only file written is this report. No app/tests/git changes.\n', ''), 'footer'],

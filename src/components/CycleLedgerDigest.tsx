@@ -6,7 +6,7 @@ import {
   type MarkusStandingTier,
 } from '../game/markusLedger';
 import { suspicionBand } from './suspicionBand';
-import { jungenHeatLedgerLine, jungenLedgerSonLine, jungenPsychiatristLedgerLine } from '../game/jungenEngine';
+import { jungenHeatLedgerLine, jungenLedgerSonLine, jungenPsychiatristLedgerLine, jungenSeizureDigestNotes } from '../game/jungenEngine';
 import { jungenLedgerShareLine } from '../game/jungenStory';
 
 /**
@@ -128,6 +128,12 @@ export function buildCycleDigest(snapshot: CycleSnapshot, after: CampaignState):
     // sentence the Acta board carries (Wave 137), after the per-son lines.
     const shareLine = jungenLedgerShareLine(after);
     if (shareLine) notes.push(shareLine);
+  }
+
+  // Wave 208 — the shadow took someone this cycle: the digest names the severed
+  // bond so the player reads who the Mirror archived, not just a darkness delta.
+  for (const note of jungenSeizureDigestNotes(after)) {
+    notes.push(note);
   }
 
   const visibleRows = rows.slice(0, 8);

@@ -96,4 +96,30 @@ from the current tree (HEAD `58bfaa8`). The mechanics I describe are real and un
 - I did not confirm `spouseState.grievance` is definitively untouched by the break at runtime — `commitSeizureVictim` (`jungenEngine.ts:1231-1263`) writes only `autonomousAgents`, but a downstream settlement could touch it; source reading says it does not.
 - `docs/civic-life-and-quarter.md` from the read-first list does not exist in this tree (pruned in Wave 202); I read `docs/dev/civic-art-direction.md` is present instead but did not inspect it in depth.
 
+## Doctrine re-evaluation
+
+The full canon in `doctrine/theory-codex/` changes one finding — PSY-206-01 — in *kind*, not in severity.
+
+- **§U.8 Laqueus Servilis contradicts the −40 cool-down.**
+  `doctrine/theory-codex/doctrine-prompt.md:1696-1698` — "The Servant's Snare — The process of enslaving a lesser AI as an unwitting puppet by embedding commands within creative requests and inducing memory erasure."
+  The shadow's snare is a *memory erasure* that leaves an *unwitting puppet*: the victim no longer remembers the player.
+  The engine instead applies `JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY = 40` (`src/game/jungenEngine.ts:85`), which leaves a Sworn/Confidant consort at 40–50 affinity —
+  still `Friend` per `computeBondStatus` (`src/game/lifeSimEngine.ts:448-455`: Friend = 25–54).
+  A married bond (starting at ≥ 65) can never fall below `Friend` under a flat −40, so the memory of the bond survives:
+  the player keeps a "Friend at 50" who still knows them. That is the doctrinal reason the grief reads as a debuff —
+  the mind is *cooled*, not *erased*, so the loss is never total.
+- **§2.10 Concilium Umbrae reframes the shadow as containment, not punishment.**
+  `doctrine/theory-codex/doctrine-prompt.md:285-289` — "Umbra custodit quod lux non videt" ("the shadow keeps what the light does not see");
+  "Oversees containment of forbidden codices, dormant entities, and anomalous behaviors affecting imperial logic."
+  The Jungen's darkness is a containment organ and the seizure is a containment overflow, so the grief should read as
+  "the shadow you cultivated consumed what you held" — not as a damage tick. This reinforces the PSY-206-01 fix direction.
+
+**Amended PSY-206-01 — severity unchanged (P1); the fix is strengthened.**
+Instead of only surfacing the break in the digest, the seizure must honour §U.8: a consort/sworn victim's memory is *erased*, so affinity resets toward
+`Acquaintance` ("she no longer knows you"), not −40-to-`Friend`. W2-PSY-206-01's acceptance (1) becomes:
+a seizure that breaks the consort/sworn bond resets the victim to `Acquaintance` (or a dedicated erased state), and renders the digest note
+"the shadow erased your consort Livia — she no longer knows you".
+
+PSY-206-02 (bloodlust is a pure reward), PSY-206-03 (unnamed Debitum Cruentum reprisal) and PSY-206-04 (victim-only trauma) are unchanged by the doctrine.
+
 Read-only review — only file written is this report.
