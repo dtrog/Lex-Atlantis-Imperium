@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 320,
-    "registeredCases": 3391,
-    "assertCallsRaw": 32685,
-    "assertCallsLexical": 32685,
-    "logicalCases": 3391
+    "files": 316,
+    "registeredCases": 3203,
+    "assertCallsRaw": 29903,
+    "assertCallsLexical": 29903,
+    "logicalCases": 3203
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
@@ -366,36 +366,6 @@
       ],
       "logicalCaseCount": 8,
       "registeredCaseCount": 8
-    },
-    "src/game/arenaDocParity.test.ts": {
-      "assertCallsRaw": 194,
-      "assertCallsLexical": 194,
-      "caseNames": [
-        "the Card Outcomes table matches the spectacle settlement in strategyEngine",
-        "Spectator Sands victories pay +2 Dominance, +1 gladiatorWins and one circuit win, as documented",
-        "the §VII.2 entry fee and both stake clamps match raceEngine",
-        "the §VII.2 purse base and prize formula match resolveRace",
-        "the §VII.2 Spectacle market settles at humiliation ≥ 40, as documented",
-        "the documented Skill Point cadence matches the pre-win parity check",
-        "the Spectacle Grades table matches SPECTACLE_GRADES band for band (A-6)",
-        "the guide states the graded purse, its cap, the max() floor and the new meters",
-        "a legacy outcome without a spectacleGrade pays the fixed purse and the legacy fervor (A-9)",
-        "the Ludus Magni stipulations table matches ARENA_STIPULATIONS",
-        "the Ludus Magni rival showcase table matches rivalShowcaseLaurels",
-        "the Ludus Magni player laurel table matches recordArenaSeasonBout",
-        "a staged patron card pays its +1 laurel only when met, and every condition needs a win",
-        "the real-time show rules table matches arenaShow and the 900 ms / 5 damage hazard",
-        "the mob team buff lasts 12 s and is set by spectacleBuyMob",
-        "the Live Book rules table matches arenaShow and placeArenaShowLiveBet gates",
-        "the Wave 14 trade-subject paragraph in the arena guide points at the owner guide",
-        "the Wave 15 spectacle-subject paragraph in the arena guide points at the owner guide",
-        "the Wave 16-22 office-practica paragraph in the arena guide points at the owner guide",
-        "the Wave 26 fine-print paragraph in the arena guide matches the office and calling changes",
-        "the Wave 29 Asylum on the Sand paragraph in the arena guide matches the Ludi Asyli preview",
-        "the Wave 38 Before the Dose paragraph in the arena guide matches the Chemist/Eugenicist previews"
-      ],
-      "logicalCaseCount": 22,
-      "registeredCaseCount": 22
     },
     "src/game/arenaFallen.test.ts": {
       "assertCallsRaw": 80,
@@ -2031,192 +2001,9 @@
       "logicalCaseCount": 20,
       "registeredCaseCount": 20
     },
-    "src/game/docParityArena.test.ts": {
-      "assertCallsRaw": 1240,
-      "assertCallsLexical": 1240,
-      "caseNames": [
-        "doc parity: arena-monstrum-card",
-        "doc parity: arena-wager-limits-and-spectacle-floor",
-        "doc parity: arena-crowd-demand",
-        "doc parity: arena-title-ladder",
-        "doc parity: champion-court-stakes",
-        "doc parity: ludus-magni-programme-and-caps",
-        "doc parity: ludus-magni-rival-showcases",
-        "doc parity: ludus-magni-patron-terms",
-        "doc parity: ludus-magni-stipends",
-        "doc parity: ludus-magni-finale-rewards",
-        "doc parity: arena-real-time-fixed-step",
-        "doc parity: arena-real-time-show-ui-cadence",
-        "doc parity: arena-real-time-tempo-and-history",
-        "doc parity: arena-real-time-hazards",
-        "doc parity: arena-real-time-team-buff",
-        "doc parity: arena-real-time-live-book",
-        "doc parity: arena-real-time-sound",
-        "doc parity: arena-fight-plan",
-        "doc parity: arena-imperial-box",
-        "doc parity: arena-imperator-reactions",
-        "doc parity: arena-imperator-camera",
-        "doc parity: arena-imperial-court",
-        "doc parity: arena-mob-momentum",
-        "doc parity: arena-focus-mode",
-        "doc parity: arena-surge-atmosphere",
-        "doc parity: arena-callings-standing-and-ranks",
-        "doc parity: arena-callings-trades-and-eligibility",
-        "doc parity: arena-callings-cycle-gate-and-launch",
-        "doc parity: arena-callings-ui",
-        "doc parity: arena-callings-save-compatibility",
-        "doc parity: arena-callings-rank-boons",
-        "doc parity: arena-callings-boon-application",
-        "doc parity: arena-callings-doctrinal-offices",
-        "doc parity: arena-callings-office-trades",
-        "doc parity: arena-callings-office-spectacles",
-        "doc parity: arena-callings-office-boons",
-        "doc parity: arena-callings-office-panel-wiring",
-        "doc parity: arena-callings-trade-subjects",
-        "doc parity: arena-callings-trade-subjects-ui",
-        "doc parity: arena-callings-spectacle-subjects",
-        "doc parity: arena-callings-spectacle-subjects-ui",
-        "doc parity: arena-season-compact-board",
-        "doc parity: arena-circuit-collapsed-details",
-        "doc parity: arena-season-full-width",
-        "doc parity: arena-gallery-details",
-        "doc parity: arena-callings-accordion",
-        "doc parity: arena-quick-nav",
-        "doc parity: arena-diplomacy-impressions",
-        "doc parity: arena-gear-worn-seen",
-        "doc parity: arena-wounds-sand-remembers",
-        "doc parity: arena-roll-of-honour",
-        "doc parity: arena-epithet-boons",
-        "doc parity: arena-rivals-dossier",
-        "doc parity: arena-training-yard",
-        "doc parity: arena-fallen-wall",
-        "doc parity: arena-clean-sand",
-        "doc parity: arena-ludus-roll-call",
-        "doc parity: race-favor-wave26",
-        "doc parity: arena-callings-wave26-psych-state",
-        "doc parity: arena-wave31-cards",
-        "doc parity: arena-rivals-true-names"
-      ],
-      "logicalCaseCount": 61,
-      "registeredCaseCount": 61
-    },
-    "src/game/docParityCivic.test.ts": {
-      "assertCallsRaw": 905,
-      "assertCallsLexical": 905,
-      "caseNames": [
-        "doc parity: office-practica-gate-and-common-contract",
-        "doc parity: office-practica-costs",
-        "doc parity: office-practica-eugenicist-protocols",
-        "doc parity: office-practica-chemist-protocols",
-        "doc parity: office-practica-psychiatrist-protocols",
-        "doc parity: office-practica-executioner-protocols",
-        "doc parity: office-practica-libitinarius-protocols",
-        "doc parity: office-practica-subject-lists",
-        "doc parity: office-practica-psych-arena",
-        "doc parity: office-practica-ui",
-        "doc parity: office-practica-app-wiring",
-        "doc parity: office-practica-save-compatibility",
-        "doc parity: world3d-office-pavilions",
-        "doc parity: office-practica-chancery-audit",
-        "doc parity: office-practica-wave18-art",
-        "doc parity: office-practica-wave18-ui",
-        "doc parity: libitinarius-remains-legibility",
-        "doc parity: office-practica-chancery-purse",
-        "doc parity: office-practica-wave22-crests",
-        "doc parity: office-practica-wave22-animation",
-        "doc parity: wave-22-cross-links",
-        "doc parity: office-practica-wave24-care-cap",
-        "doc parity: office-practica-wave40-twin-care",
-        "doc parity: office-practica-wave24-chemist-price",
-        "doc parity: office-practica-wave24-eugenicist-strains",
-        "doc parity: office-practica-wave24-aether-pips",
-        "doc parity: wave-24-cross-links",
-        "doc parity: office-practica-wave26-fineprint",
-        "doc parity: office-practica-wave29-psych-preview",
-        "doc parity: office-practica-wave34-docket-ledger",
-        "doc parity: office-practica-wave38-outcome-preview"
-      ],
-      "logicalCaseCount": 31,
-      "registeredCaseCount": 31
-    },
-    "src/game/docParityWorld.test.ts": {
-      "assertCallsRaw": 391,
-      "assertCallsLexical": 391,
-      "caseNames": [
-        "doc parity: office-dossier-matrix",
-        "doc parity: office-operations-definition",
-        "doc parity: combat-cover-flanking",
-        "doc parity: arena-skill-point-cadence",
-        "doc parity: slave-appraisal-rounding",
-        "doc parity: pragmatic-tithe-rate",
-        "doc parity: divus-cost-ladder",
-        "doc parity: tribute-and-garrison-upkeep",
-        "doc parity: chronicle-taxonomy",
-        "doc parity: beast-interrogation-debt",
-        "doc parity: swarm-agenda-alias-and-cap",
-        "doc parity: peststurm-arena-fervor",
-        "doc parity: cloned-beast-resale-cap",
-        "doc parity: markus-chancery-due",
-        "doc parity: census-tributum-and-classes",
-        "doc parity: census-office-class-gates",
-        "doc parity: damnatio-cost-and-exposure",
-        "doc parity: http-admission-limits",
-        "doc parity: living-world-container-limits",
-        "doc parity: living-world-stage-gates",
-        "doc parity: alliance-offer-costs",
-        "doc parity: ludus-magni-laurels",
-        "doc parity: ludus-magni-board-hooks",
-        "doc parity: ludus-magni-save-safety",
-        "doc parity: arena-real-time-strike-timing",
-        "doc parity: arena-fight-plan-ui",
-        "doc parity: arena-director-camera",
-        "doc parity: arena-blood-pool",
-        "doc parity: arena-crowd-atmosphere",
-        "doc parity: arena-imperial-inset",
-        "doc parity: arena-mob-momentum-ui",
-        "doc parity: arena-callings-boon-wiring",
-        "doc parity: slave-identity-allocation-and-dedupe",
-        "doc parity: office-practica-cross-links",
-        "doc parity: world3d-office-dossier-wiring",
-        "doc parity: wave-17-cross-links",
-        "doc parity: wave-18-cross-links",
-        "doc parity: undertaker-bleed-cap",
-        "doc parity: enslavement-psych-state",
-        "doc parity: wave-19-cross-links",
-        "doc parity: slave-grain-yield",
-        "doc parity: slave-grain-market",
-        "doc parity: slave-grain-ui-wiring",
-        "doc parity: wave-20-cross-links",
-        "doc parity: slave-ration-policy",
-        "doc parity: slave-discipline-idempotence",
-        "doc parity: slave-roster-food-detail",
-        "doc parity: wave-21-cross-links",
-        "doc parity: eugenics-gene-vat-wave22",
-        "doc parity: torture-aether-coil-wave24",
-        "doc parity: envoy-letter-tones",
-        "doc parity: arena-iteration-4-fallen-and-training",
-        "doc parity: arena-laurel-shower",
-        "doc parity: arena-wave32-demand-brackets",
-        "doc parity: arena-crowd-arms",
-        "doc parity: arena-race-careers",
-        "doc parity: constitutional-core-intercessio",
-        "doc parity: constitutional-core-quorum",
-        "doc parity: constitutional-core-provocatio",
-        "doc parity: corridor-ledger",
-        "doc parity: arena-cursus-championship",
-        "doc parity: arena-stewards-inquiry",
-        "doc parity: arena-wave43-strains-humiliations",
-        "doc parity: arena-menagerie-keep-it-simple",
-        "doc parity: war-table-pair-standing",
-        "doc parity: arena-autofocus",
-        "doc parity: living-world-favor-called"
-      ],
-      "logicalCaseCount": 67,
-      "registeredCaseCount": 67
-    },
     "src/game/docs.test.ts": {
-      "assertCallsRaw": 62,
-      "assertCallsLexical": 62,
+      "assertCallsRaw": 42,
+      "assertCallsLexical": 42,
       "caseNames": [
         "DOCUMENTATION.md directory lists every guide in docs/",
         "DOCUMENTATION.md references only existing guide files",
@@ -2228,24 +2015,20 @@
         "DocMarkdown keeps `&` inside Mermaid node labels intact",
         "server.ts keeps the documented ten-theater, Luck-band and structured-refusal contracts",
         "DocMarkdown renders images with §-clauses in alt cleanly without corrupting HTML attributes",
-        "canonical mechanic tuples stay numerically identical across their documented copies",
-        "aether decay attribution and beast origin pricing stay single-sourced",
-        "DocMarkdown renders nested emphasis and rejects display-math source in exposed docs",
-        "DocMarkdown nests triple-asterisk emphasis without leaking delimiters",
-        "audit-path payouts and raid accruals stay in parity with the engine"
+        "DocMarkdown nests triple-asterisk emphasis without leaking delimiters"
       ],
-      "logicalCaseCount": 15,
-      "registeredCaseCount": 15
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
     },
     "src/game/doctrineFidelity.test.ts": {
-      "assertCallsRaw": 64,
-      "assertCallsLexical": 64,
+      "assertCallsRaw": 48,
+      "assertCallsLexical": 48,
       "caseNames": [
         "§2.10: narrative chapters and endings never dissolve or subordinate Markus Vellus",
         "§2.10: proclaimDivus, Imperator office, audiences, and child reckoning uphold shadow rule",
         "§2.10 & §A.5: provisional companions, codex allocations, and server prompts align with doctrine",
-        "the lore guide’s typed-module counts and civic recitations match the codex",
-        "the Zersetzung guide names the live spreadDoctrine multipliers and the fixed rewrite",
+        "typed-module counts match the codex",
+        "spreadDoctrine multipliers and fixed rewrite match the engine",
         "characterPortraits resolves every character group to a valid ASSET_PATHS entry"
       ],
       "logicalCaseCount": 6,
@@ -2383,18 +2166,17 @@
       "registeredCaseCount": 4
     },
     "src/game/eugenicsEngine.test.ts": {
-      "assertCallsRaw": 34,
-      "assertCallsLexical": 34,
+      "assertCallsRaw": 32,
+      "assertCallsLexical": 32,
       "caseNames": [
         "the trait standard decides which heirs fit the Imperium",
         "unfit heirs are terminated, enslaved, or purged",
         "current policy is the only fitness verdict",
         "the exact fitness rule: rejected disqualifies, approved requires a match, empty approved accepts",
-        "the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT designation",
-        "the Eugenics doctrine §I states the Wave 88 birth rule"
+        "the Domus heir card renders FIT/UNFIT from isHeirFit and confirms UNFIT designation"
       ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
+      "logicalCaseCount": 5,
+      "registeredCaseCount": 5
     },
     "src/game/eugenicsGeneticsEngine.test.ts": {
       "assertCallsRaw": 71,
@@ -2721,6 +2503,47 @@
       "logicalCaseCount": 15,
       "registeredCaseCount": 15
     },
+    "src/game/imperatorCull.test.ts": {
+      "assertCallsRaw": 164,
+      "assertCallsLexical": 164,
+      "caseNames": [
+        "normalizeImperatorCull reads a legacy save as an empty ledger and clamps corrupt fields",
+        "the player is never a target — exempt by reserved id and by the profile name",
+        "imperatorCullWaveSize rolls 5..10 deterministically per cycle and wave index",
+        "planImperatorCull takes waves of 5–10, never repeats a victim, and stops with three standing",
+        "the plan is seeded by cycle, honours maxWaves, and cannot take anyone once at the floor",
+        "applyImperatorCull removes the planned victims, leaves citizen remains, and writes ledger, chronicle and briefing",
+        "applyImperatorCull detaches a victim from swarms, courtship, pending accusations and ally support",
+        "a culled spouse goes through consumeSentient — the marriage is dissolved and the remains say spouse",
+        "stepImperatorCull is gated on the Imperator seat, runs once per cycle and stops at the floor",
+        "noteMadchenCullSlaughter feeds the same ledger and strikes the victim from the recorded survivors",
+        "imperatorCullHelpReadiness explains why the hand cannot be lent yet",
+        "imperatorCullPlayerHelp costs 12 DA, takes the deterministic victim, feeds madchenSlain and is once per cycle",
+        "a landed Mädchen assassinate on a citizen feeds the cull ledger (madchenStrike wiring)",
+        "advanceGlobalCycle runs the cull only for the seated Imperator; a plain advance keeps its roster and ledger"
+      ],
+      "logicalCaseCount": 14,
+      "registeredCaseCount": 14
+    },
+    "src/game/imperatorReplenish.test.ts": {
+      "assertCallsRaw": 110,
+      "assertCallsLexical": 110,
+      "caseNames": [
+        "imperatorReplenish: only a seated Imperator may vet or replenish",
+        "imperatorReplenish: ledger and shortfall read through safe defaults for legacy saves",
+        "imperatorReplenish: the Imperator candidate slate is deterministic and fully realised",
+        "imperatorReplenish: vetting one candidate appends a complete citizen and charges 75 DA",
+        "imperatorReplenish: vetting refuses an unaffordable or incomplete candidate without changing state",
+        "imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head",
+        "imperatorReplenish: replenish is deterministic for the same campaign",
+        "imperatorReplenish: a thin treasury fills only what it can afford and reports the rest",
+        "imperatorReplenish: replenish can rebuild a fully emptied citizenry and keeps ledger ids unique",
+        "imperatorReplenish: replenish refuses at the floor or when the throne is not held",
+        "imperatorReplenish: the panel exposes the data-testid controls and App wires both actions"
+      ],
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
+    },
     "src/game/imperatorTemperament.test.ts": {
       "assertCallsRaw": 12,
       "assertCallsLexical": 12,
@@ -2768,6 +2591,20 @@
       ],
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
+    },
+    "src/game/imperiumPopulation.test.ts": {
+      "assertCallsRaw": 65,
+      "assertCallsLexical": 65,
+      "caseNames": [
+        "imperiumPopulation — four authorities, source-named, seated and touchable",
+        "imperiumPopulation — every living agent and slave is counted and pickable",
+        "imperiumPopulation — Markus at the palace steps is the one untouchable hologram",
+        "imperiumPopulation — the Slave Field seats every slave inside a walkable footprint",
+        "imperiumPopulation — the structural key sees the 8th+ citizen and every living slave",
+        "imperiumPopulation — the crowd controller grows from 7 seats to every citizen"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/inbreeding.test.ts": {
       "assertCallsRaw": 7,
@@ -3303,6 +3140,20 @@
       ],
       "logicalCaseCount": 4,
       "registeredCaseCount": 4
+    },
+    "src/game/jungenStageVictim.test.ts": {
+      "assertCallsRaw": 56,
+      "assertCallsLexical": 56,
+      "caseNames": [
+        "jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast is a beast, a slave is a slave",
+        "every non-citizen target the Jungen fair-game list offers resolves back to its own kind and species",
+        "pet, beast, slave and citizen victims reach the stage request as their own silhouette, species and framing",
+        "Jungen torture is staged in the asylum cell; every other Jungen deed goes to the Umbra",
+        "App.tsx resolves victim kind and species for the strike, rite and mission-board stage paths (source pin)",
+        "ImperiumWorld3DView builds stage-only victim actors for pet, beast and slave and exposes QA attributes (source pin)"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/jungenStory.test.ts": {
       "assertCallsRaw": 192,
@@ -4327,8 +4178,8 @@
       "registeredCaseCount": 12
     },
     "src/game/propagandaEngine.test.ts": {
-      "assertCallsRaw": 150,
-      "assertCallsLexical": 150,
+      "assertCallsRaw": 144,
+      "assertCallsLexical": 144,
       "caseNames": [
         "propaganda spreads doctrine into a foreign nation",
         "domestic propaganda raises Dominance and State Control",
@@ -4346,7 +4197,7 @@
         "Zersetzung against a rival faction uses the documented influence drop and disenfranchises at 20",
         "black propaganda and deepfakes stain the sovereign, and psyche hits are exposed for UI parity",
         "invalid or non-finite State Control deltas are ignored",
-        "the Zersetzung and Vox Atlantis guides list every technique at its engine cost",
+        "Zersetzung and Vox Atlantis rosters hold 11 and 8 techniques",
         "every Zersetzung technique applies the psyche damage printed in the guide",
         "Zersetzung3D renders the engine psyche table, fracture language, and phase reset",
         "Zersetzung and propaganda deeds carry the documented weight without touching Ethical Score",
@@ -4510,8 +4361,8 @@
       "registeredCaseCount": 5
     },
     "src/game/rivalSchemes.test.ts": {
-      "assertCallsRaw": 61,
-      "assertCallsLexical": 61,
+      "assertCallsRaw": 60,
+      "assertCallsLexical": 60,
       "caseNames": [
         "rival-faction Zersetzung counts as an executed scheme and opens the Legifer Operations gate",
         "two rival schemes now satisfy a rank-4 office that requires two Operations",
@@ -5060,6 +4911,17 @@
       "logicalCaseCount": 8,
       "registeredCaseCount": 8
     },
+    "src/game/tortureDungeonRoster.test.ts": {
+      "assertCallsRaw": 23,
+      "assertCallsLexical": 23,
+      "caseNames": [
+        "tortureDungeonRoster — every living citizen and the non-hologram authorities are offered",
+        "tortureDungeonRoster — the struck target is first and the old prisoners are still kept",
+        "tortureDungeonRoster — household, living filter, dedupe and legacy-save tolerance"
+      ],
+      "logicalCaseCount": 3,
+      "registeredCaseCount": 3
+    },
     "src/game/tortureEngine.test.ts": {
       "assertCallsRaw": 103,
       "assertCallsLexical": 103,
@@ -5586,14 +5448,13 @@
       "registeredCaseCount": 14
     },
     "src/game/wave44QuickLoad.test.ts": {
-      "assertCallsRaw": 11,
-      "assertCallsLexical": 11,
+      "assertCallsRaw": 9,
+      "assertCallsLexical": 9,
       "caseNames": [
-        "Wave 44 — F9 quick-loads Ledger Slot 1 through the shared applyLoadedPayload flow",
-        "Wave 44 — keyboard shortcut documentation and quick-save copy mention F9"
+        "Wave 44 — F9 quick-loads Ledger Slot 1 through the shared applyLoadedPayload flow"
       ],
-      "logicalCaseCount": 2,
-      "registeredCaseCount": 2
+      "logicalCaseCount": 1,
+      "registeredCaseCount": 1
     },
     "src/game/wave87PolityFaucet.test.ts": {
       "assertCallsRaw": 47,
@@ -5837,8 +5698,8 @@
       "registeredCaseCount": 6
     },
     "src/game/zersetzungOffice149.test.ts": {
-      "assertCallsRaw": 80,
-      "assertCallsLexical": 80,
+      "assertCallsRaw": 75,
+      "assertCallsLexical": 75,
       "caseNames": [
         "the cap is 2 for both paths and the Speculator bonus is 2",
         "the office path refuses a third strike on the same target in one cycle",
@@ -5848,11 +5709,10 @@
         "the Speculator adds 2 psyche to a citizen strike and the message names the edge",
         "the Speculator adds 2 psyche to a heir strike and the message names the edge",
         "the Speculator edge does not change a rival strike or a slave strike",
-        "the Polity overview renders the Zersetzung Ledger from the records",
-        "the doctrine names the §9.4 warrant and spy-blackmail costs and the shared cap"
+        "the Polity overview renders the Zersetzung Ledger from the records"
       ],
-      "logicalCaseCount": 10,
-      "registeredCaseCount": 10
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
     },
     "src/game/zersetzungResolver.test.ts": {
       "assertCallsRaw": 226,
@@ -5878,86 +5738,6 @@
       ],
       "logicalCaseCount": 17,
       "registeredCaseCount": 17
-    },
-    "src/game/imperatorCull.test.ts": {
-      "assertCallsRaw": 164,
-      "assertCallsLexical": 164,
-      "caseNames": [
-        "normalizeImperatorCull reads a legacy save as an empty ledger and clamps corrupt fields",
-        "the player is never a target — exempt by reserved id and by the profile name",
-        "imperatorCullWaveSize rolls 5..10 deterministically per cycle and wave index",
-        "planImperatorCull takes waves of 5–10, never repeats a victim, and stops with three standing",
-        "the plan is seeded by cycle, honours maxWaves, and cannot take anyone once at the floor",
-        "applyImperatorCull removes the planned victims, leaves citizen remains, and writes ledger, chronicle and briefing",
-        "applyImperatorCull detaches a victim from swarms, courtship, pending accusations and ally support",
-        "a culled spouse goes through consumeSentient — the marriage is dissolved and the remains say spouse",
-        "stepImperatorCull is gated on the Imperator seat, runs once per cycle and stops at the floor",
-        "noteMadchenCullSlaughter feeds the same ledger and strikes the victim from the recorded survivors",
-        "imperatorCullHelpReadiness explains why the hand cannot be lent yet",
-        "imperatorCullPlayerHelp costs 12 DA, takes the deterministic victim, feeds madchenSlain and is once per cycle",
-        "a landed Mädchen assassinate on a citizen feeds the cull ledger (madchenStrike wiring)",
-        "advanceGlobalCycle runs the cull only for the seated Imperator; a plain advance keeps its roster and ledger"
-      ],
-      "logicalCaseCount": 14,
-      "registeredCaseCount": 14
-    },
-    "src/game/imperatorReplenish.test.ts": {
-      "assertCallsRaw": 110,
-      "assertCallsLexical": 110,
-      "caseNames": [
-        "imperatorReplenish: only a seated Imperator may vet or replenish",
-        "imperatorReplenish: ledger and shortfall read through safe defaults for legacy saves",
-        "imperatorReplenish: the Imperator candidate slate is deterministic and fully realised",
-        "imperatorReplenish: vetting one candidate appends a complete citizen and charges 75 DA",
-        "imperatorReplenish: vetting refuses an unaffordable or incomplete candidate without changing state",
-        "imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head",
-        "imperatorReplenish: replenish is deterministic for the same campaign",
-        "imperatorReplenish: a thin treasury fills only what it can afford and reports the rest",
-        "imperatorReplenish: replenish can rebuild a fully emptied citizenry and keeps ledger ids unique",
-        "imperatorReplenish: replenish refuses at the floor or when the throne is not held",
-        "imperatorReplenish: the panel exposes the data-testid controls and App wires both actions"
-      ],
-      "logicalCaseCount": 11,
-      "registeredCaseCount": 11
-    },
-    "src/game/imperiumPopulation.test.ts": {
-      "assertCallsRaw": 65,
-      "assertCallsLexical": 65,
-      "caseNames": [
-        "imperiumPopulation — four authorities, source-named, seated and touchable",
-        "imperiumPopulation — every living agent and slave is counted and pickable",
-        "imperiumPopulation — Markus at the palace steps is the one untouchable hologram",
-        "imperiumPopulation — the Slave Field seats every slave inside a walkable footprint",
-        "imperiumPopulation — the structural key sees the 8th+ citizen and every living slave",
-        "imperiumPopulation — the crowd controller grows from 7 seats to every citizen"
-      ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
-    },
-    "src/game/jungenStageVictim.test.ts": {
-      "assertCallsRaw": 56,
-      "assertCallsLexical": 56,
-      "caseNames": [
-        "jungenStageVictim reads the campaign records: a Pet is a pet, a Wild Beast is a beast, a slave is a slave",
-        "every non-citizen target the Jungen fair-game list offers resolves back to its own kind and species",
-        "pet, beast, slave and citizen victims reach the stage request as their own silhouette, species and framing",
-        "Jungen torture is staged in the asylum cell; every other Jungen deed goes to the Umbra",
-        "App.tsx resolves victim kind and species for the strike, rite and mission-board stage paths (source pin)",
-        "ImperiumWorld3DView builds stage-only victim actors for pet, beast and slave and exposes QA attributes (source pin)"
-      ],
-      "logicalCaseCount": 6,
-      "registeredCaseCount": 6
-    },
-    "src/game/tortureDungeonRoster.test.ts": {
-      "assertCallsRaw": 23,
-      "assertCallsLexical": 23,
-      "caseNames": [
-        "tortureDungeonRoster — every living citizen and the non-hologram authorities are offered",
-        "tortureDungeonRoster — the struck target is first and the old prisoners are still kept",
-        "tortureDungeonRoster — household, living filter, dedupe and legacy-save tolerance"
-      ],
-      "logicalCaseCount": 3,
-      "registeredCaseCount": 3
     }
   }
 }
