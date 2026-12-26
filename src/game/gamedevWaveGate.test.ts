@@ -41,8 +41,10 @@ const ASSET_FORGE_SEAT = '19-asset-forge.md';
 const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, ASSET_FORGE_SEAT];
 // Wave 91 (user direction 2026-12-24) consolidated the panel back to sixteen
 // actors for the sixteen-agent concurrency ceiling: seats 17–18 merged into
-// seat 03 and seat 19 into seat 06. Waves 87–90 keep the nineteen-seat roster.
-const CONSOLIDATED_91_SEATS = [...EXPANDED_SEATS];
+// seat 03 and seat 19 into seat 06. On 2026-12-26 Crime Economics (seat 12)
+// folded into Economist (seat 16) and the freed slot 12 went to Markus Vellus
+// as the in-fiction author critic (Deus Ex Machina), keeping sixteen reports.
+const CONSOLIDATED_91_SEATS = EXPANDED_SEATS.map((file) => (file === '12-crime-economics.md' ? '12-deus-ex-machina.md' : file));
 
 const report = (title = 'W2-FIXTURE-01 — A fixture task', wave = 73) => `# Wave ${wave} — Fixture Review
 
@@ -199,8 +201,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   withRoot(sixteenAt90, 90, (root) => {
     const { status, parsed } = runGate(root, 90);
     assert.equal(status, 1);
-    assert.equal(parsed.missing.length, 3);
+    assert.equal(parsed.missing.length, 4);
     assert.ok(parsed.missing.includes(ASSET_FORGE_SEAT));
+    assert.ok(parsed.missing.includes('12-crime-economics.md'));
   });
 }],
   ['a complete sixteen-seat expanded wave passes', () => {
@@ -301,8 +304,8 @@ No findings.
 ## Confidence
 High.
 `;
-  const files = fullFixture(EXPANDED_SEATS, 98);
-  files[EXPANDED_SEATS[0]] = stub;
+  const files = fullFixture(CONSOLIDATED_91_SEATS, 98);
+  files[CONSOLIDATED_91_SEATS[0]] = stub;
   withRoot(files, 98, (root) => {
     const { status, parsed } = runGate(root, 98);
     assert.equal(status, 1);

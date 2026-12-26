@@ -1,0 +1,60 @@
+# Wave 201 — Art Refiner Review
+
+## Verdict
+
+**Conditional pass (P2): the Wave-200 "whole living Imperium" is fully rendered, but the 21-citizen crowd + 3 councillors + spouse resolve to exactly two high-res bodies — every male is the Veteran `citizen` and every female is the Mädchen `vanguard` soldier — so the headline population reads as two clones, and the one new face (the Markus hologram) is a black-outlined x-ray ghost. Both are cheap, evidence-backed fixes that buy the most visible detail for the least code.**
+
+The single highest-value fix is **W2-CIVIC-CAST-01**: remap the living population across the *existing* 25-model `HIGH_RES_CAST_MODELS` pool (`livingCast.ts:60`) instead of collapsing it to `citizen`/`vanguard`. `ImperiumWorld3DView.tsx:8018` sets `rig.root.userData.highResModel = agent.gender === 'female' ? 'vanguard' : 'citizen'` for every citizen (the same expression at `:7979` for councillors and `:8070` for the spouse), and `vanguard` is the Mädchen Vanguard soldier (`livingCast.ts` label "Vanguard") — so a female councillor on the Curia dais stands in a Mädchen uniform. The pool already holds civilian-appropriate bodies (`matrona_consort`, `sovereign_female`, `ancilla_*`, `guenevera`/`mercuria`/`jovia`, `sovereign_male`, `scribe`, `psychiatrist`) that share the same skinned rig and are already merged-and-cloned by `HighResCastLibrary`, so diversification is a data-map change, not new art.
+
+Two secondary defects trail it: the Markus hologram (`ImperiumWorld3DView.tsx:7136-7146`) sets `transparent: true`, `depthWrite: false`, teal emissive on every mesh and then `addInkOutline(model)` draws a black silhouette over the ghost — a broken x-ray render that contradicts the "no weight" hologram grammar; and the "Slave Field · Campus Servorum" label (`:8178-8180`) floats at y=2.35 over a walk-mask rectangle (`imperiumPopulation.ts:161`) that has no visible geometry. Grade: **B / conditional pass** — no P0/P1; every finding is scoped and does not block the wave.
+
+## Evidence inspected
+
+Read-only review of the current working tree. `git rev-parse --short HEAD` = **cc20efb** ("fix: restore doctrine documents destroyed by rogue doc pruning and refresh parity manifest"); worktree dirty with 9 files — the uncommitted Wave-201 setup (`scripts/gamedev-wave.mjs`, `scripts/test-parity-manifest.json`, `src/game/gamedevWaveGate.test.ts`, `.agents/skills/lex-gamedev-team/SKILL.md`, `docs/gamedev-team/WAVE-201-PLAN.md`, `docs/gamedev-team/ELICITATION-CADENCE.md`, `docs/gamedev-team/backlog-ledger.md`) plus untracked `doctrine/theory-codex/`. I wrote nothing outside this file; no git, app, test or asset change.
+
+**Files read (with executed anchors):**
+
+- `src/components/ImperiumWorld3DView.tsx` (11,381 lines) — read `:345-565` (label sprite + `districtFarScale` LOD), `:7095-7185` (GLB loader + hologram material), `:7885-7940` (`addDynLabel`), `:7970-8070` (authorities, Markus placeholder, citizens, spouse), `:8130-8200` (hound, slaves, Slave Field label).
+- `src/game/imperiumPopulation.ts` (247 lines) — read in full: `SLAVE_FIELD_SITE` `:161`, `SLAVE_FIELD_LABEL`/`SUBLABEL` `:163-164`, `slaveFieldPose` `:178`, `imperiumPopulationCounts` `:227`.
+- `src/components/world3d/livingCast.ts` — `HighResModelId` `:25`, `HIGH_RES_CAST_MODELS` `:60` (25 rigged GLB entries; `grep -c "rigged/"` → **25**).
+- `src/components/world3d/inkOutlineBudget.ts`, `src/components/scene3d/inkOutline.ts`, `src/components/world3d/worldTextures.ts` — ink-outline merge budget and texture manifest.
+- `docs/gamedev-team/wave-200/00-synthesis.md`, `docs/gamedev-team/WAVE-201-PLAN.md`, `docs/dev/civic-art-direction.md` (hologram grammar: "cyan is the ghost in the machine"), `docs/gamedev-team/wave-98/07-art-refiner.md` + `00-synthesis.md` (prior cape/AR findings).
+
+**Commands actually run (read-only):**
+
+- `git rev-parse --short HEAD` → `cc20efb`; `git log --oneline -1` → `cc20efb fix: restore doctrine documents…`; `git status --short | wc -l` → `9`.
+- `grep -n "userData.highResModel" src/components/ImperiumWorld3DView.tsx` → the 19 assignments listed below (the three civilian ones all collapse to `citizen`/`vanguard`).
+- `grep -n "SlaveField\|SLAVE_FIELD" src/components/ImperiumWorld3DView.tsx` → only `slaveFieldPose` call sites, the label anchor `:8178-8180` and `data-world-slave-field` `:8370` — **no mesh is built at the site**.
+- `grep -c "rigged/" src/components/world3d/livingCast.ts` → `25`.
+
+**Not run:** `npm test`, `npm run lint`, `npm run build`, any E2E/browser, Blender, GIMP. `read_image` was attempted on `docs/screenshots/wave-201-imperium-population.png` and rejected — this model declares no image input, so every visual conclusion below is inferred from code + prior-wave measurements, not from a rendered frame.
+
+## Findings
+
+| ID | Sev | Evidence (`file:line` or measured) | Impact / repro | Recommended fix |
+| :--- | :---: | :--- | :--- | :--- |
+| AR201-01 | **P2 (headline)** | `ImperiumWorld3DView.tsx:8018` `rig.root.userData.highResModel = agent.gender === 'female' ? 'vanguard' : 'citizen';` — identical at `:7979` (councillors) and `:8070` (spouse); `livingCast.ts:60` ships 25 rigged models incl. `matrona_consort`, `sovereign_female`, `ancilla_*`, `guenevera`, `mercuria`, `jovia`, `sovereign_male`, `scribe`, `psychiatrist` | 21 citizens + 3 councillors + spouse render as 2 clones; `vanguard` is the Mädchen Vanguard soldier (`livingCast.ts` label "Vanguard"), so female citizens/councillors/spouse stand in a Mädchen uniform. Reproduce: seed 21 agents, read `data-highres-cast-loaded` → only `citizen,vanguard` for the ring | Deterministically map `agent.role`/`agent.id`/gender to a civilian subset of the 25-model pool (female → `matrona_consort`/`sovereign_female`/`ancilla_*`/`guenevera`/`mercuria`/`jovia`; male → `citizen`/`sovereign_male`/`scribe`/`psychiatrist`), never `vanguard` for a non-Mädchen
+| AR201-02 | **P2 (material)** | `ImperiumWorld3DView.tsx:7136-7140` sets `lit.transparent = true`, `lit.opacity = 0.58`, `lit.depthWrite = false`, `lit.emissive = '#2BB8C4'`, `lit.emissiveIntensity = 0.55` on every mesh; `:7146` `addInkOutline(model)` then draws a black `EdgesGeometry` silhouette over the ghost; the Markus GLB loads with `hologram=true` at `:7166-7182` | `depthWrite:false` + `transparent` with no `renderOrder`/pre-pass makes the skinned GLB draw its far faces and overlapping robe/body meshes through the near faces → an x-ray ghost with the head interior visible; the black ink line over a "no weight" projection contradicts the art doc's cyan-ghost grammar. Reproduce: load `/models/markus_vellus.glb` and orbit the palace-steps hologram | Make the hologram a clean projection: additive/fresnel ghost (or a depth pre-pass so the body occludes itself), tint `color` toward teal so the original albedo no longer bleeds through, and drop `addInkOutline` for `highResHologram` (or swap to a cyan line) — keep the `data-`/pickable/refusal contract
+| AR201-03 | **P2 (geometry/label)** | `ImperiumWorld3DView.tsx:8178-8180` `slaveFieldLabelAnchor.position.set(SLAVE_FIELD_SITE.x, 2.35, SLAVE_FIELD_SITE.z)` + `addDynLabel(..., 'Slave Field', '#E0B04E', 0, 'Campus Servorum')`; `imperiumPopulation.ts:161` `SLAVE_FIELD_SITE = {x:-13.0, z:2.4, w:3.0, d:2.8}` is a walk-mask constant, and the only world reference is `data-world-slave-field` `:8370` — no visible mesh | A named landmark floats over bare island floor; the slaves stand on unmarked ground west of the Basilica, so the label reads as a UI bug not a place. Reproduce: orbit to x −13, z 2.4 and read the label over empty paving | Add a low packed-dirt patch + two post/rope corner markers at `SLAVE_FIELD_SITE` (cheap Box/Cylinder, `isSoftwareGl`-aware segment counts) so the label anchors to a real, ink-outlined place; keep the `data-world-slave-field` attribute and pickables untouched
+
+**What is already strong (keep):** the `HighResCastLibrary` merges each rig's geometry by material once and clones from shared geometry (`livingCast.ts:1-20` header) — 51 high-res cast swaps stay cheap and no new per-actor draw cost; `inkOutlineBudget.ts` collapses static `EdgesGeometry` outlines into merged `LineSegments`; the label system has real LOD (`districtFarScale` `:391-388`, 2× atlas, `document.fonts.ready` re-fit) and the district/venue plates self-scale to a ≥11 px title gate; every slave/citizen/councillor carries a pickable id + dossier label; the 25-GLB pool shares the 19-bone skinned rig so a body swap is a `userData.highResModel` string, not new art.
+
+## Wave-2 task
+
+### W2-CIVIC-CAST-01 — diversify the living Imperium across the existing civilian high-res pool
+
+- **Goal:** make the 21-citizen ring, the three councillors and the spouse read as individuals, not two clones. A deterministic, gender-appropriate mapping from the agent's identity to the *existing* 25-model `HIGH_RES_CAST_MODELS` pool (never `vanguard` for a non-Mädchen). Player-visible result: a female citizen is a `matrona_consort`/`sovereign_female`/`ancilla_*` body, a male citizen a `citizen`/`sovereign_male`/`scribe`/`psychiatrist` body, stable across loads.
+- **Files:** `src/components/ImperiumWorld3DView.tsx` (replace the three `:7979`/`:8018`/`:8070` collapse expressions with one resolver call); a small pure resolver in `src/game/imperiumPopulation.ts` (e.g. `civilianHighResModel(agent, index): HighResModelId`, deterministic via `agent.id`/role/gender); `src/game/imperiumPopulation.test.ts` (new CASES rows); no new GLB, no Blender.
+- **Acceptance:** `civilianHighResModel` never returns `vanguard` for a non-Mädchen agent; a seeded 21-agent population yields ≥4 distinct female and ≥4 distinct male model ids; the same agent id maps to the same model on every call; `data-highres-cast-loaded` lists the new ids; `./node_modules/.bin/tsx --test src/game/imperiumPopulation.test.ts` exit 0; `npm run lint` 0; `npm test` 320 pass (same file count — one added CASES block, no new test file); no draw-call regression (the swap reuses `HighResCastLibrary` clones).
+- **Out of scope:** new/edited GLBs, Blender/GIMP, arena cast and verdict clips, the Markus hologram material (AR201-02), Slave Field ground geometry (AR201-03), the procedural `buildArticulatedHumanoid` rigs, camera/labels/pickables, any save field.
+- **Runner-up / next:** `W2-HOLOGRAM-GHOST-01` — fix the Markus hologram (AR201-02): additive/fresnel blend or depth pre-pass, teal-tint the albedo, drop the black ink outline on `highResHologram`; gate with a `data-hologram-ghost` attribute. Then `W2-SLAVE-FIELD-GROUND-01` (AR201-03).
+
+## Confidence
+
+- **High** on the code facts: every anchor is a `grep`/`read` executed this session at the cited line, and the `citizen`/`vanguard` collapse is the literal string at three sites (`:7979`, `:8018`, `:8070`), not an inference.
+- **High** that `vanguard` is the Mädchen soldier: `HIGH_RES_CAST_MODELS.vanguard.label` is `"Vanguard"` and its URL is `/models/rigged/madchen_vanguard_rigged.glb` (`livingCast.ts:60`).
+- **Medium** on visual severity: no frame was rendered or viewed this session (the model has no image input and no browser was run), so "reads as a Mädchen uniform" and "x-ray ghost" are inferred from the material/emissive/depthWrite code and the prior Wave-98 capture discipline, not from a pixel measurement.
+- **Medium** that the civilian subset is drop-in: the 25 pool models share the 19-bone skinned rig and the merge-and-clone path, but I did not load any GLB to confirm identical joint names/binding across `matrona_consort`/`sovereign_*` vs the procedural citizen rig.
+- **Unverified:** `npm test` / `npm run lint` / `npm run build` / any E2E or browser; Blender; GIMP; `read_image` (rejected — no image input); any live frame of the population, hologram or Slave Field; GLB joint-name parity between the civilian models and the procedural rig; whether the high-res swap already silently fails for some agents (no `data-highres-cast-failed` sample was read).
+
+Only file written is this report. No app/tests/git changes.

@@ -161,6 +161,18 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(broken.state, rich);
   assert.equal(rich.autonomousAgents.length, 18);
 }],
+  ['imperatorReplenish: vetting refuses once the citizenry stands at the 21-citizen floor', () => {
+  const full = imperator();
+  assert.ok(full.autonomousAgents.length >= IMPERATOR_POPULATION_FLOOR, 'the default Imperator holds a full roll');
+  const before = full.autonomousAgents.length;
+  const candidate = nextImperatorCandidate(full)!;
+  assert.ok(candidate, 'the slate still drafts even at the floor');
+  const refused = vetImperatorCandidate(full, candidate);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.state, full, 'a floor refusal leaves the campaign untouched');
+  assert.match(refused.message, /charter floor/);
+  assert.equal(full.autonomousAgents.length, before, 'no citizen is added at the floor');
+}],
   ['imperatorReplenish: replenish restores the 21-citizen floor at 75 DA per head', () => {
   const base = atPopulation(16, 5000);
   const idsBefore = new Set(base.autonomousAgents.map((a) => a.id));
@@ -263,7 +275,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('imperatorReplenish.test.ts — 11 cases', async () => {
+test('imperatorReplenish.test.ts — 12 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

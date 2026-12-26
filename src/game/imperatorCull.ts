@@ -17,9 +17,11 @@
  *    exactly once per cycle from advanceGlobalCycle. `lastCycle` makes a
  *    second call in the same cycle a no-op. The cycle hook is gated on the
  *    player holding the Imperator seat (`currentOfficeId === 'imperator'`,
- *    the same gate as t9's vet/replenish); `planImperatorCull` and
- *    `applyImperatorCull` stay ungated for an explicit / future world-driven
- *    cull.
+ *    the same gate as t9's vet/replenish) AND on an enrolled Mädchen who has
+ *    already taken First Blood (a blooded Mädchen — the cull answers the
+ *    Mädchen's own slaughters, so a throne with no such blade never culls);
+ *    `planImperatorCull` and `applyImperatorCull` stay ungated for an
+ *    explicit / future world-driven cull.
  *  - The Mädchen's own killings feed the same ledger (`madchenSlain`), and
  *    the player may lend her a hand once per cycle for
  *    IMPERATOR_CULL_HELP_COST dinarii: one of the citizens left standing after
@@ -322,16 +324,19 @@ export function applyImperatorCull(
 /**
  * The cycle-advance entry point: run this cycle's cull once (every wave, to
  * the floor). Only a player seated in the Imperator office
- * (`currentOfficeId === 'imperator'`) unleashes the cull — the same seat gate
- * t9's vet/replenish uses. A pre-Imperator campaign (the idle economy the
- * W2-ECON-98-01 / W2-ECON-02 contracts describe) is returned unchanged, so
- * the cull never eats the autonomous taxpayers of a default save. Idempotent
- * within a cycle; a campaign at the floor, an ended campaign or a legacy save
- * with no citizens is also returned unchanged.
+ * (`currentOfficeId === 'imperator'`) who has an enrolled Mädchen that has
+ * already taken First Blood (a blooded Mädchen) unleashes the cull — the
+ * cull answers the Mädchen's own slaughters, so a throne with no such blade
+ * never culls. A pre-Imperator campaign (the idle economy the W2-ECON-98-01 /
+ * W2-ECON-02 contracts describe) or one with no blooded Mädchen is returned
+ * unchanged, so the cull never eats the autonomous taxpayers of a default
+ * save. Idempotent within a cycle; a campaign at the floor, an ended campaign
+ * or a legacy save with no citizens is also returned unchanged.
  */
 export function stepImperatorCull(campaign: CampaignState): CampaignState {
   if (!campaign || campaign.endingReached) return campaign;
   if (campaign.currentOfficeId !== 'imperator') return campaign;
+  if (findBloodedMadchen(campaign) === null) return campaign;
   const ledger = getImperatorCullState(campaign);
   if (ledger.lastCycle === campaign.cycle) return campaign;
   if (livingImperatorCullCitizens(campaign).length <= IMPERATOR_CULL_SURVIVORS) return campaign;

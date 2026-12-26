@@ -4,8 +4,8 @@ Real-browser proofs for Lex Atlantis: Imperium: the AppDriver spawns the real Ex
 ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs, DOM + autosave
 assertions). Unit tests are a different fleet: `src/game/*.test.ts`, run by `npm test`.
 
-**Fleet inventory:** 112 `.mjs` files — 7 registered suites, 6 harness modules, 1 smoke manifest, 2
-self-tests, 96 focused standalone proofs. `fleet-manifest.json` is the machine-readable
+**Fleet inventory:** 113 `.mjs` files — 7 registered suites, 6 harness modules, 1 smoke manifest, 2
+self-tests, 97 focused standalone proofs. `fleet-manifest.json` is the machine-readable
 classification of every file; `node --test tests/e2e/fleet-manifest.test.mjs` fails when the disk,
 the manifest and this README drift apart, so keep it in sync when adding or retiring a script.
 
@@ -48,7 +48,7 @@ By track: `baseline_interaction` 77, `r1_tactical_anim` 40, `r2_world3d_anim` 41
 Changing the shared harness (`run-e2e.mjs`, `app-driver.mjs`, `cdp-client.mjs`) needs the watchdog
 self-test plus one focused E2E; do not edit them from a feature/test-cleanup task.
 
-## Focused standalone proofs (96)
+## Focused standalone proofs (97)
 
 One script = one feature proof, with its own `AppDriver.start` and hard `assert` exits. Run it directly.
 They are referenced by docs, root `README.md`, and several `src/game/*.test.ts` source pins — check
@@ -58,11 +58,11 @@ before moving or retiring one.
   `arena-return`, `arena-theatre`, `arena-trial`, `arena-verdict-auto`, `eugenics-cinematic`,
   `highres-cast-arena`, `immersive-cast-arena-t54`, `immersive-cast-face-pass-t85`, `luck-dice`,
   `madchen-arena-gameplay`, `madchen-blood-rites`, `madchen-strike-cinematic`, `wave-two-playtest`.
-- **Civic, Domus & dark-verb proofs (66):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
+- **Civic, Domus & dark-verb proofs (67):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
   `asylum-discharge`, `asylum-twin-care`, `beast-breeding-cast`, `chancery-district`, `chancery-veil`,
   `city-story-truth`, `civic-instruments`, `civic-role-open-world`, `dark-verbs-full`,
   `deed-cinematic`, `deed-status-ledger`, `domus-ceremonies`, `domus-rite-poisoned`,
-  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `jungen-ledger-digest-proof`, `jungen-mission-stage-proof`, `jungen-shadow-proof`, `jungen-torture-dungeon-proof`, `jungen-treat-cap-proof`,
+  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `jungen-ledger-digest-proof`, `jungen-mission-stage-proof`, `jungen-seizure-bond-break-proof`, `jungen-shadow-proof`, `jungen-torture-dungeon-proof`, `jungen-treat-cap-proof`,
   `madchen-stage-proof`, `madchen-yard`, `marble-remains`, `nocturne-district`, `office-cast`, `officina-rites`,
   `onboarding-codex-handoff`, `palace-throne`, `player-vice`, `propaganda-mood`, `torture-dungeon-citizen-roster-proof`, `vetting-in-world`,
   `war-table-return`, `zersetzung-asylum-reload-proof`, `zersetzung-cap-reset-proof`, `zersetzung-character-assassination-proof`, `zersetzung-cycle-two-cap-complete-proof`, `zersetzung-cycle-two-reload-proof`, `zersetzung-cycle-three-cap-complete-proof`, `zersetzung-cycle-three-reload-proof`, `zersetzung-cycle-three-reset-proof`, `zersetzung-cycle-three-strike-proof`, `zersetzung-cycle-four-cap-complete-proof`, `zersetzung-cycle-four-reload-proof`, `zersetzung-cycle-four-strike-proof`, `zersetzung-cycle-five-cap-complete-proof`, `zersetzung-cycle-five-reload-proof`, `zersetzung-cycle-five-strike-proof`, `zersetzung-dead-bird-proof`, `zersetzung-discrediting-proof`, `zersetzung-heir-slave-proof`, `zersetzung-hiring-actors-proof`, `zersetzung-intimidation-proof`, `zersetzung-ledger-boundary-proof`, `zersetzung-ledger-slice-proof`, `zersetzung-pebble-counters-proof`, `zersetzung-relationship-sabotage-proof`, `zersetzung-rumor-seeding-proof`, `zersetzung-social-isolation-proof`, `zersetzung-time-circle-proof`,

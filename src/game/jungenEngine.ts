@@ -31,8 +31,10 @@ import {
 } from './beastLabEngine';
 import { recordRemains } from './undertakerEngine';
 import { consumeJungenViceDose } from './jungenOperations';
+import { computeBondStatus } from './lifeSimEngine';
 import type {
   AsylumInmate,
+  AutonomousAgent,
   BeastCompanion,
   CampaignState,
   DynastyHeir,
@@ -80,6 +82,8 @@ export const JUNGEN_RITE_ORDER: readonly JungenMindRiteKind[] = ['zersetzung', '
 /** A shadow seizure sheds this many darkness points (inclusive range). */
 export const JUNGEN_SHADOW_SEIZURE_DROP_MIN = 25;
 export const JUNGEN_SHADOW_SEIZURE_DROP_MAX = 50;
+/** Wave 204 — the affinity a sworn/50+ bond loses when the shadow seizes it. */
+export const JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY = 40;
 /** Wave 129 — darkness at or below this floor leaves the interrogation yield at its base. */
 export const JUNGEN_INTERROGATION_YIELD_FLOOR = 10;
 /** Wave 129 — doctrine: each darkness point above the floor adds 1.5/1000 to the intelligence yield. */
@@ -1122,10 +1126,45 @@ export function settleJungenHeat(campaign: CampaignState): JungenHeatSettlement 
 }
 
 /**
- * Whom the shadow falls on when a Junge seizes: the nearest target, in the
- * order the programme review fixed — a gang brother, a citizen of the city, the
- * family psychiatrist if one attends the house, and failing every one of those
- * a guard at his post (there is always someone in reach).
+ * The shadow's most-invested mark among the citizenry: the consort first (a
+ * spouse the player wed on purpose), then the sworn / 50+ bond with the
+ * highest affinity. Deterministic — ties fall to the lower id.
+ */
+function pickInvestedCitizen(campaign: CampaignState): AutonomousAgent | undefined {
+  const agents = Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [];
+  const consortId =
+    typeof campaign.dynasty?.spouseAgentId === 'string' && campaign.dynasty.spouseAgentId.length > 0
+      ? campaign.dynasty.spouseAgentId
+      : null;
+  if (consortId) {
+    const consort = agents.find(
+      (a) => a && a.id === consortId && typeof a.name === 'string' && a.name.length > 0
+    );
+    if (consort) return consort;
+  }
+  return agents
+    .filter((a) => a && typeof a.id === 'string' && a.id.length > 0 && typeof a.name === 'string' && a.name.length > 0)
+    .filter((a) => isInvestedCitizen(campaign, a))
+    .sort(
+      (a, b) =>
+        (b.relationship.affinity - a.relationship.affinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    )[0];
+}
+
+/** Whether a citizen is a bond the player chose: the consort or a sworn / 50+ friend. */
+function isInvestedCitizen(campaign: CampaignState, agent: AutonomousAgent): boolean {
+  const rel = agent.relationship;
+  if (rel && rel.bondStatus === 'Sworn Partner') return true;
+  if (rel && typeof rel.affinity === 'number' && rel.affinity >= 50) return true;
+  return typeof campaign.dynasty?.spouseAgentId === 'string' && campaign.dynasty.spouseAgentId === agent.id;
+}
+
+/**
+ * Whom the shadow falls on when a Junge seizes, in the order the programme
+ * review fixed: a gang brother, then the most-invested bond in reach (the
+ * consort or a sworn / 50+ citizen), then any citizen of the city, the family
+ * psychiatrist if one attends the house, and failing every one of those a
+ * guard at his post (there is always someone in reach).
  */
 export function pickJungenSeizureVictim(campaign: CampaignState, junge: DynastyHeir): JungenSeizureVictim {
   const gang = Array.isArray(junge.jungen?.gang) ? junge.jungen!.gang : [];
@@ -1134,6 +1173,8 @@ export function pickJungenSeizureVictim(campaign: CampaignState, junge: DynastyH
     const brother = campaign.dynasty.heirs.find((h) => h.id === id && h.jungen?.enrolled);
     if (brother) return { id: brother.id, name: brother.name, kind: 'junge' };
   }
+  const invested = pickInvestedCitizen(campaign);
+  if (invested) return { id: invested.id, name: invested.name, kind: 'citizen' };
   const agents = Array.isArray(campaign.autonomousAgents) ? campaign.autonomousAgents : [];
   const named = agents.find((a) => a && typeof a.name === 'string' && a.name.length > 0);
   if (named) return { id: named.id, name: named.name, kind: 'citizen' };
@@ -1192,6 +1233,31 @@ function commitSeizureVictim(
       ? state.autonomousAgents.find((a) => a.id === victim.id)
       : undefined;
     const name = agent?.name ?? victim.name;
+    // Wave 204 — a bond the player chose is broken, not spent: the consort or a
+    // sworn / 50+ friend survives on the roll with the relationship severed and
+    // their mind committed to the Asylum. A stranger is still broken and taken.
+    if (agent && isInvestedCitizen(state, agent)) {
+      const affinity = clampInt(agent.relationship.affinity - JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY, -100, 100);
+      const nextAgents = state.autonomousAgents.map((a) =>
+        a.id === victim.id
+          ? {
+              ...a,
+              psyche: 0,
+              disorder: 'Shadow-broken',
+              relationship: {
+                ...a.relationship,
+                affinity,
+                bondStatus: computeBondStatus(affinity),
+                lastInteraction: `The shadow broke the bond (Cycle ${cycle}).`,
+              },
+            }
+          : a
+      );
+      return withAsylumRecord(
+        { ...state, autonomousAgents: nextAgents },
+        asylumRecord(name, 'citizen', victim.id, cycle, 'Shadow-broken')
+      );
+    }
     let next = recordRemains(state, { name, kind: 'citizen', cause });
     next = { ...next, autonomousAgents: next.autonomousAgents.filter((a) => a.id !== victim.id) };
     return withAsylumRecord(next, asylumRecord(name, 'citizen', victim.id, cycle, 'Shadow-broken'));

@@ -31,11 +31,11 @@ by the implementation/graphics/proof agents already in use.
 | 09 | audio-engineer | Audio Engineer | 09-audio-engineer.md | Can the city be heard — score, crowd, SFX, TTS? |
 | 10 | deepseek-harness | DeepSeek Harness + AI | 10-deepseek-harness.md | Is the workflow repeatable? Is the AI grounded and safe? |
 | 11 | player-kinds | Player Kinds | 11-player-kinds.md | Does each player kind have a supported verb loop and identity? |
-| 12 | crime-economics | Crime Economics | 12-crime-economics.md | Does crime pay; are sources/sinks/consequences closed? |
+| 12 | deus-ex-machina | Deus Ex Machina — Markus Vellus | 12-deus-ex-machina.md | Does the game read as Atlantis propaganda the Shadow Councillor himself would sign — and where does Markus Vellus find it weak, off-message or unconvincing doctrine for his city? |
 | 13 | chemist | Chemist | 13-chemist.md | Are substances, dosing, poison, addiction, side effects faithful? |
 | 14 | zersetzunger | Zersetzunger | 14-zersetzung-officer.md | Can a covert operator run a legible subversion loop; do rival schemes count? |
 | 15 | propagandist | Propagandist | 15-propagandist.md | Does information warfare change what the city believes? |
-| 16 | economist | Economist | 16-economist.md | Do treasury, trade, licences, fees and rations close as a sane economy? |
+| 16 | economist | Economist (+ crime economics) | 16-economist.md | Do treasury, trade, licences, fees and rations close as a sane economy — and does crime pay, with sources/sinks/consequences closed? |
 
 ## Report contract (from `.agents/skills/lex-gamedev-team/SKILL.md`)
 - H1 exactly `# Wave 201 — <Seat> Review`; frozen headings `## Verdict`, `## Evidence inspected`

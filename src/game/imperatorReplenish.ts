@@ -233,7 +233,9 @@ function invalidCandidateReason(candidate: VettingCandidate | null | undefined):
  * The Imperator personally vets one candidate (75 DA donative) and appends the
  * resulting complete AutonomousAgent to the citizenry. Unlike the Vetting
  * Agent's Trial of Spirit, this is the throne's own Voluntas and needs no
- * office rank beyond holding the Imperator seat.
+ * office rank beyond holding the Imperator seat. Refuses when the citizenry
+ * already stands at its IMPERATOR_POPULATION_FLOOR charter floor — vetting
+ * restores vacancies, it does not swell the roll past 21.
  */
 export function vetImperatorCandidate(
   campaign: CampaignState,
@@ -244,6 +246,13 @@ export function vetImperatorCandidate(
       state: campaign,
       ok: false,
       message: `Only the Imperator may exercise the Voluntas Imperatoris (${IMPERATOR_REPLENISH_CLAUSE}).`,
+    };
+  }
+  if (campaign.autonomousAgents.length >= IMPERATOR_POPULATION_FLOOR) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `The citizenry already stands at its charter floor of ${IMPERATOR_POPULATION_FLOOR} — the Imperator has no vacant seat to fill by vetting.`,
     };
   }
   const invalid = invalidCandidateReason(candidate);

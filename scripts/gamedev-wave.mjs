@@ -31,7 +31,7 @@
  *
  * Since Wave 99 (W2-HARNESS-REPORT-CONTRACT-01) full review waves (wave >= 19,
  * not --implementation) also enforce the report contract per seat report: an
- * H1 `# Wave <N> — …` naming the wave, at least one executed-evidence
+ * H1 `# <Role> Review` naming the seat role (no wave number), at least one executed-evidence
  * `file:line` anchor, the word `Unverified`, a read-only footer, and no
  * placeholder hit (uppercase-only TODO/TBD/FIXME, template markers, unfilled
  * phrases). Seat reports outside 150–250 lines warn only.
@@ -246,8 +246,8 @@ if (!issues.length && !existsSync(waveDir)) {
 
     if (expandedWave) {
       const first = text.split(/\r?\n/, 1)[0];
-      if (!new RegExp(`^# Wave ${wave} — \\S`).test(first)) {
-        issues.push(`${file}: H1 must start with "# Wave ${wave} — <title>" (found "${first.slice(0, 80)}")`);
+      if (!/^#\s+\S.*\bReview\b/.test(first)) {
+        issues.push(`${file}: H1 must be a role review heading "# <Role> Review" (found "${first.slice(0, 80)}")`);
       }
       if (!EVIDENCE_ANCHOR.test(text)) {
         issues.push(`${file}: missing executed-evidence anchor (no file:line token found)`);

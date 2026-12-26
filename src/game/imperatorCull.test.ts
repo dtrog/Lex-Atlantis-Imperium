@@ -318,15 +318,19 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(livingImperatorCullCitizens(res).length, IMPERATOR_CULL_SURVIVORS);
   }],
 
-  ['stepImperatorCull is gated on the Imperator seat, runs once per cycle and stops at the floor', () => {
+  ['stepImperatorCull is gated on the Imperator seat and a blooded Mädchen, runs once per cycle and stops at the floor', () => {
     const plain = fresh();
     assert.notEqual(plain.currentOfficeId, 'imperator');
     assert.equal(stepImperatorCull(plain), plain, 'a non-Imperator advance is untouched (by reference)');
     assert.equal(plain.imperatorCull, undefined, 'no ledger is written outside the seat');
 
-    const seat = seated();
+    const seatNoMadchen = seated();
+    assert.equal(stepImperatorCull(seatNoMadchen), seatNoMadchen, 'a seated Imperator with no blooded Mädchen does not cull');
+    assert.equal(seatNoMadchen.imperatorCull, undefined, 'no ledger is written without a blooded Mädchen');
+
+    const seat = withMadchen(seated());
     const after = stepImperatorCull(seat);
-    assert.notEqual(after, seat, 'the seated Imperator culls the opened cycle');
+    assert.notEqual(after, seat, 'the seated Imperator with a blooded Mädchen culls the opened cycle');
     assert.equal(after.imperatorCull?.lastCycle, seat.cycle);
     assert.equal(livingImperatorCullCitizens(after).length, IMPERATOR_CULL_SURVIVORS);
     assert.equal(stepImperatorCull(after), after, 'a second step in the same cycle is a no-op');
@@ -436,13 +440,18 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(res.state.imperatorCull?.madchenSlain, before + 1, 'her kill feeds the same cull ledger');
   }],
 
-  ['advanceGlobalCycle runs the cull only for the seated Imperator; a plain advance keeps its roster and ledger', () => {
+  ['advanceGlobalCycle runs the cull only for a seated Imperator with a blooded Mädchen; a plain advance keeps its roster and ledger', () => {
     const plain = fresh();
     const plainAdvance = advanceGlobalCycle(plain);
     assert.equal(plainAdvance.imperatorCull, undefined);
     assert.equal(plainAdvance.autonomousAgents.length, plain.autonomousAgents.length);
 
-    const seat = seated();
+    const seatNoMadchen = seated();
+    const noMadchenAdvance = advanceGlobalCycle(seatNoMadchen);
+    assert.equal(noMadchenAdvance.imperatorCull, undefined, 'no blooded Mädchen, no cull');
+    assert.equal(noMadchenAdvance.autonomousAgents.length, seatNoMadchen.autonomousAgents.length);
+
+    const seat = withMadchen(seated());
     const seatAdvance = advanceGlobalCycle(seat);
     assert.equal(seatAdvance.cycle, seat.cycle + 1);
     assert.equal(seatAdvance.imperatorCull?.lastCycle, seatAdvance.cycle);

@@ -17,6 +17,7 @@ import {
   JUNGEN_POTENTIAL,
   JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
   JUNGEN_RITE_ORDER,
+  JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY,
   JUNGEN_SHADOW_SEIZURE_DROP_MAX,
   JUNGEN_SHADOW_SEIZURE_DROP_MIN,
   JUNGEN_SHADOW_SEIZURE_THRESHOLD,
@@ -27,6 +28,7 @@ import {
   stepJungenTraining,
   treatJungeDarkness,
 } from './jungenEngine';
+import { computeBondStatus } from './lifeSimEngine';
 import { normalizeCampaign, normalizeJungenRecord } from './saveSystem';
 import type { CampaignState, DynastyHeir } from './types';
 
@@ -471,9 +473,75 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     });
     assert.equal(corrupt.dynasty.heirs[0].jungen, undefined, 'a corrupt block is dropped rather than poisoning the heir');
   }],
+  ['Wave 204 — the shadow breaks the most-invested bond, not the nearest stranger', () => {
+    // The consort outranks any citizen: a spouse is a bond the player wed on purpose.
+    const spouse = enrolled({}, 85);
+    const consort = {
+      ...spouse,
+      dynasty: { ...spouse.dynasty, spouseAgentId: 'agent_varied_7', spouseName: 'Corvus Draco' },
+    };
+    assert.equal(
+      pickJungenSeizureVictim(consort, consort.dynasty.heirs[0]).id,
+      'agent_varied_7',
+      'the consort is the most-invested mark'
+    );
+
+    // Without a consort, the sworn / 50+ friend with the highest affinity wins over the nearest stranger.
+    const invested = enrolled({}, 85);
+    assert.equal(
+      pickJungenSeizureVictim(invested, invested.dynasty.heirs[0]).id,
+      'agent_varied_7',
+      'a 50+ friend (affinity 62) outranks the nearest stranger'
+    );
+
+    // A landed seizure breaks the bond: affinity -40, the status downgraded, and the
+    // citizen survives on the roll with a broken mind, committed to the Asylum.
+    const before = invested.autonomousAgents.find((a) => a.id === 'agent_varied_7');
+    assert.ok(before);
+    const after = checkJungenShadowSeizure(invested);
+    const victim = after.autonomousAgents.find((a) => a.id === 'agent_varied_7');
+    assert.ok(victim, 'the invested bond survives on the roll (broken, not removed)');
+    assert.equal(
+      victim.relationship.affinity,
+      before.relationship.affinity - JUNGEN_SEIZURE_BOND_AFFINITY_PENALTY,
+      'the bond loses 40 affinity'
+    );
+    assert.equal(victim.relationship.bondStatus, computeBondStatus(victim.relationship.affinity), 'the bond is downgraded');
+    assert.equal(victim.psyche, 0, 'the broken bond is committed to the Asylum');
+    assert.equal(victim.disorder, 'Shadow-broken');
+    assert.ok(
+      (after.asylumInmates ?? []).some((i) => i.originId === 'agent_varied_7' && i.originKind === 'citizen'),
+      'the victim is committed to the Asylum'
+    );
+  }],
+  ['Wave 204 — with no invested bond the shadow still takes the nearest citizen', () => {
+    const s = enrolled({}, 85);
+    // A roll of only an Acquaintance citizen (affinity < 50, no consort) has no invested mark.
+    const plain = {
+      ...s,
+      autonomousAgents: [
+        { ...(s.autonomousAgents[0] ?? {}), id: 'agent_plain', name: 'Plain Citizen' },
+      ] as CampaignState['autonomousAgents'],
+    };
+    assert.equal(
+      pickJungenSeizureVictim(plain, plain.dynasty.heirs[0]).id,
+      'agent_plain',
+      'no invested bond: the nearest citizen is the mark'
+    );
+    const out = checkJungenShadowSeizure(plain);
+    assert.equal(
+      out.autonomousAgents.some((a) => a.id === 'agent_plain'),
+      false,
+      'a stranger is taken, not left on the roll'
+    );
+    assert.ok(
+      (out.asylumInmates ?? []).some((i) => i.originId === 'agent_plain' && i.originKind === 'citizen'),
+      'the stranger is committed to the Asylum'
+    );
+  }],
 ];
 
-test('jungenEngine.test.ts — 11 cases', async () => {
+test('jungenEngine.test.ts — 13 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {
