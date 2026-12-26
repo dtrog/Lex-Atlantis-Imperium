@@ -7,10 +7,19 @@ Confidence) and a non-empty Wave-2 task; from Wave 19 it also requires all sixte
 seat reports (the ten core seats plus 11–16). Keep reports to 150–250 lines and
 delete this instruction block in a real report.
 
+Your identity is your agent name. Read your standing seat brief first:
+`.agents/skills/lex-gamedev-team/seats/<agent-name>.md` — it names your seat, your
+question, your report file and your H1 (`# <Role> Review`, never a wave number).
+
+Before any code, start from the two fundaments: `doctrine/theory-codex/doctrine-prompt.md`
+(the 19-volumen Lex Atlantis codex) and `doctrine/theory-codex/Atlantis_AI_Governance_Framework.txt`
+(the AI governance framework). Then read the readable volumes in `doctrine/*.md`.
+`doctrine/theory-codex/doctrine-prompt.json` is the canonical copy with line anchors.
+
 ## Seat report skeleton
 
 ```markdown
-# Wave N — <Seat> Review
+# <Role> Review
 
 ## Verdict
 One paragraph: pass / conditional pass / fail + the single most important sentence.
