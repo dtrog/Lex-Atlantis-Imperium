@@ -27,6 +27,7 @@ import {
   verdictFromActId,
 } from './actaDiurna';
 import { cityMoodLine, cityWarFooting, NO_HOSTILE_WAR_LINE } from './cityChronicle';
+import { jungenActaFaceFor, madchenActaLine, newestMadchenDeed } from './jungenStory';
 import { verdictBeliefLine } from './propagandaEngine';
 import { createInitialCampaign } from './strategyEngine';
 import type { CampaignState, DynastyHeir, PolityChronicleEntry, WorldDispatch } from './types';
@@ -1024,6 +1025,106 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     );
     assert.equal(actaDiurnaBoard(undated).chronicle?.headline, 'A dated act');
   }],
+  ['Wave 118 — Acta face carries the Jungen charge inside 56 chars and drops the 32-char prefix', () => {
+    const struck = withShadowOps(base, [landedStrike()]);
+    const line = actaDiurnaInscription(struck).lines[0]!;
+    assert.ok(line.length <= ACTA_FACE_LINE_MAX, `face line ${line.length} <= ${ACTA_FACE_LINE_MAX}: ${line}`);
+    assert.equal(line, 'CYCLE 12 — “Marcus the baker turned on their friends”');
+    assert.ok(!line.includes('A whisper in the Civic Quarter:'), 'the 32-char prefix is dropped on the bronze face');
+    assert.ok(!line.includes('…'), 'the charge survives without clipping');
+    // Torture whisper keeps victim + charge.
+    const tortured = withShadowOps(base, [
+      landedStrike({ id: 'op_torture', targetName: 'Brutus', detail: 'Torture: landed against Brutus (pet).' }),
+    ]);
+    assert.equal(actaDiurnaInscription(tortured).lines[0], 'CYCLE 12 — “Brutus fell silent”');
+    // Long target name falls back cleanly without clipping or leaking a fragment.
+    const longName = 'Quintus Fabius Maximus Verrucosus Cunctator';
+    const longFace = jungenActaFaceFor(longName, 'zersetzung', 43);
+    assert.ok(longFace && longFace.length <= 43 && !longFace.includes('…'));
+    assert.ok(!longFace!.includes('Quintus'), 'no lone first name fragment');
+    // A newer Jungen whisper beats an older arena verdict on the bronze face.
+    const olderVerdict: PolityChronicleEntry = {
+      id: 'arena_verdict_7_3_slay',
+      cycle: 7,
+      tick: 3,
+      speakers: ['The Amphitheatrum'],
+      kind: 'arena',
+      headline: verdictActa('slay', { victim: 'Brutus of the Sand' })!,
+      body: '',
+      clauseRef: '§7.4',
+    };
+    const displaced = withChronicle(struck, [olderVerdict, ...base.polityChronicle]);
+    assert.equal(
+      actaDiurnaInscription(displaced).lines[0],
+      'CYCLE 12 — “Marcus the baker turned on their friends”',
+      'newer whisper replaces older arena verdict on the bronze face'
+    );
+  }],
+  ['Wave 118 — kind:mission board ops earn the whisper and landed Mädchen deeds leave an Acta line', () => {
+    const missionOps = withShadowOps(base, [
+      {
+        id: 'jungen_mission_agent_baker_destroy_character',
+        kind: 'mission',
+        targetId: 'agent_baker',
+        targetName: 'Marcus the baker',
+        cycle: 14,
+        success: true,
+        detail: 'Destroy character: Citizen — broken; belief erosion 36, resolve 30 → 0.',
+      },
+    ]);
+    const missionBoard = actaDiurnaBoard(missionOps);
+    assert.equal(
+      missionBoard.jungenWhisper,
+      'A whisper in the Civic Quarter: Marcus the baker is said to have turned on their friends.'
+    );
+    assert.equal(missionBoard.lines.length, 5);
+    // Failed mission op leaves no whisper.
+    const failedMission = withShadowOps(base, [
+      {
+        id: 'jungen_mission_agent_baker_extort',
+        kind: 'mission',
+        targetId: 'agent_baker',
+        targetName: 'Marcus the baker',
+        cycle: 14,
+        success: false,
+        detail: 'Extort: Citizen — slipped; belief erosion 0, resolve 30 → 30.',
+      },
+    ]);
+    assert.equal(actaDiurnaBoard(failedMission).jungenWhisper, null);
+    // Landed Mädchen deed leaves an authored line on the Acta without disturbing no-deed campaigns.
+    assert.equal(madchenActaLine(base), null);
+    assert.equal(actaDiurnaBoard(base).madchenLine, null);
+    const withMadchen: CampaignState = {
+      ...base,
+      dynasty: {
+        ...base.dynasty,
+        heirs: [
+          {
+            id: 'heir_m',
+            name: 'Flavia Vex',
+            madchen: { enrolled: true, trainingCycles: 2, graduated: false, bloodlust: 32 },
+          } as unknown as DynastyHeir,
+        ],
+      },
+      deeds: [
+        {
+          id: 'deed_11_arena_humiliation_0',
+          kind: 'arena_humiliation',
+          label: 'Arena Humiliation',
+          epithet: 'Mocking Sovereign',
+          ethical: -4,
+          cycle: 11,
+          note: 'Flavia Vex humiliated Cassius — a citizen of the forum.',
+        },
+      ],
+    };
+    assert.equal(newestMadchenDeed(withMadchen)?.heirName, 'Flavia Vex');
+    const mBoard = actaDiurnaBoard(withMadchen);
+    assert.equal(mBoard.madchenLine, 'The city does not look away: Flavia Vex humiliated Cassius — a citizen of the forum.');
+    assert.equal(mBoard.lines.length, 5);
+    assert.equal(mBoard.lines[4], mBoard.madchenLine);
+    assert.ok(actaDiurnaCrierLine(withMadchen).includes('Flavia Vex humiliated Cassius'));
+  }],
 ];
 
 type ShadowOp = {
@@ -1133,7 +1234,7 @@ const KEEP_CLEAR: Box[] = [
 // ---------------------------------------------------------------------------
 
 
-test('actaDiurna.test.ts — 23 cases', async () => {
+test('actaDiurna.test.ts — 25 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

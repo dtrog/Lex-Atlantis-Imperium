@@ -30,13 +30,20 @@ import {
   sealedJungenRites,
 } from './jungenEngine';
 import { JUNGEN_DOSE_COST_DIVISOR, JUNGEN_DOSE_TABLE } from './jungenOperations';
+import { finiteNumber, JUNGEN_MISSION_HEAT_COOL_PER_CYCLE } from './jungenMissionBoard';
 import {
+  expectedNet,
   heirJungenHeat,
+  JUNGEN_MISSION_HEAT_MAX,
+  JUNGEN_MISSION_METHODS,
+  JUNGEN_MISSION_GROUNDWORK_CHANCE,
+  JUNGEN_MISSION_GROUNDWORK_MAX,
   jungenMissionBid,
   jungenMissionBoardLock,
   jungenMissionCanServe,
   jungenMissionQueue,
   jungenMissionRewardLine,
+  type JungenExpectedNet,
 } from './jungenMissionBoard';
 
 /* ── the Strike Palette target labels ─────────────────────────────────────── */
@@ -242,6 +249,10 @@ export interface JungenBoardOfferView {
   rank: number;
   /** The current bid including any house sweetener. */
   bid: number;
+  /** The expected net of each method row for the panel (printed per method). */
+  expectedNet: JungenExpectedNet[];
+  /** Wave 197 — groundwork actions laid around each target this cycle (targetId → count). */
+  groundwork: Record<string, number>;
   leading: boolean;
   resolved: boolean;
   resolution?: JungenMissionResolutionRecord;
@@ -254,6 +265,7 @@ export interface JungenBoardOfferView {
 
 export interface JungenBoardView {
   lock: { ok: boolean; reason: string };
+  /** The Junge's current heat; the board locks at JUNGEN_MISSION_HEAT_LOCK. */
   heat: number;
   /** Queue order, highest bid first. Empty until the Junge has earned Elite. */
   offers: JungenBoardOfferView[];
@@ -288,6 +300,9 @@ export function jungenBoardView(campaign: CampaignState, jungeId: string): Junge
     const leading = index === 0;
     const resolution = resolutions.find((r) => r && r.missionId === offer.id);
     const served = jungenMissionCanServe(campaign, jungeId, offer.id);
+    const darkness = heir ? heirJungenDarkness(heir) : 0;
+    const heat = heir ? heirJungenHeat(heir) : 0;
+    const groundwork: Record<string, number> = current && board?.groundwork ? board.groundwork : {};
     const view: JungenBoardOfferView = {
       offer,
       rank,
@@ -298,6 +313,18 @@ export function jungenBoardView(campaign: CampaignState, jungeId: string): Junge
       serveReason: served.reason,
       shortfall: leading ? 0 : Math.max(1, leaderBid - bid + 1),
       rewardLine: jungenMissionRewardLine(offer.reward),
+      groundwork,
+      expectedNet: offer.targets.flatMap((target) =>
+        JUNGEN_MISSION_METHODS.map((method) =>
+          expectedNet(offer, target, method, {
+            darkness,
+            heat,
+            extraChance:
+              Math.max(0, Math.min(JUNGEN_MISSION_GROUNDWORK_MAX, finiteNumber(groundwork[target.id]))) *
+              JUNGEN_MISSION_GROUNDWORK_CHANCE,
+          })
+        )
+      ),
     };
     if (resolution) view.resolution = resolution;
     return view;

@@ -422,8 +422,14 @@ export function consumeSubstance(
   target: 'player' | 'spouse' | 'heir' | 'slave',
   targetId?: string
 ): { state: CampaignState; ok: boolean; message: string } {
-  const blocked = blockedViceAction(campaign);
-  if (blocked) return blocked;
+  // Wave 127 — dosing a household member is a matter of supply, not office or
+  // rank: the Vice Economy stage gate guards the market, the labs and the
+  // sovereign's own habit, never a son's, a spouse's or a slave's dose. As
+  // long as the stock is there, any player may administer it.
+  if (target === 'player') {
+    const blocked = blockedViceAction(campaign);
+    if (blocked) return blocked;
+  }
   const next = ensureVice(campaign);
   const vice = next.viceState!;
   const meta = SUBSTANCE_META[id];

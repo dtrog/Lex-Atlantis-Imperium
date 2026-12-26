@@ -176,7 +176,7 @@ const CASES: Array<[caseName: string, run: () => void]> = [
   ['the victory still seals First Blood with spare thumb — the rule is unchanged', runVerdictCase('spare')],
   ['the victory still seals First Blood with humiliate thumb — the rule is unchanged', runVerdictCase('humiliate')],
   ['the victory still seals First Blood with no thumb — the rule is unchanged', runVerdictCase(undefined)],
-  ['a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 14, ladder holds at 1/4', () => {
+  ['a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 30, ladder holds at 1/4', () => {
   const one = maleUnterkind('blood_one');
   const two = maleUnterkind('blood_two');
   const first = settleBout(fresh({ unterkind: [one, two] }), { verdict: 'slay' });
@@ -193,15 +193,15 @@ const CASES: Array<[caseName: string, run: () => void]> = [
   assert.equal(a.heirXpAfter, 80);
   assert.equal(a.heirXpGained, 40);
   assert.equal(a.bloodlustBefore, 22);
-  assert.equal(a.bloodlustAfter, 14);
-  assert.equal(a.bloodlustGained, -8, 'later wins ease bloodlust by 8');
+  assert.equal(a.bloodlustAfter, 30);
+  assert.equal(a.bloodlustGained, 8, 'later wins feed bloodlust by 8');
   assert.equal(a.ladderAfter, 1, 'Second Blood still awaits its bloodRite:2 double execution');
   assert.equal(a.nextRiteTitle, 'Second Blood');
   assert.deepEqual(
     a.nextRiteRequirements.map((r) => [r.label, r.current, r.required, r.met]),
     [['Slay two Unterkind in one bout', 0, 1, false]]
   );
-  assert.match(a.briefing, /bloodlust (?:rises|eases) to 14/i);
+  assert.match(a.briefing, /bloodlust rises to 30/i);
 }],
   ['a third ordinary bout no longer advances the ladder — Second Blood now waits for a marked bloodRite:2 bout', () => {
   let campaign = fresh({
@@ -216,7 +216,7 @@ const CASES: Array<[caseName: string, run: () => void]> = [
   assert.equal(a.nextRiteTitle, 'Second Blood');
   assert.equal(a.firstBloodSealedNow, false);
   assert.equal(a.firstBloodSealed, true);
-  assert.equal(a.bloodlustAfter, 6);
+  assert.equal(a.bloodlustAfter, 38, 'each ordinary win adds 8: 22 after the first, 30 after the second, 38 after the third');
   assert.equal(a.heirXpGained, 40);
 }],
   ['a win over a female Unterkind narrates the honest non-seal: First Blood still awaits', () => {
@@ -231,7 +231,7 @@ const CASES: Array<[caseName: string, run: () => void]> = [
   assert.equal(a.ladderBefore, 0);
   assert.equal(a.ladderAfter, 0);
   assert.equal(a.nextRiteTitle, 'First Blood');
-  assert.equal(a.bloodlustAfter, 0, 'a later win eases bloodlust; from 0 it clamps at 0');
+  assert.equal(a.bloodlustAfter, 8, 'a later win adds 8 bloodlust even when the female Unterkind cannot seal First Blood');
   assert.equal(a.heirXpGained, 40);
   assert.match(a.briefing, /First Blood still awaits/i);
 }],

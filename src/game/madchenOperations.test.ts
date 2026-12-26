@@ -179,22 +179,27 @@ function withNotoriety(state: CampaignState, notoriety: number): CampaignState {
 }
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
-  ['a Mädchen victory draws first blood once at +22, later wins ease it by −8, and satiation floors at 0', () => {
+  ['a Mädchen victory draws first blood once at +22, later wins feed it by +8, and bloodlust caps at 100', () => {
   const start = campaign();
   const first = recordMadchenArenaVictory(start, GIRL.id);
   assert.equal(madchenBloodlust(first.dynasty.heirs[0]), 22);
   assert.equal(first.dynasty.heirs[0].madchen?.firstBloodCycle, start.cycle);
   const again = recordMadchenArenaVictory(first, GIRL.id);
-  assert.equal(madchenBloodlust(again.dynasty.heirs[0]), 14, 'subsequent wins ease the hunger');
+  assert.equal(madchenBloodlust(again.dynasty.heirs[0]), 30, 'subsequent wins feed the hunger (+8)');
   assert.equal(again.dynasty.heirs[0].madchen?.firstBloodCycle, start.cycle, 'first blood is never overwritten');
   assert.equal(madchenBloodlustTier(0).id, 'cold');
   assert.equal(madchenBloodlustTier(50).id, 'thirsting');
   assert.equal(madchenBloodlustTier(95).id, 'berserk');
-  const floored = recordMadchenArenaVictory(
+  const low = recordMadchenArenaVictory(
     { ...first, dynasty: { ...first.dynasty, heirs: [{ ...first.dynasty.heirs[0], madchen: { ...first.dynasty.heirs[0].madchen!, bloodlust: 3 } }] } },
     GIRL.id
   );
-  assert.equal(madchenBloodlust(floored.dynasty.heirs[0]), 0, 'satiation never goes below zero');
+  assert.equal(madchenBloodlust(low.dynasty.heirs[0]), 11, 'a later win adds +8 from any level, never subtracts');
+  const capped = recordMadchenArenaVictory(
+    { ...first, dynasty: { ...first.dynasty, heirs: [{ ...first.dynasty.heirs[0], madchen: { ...first.dynasty.heirs[0].madchen!, bloodlust: 96 } }] } },
+    GIRL.id
+  );
+  assert.equal(madchenBloodlust(capped.dynasty.heirs[0]), 100, 'bloodlust caps at 100');
 }],
   ['the quiet ladder requires graduation, first blood, a prior sabotage and a prior bombing', () => {
   const cold = campaign();
@@ -301,7 +306,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const afterSabotage = s.nations.find((n) => n.id === target.id)!;
   assert.equal(afterSabotage.stability, Math.max(0, region.stability - 10));
   assert.equal(afterSabotage.infiltration, Math.min(100, (region.infiltration ?? 0) + 5));
-  assert.equal(s.dinarii, seed.dinarii - 45);
+  assert.equal(s.dinarii, seed.dinarii - 45 + madchenOperationDef('sabotage').purse, 'the sealed deed is paid by the fence');
+  assert.equal(madchenOperationDef('sabotage').purse, 55);
+  assert.match(sabotaged.message, /fence pays \+55 DA/);
   assert.equal(madchenBloodlust(s.dynasty.heirs[0]), 85);
   assert.equal(s.dynasty.heirs[0].madchen?.operations?.at(-1)?.kind, 'sabotage');
   assert.equal(madchenOperationReadiness(s, GIRL.id, 'bombing', target.id).ok, true);
@@ -469,11 +476,12 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const fresh = firstBlood();
   assert.equal(fresh.enemy.hp, 52, 'a freshly graduated 22-attack Mädchen faces a 52-hp opponent');
   assert.equal(fresh.enemy.maxHp, 52);
-  assert.equal(fresh.enemy.attack, 10, 'the branded child is still dangerous');
+  assert.equal(fresh.enemy.attack, 46, 'twice her 22 attack plus two: the branded child is genuinely dangerous');
   assert.equal(fresh.enemy.roleTag, 'Unterkind Branded Child', 'the opponent identity and model choice do not change');
   assert.equal(fresh.end.phase, 'victory', 'the Mädchen still takes her first blood');
   assert.equal(fresh.end.arenaShow?.elapsedMs, 15_500, '15.5s, matching the 15.6s ordinary house card');
-  assert.equal(fresh.end.units.find((u) => u.id === fresh.ally.id)?.hp, 32, 'she earns the win and loses some health');
+  assert.equal(fresh.ally.maxHp, 121, 'the first-blood fever carries her: ceil(22 attack × 5.5) hp');
+  assert.equal(fresh.end.units.find((u) => u.id === fresh.ally.id)?.hp, 13, 'she wins with 13 hp left — a blood-costing first kill');
 
   const houseSeed = createInitialCampaign(PROFILE);
   const house = finishShow(houseSeed, startArenaShow(createCombatEncounter(houseSeed.nations[0], 'gladiator_games', houseSeed), houseSeed));
@@ -549,6 +557,25 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(short.chance, 0, 'a refused rung quotes no odds');
   }
 }],
+  ['W2: the odds climb above the rung price with bloodlust, cool with heat, and the fence purse is printed per rung', () => {
+    const purses: Array<[MadchenOperationKind, number]> = [
+      ['sabotage', 55], ['bombing', 130], ['assassination', 270], ['kidnapping', 90],
+      ['arson', 110], ['garrison_turn', 190], ['spectacle_execution', 235],
+    ];
+    for (const [kind, purse] of purses) assert.equal(madchenOperationDef(kind).purse, purse, `${kind} pays ${purse} DA on a sealed deed`);
+    const base = blooded(campaign());
+    const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
+    const atPrice = madchenOperationReadiness(withBloodlust(base, 15), GIRL.id, 'sabotage', target.id);
+    assert.equal(atPrice.ok, true);
+    assert.equal(atPrice.chance, 0.62, 'at exactly the 15 bloodlust price, the odds are the printed base chance');
+    const above = madchenOperationReadiness(withBloodlust(base, 40), GIRL.id, 'sabotage', target.id);
+    assert.ok(Math.abs(above.chance - (0.62 + 25 * 0.004)) < 1e-9, 'each bloodlust point above the price adds 0.004 chance');
+    assert.ok(above.chance > atPrice.chance, 'a blood-drunk Mädchen has better odds, not worse');
+    const cooled = madchenOperationReadiness(withHeat(withBloodlust(base, 40), 40), GIRL.id, 'sabotage', target.id).chance;
+    assert.ok(Math.abs(cooled - (above.chance - 40 * 0.002)) < 1e-9, 'each heat point removes 0.002 chance');
+    assert.equal(madchenOperationReadiness(withBloodlust(base, 100), GIRL.id, 'sabotage', target.id).chance, 0.95, 'chance caps at 95');
+    assert.ok(Math.abs(madchenOperationReadiness(withBloodlust(base, 100), GIRL.id, 'kidnapping', target.id).chance - 0.9) < 1e-9, 'kidnapping: 0.58 + 80 points × 0.004 = 0.90');
+  }],
   ['E2: the shared heat lock 80 gates every hell op', () => {
   const base = blooded(campaign());
   const target = base.nations.find((n) => n.id !== 'imperium' && n.regulatorAlive)!;
@@ -595,7 +622,12 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(nation.infiltration, row.infiltration, `${row.kind} infiltration`);
     assert.equal(nation.garrisonPower, row.garrisonPower, `${row.kind} garrison`);
     assert.equal(nation.regulatorAlive, true, `${row.kind} does not kill the Regulator`);
-    assert.equal(s.dinarii, 1000 - row.cost, `${row.kind} coin`);
+    assert.equal(
+      s.dinarii,
+      1000 - row.cost + madchenOperationDef(row.kind).purse,
+      `${row.kind} coin: outlay minus the fence's purse on a sealed deed`
+    );
+    assert.ok(madchenOperationDef(row.kind).purse > 0, `${row.kind} has a purse`);
     assert.equal(madchenBloodlust(s.dynasty.heirs[0]), 100 - row.bloodCost, `${row.kind} bloodlust`);
     assert.equal(s.dynasty.heirs[0].madchen?.heat, row.heat, `${row.kind} heat`);
     assert.equal(madchenNotoriety(s.dynasty.heirs[0]), row.notoriety, `${row.kind} hell notoriety`);
@@ -830,7 +862,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('madchenOperations.test.ts — 20 cases', async () => {
+test('madchenOperations.test.ts — 21 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

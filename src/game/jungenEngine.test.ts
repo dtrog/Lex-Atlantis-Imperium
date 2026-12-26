@@ -78,11 +78,61 @@ const enrolled = (overrides: Partial<DynastyHeir> = {}, darkness = 0): CampaignS
   return darkness === 0 ? res.state : addJungenDarkness(res.state, overrides.id ?? 'heir_j', darkness);
 };
 
-/** Wave 116 — seal the four mind rites in order (the school's own drill). */
+/** Wave 118 — the sample proof the four rites now demand: a citizen, a prisoner, a slave, a mutagen. */
+const withRiteProofs = (state: CampaignState): CampaignState => ({
+  ...state,
+  dinarii: Math.max(state.dinarii ?? 0, 200),
+  prisoners: [
+    ...(state.prisoners ?? []),
+    {
+      id: 'prisoner_rite',
+      name: 'Rite Prisoner',
+      originNationId: 'lagoon',
+      originNationName: 'Lagoon',
+      source: 'raid' as const,
+      capturedCycle: 1,
+      infoValue: 40,
+      broken: false,
+    },
+  ],
+  slaves: [
+    ...(state.slaves ?? []),
+    {
+      id: 'slave_rite',
+      name: 'Rite Slave',
+      gender: 'male' as const,
+      origin: 'Market Auction',
+      capturedCycle: 1,
+      stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+      working: true,
+      health: 80,
+      workRate: 40,
+      rations: 'full' as const,
+    },
+  ],
+});
+
+/** Wave 116 — seal the four mind rites in order; Wave 118 makes each proof name a real target. */
 const withRites = (state: CampaignState, heirId = 'heir_j'): CampaignState => {
-  let s = state;
-  for (const kind of JUNGEN_RITE_ORDER) s = performJungenRite(s, heirId, kind).state;
-  return s;
+  const purse = state.dinarii;
+  let s = withRiteProofs(state);
+  const citizen = s.autonomousAgents[0];
+  assert.ok(citizen, 'the fixture has a citizen to name');
+  for (const kind of JUNGEN_RITE_ORDER) {
+    const proof =
+      kind === 'zersetzung'
+        ? { targetId: citizen.id, targetName: citizen.name }
+        : kind === 'torture'
+          ? { victimId: citizen.id, targetName: citizen.name }
+          : kind === 'interrogation'
+            ? { prisonerId: 'prisoner_rite', infoYield: 10 }
+            : { beastId: 'wolf', subjectId: 'slave_rite', subjectKind: 'slave' as const, mutagenId: 'mutagen_mild' };
+    const res = performJungenRite(s, heirId, kind, proof);
+    assert.equal(res.ok, true, res.message);
+    s = res.state;
+  }
+  // The drill is a fixture: the splice's purse cost is not what this test reads.
+  return { ...s, dinarii: purse };
 };
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
@@ -266,7 +316,36 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(checkJungenShadowSeizure(calm), calm, '84 is still below the ledge');
     let state = withHeirs([heir()]);
     state = enrollInJungen(state, 'heir_j').state;
-    state = addJungenDarkness(state, 'heir_j', 85);
+    // Wave 118 — seal the first three rites with real proof; the next unsealed rite (splicing) is not a
+    // thing a seizure may seal, so this case still reads the bare 25–50 drop.
+    const speaker = state.autonomousAgents[0];
+    assert.ok(speaker, 'the fixture has a citizen to name');
+    state = {
+      ...state,
+      prisoners: [
+        ...(state.prisoners ?? []),
+        {
+          id: 'prisoner_seize',
+          name: 'Seize Prisoner',
+          originNationId: 'lagoon',
+          originNationName: 'Lagoon',
+          source: 'raid' as const,
+          capturedCycle: 1,
+          infoValue: 40,
+          broken: false,
+        },
+      ],
+    };
+    for (const [kind, proof] of [
+      ['zersetzung', { targetId: speaker.id, targetName: speaker.name }],
+      ['torture', { victimId: speaker.id, targetName: speaker.name }],
+      ['interrogation', { prisonerId: 'prisoner_seize', infoYield: 10 }],
+    ] as const) {
+      const sealed = performJungenRite(state, 'heir_j', kind, proof);
+      assert.equal(sealed.ok, true, sealed.message);
+      state = sealed.state;
+    }
+    state = addJungenDarkness(state, 'heir_j', 85 - 18 - 12 - 15);
     state = { ...state, autonomousAgents: [] };
     const after = checkJungenShadowSeizure(state);
     const junge = after.dynasty.heirs[0];
@@ -280,7 +359,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(last?.cycle, after.cycle);
     assert.equal(last?.darknessDelta, darkness - 85);
     assert.ok((last?.targetName ?? '').length > 0, 'a victim was named');
-    assert.equal(junge.jungen?.operations?.length, 1, 'one seizure is one operation');
+    assert.equal(junge.jungen?.operations?.length, 4, 'three sealed rites and one seizure are four operations');
     assert.match(after.markusBriefing, /The shadow took him/);
     assert.ok((after.polityChronicle[0]?.headline ?? '').includes('The shadow took him'));
     assert.match(after.polityChronicle[0]?.body ?? '', /without your leave/);

@@ -7,12 +7,18 @@
  * citizens, the consort, her siblings and the household pets, each slain or
  * humiliated with the usual deed / relationship / heat / suspicion consequences.
  * When the rampage settles she graduates to Elite — the Fourth Blood — and her
- * `bloodRites.completed` is raised to 4.
+ * `bloodRites.completed` is raised to 4. Wave 118: the Fourth Blood alone is no
+ * longer the Elite mark — the seal is handed to `graduateMadchenIfReady`, the
+ * one doctrine gate (four drill cycles and four bloods). A girl short of four
+ * drills keeps the sealed Fourth Blood and waits for her remaining training
+ * cycles; a girl who has them graduates here and is paid the 30 DA purse under
+ * the `graduated` latch, exactly once.
  *
  * The draw is seeded (no `Math.random`), so a given campaign state always
  * rampages the same way; `opts.roll` overrides the master roll for tests.
  */
 import { hashUnit } from './madchenKeeper';
+import { graduateMadchenIfReady } from './madchenEngine';
 import { madchenBloodlust } from './madchenOperations';
 import { MADCHEN_RAMPAGE_BLOODLUST, madchenBloodRiteRecord } from './madchenBloodRites';
 import { recordDeed } from './deedsEngine';
@@ -162,8 +168,11 @@ export function runMadchenRampage(
     const victims = pickVictims(rampangePool(state, heir), master, seed);
     let next = state;
     for (const victim of victims) next = applyVictim(next, heir, victim);
-    // The Fourth Blood is the rampage's own resolution — not a drill and not a
-    // bout verdict. It carries the Elite mark but no separate graduation purse.
+    // The Fourth Blood is the rampage's own resolution — it seals the fourth
+    // blood and nothing more. Whether that earns the Elite mark (and the 30 DA
+    // graduation purse) is the doctrine gate's call: four drill cycles AND all
+    // four bloods. A girl still short of drills keeps her sealed blood and
+    // finishes her training; the graduated latch pays the purse exactly once.
     next = {
       ...next,
       dynasty: {
@@ -174,7 +183,6 @@ export function runMadchenRampage(
                 ...h,
                 madchen: {
                   ...h.madchen!,
-                  graduated: true,
                   bloodRites: { ...madchenBloodRiteRecord(h), completed: 4 },
                 },
               }
@@ -182,6 +190,7 @@ export function runMadchenRampage(
         ),
       },
     };
+    next = graduateMadchenIfReady(next, heir.id);
     state = next;
     rampages.push({ heirId: heir.id, heirName: heir.name, victims });
   }

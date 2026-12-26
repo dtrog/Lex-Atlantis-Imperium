@@ -8,6 +8,7 @@ import { LEGACY_SLAVE_SLOT_BASE } from './slaveIdentity';
 import { normalizeArenaRecord } from './arenaCircuitEngine';
 import { normalizeArenaSeason } from './arenaSeason';
 import { normalizeArenaWounds } from './arenaWounds';
+import { normalizeImperatorCull } from './imperatorCull';
 import { normalizeArenaTrialLedger } from './arenaTrial';
 import { normalizeVerdictHistory } from './verdictMemory';
 import { normalizeArenaCareers } from './arenaHonour';
@@ -46,6 +47,9 @@ import {
   ChanceryVeilRecord,
   DoctrinalOfficeId,
   ImperialLaw,
+  JungenCycleLedger,
+  SettledCycleDigest,
+  JungenLedgerSon,
   JungenMindRiteKind,
   JungenMindRiteRecord,
   JungenOperationRecord,
@@ -71,10 +75,12 @@ import { initialViceState } from './viceEngine';
 import { normalizeFamilyPsychiatrist } from './familyPsychiatrist';
 import {
   JUNGEN_DARKNESS_MAX,
+  JUNGEN_MAX_GANG,
   JUNGEN_PSYCHIATRIST_MAX_SESSIONS,
   JUNGEN_TRAINING_CYCLES,
 } from './jungenEngine';
 import {
+  JUNGEN_MISSION_GROUNDWORK_MAX,
   JUNGEN_MISSION_METHODS,
   JUNGEN_MISSION_PATRON_CLASSES,
   JUNGEN_MISSION_PERKS,
@@ -988,6 +994,10 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   imperialSuspicion: (value) => finiteNumber(value, 0),
   // Wave 107 — the hired family psychiatrist; missing on old saves stays undefined.
   familyPsychiatrist: (value) => normalizeFamilyPsychiatrist(value),
+  // Wave 134 — the Jungen cycle ledger the digest reads; absent on old saves.
+  jungenCycleLedger: (value) => normalizeJungenCycleLedger(value),
+  // Wave 146 — the settled digest the Jungen ledger panel can reopen after a cold load.
+  lastCycleDigest: (value) => normalizeSettledCycleDigest(value),
   // Debitum Cruentum — due-dated reprisals; empty for old saves.
   atrocityDebts: (value) =>
     Array.isArray(value)
@@ -1296,6 +1306,16 @@ const CAMPAIGN_FIELD_NORMALIZERS: Record<keyof CampaignState, CampaignFieldNorma
   // Context-dependent: the archive's `extraLaws` array is the fallback when an
   // old slot has no custom laws of its own. Handled after the registry pass.
   imperatorArenaFavor: (value) => finiteNumber(value, 0),
+  imperatorReplenishment: (value) => {
+    // Optional ledger for the Imperator's Voluntas. Legacy saves carry none,
+    // which reads as zero vetting and no recorded cycle.
+    if (!isRawRecord(value)) return { totalVetted: 0, lastCycle: null };
+    return {
+      totalVetted: Math.max(0, Math.floor(finiteNumber(value.totalVetted, 0))),
+      lastCycle: typeof value.lastCycle === 'number' && Number.isFinite(value.lastCycle) ? value.lastCycle : null,
+    };
+  },
+  imperatorCull: (value) => normalizeImperatorCull(value),
   markusAttention: (value) => {
     const raw = isRawRecord(value) ? value : {};
     const tierValue = finiteNumber(raw.tier, 0);
@@ -1581,9 +1601,116 @@ export function normalizeJungenMissionBoard(value: unknown): JungenMissionBoardR
       if (typeof n === 'number' && Number.isFinite(n)) patronFavours[key] = n;
     }
   }
-  return { cycle: boardCycle, offers, resolutions, perks, patronFavours };
+  // Wave 197 — the player's groundwork around a target is campaign state too:
+  // without this the save gate drops it on every autosave and the laid roll
+  // bonus vanishes at the next reload. Sanitise untrusted counts to 1..MAX.
+  const groundwork: Record<string, number> = {};
+  if (isRawRecord(value.groundwork)) {
+    for (const key of Object.keys(value.groundwork)) {
+      const n = value.groundwork[key];
+      if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) continue;
+      groundwork[key] = Math.min(JUNGEN_MISSION_GROUNDWORK_MAX, Math.max(1, Math.floor(n)));
+    }
+  }
+  return {
+    cycle: boardCycle,
+    offers,
+    resolutions,
+    perks,
+    patronFavours,
+    ...(Object.keys(groundwork).length > 0 ? { groundwork } : {}),
+  };
 }
 
+/**
+ * Wave 134 — repair the Jungen cycle ledger the digest reads: a malformed
+ * ledger is dropped (null, the save gate forbids undefined fields), counts are
+ * floored non-negative, and a heat
+ * record can never claim more charged than was billed.
+ */
+export function normalizeJungenCycleLedger(value: unknown): JungenCycleLedger | null {
+  if (!isRawRecord(value)) return null;
+  const count = (v: unknown): number => Math.max(0, Math.floor(finiteNumber(v, 0)));
+  const cycle = Math.floor(finiteNumber(value.cycle, -1));
+  if (!Number.isFinite(cycle) || cycle < 0) return null;
+  const heatRaw = isRawRecord(value.heat) ? value.heat : null;
+  const psychiatristRaw = isRawRecord(value.psychiatrist) ? value.psychiatrist : null;
+  let heat: JungenCycleLedger['heat'] | null = null;
+  if (heatRaw) {
+    const billed = count(heatRaw.billed);
+    heat = { billed, charged: Math.min(billed, count(heatRaw.charged)), cooled: count(heatRaw.cooled) };
+  }
+  const psychiatrist = psychiatristRaw
+    ? { sessions: count(psychiatristRaw.sessions), paid: count(psychiatristRaw.paid) }
+    : null;
+  // Wave 135 — the per-son split of the same bill. Untrusted: drop nameless or
+  // duplicate ids, clamp each figure, and never keep more than 64 sons.
+  const sonsRaw = Array.isArray(value.sons) ? value.sons : [];
+  const sons: JungenLedgerSon[] = [];
+  for (const entry of sonsRaw) {
+    if (!isRawRecord(entry)) continue;
+    const heirId = typeof entry.heirId === 'string' ? entry.heirId.trim() : '';
+    if (!heirId || sons.some((s) => s.heirId === heirId)) continue;
+    if (sons.length >= 64) break;
+    const sonHeatRaw = isRawRecord(entry.heat) ? entry.heat : null;
+    const sonPsychiatristRaw = isRawRecord(entry.psychiatrist) ? entry.psychiatrist : null;
+    const sonHeat = sonHeatRaw
+      ? (() => {
+          const billed = count(sonHeatRaw.billed);
+          return { billed, charged: Math.min(billed, count(sonHeatRaw.charged)), cooled: count(sonHeatRaw.cooled) };
+        })()
+      : null;
+    const sonPsychiatrist = sonPsychiatristRaw
+      ? { sessions: count(sonPsychiatristRaw.sessions), paid: count(sonPsychiatristRaw.paid) }
+      : null;
+    if (!sonHeat && !sonPsychiatrist) continue;
+    sons.push({
+      heirId,
+      ...(sonHeat ? { heat: sonHeat } : {}),
+      ...(sonPsychiatrist ? { psychiatrist: sonPsychiatrist } : {}),
+    });
+  }
+  if (!heat && !psychiatrist && sons.length === 0) return null;
+  return {
+    cycle,
+    ...(heat ? { heat } : {}),
+    ...(psychiatrist ? { psychiatrist } : {}),
+    ...(sons.length > 0 ? { sons } : {}),
+  };
+}
+
+/**
+ * Wave 146 — repair the last settled Cycle Ledger Digest the Jungen ledger
+ * panel reopens. Shape-only, bounded and non-throwing: a missing or malformed
+ * digest becomes null (the save gate forbids undefined fields).
+ */
+export function normalizeSettledCycleDigest(value: unknown): SettledCycleDigest | null {
+  if (!isRawRecord(value)) return null;
+  const cycle = Math.floor(finiteNumber(value.cycle, -1));
+  if (!Number.isFinite(cycle) || cycle < 0) return null;
+  const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+  const rows: { label: string; text: string }[] = [];
+  if (Array.isArray(value.rows)) {
+    for (const entry of value.rows) {
+      if (!isRawRecord(entry)) continue;
+      const label = clip(entry.label, 120);
+      const text = clip(entry.text, 60);
+      if (!label || !text) continue;
+      rows.push({ label, text });
+      if (rows.length >= 24) break;
+    }
+  }
+  const notes: string[] = [];
+  if (Array.isArray(value.notes)) {
+    for (const entry of value.notes) {
+      if (typeof entry !== 'string' || entry.length === 0) continue;
+      notes.push(entry.slice(0, 500));
+      if (notes.length >= 64) break;
+    }
+  }
+  if (rows.length === 0 && notes.length === 0) return null;
+  return { cycle, rows, notes };
+}
 
 /**
  * Wave 110 — repair the `jungen` block on a DynastyHeir. A legacy heir has no
@@ -1622,11 +1749,17 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
   }
   const interrogation = isRawRecord(rites.interrogation) ? rites.interrogation : null;
   if (interrogation && nonEmpty(interrogation.prisonerId)) {
+    const baseInfoYield = interrogation.baseInfoYield;
+    const yieldScale = interrogation.yieldScale;
     mindRites.interrogation = {
       sealed: booleanOr(interrogation.sealed, false),
       cycle: integer(interrogation.cycle, 0, Number.MAX_SAFE_INTEGER, 0),
       prisonerId: nonEmpty(interrogation.prisonerId),
       infoYield: Math.max(0, finiteNumber(interrogation.infoYield, 0)),
+      ...(typeof baseInfoYield === 'number' && Number.isFinite(baseInfoYield)
+        ? { baseInfoYield: Math.max(0, baseInfoYield) }
+        : {}),
+      ...(typeof yieldScale === 'number' && Number.isFinite(yieldScale) ? { yieldScale: Math.max(1, yieldScale) } : {}),
       ...(nonEmpty(interrogation.badCopHeirId) ? { badCopHeirId: nonEmpty(interrogation.badCopHeirId) } : {}),
     };
   }
@@ -1638,6 +1771,9 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
       beastId: nonEmpty(splicing.beastId),
       subjectId: nonEmpty(splicing.subjectId),
       mutagenId: nonEmpty(splicing.mutagenId),
+      ...(splicing.subjectKind === 'prisoner' || splicing.subjectKind === 'slave'
+        ? { subjectKind: splicing.subjectKind }
+        : {}),
     };
   }
 
@@ -1655,9 +1791,10 @@ export function normalizeJungenRecord(value: unknown): JungenRecord | undefined 
         : {}),
       ...(typeof op.heatDelta === 'number' && Number.isFinite(op.heatDelta) ? { heatDelta: op.heatDelta } : {}),
       ...(typeof op.detail === 'string' ? { detail: op.detail } : {}),
+      ...(typeof op.method === 'string' && op.method.length > 0 ? { method: op.method } : {}),
     }));
 
-  const gang = Array.from(new Set(stringArray(value.gang).filter((id) => id.length > 0)));
+  const gang = Array.from(new Set(stringArray(value.gang).filter((id) => id.length > 0))).slice(0, JUNGEN_MAX_GANG);
 
   const viceDoses: JungenViceDose[] = objectArray<RawRecord>(value.viceDoses)
     .filter((dose) => typeof dose.substance === 'string' && JUNGEN_VICE_SUBSTANCES.has(dose.substance))
@@ -1748,7 +1885,7 @@ export function normalizeCampaign(
     campaign.dynasty.heirs = campaign.dynasty.heirs.map((h) => {
       const gang = h.jungen?.gang;
       if (!Array.isArray(gang) || gang.length === 0) return h;
-      const cleaned = gang.filter((id) => id !== h.id && enrolledIds.has(id));
+      const cleaned = gang.filter((id) => id !== h.id && enrolledIds.has(id)).slice(0, JUNGEN_MAX_GANG);
       if (cleaned.length === gang.length) return h;
       return { ...h, jungen: { ...h.jungen!, gang: cleaned } };
     });

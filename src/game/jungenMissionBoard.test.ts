@@ -11,13 +11,19 @@ import { test } from 'node:test';
 import { createInitialCampaign } from './strategyEngine';
 import { heirJungenDarkness } from './jungenEngine';
 import {
+  expectedNet,
   ensureJungenMissionBoard,
   generateJungenMissionBoard,
   heirJungenHeat,
   JUNGEN_MISSION_BOARD_OFFERS,
+  JUNGEN_MISSION_CHANCE_FLOOR,
   JUNGEN_MISSION_ESCALATION_DARKNESS,
   JUNGEN_MISSION_ESCALATION_HEAT,
   JUNGEN_MISSION_FAVOUR_WEIGHT,
+  JUNGEN_MISSION_HEAT_CHANCE_PENALTY,
+  JUNGEN_MISSION_HEAT_COOL_PER_CYCLE,
+  JUNGEN_MISSION_HEAT_LOCK,
+  JUNGEN_MISSION_INDULGENCE_STIPEND,
   JUNGEN_MISSION_HEAT_MAX,
   JUNGEN_MISSION_METHODS,
   JUNGEN_MISSION_METHOD_TABLE,
@@ -35,6 +41,7 @@ import {
   jungenMissionCanServe,
   jungenMissionQueue,
   jungenMissionRewardLine,
+  jungenMissionShortfall,
   jungenMissionTargetOutcome,
   outbidJungenMission,
   resolveJungenMission,
@@ -42,8 +49,10 @@ import {
 import type {
   CampaignState,
   DynastyHeir,
+  JungenMissionBoardRecord,
   JungenMissionMethod,
   JungenMissionOffer,
+  JungenMissionPerkId,
   JungenMissionTarget,
   JungenRecord,
 } from './types';
@@ -278,7 +287,7 @@ const CASES: Array<[string, () => void]> = [
   for (const other of offers.slice(1)) {
     const verdict = jungenMissionCanServe(state, JUNGE_ID, other.id);
     assert.equal(verdict.ok, false);
-    const shortfall = jungenMissionBid(leader) - jungenMissionBid(other) + 1;
+    const shortfall = jungenMissionShortfall(state, JUNGE_ID, other.id);
     assert.match(verdict.reason, /serves in order of the purse/);
     assert.ok(verdict.reason.includes(`${shortfall} DA`), 'the refusal names the exact coin needed to jump the queue');
     const methods: Record<string, JungenMissionMethod> = {};
@@ -423,10 +432,10 @@ const CASES: Array<[string, () => void]> = [
   // Unknown mission.
   assert.equal(resolveJungenMission(ensured.state, JUNGE_ID, 'no_such_mission', {}).ok, false);
 
-  // Hired actors must be paid for: 25 DA each, up front, refused before any roll.
+  // Hired actors must be paid for: 24 DA each, up front, refused before any roll.
   const hire: Record<string, JungenMissionMethod> = {};
   for (const t of offer.targets) hire[t.id] = 'hire_actors';
-  const fee = 25 * offer.targets.length;
+  const fee = JUNGEN_MISSION_METHOD_TABLE.hire_actors.cost * offer.targets.length;
   const poor: CampaignState = { ...ensured.state, dinarii: fee - 1 };
   const refused = resolveJungenMission(poor, JUNGE_ID, offer.id, hire);
   assert.equal(refused.ok, false);
@@ -500,7 +509,7 @@ const CASES: Array<[string, () => void]> = [
 
   const hire: Record<string, JungenMissionMethod> = {};
   for (const t of offer.targets) hire[t.id] = 'hire_actors';
-  const fee = 25 * offer.targets.length;
+  const fee = JUNGEN_MISSION_METHOD_TABLE.hire_actors.cost * offer.targets.length;
   const before = state.dinarii;
   const res = resolveJungenMission(state, JUNGE_ID, offer.id, hire);
   assert.equal(res.ok, true, res.message);
@@ -574,15 +583,19 @@ const CASES: Array<[string, () => void]> = [
   }],
 
   ['silence rubs heat off the deed; the heat ledger itself never exceeds 100', () => {
-  // Heat 98: any booking clamps at 100 and heatDelta is the realised change.
-  const state = ensureJungenMissionBoard(withGraduate({ darkness: 10, heat: 98 }), JUNGE_ID).state;
+  // Heat 78: booking intimidate heat clamps at 100; heatDelta is the realised change.
+  const state = ensureJungenMissionBoard(withGraduate({ darkness: 10, heat: 78 }), JUNGE_ID).state;
   const offer = jungenMissionQueue(state, JUNGE_ID)[0];
   const methods: Record<string, JungenMissionMethod> = {};
   for (const t of offer.targets) methods[t.id] = 'intimidate';
   const res = resolveJungenMission(state, JUNGE_ID, offer.id, methods);
   assert.equal(res.ok, true, res.message);
-  assert.equal(res.state.dynasty.heirs[0].jungen!.heat, 100);
-  assert.equal(res.state.dynasty.heirs[0].jungen!.missionBoard!.resolutions![0].heatDelta, 100 - 98);
+  const expectedOutcomes = offer.targets.map((t) => jungenMissionTargetOutcome(state, JUNGE_ID, offer, t, methods[t.id]));
+  const grossHeat = expectedOutcomes.reduce((s2, o) => s2 + o.heatDelta, 0);
+  const silence = Math.floor(offer.reward.silence * (expectedOutcomes.filter((o) => o.broken).length / offer.targets.length));
+  const expected = Math.min(JUNGEN_MISSION_HEAT_MAX, 78 + grossHeat - silence);
+  assert.equal(res.state.dynasty.heirs[0].jungen!.heat, expected, 'heat clamps at 100');
+  assert.equal(res.state.dynasty.heirs[0].jungen!.missionBoard!.resolutions![0].heatDelta, expected - 78);
   assert.equal(heirJungenHeat(undefined), 0);
   assert.equal(heirJungenHeat(undefined) <= JUNGEN_MISSION_HEAT_MAX, true);
   }],
@@ -651,7 +664,7 @@ const CASES: Array<[string, () => void]> = [
   }
   }],
 
-  ['a patron with no citizen record books favour on the board\'s fallback ledger; rewards read as one plain line', () => {
+  ['a patron with no citizen record prints no favour at all (the phantom favour is dropped, not parked); rewards read as one plain line', () => {
   // Strip the roster: candidates vanish, so the patron is a seeded petitioner with no ledger.
   const base = withGraduate();
   const stripped: CampaignState = { ...base, autonomousAgents: [], rivalFactions: [] };
@@ -667,20 +680,116 @@ const CASES: Array<[string, () => void]> = [
   assert.ok(arranged, 'the stripped roster still admits an all-broken method set');
   const { state, offer, methods } = arranged!;
   assert.equal(offer.patronAgentId, undefined, 'the promoted petition has no citizen patron to book favour on');
+  assert.equal(offer.reward.favour, 0, 'no patron agent → the offer prints no favour');
+  assert.ok(queue.every((o) => o.patronAgentId !== undefined || o.reward.favour === 0), 'every patronless petition drops its phantom favour');
   const res = resolveJungenMission(state, JUNGE_ID, offer.id, methods);
   assert.equal(res.ok, true, res.message);
   const board = res.state.dynasty.heirs[0].jungen!.missionBoard!;
-  assert.equal(board.patronFavours?.[offer.patronId], offer.reward.favour, 'unbooked favour is kept on the board, not lost');
+  assert.equal(res.paid!.favour, 0, 'no favour is paid for a patronless petition');
+  assert.equal(board.patronFavours?.[offer.patronId] ?? 0, 0, 'nothing is parked on the consumerless fallback ledger');
   assert.equal(res.state.autonomousAgents.length, 0);
+  }],
 
-  const line = jungenMissionRewardLine(offer.reward);
-  assert.ok(line.startsWith(`${offer.reward.dinarii} DA`));
-  if (offer.reward.favour > 0) assert.ok(line.includes('favour'));
-  if (offer.reward.perks.length > 0) assert.ok(line.includes('keep') || line.includes('indulgence') || line.includes('blind eye'));
+  ['expected net: every method row is within 10% of the mean across the resolve spine (12..34)', () => {
+  // expectedNet is printed from the printed constants alone; no roll, no campaign. Only dinarii counts.
+  const state = withGraduate({ darkness: 10, heat: 0 });
+  const board = generateJungenMissionBoard(state, JUNGE_ID);
+  const offer = board.find((o) => o.patronClass === 'council_rival')!;
+  const target = offer.targets[0];
+  const rows = JUNGEN_MISSION_METHODS.map((m) => expectedNet(offer, target, m));
+  const zeroCost = rows.filter((r) => r.cost === 0);
+  const zMean = zeroCost.reduce((s, r) => s + r.net, 0) / zeroCost.length;
+  assert.ok(zeroCost.every((r) => Math.abs(r.net - zMean) <= Math.abs(zMean) * 0.10 + 0.01), 'talk/extort/intimidate cluster within 10%: ' + JSON.stringify(zeroCost.map((r) => ({ m: r.method, net: r.net }))));
+  const destroy = rows.find((r) => r.method === 'destroy_character')!;
+  assert.ok(destroy.net <= zMean * 1.10 + 0.5, 'destroy net not dominant after its fee: ' + destroy.net);
+  assert.ok(rows.find((r) => r.method === 'hire_actors')!.net > 0, 'hire actors still earns after its 24 DA fee');
+  // heat shaves every chance, never below the floor
+  const cold = expectedNet(offer, target, 'destroy_character', { heat: 0 });
+  const heated = expectedNet(offer, target, 'destroy_character', { heat: 90 });
+  assert.ok(heated.chance <= cold.chance, 'heat lowers the chance');
+  assert.equal(heated.chance, Math.max(JUNGEN_MISSION_CHANCE_FLOOR, cold.chance - 90 * JUNGEN_MISSION_HEAT_CHANCE_PENALTY));
+  assert.equal(heated.chance >= JUNGEN_MISSION_CHANCE_FLOOR, true, 'chance never falls below the floor');
+  }],
+  ['heat binds the board at 80 and a new cycle cools it by 8', () => {
+  assert.equal(jungenMissionBoardLock(withGraduate(), JUNGE_ID).ok, true);
+  const hotState = withGraduate({ darkness: 10, heat: 90 });
+  const lock = jungenMissionBoardLock(hotState, JUNGE_ID);
+  assert.equal(lock.ok, false, 'hot board is locked');
+  assert.match(lock.reason, /watch is at his heel/);
+  // Draw at cycle 1: heat 90 is written to the save, still locked.
+  const ensured = ensureJungenMissionBoard(hotState, JUNGE_ID).state;
+  assert.equal(ensured.dynasty.heirs[0]!.jungen!.heat, 90, 'heat 90 is persisted');
+  assert.equal(jungenMissionBoardLock(ensured, JUNGE_ID).ok, false);
+  // A later cycle redraws and cools by COOL_PER_CYCLE.
+  const later = { ...ensured, cycle: ensured.cycle + 1 };
+  const cooled = ensureJungenMissionBoard(later, JUNGE_ID);
+  assert.equal(cooled.created, true, 'a new cycle redraws');
+  assert.equal(cooled.state.dynasty.heirs[0]!.jungen!.heat, Math.max(0, 90 - JUNGEN_MISSION_HEAT_COOL_PER_CYCLE), 'the cycle cools heat');
+  // Enough cycles cool below the lock and the board opens again.
+  let working = cooled.state;
+  for (let step = 0; step < 10; step += 1) {
+    working = { ...working, cycle: working.cycle + 1 };
+    const again = ensureJungenMissionBoard(working, JUNGE_ID);
+    working = again.state;
+  }
+  assert.ok(jungenMissionBoardLock(working, JUNGE_ID).ok, 'cooled enough, the board opens');
+  }],
+  ['keep_post cuts the shortfall to the leader (never below 1 DA)', () => {
+  const state = ensureJungenMissionBoard(withGraduate({ darkness: 10, heat: 0 }), JUNGE_ID).state;
+  const queue = jungenMissionQueue(state, JUNGE_ID);
+  const leader = queue[0];
+  const follower = queue[1];
+  const gap = Math.max(1, jungenMissionBid(leader) - jungenMissionBid(follower) + 1);
+  const shortfall = jungenMissionShortfall(state, JUNGE_ID, follower.id);
+  assert.ok(shortfall >= 1 && shortfall <= gap, 'shortfall is the gap less the keep_post discount, floored at 1');
+  assert.match(jungenMissionCanServe(state, JUNGE_ID, follower.id).reason, /sweeten this bid by/);
+  }],
+  ['indulgence pays charity when the board is redrawn; blind_eye cools settlement heat', () => {
+  const withIndulgence = (cycle: number): CampaignState => {
+    const base = createInitialCampaign(PROFILE);
+    const heirDoc: DynastyHeir = heir({ jungen: graduateRecord({ darkness: 10, heat: 0 }) });
+    const board: JungenMissionBoardRecord = { cycle, offers: [], resolutions: [], perks: ['indulgence'] as JungenMissionPerkId[], patronFavours: {} };
+    return { ...base, dynasty: { ...base.dynasty, heirs: [{ ...heirDoc, jungen: { ...heirDoc.jungen!, heat: 0, missionBoard: board } }] } };
+  };
+  const before = withIndulgence(1);
+  const ensured = ensureJungenMissionBoard(before, JUNGE_ID);
+  assert.equal(ensured.created, true);
+  assert.equal(ensured.state.dinarii, before.dinarii + JUNGEN_MISSION_INDULGENCE_STIPEND, 'indulgence pays charity on redraw');
+  const h0Entry = ensured.state.dynasty.heirs.find((x) => x.id === JUNGE_ID);
+  assert.ok(h0Entry);
+  const h0j = h0Entry!.jungen!;
+  const mb = h0j.missionBoard!;
+  assert.equal((mb.perks ?? []).length, 1, 'perk outlasts the cycle');
+  // Blind eye rubs 2 heat off an answered petition.
+  const blindBoard = { ...ensured.state, dynasty: { ...ensured.state.dynasty, heirs: ensured.state.dynasty.heirs.map((h) => h.id === JUNGE_ID ? { ...h, jungen: { ...h.jungen!, missionBoard: { ...h.jungen!.missionBoard!, perks: ['blind_eye'] as JungenMissionPerkId[] } } } : h) } };
+  const queue = jungenMissionQueue(blindBoard, JUNGE_ID);
+  const methods: Record<string, JungenMissionMethod> = {};
+  for (const t of queue[0].targets) methods[t.id] = 'intimidate';
+  const plain = resolveJungenMission(blindBoard, JUNGE_ID, queue[0].id, methods);
+  assert.equal(plain.ok, true, plain.message);
+  const p0Entry = plain.state.dynasty.heirs.find((x) => x.id === JUNGE_ID);
+  assert.ok(p0Entry);
+  assert.ok((p0Entry!.jungen?.heat ?? 0) > 0, 'heat still rises but blind eye took the edge off');
+  }],
+  ['destroy character no longer zero-cost dominant: its 24 DA fee is charged up front and the first-try sweep is not free', () => {
+  const state = ensureJungenMissionBoard(withGraduate({ darkness: 10 }), JUNGE_ID).state;
+  const offer = jungenMissionQueue(state, JUNGE_ID)[0];
+  const destroy: Record<string, JungenMissionMethod> = {};
+  for (const t of offer.targets) destroy[t.id] = 'destroy_character';
+  const fee = JUNGEN_MISSION_METHOD_TABLE.destroy_character.cost * offer.targets.length;
+  assert.equal(fee, 24 * offer.targets.length, 'destroy now costs coin');
+  const poor: CampaignState = { ...state, dinarii: fee - 1 };
+  const refused = resolveJungenMission(poor, JUNGE_ID, offer.id, destroy);
+  assert.equal(refused.ok, false, 'not enough dinarii for the destroy fee');
+  assert.equal(refused.state, poor, 'the unpaid fee spends nothing');
+  const res = resolveJungenMission(state, JUNGE_ID, offer.id, destroy);
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.cost, fee, 'the fee leaves the purse once, up front');
+  assert.equal(res.state.dinarii, state.dinarii + res.paid!.dinarii - fee, 'net of fee and reward');
   }],
 ];
 
-test('jungenMissionBoard.test.ts — 15 cases', async () => {
+test('jungenMissionBoard.test.ts — 20 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

@@ -125,7 +125,6 @@ export function computeStructuralSceneKey(
   officeTitle: string,
 ): string {
   const agentsKey = campaign.autonomousAgents
-    .slice(0, 7)
     .map((a) => `${a.id}|${a.role}|${a.name}|${a.officeTitle}`)
     .join(';');
 
@@ -147,7 +146,6 @@ export function computeStructuralSceneKey(
   const gender = campaign.profile.gender === 'female' ? 'female' : 'male';
   const slavesKey = campaign.slaves
     .filter((slave) => slave.health > 0)
-    .slice(0, 2)
     .map((slave) => `${slave.id}|${slave.name}|${slave.gender}`)
     .join(';');
   const activeRetinueKey = [
@@ -1001,6 +999,12 @@ export class BarbarianFrontierSimulator {
 export interface CitizenPatrolInput {
   index: number;
   elapsed: number;
+  /**
+   * How many citizens the council ring currently holds. Omitted = the legacy
+   * 7-seat Curia arc. With N seats the arc is spaced evenly so everyone has
+   * their own place; seats 0..6 of a count of 7 land exactly on the old angles.
+   */
+  count?: number;
 }
 
 export interface PatrolPose {
@@ -1016,7 +1020,7 @@ export function computeCitizenPatrolPose(
   input: CitizenPatrolInput,
   out?: PatrolPose,
 ): PatrolPose {
-  const baseAngle = ((input.index - 3) / 6) * Math.PI * 0.95;
+  const baseAngle = citizenPatrolArcAngle(input.index, input.count);
   const cycle = (input.elapsed * 0.32 + input.index * 0.73) % (Math.PI * 2);
   const strollWave = Math.sin(cycle);
   // Periodically pause in council deliberation facing the BFT Core at (-10.2, -3.5)
@@ -1048,6 +1052,22 @@ export function computeCitizenPatrolPose(
     yaw,
     state: moving ? 'move' : 'idle',
   };
+}
+
+/**
+ * The council ring angle for seat index in a crowd of count. The front arc
+ * (±0.475π) is the historical 7-seat Curia line-up and stays byte-identical
+ * for seven; larger populations widen the fan just enough to fit (capped at
+ * ±0.75π so nobody is pushed behind the columns into the apse wall).
+ */
+export function citizenPatrolArcAngle(index: number, count?: number): number {
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0;
+  const rawCount = count === undefined ? 7 : count;
+  const safeCount = Number.isFinite(rawCount) ? Math.max(1, Math.floor(rawCount)) : 7;
+  if (safeCount === 1) return 0;
+  const halfSpan = Math.min(Math.PI * 0.75, Math.PI * 0.475 * (safeCount / 7));
+  const clampedIndex = Math.min(safeIndex, safeCount - 1);
+  return -halfSpan + (2 * halfSpan * clampedIndex) / (safeCount - 1);
 }
 
 export function computeSpousePatrolPose(
@@ -1196,11 +1216,28 @@ export class NpcCrowdController {
 
   constructor(maxCitizens = 7, maxHeirs = 4) {
     this.citizenPoses = Array.from({ length: maxCitizens }, (_, idx) =>
-      computeCitizenPatrolPose({ index: idx, elapsed: 0 }),
+      computeCitizenPatrolPose({ index: idx, elapsed: 0, count: maxCitizens }),
     );
     this.heirPoses = Array.from({ length: maxHeirs }, (_, idx) =>
       computeHeirCourtyardPose(idx, 0, false),
     );
+  }
+
+  /**
+   * Grow the council ring so every living citizen has a pose. Never shrinks:
+   * dropped citizens simply stop being updated (update() clamps to the count).
+   */
+  ensureCitizens(count: number): number {
+    const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+    if (safeCount > this.citizenPoses.length) {
+      // Re-seat the WHOLE ring at the new count: a half-old, half-new arc
+      // would leave clumps and gaps where the 7-seat formula met the wider one.
+      this.citizenPoses.length = 0;
+      for (let index = 0; index < safeCount; index += 1) {
+        this.citizenPoses.push(computeCitizenPatrolPose({ index, elapsed: 0, count: safeCount }));
+      }
+    }
+    return this.citizenPoses.length;
   }
 
   update(
@@ -1209,10 +1246,13 @@ export class NpcCrowdController {
     heirMartialFlags: readonly boolean[],
   ): void {
     const safeElapsed = Number.isFinite(elapsed) ? elapsed : 0;
-    const cCount = Math.min(this.citizenPoses.length, Math.max(0, citizenCount));
+    const requested = Number.isFinite(citizenCount) ? Math.max(0, Math.floor(citizenCount)) : 0;
+    // Auto-grow: the ring seats every living citizen (no silent 7-seat cap).
+    if (requested > this.citizenPoses.length) this.ensureCitizens(requested);
+    const cCount = Math.min(this.citizenPoses.length, requested);
     for (let i = 0; i < cCount; i++) {
       computeCitizenPatrolPose(
-        { index: i, elapsed: safeElapsed },
+        { index: i, elapsed: safeElapsed, count: cCount },
         this.citizenPoses[i],
       );
     }

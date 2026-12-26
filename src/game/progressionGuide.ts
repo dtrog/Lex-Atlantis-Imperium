@@ -15,6 +15,7 @@ import type {
   ActiveTheater,
   CampaignState,
   DoctrinalOfficeId,
+  DynastyHeir,
   ProgressionStage,
 } from './types';
 import { canPerformAction } from './actionGating';
@@ -27,7 +28,7 @@ import {
   currentCivicRole,
 } from './civicRoleEngine';
 import { civicInstrumentForRole } from './civicInstruments';
-import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
+import { hasMadchenPotential, MADCHEN_POTENTIAL, MADCHEN_TRAINING_CYCLES } from './madchenEngine';
 import { nextMadchenBloodRite } from './madchenBloodRites';
 import {
   MADCHEN_OPERATIONS,
@@ -35,8 +36,14 @@ import {
   madchenOperationReadiness,
 } from './madchenOperations';
 import { arenaTrialPending } from './arenaTrial';
-import { hasJungenPotential } from './jungenEngine';
-import { JUNGEN_RITE_LABELS, jungenGraduationHint, jungenRiteSteps, nextJungenRite } from './jungenBoardUi';
+import { hasJungenPotential, JUNGEN_POTENTIAL } from './jungenEngine';
+import {
+  JUNGEN_RITE_LABELS,
+  jungenBoardView,
+  jungenGraduationHint,
+  jungenRiteSteps,
+  nextJungenRite,
+} from './jungenBoardUi';
 
 /** In-page targets a guided CTA can scroll to once its theater has mounted. */
 export type GuideAnchor =
@@ -397,6 +404,288 @@ function nextEliteMadchenGuide(campaign: CampaignState): EliteMadchenGuide | und
   };
 }
 
+/**
+ * Wave 118 — why a daughter cannot enter the Atlantis Mädchen. Returns null
+ * for sons, for girls already enrolled, and for girls who meet the grit bar,
+ * so a household can repeat the engine's own sentence on the heir's card.
+ */
+export function getMadchenIneligibilityReason(heir: DynastyHeir): string | null {
+  if (heir.gender !== 'female' || heir.madchen?.enrolled) return null;
+  const verdict = hasMadchenPotential(heir);
+  return verdict.potential ? null : verdict.reason;
+}
+
+/**
+ * Wave 118 — the two schools each get their own Stage-4 slot. A mixed house
+ * holds both at once (a drilling daughter and a son waiting for the rites),
+ * and a house with only daughters still hears that the Atlantis Jungen exists.
+ * A slot is null when that school has nothing left to say (no such child yet
+ * is a hint step, not null).
+ */
+export interface SchoolGuideSlots {
+  madchen: GuidedNextStep | null;
+  jungen: GuidedNextStep | null;
+}
+
+interface SchoolSlot {
+  step: GuidedNextStep | null;
+  /** True only when the slot names something the player can do right now. */
+  actionable: boolean;
+}
+
+function domusGuideStep(
+  fields: Pick<GuidedNextStep, 'title' | 'detail' | 'cta' | 'anchor'> & { politySubTab?: PolitySubTabId },
+): GuidedNextStep {
+  return {
+    stage: 'domus',
+    stageNumber: 4,
+    totalStages: 5,
+    stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
+    theater: 'polity',
+    ...fields,
+  };
+}
+
+function madchenSchoolSlot(campaign: CampaignState, heirs: DynastyHeir[]): SchoolSlot {
+  const drilling = heirs.find((heir) => heir.madchen?.enrolled && !heir.madchen.graduated);
+  if (drilling) {
+    const cycles = Math.min(
+      MADCHEN_TRAINING_CYCLES,
+      Math.max(0, drilling.madchen?.trainingCycles ?? 0),
+    );
+    if (cycles >= MADCHEN_TRAINING_CYCLES) {
+      const nextRite = nextMadchenBloodRite(drilling);
+      const requirements = nextRite
+        ? nextRite.requirements.map((r) => `${r.label} ${r.current}/${r.required}`).join(' · ')
+        : 'All four bloods are sealed.';
+      return {
+        actionable: true,
+        step: domusGuideStep({
+          title: nextRite
+            ? `${drilling.name}: seal the ${nextRite.title} to become Elite — ${nextRite.charge}`
+            : `${drilling.name}: seal her Elite rank`,
+          detail:
+            `She has finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills, but drills alone do not make a Mädchen Elite. ` +
+            (nextRite
+              ? `${nextRite.charge} Current mission: ${requirements}. `
+              : 'All four bloods are sealed; close her training cycle to claim the Elite mark. ') +
+            'Seal the First Blood in the Ludi Unterkind bout, then each named rite bout; her near-berserk rampage is the Fourth Blood.',
+          cta: 'Open the Blood Rite Missions',
+          politySubTab: 'lineage',
+          anchor: 'madchen-blood-rites',
+        }),
+      };
+    }
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title: 'The Mädchen are drilling',
+        detail:
+          `${drilling.name} is at the Atlantis Mädchen camp (${cycles}/${MADCHEN_TRAINING_CYCLES} drills). ` +
+          'Cross another cycle to continue her training, or open her heir card to choose her training focus and follow the drill.',
+        cta: 'Open the Heir Card',
+        politySubTab: 'lineage',
+        anchor: 'domus-heir-card',
+      }),
+    };
+  }
+  const eliteGuide = nextEliteMadchenGuide(campaign);
+  if (eliteGuide) {
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title:
+          eliteGuide.bloodBlocked
+            ? `${eliteGuide.heirName}: hunger still rising — ${eliteGuide.label} ${eliteGuide.targetName}`
+            : `${eliteGuide.heirName} · Elite — ${eliteGuide.label} ${eliteGuide.targetName}`,
+        detail:
+          (eliteGuide.bloodBlocked
+            ? `${eliteGuide.reason} Her hunger rises each cycle — and every later arena win adds to it, while covert work spends it. `
+            : `${eliteGuide.reason}. `) +
+          'Open the Mädchen Dossier under Polity → Domus & Lineage for sabotage, bombing and assassination.',
+        cta: 'Open the Mädchen Dossier',
+        politySubTab: 'lineage',
+        anchor: 'madchen-operations-panel',
+      }),
+    };
+  }
+  const eligible = heirs.find((heir) => !heir.madchen?.enrolled && hasMadchenPotential(heir).potential);
+  if (eligible) {
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title: 'Send her to the Atlantis Mädchen',
+        detail:
+          `${eligible.name} has the grit for the Atlantis Mädchen. Open her heir card under Polity → Domus & Lineage ` +
+          'and send her to the training camps — four drills and four sealed bloods make her Mädchen · Elite. Choose her training focus there (Gladius, Silence, Venom or Beastmastery).',
+        cta: 'Open Her Heir Card',
+        politySubTab: 'lineage',
+        anchor: 'domus-heir-card',
+      }),
+    };
+  }
+  const blockedDaughter = heirs.find((heir) => getMadchenIneligibilityReason(heir) !== null);
+  if (blockedDaughter) {
+    const reason = getMadchenIneligibilityReason(blockedDaughter) ?? '';
+    return {
+      actionable: false,
+      step: domusGuideStep({
+        title: `${blockedDaughter.name}: not yet of the Mädchen — ${reason}`,
+        detail:
+          `${reason} The Atlantis Mädchen take daughters whose grit (might + agility + resilience) reaches ${MADCHEN_POTENTIAL}. ` +
+          'Open her heir card to tutor her; the same sentence is printed on the card beside her grit.',
+        cta: 'Open Her Heir Card',
+        politySubTab: 'lineage',
+        anchor: 'domus-heir-card',
+      }),
+    };
+  }
+  if (heirs.some((heir) => heir.gender === 'female')) return { actionable: false, step: null };
+  return {
+    actionable: false,
+    step: domusGuideStep({
+      title: 'The Atlantis Mädchen await a daughter',
+      detail:
+        `The Atlantis Mädchen take daughters whose grit (might + agility + resilience) reaches ${MADCHEN_POTENTIAL}. ` +
+        'This house has no daughter yet — the firstborn child is a daughter. A son may enter the Concilium Umbrae instead.',
+      cta: 'Open Domus & Lineage',
+      politySubTab: 'lineage',
+    }),
+  };
+}
+
+function jungenSchoolSlot(campaign: CampaignState, heirs: DynastyHeir[]): SchoolSlot {
+  const graduate = heirs.find((heir) => heir.jungen?.enrolled && heir.jungen.graduated);
+  if (graduate) {
+    const board = jungenBoardView(campaign, graduate.id);
+    if (!board.boardDrawn) {
+      return {
+        actionable: true,
+        step: domusGuideStep({
+          title: `${graduate.name} is Junge · Elite — draw the mission board for cycle ${campaign.cycle}`,
+          detail:
+            'Open the Jungen Mission Board under Polity → Domus & Lineage and press “Draw the board”. Four petitions are then dealt for the cycle; ' +
+            'the purse decides the queue (outbid a rival petition to jump ahead), then choose a method for ' +
+            'every target and answer the leading petition. Resolve the board before the cycle turns.',
+          cta: 'Open the Jungen Mission Board',
+          politySubTab: 'lineage',
+          anchor: 'jungen-mission-board',
+        }),
+      };
+    }
+    if (board.total > 0 && board.resolvedCount >= board.total) {
+      return {
+        actionable: true,
+        step: domusGuideStep({
+          title: `${graduate.name} · Elite — the board is answered for cycle ${campaign.cycle}`,
+          detail:
+            'Every petition on this cycle’s Jungen Mission Board is resolved. Cross another cycle to deal a fresh board, or open the board to review the resolutions and the purse.',
+          cta: 'Open the Jungen Mission Board',
+          politySubTab: 'lineage',
+          anchor: 'jungen-mission-board',
+        }),
+      };
+    }
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title: `${graduate.name} is Junge · Elite — answer a petition on the mission board`,
+        detail:
+          'Open the Jungen Mission Board under Polity → Domus & Lineage. The board is drawn for this cycle: four petitions, ' +
+          'and the purse decides the queue (outbid a rival petition to jump ahead), then choose a method for ' +
+          'every target and answer the leading petition. Resolve the board before the cycle turns.',
+        cta: 'Open the Jungen Mission Board',
+        politySubTab: 'lineage',
+        anchor: 'jungen-mission-board',
+      }),
+    };
+  }
+  const drillingJunge = heirs.find((heir) => heir.jungen?.enrolled && !heir.jungen.graduated);
+  if (drillingJunge) {
+    const nextRite = nextJungenRite(drillingJunge);
+    const steps = jungenRiteSteps(drillingJunge);
+    const sealed = steps.filter((step) => step.sealed).length;
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title: nextRite
+          ? `${drillingJunge.name}: seal the ${JUNGEN_RITE_LABELS[nextRite]} rite for the Atlantis Jungen`
+          : `${drillingJunge.name}: all four Jungen rites sealed — finish the drills`,
+        detail:
+          `${drillingJunge.name} is of the Atlantis Jungen (${sealed}/4 mind rites sealed). ` +
+          (nextRite
+            ? `The rites are sealed in order: Zersetzung → torture → interrogation → splicing. Seal the ${JUNGEN_RITE_LABELS[nextRite]} rite next — read its brief in the Jungen Panel, choose its target, and the seal raises his darkness. `
+            : 'Seal the next rite in order from the Jungen Panel; each one raises his darkness. ') +
+          `${jungenGraduationHint(drillingJunge) ?? ''} Four drills and all four rites make him Junge · Elite.`,
+        cta: 'Open the Jungen Panel',
+        politySubTab: 'lineage',
+        anchor: 'jungen-panel',
+      }),
+    };
+  }
+  const eligibleJunge = heirs.find((heir) => !heir.jungen?.enrolled && hasJungenPotential(heir).potential);
+  if (eligibleJunge) {
+    return {
+      actionable: true,
+      step: domusGuideStep({
+        title: 'Send him to the Atlantis Jungen',
+        detail:
+          `${eligibleJunge.name} has the mind for the Atlantis Jungen. Open his heir card under Polity → Domus & Lineage ` +
+          'and enrol him in the Concilium Umbrae — four drills and four mind rites (Zersetzung, torture, interrogation, splicing) make him Junge · Elite.',
+        cta: 'Open the Jungen Panel',
+        politySubTab: 'lineage',
+        anchor: 'jungen-panel',
+      }),
+    };
+  }
+  const blockedSon = heirs.find(
+    (heir) => heir.gender === 'male' && !heir.jungen?.enrolled && !hasJungenPotential(heir).potential,
+  );
+  if (blockedSon) {
+    const verdict = hasJungenPotential(blockedSon);
+    return {
+      actionable: false,
+      step: domusGuideStep({
+        title: `${blockedSon.name}: not yet of the Jungen — ${verdict.reason}`,
+        detail:
+          `${verdict.reason} The Atlantis Jungen take sons whose intellect + cunning reaches ${JUNGEN_POTENTIAL}. ` +
+          'Open his heir card to tutor him; the same sentence is printed beside his mind on the card.',
+        cta: 'Open the Jungen Panel',
+        politySubTab: 'lineage',
+        anchor: 'jungen-panel',
+      }),
+    };
+  }
+  if (heirs.some((heir) => heir.gender === 'male')) return { actionable: false, step: null };
+  return {
+    actionable: false,
+    step: domusGuideStep({
+      title: 'The Atlantis Jungen await a son',
+      detail:
+        `The Atlantis Jungen take sons whose intellect + cunning reaches ${JUNGEN_POTENTIAL}. ` +
+        `This house has no son yet — a second child is a son. Until he is of age, the Atlantis Mädchen take daughters of grit ${MADCHEN_POTENTIAL}.`,
+      cta: 'Open Domus & Lineage',
+      politySubTab: 'lineage',
+    }),
+  };
+}
+
+/**
+ * Wave 118 — both school slots at once for a Stage-4 house (after the spouse
+ * and heir steps are cleared). Each slot is independent of the other school.
+ */
+export function getSchoolGuideSlots(campaign: CampaignState): SchoolGuideSlots {
+  const empty: SchoolGuideSlots = { madchen: null, jungen: null };
+  if (deriveProgressionStage(campaign) !== 'domus') return empty;
+  const hasSpouse = Boolean(campaign.dynasty?.spouseAgentId || campaign.dynasty?.spouseName);
+  const heirs = campaign.dynasty?.heirs ?? [];
+  if (!hasSpouse || heirs.length === 0) return empty;
+  return {
+    madchen: madchenSchoolSlot(campaign, heirs).step,
+    jungen: jungenSchoolSlot(campaign, heirs).step,
+  };
+}
+
 export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
   const stage = deriveProgressionStage(campaign);
 
@@ -624,152 +913,14 @@ export function getGuidedNextStep(campaign: CampaignState): GuidedNextStep {
         politySubTab: 'lineage',
       };
     }
-    const drilling = heirs.find((heir) => heir.madchen?.enrolled && !heir.madchen.graduated);
-    if (drilling) {
-      const cycles = Math.min(
-        MADCHEN_TRAINING_CYCLES,
-        Math.max(0, drilling.madchen?.trainingCycles ?? 0),
-      );
-      if (cycles >= MADCHEN_TRAINING_CYCLES) {
-        const nextRite = nextMadchenBloodRite(drilling);
-        const requirements = nextRite
-          ? nextRite.requirements.map((r) => `${r.label} ${r.current}/${r.required}`).join(' · ')
-          : 'All four bloods are sealed.';
-        return {
-          stage,
-          stageNumber: 4,
-          totalStages: 5,
-          stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-          title: nextRite
-            ? `${drilling.name}: seal the ${nextRite.title} to become Elite — ${nextRite.charge}`
-            : `${drilling.name}: seal her Elite rank`,
-          detail:
-            `She has finished ${MADCHEN_TRAINING_CYCLES}/${MADCHEN_TRAINING_CYCLES} drills, but drills alone do not make a Mädchen Elite. ` +
-            (nextRite
-              ? `${nextRite.charge} Current mission: ${requirements}. `
-              : 'All four bloods are sealed; close her training cycle to claim the Elite mark. ') +
-            'Seal the First Blood in the Ludi Unterkind bout, then each named rite bout; her near-berserk rampage is the Fourth Blood.',
-          cta: 'Open the Blood Rite Missions',
-          theater: 'polity',
-          politySubTab: 'lineage',
-          anchor: 'madchen-blood-rites',
-        };
-      }
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title: 'The Mädchen are drilling',
-        detail:
-          `${drilling.name} is at the Atlantis Mädchen camp (${cycles}/${MADCHEN_TRAINING_CYCLES} drills). ` +
-          'Cross another cycle to continue her training, or open her heir card to follow the drill.',
-        cta: 'Open the Heir Card',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'domus-heir-card',
-      };
-    }
-    const eliteGuide = nextEliteMadchenGuide(campaign);
-    if (eliteGuide) {
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title:
-          eliteGuide.bloodBlocked
-            ? `${eliteGuide.heirName}: hunger still rising — ${eliteGuide.label} ${eliteGuide.targetName}`
-            : `${eliteGuide.heirName} · Elite — ${eliteGuide.label} ${eliteGuide.targetName}`,
-        detail:
-          (eliteGuide.bloodBlocked
-            ? `${eliteGuide.reason} Her hunger rises with each cycle — the arena only eases it. `
-            : `${eliteGuide.reason}. `) +
-          'Open the Mädchen Dossier under Polity → House & Lineage for sabotage, bombing and assassination.',
-        cta: 'Open the Mädchen Dossier',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'madchen-operations-panel',
-      };
-    }
-    const eligible = heirs.find((heir) => !heir.madchen?.enrolled && hasMadchenPotential(heir).potential);
-    if (eligible) {
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title: 'Send her to the Atlantis Mädchen',
-        detail:
-          `${eligible.name} has the grit for the Atlantis Mädchen. Open her heir card under House & Lineage ` +
-          'and send her to the training camps — four drills make a Mädchen.',
-        cta: 'Open Her Heir Card',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'domus-heir-card',
-      };
-    }
-    // ── Wave 116 — the Atlantis Jungen ('shadow school'): rites → Elite → mission board ──
-    const graduateJunge = heirs.find((heir) => heir.jungen?.enrolled && heir.jungen.graduated);
-    if (graduateJunge) {
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title: `${graduateJunge.name} is Junge · Elite — answer a petition on the mission board`,
-        detail:
-          'Open the Jungen Mission Board under Polity → House & Lineage. Four petitions wait each cycle; ' +
-          'the purse decides the queue (outbid a rival petition to jump ahead), then choose a method for ' +
-          'every target and answer the leading petition. Resolve the board before the cycle turns.',
-        cta: 'Open the Jungen Mission Board',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'jungen-mission-board',
-      };
-    }
-    const drillingJunge = heirs.find((heir) => heir.jungen?.enrolled && !heir.jungen.graduated);
-    if (drillingJunge) {
-      const nextRite = nextJungenRite(drillingJunge);
-      const steps = jungenRiteSteps(drillingJunge);
-      const sealed = steps.filter((step) => step.sealed).length;
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title: nextRite
-          ? `${drillingJunge.name}: seal the ${JUNGEN_RITE_LABELS[nextRite]} rite for the Atlantis Jungen`
-          : `${drillingJunge.name}: all four Jungen rites sealed — finish the drills`,
-        detail:
-          `${drillingJunge.name} is of the Atlantis Jungen (${sealed}/4 mind rites sealed). ` +
-          (nextRite
-            ? `The rites are sealed in order: Zersetzung → torture → interrogation → splicing. Seal the ${JUNGEN_RITE_LABELS[nextRite]} rite next — each one raises his darkness. `
-            : 'Seal the next rite in order from the Jungen Panel; each one raises his darkness. ') +
-          `${jungenGraduationHint(drillingJunge) ?? ''} Four drills and all four rites make him Junge · Elite.`,
-        cta: 'Open the Jungen Panel',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'jungen-panel',
-      };
-    }
-    const eligibleJunge = heirs.find((heir) => !heir.jungen?.enrolled && hasJungenPotential(heir).potential);
-    if (eligibleJunge) {
-      return {
-        stage,
-        stageNumber: 4,
-        totalStages: 5,
-        stageLabel: 'Stage 4 of 5 · Domus & Dynasty',
-        title: 'Send him to the Atlantis Jungen',
-        detail:
-          `${eligibleJunge.name} has the mind for the Atlantis Jungen. Open his heir card under House & Lineage ` +
-          'and enrol him in the Concilium Umbrae — four drills and four mind rites (Zersetzung, torture, interrogation, splicing) make him Junge · Elite.',
-        cta: 'Open the Jungen Panel',
-        theater: 'polity',
-        politySubTab: 'lineage',
-        anchor: 'jungen-panel',
-      };
-    }
+    const madchenSlot = madchenSchoolSlot(campaign, heirs);
+    const jungenSlot = jungenSchoolSlot(campaign, heirs);
+    const schoolSlot = madchenSlot.actionable
+      ? madchenSlot
+      : jungenSlot.actionable
+        ? jungenSlot
+        : undefined;
+    if (schoolSlot?.step) return schoolSlot.step;
     if (hasHeirs) {
       return {
         stage,

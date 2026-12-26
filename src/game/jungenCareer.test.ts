@@ -32,6 +32,7 @@ import { normalizeCampaign, normalizeJungenRecord } from './saveSystem';
 import { hashUnit } from './madchenKeeper';
 import { moodForGrievance } from './spouseDynamics';
 import { jungeStrike, JUNGE_STRIKE_METHOD_TABLE, rollJungeDarkness } from './jungeTargetOps';
+import { ZERSETZUNG_ROUND_TABLE } from './zersetzungResolver';
 import type { CampaignState, DynastyHeir, JungenRecord } from './types';
 
 const PROFILE = {
@@ -104,11 +105,19 @@ const baseCampaign = (): CampaignState => {
   };
 };
 
-/** The first cycle (1..N) on which this strike lands — deterministic, no Math.random. */
+/**
+ * The first cycle (1..N) on which this strike lands — deterministic, no Math.random.
+ * Torture is still seeded by the old method table; Zersetzung uses the Wave 118
+ * resolver seed (technique simple_sabotage, first attempt of the cycle).
+ */
 function landedAt(c: CampaignState, targetId: string, method: 'torture' | 'zersetzung'): CampaignState {
-  const chance = JUNGE_STRIKE_METHOD_TABLE[method].chance;
+  const chance = method === 'zersetzung' ? ZERSETZUNG_ROUND_TABLE.simple_sabotage.chance : JUNGE_STRIKE_METHOD_TABLE.torture.chance;
   for (let cyc = 1; cyc < 2000; cyc += 1) {
-    if (hashUnit(cyc + '|heir_j|' + targetId + '|' + method + '|junge_strike') < chance) {
+    const unit =
+      method === 'zersetzung'
+        ? hashUnit(cyc + '|heir_j|' + targetId + '|zersetzung|simple_sabotage|0')
+        : hashUnit(cyc + '|heir_j|' + targetId + '|' + method + '|junge_strike');
+    if (unit < chance) {
       return { ...c, cycle: cyc };
     }
   }
@@ -147,11 +156,53 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const base = createInitialCampaign(PROFILE);
     let state: CampaignState = { ...base, cycle: 7, dynasty: { ...base.dynasty, heirs: [heir()] } };
     state = enrollInJungen(state, 'heir_j').state;
+    // Wave 118 — proof means a live target: add a prisoner and a slave to the roster for the last two rites.
+    state = {
+      ...state,
+      prisoners: [
+        ...(state.prisoners ?? []),
+        {
+          id: 'prisoner_rite',
+          name: 'Rite Prisoner',
+          originNationId: 'lagoon',
+          originNationName: 'Lagoon',
+          source: 'raid' as const,
+          capturedCycle: 1,
+          infoValue: 40,
+          broken: false,
+        },
+      ],
+      slaves: [
+        ...(state.slaves ?? []),
+        {
+          id: 'slave_rite',
+          name: 'Rite Slave',
+          gender: 'male' as const,
+          origin: 'Market Auction',
+          capturedCycle: 1,
+          stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+          working: true,
+          health: 80,
+          workRate: 40,
+          rations: 'full' as const,
+        },
+      ],
+    };
     const outOfOrder = performJungenRite(state, 'heir_j', 'torture');
     assert.equal(outOfOrder.ok, false, 'the torture rite cannot precede zersetzung');
     assert.match(outOfOrder.message, /taken in order/);
+    const citizen = state.autonomousAgents[0];
+    assert.ok(citizen, 'the fixture has a citizen to name');
     for (const kind of JUNGEN_RITE_ORDER) {
-      const r = performJungenRite(state, 'heir_j', kind);
+      const proof =
+        kind === 'zersetzung'
+          ? { targetId: citizen.id, targetName: citizen.name }
+          : kind === 'torture'
+            ? { victimId: citizen.id, targetName: citizen.name }
+            : kind === 'interrogation'
+              ? { prisonerId: 'prisoner_rite', infoYield: 10 }
+              : { beastId: 'wolf', subjectId: 'slave_rite', subjectKind: 'slave' as const, mutagenId: 'mutagen_mild' };
+      const r = performJungenRite(state, 'heir_j', kind, proof);
       assert.equal(r.ok, true, r.message);
       state = r.state;
     }
@@ -203,21 +254,26 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.ok((res.state.remains ?? []).some((r) => r.name === agent.name), 'the remains ledger has the body');
     assert.equal(res.state.spouseState?.grievance, Math.min(100, grief0 + 15), 'the consort grieves +15');
   }],
-  ['a landed zersetzung leaves trauma and the consort grieves +6', () => {
+  ['a landed zersetzung takes 8 psyche and 6 humiliation, and the consort grieves +6', () => {
     let c = baseCampaign();
     const agent = c.autonomousAgents[0];
     c = landedAt(c, agent.id, 'zersetzung');
+    const row = ZERSETZUNG_ROUND_TABLE.simple_sabotage;
     const grief0 = c.spouseState?.grievance ?? 0;
     const res = jungeStrike(c, 'heir_j', agent.id, 'zersetzung');
     assert.equal(res.ok, true, res.message);
     assert.equal(res.outcome?.success, true);
+    assert.equal(res.outcome?.zersetzung?.techniqueId, 'simple_sabotage', 'the 4-arg default technique');
+    assert.equal(res.outcome?.zersetzung?.cost, 45, 'simple_sabotage costs 45 DA');
+    assert.equal(res.state.dinarii, c.dinarii - 45, 'the coin is spent exactly once');
     const after = res.state.autonomousAgents.find((a) => a.id === agent.id);
     assert.ok(after, 'the target lives while the mind holds');
-    assert.equal(after?.psyche, (agent.psyche ?? 100) - 40, 'the mind takes 40 trauma');
+    assert.equal(after?.psyche, (agent.psyche ?? 100) - row.psycheHit, 'the mind takes 8, not 40');
+    assert.equal(res.outcome?.zersetzung?.humiliationAfter, row.humiliation, 'humiliation climbs 6');
     assert.equal(res.outcome?.removed, false, 'not removed while the mind holds');
     assert.equal(res.state.spouseState?.grievance, Math.min(100, grief0 + 6), 'the consort grieves +6');
   }],
-  ['the darkness die may be rolled again in the same cycle, and a target struck only once', () => {
+  ['the darkness die may be rolled again in the same cycle; torture after a zersetzung is refused', () => {
     const c = baseCampaign();
     const before = heirJungenDarkness(c.dynasty.heirs[0]);
     const first = rollJungeDarkness(c, 'heir_j');
@@ -238,8 +294,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const landed = landedAt(c, agent.id, 'zersetzung');
     const res = jungeStrike(landed, 'heir_j', agent.id, 'zersetzung');
     assert.equal(res.ok, true, res.message);
+    // Wave 119 — Zersetzung itself allows two attempts per target per cycle (see jungeZersetzung119);
+    // the legacy lastStrikeCycle mark still refuses a torture on the same target in the same cycle.
     const again = jungeStrike(res.state, 'heir_j', agent.id, 'torture');
-    assert.equal(again.ok, false, 'one strike per target per cycle');
+    assert.equal(again.ok, false, 'torture is refused after a zersetzung on the same target');
     assert.match(again.message, /already struck/);
   }],
   ['the gang takes at most four brothers and refuses a fifth', () => {

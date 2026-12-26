@@ -106,7 +106,7 @@ import {
   madchenYardTrainerLine,
 } from '../game/madchenYardStory';
 import { jungenUmbraBlurb, jungenUmbraStatsLine } from '../game/jungenStory';
-import { drawThreadGlyph } from './ThreadGlyph';
+import { drawThreadGlyph, ThreadGlyph } from './ThreadGlyph';
 import { cityMoodLine, cityWarFooting, houseShortName, rivalLegationLine } from '../game/cityChronicle';
 import { BROKERS_SCALE_COPY, BROKERS_SCALE_NAME } from '../game/worldRites';
 import {
@@ -151,6 +151,7 @@ import {
   NpcCrowdController,
   SOVEREIGN_BOUNDS,
   computeHeirCourtyardPose,
+  computeCitizenPatrolPose,
   computeSoftwareGlCooldownMs,
   computeSovereignStep,
   computeStructuralSceneKey,
@@ -183,6 +184,37 @@ import {
   InkOutlineLodController,
   collectInkOutlineLines,
 } from './world3d/inkOutlineBudget';
+import {
+  STAGE_CLOCK_MS,
+  STAGE_IMPACT_MS,
+  stageBeats,
+  stageFrameFor,
+  stageGhostLine,
+  stageLightingAt,
+  stageQaState,
+  type StagePlan,
+  type StageRequest,
+  type StagePhase,
+  type StageQaState,
+  type CitadelStageLightingSnapshot,
+  type CitadelStageVec3,
+  type StageSavedCamera,
+} from '../game/worldStageDirector';
+import { playMissionCue } from '../game/missionAudio';
+import { beastArchetypeForSpecies, strikePresentation } from '../game/strikePresentation';
+import {
+  CIVIC_HOLOGRAM_REFUSAL,
+  imperiumAuthorities,
+  SLAVE_FIELD_LABEL,
+  SLAVE_FIELD_SITE,
+  SLAVE_FIELD_SUBLABEL,
+  imperiumPopulationCounts,
+  imperiumPopulationEntityIds,
+  isHologramEntityId,
+  livingImperiumSlaves,
+  slaveEntityId,
+  slaveFieldPose,
+} from '../game/imperiumPopulation';
 
 type BaseWorldLandmarkId =
   | 'overview'
@@ -227,7 +259,8 @@ export interface WorldEntityMetadata {
     | 'Aetheric Faith'
     | 'Mädchen Vanguard'
     | 'Atlantis Jungen'
-    | 'Forum Gazette';
+    | 'Forum Gazette'
+    | 'Slave Field';
   description: string;
   imagePath: string;
   statsLine: string;
@@ -274,6 +307,13 @@ interface ImperiumWorld3DViewProps {
   /** After the world-launched arena show, frame the Amphitheatrum and its beasts once. */
   arenaReturnFocusRequest?: { landmarkId: 'gladiators'; nonce: number } | null;
   onArenaReturnFocusHandled?: () => void;
+  /**
+   * Wave 118 Lane B: one landed School deed, played once in the citadel the
+   * player already walks. The stage travels to the site, holds, restores the
+   * camera exactly and never remounts the world.
+   */
+  stageRequest?: StageRequest | null;
+  onStageRequestHandled?: () => void;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -688,6 +728,10 @@ interface DynamicActorSlot {
   wasAttacking?: boolean;
   /** Campaign id for active ally / slave / pet matching. */
   memberId?: string;
+  /** Wave 197 — a temporary stage-only actor for a victim the cast does not seat. */
+  stageFixture?: boolean;
+  /** The archetype or kind a stage fixture was built from (QA attribute). */
+  stageArchetype?: string;
 }
 
 interface LivingRetinueSlot {
@@ -739,6 +783,35 @@ interface SceneRuntimeState {
   arenaDuelSim: ArenaDuelSimulator;
   sovereignDefeatTimer: number;
   marbleShrouds: THREE.Mesh[];
+}
+
+/**
+ * Wave 118 Lane B — one in-flight citadel stage. Owned by the world view's
+ * animate loop: the camera it saved, the actors it borrowed, the light it
+ * dimmed, and the mission-audio cursor riding the same sim clock.
+ */
+interface CitadelStageRuntime {
+  plan: StagePlan;
+  request: StageRequest;
+  /** The live lighting values read at stage open (seat-06's snapshot). */
+  savedLighting: CitadelStageLightingSnapshot;
+  /** The school's dimmed target derived from that snapshot. */
+  dimLighting: CitadelStageLightingSnapshot;
+  /** simElapsed (seconds) when the stage opened — the one stage clock. */
+  startedSim: number;
+  phase: StagePhase;
+  cueIndex: number;
+  impactFired: boolean;
+  settleFired: boolean;
+  attacker: DynamicActorSlot | null;
+  victim: DynamicActorSlot | null;
+  attackerHome: { x: number; y: number; z: number; yaw: number } | null;
+  /** Ground point the site anchors the tableau on. */
+  targetPos: CitadelStageVec3;
+  /** 0.4 through a held rung's slow beat, else 1. */
+  timeScale: number;
+  /** Wave 197 — the stage-built victim actor removed on restore (or null). */
+  victimFixture: DynamicActorSlot | null;
 }
 
 function resolveDossierCharacterStageProps(
@@ -817,6 +890,25 @@ function resolveDossierCharacterStageProps(
       gender: agent?.gender,
     };
   }
+  const authoritySeat = imperiumAuthorities().find((seat) => seat.entityId === entityId);
+  if (authoritySeat) {
+    return {
+      characterId: `world3d-dossier-authority-${authoritySeat.authorityId}`,
+      archetype: authoritySeat.rigArchetype,
+      gender: authoritySeat.gender,
+      label: authoritySeat.rigArchetype === 'imperator' ? `${authoritySeat.name} 3D` : undefined,
+    };
+  }
+  if (entityId.startsWith('entity_slave_')) {
+    const slaveId = entityId.slice('entity_slave_'.length);
+    const slave = campaign.slaves.find((entry) => entry.id === slaveId);
+    return {
+      characterId: `world3d-dossier-slave-${slaveId}`,
+      archetype: 'citizen',
+      gender: slave?.gender,
+      label: slave ? `${slave.name} 3D` : undefined,
+    };
+  }
   if (entityId.startsWith('entity_rival_')) {
     const rivalId = entityId.slice('entity_rival_'.length);
     const rival = campaign.rivalFactions.find((r) => r.id === rivalId);
@@ -851,6 +943,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   civicFocusRequest,
   arenaReturnFocusRequest,
   onArenaReturnFocusHandled,
+  stageRequest,
+  onStageRequestHandled,
 }) => {
   const initialLandmark: WorldLandmarkId = campaign.vetting.completed ? 'overview' : 'vetting';
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -901,6 +995,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     () => computeStructuralSceneKey(campaign, officeDef.title),
     [campaign, officeDef.title],
   );
+  // Read by the stage's own restore path to flush a rebuild it deferred.
+  const structuralKeyRef = useRef(structuralSceneKey);
+  structuralKeyRef.current = structuralSceneKey;
 
   const battleBound = useMemo(() => resolveLivingRetinue(campaign), [campaign]);
 
@@ -1228,11 +1325,12 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       actionTarget: { kind: 'theater', theater: 'polity' },
     });
 
-    // 3) Imperial Councils & Autonomous AI Citizens
-    campaign.autonomousAgents.slice(0, 7).forEach((agent, idx) => {
-      const arcAngle = ((idx - 3) / 6) * Math.PI * 0.85;
-      const cx = -10.2 + Math.cos(arcAngle) * 3.2;
-      const cz = -3.5 + Math.sin(arcAngle) * 3.2;
+    // 3) Imperial Councils & Autonomous AI Citizens — every living agent gets a seat on the ring.
+    const citizenCount = campaign.autonomousAgents.length;
+    campaign.autonomousAgents.forEach((agent, idx) => {
+      const seat = computeCitizenPatrolPose({ index: idx, elapsed: 0, count: citizenCount });
+      const cx = seat.x;
+      const cz = seat.z;
       list.push({
         id: `entity_agent_${agent.id}`,
         name: agent.name,
@@ -1243,6 +1341,60 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         statsLine: `Loyalty ${agent.loyalty}% · Affinity ${agent.relationship.affinity} (${agent.relationship.bondStatus})`,
         position: [cx, 0, cz],
         actionLabel: 'Command in Polity / Swarm Board',
+        actionTarget: { kind: 'theater', theater: 'polity' },
+      });
+    });
+
+    // 3b) The seated authorities — Imperator + the three Curia voices. Each
+    // authority is its own pickable entity; names come from AUDIENCE_AUTHORITIES.
+    imperiumAuthorities().forEach((authority) => {
+      const isThrone = authority.rigArchetype === 'imperator';
+      const portraitRole =
+        authority.authorityId === 'council_law'
+          ? 'consiliarius_legalis'
+          : authority.authorityId === 'council_ethics'
+            ? 'consiliarius_ethicorum'
+            : authority.authorityId === 'council_integrity'
+              ? 'consiliarius_integritatis'
+              : '';
+      list.push({
+        id: authority.entityId,
+        name: authority.name,
+        subtitle: isThrone
+          ? '§0.1 Sovereign Mandate · Palatine Throne Dais'
+          : `${authority.latinTitle} · ${authority.clauseRef}`,
+        category: 'Council & AI',
+        description: isThrone
+          ? `The Imperator stands upon the Palatine throne dais as the visible Sovereign Mantle. ${warFooting.line}`
+          : `${authority.name} holds the Curia seat of ${authority.latinTitle} (${authority.clauseRef}).`,
+        imagePath: isThrone
+          ? getCharacterPortrait('imperator')
+          : getCharacterPortrait('citizen', { role: portraitRole, gender: authority.gender }),
+        statsLine: isThrone
+          ? `Sovereign Mandate · Cycle ${campaign.cycle}`
+          : `${authority.clauseRef} · Curia Seat · Cycle ${campaign.cycle}`,
+        position: [authority.position[0], authority.position[1], authority.position[2]],
+        actionLabel: 'Petition in Audience Hall',
+        actionTarget: { kind: 'theater', theater: 'council' },
+      });
+    });
+
+    // 3c) The slave field — every living slave is a person with a pickable
+    // dossier, not scenery bundled into the Domus.
+    const fieldSlaves = livingImperiumSlaves(campaign);
+    fieldSlaves.forEach((slave, idx) => {
+      const pose = slaveFieldPose(idx, fieldSlaves.length);
+      const bound = slave.id === campaign.activeSlaveId;
+      list.push({
+        id: slaveEntityId(slave.id),
+        name: slave.name,
+        subtitle: bound ? 'Enlisted Slave · Battle-bound · Slave Field' : 'Slave · Slave Field',
+        category: 'Slave Field',
+        description: `Taken from ${slave.origin} in Cycle ${slave.capturedCycle}. Health ${slave.health}%, work rate ${slave.workRate}%. ${bound ? 'Enlisted to follow the Sovereign in battle.' : 'Stands on the Slave Field west of the Basilica.'}`,
+        imagePath: getCharacterPortrait('slave', { gender: slave.gender }),
+        statsLine: `Health ${slave.health}% · Work Rate ${slave.workRate}% · ${slave.working ? 'Working' : 'Idle'}`,
+        position: [pose.x, pose.y + 0.02, pose.z],
+        actionLabel: 'Visit House & Lineage',
         actionTarget: { kind: 'theater', theater: 'polity' },
       });
     });
@@ -1478,6 +1630,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const [selectedEntityId, setSelectedEntityId] = useState<string>(
     campaign.vetting.completed ? 'entity_palace_holo' : 'entity_examinator',
   );
+  // Wave 201 — a click on the palace-steps Markus hologram is refused: the
+  // dossier never opens, and the world says why for a short beat.
+  const [worldRefusal, setWorldRefusal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!worldRefusal) return;
+    const timer = window.setTimeout(() => setWorldRefusal(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [worldRefusal]);
   const selectedEntity =
     worldEntities.find((e) => e.id === selectedEntityId) ?? worldEntities[0];
 
@@ -1512,6 +1672,39 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   const stageShellRef = useRef<HTMLDivElement | null>(null);
   const selectEntityCallbackRef = useRef<(id: string) => void>(setSelectedEntityId);
   selectEntityCallbackRef.current = setSelectedEntityId;
+
+  // Wave 133 — the Concilium murmur at the Umbra post: the room is heard only
+  // while the player has the post selected, so it never stacks on the
+  // darkness drone that belongs to the Polity Jungen panel.
+  useEffect(() => {
+    audioEngine.setJungenMurmur(selectedEntityId === 'entity_jungen_umbra');
+    return () => audioEngine.setJungenMurmur(false);
+  }, [selectedEntityId]);
+
+  // Wave 118 Lane B — the citadel stage. One-shot request prop, consumed once
+  // by the animate loop through refs (never a second renderer, never a remount).
+  const [stageUi, setStageUi] = useState<{ phase: StagePhase; request: StageRequest; beats: string } | null>(null);
+  // The school's palette and mark for the in-viewport pill (seat-07's
+  // strikePresentation: crimson blade for the Mädchen, shadow thread-glyph
+  // for the Jungen). Pure, derived from the request, never from a survivor.
+  const stagePresentation = stageUi
+    ? strikePresentation({
+        school: stageUi.request.school,
+        severity: stageUi.request.severity,
+        victimKind: stageUi.request.victimKind,
+        species: stageUi.request.species,
+        reducedMotion: stageUi.request.reducedMotion,
+        softwareGl: stageUi.request.softwareGl,
+      })
+    : null;
+  const stageRequestRef = useRef<StageRequest | null>(stageRequest ?? null);
+  stageRequestRef.current = stageRequest ?? null;
+  const onStageRequestHandledRef = useRef<(() => void) | undefined>(onStageRequestHandled);
+  onStageRequestHandledRef.current = onStageRequestHandled;
+  /** True while the stage owns the cast — a structural rebuild waits for it. */
+  const stageActiveRef = useRef(false);
+  /** Skip hook, set while a stage runs; jumps the clock to the restored beat. */
+  const stageSkipRef = useRef<(() => void) | null>(null);
 
   // Immersive theater mode is a CSS fallback first and asks the browser for
   // real fullscreen second. That keeps the mode usable where fullscreen is
@@ -1667,7 +1860,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     controlsRef.current = controls;
 
     // Atmospheric Neo-Roman Cyberpunk Lighting
-    scene.add(new THREE.HemisphereLight(0x7fb5d9, 0x241912, isSoftwareGl ? 1.65 : 1.15));
+    // Named since Wave 118: the citadel stage dims the village sky itself and
+    // writes the saved intensity back on the restore beat.
+    const hemiLight = new THREE.HemisphereLight(0x7fb5d9, 0x241912, isSoftwareGl ? 1.65 : 1.15);
+    scene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight(0xffdfb0, isSoftwareGl ? 2.75 : 2.35);
     sunLight.position.set(14, 22, 14);
@@ -1685,10 +1881,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const sunBaseIntensity = sunLight.intensity;
     const ambientPulseLights: Array<{ light: THREE.PointLight; base: number; phase: number; amount: number; speed: number }> = [];
 
+    // Hoisted out of the block so the stage's lighting snapshot can reach the
+    // holo lamp (citadelStageSpec.ts:275-296, index 0 of the point-light list).
+    let holoPoint: THREE.PointLight | null = null;
+
     if (!isSoftwareGl) {
-      const holoPoint = new THREE.PointLight(0x3ee8d2, 2.8, 18, 1.5);
-      holoPoint.position.set(0, 4.4, -5.5);
-      scene.add(holoPoint);
+      const holo = new THREE.PointLight(0x3ee8d2, 2.8, 18, 1.5);
+      holoPoint = holo;
+      holo.position.set(0, 4.4, -5.5);
+      scene.add(holo);
 
       const arenaFireLight = new THREE.PointLight(0xff7b32, 2.2, 14, 1.6);
       arenaFireLight.position.set(10.2, 2.6, 6.2);
@@ -4246,7 +4447,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const paintActaFace = (ctx: CanvasRenderingContext2D, lines: readonly string[]) => {
       const w = ACTA_FACE_W;
       const h = ACTA_FACE_H;
-      const [line1 = '', line2 = '', line3 = ''] = lines;
+      const [line1 = '', line2 = '', line3 = '', line4 = ''] = lines;
+      // Wave 138 — a fourth line (the heaviest shareholder of the shadow's
+      // bill) switches to a compact four-line layout so the footer still fits.
+      const four = lines.length > 3;
       const maxWidth = w - 64;
       ctx.save();
       ctx.textAlign = 'center';
@@ -4309,33 +4513,44 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       ctx.closePath();
       ctx.fill();
       // Line 1 — the cycle and the newest chronicle act (largest, shrunk to fit).
-      let size1 = 34;
+      let size1 = four ? 30 : 34;
       ctx.font = `700 ${size1}px ${ACTA_FACE_FONT}`;
       while (size1 > 17 && ctx.measureText(line1).width > maxWidth) {
         size1 -= 1;
         ctx.font = `700 ${size1}px ${ACTA_FACE_FONT}`;
       }
       ctx.fillStyle = '#F8E2B0';
-      ctx.fillText(line1, w / 2, 118);
+      ctx.fillText(line1, w / 2, four ? 106 : 118);
       // Line 2 — the war footing, or PAX (tracked small caps feel).
       const track2 = 2.4;
-      let size2 = 25;
+      let size2 = four ? 22 : 25;
       ctx.font = `600 ${size2}px ${ACTA_FACE_FONT}`;
       while (size2 > 13 && ctx.measureText(line2).width + track2 * Math.max(0, line2.length - 1) > maxWidth) {
         size2 -= 1;
         ctx.font = `600 ${size2}px ${ACTA_FACE_FONT}`;
       }
       ctx.fillStyle = '#E9C47E';
-      drawActaSpacedText(ctx, line2, w / 2, 178, track2);
+      drawActaSpacedText(ctx, line2, w / 2, four ? 152 : 178, track2);
       // Line 3 — the unanswered dispatch (title + actor only), or the calm fallback.
-      let size3 = 24;
+      let size3 = four ? 20 : 24;
       ctx.font = `500 ${size3}px ${ACTA_FACE_FONT}`;
       while (size3 > 13 && ctx.measureText(line3).width > maxWidth) {
         size3 -= 1;
         ctx.font = `500 ${size3}px ${ACTA_FACE_FONT}`;
       }
       ctx.fillStyle = '#F0DEB4';
-      ctx.fillText(line3, w / 2, 226);
+      ctx.fillText(line3, w / 2, four ? 196 : 226);
+      // Line 4 (Wave 138) — the heaviest shareholder of the shadow's bill.
+      if (four) {
+        let size4 = 20;
+        ctx.font = `600 ${size4}px ${ACTA_FACE_FONT}`;
+        while (size4 > 11 && ctx.measureText(line4).width > maxWidth) {
+          size4 -= 1;
+          ctx.font = `600 ${size4}px ${ACTA_FACE_FONT}`;
+        }
+        ctx.fillStyle = '#E0C08A';
+        ctx.fillText(line4, w / 2, 240);
+      }
       // Footer rule and the crier's mark.
       ctx.strokeStyle = 'rgba(224, 176, 78, 0.45)';
       ctx.lineWidth = 1.2;
@@ -4351,7 +4566,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       ctx.restore();
     };
 
-    // Live face state: key last etched, the three lines, and whether the
+    // Live face state: key last etched, the face lines, and whether the
     // wet-brass wipe is running (startedAt in simElapsed seconds).
     const actaEtch: { key: string; lines: readonly string[]; etching: boolean; startedAt: number } = {
       key: '',
@@ -6883,6 +7098,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       rotationY: number,
       labelY: number,
       onLoaded?: () => void,
+      hologram = false,
     ) => {
       const loader = new GLTFLoader();
       loader.load(
@@ -6905,6 +7121,28 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
               }
             }
           });
+          if (hologram) {
+            // A civic projection: no weight, no shadow, a translucent teal ghost.
+            model.userData.highResHologram = true;
+            model.traverse((child) => {
+              if (!(child as THREE.Mesh).isMesh) return;
+              const mesh = child as THREE.Mesh;
+              mesh.castShadow = false;
+              mesh.receiveShadow = false;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mat of mats) {
+                const lit = mat as THREE.MeshStandardMaterial;
+                if (lit && 'emissive' in lit) {
+                  lit.transparent = true;
+                  lit.opacity = 0.58;
+                  lit.depthWrite = false;
+                  lit.emissive = new THREE.Color('#2BB8C4');
+                  lit.emissiveIntensity = 0.55;
+                  lit.needsUpdate = true;
+                }
+              }
+            });
+          }
           addInkOutline(model);
           addStaticLabel(model, labelTitle, colorHex, labelY, labelSub);
           attachPickableTo(staticPickables, model, entityId);
@@ -6931,7 +7169,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       [2.2, -2.0],
       'entity_markus',
       'Chancellor Markus Vellus',
-      'Shadow Chancellor · Manus Velium',
+      'Shadow Chancellor · Hologram · Untouchable',
       '#C89B54',
       -0.5,
       2.46,
@@ -6939,6 +7177,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         markusModelLoaded = true;
         rebuildDynamicRef.current?.(campaignRef.current, officeTitleRef.current);
       },
+      true,
     );
     loadStaticCharacterGlb(
       '/models/civic_citizen.glb',
@@ -6956,6 +7195,327 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     const scratchFollowTarget = new THREE.Vector3();
     const labelScratch = new THREE.Vector3();
     let simElapsed = 0;
+
+    // ---------------------------------------------------------------------
+    // Wave 118 Lane B — the citadel stage. One landed deed, played once in
+    // the world the player already walks: the camera travels to the site,
+    // the actors take their places, the beat lands, the camera is restored
+    // exactly. The clock is the sim clock (seconds); seat-09's mission audio
+    // rides the same 2670 ms window. No remount, no second canvas, no cut.
+    // ---------------------------------------------------------------------
+    let stageRuntime: CitadelStageRuntime | null = null;
+    let lastStageNonce = 0;
+    let stageLastQa: StageQaState | null = null;
+    let stagePhaseEmit: StagePhase | null = null;
+    const stageTmpColor = new THREE.Color();
+    const readWorldStageQa = () => stageLastQa;
+    const STAGE_QA_WINDOW = window as unknown as { __lexWorldStageQa?: () => unknown };
+    STAGE_QA_WINDOW.__lexWorldStageQa = readWorldStageQa;
+
+    const emitStage = (phase: StagePhase, request: StageRequest, beats: string) => {
+      container.setAttribute('data-world-stage-phase', phase);
+      container.setAttribute('data-world-stage-school', request.school);
+      container.setAttribute('data-world-stage-method', request.method);
+      container.setAttribute('data-world-stage-target', request.targetId);
+      container.setAttribute('data-world-stage-target-name', request.targetName);
+      container.setAttribute('data-world-stage-victim-kind', request.victimKind);
+      if (request.species) container.setAttribute('data-world-stage-victim-species', request.species);
+      else container.removeAttribute('data-world-stage-victim-species');
+      container.setAttribute('data-mission-audio-beats', beats);
+      setStageUi({ phase, request, beats });
+    };
+
+    // Snapshot every light the stage touches — read live, never a constant
+    // (citadelStageSpec.ts:275-296: holoPoint first, then ambientPulseLights).
+    const captureStageLighting = (): CitadelStageLightingSnapshot => ({
+      exposure: renderer.toneMappingExposure,
+      sunIntensity: sunLight.intensity,
+      hemisphereIntensity: hemiLight.intensity,
+      fogDensity: scene.fog instanceof THREE.FogExp2 ? scene.fog.density : 0.012,
+      fogColorHex: scene.fog instanceof THREE.FogExp2 ? '#' + scene.fog.color.getHexString() : '#0b1220',
+      backgroundColorHex: scene.background instanceof THREE.Color ? '#' + scene.background.getHexString() : '#0b1220',
+      environmentIntensity: scene.environmentIntensity ?? 0.5,
+      pointLightIntensities: [holoPoint ? holoPoint.intensity : 0, ...ambientPulseLights.map((p) => p.light.intensity)],
+    });
+
+    // k is the dim mix (0 = the saved world, 1 = the school's held light).
+    const writeStageLighting = (saved: CitadelStageLightingSnapshot, dim: CitadelStageLightingSnapshot, k: number) => {
+      const mix = (a: number, b: number) => a + (b - a) * k;
+      renderer.toneMappingExposure = mix(saved.exposure, dim.exposure);
+      sunLight.intensity = mix(saved.sunIntensity, dim.sunIntensity);
+      hemiLight.intensity = mix(saved.hemisphereIntensity, dim.hemisphereIntensity);
+      scene.environmentIntensity = mix(saved.environmentIntensity, dim.environmentIntensity);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.density = mix(saved.fogDensity, dim.fogDensity);
+        scene.fog.color.set(saved.fogColorHex).lerp(stageTmpColor.set(dim.fogColorHex), k);
+      }
+      if (scene.background instanceof THREE.Color) {
+        scene.background.set(saved.backgroundColorHex).lerp(stageTmpColor.set(dim.backgroundColorHex), k);
+      }
+      const lights: Array<THREE.PointLight | null> = [holoPoint, ...ambientPulseLights.map((p) => p.light)];
+      for (let i = 0; i < lights.length; i += 1) {
+        const light = lights[i];
+        if (!light) continue;
+        const a = saved.pointLightIntensities[i] ?? light.intensity;
+        const b = dim.pointLightIntensities[i] ?? a;
+        light.intensity = mix(a, b);
+      }
+    };
+
+    // The victim actor: citizen / heir / spouse / slave by campaign id. A pet
+    // or beast, or a slave the yard does not seat, gets a stage-built actor in
+    // buildStageVictimFixture (Wave 197). A target the cast does not render
+    // (the psychiatrist) is still framed by the camera alone.
+    const resolveStageSlot = (dyn: DynamicSceneState, request: StageRequest): DynamicActorSlot | null => {
+      if (request.victimKind === 'pet' || request.victimKind === 'beast') return null;
+      const id = request.targetId;
+      if (id === 'spouse' || id === campaignRef.current.dynasty.spouseAgentId) return dyn.spouseSlot;
+      return (
+        dyn.heirSlots.find((slot) => slot.memberId === id) ??
+        dyn.citizenSlots.find((slot) => slot.memberId === id) ??
+        dyn.slaveSlots.find((slot) => slot.memberId === id) ??
+        null
+      );
+    };
+
+    // Wave 197 — a victim the standing cast does not seat gets a temporary
+    // actor for this one stage: a beast of its own species (the silhouette,
+    // the 0.55 m framing), the household hound for a pet, or a slave/prisoner
+    // in a citizen's body at the slave's scale and sex. Removed on restore.
+    const buildStageVictimFixture = (request: StageRequest): DynamicActorSlot | null => {
+      if (request.victimKind === 'pet' || request.victimKind === 'beast') {
+        const archetype = request.victimKind === 'pet' ? 'household_hound' : beastArchetypeForSpecies(request.species);
+        const rig = buildArticulatedBeast({ archetype, castShadow: true, receiveShadow: true });
+        const ctrl = createActorAnimController(rig, { phaseOffset: 0.35 });
+        dynamicRoot.add(rig.root);
+        return { rig, ctrl, memberId: request.targetId, stageFixture: true, stageArchetype: archetype };
+      }
+      if (request.victimKind === 'slave') {
+        const slave = campaignRef.current.slaves.find((s) => s.id === request.targetId);
+        const rig = buildArticulatedHumanoid({
+          archetype: 'citizen',
+          gender: slave?.gender ?? 'male',
+          scale: 0.94,
+          castShadow: true,
+          receiveShadow: true,
+        });
+        const ctrl = createActorAnimController(rig, { phaseOffset: 0.35 });
+        dynamicRoot.add(rig.root);
+        return { rig, ctrl, memberId: request.targetId, stageFixture: true, stageArchetype: 'slave' };
+      }
+      return null;
+    };
+
+    const finishCitadelStage = () => {
+      const stage = stageRuntime;
+      if (!stage) return;
+      const from = stage.plan.from;
+      camera.position.set(from.position[0], from.position[1], from.position[2]);
+      controls.target.set(from.target[0], from.target[1], from.target[2]);
+      camera.fov = from.fovDeg;
+      camera.updateProjectionMatrix();
+      controls.enabled = true;
+      controls.update();
+      writeStageLighting(stage.savedLighting, stage.dimLighting, 0);
+      if (stage.attacker && stage.attackerHome) {
+        stage.attacker.rig.root.position.set(stage.attackerHome.x, stage.attackerHome.y, stage.attackerHome.z);
+        stage.attacker.rig.root.rotation.y = stage.attackerHome.yaw;
+        stage.attacker.wasAttacking = false;
+        stage.attacker.ctrl.setState('idle');
+      }
+      if (stage.victim) {
+        stage.victim.wasAttacking = false;
+        // A lethal rung leaves the victim's own controller in defeat until the
+        // resumed crowd takes them back; lighter deeds simply stand down.
+        if (stage.request.depth >= 3) stage.victim.ctrl.setState('defeat', { duration: 1 });
+        else stage.victim.ctrl.setState('idle');
+      }
+      // Wave 197 — the stage-built victim actor is not cast: take it out of
+      // the dynamic arrays and dispose it before the stage restores.
+      if (stage.victimFixture) {
+        const liveDyn = runtimeRef.current?.dynamic;
+        if (liveDyn && liveDyn.rigs.includes(stage.victimFixture.rig)) {
+          const rigIndex = liveDyn.rigs.indexOf(stage.victimFixture.rig);
+          if (rigIndex >= 0) liveDyn.rigs.splice(rigIndex, 1);
+          const ctrlIndex = liveDyn.allControllers.indexOf(stage.victimFixture.ctrl);
+          if (ctrlIndex >= 0) liveDyn.allControllers.splice(ctrlIndex, 1);
+          dynamicRoot.remove(stage.victimFixture.rig.root);
+          stage.victimFixture.rig.dispose();
+        }
+      }
+      container.removeAttribute('data-world-stage-victim-actor');
+      stageRuntime = null;
+      stageActiveRef.current = false;
+      stageSkipRef.current = null;
+      container.setAttribute('data-world-stage-phase', 'restored');
+      setStageUi({ phase: 'restored', request: stage.request, beats: stage.plan.beatNames });
+      // Flush a structural rebuild that landed while the stage owned the cast.
+      const runtimeNow = runtimeRef.current;
+      if (runtimeNow && runtimeNow.builtKey !== structuralKeyRef.current) {
+        rebuildDynamicRef.current?.(campaignRef.current, officeTitleRef.current);
+        renderOnceRef.current?.();
+      }
+    };
+
+    const advanceCitadelStage = () => {
+      const stage = stageRuntime;
+      if (!stage) return;
+      const elapsedMs = (simElapsed - stage.startedSim) * 1000;
+      const frame = stageFrameFor(stage.request, stage.plan.framing, stage.plan.from, elapsedMs);
+      stage.phase = frame.phase;
+      stage.timeScale = frame.timeScale;
+      // The stage owns the camera while it runs (OrbitControls is paused).
+      camera.position.set(frame.position[0], frame.position[1], frame.position[2]);
+      controls.target.set(frame.target[0], frame.target[1], frame.target[2]);
+      if (camera.fov !== frame.fovDeg) {
+        camera.fov = frame.fovDeg;
+        camera.updateProjectionMatrix();
+      }
+      const k = frame.phase === 'travel' ? frame.phaseProgress : frame.phase === 'restore' ? 1 - frame.phaseProgress : 1;
+      writeStageLighting(stage.savedLighting, stage.dimLighting, k);
+      // Mission audio on the same beat clock: each cue fires the frame the
+      // sim clock reaches it, with atMs 0 — never the beat time twice.
+      const cues = stage.plan.audio;
+      while (stage.cueIndex < cues.length && cues[stage.cueIndex].atMs <= elapsedMs) {
+        const cue = cues[stage.cueIndex];
+        stage.cueIndex += 1;
+        try {
+          playMissionCue(cue.cue, { volume: cue.volume, atMs: 0 });
+        } catch {
+          // Audio never stalls the stage.
+        }
+      }
+      // The contact beat: the attacker swings, the victim takes it.
+      if (frame.impactFired && !stage.impactFired) {
+        stage.impactFired = true;
+        if (stage.request.success) {
+          if (stage.attacker) {
+            stage.attacker.ctrl.setState('attack', {
+              variant: stage.request.depth >= 3 ? 'cleave' : 'slash',
+              duration: 0.9,
+              forceRestart: true,
+            });
+          }
+          if (stage.victim) {
+            stage.victim.ctrl.setState('hit', { forceRestart: true, duration: 0.55 });
+          }
+        }
+      }
+      // A lethal rung settles into the controller's own defeat pose mid-hold.
+      if (!stage.settleFired && elapsedMs >= STAGE_IMPACT_MS + 320 && stage.request.depth >= 3 && stage.victim) {
+        stage.settleFired = true;
+        stage.victim.ctrl.setState('defeat', { duration: 1 });
+      }
+      if (frame.phase !== stagePhaseEmit) {
+        stagePhaseEmit = frame.phase;
+        container.setAttribute('data-world-stage-phase', frame.phase);
+        setStageUi({ phase: frame.phase, request: stage.request, beats: stage.plan.beatNames });
+      }
+      stageLastQa = stageQaState(frame, stage.targetPos);
+      if (frame.phase === 'restored') finishCitadelStage();
+    };
+
+    const skipCitadelStage = () => {
+      const stage = stageRuntime;
+      if (!stage) return;
+      stage.impactFired = true;
+      stage.settleFired = true;
+      stage.cueIndex = stage.plan.audio.length;
+      stage.startedSim = simElapsed - (STAGE_CLOCK_MS + 16) / 1000;
+      advanceCitadelStage();
+    };
+
+    const beginCitadelStage = (dyn: DynamicSceneState, request: StageRequest) => {
+      const from: StageSavedCamera = {
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: [controls.target.x, controls.target.y, controls.target.z],
+        fovDeg: camera.fov,
+      };
+      const plan = stageBeats(request, { from });
+      const savedLighting = captureStageLighting();
+      const dimLighting = stageLightingAt(savedLighting, request.school, true);
+      const anchor = plan.framing.establish.target;
+      const targetPos: CitadelStageVec3 = [anchor[0], 0, anchor[2]];
+      // The attacker stands beyond the victim from the establishing camera,
+      // facing back at them, so the push-in keeps both in the frame.
+      const camPos = plan.framing.establish.position;
+      let ax = targetPos[0] - camPos[0];
+      let az = targetPos[2] - camPos[2];
+      const span = Math.hypot(ax, az) || 1;
+      ax /= span;
+      az /= span;
+      const attackerX = targetPos[0] + ax * 1.25;
+      const attackerZ = targetPos[2] + az * 1.25;
+      const attackerYaw = Math.atan2(targetPos[0] - attackerX, targetPos[2] - attackerZ);
+      const victimYaw = Math.atan2(attackerX - targetPos[0], attackerZ - targetPos[2]);
+      const attacker = dyn.heirSlots.find((slot) => slot.memberId === request.actorId) ?? null;
+      const foundVictim = resolveStageSlot(dyn, request);
+      let victim = foundVictim && foundVictim !== attacker ? foundVictim : null;
+      // Wave 197 — no seated actor for this victim: build the stage-only one.
+      let victimFixture: DynamicActorSlot | null = null;
+      if (!victim) {
+        victimFixture = buildStageVictimFixture(request);
+        if (victimFixture) {
+          victim = victimFixture;
+          dyn.rigs.push(victimFixture.rig);
+          dyn.allControllers.push(victimFixture.ctrl);
+        }
+      }
+      container.setAttribute(
+        'data-world-stage-victim-actor',
+        victim ? (victim.stageFixture ? victim.stageArchetype ?? 'fixture' : 'cast') : 'none',
+      );
+      const attackerY = attacker ? attacker.rig.root.position.y : 0;
+      const attackerHome = attacker
+        ? {
+            x: attacker.rig.root.position.x,
+            y: attacker.rig.root.position.y,
+            z: attacker.rig.root.position.z,
+            yaw: attacker.rig.root.rotation.y,
+          }
+        : null;
+      if (attacker) {
+        attacker.wasAttacking = false;
+        attacker.rig.root.position.set(attackerX, attackerY, attackerZ);
+        attacker.rig.root.rotation.y = attackerYaw;
+        attacker.ctrl.setState('idle', { forceRestart: true });
+      }
+      if (victim) {
+        victim.wasAttacking = false;
+        victim.rig.root.position.set(targetPos[0], victim.rig.root.position.y, targetPos[2]);
+        victim.rig.root.rotation.y = victimYaw;
+        victim.ctrl.setState('idle', { forceRestart: true });
+      }
+      // The player stands still for the tableau: keys, route and target clear.
+      pressedKeysRef.current.clear();
+      heroPosRef.current.targetX = null;
+      heroPosRef.current.targetZ = null;
+      heroPosRef.current.path = [];
+      controls.enabled = false;
+      stageRuntime = {
+        plan,
+        request,
+        savedLighting,
+        dimLighting,
+        startedSim: simElapsed,
+        phase: 'travel',
+        cueIndex: 0,
+        impactFired: false,
+        settleFired: false,
+        attacker,
+        victim,
+        attackerHome,
+        targetPos,
+        timeScale: 1,
+        victimFixture,
+      };
+      stageActiveRef.current = true;
+      stageLastQa = null;
+      stagePhaseEmit = 'travel';
+      stageSkipRef.current = skipCitadelStage;
+      emitStage('travel', request, plan.beatNames);
+      onStageRequestHandledRef.current?.();
+    };
 
     // Label-legibility QA: an on-demand, read-only probe (never called from the
     // render loop) that projects the live district sprites through the current
@@ -7245,8 +7805,14 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
     };
 
     const applyNpcCrowdPoses = (dyn: DynamicSceneState) => {
+      // Wave 118: the two staged actors stand at the site on the stage's own
+      // blocking — the crowd walker must not overwrite them mid-tableau.
+      const stagedNow = stageRuntime;
+      const isStaged = (slot: DynamicActorSlot) =>
+        stagedNow !== null && (slot === stagedNow.attacker || slot === stagedNow.victim);
       for (let i = 0; i < dyn.citizenSlots.length; i++) {
         const slot = dyn.citizenSlots[i];
+        if (isStaged(slot)) continue;
         const pose = npcCrowd.citizenPoses[i];
         slot.rig.root.position.set(pose.x, pose.y, pose.z);
         slot.rig.root.rotation.y = pose.yaw;
@@ -7254,12 +7820,15 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       }
 
       const spPose = npcCrowd.spousePose;
-      dyn.spouseSlot.rig.root.position.set(spPose.x, spPose.y, spPose.z);
-      dyn.spouseSlot.rig.root.rotation.y = spPose.yaw;
-      dyn.spouseSlot.ctrl.setState(spPose.state);
+      if (!isStaged(dyn.spouseSlot)) {
+        dyn.spouseSlot.rig.root.position.set(spPose.x, spPose.y, spPose.z);
+        dyn.spouseSlot.rig.root.rotation.y = spPose.yaw;
+        dyn.spouseSlot.ctrl.setState(spPose.state);
+      }
 
       for (let i = 0; i < dyn.heirSlots.length; i++) {
         const slot = dyn.heirSlots[i];
+        if (isStaged(slot)) continue;
         const pose = npcCrowd.heirPoses[i];
         slot.rig.root.position.set(pose.x, pose.y, pose.z);
         slot.rig.root.rotation.y = pose.yaw;
@@ -7280,9 +7849,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       }
 
       const hdPose = npcCrowd.houndPose;
-      dyn.houndSlot.rig.root.position.set(hdPose.x, hdPose.y, hdPose.z);
-      dyn.houndSlot.rig.root.rotation.y = hdPose.yaw;
-      dyn.houndSlot.ctrl.setState(hdPose.state);
+      if (!isStaged(dyn.houndSlot)) {
+        dyn.houndSlot.rig.root.position.set(hdPose.x, hdPose.y, hdPose.z);
+        dyn.houndSlot.rig.root.rotation.y = hdPose.yaw;
+        dyn.houndSlot.ctrl.setState(hdPose.state);
+      }
     };
 
     const disposeDynamicState = (dyn: DynamicSceneState | null) => {
@@ -7370,7 +7941,8 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       const imperatorCtrl = createActorAnimController(imperatorRig, { phaseOffset: 0.2 });
       rigs.push(imperatorRig);
       allControllers.push(imperatorCtrl);
-      attachPickableTo(pickables, imperatorRig.root, 'entity_palace_holo');
+      const imperatorSeat = imperiumAuthorities().find((seat) => seat.authorityId === 'imperator');
+      attachPickableTo(pickables, imperatorRig.root, imperatorSeat?.entityId ?? 'entity_authority_imperator');
       dynamicRoot.add(imperatorRig.root);
 
       const praetorianCtrls: ActorAnimController[] = [];
@@ -7392,26 +7964,49 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         dynamicRoot.add(guardRig.root);
       });
 
+      // The three seated Curia authorities (law, ethics, integrity) stand at
+      // their own places around the BFT dais; the Imperator is the fourth.
+      for (const seat of imperiumAuthorities()) {
+        if (seat.rigArchetype !== 'councillor') continue;
+        const authorityRig = buildArticulatedHumanoid({
+          archetype: 'councillor',
+          gender: seat.gender,
+          castShadow,
+          receiveShadow,
+        });
+        authorityRig.root.position.set(seat.position[0], seat.position[1], seat.position[2]);
+        authorityRig.root.rotation.y = seat.yaw;
+        authorityRig.root.userData.highResModel = seat.gender === 'female' ? 'vanguard' : 'citizen';
+        addDynLabel(authorityRig.root, seat.name, '#E0B04E', 1.95, seat.clauseRef);
+        const authorityCtrl = createActorAnimController(authorityRig, { phaseOffset: 1.7 });
+        rigs.push(authorityRig);
+        allControllers.push(authorityCtrl);
+        attachPickableTo(pickables, authorityRig.root, seat.entityId);
+        dynamicRoot.add(authorityRig.root);
+      }
+
       // Markus Vellus — use the Blender character once it has loaded; the
       // articulated placeholder keeps the spot occupied until then.
       if (!markusModelLoaded) {
         const markusRig = buildArticulatedHumanoid({
           archetype: 'markus',
+          isHologram: true,
           castShadow,
           receiveShadow,
         });
         markusRig.root.position.set(2.2, 0, -2.0);
-        addDynLabel(markusRig.root, 'Markus Vellus', '#C89B54', 1.75, 'Shadow Chancellor');
-        const markusCtrl = createActorAnimController(markusRig, { phaseOffset: 1.1 });
+        markusRig.root.userData.highResHologram = true;
+        addDynLabel(markusRig.root, 'Markus Vellus', '#C89B54', 1.75, 'Shadow Chancellor · Hologram');
+        const markusCtrl = createActorAnimController(markusRig, { phaseOffset: 1.1, isHologram: true });
         rigs.push(markusRig);
         allControllers.push(markusCtrl);
         attachPickableTo(pickables, markusRig.root, 'entity_markus');
         dynamicRoot.add(markusRig.root);
       }
 
-      // Autonomous Citizens (up to 7)
+      // Autonomous Citizens — every living agent gets a rig, a slot and a pickable id.
       const citizenSlots: DynamicActorSlot[] = [];
-      camp.autonomousAgents.slice(0, 7).forEach((agent, idx) => {
+      camp.autonomousAgents.forEach((agent, idx) => {
         const arch = resolveCitizenArchetype(agent.role);
         const rig = buildArticulatedHumanoid({
           archetype: arch,
@@ -7424,7 +8019,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         addDynLabel(rig.root, agent.name, '#3EE8D2', 1.7, agent.officeTitle);
         rigs.push(rig);
         allControllers.push(ctrl);
-        citizenSlots.push({ rig, ctrl });
+        citizenSlots.push({ rig, ctrl, memberId: agent.id });
         attachPickableTo(pickables, rig.root, `entity_agent_${agent.id}`);
         dynamicRoot.add(rig.root);
       });
@@ -7478,7 +8073,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       allControllers.push(spouseCtrl);
       attachPickableTo(pickables, spouseRig.root, 'entity_spouse');
       dynamicRoot.add(spouseRig.root);
-      const spouseSlot: DynamicActorSlot = { rig: spouseRig, ctrl: spouseCtrl };
+      // 'spouse' is the Mädchen target id; the Junge list uses the consort's
+      // agent id — the resolver accepts both (worldStageDirector target ids).
+      const spouseSlot: DynamicActorSlot = { rig: spouseRig, ctrl: spouseCtrl, memberId: 'spouse' };
 
       // Heirs / Academy Wards
       const heirSlots: DynamicActorSlot[] = [];
@@ -7501,7 +8098,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           const ctrl = createActorAnimController(rig, { phaseOffset: 0.3 + idx * 0.5 });
           rigs.push(rig);
           allControllers.push(ctrl);
-          heirSlots.push({ rig, ctrl, isMartial });
+          heirSlots.push({ rig, ctrl, isMartial, memberId: heir.id });
           attachPickableTo(pickables, rig.root, `entity_heir_${heir.id}`);
           dynamicRoot.add(rig.root);
         });
@@ -7545,13 +8142,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       dynamicRoot.add(houndRig.root);
       const houndSlot: DynamicActorSlot = { rig: houndRig, ctrl: houndCtrl, memberId: camp.activePetId ?? undefined };
 
-      // Slaves are real people, not scenery: up to two living souls stand by the
-      // Domus in the high-resolution cast. The one enlisted for battle follows.
+      // Slaves are real people, not scenery: every living soul stands on the
+      // Slave Field west of the Basilica with their own pickable dossier. The
+      // one enlisted for battle still follows the Sovereign.
       const slaveSlots: DynamicActorSlot[] = [];
-      const livingSlaves = camp.slaves
-        .filter((slave) => slave.health > 0)
-        .sort((a, b) => Number(b.id === camp.activeSlaveId) - Number(a.id === camp.activeSlaveId))
-        .slice(0, 2);
+      const livingSlaves = livingImperiumSlaves(camp);
       livingSlaves.forEach((slave, idx) => {
         const rig = buildArticulatedHumanoid({
           archetype: 'citizen',
@@ -7561,16 +8156,29 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           receiveShadow,
         });
         rig.root.userData.highResModel = slave.gender === 'female' ? ancillaModelForSlaveUnit('slave_' + slave.id) : 'citizen';
-        rig.root.position.set(-8.7 + idx * 0.56, 0, 8.25 + idx * 0.3);
+        const fieldPose = slaveFieldPose(idx, livingSlaves.length);
+        rig.root.position.set(fieldPose.x, fieldPose.y, fieldPose.z);
+        rig.root.rotation.y = fieldPose.yaw;
         const bound = slave.id === camp.activeSlaveId;
-        addDynLabel(rig.root, slave.name, '#E0B04E', 1.68, bound ? 'Enlisted Slave · Battle-bound' : 'Household Slave');
+        addDynLabel(
+          rig.root,
+          slave.name,
+          '#E0B04E',
+          1.68,
+          bound ? 'Enlisted Slave · Battle-bound · Slave Field' : 'Household Slave · Slave Field',
+        );
         const ctrl = createActorAnimController(rig, { phaseOffset: 0.9 + idx * 0.55 });
         rigs.push(rig);
         allControllers.push(ctrl);
         slaveSlots.push({ rig, ctrl, memberId: slave.id });
-        attachPickableTo(pickables, rig.root, 'entity_domus_villa');
+        attachPickableTo(pickables, rig.root, slaveEntityId(slave.id));
         dynamicRoot.add(rig.root);
       });
+
+      const slaveFieldLabelAnchor = new THREE.Group();
+      slaveFieldLabelAnchor.position.set(SLAVE_FIELD_SITE.x, 2.35, SLAVE_FIELD_SITE.z);
+      addDynLabel(slaveFieldLabelAnchor, SLAVE_FIELD_LABEL, '#E0B04E', 0, SLAVE_FIELD_SUBLABEL);
+      dynamicRoot.add(slaveFieldLabelAnchor);
 
       // The Polity enlist buttons (activeAllySupport / activeSlaveId /
       // activePetId) already decide who fights. The same choices now put those
@@ -7586,7 +8194,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             const hi = camp.dynasty.heirs.slice(0, RENDERED_HEIRS_LIMIT).findIndex((heir) => heir.id === member.id);
             if (hi >= 0) slot = heirSlots[hi];
             else {
-              const ci = camp.autonomousAgents.slice(0, 7).findIndex((agent) => agent.id === member.id);
+              const ci = camp.autonomousAgents.findIndex((agent) => agent.id === member.id);
               if (ci >= 0) slot = citizenSlots[ci];
             }
           }
@@ -7740,6 +8348,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         rivalLabels,
       };
       // Seed initial patrol positions, facing yaws, and anim states before frame 0 render
+      npcCrowd.ensureCitizens(citizenSlots.length);
       npcCrowd.update(
         simElapsed,
         citizenSlots.length,
@@ -7751,6 +8360,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       refreshLivingCast();
       dynamicRebuildCount += 1;
       container.setAttribute('data-world-dynamic-rebuilds', String(dynamicRebuildCount));
+      const populationCounts = imperiumPopulationCounts(camp);
+      container.setAttribute('data-world-population-citizens', String(populationCounts.citizens));
+      container.setAttribute('data-world-population-authorities', String(populationCounts.authorities));
+      container.setAttribute('data-world-population-slaves', String(populationCounts.slaves));
+      container.setAttribute('data-world-population-holograms', String(populationCounts.holograms));
+      container.setAttribute('data-world-population-total', String(populationCounts.total));
+      container.setAttribute('data-world-population-entities', imperiumPopulationEntityIds(camp).join(';'));
+      container.setAttribute('data-world-slave-field', `${SLAVE_FIELD_SITE.x},${SLAVE_FIELD_SITE.z},${SLAVE_FIELD_SITE.w},${SLAVE_FIELD_SITE.d}`);
+      container.setAttribute('data-world-rig-citizens', String(citizenSlots.length));
+      container.setAttribute('data-world-rig-slaves', String(slaveSlots.length));
     };
 
     refreshLivingCast = () => {
@@ -7982,6 +8601,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       if (hits.length > 0) {
         const entityId = hits[0].object.userData.entityId as string | undefined;
         if (entityId) {
+          // A hologram has no body to reach: the hand passes through it.
+          if (isHologramEntityId(entityId)) {
+            setWorldRefusal(CIVIC_HOLOGRAM_REFUSAL);
+            return;
+          }
           // The duty posts are not part of the pre-vetting world; let clicks
           // fall through to walking rather than showing a Sovereign fallback.
           if (!(entityId.startsWith('entity_civic_post_') && !campaignRef.current.vetting.completed)) {
@@ -8009,6 +8633,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       if (pickHits.length > 0) {
         const entityId = pickHits[0].object.userData.entityId as string | undefined;
         if (entityId) {
+          if (isHologramEntityId(entityId)) {
+            setWorldRefusal(CIVIC_HOLOGRAM_REFUSAL);
+            return;
+          }
           if (!(entityId.startsWith('entity_civic_post_') && !campaignRef.current.vetting.completed)) {
             selectEntityCallbackRef.current(entityId);
           }
@@ -8447,7 +9075,19 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       lastSimNow = now;
       simElapsed += dt;
 
-      // 0a) Acta Diurna — re-etch the bronze face when its three lines change.
+      // Wave 118 Lane B: open a requested citadel stage (once per nonce) and
+      // advance the one in flight before anything else reads the cast.
+      const requestedStage = stageRequestRef.current;
+      if (requestedStage && requestedStage.nonce !== lastStageNonce && !stageRuntime) {
+        const dynNow = runtime.dynamic;
+        if (dynNow) {
+          lastStageNonce = requestedStage.nonce;
+          beginCitadelStage(dynNow, requestedStage);
+        }
+      }
+      if (stageRuntime) advanceCitadelStage();
+
+      // 0a) Acta Diurna — re-etch the bronze face when its lines change.
       // The inscription is pure; equal keys mean equal lines, so the face is
       // only repainted on a real record change (cycle, chronicle, war,
       // dispatch). The wipe runs left→right over ACTA_ETCH_SECONDS: the old
@@ -8683,7 +9323,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // 3) Sovereign WASD / Double-click Locomotion + Dynamic NPC Crowd & Hound
       const dyn = runtime.dynamic;
       if (dyn) {
-        if (isWorldInputBlocked()) pressedKeysRef.current.clear();
+        if (isWorldInputBlocked() || stageRuntime) pressedKeysRef.current.clear();
         const step = computeSovereignStep({
           x: heroPosRef.current.x,
           z: heroPosRef.current.z,
@@ -8808,8 +9448,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         // sample their move/idle state. A light smoothing lag sells the walk.
         if (dyn.retinueSlots.length > 0) {
           const followBlend = 1 - Math.exp(-dt * (reducedMotion ? 3.4 : 6.5));
+          const stagedForRetinue = stageRuntime;
           for (let i = 0; i < dyn.retinueSlots.length; i += 1) {
             const bound = dyn.retinueSlots[i];
+            // A staged actor stands at the site, not in the wedge behind the hero.
+            if (
+              stagedForRetinue &&
+              (bound.slot === stagedForRetinue.attacker || bound.slot === stagedForRetinue.victim)
+            ) {
+              continue;
+            }
             const target = retinueFormationPoint(step.x, step.z, step.yaw, i);
             const beforeX = bound.x;
             const beforeZ = bound.z;
@@ -8824,7 +9472,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           }
           // Read-only proof hook for browser tests: after smoothing, every
           // battle-bound follower should remain within the wedge behind the hero.
-          if (simElapsed - lastRetinueDiagnosticAt >= 0.15) {
+          if (!stagedForRetinue && simElapsed - lastRetinueDiagnosticAt >= 0.15) {
             lastRetinueDiagnosticAt = simElapsed;
             let maxDistance = 0;
             for (let i = 0; i < dyn.retinueSlots.length; i += 1) {
@@ -8837,7 +9485,16 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         }
 
         for (let i = 0; i < dyn.allControllers.length; i++) {
-          dyn.allControllers[i].update(dt, simElapsed, reducedMotion);
+          const ctrl = dyn.allControllers[i];
+          // Wave 118: the staged pair ticks below on the stage's own 0.4×
+          // slow clock during a held rung, not on the world's dt.
+          if (stageRuntime && (ctrl === stageRuntime.attacker?.ctrl || ctrl === stageRuntime.victim?.ctrl)) continue;
+          ctrl.update(dt, simElapsed, reducedMotion);
+        }
+        if (stageRuntime) {
+          const stageDt = dt * stageRuntime.timeScale;
+          stageRuntime.attacker?.ctrl.update(stageDt, simElapsed, reducedMotion);
+          stageRuntime.victim?.ctrl.update(stageDt, simElapsed, reducedMotion);
         }
 
         const postSovState = dyn.sovereignCtrl.getState();
@@ -8846,7 +9503,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
           setSovereignHudState(postSovState);
         }
 
-        if (followRef.current) {
+        if (followRef.current && !stageRuntime) {
           scratchFollowTarget.set(
             dyn.sovereignGroup.position.x,
             dyn.sovereignGroup.position.y + 1.1,
@@ -8883,6 +9540,9 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       // standards breathing in the salt wind. All absolute and reduced-motion-
       // aware, so they always return to the same sculpted base while paused.
       const livingMood = reducedMotion ? 0.2 : 1;
+      // Wave 118: while a citadel stage runs, the stage's dimmed light rig owns
+      // these lights (writeStageLighting) — the living-world breath pauses.
+      if (!stageRuntime) {
       sunLight.intensity = sunBaseIntensity * (
         1 + (Math.sin(simElapsed * 0.31) * 0.028 + Math.sin(simElapsed * 0.73 + 1.2) * 0.012) * livingMood
       );
@@ -8905,9 +9565,11 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
         ) * livingMood;
         banner.rotation.z = Math.sin(simElapsed * 0.87 + windPhase * 1.6) * 0.022 * livingMood;
       }
+      }
       livingAtmosphere.update(dt, camera, reducedMotion);
 
-      controls.update();
+      // OrbitControls is paused for the stage: the stage director owns the camera.
+      if (!stageRuntime) controls.update();
       // Label LOD: three tiers — district signs persist at any distance (and
       // grow for the overview), office/venue plates appear within 14 m, every
       // other plate within 9.5 m. A label whose centre leaves the canvas safe
@@ -9084,6 +9746,7 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
       container.removeAttribute('data-acta-face-lines');
       highResCastDisposed = true;
       if (qaWindow.__lexWorldLabelQa === collectWorldLabelQa) delete qaWindow.__lexWorldLabelQa;
+      if (STAGE_QA_WINDOW.__lexWorldStageQa === readWorldStageQa) delete STAGE_QA_WINDOW.__lexWorldStageQa;
       delete qaHeirWindow.__lexWorldCastList;
       civicQuarterDisposed = true;
       basilicaTextureDisposed = true;
@@ -9204,6 +9867,10 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
+    // The stage owns the cast until its restore beat: a deed that removes a
+    // target changes the structural key, and rebuilding mid-stage would
+    // dispose the very rigs on camera. The stage's finish path flushes this.
+    if (stageActiveRef.current) return;
     if (runtime.builtKey === structuralSceneKey) return;
     rebuildDynamicRef.current?.(campaignRef.current, officeTitleRef.current);
     renderOnceRef.current?.();
@@ -9449,6 +10116,109 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
             />
           )}
 
+          {/* Wave 118 Lane B — the citadel stage, inside the same viewport and
+              the same canvas. Phases run travel → impact → hold → restore →
+              restored; 'restored' stays readable (opacity 0) until the next
+              stage opens. The skip control jumps the clock to the restore. */}
+          {stageUi && stagePresentation ? (
+            <div
+              data-testid="world-stage"
+              data-stage-phase={stageUi.phase}
+              data-world-stage-phase={stageUi.phase}
+              data-stage-school={stageUi.request.school}
+              data-stage-method={stageUi.request.method}
+              data-stage-target={stageUi.request.targetId}
+              data-stage-target-name={stageUi.request.targetName}
+              data-stage-victim-kind={stageUi.request.victimKind}
+              data-stage-victim-species={stageUi.request.species ?? undefined}
+              data-stage-technique={stageUi.request.techniqueName}
+              data-stage-gang={stageUi.request.gangBrotherName}
+              data-stage-ghost={stageUi.request.ghost ? 'true' : undefined}
+              data-mission-audio-beats={stageUi.beats}
+              data-stage-mark={stagePresentation.mark}
+              data-stage-palette={stagePresentation.palette.name}
+              className={`pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center transition-opacity duration-300 ${
+                stageUi.phase === 'restored' ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <div
+                className="flex items-center gap-3 rounded-full border bg-[#050810]/90 px-4 py-1.5 shadow-lg"
+                style={{ borderColor: stagePresentation.palette.accent }}
+              >
+                {stagePresentation.threadGlyph ? (
+                  <ThreadGlyph
+                    height={27}
+                    className="shrink-0"
+                    threadColor={stagePresentation.palette.keyLight}
+                    knotColor={stagePresentation.palette.accent}
+                    title="The thread: closed eye, needle and knot"
+                  />
+                ) : (
+                  <svg
+                    aria-hidden="true"
+                    width="10"
+                    height="27"
+                    viewBox="0 0 10 27"
+                    className="shrink-0"
+                    data-stage-blade="true"
+                  >
+                    <path d="M2 25 L8 2" stroke={stagePresentation.palette.accent} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+                  </svg>
+                )}
+                <span
+                  className="font-mono-num text-[10px] uppercase tracking-[0.18em]"
+                  style={{ color: stagePresentation.palette.accent }}
+                >
+                  {stageUi.request.school === 'madchen' ? 'Mädchen' : 'Jungen'}
+                </span>
+                <span className="font-display text-[12px] uppercase tracking-wider text-[#EAE1D0]">
+                  {stageUi.request.method.replace(/_/g, ' ')} · {stageUi.request.targetName}
+                </span>
+                {/* Wave 120 — only the Zersetzung duel names its technique and the
+                    brother who stood with him; every other stage renders nothing here. */}
+                {stageUi.request.techniqueName ? (
+                  <span
+                    data-testid="world-stage-technique"
+                    data-stage-technique={stageUi.request.techniqueName}
+                    className="font-mono-num text-[10px] uppercase tracking-[0.14em] text-[#8CF5E7]"
+                  >
+                    {stageUi.request.techniqueName} · {stageUi.request.targetName}
+                  </span>
+                ) : null}
+                {stageUi.request.gangBrotherName ? (
+                  <span
+                    data-testid="world-stage-gang"
+                    data-stage-gang={stageUi.request.gangBrotherName}
+                    className="font-mono-num text-[10px] uppercase tracking-[0.14em] text-[#A4AEBF]"
+                  >
+                    {stageUi.request.gangBrotherName} stands with him
+                  </span>
+                ) : null}
+                {/* Wave 121 — a landed Zersetzung that left a walking ghost says so;
+                    every other stage renders nothing here. */}
+                {stageUi.request.ghost ? (
+                  <span
+                    data-testid="world-stage-ghost"
+                    data-stage-ghost="true"
+                    className="font-mono-num text-[10px] uppercase tracking-[0.14em] text-[#C6BAA6]"
+                  >
+                    {stageGhostLine(stageUi.request)}
+                  </span>
+                ) : null}
+                {stageUi.phase !== 'restored' ? (
+                  <button
+                    type="button"
+                    data-testid="world-stage-skip"
+                    onClick={() => stageSkipRef.current?.()}
+                    className="pointer-events-auto rounded border border-[#2E3244] px-2 py-0.5 font-mono-num text-[10px] uppercase tracking-wider text-[#A4AEBF] hover:border-[#3EE8D2] hover:text-[#EAE1D0]"
+                  >
+                    Skip
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           <div
             data-testid="world3d-immersive-controls"
             className="absolute bottom-16 right-3 z-40 flex items-center gap-2"
@@ -9589,7 +10359,22 @@ export const ImperiumWorld3DView: React.FC<ImperiumWorld3DViewProps> = ({
                   The Aetherium · North-East Shore · click the chapel or Flamen for the Aetherium board
                 </p>
               </div>
-            )}
+          )}
+
+          {worldRefusal && (
+            <div
+              data-testid="world-hologram-refusal"
+              data-world-refusal="hologram"
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute bottom-3 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-xl border border-[#3EE8D2]/70 bg-[#0E0C12]/95 px-4 py-2.5 text-center shadow-[0_12px_30px_rgba(0,0,0,0.55)]"
+            >
+              <p className="font-mono-num text-[9px] uppercase tracking-[0.2em] text-[#3EE8D2]">
+                A HOLOGRAM · UNTOUCHABLE
+              </p>
+              <p className="mt-1 font-serif text-[13px] leading-snug text-[#F5EAD6]">{worldRefusal}</p>
+            </div>
+          )}
 
           {/* Guided prompt when the Amphitheatrum is selected */}
           {selectedEntity?.id === 'entity_gladiator_arena' && (

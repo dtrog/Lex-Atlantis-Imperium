@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import type { CampaignState } from '../game/types';
+import type { CampaignState, MadchenDisciplineId } from '../game/types';
 import { MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import {
+  MADCHEN_DISCIPLINE_DEFS,
+  MADCHEN_DISCIPLINES,
+  madchenDisciplineLevel,
+  madchenDisciplinesForHeir,
+} from '../game/madchenTraining';
 import {
   MADCHEN_OPERATIONS,
   madchenBloodlust,
@@ -22,10 +28,12 @@ import {
  * it compact: one slim card per girl (tier, bloodlust ledger, the 6–12 die,
  * First Blood status), then three collapsed ledgers: the Four Bloods, the
  * operation ladder (sabotage, bombing, assassination) and her executions.
- * The four-method Strike Palette itself (assassinate / Zersetzung / torture /
- * humiliate on any target) lives in SchoolStrikePanel. All rules live in
+ * The Strike Palette itself (Mädchen: assassinate + humiliate; Jungen: torture
+ * + Zersetzung) lives in SchoolStrikePanel. All rules live in
  * madchenBloodRites.ts / madchenOperations.ts / madchenExecutions.ts; this
  * panel only shows the missions, their check marks and the launch buttons.
+ * Wave 118 adds the per-heir training focus: the four disciplines of
+ * madchenTraining.ts, chosen in the heir's card and passed in by the parent.
  */
 export default function MadchenOperationsPanel({
   campaign,
@@ -33,12 +41,17 @@ export default function MadchenOperationsPanel({
   onEnterBloodRite,
   onRollBloodlust,
   onExecuteExecution,
+  madchenTrainingFocus,
+  onSetMadchenTrainingFocus,
 }: {
   campaign: CampaignState;
   onExecute: (heirId: string, kind: MadchenOperationKind, targetId: string) => { ok: boolean; message: string };
   onEnterBloodRite?: (heirId: string) => void;
   onRollBloodlust?: (heirId: string) => void;
   onExecuteExecution?: (heirId: string, targetId: string) => { ok: boolean; message: string };
+  /** Wave 118 — per-heir training focus; falls back to the heir's own saved focus, then gladius. */
+  madchenTrainingFocus?: Partial<Record<string, MadchenDisciplineId>>;
+  onSetMadchenTrainingFocus?: (heirId: string, discipline: MadchenDisciplineId) => void;
 }) {
   const girls = campaign.dynasty.heirs.filter((h) => h.madchen?.enrolled);
   const targets = campaign.nations.filter((n) => n.id !== 'imperium' && n.regulatorAlive);
@@ -51,9 +64,10 @@ export default function MadchenOperationsPanel({
       <div>
         <h3 className="font-display text-sm uppercase tracking-wider text-[#E6C7F5]">Atlantis Mädchen · The House of the Blade</h3>
         <p className="text-[11px] text-[#B4A999] mt-1">
-          Four drills give her the blade; four bloods make her <strong className="text-[#F5DBA0]">Mädchen · Elite</strong>.
-          Now anyone is fair game — citizens, beasts, pets, family, the psychiatrist himself — and four methods answer:{' '}
-          <strong className="text-[#E6C7F5]">assassinate, Zersetzung, torture, humiliate</strong>.
+          Four drills teach her the blade; four sealed bloods make her <strong className="text-[#F5DBA0]">Mädchen · Elite</strong>.
+          Until then she may execute anyone the bloodlust allows — citizens, beasts, pets, family, the psychiatrist himself.{' '}
+          An Elite answers with the two Mädchen blades:{' '}
+          <strong className="text-[#E6C7F5]">assassinate and humiliate</strong> (the Jungen hold torture and Zersetzung).
         </p>
       </div>
       <div className="space-y-2">
@@ -62,6 +76,9 @@ export default function MadchenOperationsPanel({
           const tier = madchenBloodlustTier(value);
           const firstBlood = madchenFirstBloodCycle(heir);
           const heat = madchenHeat(heir);
+          const levels = madchenDisciplinesForHeir(heir);
+          const focus = madchenTrainingFocus?.[heir.id] ?? heir.madchen?.trainingFocus ?? 'gladius';
+          const focusDef = MADCHEN_DISCIPLINE_DEFS[focus];
           return (
             <div key={heir.id} className="rounded border border-[#3A2B36] bg-[#130F16] p-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -94,6 +111,40 @@ export default function MadchenOperationsPanel({
                   </button>
                 )}
               </div>
+              {onSetMadchenTrainingFocus && (
+                <div
+                  role="group"
+                  aria-label={`${heir.name} training focus`}
+                  data-testid={`madchen-focus-group-${heir.id}`}
+                  className="rounded border border-[#3A2B36] bg-[#18121B] px-2 py-1.5 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-wider text-[#B4A999]">Training focus</span>
+                    {MADCHEN_DISCIPLINES.map((discipline) => {
+                      const def = MADCHEN_DISCIPLINE_DEFS[discipline];
+                      const selected = focus === discipline;
+                      return (
+                        <button
+                          key={discipline}
+                          type="button"
+                          data-testid={`madchen-focus-${discipline}-${heir.id}`}
+                          aria-pressed={selected}
+                          title={`${def.boon} Level ${madchenDisciplineLevel(heir, discipline)}/4.`}
+                          onClick={() => onSetMadchenTrainingFocus(heir.id, discipline)}
+                          className={`px-2 py-0.5 rounded border text-[10px] font-display tracking-wide ${selected ? 'border-[#D4A44A] bg-[#2D2415] text-[#FFE3AC]' : 'border-[#3A2B36] bg-[#130F16] text-[#B4A999] hover:border-[#7A5630]'}`}
+                        >
+                          {def.label} · {levels[discipline]}/4
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10px] leading-snug text-[#9D9184]">
+                    {heir.madchen?.graduated
+                      ? `Her focus is spent: ${focusDef.label} — ${focusDef.boon}`
+                      : `Each cycle she advances her chosen focus. ${focusDef.label}: ${focusDef.boon}`}
+                  </p>
+                </div>
+              )}
             </div>
           );
         })}

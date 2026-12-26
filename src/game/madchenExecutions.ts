@@ -7,13 +7,14 @@
  * foreign-war prerequisite. A successful killing spends the bloodlust, draws
  * heat and notoriety, and leaves the deed on the house.
  */
-import type { CampaignState, DeedKind } from './types';
+import type { CampaignState, DeedKind, PropagandaBelief } from './types';
 import { recordDeed } from './deedsEngine';
 import { consumeSentient } from './beastLabEngine';
+import { noteMadchenCullSlaughter } from './imperatorCull';
 import {
   MADCHEN_BLOODLUST_TIERS,
   MADCHEN_BLOODLUST_MAX,
-  MADCHEN_EXCESS_PENALTY_PER_BLOODLUST,
+  MADCHEN_BLOODLUST_CHANCE_PER_POINT,
   MADCHEN_MAX_HEAT,
   MADCHEN_OPERATION_HEAT_LOCK,
   madchenBloodlust,
@@ -189,7 +190,8 @@ export function madchenExecutionReadiness(
   }
   if (campaign.dinarii < def.cost) return fail(`The cell needs ${def.cost} DA; you have ${campaign.dinarii}.`);
   const excess = Math.max(0, madchenBloodlust(heir) - def.bloodlust);
-  const chance = clamp(def.baseChance - excess * 0.004 - madchenHeat(heir) * 0.002, 0.15, 0.95);
+  // Doctrine: chance rises with her bloodlust and cools with her heat.
+  const chance = clamp(def.baseChance + excess * MADCHEN_BLOODLUST_CHANCE_PER_POINT - madchenHeat(heir) * 0.002, 0.15, 0.95);
   return { ok: true, reason: `${Math.round(chance * 100)}% chance`, chance, cost: def.cost };
 }
 
@@ -402,7 +404,7 @@ export function madchenStrike(
   if (campaign.dinarii < def.cost) return refuse(`The cell needs ${def.cost} DA; you have ${campaign.dinarii}.`);
   const excess = Math.max(0, bloodlust - def.bloodlust);
   const chance = clamp(
-    def.baseChance - excess * MADCHEN_EXCESS_PENALTY_PER_BLOODLUST - madchenHeat(heir) * 0.002,
+    def.baseChance + excess * MADCHEN_BLOODLUST_CHANCE_PER_POINT - madchenHeat(heir) * 0.002,
     0.15,
     0.95
   );
@@ -471,11 +473,13 @@ function madchenStrikeKill(campaign: CampaignState, target: MadchenStrikeTargetE
     case 'citizen': {
       const isAgent = (campaign.autonomousAgents ?? []).some((a) => a.id === target.id);
       if (!isAgent) return campaign;
-      return {
+      const stripped: CampaignState = {
         ...campaign,
         autonomousAgents: campaign.autonomousAgents.filter((a) => a.id !== target.id),
         ...(campaign.activeAllySupport?.id === target.id ? { activeAllySupport: null } : {}),
       };
+      // The Mädchen's kill feeds the Imperator's cull ledger: one slaughter more.
+      return noteMadchenCullSlaughter(stripped, target.id);
     }
     case 'psychiatrist':
       return { ...campaign, familyPsychiatrist: null };
@@ -522,6 +526,17 @@ function madchenStrikeSuccessMessage(
   heat: number,
   notoriety: number
 ): string {
-  const beliefNote = '';
+  const beliefNote = strikeBeliefNote(def.belief);
   return `${heirName} ${strikeDeedVerb(def.method)} ${target.name}${strikeTargetPhrase(target)}. Bloodlust ${bloodlust}/100, heat ${heat}, notoriety ${notoriety}.${beliefNote}`;
+}
+
+/** The printed belief receipt for a landed strike: only the non-zero fields, signed (e.g. " Belief: trust −1, fear +1, resentment +2."). */
+function strikeBeliefNote(belief: Partial<PropagandaBelief> | undefined): string {
+  if (!belief) return '';
+  const parts: string[] = [];
+  for (const key of ['trust', 'fear', 'resentment'] as const) {
+    const value = belief[key] ?? 0;
+    if (value !== 0) parts.push(`${key} ${value > 0 ? '+' : '\u2212'}${Math.abs(value)}`);
+  }
+  return parts.length > 0 ? ` Belief: ${parts.join(', ')}.` : '';
 }

@@ -59,6 +59,7 @@ import {
   CyclePreflight,
   buildCycleDigest,
   captureCycleSnapshot,
+  persistCycleDigest,
   type CycleDigest,
 } from './components/CycleLedgerDigest';
 import { BattleSummary, type BattleRoleReveal } from './components/BattleSummary';
@@ -166,6 +167,7 @@ import {
   vetCitizenCandidate,
   requestNewIdentity,
 } from './game/polityEngine';
+import { replenishImperatorPopulation, vetImperatorCandidate } from './game/imperatorReplenish';
 import { callCitizenRoleService } from './game/civicRolesEngine';
 import {
   advanceGlobalCycle,
@@ -263,7 +265,7 @@ import {
   transferToPersonal,
   transferToImperial,
 } from './game/financeEngine';
-import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES } from './game/tortureEngine';
+import { capturePrisoner, interrogatePrisoner, makeExample, beastInterrogation, applyTortureAct, TORTURE_TECHNIQUES, tortureDungeonRoster } from './game/tortureEngine';
 import { spreadPropaganda, applyZersetzung, adjustStateControl } from './game/propagandaEngine';
 import { sealChanceryVeil, declineChanceryVeil } from './game/chanceryVeil';
 import { conductSurveillanceSweep } from './game/stateSecurityEngine';
@@ -292,18 +294,27 @@ import {
   graduateJungenIfReady,
   performJungenRite,
   treatJungeDarkness,
+  type JungenRiteProof,
 } from './game/jungenEngine';
-import { jungeStrike, rollJungeDarkness } from './game/jungeTargetOps';
+import { jungeStrike, jungeTargetList, rollJungeDarkness } from './game/jungeTargetOps';
+import { jungenStageVictim } from './game/jungenStageVictim';
 import { doseJungeVice } from './game/jungenOperations';
+import { jungenLedgeCrossed, jungenMissionCueFor, jungenSeizureCuesIn, type JungenMissionEvent } from './game/jungenAudio';
 import {
+  applyJungenMissionGroundwork,
   ensureJungenMissionBoard,
   jungenMissionBoardLock,
   outbidJungenMission,
   resolveJungenMission,
 } from './game/jungenMissionBoard';
 import { performMadchenOperation, rollMadchenBloodlust, type MadchenOperationKind } from './game/madchenOperations';
-import { performMadchenExecution } from './game/madchenExecutions';
-import { madchenStrikeFn, type SchoolStrikeMethod } from './components/SchoolStrikePanel';
+import { madchenTargetList, performMadchenExecution } from './game/madchenExecutions';
+import { stageRequest, type StageRequest, type StageRequestInput } from './game/worldStageDirector';
+import {
+  madchenStrikeFn,
+  type SchoolStrikeMethod,
+  type SchoolStrikeOptions,
+} from './components/SchoolStrikePanel';
 import { complimentHeir, bribeHeir, giftHeir } from './game/heirInteractions';
 import { hireFamilyPsychiatrist, dismissFamilyPsychiatrist, requestFamilyIntervention } from './game/familyPsychiatrist';
 import { madchenStrikeSceneForExecution, madchenStrikeSceneForOperation, type MadchenStrikeScene } from './game/madchenStrikeCine';
@@ -524,6 +535,12 @@ function scrollGuideAnchor(anchor: string | undefined) {
   window.setTimeout(() => tryScroll(0), 120);
 }
 
+function playJungenMissionCue(event: JungenMissionEvent): void {
+  const cue = jungenMissionCueFor(event);
+  if (cue === 'playWhisper') audioEngine.playWhisper();
+  else audioEngine.playJungenCue(cue);
+}
+
 export default function App() {
   const autostart =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -569,7 +586,7 @@ export default function App() {
   const consumeGuidePolityTab = useCallback(() => setGuidePolityTab(null), []);
   const [interrogation3D, setInterrogation3D] = useState<{ prisonerName: string; techniqueId: string } | null>(null);
   const [zersetzung3D, setZersetzung3D] = useState<{ targetName: string; techniqueId: string; techniqueName: string } | null>(null);
-  const [tortureDungeon3D, setTortureDungeon3D] = useState<{ techniqueId?: string } | null>(null);
+  const [tortureDungeon3D, setTortureDungeon3D] = useState<{ techniqueId?: string; prisonerName?: string } | null>(null);
   const [beastZoo3D, setBeastZoo3D] = useState<boolean>(false);
   const [slaveRanch3D, setSlaveRanch3D] = useState<boolean>(false);
   const [beastLab3D, setBeastLab3D] = useState<{
@@ -1035,8 +1052,16 @@ export default function App() {
   const performAdvance = useCallback(() => {
     const snapshot = captureCycleSnapshot(campaign);
     const next = advanceGlobalCycle(campaign);
-    setCampaign(next);
-    setCycleDigest(buildCycleDigest(snapshot, next));
+    // Wave 146 — the digest is kept with the campaign: a cold load reopens it
+    // from the Jungen ledger panel, not from a transient piece of state.
+    const digest = buildCycleDigest(snapshot, next);
+    setCycleDigest(digest);
+    setCampaign(persistCycleDigest(next, digest));
+    // Wave 125 — the seizure is written by the cycle, never by the strike:
+    // its 2.45 s sting is played once here, after the ledger has moved.
+    if (jungenSeizureCuesIn(campaign, next).length > 0) {
+      audioEngine.playJungenCue('jungen_seizure');
+    }
     const debtDue = (campaign.atrocityDebts ?? []).some((d) => (d.dueCycle ?? 0) <= campaign.cycle + 1);
     if (debtDue) showToast('A debt came due: the wronged remember.');
   }, [campaign, showToast]);
@@ -1245,6 +1270,41 @@ export default function App() {
   // One-shot request from the world-launched show back to the arena terrace.
   const [arenaReturnFocusRequest, setArenaReturnFocusRequest] = useState<{ landmarkId: 'gladiators'; nonce: number } | null>(null);
   const arenaReturnFocusNonceRef = useRef(0);
+  // Wave 118 Lane B — the citadel stage. A landed deed opens ONE one-shot
+  // stage in the walking world (camera travel to the site, the beat, restore)
+  // instead of a detached overlay. The world view consumes it and calls
+  // onStageRequestHandled; the nonce makes every deed a fresh stage.
+  const [worldStageRequest, setWorldStageRequest] = useState<StageRequest | null>(null);
+  const worldStageNonceRef = useRef(0);
+  const openWorldStage = useCallback((input: Omit<StageRequestInput, 'nonce'>) => {
+    // The deed click also unlocks the arena audio graph; the stage's cues fire
+    // later on the beat clock with atMs 0 (missionAudio.ts:323).
+    arenaAudio.unlock();
+    worldStageNonceRef.current += 1;
+    const reducedMotion =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false;
+    setWorldStageRequest(stageRequest({ ...input, reducedMotion, nonce: worldStageNonceRef.current }));
+    // Wave 197 — a stage requested from the Polity screen must bring the 3D
+    // theatre forward; before this the request was set and never seen.
+    setTheater('world3d');
+  }, []);
+  // Wave 197 — a mission answers several targets: play their stages one after another.
+  const worldStageQueueRef = useRef<Omit<StageRequestInput, 'nonce'>[]>([]);
+  const openWorldStageSequence = useCallback(
+    (inputs: Omit<StageRequestInput, 'nonce'>[]) => {
+      if (inputs.length === 0) return;
+      worldStageQueueRef.current = inputs.slice(1);
+      openWorldStage(inputs[0]);
+    },
+    [openWorldStage]
+  );
+  const handleWorldStageHandled = useCallback(() => {
+    const next = worldStageQueueRef.current.shift();
+    if (next) openWorldStage(next);
+    else setWorldStageRequest(null);
+  }, [openWorldStage]);
   const launchCombatMission = useCallback(
     (nationId: string, missionType: MissionType, bonusDinarii = 0, swarmId?: string, theatreOnOpen = false) => {
       if (!demoActive) {
@@ -3064,6 +3124,18 @@ export default function App() {
               setCampaign(res.state);
               return { ok: res.ok, message: res.message };
             }}
+            onVetImperatorCandidate={(candidate) => {
+              audioEngine.playSealStamp();
+              const res = vetImperatorCandidate(campaign, candidate);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
+            onReplenishImperatorPopulation={() => {
+              audioEngine.playSealStamp();
+              const res = replenishImperatorPopulation(campaign);
+              setCampaign(res.state);
+              return { ok: res.ok, message: res.message };
+            }}
             onReplaceCampaign={(next) => setCampaign(next)}
             onApplyGeminiCollab={(payload: GeminiCollabPayload) => {
               audioEngine.playSealStamp();
@@ -3839,8 +3911,23 @@ export default function App() {
                 setCampaign(res.state);
                 showToast(res.message);
                 audioEngine.playSealStamp();
+                // Wave 118 — the execution is played in the citadel, not in a
+                // detached cinematic: one stage, severed severity from the rung.
                 const cine = madchenStrikeSceneForExecution(campaign, heirId, targetId, res.success);
-                if (cine) setStrikeCine(cine);
+                if (cine) {
+                  setStrikeCine(null);
+                  openWorldStage({
+                    actorId: heirId,
+                    actorName: cine.killerName,
+                    targetId,
+                    targetName: cine.victimName,
+                    targetKind: cine.victimKind,
+                    school: 'madchen',
+                    method: 'execution',
+                    success: res.success,
+                    bloodlust: cine.bloodlust,
+                  });
+                }
               }
               return { ok: res.ok, message: res.message };
             }}
@@ -3877,8 +3964,23 @@ export default function App() {
                 setCampaign(res.state);
                 showToast(res.message);
                 audioEngine.playSealStamp();
+                // Wave 118 — every Mädchen operation opens the same citadel
+                // stage on the yard (sabotage … spectacle_execution).
                 const cine = madchenStrikeSceneForOperation(campaign, heirId, kind, targetId, res.success);
-                if (cine) setStrikeCine(cine);
+                if (cine) {
+                  setStrikeCine(null);
+                  openWorldStage({
+                    actorId: heirId,
+                    actorName: cine.killerName,
+                    targetId,
+                    targetName: cine.victimName,
+                    targetKind: cine.victimKind,
+                    school: 'madchen',
+                    method: kind,
+                    success: res.success,
+                    bloodlust: cine.bloodlust,
+                  });
+                }
               }
               return { ok: res.ok, message: res.message };
             }}
@@ -3896,6 +3998,24 @@ export default function App() {
                 setCampaign(res.state);
                 showToast(res.message);
                 audioEngine.playSealStamp();
+                // Wave 118 — the School Strike Palette's Mädchen blades
+                // (assassinate / humiliate) play in the citadel world too.
+                // The target is named from the same list the blade resolved on.
+                const target = madchenTargetList(campaign, heirId).find((t) => t.id === targetId);
+                const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
+                openWorldStage({
+                  actorId: heirId,
+                  actorName: heir?.name,
+                  targetId,
+                  targetName: target?.name ?? targetId,
+                  targetKind: target?.kind,
+                  school: 'madchen',
+                  method,
+                  // madchenStrikeFn's shared SchoolStrikeFn type erases the
+                  // engine's success flag; the resolved result still carries it.
+                  success: (res as unknown as { success?: boolean }).success === true,
+                  bloodlust: heir?.madchen?.bloodlust ?? 0,
+                });
               } else {
                 showToast(res.message);
               }
@@ -3905,31 +4025,99 @@ export default function App() {
               // Wave 116 — the Atlantis Jungen darkness die: any enrolled Junge,
               // repeatable within a cycle like the Mädchen bloodlust roll.
               const res = rollJungeDarkness(campaign, heirId);
-              if (res.ok) setCampaign(res.state);
+              if (res.ok) {
+                setCampaign(res.state);
+                audioEngine.playJungenCue('jungen_roll');
+                if (jungenLedgeCrossed(campaign, res.state)) audioEngine.playJungenCue('jungen_ledge');
+              }
               showToast(res.message);
             }}
-            onJungeStrike={(heirId: string, targetId: string, method: SchoolStrikeMethod) => {
-              // Wave 116 — the Jungen's two blades: Zersetzung and torture on any
-              // fair-game target; only a Junge · Elite may strike.
+            onJungeStrike={(
+              heirId: string,
+              targetId: string,
+              method: SchoolStrikeMethod,
+              options?: SchoolStrikeOptions
+            ) => {
+              // Wave 116 — the Jungen's two blades: Zersetzung and torture; only a
+              // Junge · Elite may strike. Wave 119 — Zersetzung is the eleven-technique
+              // duel: the chosen technique and gang brother go to the resolver.
               if (method !== 'zersetzung' && method !== 'torture') {
                 const message = 'The Atlantis Jungen answer only Zersetzung and torture.';
                 showToast(message);
                 return { ok: false, message };
               }
-              const res = jungeStrike(campaign, heirId, targetId, method);
+              const res =
+                method === 'zersetzung'
+                  ? jungeStrike(
+                      campaign,
+                      heirId,
+                      targetId,
+                      method,
+                      options?.techniqueId ?? 'simple_sabotage',
+                      options?.gangBrotherId ?? null
+                    )
+                  : jungeStrike(campaign, heirId, targetId, method);
               if (res.ok) {
                 setCampaign(res.state);
                 showToast(res.message);
-                audioEngine.playSealStamp();
+                // Wave 125 — the Jungen's own voice: a landed strike is a thread
+                // pulled and released, a slip goes slack; never the wax seal stamp.
+                audioEngine.playJungenCue('jungen_strike', { slip: res.outcome?.success === false });
+                if (jungenLedgeCrossed(campaign, res.state)) audioEngine.playJungenCue('jungen_ledge');
+                // Wave 118 — a landed Jungen strike (Zersetzung / torture) is
+                // played in the citadel: shadow palette, thread glyph, the
+                // target's own silhouette. A failed roll is a bloodless miss.
+                const outcome = res.outcome;
+                if (outcome) {
+                  // Wave 120 — the Zersetzung duel's chosen technique and any
+                  // called gang brother ride to the world-stage banner. The
+                  // technique name is the resolver's own; the brother's name
+                  // is read from the dynasty (the outcome carries only his id).
+                  const duel = outcome.method === 'zersetzung' ? outcome.zersetzung : undefined;
+                  const gangBrotherName = duel?.gangBrotherId
+                    ? campaign.dynasty.heirs.find((h) => h.id === duel.gangBrotherId)?.name
+                    : undefined;
+                  // Wave 197 — the victim's kind and species ride from the
+                  // campaign's own records (a pet or beast is not a citizen).
+                  const victim = jungenStageVictim(campaign, {
+                    targetId: outcome.targetId,
+                    targetKind: outcome.targetKind,
+                  });
+                  if (outcome.method === 'torture') {
+                    // Wave 197 — torture is worked in the dungeon, not on a street stage.
+                    setTortureDungeon3D({ prisonerName: outcome.targetName });
+                  } else openWorldStage({
+                    actorId: heirId,
+                    targetId: outcome.targetId,
+                    targetName: outcome.targetName,
+                    targetKind: victim.targetKind,
+                    species: victim.species ?? undefined,
+                    school: 'jungen',
+                    method: outcome.method,
+                    success: outcome.success,
+                    ...(duel
+                      ? {
+                          techniqueName: duel.techniqueName,
+                          gangBrotherName,
+                          // Wave 121 — only the Zersetzung outcome carries the ghost ending;
+                          // the director keeps them for a Junge Zersetzung request alone.
+                          ghost: duel.ghost === true,
+                          humiliationAfter: duel.humiliationAfter,
+                        }
+                      : {}),
+                  });
+                }
               } else {
                 showToast(res.message);
               }
               return { ok: res.ok, message: res.message };
             }}
-            onPerformJungenRite={(heirId: string, kind: JungenMindRiteKind) => {
+            onPerformJungenRite={(heirId: string, kind: JungenMindRiteKind, proof?: JungenRiteProof) => {
               // Wave 116 — seal the next mind rite in the fixed order; the fourth
               // rite plus four drills graduates him through graduateJungenIfReady.
-              const res = performJungenRite(campaign, heirId, kind);
+              // Wave 118 Lane A: a proof-bearing rite (the panel supplies the
+              // target proof as the third argument); proof-less calls still refuse.
+              const res = performJungenRite(campaign, heirId, kind, proof ?? {});
               if (!res.ok) {
                 showToast(res.message);
                 return { ok: false, message: res.message };
@@ -3940,6 +4128,37 @@ export default function App() {
               audioEngine.playSealStamp();
               const message = graduatedNow ? `${res.message} ${graded.markusBriefing ?? ''}`.trim() : res.message;
               showToast(message);
+              // Wave 118 — a sealed rite is played where it was worked: the
+              // target is read back from the operation the engine just wrote.
+              const sealedHeir = graded.dynasty.heirs.find((h) => h.id === heirId);
+              const ops = sealedHeir?.jungen?.operations;
+              const lastOp = ops && ops.length > 0 ? ops[ops.length - 1] : undefined;
+              if (lastOp && lastOp.targetId) {
+                const resolved = jungeTargetList(campaign, heirId).find((t) => t.id === lastOp.targetId);
+                const riteTargetName = lastOp.targetName || resolved?.name || lastOp.targetId;
+                // Wave 197 — the rite names a real victim: a slave, pet or
+                // beast keeps its kind and species on the stage (a guard or
+                // prisoner folds to the right silhouette too).
+                const fallbackKind = kind === 'interrogation' ? 'prisoner' : kind === 'splicing' ? 'slave' : 'citizen';
+                const victim = jungenStageVictim(campaign, {
+                  targetId: lastOp.targetId,
+                  targetKind: resolved?.kind ?? fallbackKind,
+                });
+                if (kind === 'torture') {
+                  // Wave 197 — the mind-rite's torture is taken to the dungeon.
+                  setTortureDungeon3D({ prisonerName: riteTargetName });
+                } else openWorldStage({
+                  actorId: heirId,
+                  actorName: sealedHeir?.name,
+                  targetId: lastOp.targetId,
+                  targetName: riteTargetName,
+                  targetKind: victim.targetKind,
+                  species: victim.species ?? undefined,
+                  school: 'jungen',
+                  method: kind,
+                  success: true,
+                });
+              }
               return { ok: true, message };
             }}
             onAddJungenGangBrother={(heirId: string, brotherId: string) => {
@@ -3967,7 +4186,7 @@ export default function App() {
               const ensured = ensureJungenMissionBoard(campaign, jungeId);
               if (ensured.created) {
                 setCampaign(ensured.state);
-                audioEngine.playSealStamp();
+                playJungenMissionCue('open');
                 const message = `The mission board is drawn for the cycle: ${ensured.offers.length} petitions wait on the purse.`;
                 showToast(message);
                 return { ok: true, message };
@@ -3984,8 +4203,15 @@ export default function App() {
               const res = outbidJungenMission(campaign, jungeId, missionId);
               if (res.ok) {
                 setCampaign(res.state);
-                audioEngine.playClick();
+                playJungenMissionCue('whisper');
               }
+              showToast(res.message);
+              return { ok: res.ok, message: res.message };
+            }}
+            onLayJungenGroundwork={(jungeId: string, missionId: string, targetId: string) => {
+              // Wave 197 — the player's extra action: lay groundwork for a better roll.
+              const res = applyJungenMissionGroundwork(campaign, jungeId, missionId, targetId);
+              if (res.ok) setCampaign(res.state);
               showToast(res.message);
               return { ok: res.ok, message: res.message };
             }}
@@ -3999,11 +4225,34 @@ export default function App() {
               const res = resolveJungenMission(campaign, jungeId, missionId, methods, { escalate });
               if (res.ok) {
                 setCampaign(res.state);
-                audioEngine.playSealStamp();
+                playJungenMissionCue((res.outcomes ?? []).some((outcome) => outcome.success) ? 'seal' : 'backfire');
+                // Wave 197 — the answered petition is played, target by target, in
+                // the 3D Imperium instead of vanishing into a toast.
+                const actorName = campaign.dynasty.heirs.find((h) => h.id === jungeId)?.name;
+                const stagedInputs = (res.outcomes ?? []).map((outcome) => {
+                  // Wave 197 — a petition target is a seeded citizen (the board
+                  // links no slave, pet or beast); the resolver still reads
+                  // the campaign records so a real victim keeps its kind.
+                  const victim = jungenStageVictim(campaign, { targetId: outcome.targetId });
+                  return {
+                    actorId: jungeId,
+                    actorName,
+                    targetId: outcome.targetId,
+                    targetName: outcome.targetName,
+                    targetKind: victim.targetKind,
+                    species: victim.species ?? undefined,
+                    school: 'jungen' as const,
+                    method: outcome.method,
+                    success: outcome.success,
+                  };
+                });
+                if (stagedInputs.length > 0) openWorldStageSequence(stagedInputs);
               }
               showToast(res.message);
               return { ok: res.ok, message: res.message };
             }}
+            onMissionCue={playJungenMissionCue}
+            onReopenCycleDigest={setCycleDigest}
             onSpawnOperative={(roleId) => {
               audioEngine.playSealStamp();
               setCampaign((prev) => {
@@ -4463,6 +4712,8 @@ export default function App() {
             civicFocusRequest={civicFocusRequest}
             arenaReturnFocusRequest={arenaReturnFocusRequest}
             onArenaReturnFocusHandled={() => setArenaReturnFocusRequest(null)}
+            stageRequest={worldStageRequest}
+            onStageRequestHandled={handleWorldStageHandled}
             onOpenOfficePractica={() => {
               audioEngine.playClick();
               // Clear first, then set on the next tick (same one-shot pattern
@@ -5319,7 +5570,7 @@ export default function App() {
 
       {tortureDungeon3D && (
         <TortureDungeon3D
-          prisonerNames={campaign.prisoners.map((p) => p.name)}
+          prisonerNames={tortureDungeonRoster(campaign, tortureDungeon3D.prisonerName)}
           techniques={TORTURE_TECHNIQUES.map((t) => ({
             id: t.id,
             name: t.name,

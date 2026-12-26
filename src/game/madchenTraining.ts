@@ -4,9 +4,11 @@
  * A girl sent to the camps no longer repeats one generic drill. Each cycle her
  * tutor chooses ONE discipline to advance (the default is the gladius, so old
  * one-argument callers and legacy saves keep working). Every discipline runs
- * 0–4; a girl graduates when ONE discipline reaches 4 AND all four blood rites
- * are sealed. The legacy `trainingCycles` counter is still incremented for
- * display and save compatibility, but it never drives graduation any more.
+ * 0–4 and keeps its boons. Wave 118 restores the doctrine's Elite gate: four
+ * drill cycles (`trainingCycles`, incremented once per cycle in which a
+ * discipline actually advances — see `stepMadchenTraining` in madchenEngine.ts)
+ * AND all four blood rites sealed. Mastery of one discipline is no longer the
+ * gate; a girl may graduate with her levels spread across the four schools.
  *
  * Pure and React-free: no campaign mutation, no side effects other than the
  * returned copies. `warProfessionEngine.ts` derives the E5 legend ladder from
@@ -20,6 +22,9 @@ export const MADCHEN_DISCIPLINES: readonly MadchenDisciplineId[] = ['gladius', '
 
 /** Highest level any one discipline can reach. */
 export const MADCHEN_DISCIPLINE_MAX_LEVEL = 4;
+
+/** Doctrine gate (atlantis-maedchen.md:57): four drill cycles AND all four bloods. */
+export const MADCHEN_ELITE_DRILL_CYCLES = 4;
 
 /** What each discipline teaches and what it pays out at the listed levels. */
 export interface MadchenDisciplineDef {
@@ -94,20 +99,23 @@ export function madchenDisciplineLevel(heir: Pick<DynastyHeir, 'madchen'> | unde
   return madchenDisciplinesForHeir(heir)[discipline];
 }
 
-/** Has she mastered at least one discipline (level 4)? */
+/** Has she mastered at least one discipline (level 4)? Still feeds the boons and the display, not the Elite gate. */
 export function madchenDisciplineComplete(heir: Pick<DynastyHeir, 'madchen'> | undefined): boolean {
   const levels = madchenDisciplinesForHeir(heir);
   return MADCHEN_DISCIPLINES.some((id) => levels[id] >= MADCHEN_DISCIPLINE_MAX_LEVEL);
 }
 
 /**
- * The enriched graduation gate: enrolled, not yet graduated, ONE discipline at
- * level 4 and all four blood rites sealed. The legacy `trainingCycles` count is
- * deliberately ignored.
+ * The doctrine's graduation gate: enrolled, not yet graduated, four drill
+ * cycles completed (`trainingCycles >= MADCHEN_ELITE_DRILL_CYCLES`) and all
+ * four blood rites sealed. A girl drilled past level 4 in one discipline
+ * before the fourth blood still graduates on that blood; the graduated latch
+ * keeps the award single.
  */
 export function madchenTrainingGraduationReady(heir: Pick<DynastyHeir, 'madchen'> | undefined): boolean {
   if (!heir?.madchen?.enrolled || heir.madchen.graduated) return false;
-  return madchenDisciplineComplete(heir) && madchenBloodRitesComplete(heir);
+  const cycles = Number.isFinite(heir.madchen.trainingCycles) ? heir.madchen.trainingCycles : 0;
+  return cycles >= MADCHEN_ELITE_DRILL_CYCLES && madchenBloodRitesComplete(heir);
 }
 
 /**

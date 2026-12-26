@@ -214,6 +214,9 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(hit.ok, true, hit.message);
     state = hit.state;
     strikes += 1;
+    // Wave 149 — the shared twice-a-cycle cap sends the rest of the collapse
+    // to the next cycles instead of one afternoon.
+    if (strikes % 2 === 0) state = { ...state, cycle: state.cycle + 1 };
   }
   assert.ok(strikes > 0);
   assert.equal(state.asylumInmates.length, 1, 'exactly one asylumInmates row');

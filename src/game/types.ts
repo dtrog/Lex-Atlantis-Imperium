@@ -559,8 +559,18 @@ export type JungenMindRiteKind = 'zersetzung' | 'torture' | 'interrogation' | 's
 export interface JungenMindRiteRecord {
   zersetzung?: { sealed: boolean; cycle: number; targetId: string; beliefErosion: number };
   torture?: { sealed: boolean; cycle: number; victimId: string; techniqueId: string };
-  interrogation?: { sealed: boolean; cycle: number; prisonerId: string; infoYield: number; badCopHeirId?: string };
-  splicing?: { sealed: boolean; cycle: number; beastId: string; subjectId: string; mutagenId: string };
+  interrogation?: {
+    sealed: boolean;
+    cycle: number;
+    prisonerId: string;
+    /** Wave 129 — the yield after the darkness scale (what the rite actually paid). */
+    infoYield: number;
+    /** Wave 129 — the proof's base yield and the darkness factor that scaled it. */
+    baseInfoYield?: number;
+    yieldScale?: number;
+    badCopHeirId?: string;
+  };
+  splicing?: { sealed: boolean; cycle: number; beastId: string; subjectId: string; mutagenId: string; subjectKind?: 'prisoner' | 'slave' };
 }
 
 export type JungenOperationKind = JungenMindRiteKind | 'seizure' | 'vice' | 'gang' | 'mission';
@@ -639,6 +649,37 @@ export interface JungenRecord {
    * Optional on every save; a missing board is redrawn deterministically.
    */
   missionBoard?: JungenMissionBoardRecord;
+}
+
+/**
+ * Wave 134 — the shadow's money as the Cycle Ledger Digest sees it: the heat
+ * bill settled as the cycle closed and the psychiatrist's fees paid during the
+ * cycle that just closed. `cycle` is the digest's after.cycle (the new cycle).
+ */
+export interface JungenCycleLedger {
+  cycle: number;
+  heat?: { billed: number; charged: number; cooled: number } | null;
+  psychiatrist?: { sessions: number; paid: number } | null;
+  /** Wave 135 — the same bill split son by son: what each Junge was charged and what his sessions cost. */
+  sons?: JungenLedgerSon[];
+}
+
+/** Wave 135 — one son's line on the shadow ledger. */
+export interface JungenLedgerSon {
+  heirId: string;
+  heat?: { billed: number; charged: number; cooled: number } | null;
+  psychiatrist?: { sessions: number; paid: number } | null;
+}
+
+/**
+ * Wave 146 — the last settled Cycle Ledger Digest exactly as the player saw
+ * it, kept with the campaign so the Jungen ledger panel can reopen it after
+ * a cold load. `cycle` is the cycle that just settled (after.cycle).
+ */
+export interface SettledCycleDigest {
+  cycle: number;
+  rows: { label: string; text: string }[];
+  notes: string[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -755,6 +796,8 @@ export interface JungenMissionBoardRecord {
   perks?: JungenMissionPerkId[];
   /** Favour owed to the house by patrons with no citizen record to book it on. */
   patronFavours?: Record<string, number>;
+  /** Wave 197 — extra groundwork actions laid around each target this cycle (targetId → count). */
+  groundwork?: Record<string, number>;
 }
 
 /** What the board's writers return: the next campaign (same ref on refusal) and a plain report. */
@@ -818,6 +861,8 @@ export interface DynastyHeir {
     bloodRites?: { completed: number; fatalities: number; humiliations: number; lastBoutId?: string };
     /** Wave 103 (E1) — discipline tree levels 0–4; missing on old saves reads all zero. */
     disciplines?: MadchenDisciplines;
+    /** Wave 118 — the discipline the house trains her in this cycle (missing reads as gladius). */
+    trainingFocus?: MadchenDisciplineId;
     /** Wave 103 (E5) — legend ladder snapshot; live rank comes from madchenLegendRank. */
     legend?: MadchenLegendRecord;
     /** Wave 103 (E2) — hell notoriety 0–100; legacy saves read as 0. */
@@ -3764,6 +3809,29 @@ export interface FamilyPsychiatristState {
   treated?: Array<{ cycle: number; targetId: string }>;
 }
 
+/**
+ * Imperator's cull ledger (imperatorCull.ts) — the waves of 5–10 the throne
+ * takes from the citizenry, the Mädchen's own kills in the same ledger, and
+ * the cycle the player last lent her a hand. Optional on legacy saves;
+ * `getImperatorCullState` / `normalizeImperatorCull` supply zeroed defaults.
+ */
+export interface ImperatorCullState {
+  /** Citizens taken by the Imperator's waves over all cycles. */
+  totalCulled: number;
+  /** Waves applied over all cycles. */
+  totalWaves: number;
+  /** Citizens the Mädchen slaughtered toward the same cull. */
+  madchenSlain: number;
+  /** The cycle whose advance last ran the cull (null = never culled). */
+  lastCycle: number | null;
+  /** Sizes of the waves of the last cull (5–10 each; the last may be clipped). */
+  lastWaveSizes: number[];
+  /** The few left standing after the last cull / Mädchen slaughter. */
+  lastSurvivorIds: string[];
+  /** Cycle in which the player last lent the Mädchen a hand (null = never). */
+  lastHelpCycle: number | null;
+}
+
 export interface CampaignState {
   profile: CharacterProfile;
   progressionStage?: ProgressionStage;
@@ -3930,6 +3998,18 @@ export interface CampaignState {
   imperatorWickedness: number;
   /** Long-horizon arena favour the throne holds for the sovereign (-100..200). */
   imperatorArenaFavor?: number;
+  /**
+   * Imperator's personal ledger of citizens vetted and replenished under the
+   * Voluntas Imperatoris. Optional for legacy saves; `imperatorReplenish` reads
+   * it through safe defaults (zero vettings, no last cycle).
+   */
+  imperatorReplenishment?: { totalVetted: number; lastCycle: number | null };
+  /**
+   * Imperator's cull ledger — the waves the throne took from the citizenry
+   * (`imperatorCull.ts`). Optional for legacy saves: read through
+   * `getImperatorCullState`, which defaults every field to zero/empty.
+   */
+  imperatorCull?: ImperatorCullState;
   /** Starvation of the Legio Superorganico: 0 sated .. 100 feral/cannibal. */
   legioHunger: number;
   /** The player-spawned Operative Cadre — agents who autonomously execute roles. */
@@ -4068,6 +4148,10 @@ export interface CampaignState {
   auctoritas?: number;
   /** Wave 107 — the hired family psychiatrist; absent until one is engaged. */
   familyPsychiatrist?: FamilyPsychiatristState | null;
+  /** Wave 134 — the shadow's bill and the psychiatrist's fee for the Cycle Ledger Digest. */
+  jungenCycleLedger?: JungenCycleLedger | null;
+  /** Wave 146 — the last settled cycle digest; the Jungen ledger panel reopens it after a cold load. */
+  lastCycleDigest?: SettledCycleDigest | null;
 }
 
 export type ArchitectFeatureEffect =

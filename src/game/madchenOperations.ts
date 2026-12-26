@@ -2,8 +2,8 @@
  * The Atlantis Mädchen — from first blood to the silent knife.
  *
  * Bloodlust is a girl's hunger, not her fuel. It climbs on its own every cycle
- * once she has tasted blood, colours the meter in the real-time show, and is
- * eased by the sand and by covert work beyond the walls. Left to rise it tips
+ * once she has tasted blood, is fed by every arena victory and by the sand
+ * itself, and is spent by covert work beyond the walls. Left to rise it tips
  * her into the berserk fugue where the keeper can no longer reach her.
  * Everything is persisted on the heir, so legacy saves start cold at zero.
  */
@@ -28,10 +28,14 @@ import { resolveFamilyExecutionTarget, type FamilyExecutionTarget } from './fami
 
 export const MADCHEN_BLOODLUST_MAX = 100;
 export const MADCHEN_FIRST_BLOOD_GAIN = 22;
+/** Ordinary arena victories feed the hunger too (doctrine: every later win adds eight). */
 export const MADCHEN_VICTORY_SATIATION = 8;
-/** @deprecated Legacy alias — an ordinary arena win now eases hunger, not feeds it. */
+/** @deprecated Legacy alias — an ordinary arena win now feeds hunger exactly as this name says. */
 export const MADCHEN_VICTORY_GAIN = MADCHEN_VICTORY_SATIATION;
-export const MADCHEN_EXCESS_PENALTY_PER_BLOODLUST = 0.004;
+/** Above the rung's price, every further point of bloodlust raises the odds (doctrine: chance rises with her bloodlust). */
+export const MADCHEN_BLOODLUST_CHANCE_PER_POINT = 0.004;
+/** @deprecated Legacy name — kept so older imports compile; the sign has been reversed. */
+export const MADCHEN_EXCESS_PENALTY_PER_BLOODLUST = MADCHEN_BLOODLUST_CHANCE_PER_POINT;
 export const MADCHEN_MAX_HEAT = 100;
 export const MADCHEN_OPERATION_HEAT_LOCK = 80;
 export const MADCHEN_HEAT_DECAY_PER_CYCLE = 8;
@@ -44,6 +48,8 @@ export interface MadchenOperationDef {
   cost: number;
   baseChance: number;
   bloodCost: number;
+  /** DA the fence pays on a sealed deed only — a failed attempt loses both the coin and the purse. */
+  purse: number;
   description: string;
 }
 
@@ -55,6 +61,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 45,
     baseChance: 0.62,
     bloodCost: 15,
+    purse: 55,
     description: 'Cut the grain roads and the garrison payroll. −10 stability, +5 infiltration.',
   },
   {
@@ -63,6 +70,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 90,
     baseChance: 0.52,
     bloodCost: 25,
+    purse: 130,
     description: 'After a successful sabotage: a night of fire in the forum. −20 stability, −8 garrison.',
   },
   {
@@ -71,6 +79,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 150,
     baseChance: 0.42,
     bloodCost: 40,
+    purse: 270,
     description: 'After sabotage and bombing: the Regulator does not wake. +25 heat, +10 notoriety.',
   },
   {
@@ -79,6 +88,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 70,
     baseChance: 0.58,
     bloodCost: 20,
+    purse: 90,
     description: 'Take a foreign magistrate off the street and hold him for silence. −8 stability, +6 infiltration.',
   },
   {
@@ -87,6 +97,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 80,
     baseChance: 0.55,
     bloodCost: 22,
+    purse: 110,
     description: 'Burn the granaries and the barracks stores in one night. −12 stability, −6 garrison.',
   },
   {
@@ -95,6 +106,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 120,
     baseChance: 0.48,
     bloodCost: 30,
+    purse: 190,
     description: 'Buy the watch or break its oath: a foreign garrison changes masters. −15 garrison, +10 infiltration.',
   },
   {
@@ -103,6 +115,7 @@ export const MADCHEN_OPERATIONS: readonly MadchenOperationDef[] = [
     cost: 140,
     baseChance: 0.45,
     bloodCost: 45,
+    purse: 235,
     description: 'Stage a killing in the foreigners’ own arena: the Regulator is publicly shamed. −20 stability, +18 notoriety.',
   },
 ];
@@ -212,9 +225,10 @@ export function recordMadchenArenaVictory(
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir?.madchen?.enrolled) return campaign;
   // First Blood is the one bout that ignites the hunger; every ordinary win
-  // after it *sates* the hunger (lowers bloodlust) instead of feeding it.
+  // after it feeds the hunger too (doctrine: "rises when she wins ... a little
+  // less each time after" — first blood adds 22, every later win adds eight).
   const firstBlood = heir.madchen.firstBloodCycle === undefined && options?.firstBloodEligible !== false;
-  const delta = firstBlood ? MADCHEN_FIRST_BLOOD_GAIN : -MADCHEN_VICTORY_SATIATION;
+  const delta = firstBlood ? MADCHEN_FIRST_BLOOD_GAIN : MADCHEN_VICTORY_SATIATION;
   const bloodlust = clamp(madchenBloodlust(heir) + delta, 0, MADCHEN_BLOODLUST_MAX);
   const next: CampaignState = {
     ...campaign,
@@ -236,8 +250,8 @@ export function recordMadchenArenaVictory(
     markusBriefing: firstBlood
       ? `${heir.name} tastes her first blood on the sand. The hunger is born at ${bloodlust} bloodlust.`
       : heir.madchen.firstBloodCycle === undefined
-        ? `${heir.name} wins; bloodlust eases to ${bloodlust}. First Blood still requires the Ludi's male Unterkind.`
-        : `${heir.name} wins again; bloodlust eases to ${bloodlust}.`,
+        ? `${heir.name} wins; bloodlust rises to ${bloodlust}. First Blood still requires the Ludi's male Unterkind.`
+        : `${heir.name} wins again; bloodlust rises to ${bloodlust}.`,
   };
   return next;
 }
@@ -377,12 +391,13 @@ export function madchenOperationReadiness(
   if (kind === 'assassination' && !hasSuccessfulOperation(heir, 'bombing', targetId)) return fail('Bomb this city first — the guards must be blind before the knife.');
   if (kind === 'assassination' && !hasSuccessfulOperation(heir, 'sabotage', targetId)) return fail('Sabotage this city first — the cell needs a route to the Regulator.');
   if (madchenHeat(heir) >= MADCHEN_OPERATION_HEAT_LOCK) return fail(`Heat is too high (${madchenHeat(heir)}/100). Rest the cell — each cycle cools 8 heat.`);
-  // Precision: peak chance at exactly the required bloodlust; every point of
-  // excess bloodlust is blood-drunkenness that worsens the odds. The Chancery
+  // Doctrine: the chance of success rises with her bloodlust and cools with
+  // her heat. At exactly the rung's price the odds are the base chance; every
+  // point above it is more hunger she can put into the work. The Chancery
   // veil and the silence discipline still help.
   const excess = Math.max(0, madchenBloodlust(heir) - def.bloodCost);
   const chance = clamp(
-    def.baseChance - excess * MADCHEN_EXCESS_PENALTY_PER_BLOODLUST - madchenHeat(heir) * 0.002 + chanceryVeilChanceBonus(campaign, heirId) + madchenSilenceOpChanceBonus(heir),
+    def.baseChance + excess * MADCHEN_BLOODLUST_CHANCE_PER_POINT - madchenHeat(heir) * 0.002 + chanceryVeilChanceBonus(campaign, heirId) + madchenSilenceOpChanceBonus(heir),
     0.15,
     0.95
   );
@@ -434,7 +449,8 @@ export function performMadchenOperation(
   );
   let next: CampaignState = {
     ...campaign,
-    dinarii: campaign.dinarii - def.cost,
+    // The fence settles only on a sealed deed: the outlay is gone either way, but the purse is paid on success alone.
+    dinarii: campaign.dinarii - def.cost + (success ? def.purse : 0),
     nations: campaign.nations.map((n) =>
       n.id !== targetId
         ? n
@@ -473,6 +489,7 @@ export function performMadchenOperation(
       );
       message = madchenOperationSuccessMessage(kind, heir.name, nation.name, heat, notoriety);
     }
+    message += ` The fence pays +${def.purse} DA.`;
   } else {
     message = `${heir.name}'s ${def.label.toLowerCase()} in ${nation.name} fails. The coin is gone; heat rises to ${heat}.`;
   }
@@ -507,7 +524,7 @@ export interface MadchenStrikeMethodDef {
   ethics: number;
   /** The deed the success writes to the house ledger. */
   deed: DeedKind;
-  /** Forum belief moved by the method (only Zersetzung moves it). */
+  /** Forum belief moved by the method on success (applied in madchenStrike, printed by the success message). */
   belief: Partial<PropagandaBelief>;
   description: string;
 }
@@ -530,7 +547,7 @@ export const MADCHEN_STRIKE_METHOD_TABLE: Readonly<Record<MadchenStrikeMethod, M
     notoriety: 6,
     ethics: -6,
     deed: 'arena_humiliation',
-    belief: { trust: 0, fear: 0, resentment: 0 },
+    belief: { trust: -1, fear: 1, resentment: 2 },
     description: 'Drag the target\u2019s name through the forum until it is a joke. Cheap, loud, and cruel.',
   },
   assassinate: {
@@ -545,7 +562,7 @@ export const MADCHEN_STRIKE_METHOD_TABLE: Readonly<Record<MadchenStrikeMethod, M
     notoriety: 18,
     ethics: -25,
     deed: 'assassination',
-    belief: { trust: 0, fear: 0, resentment: 0 },
+    belief: { trust: -2, fear: 3, resentment: 2 },
     description: 'The knife in the dark. The target does not wake — whoever they are.',
   },
 };

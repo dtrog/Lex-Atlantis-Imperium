@@ -26,6 +26,7 @@ import {
   jungenMissionCanServe,
   jungenMissionQueue,
   jungenMissionRewardLine,
+  JUNGEN_MISSION_METHODS,
   outbidJungenMission,
   resolveJungenMission,
 } from './jungenMissionBoard';
@@ -88,6 +89,15 @@ const baseCampaign = (heirs: DynastyHeir[], overrides: Partial<CampaignState> = 
     cycle: 5,
     dinarii: 1000,
     dynasty: { ...base.dynasty, heirs },
+    // Wave 118 — the rites now demand real proofs: a prisoner from the cells and a slave for the splice.
+    prisoners: [
+      ...(base.prisoners ?? []),
+      { id: 'prisoner_rite', name: 'Rite Prisoner', originNationId: 'lagoon', originNationName: 'Lagoon', source: 'raid' as const, capturedCycle: 1, infoValue: 40, broken: false },
+    ],
+    slaves: [
+      ...(base.slaves ?? []),
+      { id: 'slave_rite', name: 'Rite Slave', gender: 'male' as const, origin: 'Market Auction', capturedCycle: 1, stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 }, working: true, health: 80, workRate: 40, rations: 'full' as const },
+    ],
     viceState: {
       heat: 0,
       dealers: 2,
@@ -127,7 +137,18 @@ const sealNext = (state: CampaignState, heirId: string): CampaignState => {
   const heir = state.dynasty.heirs.find((h) => h.id === heirId)!;
   const kind = nextJungenRite(heir);
   assert.ok(kind, 'a next rite is open');
-  const res = performJungenRite(state, heirId, kind!);
+  // Wave 118 — every rite proof must name a real target: a citizen, a prisoner, a slave and a mutagen-beast donor.
+  const citizen = state.autonomousAgents[0];
+  assert.ok(citizen, 'the fixture has a citizen to name');
+  const proof =
+    kind === 'zersetzung'
+      ? { targetId: citizen.id, targetName: citizen.name }
+      : kind === 'torture'
+        ? { victimId: citizen.id, targetName: citizen.name }
+        : kind === 'interrogation'
+          ? { prisonerId: 'prisoner_rite', infoYield: 10 }
+          : { beastId: 'wolf', subjectId: 'slave_rite', subjectKind: 'slave' as const, mutagenId: 'mutagen_mild' };
+  const res = performJungenRite(state, heirId, kind!, proof);
   assert.equal(res.ok, true, res.message);
   return res.state;
 };
@@ -511,9 +532,31 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(after.boardDrawn, true);
     assert.equal(after.resolutions.length, 1);
   }],
+
+  ['jungenBoardView prints the expected net for every target×method row and reads heat for the lock', () => {
+    const state = graduatedCampaign();
+    const ensured = ensureJungenMissionBoard(state, JUNGE_ID);
+    const view = jungenBoardView(ensured.state, JUNGE_ID);
+    const offer = view.offers[0];
+    assert.equal(offer.expectedNet.length, offer.offer.targets.length * JUNGEN_MISSION_METHODS.length);
+    for (let ti = 0; ti < offer.offer.targets.length; ti += 1) {
+      for (let mi = 0; mi < JUNGEN_MISSION_METHODS.length; mi += 1) {
+        const row = offer.expectedNet[ti * JUNGEN_MISSION_METHODS.length + mi];
+        assert.equal(row.method, JUNGEN_MISSION_METHODS[mi]);
+        assert.ok(Number.isFinite(row.net));
+        assert.ok(row.chance > 0 && row.chance <= 1);
+      }
+    }
+    // Heat is read: a hot graduate's board is locked, and the lock names the rest.
+    const hot = ensureJungenMissionBoard(graduatedCampaign({ heat: 90 }), JUNGE_ID).state;
+    const hotView = jungenBoardView(hot, JUNGE_ID);
+    assert.equal(hotView.lock.ok, false);
+    assert.match(hotView.lock.reason, /heat/);
+    assert.equal(hotView.heat, 90);
+  }],
 ];
 
-test('jungenBoardUi.test.ts — 16 cases', async () => {
+test('jungenBoardUi.test.ts — 17 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

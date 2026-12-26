@@ -11,6 +11,7 @@ import {
   MADCHEN_DISCIPLINES,
   MADCHEN_DISCIPLINE_DEFS,
   MADCHEN_DISCIPLINE_MAX_LEVEL,
+  MADCHEN_ELITE_DRILL_CYCLES,
   MADCHEN_SILENCE_CHANCE_PER_LEVEL,
   MADCHEN_VENOM_UNLOCK_LEVEL,
   madchenBeastBoutDamageMultiplier,
@@ -117,26 +118,24 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(other.dynasty.heirs[0].madchen?.trainingCycles, 5);
     assert.equal(advanceMadchenDiscipline(withDisciplines({ gladius: 4 }), 'gladius'), null, 'advance refuses an already-maxed discipline');
   }],
-  ['discipline completion and the graduation gate need one level four plus all four bloods', () => {
+  ['the Elite gate is four drill cycles plus all four sealed bloods, not a maxed discipline', () => {
     const bloods = { completed: 4, fatalities: 3, humiliations: 3 };
-    const atFour = withDisciplines({ gladius: 4 });
-    assert.equal(madchenDisciplineComplete(atFour), true);
-    assert.equal(madchenTrainingGraduationReady(atFour), false, 'no bloods yet');
-    const withBloods = { ...atFour, madchen: { ...atFour.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } };
-    assert.equal(madchenTrainingGraduationReady(withBloods), true);
-    for (const id of ['silence', 'venom', 'beastmastery'] as const) {
-      const other = withDisciplines({ [id]: 4 });
-      const otherBlooded = { ...other, madchen: { ...other.madchen!, bloodRites: bloods } };
-      assert.equal(madchenTrainingGraduationReady(otherBlooded), true, `${id} at 4 also opens the gate`);
-    }
-    const three = withDisciplines({ gladius: 3, silence: 3, venom: 3, beastmastery: 3 });
-    assert.equal(madchenTrainingGraduationReady({ ...three, madchen: { ...three.madchen!, bloodRites: bloods } }), false, '3 everywhere is not a mastery');
-    const onlyBloods = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, bloodRites: bloods } });
-    assert.equal(madchenDisciplineComplete(onlyBloods), false);
-    assert.equal(madchenTrainingGraduationReady(onlyBloods), false, 'all four bloods + legacy drills without a maxed discipline is not enough');
-    const graduated = withDisciplines({ gladius: 4 });
-    assert.equal(madchenTrainingGraduationReady({ ...graduated, madchen: { ...graduated.madchen!, graduated: true, bloodRites: bloods } }), false, 'the graduated latch closes the gate');
-    const unenrolled = { ...withBloods, madchen: { ...withBloods.madchen!, enrolled: false } };
+    const withDrills = (cycles: number, disciplines: Partial<MadchenDisciplines> = {}) => {
+      const base = withDisciplines(disciplines);
+      return { ...base, madchen: { ...base.madchen!, trainingCycles: cycles } };
+    };
+    const blooded = (h: DynastyHeir): DynastyHeir => ({ ...h, madchen: { ...h.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } });
+    assert.equal(MADCHEN_ELITE_DRILL_CYCLES, 4);
+    const master = withDrills(0, { gladius: 4 });
+    assert.equal(madchenDisciplineComplete(master), true);
+    assert.equal(madchenTrainingGraduationReady(master), false, 'a maxed discipline with zero drill cycles is not Elite');
+    assert.equal(madchenTrainingGraduationReady(blooded(master)), false, 'even a maxed discipline plus all four bloods needs four drill cycles');
+    assert.equal(madchenTrainingGraduationReady(withDrills(4)), false, 'four drill cycles without the four bloods is not Elite');
+    assert.equal(madchenTrainingGraduationReady(blooded(withDrills(3))), false, 'three drill cycles is not four');
+    assert.equal(madchenTrainingGraduationReady(blooded(withDrills(4))), true, 'four drill cycles plus all four bloods opens the gate, whatever the discipline');
+    const graduated = blooded(withDrills(4));
+    assert.equal(madchenTrainingGraduationReady({ ...graduated, madchen: { ...graduated.madchen!, graduated: true } }), false, 'the graduated latch closes the gate');
+    const unenrolled = { ...blooded(withDrills(4)), madchen: { ...blooded(withDrills(4)).madchen!, enrolled: false } };
     assert.equal(madchenTrainingGraduationReady(unenrolled), false, 'only enrolled girls graduate');
   }],
   ['the gladius boon adds an effective combat level for every two levels', () => {

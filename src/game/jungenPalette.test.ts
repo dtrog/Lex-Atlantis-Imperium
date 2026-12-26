@@ -222,7 +222,7 @@ const CASES: Array<[string, () => void | Promise<void>]> = [
     const panel = readSource(PANEL);
     assert.ok(panel.includes("import { ThreadGlyph } from './ThreadGlyph';"));
     assert.ok(panel.includes("import { JUNGEN_DARKNESS_GRADIENT, jungenTierColour } from '../game/jungenPalette';"));
-    assert.ok(panel.includes("import { jungenShadowTier } from '../game/jungenStory';"));
+    assert.ok(panel.includes("import { jungenLedgerShareLine, jungenShadowTier } from '../game/jungenStory';"));
     assert.ok(panel.includes('const tier = jungenShadowTier(darkness);'));
     assert.ok(panel.includes('const tierColour = jungenTierColour(tier.id);'));
     assert.ok(panel.includes('const darknessPercent = Math.min(100, Math.max(0, (darkness / JUNGEN_DARKNESS_MAX) * 100));'));
@@ -308,7 +308,7 @@ const CASES: Array<[string, () => void | Promise<void>]> = [
   }],
   ['world dais: thread seal replaces the octahedron, keeps the light-touch footprint and palette', () => {
     const world = readSource(WORLD);
-    assert.ok(world.includes("import { drawThreadGlyph } from './ThreadGlyph';"));
+    assert.match(world, /import \{[^}]*\bdrawThreadGlyph\b[^}]*\} from '\.\/ThreadGlyph';/);
     assert.ok(world.includes("const JUNGEN_UMBRA_LABEL_COLOR = '#22ccb8';"));
     const start = world.indexOf('const jungenThreadMat =');
     const end = world.indexOf("attachPickableTo(staticPickables, jungenPostGroup, 'entity_jungen_umbra');", start);

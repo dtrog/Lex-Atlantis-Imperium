@@ -21,6 +21,14 @@ import {
 } from './progressionGuide';
 import type { CampaignState, DynastyHeir } from './types';
 
+/** Wave 118 — the four mind rites need a live target proof, never a mirror drill. */
+const RITE_PROOFS = {
+  zersetzung: { targetId: 'agent_aurelia' },
+  torture: { victimId: 'beast_molossian_hound' },
+  interrogation: { prisonerId: 'prisoner_guide_rite', infoYield: 40 },
+  splicing: { beastId: 'wolf', subjectId: 'slave_guide_rite', subjectKind: 'slave' as const, mutagenId: 'mutagen_mild' },
+};
+
 const PROFILE = {
   name: 'Aurelia Vex',
   gender: 'female' as const,
@@ -375,7 +383,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const panel = readFileSync(new URL('../components/MadchenOperationsPanel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /Her hunger rises with each cycle — the arena only eases it\. \{feedShortfall\.label\} opens at/);
   const polity = readFileSync(new URL('../components/PolityView.tsx', import.meta.url), 'utf8');
-  assert.match(polity, /<MadchenOperationsPanel\s+campaign=\{campaign\}\s+onExecute=\{onExecuteMadchenOperation\}\s+onEnterBloodRite=\{onEnterMadchenBloodRite\}\s+onRollBloodlust=\{onRollMadchenBloodlust\}\s+onExecuteExecution=\{onExecuteMadchenExecution\}\s+\/>/);
+  assert.match(polity, /<MadchenOperationsPanel\s+campaign=\{campaign\}\s+onExecute=\{onExecuteMadchenOperation\}\s+onEnterBloodRite=\{onEnterMadchenBloodRite\}\s+onRollBloodlust=\{onRollMadchenBloodlust\}\s+onExecuteExecution=\{onExecuteMadchenExecution\}\s+madchenTrainingFocus=\{madchenTrainingFocusMap\}\s+onSetMadchenTrainingFocus=\{setMadchenTrainingFocus\}\s+\/>/);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /onEnterMadchenBloodRite=\{\(heirId: string\) =>\s+launchSpectatorBout\('unterkind_practice', undefined, undefined, heirId\)\s+\}/);
 
@@ -448,6 +456,32 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     dominance: 30,
     cycle: 2,
     dynasty: { ...base.dynasty, spouseName: 'Livia Vex', heirs: [son] },
+    prisoners: [
+      {
+        id: 'prisoner_guide_rite',
+        name: 'Crixus',
+        originNationId: 'carthage',
+        originNationName: 'Carthage',
+        source: 'siege',
+        capturedCycle: 2,
+        infoValue: 40,
+        broken: false,
+      } as unknown as CampaignState['prisoners'][number],
+    ],
+    slaves: [
+      {
+        id: 'slave_guide_rite',
+        name: 'Drusa',
+        gender: 'female',
+        origin: 'Test',
+        capturedCycle: 2,
+        stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+        working: false,
+        health: 80,
+        workRate: 40,
+        rations: 'full',
+      } as unknown as CampaignState['slaves'][number],
+    ],
   };
   const guided = getGuidedNextStep(household);
   assert.equal(guided.stage, 'domus');
@@ -472,7 +506,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   // seal every rite and finish the drills → the guide opens the mission board
   let state = enrolled.state;
   for (const kind of ['zersetzung', 'torture', 'interrogation', 'splicing'] as const) {
-    const rite = performJungenRite(state, 'heir_shadow', kind);
+    const rite = performJungenRite(state, 'heir_shadow', kind, RITE_PROOFS[kind]);
     assert.equal(rite.ok, true, rite.message);
     state = rite.state;
   }
@@ -497,7 +531,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   };
   const board = getGuidedNextStep(graduated);
   assert.equal(board.anchor, 'jungen-mission-board');
-  assert.match(board.title, /Junge · Elite — answer a petition on the mission board/);
+  assert.match(board.title, /Junge · Elite — draw the mission board for cycle 2/);
   assert.match(board.detail, /Four petitions/);
   assert.match(board.detail, /outbid/);
   assert.equal(board.politySubTab, 'lineage');

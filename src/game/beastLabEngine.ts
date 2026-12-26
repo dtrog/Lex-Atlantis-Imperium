@@ -564,6 +564,272 @@ export function hybridBreedSentient(
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// The Officina Generis — the Jungen's final rite (doctrine/atlantis-jungen.md:343-359).
+//
+// doctrine/jungen-manual.md:40 is Vellus's recruitment lie: the boy "steps
+// under the needle" and walks out wearing a borrowed mind. That is not the
+// rite. The doctrine's splice puts a human subject on the slab — a prisoner,
+// a slave, a captured enemy — and the beast's donor blood in the vat; the
+// Junge is the officiant and never the subject. This is the real splice.
+// ---------------------------------------------------------------------------
+
+/** The five beast donors the Officina Generis accepts (spectacle beasts). */
+export type OfficinaDonorKind = 'wolf' | 'lion' | 'chimera' | 'bear' | 'hyena';
+export const OFFICINA_DONOR_KINDS: readonly OfficinaDonorKind[] = ['wolf', 'lion', 'chimera', 'bear', 'hyena'];
+
+/**
+ * Donor tier, in the arena's own order: the price of releasing each beast
+ * (spectacleInterventions.ts:585-593 — wolf 180, hyena 210, lion 220,
+ * bear 260, chimera 300). The mutagen dosage is priced per tier.
+ */
+export const OFFICINA_DONOR_TIER: Record<OfficinaDonorKind, number> = {
+  wolf: 1,
+  hyena: 2,
+  lion: 3,
+  bear: 4,
+  chimera: 5,
+};
+
+/**
+ * The Officina's beast donor from the spectacle pens. Stats mirror the
+ * arena's unleashed-beast templates (spectacleInterventions.ts:672-719);
+ * copied here because spectacleInterventions.ts already imports this module.
+ */
+export interface OfficinaDonorTemplate {
+  kind: OfficinaDonorKind;
+  name: string;
+  maxHp: number;
+  attack: number;
+  armor: number;
+  moveRange: number;
+  abilityId: string;
+}
+export const OFFICINA_DONOR_TEMPLATES: Record<OfficinaDonorKind, OfficinaDonorTemplate> = {
+  wolf: { kind: 'wolf', name: 'Spectacle Wolf', maxHp: 64, attack: 15, armor: 2, moveRange: 3, abilityId: 'beast_maul' },
+  hyena: { kind: 'hyena', name: 'Spectacle Pack Hyena', maxHp: 74, attack: 18, armor: 2, moveRange: 3, abilityId: 'beast_maul' },
+  lion: { kind: 'lion', name: 'Spectacle Lion', maxHp: 88, attack: 19, armor: 3, moveRange: 3, abilityId: 'beast_pounce' },
+  bear: { kind: 'bear', name: 'Spectacle Cave Bear', maxHp: 112, attack: 22, armor: 6, moveRange: 3, abilityId: 'beast_maul' },
+  chimera: { kind: 'chimera', name: 'Spectacle Chimera', maxHp: 120, attack: 23, armor: 5, moveRange: 3, abilityId: 'beast_firebreath' },
+};
+
+/** Classify a menagerie beast as one of the five Officina donors, or null. */
+export function donorKindOfBeast(beast: BeastCompanion): OfficinaDonorKind | null {
+  const text = `${beast.species} ${beast.name}`.toLowerCase();
+  // Chimera first: its roster name is "Chimera (Lion/Goat/Serpent)".
+  if (text.includes('chimera')) return 'chimera';
+  if (text.includes('hyena')) return 'hyena';
+  if (text.includes('wolf')) return 'wolf';
+  if (text.includes('lion')) return 'lion';
+  if (text.includes('bear')) return 'bear';
+  return null;
+}
+
+/** A mutagen dosage: the third proof the splicing rite must name. */
+export interface MutagenDose {
+  id: string;
+  name: string;
+  /** Dinarii per donor tier; the final price scales with the beast's tier. */
+  costPerTier: number;
+  description: string;
+}
+export const MUTAGEN_DOSES: readonly MutagenDose[] = [
+  { id: 'mutagen_mild', name: 'Mild Mutagen Dose', costPerTier: 40, description: 'A thin cyan drip — enough to loose the beast from the donor gland.' },
+  { id: 'mutagen_standard', name: 'Standard Mutagen Dose', costPerTier: 70, description: 'The Officina standard: a steady drip from the gene-vat nozzle to the ring.' },
+  { id: 'mutagen_saturated', name: 'Saturated Mutagen Dose', costPerTier: 110, description: 'A drowned dose — the vat runs dark and the subject does not come back up.' },
+];
+
+export function getMutagenDose(mutagenId: string): MutagenDose | undefined {
+  return MUTAGEN_DOSES.find((dose) => dose.id === mutagenId);
+}
+
+/** The DA price of a dose on a donor of this tier; null for an unknown dose. */
+export function mutagenCostForDonor(donorKind: OfficinaDonorKind, mutagenId: string): number | null {
+  const dose = getMutagenDose(mutagenId);
+  if (!dose) return null;
+  return dose.costPerTier * OFFICINA_DONOR_TIER[donorKind];
+}
+
+/** What the caller (performJungenRite) supplies as the splicing proof. */
+export interface JungenSpliceInput {
+  beastId: string;
+  subjectId: string;
+  subjectKind: 'prisoner' | 'slave';
+  mutagenId: string;
+}
+
+/** The splice's result. On success the applied ledger is reported, not guessed. */
+export interface JungenSpliceResult {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+  /** Set on success. */
+  hybridId?: string;
+  cost?: number;
+  donorKind?: OfficinaDonorKind;
+  ethicsDelta?: number;
+  tyrannyDelta?: number;
+}
+
+interface ResolvedDonor {
+  kind: OfficinaDonorKind;
+  parentId: string;
+  name: string;
+  stats: BeastCompanion['stats'];
+  abilityId: string;
+  mutations: string[];
+  generation: number;
+}
+
+function resolveDonor(
+  campaign: CampaignState,
+  beastId: string
+): { ok: true; donor: ResolvedDonor } | { ok: false; message: string } {
+  const pet = campaign.pets.find((b) => b.id === beastId);
+  if (pet) {
+    if (!pet.tamed) {
+      return { ok: false, message: `${pet.name} is not tamed — the Officina will not open the vat for an unbroken beast.` };
+    }
+    const kind = donorKindOfBeast(pet);
+    if (!kind) {
+      return {
+        ok: false,
+        message: `The Officina Generis accepts only a wolf, lion, chimera, bear or hyena donor — not ${pet.species}.`,
+      };
+    }
+    return {
+      ok: true,
+      donor: {
+        kind,
+        parentId: pet.id,
+        name: pet.name,
+        stats: { ...pet.stats },
+        abilityId: pet.abilityId,
+        mutations: [...(pet.mutations ?? [])],
+        generation: pet.generation ?? 0,
+      },
+    };
+  }
+  // A spectacle beast of the arena may be named by its kind when no pet carries it.
+  if ((OFFICINA_DONOR_KINDS as readonly string[]).includes(beastId)) {
+    const kind = beastId as OfficinaDonorKind;
+    const template = OFFICINA_DONOR_TEMPLATES[kind];
+    return {
+      ok: true,
+      donor: {
+        kind,
+        parentId: `spectacle_${kind}`,
+        name: template.name,
+        stats: { maxHp: template.maxHp, attack: template.attack, armor: template.armor, moveRange: template.moveRange },
+        abilityId: template.abilityId,
+        mutations: [],
+        generation: 0,
+      },
+    };
+  }
+  return {
+    ok: false,
+    message: 'Choose a beast donor: a tamed wolf, lion, chimera, bear or hyena from the menagerie (or name a spectacle beast kind).',
+  };
+}
+
+/**
+ * The Officina Generis splice — the Jungen's fourth rite made real.
+ *
+ * A beast donor (wolf, lion, chimera, bear or hyena), a human subject (a
+ * prisoner or a slave — the captured enemy is a prisoner) and a mutagen dose
+ * are fed to the gene-vat in one cycle. The subject is consumed; a hybrid is
+ * appended to the menagerie with the donor's stats and the subject's name.
+ * The Junge is never the subject.
+ */
+export function spliceJungenSubject(campaign: CampaignState, input: JungenSpliceInput): JungenSpliceResult {
+  const donorRes = resolveDonor(campaign, input.beastId);
+  if (!donorRes.ok) return { state: campaign, ok: false, message: donorRes.message };
+  const donor = donorRes.donor;
+
+  const { subjectId, subjectKind } = input;
+  let subjectName: string;
+  if (subjectKind === 'prisoner') {
+    const prisoner = (campaign.prisoners ?? []).find((p) => p.id === subjectId);
+    if (!prisoner) return { state: campaign, ok: false, message: 'Prisoner not found — the splice needs a living subject from the cells.' };
+    subjectName = prisoner.name;
+  } else if (subjectKind === 'slave') {
+    const slave = (campaign.slaves ?? []).find((s) => s.id === subjectId);
+    if (!slave) return { state: campaign, ok: false, message: 'Slave not found — the splice needs a living subject.' };
+    subjectName = slave.name;
+  } else {
+    return { state: campaign, ok: false, message: 'A splice needs a human subject: a prisoner or a slave.' };
+  }
+
+  const dose = getMutagenDose(input.mutagenId);
+  if (!dose) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `Unknown mutagen dose. Choose one of: ${MUTAGEN_DOSES.map((d) => d.id).join(', ')}.`,
+    };
+  }
+  const cost = dose.costPerTier * OFFICINA_DONOR_TIER[donor.kind];
+  if (campaign.dinarii < cost) {
+    return { state: campaign, ok: false, message: `The ${dose.name} for a ${donor.kind} donor costs ${cost} DA.` };
+  }
+
+  const cause = `spliced into a hybrid in the Officina Generis gene-vat with a ${donor.kind} donor`;
+  let next: CampaignState;
+  if (subjectKind === 'slave') {
+    next = consumeSentient(campaign, subjectId, 'slave', cause);
+  } else {
+    next = recordRemains(campaign, { name: subjectName, kind: 'prisoner', cause });
+    next = { ...next, prisoners: (next.prisoners ?? []).filter((p) => p.id !== subjectId) };
+  }
+
+  const roll = (hashString(`${donor.kind}|${subjectName}`) + next.cycle * 47) % 100;
+  const hybrid: BeastCompanion = {
+    id: nextUniqueBeastId(next, 'hybrid'),
+    name: subjectName,
+    species: `Officina Generis Hybrid (${donor.kind})`,
+    origin: 'Wild Beast',
+    summary: `Spliced in the Officina Generis from ${donor.name} and ${subjectName}: the ${donor.kind}'s body wearing the subject's name.`,
+    costDinarii: 0,
+    tamed: true,
+    loyalty: 45,
+    generation: donor.generation + 1,
+    appearanceSeed: roll * 11,
+    parents: [donor.parentId],
+    stats: { ...donor.stats },
+    abilityId: donor.abilityId,
+    mutations: Array.from(new Set([...donor.mutations, 'sentient_hybrid', 'cross_species', 'officina_spliced'])),
+  };
+
+  const ethicsBefore = next.ethicalScore;
+  const ethicsAfter = clamp(ethicsBefore - 18, -100, 100);
+  const tyrannyBefore = next.alignment.tyranny;
+  const tyrannyAfter = tyrannyBefore + 5;
+  let state: CampaignState = {
+    ...next,
+    dinarii: next.dinarii - cost,
+    ethicalScore: ethicsAfter,
+    alignment: { ...next.alignment, tyranny: tyrannyAfter },
+    pets: [...next.pets, hybrid],
+  };
+  state = recordDeed(state, 'eugenics', `Spliced ${subjectName} with a ${donor.kind} donor in the Officina Generis.`);
+  state = {
+    ...state,
+    markusBriefing: `The Officina Generis gene-vat settles: ${hybrid.name} rises, the ${donor.kind}'s body wearing ${subjectName}'s name. ${subjectName} is no more.`,
+  };
+  return {
+    state,
+    ok: true,
+    message: state.markusBriefing,
+    hybridId: hybrid.id,
+    cost,
+    donorKind: donor.kind,
+    ethicsDelta: ethicsAfter - ethicsBefore,
+    tyrannyDelta: tyrannyAfter - tyrannyBefore,
+  };
+}
+
 /** Warm, natural fur tones for unmutated stock; mutations override with neon. */
 const NATURAL_FUR_PALETTE = [0x8a6a44, 0x9a7040, 0x7a5a38, 0xa88454, 0x6e4f32, 0x8f6b4a, 0xb08a5a, 0x5e4630];
 

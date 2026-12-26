@@ -555,6 +555,204 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(withoutSpouse.dynasty.spouseAgentId, null);
   assert.equal(withoutSpouse.spouseState, null, 'the spouse grievance ledger dies with the consort');
 }],
+  ['Officina Generis splice: a slave and a tamed wolf donor produce a hybrid wearing her name and the wolf stats', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const wolfBase = base.pets.find((b) => b.id === 'beast_alpine_wolf')!;
+  const wolf: BeastCompanion = { ...wolfBase, tamed: true };
+  const slave = {
+    id: 'slave_splice_test',
+    name: 'Livia',
+    gender: 'female' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const state: CampaignState = {
+    ...base,
+    pets: base.pets.map((b) => (b.id === wolf.id ? wolf : b)),
+    slaves: [slave],
+    activeSlaveId: slave.id,
+  };
+  const res = mod.spliceJungenSubject(state, {
+    beastId: wolf.id,
+    subjectId: slave.id,
+    subjectKind: 'slave',
+    mutagenId: 'mutagen_mild',
+  });
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.cost, 40, 'wolf tier 1 x mild 40');
+  assert.equal(res.donorKind, 'wolf');
+  assert.equal(res.ethicsDelta, -18);
+  assert.equal(res.tyrannyDelta, 5);
+  const hybrid = res.state.pets.find((b) => b.id === res.hybridId)!;
+  assert.ok(hybrid, 'the hybrid is in the menagerie');
+  assert.equal(hybrid.name, slave.name, 'the subject name survives');
+  assert.deepEqual(hybrid.stats, wolf.stats, 'the donor combat stats are copied');
+  assert.equal(hybrid.abilityId, wolf.abilityId);
+  assert.match(hybrid.species, /Officina Generis Hybrid \(wolf\)/);
+  assert.ok(hybrid.mutations?.includes('officina_spliced'));
+  assert.ok(hybrid.mutations?.includes('sentient_hybrid'));
+  assert.deepEqual(hybrid.parents, [wolf.id]);
+
+  assert.equal(res.state.slaves.length, 0, 'the subject is consumed');
+  assert.equal(res.state.activeSlaveId, null, 'no stale retinue slot');
+  assert.equal(res.state.dinarii, state.dinarii - 40);
+  assert.equal(res.state.ethicalScore, state.ethicalScore - 18);
+  assert.equal(res.state.alignment.tyranny, state.alignment.tyranny + 5);
+  assert.ok(
+    res.state.deeds.some((d) => d.kind === 'eugenics' && d.note === 'Spliced Livia with a wolf donor in the Officina Generis.'),
+    'a eugenics deed is recorded',
+  );
+  assert.ok(
+    res.state.remains?.some((r) => r.name === 'Livia' && r.kind === 'slave' && /Officina Generis gene-vat/.test(r.cause)),
+    'the consumed subject leaves remains for the Undertaker',
+  );
+  assert.ok(res.state.pets.some((b) => b.id === wolf.id), 'the donor pet is not consumed');
+  assert.equal(res.state.pets.filter((b) => b.id === res.hybridId).length, 1);
+  assert.ok(res.state.markusBriefing.includes('Livia'));
+  assert.equal(state.pets.length, base.pets.length, 'input campaign is untouched');
+}],
+  ['Officina Generis splice: a prisoner and a spectacle chimera donor yield a 120/23/5 hybrid and a prisoner remains record', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const prisoner = {
+    id: 'prisoner_splice_test',
+    name: 'Crixus',
+    originNationId: 'carthage',
+    originNationName: 'Carthage',
+    source: 'siege' as const,
+    capturedCycle: 0,
+    infoValue: 55,
+    broken: false,
+  };
+  const state: CampaignState = { ...base, prisoners: [prisoner] };
+  const res = mod.spliceJungenSubject(state, {
+    beastId: 'chimera',
+    subjectId: prisoner.id,
+    subjectKind: 'prisoner',
+    mutagenId: 'mutagen_standard',
+  });
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.donorKind, 'chimera');
+  assert.equal(res.cost, 350, 'chimera tier 5 x standard 70');
+  assert.equal(res.state.prisoners.length, 0, 'the prisoner is taken from the cells');
+  assert.ok(
+    res.state.remains?.some((r) => r.name === 'Crixus' && r.kind === 'prisoner' && /Officina Generis gene-vat/.test(r.cause)),
+    'a prisoner remains record is left for the Undertaker',
+  );
+  const hybrid = res.state.pets.find((b) => b.id === res.hybridId)!;
+  assert.equal(hybrid.name, 'Crixus');
+  assert.deepEqual(hybrid.stats, { maxHp: 120, attack: 23, armor: 5, moveRange: 3 });
+  assert.equal(hybrid.abilityId, 'beast_firebreath');
+  assert.equal(hybrid.tamed, true);
+  assert.ok((hybrid.mutations ?? []).includes('officina_spliced'));
+  assert.equal(res.state.dynasty.heirs.length, base.dynasty.heirs.length, 'no heir is touched');
+}],
+  ['Officina Generis splice refuses every invalid proof and leaves the campaign untouched', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  const slave = {
+    id: 'slave_refusal_test',
+    name: 'Drusa',
+    gender: 'female' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  };
+  const prisoner = {
+    id: 'prisoner_refusal_test',
+    name: 'Vercingetorix',
+    originNationId: 'gaul',
+    originNationName: 'Gaul',
+    source: 'raid' as const,
+    capturedCycle: 0,
+    infoValue: 40,
+    broken: false,
+  };
+  const wolfBase = base.pets.find((b) => b.id === 'beast_alpine_wolf')!;
+  const tamedWolf: BeastCompanion = { ...wolfBase, tamed: true };
+  const untamedWolf: BeastCompanion = { ...wolfBase, id: 'beast_alpine_wolf_untamed', tamed: false };
+  const state: CampaignState = {
+    ...base,
+    slaves: [slave],
+    prisoners: [prisoner],
+    pets: [...base.pets.map((b) => (b.id === tamedWolf.id ? tamedWolf : b)), untamedWolf],
+  };
+  const refusals: Array<[string, Parameters<typeof mod.spliceJungenSubject>[1], RegExp]> = [
+    ['the Junge may not be his own subject', { beastId: tamedWolf.id, subjectId: 'junge_self', subjectKind: 'heir' as unknown as 'slave', mutagenId: 'mutagen_mild' }, /prisoner or a slave/],
+    ['missing prisoner', { beastId: tamedWolf.id, subjectId: 'prisoner_missing', subjectKind: 'prisoner', mutagenId: 'mutagen_mild' }, /Prisoner not found/],
+    ['missing slave', { beastId: tamedWolf.id, subjectId: 'slave_missing', subjectKind: 'slave', mutagenId: 'mutagen_mild' }, /Slave not found/],
+    ['tamed non-donor hound', { beastId: 'beast_molossian_hound', subjectId: slave.id, subjectKind: 'slave', mutagenId: 'mutagen_mild' }, /accepts only a wolf, lion, chimera, bear or hyena donor/],
+    ['untamed wolf', { beastId: untamedWolf.id, subjectId: slave.id, subjectKind: 'slave', mutagenId: 'mutagen_mild' }, /not tamed/],
+    ['unknown mutagen', { beastId: tamedWolf.id, subjectId: slave.id, subjectKind: 'slave', mutagenId: 'mutagen_raw' }, /Unknown mutagen dose/],
+    ['unknown donor id', { beastId: 'beast_missing', subjectId: slave.id, subjectKind: 'slave', mutagenId: 'mutagen_mild' }, /Choose a beast donor/],
+  ];
+  for (const [label, input, pattern] of refusals) {
+    const res = mod.spliceJungenSubject(state, input);
+    assert.equal(res.ok, false, label);
+    assert.match(res.message, pattern, label);
+    assert.equal(res.state, state, label + ': state is returned unchanged');
+  }
+  const poor: CampaignState = { ...state, dinarii: 39 };
+  const res = mod.spliceJungenSubject(poor, { beastId: tamedWolf.id, subjectId: slave.id, subjectKind: 'slave', mutagenId: 'mutagen_mild' });
+  assert.equal(res.ok, false, 'cannot afford the dose');
+  assert.match(res.message, /costs 40 DA/);
+  assert.equal(res.state, poor);
+  assert.equal(res.state.pets.length, state.pets.length);
+  assert.equal(res.state.slaves.length, 1);
+  assert.equal(res.state.prisoners.length, 1);
+}],
+  ['Officina Generis prices the mutagen by donor tier, classifies donors, and clamps the ethics ledger', async () => {
+  const mod = await import('./beastLabEngine');
+  const base = rich();
+  assert.equal(mod.MUTAGEN_DOSES.length, 3);
+  assert.equal(mod.OFFICINA_DONOR_KINDS.length, 5);
+  assert.equal(mod.mutagenCostForDonor('wolf', 'mutagen_mild'), 40);
+  assert.equal(mod.mutagenCostForDonor('lion', 'mutagen_standard'), 210);
+  assert.equal(mod.mutagenCostForDonor('bear', 'mutagen_saturated'), 440);
+  assert.equal(mod.mutagenCostForDonor('chimera', 'mutagen_standard'), 350);
+  assert.equal(mod.mutagenCostForDonor('wolf', 'mutagen_missing'), null);
+  const lion = base.pets.find((b) => b.id === 'beast_nemean_lion')!;
+  const chimera = base.pets.find((b) => b.id === 'beast_chimera')!;
+  const hound = base.pets.find((b) => b.id === 'beast_molossian_hound')!;
+  assert.equal(mod.donorKindOfBeast(lion), 'lion');
+  assert.equal(mod.donorKindOfBeast(chimera), 'chimera');
+  assert.equal(mod.donorKindOfBeast(hound), null);
+  assert.equal(mod.donorKindOfBeast({ ...hound, species: 'Striped Hyena', name: 'Hyena' }), 'hyena');
+  const slave = (id: string) => ({
+    id,
+    name: 'Nero',
+    gender: 'male' as const,
+    origin: 'Test',
+    capturedCycle: 0,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full' as const,
+  });
+  const state: CampaignState = { ...base, ethicalScore: -95, slaves: [slave('slave_clamp_a'), slave('slave_clamp_b')] };
+  const first = mod.spliceJungenSubject(state, { beastId: 'hyena', subjectId: 'slave_clamp_a', subjectKind: 'slave', mutagenId: 'mutagen_mild' });
+  assert.equal(first.ok, true, first.message);
+  assert.equal(first.cost, 80, 'hyena tier 2 x mild 40');
+  assert.equal(first.ethicsDelta, -5, 'clamped at -100');
+  assert.equal(first.state.ethicalScore, -100);
+  const second = mod.spliceJungenSubject(first.state, { beastId: 'hyena', subjectId: 'slave_clamp_b', subjectKind: 'slave', mutagenId: 'mutagen_mild' });
+  assert.equal(second.ok, true, second.message);
+  assert.notEqual(second.hybridId, first.hybridId, 'successive splices never collide in id');
+  assert.equal(second.state.pets.length, state.pets.length + 2);
+  assert.equal(second.state.slaves.length, 0);
+  assert.equal(second.ethicsDelta, 0, 'already at the floor');
+}],
 ];
 
 
@@ -574,7 +772,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
 
 
 
-test('beastLabEngine.test.ts — 18 cases', async () => {
+test('beastLabEngine.test.ts — 22 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

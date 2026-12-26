@@ -12,6 +12,9 @@ import type { CampaignState, DynastyHeir, JungenMissionMethod, JungenMissionOffe
 import {
   JUNGEN_MISSION_ESCALATION_DARKNESS,
   JUNGEN_MISSION_ESCALATION_HEAT,
+  JUNGEN_MISSION_GROUNDWORK_CHANCE,
+  JUNGEN_MISSION_GROUNDWORK_COST,
+  JUNGEN_MISSION_GROUNDWORK_MAX,
   JUNGEN_MISSION_HEAT_MAX,
   JUNGEN_MISSION_METHODS,
   JUNGEN_MISSION_METHOD_TABLE,
@@ -25,6 +28,7 @@ import {
 } from '../game/jungenBoardUi';
 import { jungenRankLabel } from '../game/jungenEngine';
 import { ThreadGlyph } from './ThreadGlyph';
+import type { JungenMissionEvent } from '../game/jungenAudio';
 
 export type JungenBoardPanelResult = { ok: boolean; message: string } | void;
 
@@ -34,6 +38,8 @@ export interface JungenMissionBoardPanelProps {
   onEnsureJungenMissionBoard?: (jungeId: string) => JungenBoardPanelResult;
   /** Sweeten one petition so it jumps the queue (outbidJungenMission). */
   onOutbidJungenMission?: (jungeId: string, missionId: string) => JungenBoardPanelResult;
+  /** Wave 197 — the player's extra action: lay groundwork around one target for a better roll. */
+  onLayJungenGroundwork?: (jungeId: string, missionId: string, targetId: string) => JungenBoardPanelResult;
   /** Answer the leading petition with a method per target (resolveJungenMission). */
   onResolveJungenMission?: (
     jungeId: string,
@@ -41,6 +47,8 @@ export interface JungenMissionBoardPanelProps {
     methods: Record<string, JungenMissionMethod>,
     escalate: boolean
   ) => JungenBoardPanelResult;
+  /** Wave 132 — choosing a method or the escalate toggle on a petition (a board select cue). */
+  onMissionCue?: (event: JungenMissionEvent) => void;
 }
 
 function patronLabel(patronClass: string): string {
@@ -52,13 +60,16 @@ function OfferCard({
   jungeId,
   jungeName,
   onOutbid,
+  onLayGroundwork,
   onResolve,
   onNotice,
+  onMissionCue,
 }: {
   view: JungenBoardOfferView;
   jungeId: string;
   jungeName: string;
   onOutbid?: (jungeId: string, missionId: string) => JungenBoardPanelResult;
+  onLayGroundwork?: (jungeId: string, missionId: string, targetId: string) => JungenBoardPanelResult;
   onResolve?: (
     jungeId: string,
     missionId: string,
@@ -66,6 +77,7 @@ function OfferCard({
     escalate: boolean
   ) => JungenBoardPanelResult;
   onNotice: (message: string) => void;
+  onMissionCue?: (event: JungenMissionEvent) => void;
 }) {
   const offer: JungenMissionOffer = view.offer;
   const [methods, setMethods] = useState<Record<string, JungenMissionMethod>>(() =>
@@ -103,9 +115,11 @@ function OfferCard({
         Purse: {view.rewardLine}
       </p>
       <ul data-testid={`jungen-board-targets-${offer.id}`} className="space-y-1">
-        {targets.map((target) => {
+        {targets.map((target, targetIndex) => {
           const method = methods[target.id] ?? 'talk';
           const spec = JUNGEN_MISSION_METHOD_TABLE[method];
+          const netRow = view.expectedNet[targetIndex * JUNGEN_MISSION_METHODS.length + JUNGEN_MISSION_METHODS.indexOf(method)];
+          const groundworkCount = view.groundwork[target.id] ?? 0;
           return (
             <li key={target.id} className="flex flex-wrap items-center gap-2 text-[10px] text-[#B9AC9A]">
               <span className="text-[#EAE1D0]">
@@ -115,12 +129,14 @@ function OfferCard({
                 Method&nbsp;
                 <select
                   data-testid={`jungen-board-method-${offer.id}-${target.id}`}
+                  data-expected-net={netRow ? String(Math.round(netRow.net * 100) / 100) : ''}
                   value={method}
                   disabled={blocked}
-                  title={spec ? `${spec.description} · chance ${Math.round(spec.chance * 100)}% · ${spec.cost} DA · darkness +${spec.darkness}` : ''}
+                  title={spec ? `${spec.description} · expected net ${netRow ? netRow.net.toFixed(1) : '?'} DA · chance ${Math.round((netRow ? netRow.chance : spec.chance) * 100)}% · ${spec.cost} DA · darkness +${spec.darkness}` : ''}
                   onChange={(ev) => {
                     const next = ev.target.value as JungenMissionMethod;
                     setMethods((prev) => ({ ...prev, [target.id]: next }));
+                    onMissionCue?.('select');
                   }}
                   className="bg-[#10121d] border border-[#5c3a72]/60 rounded px-2 py-1 text-[#EAE1D0] text-[10px]"
                 >
@@ -130,7 +146,37 @@ function OfferCard({
                     </option>
                   ))}
                 </select>
+                <span
+                  data-testid={`jungen-board-net-${offer.id}-${target.id}`}
+                  className="text-[9px] font-mono-num text-[#B9AC9A] normal-case tracking-normal"
+                >
+                  {netRow ? netRow.net.toFixed(1) : '0.0'} DA net
+                </span>
               </label>
+              <span className="flex w-full items-center gap-1.5 text-[9px] font-mono-num text-[#B9AC9A]">
+                <span data-testid={`jungen-board-groundwork-count-${offer.id}-${target.id}`}>
+                  groundwork {groundworkCount}/{JUNGEN_MISSION_GROUNDWORK_MAX}
+                </span>
+                {onLayGroundwork && (
+                  <button
+                    type="button"
+                    data-testid={`jungen-board-groundwork-${offer.id}-${target.id}`}
+                    disabled={blocked || groundworkCount >= JUNGEN_MISSION_GROUNDWORK_MAX}
+                    title={
+                      groundworkCount >= JUNGEN_MISSION_GROUNDWORK_MAX
+                        ? 'The groundwork is already laid this cycle.'
+                        : `Lay the groundwork: ${JUNGEN_MISSION_GROUNDWORK_COST} DA for +${Math.round(JUNGEN_MISSION_GROUNDWORK_CHANCE * 100)}% to this target's roll.`
+                    }
+                    onClick={() => {
+                      const res = onLayGroundwork(jungeId, offer.id, target.id);
+                      if (res) onNotice(res.message);
+                    }}
+                    className="px-1.5 py-0.5 rounded border border-[#5c3a72] bg-[#10121d] text-[#EAE1D0] font-display uppercase tracking-wider hover:border-[#22ccb8] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Lay groundwork · {JUNGEN_MISSION_GROUNDWORK_COST} DA
+                  </button>
+                )}
+              </span>
             </li>
           );
         })}
@@ -141,7 +187,10 @@ function OfferCard({
           data-testid={`jungen-board-escalate-${offer.id}`}
           checked={escalate}
           disabled={blocked}
-          onChange={(ev) => setEscalate(ev.target.checked)}
+          onChange={(ev) => {
+            setEscalate(ev.target.checked);
+            onMissionCue?.('select');
+          }}
         />
         Beyond the letter of the errand: +{JUNGEN_MISSION_ESCALATION_DARKNESS} darkness, +{JUNGEN_MISSION_ESCALATION_HEAT} heat
       </label>
@@ -205,13 +254,16 @@ function BoardJungeCard({
   heir,
   onEnsure,
   onOutbid,
+  onLayGroundwork,
   onResolve,
   onNotice,
+  onMissionCue,
 }: {
   campaign: CampaignState;
   heir: DynastyHeir;
   onEnsure?: (jungeId: string) => JungenBoardPanelResult;
   onOutbid?: (jungeId: string, missionId: string) => JungenBoardPanelResult;
+  onLayGroundwork?: (jungeId: string, missionId: string, targetId: string) => JungenBoardPanelResult;
   onResolve?: (
     jungeId: string,
     missionId: string,
@@ -219,6 +271,7 @@ function BoardJungeCard({
     escalate: boolean
   ) => JungenBoardPanelResult;
   onNotice: (message: string) => void;
+  onMissionCue?: (event: JungenMissionEvent) => void;
 }) {
   const view = jungenBoardView(campaign, heir.id);
   const rank = jungenRankLabel(heir) ?? 'Junge';
@@ -287,8 +340,10 @@ function BoardJungeCard({
                 jungeId={heir.id}
                 jungeName={heir.name}
                 onOutbid={onOutbid}
+                onLayGroundwork={onLayGroundwork}
                 onResolve={onResolve}
                 onNotice={onNotice}
+                onMissionCue={onMissionCue}
               />
             ))}
           </div>
@@ -314,8 +369,12 @@ export default function JungenMissionBoardPanel({
   campaign,
   onEnsureJungenMissionBoard,
   onOutbidJungenMission,
+  onLayJungenGroundwork,
   onResolveJungenMission,
+  onMissionCue,
 }: JungenMissionBoardPanelProps) {
+  // Wave 132 — the board selection cue comes from the panel itself; the
+  // App plays the petition cue returned by jungenMissionCueFor(event).
   const [notice, setNotice] = useState('');
   const enrolled = campaign.dynasty.heirs.filter((h) => h.jungen?.enrolled);
   if (enrolled.length === 0) return null;
@@ -357,8 +416,10 @@ export default function JungenMissionBoardPanel({
             heir={heir}
             onEnsure={onEnsureJungenMissionBoard}
             onOutbid={onOutbidJungenMission}
+            onLayGroundwork={onLayJungenGroundwork}
             onResolve={onResolveJungenMission}
             onNotice={setNotice}
+            onMissionCue={onMissionCue}
           />
         ))}
       </div>

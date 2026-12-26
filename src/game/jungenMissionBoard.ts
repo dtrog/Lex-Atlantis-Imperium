@@ -16,8 +16,15 @@
  *     (silence + perk)×weight. Only the leading petition can be answered; a
  *     lower bid is refused until the house sweetens it (`outbidJungenMission`).
  *   - **Rewards are not denarii alone.** Favour is booked to the patron's
- *     existing `relationship.owedFavors`; silence rubs heat off the deed;
- *     perks are named benefits kept on the board and outlast the cycle.
+ *     existing `relationship.owedFavors` when a living patron agent exists —
+ *     a patronless petition prints no favour rather than parking a phantom
+ *     on the fallback ledger; silence rubs heat off the deed;
+ *     perks are named benefits kept on the board and outlast the cycle, and
+ *     every one of them now has a reader (blind_eye rubs heat off an
+ *     answered petition, keep_post cheapens jumping the queue, indulgence
+ *     pays charity into the purse when the board is redrawn). Heat is no
+ *     longer a dead number: it shaves every method's chance and locks the
+ *     board at JUNGEN_MISSION_HEAT_LOCK until the cycle's rest cools it.
  *   - **Effects feed the existing ledgers, never a parallel currency.**
  *     darkness goes through `addJungenDarkness`, heat through `jungen.heat`
  *     (0–100), city belief through `addPropagandaBelief`, notoriety through
@@ -27,7 +34,7 @@
  *
  * The board lives on `heir.jungen.missionBoard` (optional on every save). It
  * is redrawn deterministically each cycle; resolutions reset with the cycle
- * while perks and fallback patron favours carry over. The roster is only ever
+ * while perks carry over. The roster is only ever
  * read: generation is pure and the input campaign is never mutated.
  */
 import { hashUnit } from './madchenKeeper';
@@ -88,6 +95,30 @@ export const JUNGEN_MISSION_RIVAL_INFLUENCE_PER_TARGET = 3;
 /** How many resolutions are kept on the current board. */
 export const JUNGEN_MISSION_RESOLUTION_LIMIT = 12;
 
+/* ── heat binds, and the cycle cools it ─────────────────────────────────── */
+
+/** At or above this heat the whole board is locked until the cycle's rest cools it. */
+export const JUNGEN_MISSION_HEAT_LOCK = 80;
+/** Every point of heat shaves this off every method's chance (the Mädchen ledger uses the same 0.002). */
+export const JUNGEN_MISSION_HEAT_CHANCE_PENALTY = 0.002;
+/** No method's chance ever falls below this, however hot the Junge. */
+export const JUNGEN_MISSION_CHANCE_FLOOR = 0.05;
+/** Wave 197 — a player's extra action: lay groundwork around one target before the petition is answered. */
+export const JUNGEN_MISSION_GROUNDWORK_COST = 12;
+export const JUNGEN_MISSION_GROUNDWORK_CHANCE = 0.08;
+export const JUNGEN_MISSION_GROUNDWORK_MAX = 2;
+/** Heat the Junge sheds for every cycle since the board on his record was drawn. */
+export const JUNGEN_MISSION_HEAT_COOL_PER_CYCLE = 8;
+
+/* ── the perks, and what each one actually pays ─────────────────────────── */
+
+/** A blind eye from the watch: each held copy rubs this much heat off every answered petition. */
+export const JUNGEN_MISSION_BLIND_EYE_RELIEF = 2;
+/** A keep position: each held copy cuts this much off the price of jumping the queue (never below 1 DA). */
+export const JUNGEN_MISSION_KEEP_POST_DISCOUNT = 2;
+/** An indulgence: each held copy pays this much charity into the purse when a new board is drawn. */
+export const JUNGEN_MISSION_INDULGENCE_STIPEND = 6;
+
 export const JUNGEN_MISSION_METHODS: readonly JungenMissionMethod[] = [
   'talk',
   'extort',
@@ -123,10 +154,15 @@ export interface JungenMissionMethodSpec {
  * least its darkness / heat / erosion / belief combination:
  *
  *   talk              — cheapest scrutiny; erosion 18, sharpened by darkness
- *   extort            — breaks only the weakest spine (12); fear +1
+ *   extort            — breaks only a weak spine (17); fear +1
  *   intimidate        — breaks resolve 16; fear +2, heat 8
- *   hire actors       — 25 DA up front; breaks resolve 24; resentment +2
- *   destroy character — breaks any resolve (36); the loudest, darkest deed
+ *   hire actors       — 25 DA up front; breaks resolve 31; resentment +2
+ *   destroy character — 24 DA up front; breaks any resolve (36); the loudest, darkest deed
+ *
+ * Re-priced (Wave 118). At the seeded resolve spine (12..34) each method's
+ * expected net per target is within 10% of the mean: talk 9.43, extort 9.13,
+ * intimidate 8.48, hire actors 8.91, destroy character 9.00 DA — no method
+ * is free money any more. `expectedNet` below is the printed arithmetic.
  */
 export const JUNGEN_MISSION_METHOD_TABLE: Readonly<Record<JungenMissionMethod, JungenMissionMethodSpec>> = {
   talk: {
@@ -152,7 +188,7 @@ export const JUNGEN_MISSION_METHOD_TABLE: Readonly<Record<JungenMissionMethod, J
     chance: 0.7,
     darkness: 4,
     heat: 5,
-    erosion: 12,
+    erosion: 17,
     belief: { fear: 1 },
     deed: 'theft',
     rank: 0,
@@ -162,7 +198,7 @@ export const JUNGEN_MISSION_METHOD_TABLE: Readonly<Record<JungenMissionMethod, J
     label: 'Intimidate',
     description: 'Press a nerve, threaten a family, bend a witness. Fear does the work; the street remembers.',
     cost: 0,
-    chance: 0.74,
+    chance: 0.78,
     darkness: 6,
     heat: 8,
     erosion: 16,
@@ -179,7 +215,7 @@ export const JUNGEN_MISSION_METHOD_TABLE: Readonly<Record<JungenMissionMethod, J
     chance: 0.78,
     darkness: 8,
     heat: 6,
-    erosion: 24,
+    erosion: 31,
     belief: { trust: -1, resentment: 2 },
     deed: 'propaganda',
     rank: 2,
@@ -188,8 +224,8 @@ export const JUNGEN_MISSION_METHOD_TABLE: Readonly<Record<JungenMissionMethod, J
     id: 'destroy_character',
     label: 'Destroy character',
     description:
-      'Leave a citizen unable to show their face in the Forum again. The surest break, and the loudest.',
-    cost: 0,
+      'Forged papers, bought witnesses, a name hounded out of the Forum. Costs coin up front; the surest break, and the loudest.',
+    cost: 24,
     chance: 0.66,
     darkness: 12,
     heat: 12,
@@ -211,17 +247,20 @@ export const JUNGEN_MISSION_PERKS: Readonly<Record<JungenMissionPerkId, JungenMi
   blind_eye: {
     id: 'blind_eye',
     label: 'A blind eye from the watch',
-    description: 'The watch looks elsewhere when the house is named.',
+    description:
+      `The watch looks elsewhere when the house is named. Each one held rubs ${JUNGEN_MISSION_BLIND_EYE_RELIEF} heat off every petition the board answers.`,
   },
   keep_post: {
     id: 'keep_post',
     label: 'A keep position',
-    description: 'A friend of the house keeps his post — and his silence.',
+    description:
+      `A friend of the house keeps his post — and his silence. Each one held cuts ${JUNGEN_MISSION_KEEP_POST_DISCOUNT} DA off the price of jumping the queue (never below 1 DA).`,
   },
   indulgence: {
     id: 'indulgence',
     label: 'An indulgence',
-    description: 'The patron will call the affair charity if it is ever raised.',
+    description:
+      `The patron will call the affair charity if it is ever raised — and pays ${JUNGEN_MISSION_INDULGENCE_STIPEND} DA of charity into the purse each time the board is redrawn.`,
   },
 };
 
@@ -422,7 +461,7 @@ function clampInt(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function finiteNumber(value: unknown, fallback = 0): number {
+export function finiteNumber(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
@@ -459,6 +498,28 @@ function agentCandidates(campaign: CampaignState, patronClass: JungenMissionPatr
   }
   if (patronClass === 'neighbour_dispute') return agents.filter((a) => !AUTHORITY_ROLES.has(a.role));
   return agents;
+}
+
+/** How many held keep_post perks the house can lean on — each cheapens jumping the queue. */
+function keepPostDiscount(campaign: CampaignState, jungeId: string): number {
+  const perks = findHeir(campaign, jungeId)?.jungen?.missionBoard?.perks;
+  const held = Array.isArray(perks) ? perks.filter((p) => p === 'keep_post').length : 0;
+  return held * JUNGEN_MISSION_KEEP_POST_DISCOUNT;
+}
+
+/**
+ * What it costs the house to lift this petition over the leader: the bid gap
+ * plus one, less the keep_post discount (never below 1 DA). 0 when the
+ * petition already leads or is not on this cycle's board. Pure.
+ */
+export function jungenMissionShortfall(campaign: CampaignState, jungeId: string, missionId: string): number {
+  const queue = currentOffers(campaign, jungeId);
+  const offer = queue.find((o) => o.id === missionId);
+  if (!offer) return 0;
+  const leader = queue[0];
+  if (!leader || leader.id === offer.id) return 0;
+  const gap = Math.max(1, jungenMissionBid(leader) - jungenMissionBid(offer) + 1);
+  return Math.max(1, gap - keepPostDiscount(campaign, jungeId));
 }
 
 function rivalCandidates(campaign: CampaignState): RivalFaction[] {
@@ -564,7 +625,10 @@ function buildOffer(
 
   const band = REWARD_BANDS[patronClass];
   const dinarii = rangeInt(seed, `${patronClass}|reward_dinarii`, band.dinarii[0], band.dinarii[1]);
-  const favour = rangeInt(seed, `${patronClass}|reward_favour`, band.favour[0], band.favour[1]);
+  // A favour is only a favour if a living patron can owe it: with no patron agent
+  // on the roster the debt has no ledger to sit on, so the petition pays coin,
+  // silence and perks and prints no favour at all (Wave 118: drop the phantom).
+  const favour = patronAgentId ? rangeInt(seed, `${patronClass}|reward_favour`, band.favour[0], band.favour[1]) : 0;
   const silence = rangeInt(seed, `${patronClass}|reward_silence`, band.silence[0], band.silence[1]);
   const perkPool = band.perks[Math.floor(hashUnit(`${seed}|${patronClass}|perk`) * band.perks.length) % band.perks.length];
   const rewardBase = { dinarii, favour, silence, perks: [...perkPool] };
@@ -656,6 +720,8 @@ export function ensureJungenMissionBoard(
   }
   const offers = generateJungenMissionBoard(campaign, jungeId);
   if (offers.length === 0) return { state: campaign, offers, created: false };
+  const heldPerks: JungenMissionPerkId[] = Array.isArray(board?.perks) ? [...board!.perks!] : [];
+  const stipend = heldPerks.filter((p) => p === 'indulgence').length * JUNGEN_MISSION_INDULGENCE_STIPEND;
   const fresh: JungenMissionBoardRecord = {
     cycle,
     offers,
@@ -663,21 +729,41 @@ export function ensureJungenMissionBoard(
     perks: Array.isArray(board?.perks) ? [...board!.perks!] : [],
     patronFavours: board?.patronFavours ? { ...board.patronFavours } : {},
   };
-  const state: CampaignState = {
+  const restedHeat = restedJungenHeat(campaign, heir);
+  const withBoard: CampaignState = {
     ...campaign,
     dynasty: {
       ...campaign.dynasty,
       heirs: campaign.dynasty.heirs.map((h) =>
-        h.id === jungeId ? { ...h, jungen: { ...h.jungen!, missionBoard: fresh } } : h
+        h.id === jungeId ? { ...h, jungen: { ...h.jungen!, heat: restedHeat, missionBoard: fresh } } : h
       ),
     },
   };
+  // An indulgence is not a phantom: each one held pays charity when the board is redrawn.
+  const state: CampaignState =
+    stipend > 0 ? { ...withBoard, dinarii: finiteNumber(withBoard.dinarii) + stipend } : withBoard;
   return { state, offers, created: true };
 }
 
 /** The Junge's imperial scrutiny 0–100 (a missing value reads as 0). */
 export function heirJungenHeat(heir: DynastyHeir | undefined): number {
   return clampInt(heir?.jungen?.heat ?? 0, 0, JUNGEN_MISSION_HEAT_MAX);
+}
+
+/**
+ * Heat after the cycle's rest: every cycle since the board on his record was
+ * drawn cools the Junge by JUNGEN_MISSION_HEAT_COOL_PER_CYCLE. A Junge whose
+ * board is current (or who has none) is read at his stored heat. Pure, so a
+ * reset is reflected the moment the cycle turns — no wiring needed — and the
+ * next `ensureJungenMissionBoard` writes the rested value to the save.
+ */
+function restedJungenHeat(campaign: CampaignState, heir: DynastyHeir | undefined): number {
+  const stored = heirJungenHeat(heir);
+  const board = heir?.jungen?.missionBoard;
+  if (!board) return stored;
+  const elapsed = finiteCycle(campaign) - Math.floor(finiteNumber(board.cycle));
+  if (elapsed <= 0) return stored;
+  return clampInt(stored - elapsed * JUNGEN_MISSION_HEAT_COOL_PER_CYCLE, 0, JUNGEN_MISSION_HEAT_MAX);
 }
 
 /** The lock on the whole board: a Junge must exist, be enrolled and be Elite. */
@@ -689,6 +775,13 @@ export function jungenMissionBoardLock(campaign: CampaignState, jungeId: string)
     return {
       ok: false,
       reason: `${heir.name} has not yet earned the Junge · Elite rank; the board takes only graduates of the Concilium Umbrae.`,
+    };
+  }
+  const heat = restedJungenHeat(campaign, heir);
+  if (heat >= JUNGEN_MISSION_HEAT_LOCK) {
+    return {
+      ok: false,
+      reason: `${heir.name}'s heat is ${heat}/${JUNGEN_MISSION_HEAT_MAX} — the watch is at his heel. The board rests until it cools (${JUNGEN_MISSION_HEAT_COOL_PER_CYCLE} a cycle).`,
     };
   }
   return { ok: true, reason: '' };
@@ -720,7 +813,7 @@ export function jungenMissionCanServe(
   }
   const leader = queue[0];
   if (leader && leader.id !== offer.id) {
-    const shortfall = Math.max(1, jungenMissionBid(leader) - jungenMissionBid(offer) + 1);
+    const shortfall = jungenMissionShortfall(campaign, jungeId, missionId);
     return {
       ok: false,
       reason: `The board serves in order of the purse: ${leader.patronName}'s petition "${leader.title}" stands ahead — sweeten this bid by ${shortfall} DA to jump the queue.`,
@@ -759,7 +852,12 @@ export function jungenMissionTargetOutcome(
   const spec = JUNGEN_MISSION_METHOD_TABLE[method];
   const darkness = heirJungenDarkness(findHeir(campaign, jungeId));
   const roll = hashUnit(`${offer.id}|${target.id}|${method}|jungen_mission_roll`);
-  const chance = spec.chance;
+  const heat = heirJungenHeat(findHeir(campaign, jungeId));
+  const groundwork = jungenMissionGroundworkCount(campaign, jungeId, target.id);
+  const chance = Math.max(
+    JUNGEN_MISSION_CHANCE_FLOOR,
+    spec.chance - heat * JUNGEN_MISSION_HEAT_CHANCE_PENALTY + groundwork * JUNGEN_MISSION_GROUNDWORK_CHANCE
+  );
   const success = roll < chance;
   const resolveBefore = clampInt(finiteNumber(target.resolve), 0, 100);
 
@@ -804,6 +902,73 @@ export function jungenMissionTargetOutcome(
   };
 }
 
+/* ── expected net: printed per method, per target ─────────────────────────── */
+
+export interface JungenExpectedNet {
+  method: JungenMissionMethod;
+  /** Dinarii spent up front for the method (hired actors only). */
+  cost: number;
+  /** Chance the seeded roll lands, after the heat penalty (never below the floor). */
+  chance: number;
+  /** Belief erosion the method would deal to this target (talk scaled by darkness). */
+  erosion: number;
+  /** Odds the erosion breaks this target's resolve over its integer span (12..34). */
+  breakChance: number;
+  /** The petition's dinarii divided across its targets; only dinarii count. */
+  share: number;
+  /** Expected gross dinarii: chance × breakChance × share — a missed roll pays nothing. */
+  expectedDinarii: number;
+  /** Expected net: expectedDinarii − cost. The number printed on every row. */
+  net: number;
+}
+
+/**
+ * Print the expected net of one method on one target from the printed
+ * constants alone — no roll, no campaign mutation. This is the arithmetic
+ * every Wave-118 method row is judged against; each method's net stays within
+ * 10% of the mean across the seeded resolve spine (12..34).
+ *
+ * Heat shaves every method's chance (heat × JUNGEN_MISSION_HEAT_CHANCE_PENALTY,
+ * floored at JUNGEN_MISSION_CHANCE_FLOOR), mirroring `jungenMissionTargetOutcome`.
+ * Break is erosion vs resolve: a target resolves uniformly across the integers
+ * 12..34, so P(break) is the share of that span at or below the eroded resolve.
+ * A miss (roll >= chance) pays nothing, so expectedDinarii carries chance too.
+ * Blind eyes on the board do not enter here — they cool heat at settlement, not the preview.
+ */
+export function expectedNet(
+  offer: JungenMissionOffer,
+  target: JungenMissionTarget,
+  method: JungenMissionMethod,
+  context?: { darkness?: number; heat?: number; extraChance?: number }
+): JungenExpectedNet {
+  const spec = JUNGEN_MISSION_METHOD_TABLE[method];
+  const heat = context?.heat ?? 0;
+  const chance = Math.max(
+    JUNGEN_MISSION_CHANCE_FLOOR,
+    spec.chance - heat * JUNGEN_MISSION_HEAT_CHANCE_PENALTY + (context?.extraChance ?? 0)
+  );
+  const darkness = context?.darkness ?? 0;
+  const scale = method === 'talk' ? 1 + Math.max(0, darkness - 10) * JUNGEN_MISSION_TALK_DARKNESS_SCALING : 1;
+  const erosion = Math.max(0, Math.round(spec.erosion * scale));
+  // P(resolve <= erosion) for resolve uniform over RESOLVE_MIN..RESOLVE_MAX (integer counts).
+  // The widened erosion bands cluster the zero-cost methods in expected net while staying
+  // distinct in darkness/heat/belief, and destroy_character carries its 24 DA fee.
+  const span = JUNGEN_MISSION_RESOLVE_MAX - JUNGEN_MISSION_RESOLVE_MIN + 1;
+  const breakChance = Math.min(1, Math.max(0, (erosion - JUNGEN_MISSION_RESOLVE_MIN + 1) / span));
+  const share = offer.reward.dinarii / Math.max(1, offer.targets.length);
+  const expectedDinarii = chance * breakChance * share;
+  return {
+    method,
+    cost: spec.cost,
+    chance,
+    erosion,
+    breakChance,
+    share,
+    expectedDinarii,
+    net: expectedDinarii - spec.cost,
+  };
+}
+
 /* ── the queue can be outbid ─────────────────────────────────────────────── */
 
 /**
@@ -827,7 +992,10 @@ export function outbidJungenMission(
   if (wasResolved(ensured.state, jungeId, missionId)) return refused(`"${offer.title}" has already been answered.`);
   const leader = queue[0];
   if (!leader || leader.id === offer.id) return refused(`"${offer.title}" already leads the queue.`);
-  const cost = Math.max(1, jungenMissionBid(leader) - jungenMissionBid(offer) + 1);
+  // keep_post perks cheapen what the house pays, but the sweetener must still clear
+  // the full bid gap so the petition truly takes the head of the queue.
+  const fullJump = Math.max(1, jungenMissionBid(leader) - jungenMissionBid(offer) + 1);
+  const cost = Math.max(1, jungenMissionShortfall(ensured.state, jungeId, missionId));
   const purse = finiteNumber(ensured.state.dinarii);
   if (purse < cost) {
     return refused(`Not enough dinarii: jumping ${leader.patronName}'s petition costs ${cost} DA.`);
@@ -835,7 +1003,7 @@ export function outbidJungenMission(
   const board = ensured.state.dynasty.heirs.find((h) => h.id === jungeId)?.jungen?.missionBoard;
   if (!board) return refused('The board could not be drawn.');
   const sweetened: JungenMissionOffer[] = board.offers.map((o) =>
-    o.id === missionId ? { ...o, sweetener: finiteNumber(o.sweetener) + cost } : o
+    o.id === missionId ? { ...o, sweetener: finiteNumber(o.sweetener) + fullJump } : o
   );
   const state: CampaignState = {
     ...ensured.state,
@@ -930,7 +1098,7 @@ export function resolveJungenMission(
   const darknessGain =
     outcomes.reduce((sum, o) => sum + o.darknessDelta, 0) + (escalate ? JUNGEN_MISSION_ESCALATION_DARKNESS : 0);
   const grossHeat = outcomes.reduce((sum, o) => sum + o.heatDelta, 0) + (escalate ? JUNGEN_MISSION_ESCALATION_HEAT : 0);
-  const netHeat = Math.max(0, grossHeat - paid.silence);
+
   const beliefTotal: PropagandaBelief = outcomes.reduce<PropagandaBelief>(
     (acc, o) => ({
       trust: acc.trust + o.beliefDelta.trust,
@@ -987,6 +1155,8 @@ export function resolveJungenMission(
   // 6. reward: favour on the patron's existing owedFavors ledger, or the board's fallback.
   const heirNow = next.dynasty.heirs.find((h) => h.id === jungeId)!;
   const boardNow = heirNow.jungen!.missionBoard!;
+  const blindEyeRelief = (Array.isArray(boardNow.perks) ? boardNow.perks.filter((p) => p === 'blind_eye').length : 0) * JUNGEN_MISSION_BLIND_EYE_RELIEF;
+  const netHeat = Math.max(0, grossHeat - paid.silence - blindEyeRelief);
   const patronFavours: Record<string, number> = { ...(boardNow.patronFavours ?? {}) };
   let agentsNext = next.autonomousAgents;
   if (paid.favour > 0) {
@@ -1007,7 +1177,8 @@ export function resolveJungenMission(
           : a
       );
     } else {
-      patronFavours[offer.patronId] = Math.max(0, Math.floor(finiteNumber(patronFavours[offer.patronId]))) + paid.favour;
+      // The patron agent left the roster after the draw: there is no ledger to
+      // owe the favour on, so drop it rather than park a phantom on the fallback.
     }
   }
 
@@ -1089,4 +1260,77 @@ export function resolveJungenMission(
     markusBriefing: summary,
   };
   return { state, ok: true, message: summary, outcomes, paid, cost: hireCost };
+}
+
+/* ── Wave 197 — the player's extra action: lay the groundwork ─────────────── */
+
+/**
+ * The groundwork already laid around one target this cycle (0..GROUNDWORK_MAX).
+ * Only the board of the current cycle counts; a stale board reads as zero.
+ */
+export function jungenMissionGroundworkCount(campaign: CampaignState, jungeId: string, targetId: string): number {
+  const heir = findHeir(campaign, jungeId);
+  const board = heir?.jungen?.missionBoard;
+  if (!board || board.cycle !== finiteCycle(campaign)) return 0;
+  const raw = board.groundwork ? board.groundwork[targetId] : undefined;
+  return Math.max(0, Math.min(JUNGEN_MISSION_GROUNDWORK_MAX, Math.floor(finiteNumber(raw))));
+}
+
+/**
+ * Spend the player's extra action: 12 DA and a little time laid in around one
+ * target buy +8% on every method's chance against them, up to two steps a
+ * cycle. The roll is otherwise unchanged, so the preview and the settlement
+ * still agree. Pure; a refusal returns the campaign by reference.
+ */
+export function applyJungenMissionGroundwork(
+  campaign: CampaignState,
+  jungeId: string,
+  missionId: string,
+  targetId: string
+): JungenMissionResult {
+  const refused = (message: string): JungenMissionResult => ({ state: campaign, ok: false, message });
+  const lock = jungenMissionBoardLock(campaign, jungeId);
+  if (!lock.ok) return refused(lock.reason);
+  const ensured = ensureJungenMissionBoard(campaign, jungeId);
+  const offer = sortQueue(ensured.offers).find((o) => o.id === missionId);
+  if (!offer) return refused('No such mission on this cycle\'s board.');
+  const serve = jungenMissionCanServe(ensured.state, jungeId, missionId);
+  if (!serve.ok) return refused(serve.reason);
+  const target = (offer.targets ?? []).find((t) => t.id === targetId);
+  if (!target) return refused('No such target on this petition.');
+  const heir = findHeir(ensured.state, jungeId);
+  const board = heir?.jungen?.missionBoard;
+  if (!board) return refused('The board has not been drawn this cycle.');
+  const used = jungenMissionGroundworkCount(ensured.state, jungeId, targetId);
+  if (used >= JUNGEN_MISSION_GROUNDWORK_MAX) {
+    return refused(
+      `The groundwork around ${target.name} is already laid — ${JUNGEN_MISSION_GROUNDWORK_MAX} actions is the limit this cycle.`
+    );
+  }
+  const purse = finiteNumber(ensured.state.dinarii);
+  if (purse < JUNGEN_MISSION_GROUNDWORK_COST) {
+    return refused(
+      `The groundwork around ${target.name} costs ${JUNGEN_MISSION_GROUNDWORK_COST} DA; you have ${Math.max(0, Math.floor(purse))}.`
+    );
+  }
+  const nextCount = used + 1;
+  const nextBoard: JungenMissionBoardRecord = {
+    ...board,
+    groundwork: { ...(board.groundwork ?? {}), [targetId]: nextCount },
+  };
+  const message =
+    `Groundwork laid around ${target.name}: ${nextCount}/${JUNGEN_MISSION_GROUNDWORK_MAX} · ` +
+    `+${nextCount * Math.round(JUNGEN_MISSION_GROUNDWORK_CHANCE * 100)}% to the roll · −${JUNGEN_MISSION_GROUNDWORK_COST} DA.`;
+  const next: CampaignState = {
+    ...ensured.state,
+    dinarii: purse - JUNGEN_MISSION_GROUNDWORK_COST,
+    dynasty: {
+      ...ensured.state.dynasty,
+      heirs: ensured.state.dynasty.heirs.map((h) =>
+        h.id === jungeId ? { ...h, jungen: { ...h.jungen!, missionBoard: nextBoard } } : h
+      ),
+    },
+    markusBriefing: message,
+  };
+  return { state: next, ok: true, message, cost: JUNGEN_MISSION_GROUNDWORK_COST };
 }

@@ -17,7 +17,7 @@ He does not fight alone: he calls other Jungen to gang up on a target, and
 the player intervenes with vices, ally-slaying and street-level
 humiliation.
 
-![The Concilium Umbrae initiates a new Atlantis Jungen novice in a basalt chamber of ink cowls, one violet candle guttering between the shadows](../src/assets/images/lore_atlantis_jungen_concilium.jpg)
+![The Concilium Umbrae initiates a new Atlantis Jungen novice in a basalt chamber of ink cowls, one violet candle guttering between the shadows](../src/assets/images/lore_atlantis_jungen_concilium.png)
 
 *The Concilium Umbrae takes a new son — one violet candle between the ink cowls.*
 
@@ -67,7 +67,7 @@ parts in a thousand to his belief-erosion in Zersetzung dialogue and one
 and a half parts in a thousand to his intelligence yield in
 interrogation — but the closer he is to the edge.
 
-![The Atlantis Jungen darkness meter — a basalt bar filled with shadow-violet, a thread-glyph marker at the seizing ceiling, one cold cyan sliver at the leading edge](../src/assets/images/lore_atlantis_jungen_darkness_meter.jpg)
+![The Atlantis Jungen darkness meter — a basalt bar filled with shadow-violet, a thread-glyph marker at the seizing ceiling, one cold cyan sliver at the leading edge](../src/assets/images/lore_atlantis_jungen_darkness_meter.png)
 
 *The darkness meter — the mind's shadow, measured in basalt and violet.*
 
@@ -120,7 +120,7 @@ joins the Asylum's patient rolls.
 | Rite | What happens | Player verbs |
 | :--- | :--- | :--- |
 | **Zersetzung** | The Junge and his gang (2+ other Jungen) break a rival citizen or faction figure through an interactive street dialogue — a 3D conversation battle with words, planted evidence and humiliation; the target's *beliefs* are eroded until they crack. | Choose dialogue lines, plant vice-laced gifts, call in another Junge mid-scene for a gang-up boost |
-| **Torture** | The Junge performs a graded torture act on a prisoner or captured rival, with the player selecting technique, tool and audience. Scoring earns deterrence and information. | Select the technique from the graded acts, dose the victim with a vice to loosen their tongue, bring in an audience for theatrical effect |
+| **Torture** | Torture Dungeon 3D — graded act on a prisoner or rival | Choose technique, audience, and tongue-loosening vice |
 | **Interrogation** | The Junge breaks a high-value prisoner or rival agent through the full interrogation, extracting intelligence that feeds the strategic map (foreign infiltration, rival schemes). | Supply vices to sharpen the Junge's intellect before the session, assign a second Junge as the "bad cop" |
 | **Genetic Splicing** | In the Officina Generis, the Junge supervises the splicing of a beast's genes into a living prisoner or slave, creating a hybrid abomination as his graduation certification. | Choose the beast donor (wolf/lion/chimera/bear/hyena), select the human subject, dose with mutagens |
 
@@ -215,6 +215,10 @@ of his achievements for the Imperium — a shadow order whose graduates
 break minds as cleanly as the Mädchen breaks bodies. To him the board is
 not street work; it is the highest calling of the *Concilium Umbrae*, and
 every broken target is a brick in his wall.
+
+
+- **Groundwork — the player's extra action:** Before the Junge answers a petition, the player may **lay groundwork** around one target — **12 DA** buys **+8%** on every method's roll against that target, up to **2** actions per target each cycle (`+16%`). The count (`groundwork 1/2`), revised expected net, and the button sit beside that target's method picker. The charge is saved with the board and reset when a new cycle draws a fresh petition.
+- **The stage follows the deed:** Resolving a petition plays every target's chosen method as a short **3D Imperium stage** at the Concilium site — talk, extort, intimidate, hire actors, destroy character — and hands the theatre forward from the Polity screen. Torture is worked in the **Torture Dungeon** instead of on the street stage.
 
 ## Vice as a weapon and a tool
 

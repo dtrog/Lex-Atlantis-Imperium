@@ -25,6 +25,19 @@ const PROFILE = {
 
 const rich = (): CampaignState => ({ ...createInitialCampaign(PROFILE), dinarii: 20000, energyStockpile: 5000 });
 
+// Wave 149 — the office Zersetzung now obeys the school's twice-a-cycle target
+// cap: four time_is_a_circle hits must be spread over two cycles.
+const strikeFourAcrossCycles = (start: CampaignState, agentId: string): CampaignState => {
+  let state = start;
+  for (let i = 0; i < 4; i += 1) {
+    const res = applyZersetzung(state, agentId, 'agent', 'time_is_a_circle');
+    assert.equal(res.ok, true, 'time_is_a_circle strike ' + (i + 1));
+    state = res.state;
+    if (i === 1) state = { ...state, cycle: state.cycle + 1 };
+  }
+  return state;
+};
+
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['psyche maps to escalating mental disorders', () => {
   assert.equal(psycheDisorder(100), null);
@@ -38,10 +51,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const agent = state.autonomousAgents[0];
   assert.equal(state.asylumInmates.length, 0);
 
-  // time_is_a_circle hits for 30 psyche; four strikes break the mind.
-  for (let i = 0; i < 4; i += 1) {
-    state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  }
+  // time_is_a_circle hits for 30 psyche; four strikes over two cycles break the mind.
+  state = strikeFourAcrossCycles(state, agent.id);
   assert.equal(state.asylumInmates.length, 1, 'the broken citizen is institutionalized');
   assert.equal(state.autonomousAgents.some((a) => a.id === agent.id), false, 'removed from the polity');
   assert.equal(state.asylumInmates[0].disorder, 'Mental breakdown');
@@ -51,10 +62,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
-  state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
+  state = strikeFourAcrossCycles(state, agent.id);
   const inmate = state.asylumInmates[0];
 
   // Enslaving requires the torturer's office.
@@ -82,9 +90,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
-  for (let i = 0; i < 4; i += 1) {
-    state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  }
+  state = strikeFourAcrossCycles(state, agent.id);
   const inmate = state.asylumInmates[0];
 
   const first = tortureInmate({ ...state, currentOfficeId: 'psychiatrist' }, inmate.id);
@@ -103,9 +109,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   let state = rich();
   state = { ...state, currentOfficeId: 'custos_umbrae' };
   const agent = state.autonomousAgents[0];
-  for (let i = 0; i < 4; i += 1) {
-    state = applyZersetzung(state, agent.id, 'agent', 'time_is_a_circle').state;
-  }
+  state = strikeFourAcrossCycles(state, agent.id);
   const inmate = state.asylumInmates[0];
 
   const tortured = tortureInmate({ ...state, currentOfficeId: 'psychiatrist' }, inmate.id);

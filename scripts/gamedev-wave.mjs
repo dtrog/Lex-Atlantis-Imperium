@@ -208,7 +208,7 @@ if (!issues.length && !existsSync(waveDir)) {
             : wave >= 74
               ? EXPANDED_74_SEATS
               : EXPANDED_SEATS
-        : present.filter((f) => f !== '00-synthesis.md').sort();
+        : present.filter((f) => !f.startsWith('00-')).sort();
   if (wave !== 1 && wave !== 13 && expected.length === 0) {
     issues.push(`no seat reports found in docs/gamedev-team/wave-${wave}`);
   }

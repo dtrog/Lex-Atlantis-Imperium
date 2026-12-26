@@ -1066,6 +1066,12 @@ export function createCombatEncounter(
       const gear = heir ? arenaWeaponForFighter(campaign, 'child', heir.id) : null;
       const attack = Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0));
       const firstBloodHp = Math.max(52, Math.ceil(attack * 2.36));
+      // Wave 118 — the lone First Blood opponent was a flat 10 attack (a paper
+      // tiger next to her 22+): now he hits for twice her live attack and a
+      // margin more, so the rite costs her blood. His 52+ hp still scales with
+      // her attack to keep the ~15.6s house card. Only this one opponent (the
+      // rite packs below keep their own authored numbers).
+      const firstBloodAttack = Math.ceil(attack * 2) + 2;
       if (boutVictims.length > 0) {
         // Wave 105 — a named rite bout fields its whole victim set: Second
         // Blood is the Mädchen vs two Unterkind; Third Blood adds the arena
@@ -1153,7 +1159,7 @@ export function createCombatEncounter(
         shield: 0,
         ap: 2,
         maxAp: 2,
-        attack: 10,
+        attack: firstBloodAttack,
         armor: 0,
         moveRange: 2,
         hasMoved: false,
@@ -1865,7 +1871,21 @@ export function createCombatEncounter(
         // from the real arena show: 18s victory at 8 hp, and a win at
         // tutoring 2/4/6 too.
         const thirdBloodBout = bout.bloodRite === 3 && (bout.victims?.length ?? 0) > 0;
-        const boutHp = thirdBloodBout ? Math.max(live?.maxHp ?? 52, 140) : live?.maxHp ?? 52;
+        const herAttack = Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0));
+        // Wave 118 — the lone First Blood opponent now hits for twice her live
+        // attack + 2 (see the enemy card above), so the old 52-60 hp girl fell
+        // in ~10s. The rite answers with a blood-fever floor scaled to her own
+        // attack, the same way Third Blood carries her with 140 hp: simulated
+        // from the real arena show, every tutorial tier wins at 15.5s or 14.3s
+        // with 4-22 hp left (a near-death first kill, not a formality). The
+        // rite packs keep their authored hp; only the lone First Blood bout
+        // takes this floor.
+        const firstBloodLone = (bout.victims?.length ?? 0) === 0 && !!bout.victim;
+        const boutHp = thirdBloodBout
+          ? Math.max(live?.maxHp ?? 52, 140)
+          : firstBloodLone
+            ? Math.max(live?.maxHp ?? 52, Math.ceil(herAttack * 5.5))
+            : live?.maxHp ?? 52;
         alliedUnits.push({
           id: `ally_${heir.id}`,
           name: own.name,
@@ -1881,7 +1901,7 @@ export function createCombatEncounter(
           shield: 8,
           ap: 2,
           maxAp: 2,
-          attack: Math.max(1, (live?.attack ?? 14) + (gear?.attackBonus ?? 0)),
+          attack: herAttack,
           armor: 4,
           moveRange: 3,
           hasMoved: false,

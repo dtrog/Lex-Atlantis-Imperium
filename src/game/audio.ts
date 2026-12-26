@@ -1,5 +1,13 @@
 // Procedural Web Audio API synthesizer for gothic brass, ink clicks, weapon strikes, and elemental combos.
 
+import type { JungenCue, JungenDarknessDrone } from './jungenAudio';
+import {
+  JUNGEN_MURMUR_BREATH,
+  JUNGEN_MURMUR_HELD_BREATH,
+  jungenMurmurGapMs,
+  jungenMurmurSyllable,
+} from './jungenMurmur';
+
 export type AudioMuteListener = (muted: boolean) => void;
 export type MusicDuckListener = (level: number, holdMs: number, releaseMs: number) => void;
 export type WorldCueKind = 'ground_click' | 'footstep' | 'landmark' | 'zone' | 'examinator' | 'madchen_yard';
@@ -37,6 +45,18 @@ class GothicAudioEngine {
   private duckListeners = new Set<MusicDuckListener>();
   private lastWorldCueAt = new Map<string, number>();
   private lastWhisperAt = -1;
+  private lastJungenCueAt = new Map<string, number>();
+  private jungenDroneTarget: JungenDarknessDrone | null = null;
+  private jungenDroneTier: number | null = null;
+  private jungenDroneOscs: OscillatorNode[] = [];
+  private jungenDroneGain: GainNode | null = null;
+  private jungenMurmurWanted = false;
+  private jungenMurmurOscs: OscillatorNode[] = [];
+  private jungenMurmurSources: AudioBufferSourceNode[] = [];
+  private jungenMurmurBreath: AudioBufferSourceNode | null = null;
+  private jungenMurmurGain: GainNode | null = null;
+  private jungenMurmurTimer: ReturnType<typeof setTimeout> | null = null;
+  private jungenMurmurSyllables = 0;
 
   public isMuted(): boolean {
     return this.muted;
@@ -46,11 +66,15 @@ class GothicAudioEngine {
     const next = Boolean(val);
     if (next === this.muted) return;
     this.muted = next;
+    this.syncJungenDarknessDrone();
+    this.syncJungenMurmur();
     this.emitMuteChange();
   }
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    this.syncJungenDarknessDrone();
+    this.syncJungenMurmur();
     this.emitMuteChange();
     return this.muted;
   }
@@ -123,6 +147,16 @@ class GothicAudioEngine {
     if (this.muted || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.jungenDroneTier = null;
+      this.jungenDroneOscs = [];
+      this.jungenDroneGain = null;
+      // Wave 133 — a closed context takes the murmur graph and its timer too.
+      if (this.jungenMurmurTimer !== null) clearTimeout(this.jungenMurmurTimer);
+      this.jungenMurmurTimer = null;
+      this.jungenMurmurOscs = [];
+      this.jungenMurmurSources = [];
+      this.jungenMurmurBreath = null;
+      this.jungenMurmurGain = null;
     }
     if (!this.ctx) {
       try {
@@ -143,7 +177,291 @@ class GothicAudioEngine {
         // Autoplay policy may reject resume until the next user gesture.
       }
     }
+    if (this.ctx) {
+      this.syncJungenDarknessDrone();
+      this.syncJungenMurmur();
+    }
     return this.ctx;
+  }
+
+  /**
+   * Wave 132 — the darkness you can hear (W2-JUNGEN-AUDIO-125-01).
+   *
+   * The Wave 115 audio brief's continuous meter drone: while the Jungen panel
+   * is on screen the caller hands over the tier object for the darkest enrolled
+   * son (darknessDroneFor). Nothing is created here before a context already
+   * exists — the drone never unlocks audio on its own and never becomes a
+   * second permanent ambience: pass null to stop it (panel closed).
+   * Mute-safe, same tier = no rebuild, 250 ms ramps.
+   */
+  public setJungenDarknessDrone(drone: JungenDarknessDrone | null): void {
+    this.jungenDroneTarget = drone ?? null;
+    this.syncJungenDarknessDrone();
+  }
+
+  /** Stop the Jungen darkness drone and forget its target (panel closed / unmount). */
+  public stopJungenAudio(): void {
+    this.jungenDroneTarget = null;
+    this.stopJungenDarknessDrone();
+    this.jungenMurmurWanted = false;
+    this.stopJungenMurmur();
+  }
+
+  /** Build, keep or tear the one continuous drone graph for the current target. */
+  private syncJungenDarknessDrone(): void {
+    if (this.muted || !this.ctx || !this.jungenDroneTarget) {
+      this.stopJungenDarknessDrone();
+      return;
+    }
+    if (this.jungenDroneTier === this.jungenDroneTarget.tier) return;
+    this.stopJungenDarknessDrone();
+    this.buildJungenDarknessDrone(this.jungenDroneTarget);
+  }
+
+  private buildJungenDarknessDrone(drone: JungenDarknessDrone): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const rampEnd = now + 0.25; // JUNGEN_AUDIO_LIMITS.rampMs
+    try {
+      const bus = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(drone.lowpassHz, now);
+      filter.Q.setValueAtTime(0.7, now);
+      filter.connect(bus);
+
+      const oscs: OscillatorNode[] = [];
+      const layer = (hz: number): void => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(hz, now);
+        osc.connect(filter);
+        osc.start(now);
+        oscs.push(osc);
+      };
+      layer(drone.rootHz);
+      if (typeof drone.companionHz === 'number' && drone.companionHz > 0) layer(drone.companionHz);
+      if (typeof drone.subHz === 'number' && drone.subHz > 0) layer(drone.subHz);
+
+      // Tremolo: an LFO adds ±30 % of the layer gain to the bus, so the
+      // meter's beat slowly speeds up while its root falls (tier 0 → 4).
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(drone.tremoloHz, now);
+      const depth = ctx.createGain();
+      depth.gain.setValueAtTime(Math.max(0.0001, drone.gain * 0.3), now);
+      lfo.connect(depth);
+      depth.connect(bus.gain);
+      lfo.start(now);
+      oscs.push(lfo);
+
+      bus.gain.setValueAtTime(0.0001, now);
+      bus.gain.linearRampToValueAtTime(drone.gain, rampEnd);
+      bus.connect(ctx.destination);
+
+      this.jungenDroneTier = drone.tier;
+      this.jungenDroneOscs = oscs;
+      this.jungenDroneGain = bus;
+    } catch {
+      // A partial graph is not a drone: drop what was built and try later.
+      this.jungenDroneTier = null;
+      this.jungenDroneOscs = [];
+      this.jungenDroneGain = null;
+    }
+  }
+
+  private stopJungenDarknessDrone(): void {
+    if (this.jungenDroneTier === null && this.jungenDroneOscs.length === 0 && !this.jungenDroneGain) return;
+    const ctx = this.ctx;
+    const now = ctx ? ctx.currentTime : 0;
+    try {
+      if (this.jungenDroneGain) {
+        this.jungenDroneGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
+      }
+      for (const osc of this.jungenDroneOscs) {
+        try {
+          osc.stop(now + 0.3);
+        } catch {
+          // The oscillator has already stopped.
+        }
+      }
+    } catch {
+      // The graph may already be torn down with its context.
+    }
+    this.jungenDroneTier = null;
+    this.jungenDroneOscs = [];
+    this.jungenDroneGain = null;
+  }
+
+  /**
+   * Wave 133 — the Concilium murmur (W2-JUNGEN-AUDIO-132-01).
+   *
+   * "A room of men not quite speaking": room breath (band-passed noise at
+   * 420 Hz, its amplitude drifting ±30 % on a 0.07–0.13 Hz LFO), a held breath
+   * (58 Hz + 61.7 Hz, a 3.7 Hz beat) and a voice that never forms (a
+   * band-passed syllable every 4–9 s, never two at once). Callers pass true
+   * while the player stands at the Umbra post; no context is created here.
+   */
+  public setJungenMurmur(active: boolean): void {
+    this.jungenMurmurWanted = Boolean(active);
+    this.syncJungenMurmur();
+  }
+
+  /** Build, keep or tear the one murmur graph for the wanted state. */
+  private syncJungenMurmur(): void {
+    if (!this.jungenMurmurWanted || this.muted || !this.ctx) {
+      this.stopJungenMurmur();
+      return;
+    }
+    if (this.jungenMurmurGain) return;
+    this.buildJungenMurmur();
+  }
+
+  private buildJungenMurmur(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(1, now + JUNGEN_MURMUR_HELD_BREATH.fadeInMs / 1000);
+      master.connect(ctx.destination);
+
+      // (a) room breath — looping band-passed noise, amplitude drifting ±30 %.
+      const breathGain = ctx.createGain();
+      breathGain.gain.setValueAtTime(JUNGEN_MURMUR_BREATH.gain, now);
+      breathGain.connect(master);
+      const breathFilter = ctx.createBiquadFilter();
+      breathFilter.type = 'bandpass';
+      breathFilter.frequency.setValueAtTime(JUNGEN_MURMUR_BREATH.hz, now);
+      breathFilter.Q.setValueAtTime(JUNGEN_MURMUR_BREATH.q, now);
+      breathFilter.connect(breathGain);
+
+      const breathFrames = Math.max(1, Math.floor(ctx.sampleRate * 2.5));
+      const breathBuffer = ctx.createBuffer(1, breathFrames, ctx.sampleRate);
+      const breathData = breathBuffer.getChannelData(0);
+      for (let i = 0; i < breathFrames; i += 1) breathData[i] = (Math.random() * 2 - 1) * 0.6;
+      const breath = ctx.createBufferSource();
+      breath.buffer = breathBuffer;
+      breath.loop = true;
+      breath.connect(breathFilter);
+      breath.start(now);
+      this.jungenMurmurBreath = breath;
+
+      const lfoHz =
+        JUNGEN_MURMUR_BREATH.lfoHzMin +
+        Math.random() * (JUNGEN_MURMUR_BREATH.lfoHzMax - JUNGEN_MURMUR_BREATH.lfoHzMin);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(lfoHz, now);
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.setValueAtTime(JUNGEN_MURMUR_BREATH.gain * JUNGEN_MURMUR_BREATH.lfoDepth, now);
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(breathGain.gain);
+      lfo.start(now);
+      this.jungenMurmurOscs.push(lfo);
+
+      // (b) held breath — two sines a 3.7 Hz beat apart.
+      const heldGain = ctx.createGain();
+      heldGain.gain.setValueAtTime(JUNGEN_MURMUR_HELD_BREATH.gain, now);
+      heldGain.connect(master);
+      for (const hz of [JUNGEN_MURMUR_HELD_BREATH.lowHz, JUNGEN_MURMUR_HELD_BREATH.highHz]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(hz, now);
+        osc.connect(heldGain);
+        osc.start(now);
+        this.jungenMurmurOscs.push(osc);
+      }
+
+      this.jungenMurmurGain = master;
+      this.jungenMurmurSyllables = 0;
+      // (c) the voice that never forms — the first syllable waits 4–9 s.
+      this.scheduleJungenMurmurSyllable(jungenMurmurGapMs());
+    } catch {
+      // A partial murmur is not a murmur: drop what was built and try later.
+      this.stopJungenMurmur();
+    }
+  }
+
+  private scheduleJungenMurmurSyllable(delayMs: number): void {
+    if (this.jungenMurmurTimer !== null) clearTimeout(this.jungenMurmurTimer);
+    this.jungenMurmurTimer = setTimeout(() => {
+      this.jungenMurmurTimer = null;
+      if (!this.jungenMurmurGain || !this.ctx || this.muted || !this.jungenMurmurWanted) return;
+      this.playJungenMurmurSyllable(this.jungenMurmurSyllables);
+      this.jungenMurmurSyllables += 1;
+      this.scheduleJungenMurmurSyllable(jungenMurmurGapMs());
+    }, Math.max(0, delayMs));
+  }
+
+  private playJungenMurmurSyllable(index: number): void {
+    const ctx = this.ctx;
+    const master = this.jungenMurmurGain;
+    if (!ctx || !master) return;
+    const syllable = jungenMurmurSyllable(index);
+    const now = ctx.currentTime;
+    const duration = syllable.durationMs / 1000;
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * 0.6;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(syllable.hz, now);
+    filter.Q.setValueAtTime(5.5, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(syllable.gain, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    source.start(now);
+    source.stop(now + duration + 0.02);
+    this.jungenMurmurSources.push(source);
+    if (this.jungenMurmurSources.length > 6) {
+      this.jungenMurmurSources.splice(0, this.jungenMurmurSources.length - 6);
+    }
+  }
+
+  /** Fade the murmur out over 1.2 s, stop its sources and clear the timer. */
+  private stopJungenMurmur(): void {
+    if (this.jungenMurmurTimer !== null) {
+      clearTimeout(this.jungenMurmurTimer);
+      this.jungenMurmurTimer = null;
+    }
+    const hasGraph = Boolean(this.jungenMurmurGain) || this.jungenMurmurOscs.length > 0 || this.jungenMurmurSources.length > 0 || this.jungenMurmurBreath !== null;
+    if (!hasGraph) return;
+    const ctx = this.ctx;
+    const now = ctx ? ctx.currentTime : 0;
+    const fade = JUNGEN_MURMUR_HELD_BREATH.fadeOutMs / 1000;
+    try {
+      if (this.jungenMurmurGain) this.jungenMurmurGain.gain.linearRampToValueAtTime(0.0001, now + fade);
+      for (const osc of this.jungenMurmurOscs) {
+        try {
+          osc.stop(now + fade + 0.05);
+        } catch {
+          // The oscillator has already stopped.
+        }
+      }
+      for (const source of [...this.jungenMurmurSources, ...(this.jungenMurmurBreath ? [this.jungenMurmurBreath] : [])]) {
+        try {
+          source.stop(now + fade + 0.05);
+        } catch {
+          // The source has already stopped.
+        }
+      }
+    } catch {
+      // The graph may already be torn down with its context.
+    }
+    this.jungenMurmurGain = null;
+    this.jungenMurmurOscs = [];
+    this.jungenMurmurSources = [];
+    this.jungenMurmurBreath = null;
   }
 
   private playTone(
@@ -514,6 +832,90 @@ class GothicAudioEngine {
       this.playTone(n, 0.45, 'sawtooth', 0.06, n * 0.96, idx * 0.14);
     });
   }
+  /**
+   * Wave 125 — the Jungen's wordless voice: dry, private, never a fanfare.
+   *
+   * Eight one-shot cues from the Wave 115 audio brief, built only on the
+   * existing tone / filtered tone / noise primitives and rate-limited like a
+   * world cue. The one-shot strike takes `slip: true` for a bloodless miss (a
+   * slack low tick, no duck); the landed strike is a thread pulled and
+   * released. Mute-safe and context-safe, like every cue here.
+   *
+   * Wave 132 wires the three board cues (App plays them from the board panel's
+   * events) and the continuous darkness drone (setJungenDarknessDrone).
+   * Wave 133 adds the Concilium murmur at the Umbra post (setJungenMurmur) —
+   * the last contract-only Jungen sound.
+   */
+  public playJungenCue(cue: JungenCue, opts: { slip?: boolean } = {}): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const since = now - (this.lastJungenCueAt.get(cue) ?? -99);
+    if (since >= 0 && since < 0.05) return;
+    this.lastJungenCueAt.set(cue, now);
+
+    if (cue === 'jungen_post') {
+      // Selecting the Umbra post on the citadel: one 1.9 s exhale — the room
+      // breathing, a low body under it, then a thread of air above.
+      this.playNoise(1.6, 0.018, 420, 0.9);
+      this.playTone(110, 1.25, 'sine', 0.012, 92, 0.02);
+      this.playNoise(0.55, 0.012, 2300, 1.4, 0.22);
+      return;
+    }
+    if (cue === 'jungen_ledge') {
+      // The darkness die crossed 85 upward: two thin ticks at the ledge.
+      this.playTone(1760, 0.012, 'triangle', 0.03, 1760);
+      this.playTone(1760, 0.012, 'triangle', 0.03, 1760, 0.09);
+      this.duckMusic(0.8, 300, 250);
+      return;
+    }
+    if (cue === 'jungen_seizure') {
+      // The shadow takes him — once, 2.45 s: sub swell, thread snap, the fall,
+      // and the shadow answering in a beating minor second.
+      this.playFilteredTone(55, 55, 0.9, 'sine', 0.05, 180);
+      this.playNoise(0.09, 0.03, 1800, 8);
+      this.playFilteredTone(196, 73.42, 0.85, 'sawtooth', 0.045, 900, 0.28);
+      this.playTone(146.83, 1.5, 'sine', 0.022, 146.83, 0.95);
+      this.playTone(155.56, 1.5, 'sine', 0.022, 155.56, 0.95);
+      this.duckMusic(0.22, 2400, 1400);
+      return;
+    }
+    if (cue === 'jungen_strike') {
+      if (opts.slip) {
+        // A bloodless miss: the thread goes slack, a low tick, no duck.
+        this.playTone(98, 0.14, 'sine', 0.02, 84);
+        this.playNoise(0.05, 0.008, 700, 1.2, 0.03);
+        return;
+      }
+      this.playTone(196, 0.22, 'triangle', 0.03, 146.83);
+      this.playNoise(0.07, 0.018, 1400, 6, 0.12);
+      this.duckMusic(0.78, 420, 350);
+      return;
+    }
+    if (cue === 'jungen_roll') {
+      // The darkness die: a small bone tick and a falling pair.
+      this.playNoise(0.04, 0.02, 900, 1.4);
+      this.playTone(174.61, 0.1, 'triangle', 0.022, 164);
+      this.playTone(131, 0.14, 'triangle', 0.018, 123, 0.09);
+      return;
+    }
+    if (cue === 'jungen_board_open') {
+      // Contract-only board cue: wax-sealed paper laid on the shadow ledger.
+      this.playNoise(0.35, 0.018, 520, 1.1);
+      this.playTone(98, 0.4, 'sine', 0.012, 92, 0.05);
+      return;
+    }
+    if (cue === 'jungen_petition_select') {
+      this.playNoise(0.06, 0.012, 900, 1.5);
+      this.playTone(233.08, 0.08, 'triangle', 0.012, 228);
+      return;
+    }
+    // jungen_petition_seal — the wax stamp closes the petition.
+    this.playTone(130.81, 0.18, 'sine', 0.03, 110);
+    this.playNoise(0.12, 0.012, 600, 1.0, 0.02);
+  }
+
 }
 
 export const audioEngine = new GothicAudioEngine();

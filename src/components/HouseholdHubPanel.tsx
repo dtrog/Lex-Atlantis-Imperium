@@ -98,8 +98,16 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
   const alcoholicHeir = worstHabit('alcoholism');
   const showTavernTab =
     Boolean(tavern) || canUseOffice(campaign, 'bartender') || spouseAlcoholic || Boolean(alcoholicHeir);
-  const showViceSection =
+  // Wave 127 — the Vice Economy stage gate guards the market, labs and the
+  // sovereign's own habit. Dosing a household member needs only stock, so a
+  // Domus household may open this tab for dosing before Hegemon.
+  const viceEconomyOpen =
     canAccessStageFeature(campaign, 'vice_economy') || canUseOffice(campaign, 'chemist');
+  const hasHouseholdDoseSupply = (['soma', 'nectar', 'dust'] as SubstanceId[]).some(
+    (id) => (campaign.viceState?.substances?.[id]?.stock ?? 0) > 0
+  );
+  const canDoseHousehold = (hasSpouse || hasHeirs || hasSlaves) && hasHouseholdDoseSupply;
+  const showViceSection = viceEconomyOpen || canDoseHousehold;
 
   useEffect(() => {
     if ((hubTab === 'tavern' && !showTavernTab) || (hubTab === 'vice' && !showViceSection)) {
@@ -317,19 +325,23 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
           <span className="text-[#A39887]">stock {item.stock} · {item.price} DA · q{item.quality}</span>
         </div>
         <div className="flex flex-wrap gap-1 mt-1">
-          <button type="button" className={btn} onClick={() => apply(buySubstance(campaign, id, 5))}>Buy 5</button>
-          {item.stock >= 5 && (
-            <button type="button" className={btn} onClick={() => apply(sellSubstance(campaign, id, 5))}>Sell 5</button>
-          )}
-          {item.stock > 0 && (
-            <button
-              type="button"
-              className={btn}
-              data-testid={`vice-player-take-${id}`}
-              onClick={() => requestDose(id, 'player')}
-            >
-              Take {substanceLabel(id)}
-            </button>
+          {viceEconomyOpen && (
+            <>
+              <button type="button" className={btn} onClick={() => apply(buySubstance(campaign, id, 5))}>Buy 5</button>
+              {item.stock >= 5 && (
+                <button type="button" className={btn} onClick={() => apply(sellSubstance(campaign, id, 5))}>Sell 5</button>
+              )}
+              {item.stock > 0 && (
+                <button
+                  type="button"
+                  className={btn}
+                  data-testid={`vice-player-take-${id}`}
+                  onClick={() => requestDose(id, 'player')}
+                >
+                  Take {substanceLabel(id)}
+                </button>
+              )}
+            </>
           )}
           {item.stock > 0 && hasSpouse && (
             <button type="button" className={btn} onClick={() => requestDose(id, 'spouse')}>Dose spouse</button>
@@ -442,7 +454,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
                 ? [
                     {
                       id: 'vice' as const,
-                      label: 'Vice & Labs',
+                      label: viceEconomyOpen ? 'Vice & Labs' : 'Household Dosing',
                       badge:
                         (vice?.heat ?? 0) > 0
                           ? `heat ${vice!.heat}`
@@ -727,7 +739,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
       {hubTab === 'vice' && showViceSection && (
         <div className={card}>
             <div className="flex items-start justify-between gap-2">
-              <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">Vice Economy</div>
+              <div className="font-display text-xs uppercase tracking-wider text-[#C89B54]">{viceEconomyOpen ? 'Vice Economy' : 'Household Dosing'}</div>
               <div className="text-right space-y-0.5">
                 <span className="block font-mono-num text-[10px] text-[#F08E8E]">heat {vice?.heat ?? 0} · dealers {vice?.dealers ?? 0} · comfort {vice?.comfortDistrict ? 'OPEN' : 'closed'}</span>
                 <span className="block font-mono-num text-[10px] text-[#F5DBA0]" data-testid="vice-player-habit">
@@ -743,9 +755,15 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
                 )}
               </div>
             </div>
+            {!viceEconomyOpen && (
+              <p className="font-mono-num text-[10px] text-[#A39887]" data-testid="vice-dose-only-note">
+                Dosing only — buying, selling, labs and treatment open at Hegemon.
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
               {(['soma', 'nectar', 'dust'] as SubstanceId[]).map(substanceRow)}
             </div>
+            {viceEconomyOpen && (
             <div className="flex flex-wrap gap-1">
               {canBuildDrugLab && (
                 <div
@@ -796,8 +814,9 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
                 </button>
               )}
             </div>
+            )}
 
-            {hasDrugLabs && activeLab && (
+            {viceEconomyOpen && hasDrugLabs && activeLab && (
               <div className="space-y-1.5 pt-1.5 border-t border-[#2F2823]">
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono-num">
                   <span className="uppercase tracking-wider text-[#C89B54]">Laboratory Staffing</span>
@@ -890,7 +909,7 @@ export const HouseholdHubPanel: React.FC<HouseholdHubPanelProps> = ({ campaign, 
               </div>
             )}
 
-            {hasDrugLabs && (
+            {viceEconomyOpen && hasDrugLabs && (
               <div className="text-[10px] font-mono-num text-[#A39887]">
                 {drugLabs.map((lab) => {
                   const workerNames = [

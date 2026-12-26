@@ -57,6 +57,9 @@ Every strike adds **+3 Shadow** and inscribes a **Zersetzer** deed with **−16 
 
 **Operations count:** a successful strike against a **rival faction** (not an heir, citizen, or slave) inscribes one executed scheme. Because the Legifer and every higher office gate reads Operations as sieges won + regulators assassinated + schemes executed, a rival *Zersetzung* now opens the same Operations gate as a Shadow scheme or a regulator assassination. Refused strikes and non-rival targets do not count. **A disenfranchised rival cannot be targeted.** One rival strike per cycle: a second rival-faction Zersetzung in the same cycle is refused before any cost, Shadow, deed or record is written — the legation is already watching until the next cycle, and nothing is paid. The lock applies only to rival factions: non-rival targets are unaffected and the next cycle reopens rivalry.
 
+**Twice a cycle per target.** Every heir or citizen *Zersetzung* draws on one shared per-target limit: after two landed strikes in the same cycle the next is refused before any DA, Shadow or deed is spent. The ledger in the Polity overview names every strike; the **Speculator's Commission** adds **+2 psyche** to heir and citizen strikes only. The count resets when the cycle turns.
+
+
 ---
 
 ## II. The State Security Commission — *Speculator Civitatis* (§18.1)
@@ -75,7 +78,7 @@ The **Commissio Securitatis Civitatis** is a playable **Rank 6 office** in the D
 - **Standing Panopticon:** While the seat is held, the commission adds **+5 State Control per cycle** (clamped 0–100) automatically, building the surveillance backdrop for domestic psy-ops and suppressing Opposition; *Zersetzung* drives broken minds into the Insane Asylum ([`doctrine/family-relationships.md`](family-relationships.md) §VIII).
 - **State Control Suppresses Opposition:** Each cycle, up to **−5** is subtracted from the computed Opposition index, so high surveillance keeps the mob from organizing.
 - **Surveillance Sweep:** While holding the seat (or as Imperator), spend **120 DA** at State Control ≥ 25 to lower **Imperial Suspicion −5** and **Opposition −3**, adding **+2 Tyranny**.
-- **Zersetzung Office Gate:** The art is unlocked by **Custos Umbrae** or **Speculator Civitatis** (Imperator always).
+- **Zersetzung Office Gate:** The art is unlocked by **Custos Umbrae** or **Speculator Civitatis** (Imperator always). The **Speculator's Commission** adds **+2 psyche** to every heir or citizen strike while the Speculator holds the seal.
 - **Stage Gate:** Propaganda, Infiltration, and Zersetzung surfaces are stage-gated to **hegemon**.
 
 ---
@@ -132,7 +135,7 @@ The three-stage quiet war runs under the doctrine stance (tyranny < 25 → **Atl
 
 The **Brussels Regulatory Coalition** (*Astrid Lindholm*) operates from **Brussels**. Infiltrate enemy capitals via a contested **Cunning + Stealth/Thievery + Charisma** check against regional regulatory grip:
 - **Gather Intelligence:** Unearths the rival faction's scandal.
-- **Blackmail Politicians:** Converts uncovered intel into **+160 DA**, influence collapse (−18), and +5 Dominance — the spy path does **not** touch Regulatory Grip; the scandal-leverage audit branch (+180 DA) is the one that does (−12).
+- **Blackmail Politicians:** Converts uncovered intel into **+160 DA**, influence collapse (−18), and +5 Dominance — the spy path does **not** touch Regulatory Grip; the scandal-leverage audit branch (+180 DA) is the one that does (−12). The spy blackmail adds **+12 Shadow**, **+2 Ethical Debt**, and **+10 Imperial Suspicion**.
 - **Corrective Directive:** Markus Vellus dictates the exact remedy against the faulty official or statute.
 
 ### 2. Sleeper Cells (§12.6 / §13)
@@ -172,7 +175,7 @@ A faction driven to **Influence ≤ 20** is disenfranchised. **Reg Grip scaling:
 Audit off-ledger transfers and §1.9 / §6.2 anomalies (90 DA), then exploit along three branches:
 - **Blackmail in Shadows:** Extort **`+180 DA`**, −18 Influence, −12 base-nation Reg Grip, +5 Dominance, +14 Shadow, +2 Ethical Debt.
 - **Publicly Expose (*Schuld*):** Reduce Influence by the target scandal's **severity** (26–32 on the seeded blocs), lower the base nation's Regulatory Grip by **22**, gain **+7 Dominance** and **+8 Shadow**, and append *Schuld* to freeze recovery.
-- **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, claim **+10 Dominance**, and apply **−30 base-nation Reg Grip**, **+14 Tyranny**, and a *Culpa* stigma.
+- **Execute §9.4 Imprisonment Warrant:** Permanently **disenfranchise** the faction, lock regional regulations, claim **+10 Dominance**, and apply **−30 base-nation Reg Grip**, **+14 Tyranny**, and a *Culpa* stigma. The warrant names **−40 Influence** and **+3 Ethical Debt** (2 with the Justiciar companion).
 
 ### 3. Vol. IX Imperial Interrogation & False Accusations (*Damnatio ad Bestias*)
 

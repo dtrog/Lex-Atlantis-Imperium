@@ -8,6 +8,7 @@ export {
   SOVEREIGN_BOUNDS,
   clampDt,
   clampFinite,
+  citizenPatrolArcAngle,
   computeCitizenPatrolPose,
   computeHeirCourtyardPose,
   computeHouseholdHoundPatrolPose,

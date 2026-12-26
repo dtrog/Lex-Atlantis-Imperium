@@ -10,10 +10,13 @@ import {
   performJungenRite,
   stepJungenTraining,
 } from './jungenEngine';
+import type { JungenRiteProof } from './jungenEngine';
 import { heirJungenHeat } from './jungenMissionBoard';
 import { hashUnit } from './madchenKeeper';
 import { moodForGrievance } from './spouseDynamics';
 import { normalizeCampaign } from './saveSystem';
+import { psycheDisorder } from './propagandaEngine';
+import { ZERSETZUNG_DARKNESS_REWARD, ZERSETZUNG_ROUND_TABLE } from './zersetzungResolver';
 import {
   JUNGE_STRIKE_METHOD_TABLE,
   jungeStrike,
@@ -116,8 +119,52 @@ function enrolledFixture(): { campaign: CampaignState; heirId: string } {
 function eliteFixture(): { campaign: CampaignState; heirId: string } {
   const e = enrolledFixture();
   let s = e.campaign;
+  // Wave 118 — each rite must name a real target; the fixture keeps one prisoner and one slave to spend.
+  s = {
+    ...s,
+    prisoners: [
+      ...(s.prisoners ?? []),
+      {
+        id: 'prisoner_rite',
+        name: 'Rite Prisoner',
+        originNationId: 'lagoon',
+        originNationName: 'Lagoon',
+        source: 'raid' as const,
+        capturedCycle: 1,
+        infoValue: 40,
+        broken: false,
+      },
+    ],
+    slaves: [
+      ...(s.slaves ?? []),
+      {
+        id: 'slave_rite',
+        name: 'Rite Slave',
+        gender: 'male' as const,
+        origin: 'Market Auction',
+        capturedCycle: 1,
+        stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+        working: true,
+        health: 80,
+        workRate: 40,
+        rations: 'full' as const,
+      },
+    ],
+  };
+  const citizen = s.autonomousAgents[0];
+  assert.ok(citizen, 'the fixture has a citizen to name');
+  const proofs: Record<(typeof JUNGEN_RITE_ORDER)[number], JungenRiteProof> = {
+    zersetzung: { targetId: citizen.id, targetName: citizen.name },
+    torture: { victimId: citizen.id, targetName: citizen.name },
+    interrogation: { prisonerId: 'prisoner_rite', infoYield: 10 },
+    splicing: { beastId: 'wolf', subjectId: 'slave_rite', subjectKind: 'slave', mutagenId: 'mutagen_mild' },
+  };
   // Wave 116 — four drills AND the four sealed mind rites make the Elite.
-  for (const kind of JUNGEN_RITE_ORDER) s = performJungenRite(s, e.heirId, kind).state;
+  for (const kind of JUNGEN_RITE_ORDER) {
+    const sealed = performJungenRite(s, e.heirId, kind, proofs[kind]);
+    assert.equal(sealed.ok, true, sealed.message);
+    s = sealed.state;
+  }
   for (let i = 0; i < 4; i += 1) s = stepJungenTraining(s);
   assert.equal(isGraduatedJunge(s.dynasty.heirs.find((h) => h.id === e.heirId)), true, 'fixture graduates');
   return { campaign: withExtraCitizens(s), heirId: e.heirId };
@@ -146,6 +193,26 @@ function targetWhere(
   throw new Error(`no deterministic ${wantSuccess ? 'success' : 'failure'} target for ${method}`);
 }
 
+
+/** Deterministic resolver-seeded citizen target for the chosen Zersetzung technique. */
+function zTargetWhere(
+  campaign: CampaignState,
+  heirId: string,
+  techniqueId: string,
+  wantSuccess: boolean,
+): JungeStrikeTarget {
+  const row = ZERSETZUNG_ROUND_TABLE[techniqueId];
+  const cycle = campaign.cycle;
+  for (let i = 0; i < 24; i += 1) {
+    const id = `agent_x${i}`;
+    const unit = hashUnit(`${cycle}|${heirId}|${id}|zersetzung|${techniqueId}|0`);
+    if ((unit < row.chance) === wantSuccess) {
+      const t = jungeTargetList(campaign, heirId).find((x) => x.id === id);
+      if (t) return t;
+    }
+  }
+  throw new Error(`no deterministic ${wantSuccess ? 'success' : 'failure'} target for ${techniqueId}`);
+}
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['rollJungeDarkness: seeded 6–12, deterministic, applied through addJungenDarkness', () => {
     const e = enrolledFixture();
@@ -282,27 +349,33 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   }],
   ['jungeStrike: zersetzung lands on a sibling — the bond falls, nothing is removed', () => {
     const e = eliteFixture();
-    const sibling = heir({ id: 'heir_sib', name: 'Marcellus Vex' });
+    const sibling = heir({ id: 'heir_sib', name: 'Marcellus Vex', affinity: 40, psyche: 100 });
     const campaign = {
       ...e.campaign,
       dynasty: { ...e.campaign.dynasty, heirs: [...e.campaign.dynasty.heirs, sibling] },
     };
-    const unit = hashUnit(`${campaign.cycle}|${e.heirId}|heir_sib|zersetzung|junge_strike`);
-    const res = jungeStrike(campaign, e.heirId, 'heir_sib', 'zersetzung');
+    const row = ZERSETZUNG_ROUND_TABLE.time_is_a_circle;
+    const unit = hashUnit(`${campaign.cycle}|${e.heirId}|heir_sib|zersetzung|time_is_a_circle|0`);
+    assert.equal(unit < row.chance, true, 'the fixture seed for time_is_a_circle lands on the sibling');
+    const res = jungeStrike(campaign, e.heirId, 'heir_sib', 'zersetzung', 'time_is_a_circle');
     assert.equal(res.ok, true);
-    const landed = unit < JUNGE_STRIKE_METHOD_TABLE.zersetzung.chance;
+    const landed = unit < row.chance;
     assert.equal(res.outcome?.success, landed, 'the seeded roll decides the outcome');
     assert.ok(res.state.dynasty.heirs.some((h) => h.id === 'heir_sib'), 'the sibling is never removed');
     if (landed) {
       const after = res.state.dynasty.heirs.find((h) => h.id === 'heir_sib');
-      assert.equal(after?.affinity, sibling.affinity - 6, 'affinity falls 6');
+      assert.equal(after?.affinity, sibling.affinity - row.influence, 'affinity falls 12 (time_is_a_circle)');
+      assert.equal(after?.psyche, 100 - row.psycheHit, 'psyche falls 30, not 40');
+      assert.equal(after?.disorder, psycheDisorder(100 - row.psycheHit), 'the disorder re-reads');
+      assert.equal(res.outcome?.zersetzung?.humiliationAfter, row.humiliation, 'humiliation climbs 28');
+      assert.equal(res.state.dinarii, campaign.dinarii - row.cost, 'charged once: 85 DA');
       assert.ok(res.state.deeds.some((d) => d.kind === 'zersetzung'), 'the zersetzung deed books');
     }
   }],
-  ['jungeStrike: zersetzung lands — propagandaBelief moves and the citizen\'s affinity falls', () => {
+  ['jungeStrike: zersetzung lands — psyche, humiliation and belief move; no flat 40 remains', () => {
     const e = eliteFixture();
-    const spec = JUNGE_STRIKE_METHOD_TABLE.zersetzung;
-    const target = targetWhere(e.campaign, e.heirId, 'zersetzung', true);
+    const row = ZERSETZUNG_ROUND_TABLE.simple_sabotage;
+    const target = zTargetWhere(e.campaign, e.heirId, 'simple_sabotage', true);
     const beforeAgent = e.campaign.autonomousAgents.find((a) => a.id === target.id);
     assert.ok(beforeAgent, 'the fixture target is on the roster');
     const beforeBelief = e.campaign.propagandaBelief ?? { trust: 0, fear: 0, resentment: 0 };
@@ -312,16 +385,24 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const res = jungeStrike(e.campaign, e.heirId, target.id, 'zersetzung');
     assert.equal(res.ok, true);
     assert.equal(res.outcome?.success, true);
-    assert.equal(res.outcome?.removed, false, 'zersetzung never removes');
+    assert.equal(res.outcome?.removed, false, 'simple_sabotage never removes');
+    assert.equal(res.outcome?.zersetzung?.techniqueId, 'simple_sabotage', 'the 4-arg default technique');
+    assert.equal(res.outcome?.zersetzung?.cost, row.cost, 'the resolver price is 45 DA');
+    assert.equal(res.outcome?.chance, row.chance, 'the resolver chance is .74');
+    assert.equal(res.outcome?.zersetzung?.roll, hashUnit(`${e.campaign.cycle}|${e.heirId}|${target.id}|zersetzung|simple_sabotage|0`), 'the resolver seed');
     const afterAgent = res.state.autonomousAgents.find((a) => a.id === target.id);
-    assert.equal(afterAgent?.relationship.affinity, beforeAgent?.relationship.affinity - 6, 'affinity falls 6');
-    assert.equal(afterAgent?.psyche, beforePsyche - 40, 'the mind takes 40 trauma');
-    assert.equal(res.state.propagandaBelief?.trust, beforeBelief.trust - 1, 'trust falls 1');
-    assert.equal(res.state.propagandaBelief?.resentment, beforeBelief.resentment + 1, 'resentment climbs 1');
+    assert.equal(afterAgent?.loyalty, (beforeAgent?.loyalty ?? 0) - row.influence, 'loyalty falls 6');
+    assert.equal(afterAgent?.psyche, beforePsyche - row.psycheHit, 'the mind takes 8, not 40');
+    assert.equal(afterAgent?.disorder, psycheDisorder(beforePsyche - row.psycheHit), 'the disorder re-reads');
+    assert.equal(res.outcome?.zersetzung?.humiliationAfter, row.humiliation, 'humiliation climbs 6');
+    assert.equal(res.state.propagandaBelief?.trust, beforeBelief.trust - 2, 'trust falls 2 — 1 scaled by the 1.165 of 65 darkness');
+    assert.equal(res.state.propagandaBelief?.resentment, beforeBelief.resentment, 'resentment is untouched by simple_sabotage');
+    assert.equal(res.state.propagandaBelief?.fear, beforeBelief.fear, 'fear is untouched by simple_sabotage');
     assert.ok(res.state.deeds.some((d) => d.kind === 'zersetzung'), 'the zersetzung deed books');
     const junge = res.state.dynasty.heirs.find((h) => h.id === e.heirId);
-    assert.equal(heirJungenDarkness(junge), beforeDark + spec.darkness);
-    assert.equal(heirJungenHeat(junge), beforeHeat + spec.heat);
+    assert.equal(heirJungenDarkness(junge), beforeDark + ZERSETZUNG_DARKNESS_REWARD, 'darkness +10 only (rites already sealed)');
+    assert.equal(heirJungenHeat(junge), beforeHeat + 8, 'success heat +8');
+    assert.equal(res.state.dinarii, e.campaign.dinarii - row.cost, 'charged once: 45 DA');
   }],
   ['jungeStrike: torture lands on the consort — grievance climbs and the mood re-reads', () => {
     const e = eliteFixture();
@@ -342,21 +423,18 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
       assert.equal(res.state.spouseState?.grievance, beforeGrievance, 'a slip leaves the grievance untouched');
     }
   }],
-  ['jungeStrike: zersetzung lands on a pet — loyalty falls, the pet survives', () => {
+  ['jungeStrike: zersetzung is mind-only — a pet is refused and nothing moves', () => {
     const e = eliteFixture();
-    const spec = JUNGE_STRIKE_METHOD_TABLE.zersetzung;
-    const unit = hashUnit(`${e.campaign.cycle}|${e.heirId}|pet_p|zersetzung|junge_strike`);
     const res = jungeStrike(e.campaign, e.heirId, 'pet_p', 'zersetzung');
-    assert.equal(res.ok, true);
-    const landed = unit < spec.chance;
-    assert.equal(res.outcome?.success, landed, 'the seeded roll decides the outcome');
-    if (landed) {
-      const pet = res.state.pets.find((p) => p.id === 'pet_p');
-      assert.equal(pet?.loyalty, 54, 'loyalty falls 6 (60 → 54)');
-      assert.ok(res.state.deeds.some((d) => d.kind === 'zersetzung'), 'the zersetzung deed books');
-    } else {
-      assert.equal(res.state.pets.find((p) => p.id === 'pet_p')?.loyalty, 60, 'a slip leaves the pet loyal');
-    }
+    assert.equal(res.ok, false);
+    assert.match(res.message, /works on the mind/);
+    assert.equal(res.state, e.campaign, 'a refusal does not rewrite the campaign');
+    assert.equal(res.state.pets.find((p) => p.id === 'pet_p')?.loyalty, 60, 'the pet stays loyal');
+    assert.equal(res.state.dinarii, e.campaign.dinarii, 'no coin is spent');
+    assert.equal(res.outcome, undefined, 'no outcome is produced');
+    const junge = res.state.dynasty.heirs.find((h) => h.id === e.heirId);
+    assert.ok(!junge?.jungen?.operations?.some((op) => op.kind === 'strike'), 'no strike record books');
+    assert.ok(jungeTargetList(e.campaign, e.heirId).some((t) => t.id === 'pet_p' && t.kind === 'pet'), 'the pet stays in the torture pool');
   }],
   ['the family psychiatrist is fair game only while hired; torture breaks her will, not her life', () => {
     const e = eliteFixture();

@@ -6,6 +6,7 @@ import {
   MADCHEN_EXECUTION_CLASSES,
   madchenExecutionReadiness,
   madchenExecutionTargets,
+  madchenStrike,
   performMadchenExecution,
 } from './madchenExecutions';
 import type { MadchenExecutionClass } from './madchenExecutions';
@@ -311,9 +312,24 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const unblooded = withoutFirstBlood(state);
     assert.equal(rollMadchenBloodlust(unblooded, KILLER.id, { roll: 0 }).ok, false, 'no hunger before First Blood');
   }],
+  ['W2: a landed humiliation moves the city belief and prints its receipt; a failed strike moves nothing', () => {
+    const state = { ...campaign(), propagandaBelief: { trust: 50, fear: 50, resentment: 50 } };
+    const landed = madchenStrike(state, KILLER.id, SIBLING.id, 'humiliate', { roll: 0 });
+    assert.equal(landed.outcome, 'success');
+    assert.deepEqual(landed.state.propagandaBelief, { trust: 49, fear: 51, resentment: 52 }, 'humiliate: trust −1, fear +1, resentment +2');
+    assert.match(landed.message, /Belief: trust −1, fear \+1, resentment \+2\./);
+    assert.equal(landed.state.deeds.at(-1)?.kind, 'arena_humiliation');
+    const failed = madchenStrike(state, KILLER.id, SIBLING.id, 'humiliate', { roll: 0.99 });
+    assert.equal(failed.outcome, 'failure');
+    assert.deepEqual(failed.state.propagandaBelief, { trust: 50, fear: 50, resentment: 50 }, 'a failed strike is not a propaganda event');
+    const knife = madchenStrike(withKiller(state, { bloodlust: 95 }), KILLER.id, SIBLING.id, 'assassinate', { roll: 0 });
+    assert.equal(knife.outcome, 'success');
+    assert.deepEqual(knife.state.propagandaBelief, { trust: 48, fear: 53, resentment: 52 }, 'assassinate: trust −2, fear +3, resentment +2');
+    assert.match(knife.message, /Belief: trust −2, fear \+3, resentment \+2\./);
+  }],
 ];
 
-test('madchenExecutions.test.ts — 11 cases', async () => {
+test('madchenExecutions.test.ts — 12 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

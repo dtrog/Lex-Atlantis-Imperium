@@ -117,7 +117,7 @@ const DOC_STYLE = `
 .doc-markdown .doc-code{background:#0B090E;border:1px solid #2F2823;border-radius:.4rem;padding:.75rem .85rem;overflow-x:auto;font-size:.74rem;color:#8AC4B8;margin:.75rem 0;white-space:pre;line-height:1.5}
 .doc-markdown .doc-inline-code{background:#0C0A0E;border:1px solid #2F2823;border-radius:.25rem;padding:.05rem .3rem;font-size:.8em;color:#7CE0C9}
 .doc-markdown .doc-figure{margin:1rem 0;border:1px solid #4A3C2C;border-radius:.5rem;overflow:hidden;background:#0A080C;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.doc-markdown .doc-img{width:100%;max-height:460px;object-fit:cover;display:block;cursor:zoom-in;transition:transform .35s ease}
+.doc-markdown .doc-img{width:100%;max-height:320px;object-fit:cover;display:block;cursor:zoom-in;transition:transform .35s ease}
 .doc-markdown .doc-img:hover{transform:scale(1.012)}
 .doc-markdown .doc-figcaption{padding:.45rem .75rem;font-size:.74rem;color:#B8AC99;font-style:italic;border-top:1px solid #2D2620;background:#131017;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .doc-markdown .doc-figcaption::after{content:"Click plate to inspect";font-style:normal;font-family:ui-monospace,monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:#7CE0C9;opacity:.85;flex-shrink:0}

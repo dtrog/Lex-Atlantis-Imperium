@@ -149,41 +149,40 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const drilledButUnblooded = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, disciplines: { gladius: 4, silence: 0, venom: 0, beastmastery: 0 } } });
   assert.equal(madchenGraduateCombatBonus(drilledButUnblooded), 0, 'the graduation bonus needs the Elite latch, not drills alone');
 }],
-  ['a legacy drill count alone never graduates her', () => {
+  ['four drill cycles and four sealed bloods graduate her; neither alone does', () => {
   const bloods = { completed: 4, fatalities: 3, humiliations: 3 };
+  const unblooded = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false } });
+  const unbloodedState = withHeir(unblooded);
+  assert.equal(graduateMadchenIfReady(unbloodedState, 'heir_m'), unbloodedState, 'four drills without the four bloods do not graduate her');
   const legacy = heir({ madchen: { enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } });
   const state = withHeir(legacy);
-  assert.equal(graduateMadchenIfReady(state, 'heir_m'), state, 'no maxed discipline: graduateMadchenIfReady refuses the legacy counter');
-  const step1 = stepMadchenTraining(state);
-  assert.equal(step1.dynasty.heirs[0].madchen?.graduated, false, 'one camp cycle after the legacy grant still does not graduate her');
-  assert.equal(step1.dynasty.heirs[0].madchen?.disciplines?.gladius, 1, 'trainingCycles 4 does not mean gladius 4');
-  assert.equal(step1.dynasty.heirs[0].madchen?.trainingCycles, 5, 'the legacy counter keeps ticking for display');
-  // Four real gladius cycles from the legacy state DO finish the discipline and, bloods being sealed, graduate her.
-  let progressed = state;
-  for (let i = 0; i < MADCHEN_DISCIPLINE_MAX_LEVEL; i += 1) progressed = stepMadchenTraining(progressed);
-  assert.equal(progressed.dynasty.heirs[0].madchen?.graduated, true, 'one discipline at 4 plus all four bloods is the only road');
-  assert.equal(progressed.dinarii, state.dinarii + 30, 'the graduation purse is paid on the new gate');
+  const graduated = graduateMadchenIfReady(state, 'heir_m');
+  assert.equal(graduated.dynasty.heirs[0].madchen?.graduated, true, 'four drill cycles plus four sealed bloods is the doctrine gate');
+  assert.equal(graduated.dinarii, state.dinarii + 30, 'the graduation purse is paid once on the Elite latch');
+  assert.equal(graduateMadchenIfReady(graduated, 'heir_m'), graduated, 'the latch closes: no second purse');
+  assert.equal(graduated.dynasty.heirs[0].madchen?.trainingCycles, 4, 'graduation does not mint another drill cycle');
+  const threeCycles = heir({ madchen: { enrolled: true, trainingCycles: 3, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 4, silence: 4, venom: 4, beastmastery: 4 } } });
+  assert.equal(graduateMadchenIfReady(withHeir(threeCycles), 'heir_m').dynasty.heirs[0].madchen?.graduated, false, 'three drill cycles never graduate her, however many disciplines are maxed');
 }],
-  ['any one discipline at level four opens graduation, chosen per cycle', () => {
+  ['the chosen discipline is a boon, not the gate: four cycles of any focus plus the bloods graduate her', () => {
   const make = (madchen: DynastyHeir['madchen']): CampaignState => withHeir(heir({ madchen }));
   const bloods = { completed: 4, fatalities: 3, humiliations: 3 };
-  const three = make({ enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 3, silence: 3, venom: 3, beastmastery: 3 } });
-  assert.equal(graduateMadchenIfReady(three, 'heir_m'), three, 'level 3 in every discipline is not enough');
-  const silenceMaster = make({ enrolled: true, trainingCycles: 0, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 0, silence: 4, venom: 0, beastmastery: 0 } });
-  const graduated = graduateMadchenIfReady(silenceMaster, 'heir_m');
-  assert.equal(graduated.dynasty.heirs[0].madchen?.graduated, true, 'Silence at 4 opens the Elite gate just as Gladius does');
+  const three = make({ enrolled: true, trainingCycles: 3, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods, disciplines: { gladius: 3, silence: 3, venom: 3, beastmastery: 3 } });
+  assert.equal(graduateMadchenIfReady(three, 'heir_m'), three, 'three drill cycles with all four bloods is not yet Elite');
+  const bare = make({ enrolled: true, trainingCycles: 4, graduated: false, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods });
+  assert.equal(graduateMadchenIfReady(bare, 'heir_m').dynasty.heirs[0].madchen?.graduated, true, 'four drill cycles + four bloods opens the gate even with zero discipline levels');
   let state = enrollInMadchen(withHeir(heir()), 'heir_m').state;
   for (let i = 0; i < MADCHEN_TRAINING_CYCLES; i += 1) state = stepMadchenTraining(state, 'venom');
   const poisoner = state.dynasty.heirs[0];
   assert.equal(poisoner.madchen?.disciplines?.venom, MADCHEN_DISCIPLINE_MAX_LEVEL);
   assert.equal(poisoner.madchen?.disciplines?.gladius, 0, 'the chosen discipline is the only one that advances');
-  assert.equal(poisoner.madchen?.graduated, false, 'Venom at 4 without the bloods is not Elite');
+  assert.equal(poisoner.madchen?.graduated, false, 'four venom cycles without the bloods is not Elite');
   state = {
     ...state,
     dynasty: { ...state.dynasty, heirs: state.dynasty.heirs.map((h) => ({ ...h, madchen: { ...h.madchen!, firstBloodCycle: 1, bloodlust: 60, bloodRites: bloods } })) },
   };
   state = stepMadchenTraining(state, 'venom');
-  assert.equal(state.dynasty.heirs[0].madchen?.graduated, true, 'the backstop recognises a maxed chosen discipline plus all four bloods');
+  assert.equal(state.dynasty.heirs[0].madchen?.graduated, true, 'the backstop recognises four drill cycles plus all four bloods');
   const capState = stepMadchenTraining(state, 'venom');
   assert.equal(capState.dynasty.heirs[0].madchen?.trainingCycles, MADCHEN_TRAINING_CYCLES, 'a graduated girl is never drilled again');
 }],

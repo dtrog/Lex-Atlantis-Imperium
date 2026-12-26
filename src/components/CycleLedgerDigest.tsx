@@ -6,6 +6,8 @@ import {
   type MarkusStandingTier,
 } from '../game/markusLedger';
 import { suspicionBand } from './suspicionBand';
+import { jungenHeatLedgerLine, jungenLedgerSonLine, jungenPsychiatristLedgerLine } from '../game/jungenEngine';
+import { jungenLedgerShareLine } from '../game/jungenStory';
 
 /**
  * The cycle ledger: a pre-flight warning before a cycle is crossed, and an
@@ -106,6 +108,28 @@ export function buildCycleDigest(snapshot: CycleSnapshot, after: CampaignState):
     notes.push('The Chancery is preparing a purge.');
   }
 
+  // Wave 134 — the shadow sends its bill where the player reads: the digest is
+  // the one screen every player sees after a cycle, so the Jungen's heat bill
+  // and the psychiatrist's fee paid during the cycle are named here (the
+  // settlement that runs after the tick files its line under after.cycle).
+  const shadowLedger = after.jungenCycleLedger;
+  if (shadowLedger && finite(shadowLedger.cycle) === finite(after.cycle)) {
+    if (shadowLedger.heat) notes.push(jungenHeatLedgerLine(shadowLedger.heat));
+    if (shadowLedger.psychiatrist && shadowLedger.psychiatrist.sessions > 0) {
+      notes.push(jungenPsychiatristLedgerLine(shadowLedger.psychiatrist));
+    }
+    // Wave 137 — the split by son, in the same words the Jungen panel uses:
+    // who was billed, who paid and what the street cooled.
+    for (const son of shadowLedger.sons ?? []) {
+      const heir = after.dynasty?.heirs?.find((h) => h.id === son.heirId);
+      notes.push(jungenLedgerSonLine(son, heir?.name ?? son.heirId));
+    }
+    // Wave 139 — the digest names the heaviest shareholder in the same
+    // sentence the Acta board carries (Wave 137), after the per-son lines.
+    const shareLine = jungenLedgerShareLine(after);
+    if (shareLine) notes.push(shareLine);
+  }
+
   const visibleRows = rows.slice(0, 8);
   if (rows.length > visibleRows.length) {
     notes.push(`…and ${rows.length - visibleRows.length} further entries moved.`);
@@ -115,6 +139,14 @@ export function buildCycleDigest(snapshot: CycleSnapshot, after: CampaignState):
   }
 
   return { cycle: finite(after.cycle), rows: visibleRows, notes };
+}
+
+/**
+ * Wave 146 — keep the digest the player has just been shown with the
+ * campaign, so the Jungen ledger panel can reopen it after a cold load.
+ */
+export function persistCycleDigest(campaign: CampaignState, digest: CycleDigest): CampaignState {
+  return { ...campaign, lastCycleDigest: digest };
 }
 
 export interface CycleLedgerDigestProps {

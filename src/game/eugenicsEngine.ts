@@ -52,9 +52,20 @@ export function chooseEugenicsTraits(
   };
 }
 
+/**
+ * An enrolled Junge belongs to the Concilium Umbrae (Wave 124). The Trait
+ * Standard has no claim on him: he is sealed from its unfit roll and from its
+ * dispositions for as long as the school holds him.
+ */
+export function isJungenSealed(heir: DynastyHeir | undefined): boolean {
+  return Boolean(heir?.jungen?.enrolled);
+}
+
 /** Whether an heir meets the Atlantean trait standard. */
 export function isHeirFit(heir: DynastyHeir, policy: EugenicsPolicy): boolean {
   if (!policy.active) return true;
+  // The sealed Junge is outside the standard's writ, never UNFIT and never FIT.
+  if (isJungenSealed(heir)) return true;
   // Corrupt/partial heirs may lack an array; a missing trait block is treated
   // as "carries no traits" rather than throwing on `.some`.
   const traits = Array.isArray(heir.inheritedTraitIds) ? heir.inheritedTraitIds : [];
@@ -71,10 +82,10 @@ function currentPolicy(campaign: CampaignState): EugenicsPolicy {
   return campaign.eugenicsPolicy ?? INACTIVE_POLICY;
 }
 
-/** The authoritative verdict derived from the active policy. */
+/** The authoritative verdict derived from the active policy. Sealed Jungen are never listed. */
 export function listUnfitHeirs(campaign: CampaignState): DynastyHeir[] {
   const policy = currentPolicy(campaign);
-  return campaign.dynasty.heirs.filter((heir) => !isHeirFit(heir, policy));
+  return campaign.dynasty.heirs.filter((heir) => !isJungenSealed(heir) && !isHeirFit(heir, policy));
 }
 
 /** Terminate a single unfit heir — infanticide, rendered into the grid. */
@@ -84,6 +95,13 @@ export function terminateUnfitHeir(
 ): { state: CampaignState; ok: boolean; message: string } {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
+  if (isJungenSealed(heir)) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${heir.name} is sealed to the Concilium Umbrae — the Trait Standard has no claim on him.`,
+    };
+  }
   if (isHeirFit(heir, currentPolicy(campaign))) return { state: campaign, ok: false, message: 'This heir meets the standard.' };
 
   const income = 80;
@@ -115,6 +133,13 @@ export function enslaveUnfitHeir(
 ): { state: CampaignState; ok: boolean; message: string } {
   const heir = campaign.dynasty.heirs.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'Heir not found.' };
+  if (isJungenSealed(heir)) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${heir.name} is sealed to the Concilium Umbrae — the Trait Standard has no claim on him.`,
+    };
+  }
   if (isHeirFit(heir, currentPolicy(campaign))) return { state: campaign, ok: false, message: 'This heir meets the standard.' };
 
   const slave: Slave = {

@@ -13,18 +13,28 @@ import {
   stepJungenTraining,
 } from './jungenEngine';
 import {
+  heirSchoolDossierBadge,
+  heirSchoolDossierLine,
+  JUNGEN_ACTA_FACE_MAX,
   JUNGEN_SHADOW_TIERS,
   JUNGEN_UMBRA_BASE_BLURB,
   JUNGEN_UMBRA_FALLBACK_BLURB,
   JUNGEN_UMBRA_FALLBACK_STATS,
   JUNGEN_UMBRA_WAITING_LINE,
+  jungenActaFaceFor,
   jungenActaWhisper,
   jungenActaWhisperFor,
   jungenShadowTier,
   jungenShadowTierLabel,
   jungenUmbraBlurb,
   jungenUmbraStatsLine,
+  jungenVellusLine,
+  madchenActaLine,
+  madchenVellusLine,
   newestJungenStrike,
+  newestMadchenDeed,
+  schoolDeedReceipt,
+  vellusSchoolLine,
 } from './jungenStory';
 import { JUNGE_STRIKE_METHOD_TABLE, jungeStrike, jungeTargetList, type JungeStrikeMethod, type JungeStrikeTarget } from './jungeTargetOps';
 import { hashUnit } from './madchenKeeper';
@@ -137,8 +147,46 @@ function eliteFixture(): { campaign: CampaignState; heirId: string } {
   const enrolled = enrollInJungen(state, h.id);
   assert.equal(enrolled.ok, true, 'fixture enrolment succeeds');
   state = enrolled.state;
-  // Wave 116 — the four mind rites are sealed before the drills end.
-  for (const kind of JUNGEN_RITE_ORDER) state = performJungenRite(state, h.id, kind).state;
+  // Wave 118 — every mind rite now needs a real proof; the fixture supplies one for each.
+  const prisoner = {
+    id: 'prisoner_rite_test',
+    name: 'Crixus',
+    originNationId: 'carthage',
+    originNationName: 'Carthage',
+    source: 'siege',
+    capturedCycle: 7,
+    infoValue: 40,
+    broken: false,
+  };
+  const slave = {
+    id: 'slave_rite_test',
+    name: 'Drusa',
+    gender: 'female',
+    origin: 'Test',
+    capturedCycle: 7,
+    stats: { might: 5, agility: 5, intellect: 5, charisma: 5, cunning: 5, resilience: 5 },
+    working: false,
+    health: 80,
+    workRate: 40,
+    rations: 'full',
+  };
+  state = {
+    ...state,
+    dinarii: 2000,
+    prisoners: [prisoner as unknown as CampaignState['prisoners'][number]],
+    slaves: [slave as unknown as CampaignState['slaves'][number]],
+  };
+  const riteProofs: Record<(typeof JUNGEN_RITE_ORDER)[number], Parameters<typeof performJungenRite>[3]> = {
+    zersetzung: { targetId: 'agent_aurelia', targetName: 'Aurelia-VII' },
+    torture: { victimId: 'beast_molossian_hound', targetName: 'Brutus (Molossian War Hound)' },
+    interrogation: { prisonerId: 'prisoner_rite_test', infoYield: 40 },
+    splicing: { beastId: 'wolf', subjectId: 'slave_rite_test', subjectKind: 'slave', mutagenId: 'mutagen_mild' },
+  };
+  for (const kind of JUNGEN_RITE_ORDER) {
+    const rite = performJungenRite(state, h.id, kind, riteProofs[kind]);
+    assert.equal(rite.ok, true, `fixture ${kind} rite: ${rite.message}`);
+    state = rite.state;
+  }
   for (let i = 0; i < 4; i += 1) state = stepJungenTraining(state);
   assert.equal(isGraduatedJunge(state.dynasty.heirs.find((x) => x.id === h.id)), true, 'fixture graduates');
   const baseAgents = Array.isArray(state.autonomousAgents) && state.autonomousAgents.length > 0 ? state.autonomousAgents : [];
@@ -165,6 +213,50 @@ function targetWhere(
   }
   throw new Error(`no deterministic ${wantSuccess ? 'success' : 'failure'} target for ${method}`);
 }
+
+/** Enrolled Mädchen daughter for the Wave 118 Acta, Vellus and dossier cases. */
+const madchenHeir = (over: Partial<DynastyHeir> = {}, madchen: Record<string, unknown> = {}): DynastyHeir => {
+  const h = heir({
+    id: 'heir_m',
+    name: 'Flavia Vex',
+    gender: 'female',
+    ...over,
+  });
+  return {
+    ...h,
+    madchen: {
+      enrolled: true,
+      trainingCycles: 2,
+      graduated: false,
+      bloodlust: 32,
+      heat: 0,
+      notoriety: 0,
+      operations: [],
+      ...madchen,
+    } as unknown as DynastyHeir['madchen'],
+  };
+};
+
+const madchenDeed = (over: Record<string, unknown> = {}) => ({
+  id: 'deed_11_arena_humiliation_0',
+  kind: 'arena_humiliation',
+  label: 'Arena Humiliation',
+  epithet: 'Mocking Sovereign',
+  ethical: -4,
+  cycle: 11,
+  note: 'Flavia Vex humiliated Cassius — a citizen of the forum.',
+  ...over,
+});
+
+const withHeirs = (heirs: DynastyHeir[], deeds: unknown[] = []): CampaignState => {
+  const base = createInitialCampaign(PROFILE);
+  return {
+    ...base,
+    cycle: 12,
+    deeds: deeds as unknown as CampaignState['deeds'],
+    dynasty: { ...base.dynasty, heirs },
+  };
+};
 
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   ['the darkness meter keeps the doctrine’s five labels at exact thresholds', () => {
@@ -443,9 +535,234 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(jungenActaWhisper(corrupt), null, 'a strike with no usable target name adds no line');
     assert.ok(!/undefined|null|NaN/.test(jungenUmbraBlurb(corrupt) + jungenUmbraStatsLine(corrupt)));
   }],
+  ['Wave 118 — the Acta face carries the Jungen charge in 43 chars and never clips', () => {
+    assert.equal(JUNGEN_ACTA_FACE_MAX, 43);
+    const z = jungenActaFaceFor('Marcus the baker', 'zersetzung');
+    assert.equal(z, 'Marcus the baker turned on their friends');
+    assert.ok(z!.length <= JUNGEN_ACTA_FACE_MAX);
+    assert.ok(!z!.includes('A whisper') && !z!.includes('…'), 'no 32-char prefix, no ellipsis');
+    assert.equal(jungenActaFaceFor('Brutus', 'torture'), 'Brutus fell silent');
+    assert.equal(jungenActaFaceFor('Dido', null), 'Dido is spoken of in the dark');
+    // Too long for the full charge: the short zersetzung form fits.
+    assert.equal(jungenActaFaceFor('Marcus Aurelius Antoninus', 'zersetzung'), 'Marcus Aurelius Antoninus turned on friends');
+    // Too long for both: an authored whole-sentence whisper that never borrows a word of the name.
+    const long = jungenActaFaceFor('Quintus Fabius Maximus Verrucosus Cunctator', 'zersetzung');
+    assert.ok(long && long.length <= JUNGEN_ACTA_FACE_MAX);
+    assert.ok(!long!.includes('Quintus') && !long!.includes('…'));
+    assert.notEqual(long, z, 'the fallback is a different, name-free sentence');
+    // Empty name uses a whole-sentence fallback; a budget too small for any wording is null.
+    const unnamed = jungenActaFaceFor('', 'torture');
+    assert.ok(unnamed && unnamed.length <= JUNGEN_ACTA_FACE_MAX);
+    assert.equal(jungenActaFaceFor('Marcus the baker', 'zersetzung', 4), null);
+    assert.equal(jungenActaFaceFor('Marcus the baker', 'zersetzung'), jungenActaFaceFor('Marcus the baker', 'zersetzung'));
+  }],
+  ['Wave 118 — kind:mission board ops earn the whisper; failed or unknown ones add nothing', () => {
+    const state = enrolledJunge({}, 30);
+    const mission = (over: Partial<JungenOperationRecord> = {}): JungenOperationRecord => ({
+      id: 'jungen_mission_agent_baker_destroy_character',
+      kind: 'mission',
+      targetId: 'agent_baker',
+      targetName: 'Marcus the baker',
+      cycle: 14,
+      success: true,
+      detail: 'Destroy character: Citizen — broken; belief erosion 36, resolve 30 → 0.',
+      ...over,
+    });
+    const landed = withOperations(state, 'heir_j', [mission()]);
+    assert.equal(newestJungenStrike(landed)?.method, 'zersetzung', 'destroy character is a zersetzung method');
+    assert.equal(newestJungenStrike(landed)?.targetName, 'Marcus the baker');
+    assert.equal(
+      jungenActaWhisper(landed),
+      'A whisper in the Civic Quarter: Marcus the baker is said to have turned on their friends.'
+    );
+    const talk = withOperations(state, 'heir_j', [
+      mission({ id: 'jungen_mission_agent_baker_talk', detail: 'Talk (Zersetzung): Citizen — shaken, not broken; belief erosion 18, resolve 30 → 12.' }),
+    ]);
+    assert.equal(newestJungenStrike(talk)?.method, 'zersetzung');
+    const actors = withOperations(state, 'heir_j', [
+      mission({ id: 'jungen_mission_agent_baker_hire_actors', detail: 'Hire actors: Citizen — shaken, not broken; belief erosion 24, resolve 30 → 6.' }),
+    ]);
+    assert.equal(newestJungenStrike(actors)?.method, 'zersetzung');
+    const extort = withOperations(state, 'heir_j', [
+      mission({ id: 'jungen_mission_agent_baker_extort', detail: 'Extort: Citizen — shaken, not broken; belief erosion 12, resolve 30 → 18.' }),
+    ]);
+    assert.equal(newestJungenStrike(extort)?.method, null);
+    assert.equal(
+      jungenActaWhisper(extort),
+      'A whisper in the Civic Quarter: Marcus the baker is spoken of in the dark.'
+    );
+    const failed = withOperations(state, 'heir_j', [
+      mission({ success: false, detail: 'Destroy character: Citizen — slipped; belief erosion 36, resolve 30 → 30.' }),
+    ]);
+    assert.equal(jungenActaWhisper(failed), null, 'a failed mission adds no whisper');
+    assert.equal(actaDiurnaBoard(failed).lines.length, 4);
+    const failedTalk = withOperations(state, 'heir_j', [
+      mission({ id: 'jungen_mission_agent_baker_talk_failed', success: false, detail: 'Talk (Zersetzung): Citizen — slipped; belief erosion 18, resolve 30 → 30.' }),
+    ]);
+    assert.equal(jungenActaWhisper(failedTalk), null);
+    assert.equal(jungenActaWhisper(withOperations(state, 'heir_j', [])), null);
+  }],
+  ['Wave 118 — a landed Mädchen deed leaves an Acta line; other schools, failed rolls and other kinds do not', () => {
+    const base = createInitialCampaign(PROFILE);
+    assert.equal(newestMadchenDeed(base), null);
+    assert.equal(madchenActaLine(base), null);
+
+    const onlyMadchen = withHeirs([madchenHeir()], [madchenDeed()]);
+    const deed = newestMadchenDeed(onlyMadchen);
+    assert.equal(deed?.heirName, 'Flavia Vex');
+    assert.equal(deed?.deedKind, 'arena_humiliation');
+    assert.equal(deed?.cycle, 11);
+    const line = 'The city does not look away: Flavia Vex humiliated Cassius — a citizen of the forum.';
+    assert.equal(madchenActaLine(onlyMadchen), line);
+    const board = actaDiurnaBoard(onlyMadchen);
+    assert.equal(board.madchenLine, line);
+    assert.equal(board.jungenWhisper, null);
+    assert.equal(board.lines.length, 5);
+    assert.equal(board.lines[4], line);
+
+    // A deed of a daughter not enrolled in the Mädchen school never prints.
+    const unenrolled = withHeirs([madchenHeir({}, { enrolled: false })], [madchenDeed()]);
+    assert.equal(madchenActaLine(unenrolled), null);
+    // A deed kind that is not a school deed never prints.
+    const otherKind = withHeirs([madchenHeir()], [madchenDeed({ kind: 'theft' })]);
+    assert.equal(madchenActaLine(otherKind), null);
+    // A failed strike leaves no deed at all.
+    assert.equal(madchenActaLine(withHeirs([madchenHeir()], [])), null);
+
+    // The newer landed deed wins; array order breaks cycle ties toward the later entry.
+    const twoDeeds = withHeirs([madchenHeir()], [
+      madchenDeed(),
+      madchenDeed({ id: 'deed_13_assassination_0', kind: 'assassination', cycle: 13, note: 'Flavia Vex assassinated Brutus — a citizen of the forum.' }),
+      madchenDeed({ id: 'deed_12_humiliation_0', cycle: 12, note: 'Flavia Vex humiliated Dio — a citizen of the forum.' }),
+    ]);
+    assert.ok(madchenActaLine(twoDeeds)!.includes('assassinated Brutus'), 'cycle 13 is newest even when appended earlier');
+    assert.equal(newestMadchenDeed(twoDeeds)?.cycle, 13);
+
+    // Mixed house: the Junge whisper is line 5 and the Mädchen line is line 6.
+    const junge = withOperations(enrolledJunge({}, 30), 'heir_j', [strikeOp()]);
+    const whisper = jungenActaWhisper(junge)!;
+    assert.ok(whisper.includes('Marcus the baker'));
+    const mixed = withHeirs([madchenHeir(), junge.dynasty.heirs[0]], [madchenDeed()]);
+    const mixedBoard = actaDiurnaBoard(mixed);
+    assert.equal(mixedBoard.jungenWhisper, whisper);
+    assert.equal(mixedBoard.madchenLine, line);
+    assert.equal(mixedBoard.lines.length, 6);
+    assert.equal(mixedBoard.lines[4], whisper);
+    assert.equal(mixedBoard.lines[5], line);
+    assert.equal(mixedBoard.lines[0], board.moodLine, 'mood line unchanged');
+    assert.equal(mixedBoard.lines[1], board.warLine, 'war line unchanged');
+    assert.equal(mixedBoard.lines[3], board.dispatchLine, 'dispatch line unchanged');
+  }],
+  ['Wave 118 — Vellus says what the school did: authored lines for Junge and Mädchen states', () => {
+    const base = createInitialCampaign(PROFILE);
+    assert.equal(jungenVellusLine(base), null);
+    assert.equal(madchenVellusLine(base), null);
+    assert.equal(vellusSchoolLine(base), null, 'no enrolled child, no school line');
+
+    const junge = enrolledJunge({}, 30);
+    const jLine = jungenVellusLine(junge)!;
+    assert.ok(jLine.includes('Markus Vellus') && jLine.includes('Octavius Vex'));
+    assert.ok(jLine.includes('0/4 rites sealed') && jLine.includes('Darkness 30/100'), jLine);
+    const afterStrike = withOperations(junge, 'heir_j', [strikeOp()]);
+    const struckLine = jungenVellusLine(afterStrike)!;
+    assert.ok(struckLine.includes('Marcus the baker'), struckLine);
+    assert.notEqual(struckLine, jLine);
+
+    const elite = eliteFixture().campaign;
+    const eliteLine = jungenVellusLine(elite)!;
+    assert.ok(eliteLine.includes('Junge · Elite'), eliteLine);
+    assert.ok(eliteLine.includes('Darkness'), eliteLine);
+
+    const madchen = withHeirs([madchenHeir()]);
+    const mLine = madchenVellusLine(madchen)!;
+    assert.ok(mLine.includes('Markus Vellus') && mLine.includes('Flavia Vex'), mLine);
+    assert.ok(mLine.includes('0/4 bloods') && mLine.includes('2/4 drills'), mLine);
+    assert.ok(!mLine.includes('Junge'), 'a Mädchen line never confuses the schools');
+
+    const withDeed = withHeirs([madchenHeir()], [madchenDeed()]);
+    const deedLine = madchenVellusLine(withDeed)!;
+    assert.ok(deedLine.includes('Flavia Vex humiliated Cassius'), deedLine);
+
+    const madchenElite = withHeirs([
+      madchenHeir({}, { trainingCycles: 4, graduated: true, bloodRites: { completed: 4, fatalities: 2, humiliations: 1 } }),
+    ]);
+    const eliteMadchenLine = madchenVellusLine(madchenElite)!;
+    assert.ok(eliteMadchenLine.includes('Mädchen · Elite'), eliteMadchenLine);
+
+    const mixed = withHeirs([madchenHeir(), junge.dynasty.heirs[0]]);
+    const bothLine = vellusSchoolLine(mixed)!;
+    assert.ok(bothLine.includes('Flavia Vex') && bothLine.includes('Octavius Vex'));
+    assert.equal(bothLine, `${madchenVellusLine(mixed)} ${jungenVellusLine(mixed)}`);
+  }],
+  ['Wave 118 — the heir dossier badge and description tell Mädchen and Jungen apart', () => {
+    assert.equal(heirSchoolDossierBadge(heir()), null);
+    assert.equal(heirSchoolDossierLine(heir()), null);
+
+    const m = madchenHeir();
+    assert.equal(heirSchoolDossierBadge(m), 'Mädchen (0/4 Bloods · 2/4 Drills)');
+    const mLine = heirSchoolDossierLine(m)!;
+    assert.ok(mLine.includes('enrolled in the Atlantis Mädchen') && mLine.includes('0/4 bloods sealed') && mLine.includes('2/4 drills'), mLine);
+    assert.ok(mLine.includes('bloodlust 32/100'));
+
+    const mElite = madchenHeir({}, { trainingCycles: 4, graduated: true, bloodRites: { completed: 4, fatalities: 2, humiliations: 1 } });
+    assert.equal(heirSchoolDossierBadge(mElite), 'Mädchen · Elite (4/4 Bloods · 4/4 Drills)');
+    assert.ok(heirSchoolDossierLine(mElite)!.includes('Mädchen · Elite of the yard'));
+
+    const j = enrolledJunge({}, 30).dynasty.heirs[0];
+    const jBadge = heirSchoolDossierBadge(j)!;
+    assert.ok(jBadge.startsWith('Junge ('), jBadge);
+    assert.ok(jBadge.includes('0/4 Rites') && jBadge.includes('Darkness 30/100'), jBadge);
+    assert.ok(!jBadge.includes('Mädchen'), 'a Junge badge never borrows the other school label');
+    const jLine = heirSchoolDossierLine(j)!;
+    assert.ok(jLine.includes('Concilium Umbrae') && jLine.includes('0/4 rites sealed') && jLine.includes('Darkness 30/100'), jLine);
+    assert.ok(jLine.includes('Brothers '), jLine);
+    assert.ok(!jLine.includes('Mädchen'));
+
+    const jElite = eliteFixture().campaign.dynasty.heirs[0];
+    const jEliteBadge = heirSchoolDossierBadge(jElite)!;
+    assert.ok(jEliteBadge.startsWith('Junge · Elite ('), jEliteBadge);
+    assert.ok(heirSchoolDossierBadge(jElite)!.includes('4/4 Rites'));
+  }],
+  ['Wave 118 — one printed receipt per landed deed with its belief delta, refused on a failed roll', () => {
+    const jungeReceipt = schoolDeedReceipt({
+      school: 'jungen',
+      deed: 'destroy_character',
+      cycle: 14,
+      actorName: 'Octavius Vex',
+      targetName: 'Marcus the baker',
+      gang: 3,
+    });
+    assert.ok(jungeReceipt, 'a landed Junge deed prints one receipt');
+    assert.equal(jungeReceipt!.school, 'jungen');
+    assert.equal(jungeReceipt!.deed, 'destroy_character');
+    assert.deepEqual(jungeReceipt!.belief, { trust: -2, fear: 3, resentment: 3 });
+    assert.equal(jungeReceipt!.beliefLine, 'trust -2, fear +3, resentment +3');
+    assert.ok(jungeReceipt!.headline.endsWith(' (trust -2, fear +3, resentment +3)'), jungeReceipt!.headline);
+    assert.ok(jungeReceipt!.headline.length <= 140);
+    assert.ok(!jungeReceipt!.headline.includes('Octavius Vex'), 'the Junge is never named');
+    assert.ok(jungeReceipt!.headline.includes('Marcus the baker'));
+
+    const mReceipt = schoolDeedReceipt({
+      school: 'madchen',
+      deed: 'humiliate',
+      cycle: 11,
+      actorName: 'Flavia Vex',
+      targetName: 'Cassius',
+    });
+    assert.ok(mReceipt, 'a landed Mädchen deed prints one receipt');
+    assert.equal(mReceipt!.school, 'madchen');
+    assert.equal(mReceipt!.beliefLine, 'resentment +2');
+    assert.ok(mReceipt!.headline.startsWith('Flavia Vex — '), mReceipt!.headline);
+    assert.ok(mReceipt!.headline.includes('Cassius is humiliated'));
+    assert.ok(mReceipt!.headline.endsWith(' (resentment +2)'), mReceipt!.headline);
+
+    assert.equal(schoolDeedReceipt({ school: 'jungen', deed: 'destroy_character', landed: false, targetName: 'Marcus the baker' }), null, 'a failed roll prints nothing');
+    assert.equal(schoolDeedReceipt({ school: 'jungen', deed: 'humiliate', targetName: 'Cassius' }), null, 'wrong school for the deed prints nothing');
+    assert.equal(schoolDeedReceipt({ school: 'madchen', deed: 'torture', targetName: 'Brutus' }), null);
+  }],
 ];
 
-test('jungenStory.test.ts — 11 cases', async () => {
+test('jungenStory.test.ts — 16 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

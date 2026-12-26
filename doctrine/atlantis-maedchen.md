@@ -60,7 +60,7 @@ A settled bout renders the verdict and its seal together — the thumb, the brie
 
 ## V. The Strike — the kill stage of the citadel's night
 
-Every execution and every covert work of the Mädchen is played as a short stage in the citadel's night before the verdict is read aloud: she steps out of the colonnade, the sword falls, the blood answers her bloodlust.
+Every execution and every covert work of the Mädchen is played as a short stage in the citadel's night before the verdict is read aloud: she steps out of the colonnade, the sword falls, the blood answers her bloodlust. A strike launched from the Polity screen brings the 3D Imperium forward with the stage.
 
 - **The severity ladder:** a failure is a **miss** — no blood. A success is **blood** below thirty bloodlust, **wound** from thirty, **dismember** from sixty, **decapitate** from eighty-five — and the stage throws more droplets at every rung.
 - **Who falls:** an execution names its class — the family (heir or consort), the pet, the citizen. A covert work names its authority for an assassination, its garrison for a turn, its spectacle for an execution, its citizen for sabotage and bombing.

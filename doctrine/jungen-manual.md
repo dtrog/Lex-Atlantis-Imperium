@@ -4,7 +4,7 @@
 
 *A camp book for the sons of Atlantis, inscribed by **Markus Vellus**, Magister Umbrae, founder of the school and the Commission that fears it least.*
 
-![The Concilium — Where the Atlantis Jungen Receive Their First Shadows](../src/assets/images/lore_atlantis_jungen_concilium.jpg)
+![The Concilium — Where the Atlantis Jungen Receive Their First Shadows](../src/assets/images/lore_atlantis_jungen_concilium.png)
 
 > **A word to my boy, before the door seals behind you.**
 

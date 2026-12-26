@@ -57,6 +57,47 @@ from Wave 91 sixteen again (the consolidated roster). Implementation-only
 follow-up waves (four seats, e.g. Wave 20) use the gate's `--implementation` flag
 and validate their present reports; do not confuse them with review waves.
 
+### Seat identities — the same sixteen agents, wave after wave (Wave 118)
+
+The seats are **persistent agent identities**, not per-wave roles. Each is one agent named
+`seat-01` … `seat-16` — lower-case, zero-padded, exactly the Wave 91 roster order and the
+same numbers as its report file. The same sixteen agents write the review wave and then
+implement their own findings in the implementation wave:
+
+| Agent | Seat | Report file |
+| :--- | :--- | :--- |
+| `seat-01` | Redteam + Testing | `01-redteam-and-testing.md` |
+| `seat-02` | Gameplay + Onboarding | `02-gameplay-and-onboarding.md` |
+| `seat-03` | Psychologist + Player Personas (+ merged 17–18) | `03-player-psychology-personas.md` |
+| `seat-04` | Eugenicist | `04-eugenicist-doctrine.md` |
+| `seat-05` | Storyteller + Lore | `05-storyteller-lore.md` |
+| `seat-06` | Art Director (+ merged 19) | `06-art-director.md` |
+| `seat-07` | Art Refiner | `07-art-refiner.md` |
+| `seat-08` | Programmer | `08-programmer.md` |
+| `seat-09` | Audio Engineer | `09-audio-engineer.md` |
+| `seat-10` | DeepSeek Harness + AI | `10-deepseek-harness.md` |
+| `seat-11` | Player Kinds | `11-player-kinds.md` |
+| `seat-12` | Crime Economics | `12-crime-economics.md` |
+| `seat-13` | Chemist | `13-chemist.md` |
+| `seat-14` | Zersetzunger | `14-zersetzung-officer.md` |
+| `seat-15` | Propagandist | `15-propagandist.md` |
+| `seat-16` | Economist | `16-economist.md` |
+
+Rules:
+- **Dispatch by seat, never by lane.** Lane / workstream letters (Lane A–E) group work
+  for the lead; they are never agent names and never report filenames. The report keeps the
+  seat filename (e.g. `docs/gamedev-team/wave-118/01-redteam-and-testing.md`).
+- **Reuse the existing seat agent.** Send `send_message` to `seat-NN` with its role, the wave
+  brief and its own previous findings — an idle seat wakes with the message. Do not spawn a
+  fresh agent per wave or per lane (`lane-a`, `wave118-seat-01`): the name collision is
+  rejected, and the role identity is lost. Spawn a seat only once per session, when it does
+  not exist yet (name `seat-NN`, description = the seat's name), and reuse it from then on.
+- **One owner per file.** The wave brief's Seat roster table says which seat owns which file
+  slice; another seat that needs a change in an owned file writes it under `Wiring notes
+  (lead)` in its report and builds a new pure module instead of editing.
+- **Implementation waves are seat waves too:** each seat implements the finding of its own
+  report; the lead integrates, runs the gate, and writes synthesis.
+
 ## Wave lifecycle
 
 1. **Open the wave.** Lead writes/updates `docs/gamedev-team/README.md` (wave log).
@@ -89,6 +130,9 @@ and validate their present reports; do not confuse them with review waves.
    `npm run smoke:verbs -- --json` (whole manifest, exit 0) and
    `npm run smoke:verbs -- --only <id>` (one verb). Prefer one district/ritual per
    iteration. Do not re-introduce the old screen overlay.
+   Dispatch by seat: `send_message` the same `seat-NN` agents that wrote the review,
+   each with the slice it owns in the new brief's Seat roster (one owner per file);
+   a lane is a workstream for the lead, not an agent name.
 6. **Validate wave.** Redteam/Testing + the owning specialists re-review the
    changes; update `LEARNINGS.md` with what held/failed.
 
@@ -207,10 +251,13 @@ Complete task-XX and reply with ≤10 lines + the path.
 
 ## DSH notes
 
-- Seats: `subagent` (or `subagent_fork`) with a unique lower-case name; max 16
-  active, depth 2. For a review wave, spawn all seats concurrently and keep the
-  lead free for synthesis. `workflow` is for fanning out/mapping many reports or
-  read-only extraction, not for authoring files that need write scopes.
+- Seats: the persistent agents `seat-01` … `seat-16` (Wave 91 roster order, same
+  numbers as their report files — see "Seat identities" above). Spawn each once
+  per session (`subagent`, unique lower-case name, description = its seat) and
+  reuse it for every wave with `send_message`. Max 16 active, depth 2. For a
+  review wave, wake all seats concurrently and keep the lead free for synthesis.
+  `workflow` is for fanning out/mapping many reports or read-only extraction, not
+  for authoring files that need write scopes.
 - Shared tasks: the lead creates them, seats claim/complete them; readiness
   never starts an owner — message the seat with `send_message` if needed.
 - Use `deepseek-flash` (default, reasoning max) for breadth seats; per-call

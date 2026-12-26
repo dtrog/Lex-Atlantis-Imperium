@@ -24,7 +24,6 @@
 
 import type {
   AsylumInmate,
-  AutonomousAgent,
   CampaignState,
   DeedKind,
   DynastyHeir,
@@ -32,7 +31,14 @@ import type {
   JungenOperationRecord,
   PropagandaBelief,
 } from './types';
-import { addJungenDarkness, heirJungenDarkness, isGraduatedJunge, performJungenRite } from './jungenEngine';
+import {
+  addJungenDarkness,
+  heirJungenDarkness,
+  isGraduatedJunge,
+  JUNGEN_RITE_ORDER,
+  performJungenRite,
+  sealedJungenRites,
+} from './jungenEngine';
 import { heirJungenHeat } from './jungenMissionBoard';
 import { recordDeed } from './deedsEngine';
 import { consumeSentient } from './beastLabEngine';
@@ -40,6 +46,14 @@ import { recordRemains } from './undertakerEngine';
 import { addPropagandaBelief } from './propagandaEngine';
 import { hashUnit } from './madchenKeeper';
 import { consortTarget, moodForGrievance } from './spouseDynamics';
+import {
+  ZERSETZUNG_DARKNESS_REWARD,
+  ZERSETZUNG_FAIL_HEAT,
+  ZERSETZUNG_HEAT,
+  ZERSETZUNG_ROUND_TABLE,
+  resolveZersetzung,
+  type ZersetzungRoundOutcome,
+} from './zersetzungResolver';
 
 /** The heat ceiling the Junge strike ledger shares with the mission board. */
 export const JUNGE_STRIKE_HEAT_MAX = 100;
@@ -53,7 +67,9 @@ export type JungeStrikeTargetKind =
   | 'pet'
   | 'heir'
   | 'spouse'
-  | 'psychiatrist';
+  | 'psychiatrist'
+  | 'prisoner'
+  | 'slave';
 
 export interface JungeStrikeTarget {
   id: string;
@@ -91,18 +107,24 @@ export const JUNGE_STRIKE_METHODS: readonly JungeStrikeMethod[] = [
   'torture',
 ] as const;
 
+const DEFAULT_ZERSETZUNG = ZERSETZUNG_ROUND_TABLE.simple_sabotage;
+
 export const JUNGE_STRIKE_METHOD_TABLE: Readonly<Record<JungeStrikeMethod, JungeStrikeMethodSpec>> = {
+  // Wave 119 — Zersetzung is branched to resolveZersetzung before this table
+  // is read. Its row now carries only the label and the DEFAULT technique's
+  // headline numbers (simple_sabotage); the eleven real rows live in
+  // ZERSETZUNG_ROUND_TABLE (src/game/zersetzungResolver.ts).
   zersetzung: {
     id: 'zersetzung',
     label: 'Zersetzung',
-    description: 'Rot from within: whispers that unravel trust and seed resentment.',
-    cost: 60,
-    chance: 0.55,
-    darkness: 10,
-    heat: 8,
-    failHeat: 6,
+    description: 'Eleven techniques of rot from within; the chosen technique prices, rolls and lands it.',
+    cost: DEFAULT_ZERSETZUNG.cost,
+    chance: DEFAULT_ZERSETZUNG.chance,
+    darkness: ZERSETZUNG_DARKNESS_REWARD,
+    heat: ZERSETZUNG_HEAT,
+    failHeat: ZERSETZUNG_FAIL_HEAT,
     deed: 'zersetzung',
-    belief: { trust: -1, resentment: 1 },
+    belief: DEFAULT_ZERSETZUNG.belief,
   },
   torture: {
     id: 'torture',
@@ -118,20 +140,10 @@ export const JUNGE_STRIKE_METHOD_TABLE: Readonly<Record<JungeStrikeMethod, Junge
   },
 };
 
-/** Relationship-ledger deltas for the non-lethal cruelties. */
-const RELATIONSHIP_DELTA: Readonly<Partial<Record<JungeStrikeMethod, number>>> = {
-  zersetzung: -6,
-  torture: -15,
-};
-
-/** Wave 116 — the consort grieves at a landed strike: her grief RISES. */
+/** Wave 116 — the consort grieves at a landed torture strike: her grief RISES. */
 const SPOUSE_GRIEVANCE_DELTA: Readonly<Partial<Record<JungeStrikeMethod, number>>> = {
-  zersetzung: 6,
   torture: 15,
 };
-
-/** Wave 116 — what a landed Zersetzung takes off a psyche (trauma). */
-const ZERSETZUNG_TRAUMA = 40;
 
 export interface JungeDarknessRollOptions {
   /** Optional forced unit roll in [0, 1); defaults to the seeded hashUnit roll. */
@@ -156,6 +168,8 @@ export interface JungeStrikeOutcome {
   darknessDelta: number;
   heatDelta: number;
   removed: boolean;
+  /** Wave 119 — the full eleven-technique Zersetzung round, when the method is 'zersetzung'. */
+  zersetzung?: ZersetzungRoundOutcome;
 }
 
 export interface JungeStrikeResult {
@@ -286,17 +300,18 @@ export function jungeTargetList(campaign: CampaignState, heirId: string): JungeS
     });
   }
 
-  return targets;
-}
+  // Wave 118 — the cells and the slave rolls are fair game too.
+  const prisoners = (Array.isArray(campaign?.prisoners) ? campaign.prisoners : [])
+    .filter((p) => p && typeof p.id === 'string' && p.id.length > 0 && typeof p.name === 'string' && p.name.length > 0)
+    .sort(byId);
+  for (const p of prisoners) targets.push({ id: p.id, name: p.name, kind: 'prisoner' });
 
-function withAffinity(agent: AutonomousAgent, delta: number, note: string): AutonomousAgent {
-  const rel = agent.relationship;
-  const base =
-    rel && typeof rel.affinity === 'number' && Number.isFinite(rel.affinity) ? rel.affinity : 0;
-  return {
-    ...agent,
-    relationship: { ...rel, affinity: clampInt(base + delta, -100, 100), lastInteraction: note },
-  };
+  const slaves = (Array.isArray(campaign?.slaves) ? campaign.slaves : [])
+    .filter((s) => s && typeof s.id === 'string' && s.id.length > 0 && typeof s.name === 'string' && s.name.length > 0)
+    .sort(byId);
+  for (const s of slaves) targets.push({ id: s.id, name: s.name, kind: 'slave' });
+
+  return targets;
 }
 
 function withSpouseGrievance(state: CampaignState, delta: number): CampaignState {
@@ -339,14 +354,14 @@ function withAsylumInmate(state: CampaignState, record: AsylumInmate): CampaignS
 }
 
 /**
- * Wave 116 — book a landed strike's real consequences.
+ * Wave 119 — book a landed TORTURE’s real consequences.
  *
  * Torture kills through the sentient and remains ledgers (an heir or consort
- * through consumeSentient; a citizen, a pet or the psychiatrist through
- * recordRemains and removal from their roll). Zersetzung takes 40 psyche —
- * trauma — and at zero the broken mind is committed to the Asylum. The
- * consort's grief RISES (torture +15, Zersetzung +6) and the belief ledger
- * moves as the method table says.
+ * through consumeSentient; a citizen, a pet, the psychiatrist, a prisoner or
+ * a slave through recordRemains and removal from their roll) and the consort
+ * grieves +15. Zersetzung never reaches this function: `jungeStrike` hands it
+ * to `resolveZersetzung` (src/game/zersetzungResolver.ts), which owns the
+ * eleven techniques, the psyche hit, humiliation and the belief movement.
  */
 function applyStrikeSuccess(
   state: CampaignState,
@@ -354,9 +369,6 @@ function applyStrikeSuccess(
   target: JungeStrikeTarget,
   spec: JungeStrikeMethodSpec,
 ): { state: CampaignState; removed: boolean } {
-  const delta = RELATIONSHIP_DELTA[spec.id] ?? 0;
-  const note = `${spec.label.toLowerCase()} by the Atlantis Jungen`;
-  const cycle = finiteCycle(state.cycle);
   const cause = `${spec.label} by ${heir.name} of the Atlantis Jungen`;
   let next = state;
   let removed = false;
@@ -384,55 +396,15 @@ function applyStrikeSuccess(
         next = { ...next, familyPsychiatrist: { ...next.familyPsychiatrist, hired: false } };
       }
       removed = true;
+    } else if (target.kind === 'prisoner') {
+      const prisoners = Array.isArray(next.prisoners) ? next.prisoners : [];
+      next = recordRemains(next, { name: target.name, kind: 'prisoner', cause });
+      next = { ...next, prisoners: prisoners.filter((p) => p.id !== target.id) };
+      removed = true;
+    } else if (target.kind === 'slave') {
+      next = consumeSentient(next, target.id, 'slave', cause);
+      removed = true;
     }
-  } else if (target.kind === 'citizen') {
-    const agents = Array.isArray(next.autonomousAgents) ? next.autonomousAgents : [];
-    const agent = agents.find((a) => a.id === target.id);
-    if (agent) {
-      const before = typeof agent.psyche === 'number' && Number.isFinite(agent.psyche) ? agent.psyche : 100;
-      const after = Math.max(0, before - ZERSETZUNG_TRAUMA);
-      if (after <= 0) {
-        next = recordRemains(next, { name: agent.name, kind: 'citizen', cause });
-        next = { ...next, autonomousAgents: agents.filter((a) => a.id !== target.id) };
-        next = withAsylumInmate(next, asylumInmateFor(agent.name, 'citizen', agent.id, cycle, 'Zersetzung trauma'));
-        removed = true;
-      } else {
-        next = {
-          ...next,
-          autonomousAgents: agents.map((a) =>
-            a.id === target.id ? { ...withAffinity(a, delta, note), psyche: after } : a
-          ),
-        };
-      }
-    }
-  } else if (target.kind === 'heir') {
-    const victim = next.dynasty.heirs.find((h) => h.id === target.id);
-    if (victim) {
-      const before = typeof victim.psyche === 'number' && Number.isFinite(victim.psyche) ? victim.psyche : 100;
-      const after = Math.max(0, before - ZERSETZUNG_TRAUMA);
-      if (after <= 0) {
-        next = recordRemains(next, { name: victim.name, kind: 'heir', cause });
-        next = consumeSentient(next, victim.id, 'heir');
-        next = withAsylumInmate(next, asylumInmateFor(victim.name, 'heir', victim.id, cycle, 'Zersetzung trauma', victim));
-        removed = true;
-      } else {
-        next = updateHeir(next, target.id, (h) => ({
-          ...h,
-          affinity: clampInt((typeof h.affinity === 'number' ? h.affinity : 0) + delta, -100, 100),
-          psyche: after,
-        }));
-      }
-    }
-  } else if (target.kind === 'pet' || target.kind === 'beast') {
-    const pets = Array.isArray(next.pets) ? next.pets : [];
-    next = {
-      ...next,
-      pets: pets.map((p) =>
-        p.id === target.id
-          ? { ...p, loyalty: clampInt((typeof p.loyalty === 'number' ? p.loyalty : 0) + delta, 0, 100) }
-          : p
-      ),
-    };
   }
 
   if (next.spouseState) {
@@ -446,17 +418,23 @@ function applyStrikeSuccess(
 }
 
 /**
- * The direct strike: one method from JUNGE_STRIKE_METHOD_TABLE against one
- * fair-game target, seeded per target+method. Only a graduate (Junge · Elite)
- * may strike; the coin is spent on the attempt either way. Every effect is
- * booked through the existing ledgers — darkness/heat, deeds/notoriety,
- * consumeSentient, relationship ledgers and propagandaBelief.
+ * The direct strike. Only a graduate (Junge · Elite) may strike.
+ *
+ * `method === 'zersetzung'` is the Wave 119 eleven-technique duel, handed to
+ * `resolveZersetzung` with the chosen `techniqueId` and `gangBrotherId`: its
+ * cost, seeded roll, psyche hit, humiliation, gang and walking ghost all come
+ * from the resolver (src/game/zersetzungResolver.ts). Every other method
+ * (`torture`) is still one row of JUNGE_STRIKE_METHOD_TABLE against one
+ * fair-game target, seeded per target+method: the coin is spent on the attempt
+ * either way and the effects book through the existing ledgers.
  */
 export function jungeStrike(
   campaign: CampaignState,
   heirId: string,
   targetId: string,
   method: string,
+  techniqueId: string = 'simple_sabotage',
+  gangBrotherId: string | null = null,
 ): JungeStrikeResult {
   const heir = campaign.dynasty?.heirs?.find((h) => h.id === heirId);
   if (!heir) return { state: campaign, ok: false, message: 'No such heir.' };
@@ -470,6 +448,33 @@ export function jungeStrike(
       message: `${heir.name} has not yet earned the Junge · Elite rank — the direct strike is a graduate's work.`,
     };
   }
+  if (method === 'zersetzung') {
+    // Wave 119 — the eleven-technique duel: the resolver owns cost, seed,
+    // psyche, humiliation, gang and the walking ghost. Nothing below this
+    // branch runs for Zersetzung (no second charge, no flat trauma).
+    const r = resolveZersetzung(campaign, heirId, targetId, techniqueId, { gangBrotherId });
+    if (!r.ok || !r.outcome) return { state: r.state, ok: false, message: r.message };
+    const o = r.outcome;
+    return {
+      state: r.state,
+      ok: true,
+      message: r.message,
+      outcome: {
+        targetId: o.targetId,
+        targetName: o.targetName,
+        targetKind: o.targetKind,
+        method: 'zersetzung',
+        roll: o.roll,
+        chance: o.chance,
+        success: o.success,
+        darknessDelta: o.darknessDelta,
+        heatDelta: o.heatDelta,
+        removed: o.removed,
+        zersetzung: o,
+      },
+    };
+  }
+
   const spec = (JUNGE_STRIKE_METHOD_TABLE as Record<string, JungeStrikeMethodSpec | undefined>)[
     method
   ];
@@ -509,6 +514,20 @@ export function jungeStrike(
 
   if (success) {
     next = addJungenDarkness(next, heirId, spec.darkness);
+    // Wave 118 — a landed strike seals the next unsealed rite only when the
+    // strike's own kind is that next rite, and it does so BEFORE the strike
+    // books its lethal consequence: the victim is the proof, so he must still
+    // be on the books. Once all four are sealed, or out of order, nothing seals.
+    const cur = next.dynasty.heirs.find((h) => h.id === heirId);
+    const nextRite = JUNGEN_RITE_ORDER.find((k) => cur && !sealedJungenRites(cur).includes(k));
+    if (nextRite === spec.id) {
+      const proof =
+        spec.id === 'zersetzung'
+          ? { targetId: target.id, targetName: target.name }
+          : { victimId: target.id, targetName: target.name };
+      const sealed = performJungenRite(next, heirId, spec.id as JungenMindRiteKind, proof);
+      if (sealed.ok) next = sealed.state;
+    }
     const applied = applyStrikeSuccess(next, heir, target, spec);
     next = applied.state;
     removed = applied.removed;
@@ -552,14 +571,6 @@ export function jungeStrike(
 
   if (success) {
     next = recordDeed(next, spec.deed, `${heir.name} of the Atlantis Jungen (${spec.id}) struck ${target.name}.`);
-    // A landed strike seals its own rite when it is the next rite in order.
-    if (spec.id === 'zersetzung' || spec.id === 'torture') {
-      const sealed = performJungenRite(next, heirId, spec.id as JungenMindRiteKind, {
-        targetId: target.id,
-        targetName: target.name,
-      });
-      if (sealed.ok) next = sealed.state;
-    }
   }
 
   const afterHeat = heirJungenHeat(next.dynasty.heirs.find((h) => h.id === heirId));

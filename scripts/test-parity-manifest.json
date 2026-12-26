@@ -1,16 +1,16 @@
 {
   "generatedAt": "2026-12-25",
   "baseline": {
-    "files": 283,
-    "registeredCases": 2962,
-    "assertCallsRaw": 28657,
-    "assertCallsLexical": 28657,
-    "logicalCases": 2962
+    "files": 315,
+    "registeredCases": 3351,
+    "assertCallsRaw": 32264,
+    "assertCallsLexical": 32264,
+    "logicalCases": 3351
   },
   "files": {
     "src/game/actaDiurna.test.ts": {
-      "assertCallsRaw": 268,
-      "assertCallsLexical": 268,
+      "assertCallsRaw": 286,
+      "assertCallsLexical": 286,
       "caseNames": [
         "the board repeats cityMoodLine and cityWarFooting().line verbatim",
         "the newest non-empty chronicle headline is posted with its cycle",
@@ -34,10 +34,12 @@
         "a landed Jungen strike posts a whispered fifth Acta line naming the target",
         "a failed Jungen roll adds no Acta line: the board keeps exactly the four lines it had",
         "with no Junge record the board is exactly today’s four lines",
-        "the Junge’s own chronicle act stands when it names the target; a newer act still leads"
+        "the Junge’s own chronicle act stands when it names the target; a newer act still leads",
+        "Wave 118 — Acta face carries the Jungen charge inside 56 chars and drops the 32-char prefix",
+        "Wave 118 — kind:mission board ops earn the whisper and landed Mädchen deeds leave an Acta line"
       ],
-      "logicalCaseCount": 23,
-      "registeredCaseCount": 23
+      "logicalCaseCount": 25,
+      "registeredCaseCount": 25
     },
     "src/game/actionGating.test.ts": {
       "assertCallsRaw": 57,
@@ -1053,7 +1055,7 @@
       "assertCallsLexical": 32,
       "caseNames": [
         "the artwork catalogue covers every ASSET_PATHS plate exactly once",
-        "every catalogued plate maps to a real non-empty .jpg in src/assets/images",
+        "every catalogued plate maps to a real non-empty image in src/assets/images",
         "every category is valid and populated, and plate numbers/ids are unique",
         "the catalogue matches docs/dev/artwork-gallery.md plate-for-plate",
         "every plate ships a lightweight gallery thumbnail",
@@ -1265,8 +1267,8 @@
       "registeredCaseCount": 11
     },
     "src/game/beastLabEngine.test.ts": {
-      "assertCallsRaw": 129,
-      "assertCallsLexical": 129,
+      "assertCallsRaw": 193,
+      "assertCallsLexical": 193,
       "caseNames": [
         "beasts can be armed for the arena",
         "chemical, genetic and radioactive exposure mutates a beast",
@@ -1285,10 +1287,14 @@
         "a starving Legio turns to cannibalism on enemies and civilians",
         "hashString diverges for distinct same-length keys and is stable",
         "exposure rolls hash the beast id, so same-length ids diverge",
-        "consuming a slave or spouse clears the active battle slot and spouse ledger"
+        "consuming a slave or spouse clears the active battle slot and spouse ledger",
+        "Officina Generis splice: a slave and a tamed wolf donor produce a hybrid wearing her name and the wolf stats",
+        "Officina Generis splice: a prisoner and a spectacle chimera donor yield a 120/23/5 hybrid and a prisoner remains record",
+        "Officina Generis splice refuses every invalid proof and leaves the campaign untouched",
+        "Officina Generis prices the mutagen by donor tier, classifies donors, and clamps the ethics ledger"
       ],
-      "logicalCaseCount": 18,
-      "registeredCaseCount": 18
+      "logicalCaseCount": 22,
+      "registeredCaseCount": 22
     },
     "src/game/benevolenceEngine.test.ts": {
       "assertCallsRaw": 83,
@@ -1486,6 +1492,37 @@
       ],
       "logicalCaseCount": 4,
       "registeredCaseCount": 4
+    },
+    "src/game/citadelStageSpec.test.ts": {
+      "assertCallsRaw": 164,
+      "assertCallsLexical": 164,
+      "caseNames": [
+        "three stage sites, one per act, each with its school and anchor",
+        "the Mädchen site is the Training Yard; the Junge site is the world’s shadow post",
+        "every anchor entity id is the world’s own id",
+        "all three stage marks stand on walkable citadel ground",
+        "the torture mark is the panopticon court floor, south-west of the Speculum pedestal",
+        "the camera numbers are the arena finisher’s own",
+        "the camera bounds are the walk rectangle plus one standoff, floor to overview ceiling",
+        "clampCitadelStageCamera pins every axis and returns a fresh tuple",
+        "the Amphitheatre wall is the one camera keep-out and the graph cites it",
+        "the default framing of every site is in bounds, wall-clear and the 4.4 m / 38° push-in",
+        "a clear walked azimuth is kept — a dolly, not a cut",
+        "an azimuth that would go through the Amphitheatre wall falls back to the site default",
+        "the beast / pet target height drops the push-in eye to 2.0 m",
+        "the stage camera sits inside the OrbitControls envelope and the world fov",
+        "the lighting baseline is the world’s own: exposure 1.18, sun 2.35, hemi 1.15, fog 0.012",
+        "dim: exposure 1.44, sun 0.28× / 0.20×, fog 1.75× / 2.0×, colours from the stage palette",
+        "dim leaves the snapshot untouched and scales the point lights one for one",
+        "restore returns a fresh copy of the saved snapshot, value for value",
+        "the Junge stage palette is jungenPalette.ts and holds no banned colour",
+        "the Mädchen stage palette is the strike room’s own crimson and gold",
+        "every palette value is a lowercase six-digit hex and each rig reads its own palette",
+        "the per-frame living-world writers the stage must suspend are in the world source",
+        "dimmed values stay finite and positive, and never exceed the baseline light"
+      ],
+      "logicalCaseCount": 23,
+      "registeredCaseCount": 23
     },
     "src/game/cityChronicle.test.ts": {
       "assertCallsRaw": 65,
@@ -2532,7 +2569,7 @@
         "the victory still seals First Blood with spare thumb — the rule is unchanged",
         "the victory still seals First Blood with humiliate thumb — the rule is unchanged",
         "the victory still seals First Blood with no thumb — the rule is unchanged",
-        "a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 14, ladder holds at 1/4",
+        "a second bout never re-seals First Blood: cycle stays 1, XP +40 again, bloodlust 22 → 30, ladder holds at 1/4",
         "a third ordinary bout no longer advances the ladder — Second Blood now waits for a marked bloodRite:2 bout",
         "a win over a female Unterkind narrates the honest non-seal: First Blood still awaits",
         "a defeat narrates no seal, no heir XP and does not promise the ladder",
@@ -2558,8 +2595,8 @@
       "registeredCaseCount": 6
     },
     "src/game/gamedevWaveGate.test.ts": {
-      "assertCallsRaw": 95,
-      "assertCallsLexical": 95,
+      "assertCallsRaw": 98,
+      "assertCallsLexical": 98,
       "caseNames": [
         "expanded review wave fails closed when seats are missing",
         "wave 74 review waves require all eighteen seats and fail closed",
@@ -2572,6 +2609,7 @@
         "historical review waves keep their ten-seat roster",
         "legacy implementation waves keep present-file validation",
         "an implementation wave declares itself and validates its present reports",
+        "an implementation wave does not validate a 00-brief.md as a seat report",
         "duplicate Wave-2 task titles fail in an expanded wave",
         "report contract: headings-only stub fails naming H1, Unverified, footer and evidence anchor",
         "report contract: each single-clause removal fails exactly once",
@@ -2580,8 +2618,8 @@
         "report contract: historical waves 87 and 91 still pass",
         "report contract: line count outside 150–250 warns but does not fail"
       ],
-      "logicalCaseCount": 18,
-      "registeredCaseCount": 18
+      "logicalCaseCount": 19,
+      "registeredCaseCount": 19
     },
     "src/game/gladiatorRewards.test.ts": {
       "assertCallsRaw": 35,
@@ -2597,6 +2635,19 @@
       ],
       "logicalCaseCount": 7,
       "registeredCaseCount": 7
+    },
+    "src/game/heirBirthPreview.test.ts": {
+      "assertCallsRaw": 40,
+      "assertCallsLexical": 40,
+      "caseNames": [
+        "the suggestion sex follows the birth ordinal after an heir leaves the roster",
+        "previewSonMind before the first daughter equals the son actually born under that Focus",
+        "sonOrdinal stays on the next son: daughter next is ordinal + 1, son next is the next ordinal",
+        "the suggest buttons use the birth-ordinal helper and no roster-length parity",
+        "the birth bar is the next son at birth and says so after a daughter comes first"
+      ],
+      "logicalCaseCount": 5,
+      "registeredCaseCount": 5
     },
     "src/game/heirInteractions.test.ts": {
       "assertCallsRaw": 36,
@@ -2785,8 +2836,8 @@
       "registeredCaseCount": 9
     },
     "src/game/jungeFairGame.test.ts": {
-      "assertCallsRaw": 97,
-      "assertCallsLexical": 97,
+      "assertCallsRaw": 115,
+      "assertCallsLexical": 115,
       "caseNames": [
         "rollJungeDarkness: seeded 6–12, deterministic, applied through addJungenDarkness",
         "rollJungeDarkness refuses an unenrolled or unknown heir without touching state",
@@ -2797,18 +2848,103 @@
         "jungeStrike: torture lands on a citizen — the victim is booked into the remains ledger",
         "jungeStrike: a slipped torture spends the coin and books fail heat only",
         "jungeStrike: zersetzung lands on a sibling — the bond falls, nothing is removed",
-        "jungeStrike: zersetzung lands — propagandaBelief moves and the citizen's affinity falls",
+        "jungeStrike: zersetzung lands — psyche, humiliation and belief move; no flat 40 remains",
         "jungeStrike: torture lands on the consort — grievance climbs and the mood re-reads",
-        "jungeStrike: zersetzung lands on a pet — loyalty falls, the pet survives",
+        "jungeStrike: zersetzung is mind-only — a pet is refused and nothing moves",
         "the family psychiatrist is fair game only while hired; torture breaks her will, not her life",
         "jungeStrike operations survive save normalization"
       ],
       "logicalCaseCount": 14,
       "registeredCaseCount": 14
     },
+    "src/game/jungenAudio.test.ts": {
+      "assertCallsRaw": 103,
+      "assertCallsLexical": 103,
+      "caseNames": [
+        "the five doctrine tiers: boundary readings pick the right tier",
+        "the tier labels are the doctrine names, low to high",
+        "the drone labels match the darkness meter tier labels at their own thresholds",
+        "darkness is clamped 0–100 and garbage reads as Shadowless",
+        "Seized is the only tier with the 41.2 Hz sub and the companion minor second starts at Cunning",
+        "the meter can be heard: root falls, gain and tremolo rise, the filter closes",
+        "ten recipes: eight one-shot cues and two loops, keyed by every sound",
+        "every one-shot fits the budget: at most 2450 ms and 5 layers; the seizure is the longest",
+        "the two loops stay within 4 layers and the contract allows exactly two continuous graphs",
+        "only ledge, seizure and strike duck the music, all inside the safe ranges",
+        "the audio limits are pinned: 2450 ms, 5 one-shot layers, 4 loop layers, 2 graphs, 250 ms ramp",
+        "ledge crossed: 84 → 85 fires; darkness is rounded first",
+        "ledge crossed: already at 85 does not re-fire, and 80 → 84 is not yet",
+        "ledge crossed: a darkness drop is never a crossing",
+        "ledge crossed: only an enrolled Junge who was already enrolled can cross",
+        "ledge crossed: one of several heirs crossing is enough; malformed states are safe",
+        "seizure cues: a fresh kind:seizure operation is reported once with the heir name",
+        "seizure cues: a ledger entry already present before the change is not new",
+        "seizure cues: other operation kinds (rite, strike, treat) never trigger the sting",
+        "seizure cues: new seizures across heirs come in heir order, duplicate ids report once",
+        "seizure cues: missing ledgers, missing jungen and empty states are safe",
+        "mission cue map: the five events resolve and an unknown event backfires quietly",
+        "the audio engine exposes playJungenCue and a headless call is a silent no-op",
+        "audio.ts playJungenCue: muting, context guard, 50 ms throttle and all eight one-shot branches",
+        "App.tsx wires the four seams: roll, ledge after roll and strike, strike slip, cycle seizure",
+        "the strike branch no longer plays the Mädchen wax-seal stamp"
+      ],
+      "logicalCaseCount": 26,
+      "registeredCaseCount": 26
+    },
+    "src/game/jungenAudio132.test.ts": {
+      "assertCallsRaw": 85,
+      "assertCallsLexical": 85,
+      "caseNames": [
+        "jungenAmbientDarkness reads the darkest enrolled son, or null when nobody is enrolled",
+        "the drone table still tracks the five doctrine meter thresholds",
+        "a drone target waits for a context: setJungenDarknessDrone never unlocks audio by itself",
+        "the Dark tier builds root + companion + tremolo through a lowpass at the tier gain",
+        "a tier change rebuilds, the same tier does not, and null stops every voice",
+        "Shadowless is audible and Seized adds the 41.2 Hz sub under the minor second",
+        "mute stops the drone, a target set while muted stays silent, unmute builds it in the same context",
+        "App maps every board event through jungenMissionCueFor and the handlers call its cue player",
+        "the board raises select from both pickers and the cue prop is threaded through every layer",
+        "PolityView sounds the drone only on the lineage/family tab and stops it on leaving or unmount"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/jungenAudio133.test.ts": {
+      "assertCallsRaw": 104,
+      "assertCallsLexical": 104,
+      "caseNames": [
+        "the murmur recipe is the Wave 115 brief: breath, held breath and three syllables",
+        "jungenMurmurSyllable walks the three band-passes and jungenMurmurGapMs stays inside 4–9 s",
+        "setJungenMurmur never unlocks audio by itself: a context picks the wanted murmur up later",
+        "the murmur graph: looping 420 Hz breath with a drifting LFO, held breath 58 + 61.7, 1.8 s fade in",
+        "a syllable is a band-passed voice every 4–9 s, one at a time, from 300 → 520 → 760 Hz",
+        "mute silences the murmur, unmute rebuilds it, and a stop fades out over 1.2 s with no timer left",
+        "the Umbra post is the murmur surface: the world view starts it on selection and stops it on unmount; the Polity panel never calls it",
+        "the audio engine exposes the murmur hooks the contract asks for (source structure)"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
+    "src/game/jungenBelief128.test.ts": {
+      "assertCallsRaw": 80,
+      "assertCallsLexical": 80,
+      "caseNames": [
+        "the doctrine scale: 1 + max(0, darkness - 10) x 0.003, clamped and safe",
+        "scaleJungenBeliefMove: exact at scale 1, rounds up above ten, sign kept, untouched axes stay absent",
+        "zersetzungBeliefNote: the moved axes first, then the erosion, and unchanged when nothing moved",
+        "darkness 0 and 10 keep the authored technique exactly: scale 1, erosion 8, trust -1",
+        "darkness 80 scales the same strike: 8 -> 10 erosion, trust -1 -> -2, the receipt says so, the rite proof stores 10",
+        "darkness 80 character_assassination: erosion 24 -> 29, trust -3 and resentment +3",
+        "a slipped strike carries no belief line, no beliefNote and no belief move",
+        "the gang +25% multiplies on top of the darkness scale and leaves beliefScale as the solo scale",
+        "the elite who sealed the four rites strikes at darkness 65 and scale 1.165"
+      ],
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
+    },
     "src/game/jungenBoardUi.test.ts": {
-      "assertCallsRaw": 164,
-      "assertCallsLexical": 164,
+      "assertCallsRaw": 172,
+      "assertCallsLexical": 172,
       "caseNames": [
         "strikeTargetKindLabel maps every engine target kind, with a Citizen fallback",
         "strikeTargetDetail prefers an explicit detail and otherwise falls back to target.kind",
@@ -2825,22 +2961,23 @@
         "jungenBoardView reports boardDrawn once ensureJungenMissionBoard writes the cycle",
         "outbidJungenMission moves the sweetened petition to the head of the view",
         "defaultJungenMissionMethods starts every target on talk and returns a fresh map each call",
-        "resolveJungenMission attaches the engine resolution and marks the offer answered"
+        "resolveJungenMission attaches the engine resolution and marks the offer answered",
+        "jungenBoardView prints the expected net for every target×method row and reads heat for the lock"
       ],
-      "logicalCaseCount": 16,
-      "registeredCaseCount": 16
+      "logicalCaseCount": 17,
+      "registeredCaseCount": 17
     },
     "src/game/jungenCareer.test.ts": {
-      "assertCallsRaw": 60,
-      "assertCallsLexical": 60,
+      "assertCallsRaw": 65,
+      "assertCallsLexical": 65,
       "caseNames": [
         "normalizeJungenRecord round-trips the mission board and drops a malformed one",
         "an answered petition stays answered after a reload",
         "the four rites are sealed in order; graduation needs four drills and all four rites",
         "the psychiatrist needs a hire, sits once per cycle and still stops at four sessions",
         "a landed torture kills through the sentient ledger and the consort grieves +15",
-        "a landed zersetzung leaves trauma and the consort grieves +6",
-        "the darkness die may be rolled again in the same cycle, and a target struck only once",
+        "a landed zersetzung takes 8 psyche and 6 humiliation, and the consort grieves +6",
+        "the darkness die may be rolled again in the same cycle; torture after a zersetzung is refused",
         "the gang takes at most four brothers and refuses a fifth",
         "a seizure commits the broken citizen to the Asylum and unhires the psychiatrist",
         "forged and legacy Jungen saves: a graduate below four drills is refused, a legacy graduate keeps his mark"
@@ -2848,9 +2985,41 @@
       "logicalCaseCount": 10,
       "registeredCaseCount": 10
     },
+    "src/game/jungenDarkness129.test.ts": {
+      "assertCallsRaw": 72,
+      "assertCallsLexical": 72,
+      "caseNames": [
+        "darkness ten or lower leaves the interrogation yield exactly as authored",
+        "each point above ten adds one and a half parts in a thousand, capped at 100 darkness",
+        "the yield is rounded to the whole point it moves",
+        "walking the rites: darkness 30 scales a 40-point interrogation to 41 and says so",
+        "darkness 65 scales a 40-point interrogation to 43 (x1.083) and reads the scale before +15",
+        "an unscaled interrogation at darkness 10 still speaks the plain sentence",
+        "the save round-trip keeps the scaled yield, its base and its scale; a legacy record survives",
+        "the Zersetzung picker prints the scaled erosion and belief move for this Junge",
+        "the belief label lists the scaled axes, keeps sign, and says unchanged for no belief",
+        "the panel chooses the line by this heir’s darkness (source wiring)"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/jungenDigest146.test.ts": {
+      "assertCallsRaw": 44,
+      "assertCallsLexical": 44,
+      "caseNames": [
+        "persistCycleDigest files the built digest on the campaign without mutating next",
+        "normalizeSettledCycleDigest rejects junk and bounds the record",
+        "a legacy campaign without a digest normalises to null, never undefined",
+        "the reopen button is rendered from the panel only when a same-cycle digest and handler exist",
+        "the source wires the digest through App, PolityView and the Jungen ledger panel",
+        "the save map normalises lastCycleDigest through the dedicated normaliser"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
+    },
     "src/game/jungenEngine.test.ts": {
-      "assertCallsRaw": 129,
-      "assertCallsLexical": 129,
+      "assertCallsRaw": 133,
+      "assertCallsLexical": 133,
       "caseNames": [
         "the Jungen gate takes a son of intellect and cunning at exactly 16",
         "a daughter is refused the Jungen however sharp her mind",
@@ -2867,9 +3036,129 @@
       "logicalCaseCount": 11,
       "registeredCaseCount": 11
     },
+    "src/game/jungenEugenicsGuard.test.ts": {
+      "assertCallsRaw": 45,
+      "assertCallsLexical": 45,
+      "caseNames": [
+        "the Trait Standard lists the unfit but never the enrolled Junge",
+        "terminateUnfitHeir refuses a sealed Junge and leaves the state by reference",
+        "enslaveUnfitHeir refuses a sealed Junge — no slave, no organic plant, no coin",
+        "terminateUnfitLineage purges the unfit and leaves the sealed Junge standing",
+        "sentenceUnfitToOrphanage does not brand a sealed Junge UNTERKIND",
+        "a graduated Junge · Elite stays sealed — the school holds him still",
+        "a boy the school has not taken is still judged by the standard",
+        "the Trait Standard UI says SEALED — Concilium Umbrae for an enrolled Junge"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
+    "src/game/jungenGroundwork197.test.ts": {
+      "assertCallsRaw": 47,
+      "assertCallsLexical": 47,
+      "caseNames": [
+        "one action costs 12 DA, adds +8% to the target, and leaves the other target alone",
+        "the cap is two steps per target: the third refusal is free and returns the campaign by reference",
+        "the cap is per target and a fresh cycle resets the count",
+        "a poor purse refuses the action with the price and the balance, without changing the state",
+        "unknown mission and unknown target are refused without touching a frozen campaign",
+        "the chance helper is the only source: expectedNet takes extraChance without guessing",
+        "Wave 197 — save normalisation keeps the groundwork counts and clamps them to 0..2"
+      ],
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
+    },
+    "src/game/jungenHeatBill.test.ts": {
+      "assertCallsRaw": 60,
+      "assertCallsLexical": 60,
+      "caseNames": [
+        "the constants and the jungeHeatBill line: 40 free, the rest is the bill",
+        "the psychiatrist charges 25 DA: a purse of 25 pays and becomes 0",
+        "a purse of 24 refuses whole: same state, no session, no darkness move",
+        "one session per cycle: the second call refuses and charges nothing more",
+        "settleJungenHeat: heat 100 with 200 DA bills 60, cools to 90",
+        "heat under the allowance: 30 cools to 20 and charges nothing",
+        "an empty purse is not a debt: heat 100 with 5 DA charges the 5 and floors at 0",
+        "two hot Junge share one purse: the bill is the sum and the purse caps it",
+        "a house with no heat returns the same state object",
+        "advanceGlobalCycle charges the hot Junge exactly 60 DA more than the cold one",
+        "advanceGlobalCycle cools low heat by 10 without charging a DA",
+        "the panel shows the fee, the heat meter, the projected bill and the shortfall"
+      ],
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
+    },
+    "src/game/jungenHeatShare136.test.ts": {
+      "assertCallsRaw": 46,
+      "assertCallsLexical": 46,
+      "caseNames": [
+        "splitJungenHeatCharge shares a short purse by bill, not by heir order",
+        "ties for the last DA go to the earlier heir, deterministically",
+        "a purse at or above the total billed charges every son his whole bill and no more",
+        "malformed input is treated as zero rather than a negative or NaN share",
+        "for every short purse the shares are whole, never over a bill, and add up to the charge",
+        "settleJungenHeat pays a short purse 26/4 for bills 60/10 where heir order paid 30/0",
+        "a three-son short purse is shared 20/7/3 for bills 60/20/10 with 30 DA in the purse",
+        "a son whose heat is under the allowance has a zero bill, takes no share and still cools",
+        "the ledger totals and the returned message are unchanged by the share rule",
+        "settleJungenHeat routes the shares through splitJungenHeatCharge (no heir-order counter left)"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/jungenInterrogation131.test.ts": {
+      "assertCallsRaw": 53,
+      "assertCallsLexical": 53,
+      "caseNames": [
+        "the picker label prints the scaled yield with its base and darkness factor",
+        "the booked label reads the sealed record, never the Junge's current darkness",
+        "the interrogation prisoner option prints the scaled yield this Junge books",
+        "the sealed interrogation books 41 at darkness 30 and the dossier shows yield, base and factor",
+        "darkness ten leaves the prisoner option plain and the yield line shows a factor of one",
+        "a legacy interrogation record without audit fields still shows the booked yield on the dossier",
+        "the booked yield, its base and factor survive the save round-trip",
+        "the Jungen panel wires both labels at the option, the yield line and the dossier"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
+    "src/game/jungenLedger134.test.ts": {
+      "assertCallsRaw": 57,
+      "assertCallsLexical": 57,
+      "caseNames": [
+        "the heat line is the sentence settleJungenHeat returns",
+        "the psychiatrist line names the fee in DA and the session count",
+        "settleJungenHeat writes the cycle ledger with the billed charged and cooled figures",
+        "a clean house is returned by reference and gains no ledger",
+        "advanceGlobalCycle files the bill under the new cycle and the digest prints it",
+        "a ledger from an older cycle is not printed",
+        "treatJungeDarkness files the fee under the cycle about to close and a second session accumulates",
+        "fee and heat share one digest when the cycle closes",
+        "the ledger survives a save round-trip and malformed entries are repaired",
+        "the digest component calls both line helpers over the persisted ledger"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/jungenLedger135.test.ts": {
+      "assertCallsRaw": 54,
+      "assertCallsLexical": 54,
+      "caseNames": [
+        "settleJungenHeat shares the charged purse son by son, pro-rata by bill",
+        "a son with no heat is left out of the ledger while the totals still add up",
+        "the psychiatrist fee is carried son by son and accumulates across sons",
+        "the settle after a treatment merges the fee and the heat into one son line",
+        "jungenLedgerSonLine speaks for one son in the ledger wording",
+        "jungenLedgerActaLine is printed only while the ledger owns the current cycle",
+        "actaDiurnaBoard prints the shadow ledger as the fifth line and its heaviest share as the sixth",
+        "normalizeJungenCycleLedger keeps the sons and repairs malformed entries",
+        "the Jungen panel prints the shadow ledger totals and each son line"
+      ],
+      "logicalCaseCount": 9,
+      "registeredCaseCount": 9
+    },
     "src/game/jungenMissionBoard.test.ts": {
-      "assertCallsRaw": 171,
-      "assertCallsLexical": 171,
+      "assertCallsRaw": 200,
+      "assertCallsLexical": 200,
       "caseNames": [
         "the lock ladder: a non-Junge and a non-graduate draw nothing; a Junge · Elite draws four petitions",
         "the board is deterministic, pure and redrawn by cycle",
@@ -2885,30 +3174,39 @@
         "silence rubs heat off the deed; the heat ledger itself never exceeds 100",
         "a council-rival petition lowers that rival faction's influence on the existing ledger",
         "escalation — the extra wickedness beyond the letter of the errand — books extra darkness, heat and a torture deed",
-        "a patron with no citizen record books favour on the board's fallback ledger; rewards read as one plain line"
+        "a patron with no citizen record prints no favour at all (the phantom favour is dropped, not parked); rewards read as one plain line",
+        "expected net: every method row is within 10% of the mean across the resolve spine (12..34)",
+        "heat binds the board at 80 and a new cycle cools it by 8",
+        "keep_post cuts the shortfall to the leader (never below 1 DA)",
+        "indulgence pays charity when the board is redrawn; blind_eye cools settlement heat",
+        "destroy character no longer zero-cost dominant: its 24 DA fee is charged up front and the first-try sweep is not free"
       ],
-      "logicalCaseCount": 15,
-      "registeredCaseCount": 15
+      "logicalCaseCount": 20,
+      "registeredCaseCount": 20
     },
     "src/game/jungenOperations.test.ts": {
-      "assertCallsRaw": 94,
-      "assertCallsLexical": 94,
+      "assertCallsRaw": 167,
+      "assertCallsLexical": 167,
       "caseNames": [
         "the dosing table holds exactly the three vices with the documented rites and numbers",
-        "each dose consumes one stock of its own substance and books its rite, bonus and cycle",
-        "the darkness bonus is clamped to the meter and the dose still spends its stock",
+        "each dose consumes one stock, writes a pending ledger entry, and leaves darkness for its rite",
+        "consuming a dose at the darkness ceiling clamps to 100 and still records the full bonus",
         "one dose per Junge per cycle: the second of the cycle is refused, the next cycle opens again",
         "a dose given to one Junge does not gate his brother in the same cycle",
-        "Nectar and Soma book their psyche and dependence side effects; Dust books psyche and ethical debt",
+        "Nectar and Soma book their psyche and dependence side effects at purchase; Dust books psyche and ethical debt",
         "psyche, dependence and ethical debt are clamped to their bounds and the ledger records only what was applied",
         "an unknown substance — including the dropped morphia — is refused and spends nothing",
         "a boy who is not of the Jungen — or no heir at all — is refused",
         "no stock refuses the dose before any state changes",
         "the dose costs the substance price × current darkness / 20 in dinarii",
-        "a graduated Junge is still of the Jungen and may be dosed"
+        "a graduated Junge has no rite left to spend a dose on, so the tray refuses him",
+        "a rite already sealed cannot spend a dose, so its substance is refused while an open rite is still dosed",
+        "no office gate: any office may dose a Junge when stock and the rites allow it",
+        "a dose is pending until its named rite: consuming books the darkness once, stamps consumedCycle, and is idempotent",
+        "a pending dose blocks a second dose for the same rite in a later cycle, while another rite is still open"
       ],
-      "logicalCaseCount": 12,
-      "registeredCaseCount": 12
+      "logicalCaseCount": 16,
+      "registeredCaseCount": 16
     },
     "src/game/jungenPalette.test.ts": {
       "assertCallsRaw": 139,
@@ -2931,6 +3229,69 @@
       "logicalCaseCount": 13,
       "registeredCaseCount": 13
     },
+    "src/game/jungenProof118.test.ts": {
+      "assertCallsRaw": 163,
+      "assertCallsLexical": 163,
+      "caseNames": [
+        "Wave 118 — a rite without live proof is refused; nothing falls back to the heir",
+        "Wave 118 — the four rites seal on live proof and the splice is a real Officina hybrid",
+        "Wave 118 — a landed strike seals only the next unsealed rite, before the victim is spent",
+        "Wave 118 — a seizure seals Zersetzung or torture through the victim it breaks",
+        "Wave 118 — the cells join the torture pool while Zersetzung stays mind-only",
+        "Wave 118 — two sons at the ceiling do not both break the same victim",
+        "Wave 118 — the save keeps the strike method, the gang cap and the splice subject kind"
+      ],
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
+    },
+    "src/game/jungenShare137.test.ts": {
+      "assertCallsRaw": 45,
+      "assertCallsLexical": 45,
+      "caseNames": [
+        "the heaviest share is the son charged the most, named by his own name",
+        "a short purse names the son whose share was cut most, with the charged and billed figures",
+        "ties fall to the larger bill, then to the earlier heir in the ledger",
+        "no ledger, a stale cycle, or sons without a heat bill yield no line",
+        "a missing heir record falls back to the son id and names are trimmed",
+        "malformed charged and billed counts are floored and never negative",
+        "the cycle digest prints one named line per son after the total bill",
+        "a stale or absent ledger adds no son line to the digest",
+        "the Acta Diurna board carries the share line as its sixth line after the ledger line",
+        "the digest and the Acta board name the same heaviest shareholder, and the wiring is in source"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/jungenShare138.test.ts": {
+      "assertCallsRaw": 54,
+      "assertCallsLexical": 54,
+      "caseNames": [
+        "the share subject names the same heaviest son as the line, with charged and billed figures",
+        "the subject falls back to the heir id and keeps the ledger tie order",
+        "the face line is the share in a face-sized voice, and null when no share is named",
+        "actaDiurnaInscription cuts a fourth line only when this cycle names a heaviest shareholder",
+        "a long share name is clipped at a word boundary and never overruns the face",
+        "the bronze painter gained a compact four-line layout and kept the three-line one",
+        "the inscription source wires the share face line and the panel source carries the share text",
+        "the Jungen ledger panel renders the heaviest-share line for this cycle only (SSR)"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
+    "src/game/jungenShare139.test.ts": {
+      "assertCallsRaw": 27,
+      "assertCallsLexical": 27,
+      "caseNames": [
+        "the digest prints the heaviest-share sentence after the bill and the per-son lines",
+        "a short purse still names the heaviest shareholder in the digest",
+        "a tie keeps ledger order and the digest prints that same name once",
+        "no ledger, a stale ledger or a fee-only ledger adds no heaviest-share note",
+        "an unpaid bill (zero charged) is still named in the digest",
+        "the digest wiring keeps the share note after the per-son loop"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
+    },
     "src/game/jungenStage.test.ts": {
       "assertCallsRaw": 51,
       "assertCallsLexical": 51,
@@ -2944,8 +3305,8 @@
       "registeredCaseCount": 4
     },
     "src/game/jungenStory.test.ts": {
-      "assertCallsRaw": 94,
-      "assertCallsLexical": 94,
+      "assertCallsRaw": 192,
+      "assertCallsLexical": 192,
       "caseNames": [
         "the darkness meter keeps the doctrine’s five labels at exact thresholds",
         "an empty house falls back deterministically to the standing post and the waiting line",
@@ -2956,14 +3317,20 @@
         "the newest landed strike across the house wins, not the latest failed one",
         "a real jungeStrike: a landed blow reaches the Acta and a failed roll adds nothing",
         "the world view reads the Umbra dossier from the story module — no literal paragraph",
-        "malformed Jungen data never throws or prints undefined"
+        "malformed Jungen data never throws or prints undefined",
+        "Wave 118 — the Acta face carries the Jungen charge in 43 chars and never clips",
+        "Wave 118 — kind:mission board ops earn the whisper; failed or unknown ones add nothing",
+        "Wave 118 — a landed Mädchen deed leaves an Acta line; other schools, failed rolls and other kinds do not",
+        "Wave 118 — Vellus says what the school did: authored lines for Junge and Mädchen states",
+        "Wave 118 — the heir dossier badge and description tell Mädchen and Jungen apart",
+        "Wave 118 — one printed receipt per landed deed with its belief delta, refused on a failed roll"
       ],
-      "logicalCaseCount": 10,
-      "registeredCaseCount": 10
+      "logicalCaseCount": 16,
+      "registeredCaseCount": 16
     },
     "src/game/jungenUi.test.ts": {
-      "assertCallsRaw": 78,
-      "assertCallsLexical": 78,
+      "assertCallsRaw": 170,
+      "assertCallsLexical": 170,
       "caseNames": [
         "the panel renders four ordered rites with rise values and a next-rite button for the first one",
         "sealing a rite flips its span to sealed and moves the next-rite button along",
@@ -2972,7 +3339,48 @@
         "the dosing tray renders three substances, their cost, and closes after a dose",
         "the mission board renders for a graduate, locks the fresh Junge, and shows answered petitions",
         "the Shadow Palette lists readable target kinds, only the two Junge blades, and the dice stay open to any enrolled Junge",
-        "the stale Jungen copy is gone: five methods no longer promised, no psychiatrist “himself”, two blades per school"
+        "the stale Jungen copy is gone: five methods no longer promised, no psychiatrist “himself”, two blades per school",
+        "the Zersetzung select lists all eleven techniques with cost, chance, psyche and humiliation, defaulting to simple_sabotage, and the gang call lists only the heir’s own gang",
+        "a Zersetzung click carries the chosen technique and gang brother, other blades carry nothing, and App gives both to jungeStrike",
+        "the Zersetzung duel labels its stage: App passes the resolver’s technique and the dynasty’s gang name, and the banner hooks are conditional",
+        "the walking-ghost ending reaches the stage: App passes ghost and humiliationAfter from the duel, and the banner chip is guarded",
+        "the next rite asks for live proof: the picker names a target and gates the button; splicing adds donor, subject and mutagen"
+      ],
+      "logicalCaseCount": 13,
+      "registeredCaseCount": 13
+    },
+    "src/game/jungenZersetzung119.test.ts": {
+      "assertCallsRaw": 233,
+      "assertCallsLexical": 233,
+      "caseNames": [
+        "the 4-arg jungeStrike is simple_sabotage: its price, its seed, 8 psyche, 6 humiliation and trust -1",
+        "each technique prices its own cost, chance, psyche and humiliation; dead_bird moves fear and resentment, not trust",
+        "a slipped zersetzung spends its price and books fail heat; the mind, the ledger and the deed do not move",
+        "the school may work a target twice per cycle: the third attempt is refused and the next cycle resets",
+        "a gang brother adds +25% erosion and +2 turns and takes a share of the darkness; an outsider is refused",
+        "humiliation 100 with psyche 0 leaves a walking ghost on the roster, inert and refused",
+        "psyche 0 below humiliation 100 is removed to the Asylum and leaves a body on the remains ledger",
+        "the Elite gate and the enrolment guard still refuse before the resolver is consulted",
+        "Zersetzung is mind-only: pet, beast, spouse, psychiatrist, prisoner and slave are refused by reference",
+        "an unknown technique or a thin purse is refused without moving the state",
+        "ZERSETZUNG_ROUND_TECHNIQUES exposes all eleven rows with their own price, chance, psyche and humiliation",
+        "torture is untouched: old seed, old price, no resolver outcome, and the victim is removed"
+      ],
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
+    },
+    "src/game/jungenZersetzung120.test.ts": {
+      "assertCallsRaw": 125,
+      "assertCallsLexical": 125,
+      "caseNames": [
+        "F9 — resolveZersetzung refuses an enrolled non-graduate by reference with the Junge · Elite wording, before technique or coin",
+        "F8 — legacy graduate with a gang brother: the strike books 28 darkness (10 + auto-sealed rite 18), the brother takes 3 not 7, the striker keeps 28",
+        "F8 — a sealed Elite with a gang brother still splits 10 into 3, unchanged",
+        "the per-target cap is school-wide: heir A spends both attempts, graduated heir B is refused 2 times this cycle by reference, a fresh target still lands",
+        "refusals cost no coin and return the state by reference: pet, unknown technique, thin purse and a brother outside the gang",
+        "Wave 121 F4 — striker at 100 darkness is awarded 0: the called brother takes 0 and his darkness does not move (no phantom +1)",
+        "Wave 121 F4 — near the cap the brother takes the rounded quarter of the award actually given: 95 awards 5 -> 1, 99 awards 1 -> 0",
+        "Wave 121 F4 — a full reward still pays 3: an uncapped striker is awarded 10 and the brother takes round(10 x 0.25) = 3"
       ],
       "logicalCaseCount": 8,
       "registeredCaseCount": 8
@@ -3278,7 +3686,7 @@
         "the full settlement path seals Second Blood when the bout carries bloodRite:2",
         "Third Blood seals only on a bloodRite:3 bout slay; a beast-only or single-Unterkind slay never does, and drills alone still cannot graduate her",
         "a pre-rites graduate stays Elite and is not sent back down the blood ladder",
-        "a win over a female Unterkind eases bloodlust but cannot open First Blood or count a rite",
+        "a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite",
         "W2-MADCHEN-FIRSTBLOOD-01: the resolver refuses with a reason when nobody is enrolled, even if an Unterkind is waiting",
         "W2-MADCHEN-FIRSTBLOOD-01: an enrolled request wins, else the least-advanced girl goes, Elite only when no unfinished girl remains",
         "W2-MADCHEN-FIRSTBLOOD-01: the card is disabled without a Mädchen, names the resolved girl, and the launcher refuses before any fighter is built",
@@ -3305,15 +3713,15 @@
         "graduation pays +30 DA and +5 arena glory only after all four bloods, exactly once",
         "every graduate earns the full purse and glory when several finish together",
         "a graduated Mädchen adds +8 combat power, otherwise none",
-        "a legacy drill count alone never graduates her",
-        "any one discipline at level four opens graduation, chosen per cycle"
+        "four drill cycles and four sealed bloods graduate her; neither alone does",
+        "the chosen discipline is a boon, not the gate: four cycles of any focus plus the bloods graduate her"
       ],
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
     },
     "src/game/madchenExecutions.test.ts": {
-      "assertCallsRaw": 88,
-      "assertCallsLexical": 88,
+      "assertCallsRaw": 97,
+      "assertCallsLexical": 97,
       "caseNames": [
         "the execution ladder prices the three classes, and the girl is never her own target",
         "the bloodlust gate: a citizen is refused at 29 bloodlust and allowed at 30",
@@ -3325,10 +3733,11 @@
         "the consort is fair game as family: a successful execution clears the marriage",
         "a girl without First Blood is refused even at 100 bloodlust",
         "an unenrolled or unknown girl and an unknown target are refused with honest reasons",
-        "rollMadchenBloodlust adds the injected 6..12 die and leaves training and graduation untouched"
+        "rollMadchenBloodlust adds the injected 6..12 die and leaves training and graduation untouched",
+        "W2: a landed humiliation moves the city belief and prints its receipt; a failed strike moves nothing"
       ],
-      "logicalCaseCount": 11,
-      "registeredCaseCount": 11
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
     },
     "src/game/madchenFairGame.test.ts": {
       "assertCallsRaw": 96,
@@ -3391,10 +3800,10 @@
       "registeredCaseCount": 16
     },
     "src/game/madchenOperations.test.ts": {
-      "assertCallsRaw": 266,
-      "assertCallsLexical": 266,
+      "assertCallsRaw": 279,
+      "assertCallsLexical": 279,
       "caseNames": [
-        "a Mädchen victory draws first blood once at +22, later wins ease it by −8, and satiation floors at 0",
+        "a Mädchen victory draws first blood once at +22, later wins feed it by +8, and bloodlust caps at 100",
         "the quiet ladder requires graduation, first blood, a prior sabotage and a prior bombing",
         "every rung is priced in bloodlust: 15 sabotage, 25 bombing, 40 assassination",
         "heat cools 8 per cycle: the 80 lock is a rest beat, not a sentence",
@@ -3407,6 +3816,7 @@
         "first blood is a full 15-second show for every Mädchen, not a 7.8s execution",
         "DARK-87-02: the assassination copy and the ledger agree on +10 notoriety, never +25",
         "E2: the four hell ops append after assassination at frozen prices and need no ladder",
+        "W2: the odds climb above the rung price with bloodlust, cool with heat, and the fence purse is printed per rung",
         "E2: the shared heat lock 80 gates every hell op",
         "E2: the new ops land their frozen nation deltas, coin, heat and hell notoriety on success",
         "E2: a failed hell op burns its coin and adds 14 heat, but leaves hell notoriety and the city untouched",
@@ -3415,12 +3825,12 @@
         "E3: the familicide gate needs Berserk (≥95) + a failing keeper, and refuses the Imperator, legitimate heirs and herself",
         "E3: covert familicide removes a bastard or the consort — +25 notoriety, +20 heat, −20 ethics, −10 standing, +10 fear, deed + Acta"
       ],
-      "logicalCaseCount": 20,
-      "registeredCaseCount": 20
+      "logicalCaseCount": 21,
+      "registeredCaseCount": 21
     },
     "src/game/madchenRampage.test.ts": {
-      "assertCallsRaw": 22,
-      "assertCallsLexical": 22,
+      "assertCallsRaw": 30,
+      "assertCallsLexical": 30,
       "caseNames": [
         "an eligible girl at ≥90 with rites 1–3 rampages once and graduates to the Fourth Blood",
         "the rampage does not fire below 90 bloodlust",
@@ -3428,10 +3838,11 @@
         "an already-graduated girl never rampages",
         "victim consequences are applied: suspicion, heat, deeds, and household victims are slain or humiliated",
         "the rampage is deterministic for a fixed campaign and roll",
-        "stepMadchenRampage returns only the resulting state (the pipeline form)"
+        "stepMadchenRampage returns only the resulting state (the pipeline form)",
+        "a fourth blood sealed before four drill cycles waits for training: no Elite mark, no purse until the fourth drill"
       ],
-      "logicalCaseCount": 7,
-      "registeredCaseCount": 7
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
     },
     "src/game/madchenStrikeCine.test.ts": {
       "assertCallsRaw": 36,
@@ -3454,7 +3865,7 @@
         "enrolment seeds all four disciplines at zero and old saves read zero",
         "the discipline normalizer clamps garbage into integers from zero to four",
         "one chosen discipline advances per cycle and the cap is four",
-        "discipline completion and the graduation gate need one level four plus all four bloods",
+        "the Elite gate is four drill cycles plus all four sealed bloods, not a maxed discipline",
         "the gladius boon adds an effective combat level for every two levels",
         "the silence boon adds one percent operation chance per level",
         "venom and beastmastery boons unlock at level one",
@@ -3563,6 +3974,36 @@
       ],
       "logicalCaseCount": 2,
       "registeredCaseCount": 2
+    },
+    "src/game/missionAudio.test.ts": {
+      "assertCallsRaw": 135,
+      "assertCallsLexical": 135,
+      "caseNames": [
+        "Mädchen assassinate at wound sits on the 1020 ms contact",
+        "the fatality shift is the arena timeline + 310 ms for every kept beat",
+        "a clean blood cut drops the armour clatter; a missing severity defaults to blood",
+        "wound, dismember and decapitate keep the armour clatter at 1500 ms",
+        "a miss is the riser only — no contact, no fall, no sting, no crowd",
+        "numeric severity 0..4 maps onto the Mädchen ladder",
+        "Mädchen humiliation plays the prop voice at contact and the soft fall",
+        "the five humour props each pick their arena voice at 1020 ms",
+        "no crowd voice in a private night: the default audience is none",
+        "an audience restores the arena crowd on the shifted Mädchen clock",
+        "Zersetzung: contact, five whispers, two flinches, the break",
+        "Zersetzung whispers stay above the 160 ms whisper rate limit in audio.ts",
+        "Torture: four blows, a stagger, the break on its own fixed dry clock",
+        "every Jungen beat fits inside the hold (≤ 2220 ms), never after restore",
+        "a failed Jungen rite is one deflated beat and never the break",
+        "the stage clock constants are the seat-08 contract",
+        "missionCuePlan splits beats around the arena 500 ms ceiling and the parts sum exactly",
+        "every cue is a real catalog cue or the whisper, with a legal volume inside the hold",
+        "missionBeatNames dedupes the beat names in time order for data-mission-audio-beats",
+        "Jungen audience: other Jungen get murmur and laugh, the public gets gasp and cheer",
+        "unknown input is total: unknown school returns none, unlisted methods fall back",
+        "runtime helpers are safe without an AudioContext and stop() cancels pending beats"
+      ],
+      "logicalCaseCount": 22,
+      "registeredCaseCount": 22
     },
     "src/game/missionPlannerEngine.test.ts": {
       "assertCallsRaw": 30,
@@ -3791,6 +4232,22 @@
       "logicalCaseCount": 2,
       "registeredCaseCount": 2
     },
+    "src/game/playerKinds118.test.ts": {
+      "assertCallsRaw": 56,
+      "assertCallsLexical": 56,
+      "caseNames": [
+        "previewSonMind is the exact welcomeHeir roll for the next son, every Focus and cycle",
+        "previewSonMind reads the spouse and player stats but never mutates the campaign",
+        "heirMadchenFocus defaults to gladius and reads the persisted trainingFocus",
+        "every ineligible daughter gets a reason, not only the never-qualifying ones",
+        "every ineligible son gets the same reason with the tutor arithmetic",
+        "the birth form bar is computed live from previewSonMind(campaign, heirFocus)",
+        "the Mädchen focus picker offers the four MADCHEN_DISCIPLINES per enrolled heiress and persists her pick",
+        "both Mädchen discipline pickers share the one campaign state and are passed to the operations panel"
+      ],
+      "logicalCaseCount": 8,
+      "registeredCaseCount": 8
+    },
     "src/game/playerRelevance.test.ts": {
       "assertCallsRaw": 21,
       "assertCallsLexical": 21,
@@ -3912,8 +4369,8 @@
       "registeredCaseCount": 2
     },
     "src/game/psychwarEngine.test.ts": {
-      "assertCallsRaw": 60,
-      "assertCallsLexical": 60,
+      "assertCallsRaw": 61,
+      "assertCallsLexical": 61,
       "caseNames": [
         "psyche maps to escalating mental disorders",
         "Zersetzung breaks a citizen and institutionalizes them",
@@ -4154,6 +4611,45 @@
       ],
       "logicalCaseCount": 13,
       "registeredCaseCount": 13
+    },
+    "src/game/schoolReceipts.test.ts": {
+      "assertCallsRaw": 232,
+      "assertCallsLexical": 232,
+      "caseNames": [
+        "the table holds one deed per school action and the Mädchen charge is no longer zero",
+        "a landed deed prints one receipt, a failed roll prints nothing, and a cross-school deed is refused",
+        "every headline ends with its printed belief delta, names its target and fits the 140 budget",
+        "the city names the hand only when someone saw; silence never names it",
+        "the gang is the witness a whisper needs: +1 fear at 1-2 brothers, +2 at 3-4, capped at four",
+        "a four-target mission board prints one petition receipt carrying the summed delta",
+        "long names are cut at a word boundary and the belief suffix always survives",
+        "names are cleaned, empty names fall back, and junk never prints undefined",
+        "the chronicle entry is one civic_life act carrying the headline, the belief and the witness",
+        "applySchoolReceipt adds the delta once, prepends the act and never mutates the campaign",
+        "the chronicle is capped at 28 and the Acta board reads the newest three receipts"
+      ],
+      "logicalCaseCount": 11,
+      "registeredCaseCount": 11
+    },
+    "src/game/schoolWitness.test.ts": {
+      "assertCallsRaw": 131,
+      "assertCallsLexical": 131,
+      "caseNames": [
+        "every school owns its method vocabulary and every row is complete",
+        "the pre-commitment names the actor, the face and the witnesses before anything is written",
+        "a beat with no named face, no actor, no place or no audience is null",
+        "the outcome kind follows the method, not one bloodlust ladder for every deed",
+        "only the Mädchen’s own blade work may drive the wound ladder",
+        "no gore vocabulary reaches a method where the blade is not the truth",
+        "the blade line and its slip both speak the method’s truth, and every hit names its face or place",
+        "the aftermath is the caller’s state-read line when given, and a grounded default otherwise",
+        "a slip keeps the method’s own vocabulary and never claims the deed was done",
+        "the Jungen shadow methods read as themselves and are never dressed as her blade",
+        "the witness roll call trims, de-duplicates and formats, and a blank name never counts",
+        "every school × method gives a filled beat whose gore never outruns the method"
+      ],
+      "logicalCaseCount": 12,
+      "registeredCaseCount": 12
     },
     "src/game/serverHost.test.ts": {
       "assertCallsRaw": 9,
@@ -4440,6 +4936,33 @@
       "logicalCaseCount": 31,
       "registeredCaseCount": 31
     },
+    "src/game/strikePresentation.test.ts": {
+      "assertCallsRaw": 272,
+      "assertCallsLexical": 272,
+      "caseNames": [
+        "the bloodlust ladder is madchenStrikeCine's own, rung for rung",
+        "the contact beat is the arena's own 0.71 s Mädchen cleave",
+        "the ladder drives time: a hold and a push-in only from dismember up",
+        "the ladder drives blood: mist, gout, pool, flash and the severed part",
+        "droplets keep the old stage's count at every rung, and the lighter software budget",
+        "reduced motion: no slow-motion hold, no push-in, the verdict 440 ms sooner",
+        "software WebGL keeps the hold, drops the push-in and the heavy droplets",
+        "two schools, two palettes, two marks",
+        "the Jungen palette is JUNGEN_PALETTE tokens only and holds the colour ban",
+        "four victim kinds, four outlines that read as themselves",
+        "a citizen and a slave share the rig but not the look",
+        "raw victim kinds fold into the four silhouettes",
+        "a beast picks its rig from the species, and every beast stands 1.05 m at the shoulder",
+        "the thread glyph is never drawn below 27 px",
+        "every landed gout and pool stays inside the VFX manager's clamps",
+        "strikePresentation: a landed Mädchen deed takes the rung its bloodlust earned",
+        "strikePresentation: a Junge act is shadow palette, thread glyph and the wound rung",
+        "strikePresentation: a forced rung, victim kind and accessibility flags pass through",
+        "isStrikeSeverity guards the ladder"
+      ],
+      "logicalCaseCount": 19,
+      "registeredCaseCount": 19
+    },
     "src/game/suspicionEscalation.test.ts": {
       "assertCallsRaw": 91,
       "assertCallsLexical": 91,
@@ -4698,6 +5221,20 @@
       ],
       "logicalCaseCount": 35,
       "registeredCaseCount": 35
+    },
+    "src/game/viceSupplyOnly.test.ts": {
+      "assertCallsRaw": 32,
+      "assertCallsLexical": 32,
+      "caseNames": [
+        "the fixture is a Domus household below Hegemon without the Chemist office — the old gate is closed",
+        "a Domus household doses a spouse, an heir and a slave from stock with no Chemist office",
+        "no stock means no dose, whatever the office",
+        "the household dosing path never mentions an office gate",
+        "the hub opens the Vice tab for dosing below Hegemon, but the market, lab and treatment buttons stay behind viceEconomyOpen",
+        "the Jungen tray no longer reads the Chemist office"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
     },
     "src/game/voiceEngine.test.ts": {
       "assertCallsRaw": 225,
@@ -5211,6 +5748,42 @@
       "logicalCaseCount": 9,
       "registeredCaseCount": 9
     },
+    "src/game/worldStageDirector.test.ts": {
+      "assertCallsRaw": 225,
+      "assertCallsLexical": 225,
+      "caseNames": [
+        "stage clock is seat-09’s one clock, 2670 ms from travel to restored",
+        "stagePhaseAt walks travel → impact → hold → restore → restored at the window edges",
+        "stagePhaseProgressAt reports the 0..1 fraction inside the current window",
+        "stageRequest resolves Mädchen severity from the bloodlust ladder",
+        "stageRequest resolves a landed Junge act at the wound rung, a failure to miss",
+        "victim kinds fold through strikeVictimKind and read as themselves",
+        "stageRequest fills its defaults: names fall back to ids, audience none, species null",
+        "the duel’s technique and gang names are optional display fields preserved by stageRequest",
+        "the walking-ghost ending is a display-only flag kept only on a Junge Zersetzung request",
+        "stageSiteFor: Mädchen on the yard, Junge zersetzung on the umbra, torture in the cell",
+        "stageFraming holds the walked azimuth and targets the victim’s midpoint",
+        "stageFraming falls back to the site’s default azimuth when the walked lens would sit inside the Amphitheatre wall",
+        "stageFraming reads the beast and pet victim at .55 m, citizen and slave at .95 m",
+        "stageFrameAt(0) is exactly the saved camera — no jump on open",
+        "travel is an eased move from the saved camera to the establish pose",
+        "the impact beat pushes in from 44°/5.6 m to 38°/4.4 m for a decapitate",
+        "hold is held: the strike pose without drift, and timeScale is 0.4 only when the rung holds",
+        "a miss never pushes in and never slows time",
+        "reduced motion collapses the hold; software WebGL keeps the hold but drops the push-in",
+        "restore travels back and lands on the saved camera exactly — position, target and fov",
+        "the stage never cuts: every 10 ms sample moves the lens under 0.5 m and fov under 2°",
+        "stageFrameFor clamps a non-finite clock: Infinity is the restored end, NaN is the first frame",
+        "stageBeats carries the presentation’s own beats and seat-09’s audio timeline",
+        "stageBeats: Mädchen and Jungen land on their own audio shapes",
+        "stageBeats keeps the site of the deed: torture in the asylum cell, zersetzung in the umbra",
+        "stageLightingAt dims from the live snapshot and restores it exactly",
+        "stageQaState reports plain numbers the browser proof can read after restore",
+        "an explicit citadelStageFraming matches the director’s framing for the same azimuth"
+      ],
+      "logicalCaseCount": 28,
+      "registeredCaseCount": 28
+    },
     "src/game/worldTexturePass.test.ts": {
       "assertCallsRaw": 50,
       "assertCallsLexical": 50,
@@ -5233,6 +5806,78 @@
       ],
       "logicalCaseCount": 3,
       "registeredCaseCount": 3
+    },
+    "src/game/zersetzungCount150.test.ts": {
+      "assertCallsRaw": 48,
+      "assertCallsLexical": 48,
+      "caseNames": [
+        "the count line walks 0 → 1 → 2 and then names the refusal",
+        "the count ignores other targets, other kinds and other cycles",
+        "after two real strikes the count line reads the refusal and a third strike is refused by the same ledger",
+        "the Speculator edge line shows only for the Speculator on heirs and citizens",
+        "the Speculator really adds two psyche and the message names the Commission",
+        "the Polity Coerce tab prints the count and the edge for the selected agent",
+        "the Coerce tab caps the printed promise at the same two the refusal enforces"
+      ],
+      "logicalCaseCount": 7,
+      "registeredCaseCount": 7
+    },
+    "src/game/zersetzungLedger169.test.ts": {
+      "assertCallsRaw": 26,
+      "assertCallsLexical": 26,
+      "caseNames": [
+        "the ledger count label leaves the wording alone through eight records",
+        "above eight the ledger summary says showing newest 8",
+        "the label never promises records the slice does not render",
+        "negative, fractional and non-finite counts degrade safely",
+        "the Polity ledger summary calls the shared label and the shared slice",
+        "the ledger still appears only when records exist"
+      ],
+      "logicalCaseCount": 6,
+      "registeredCaseCount": 6
+    },
+    "src/game/zersetzungOffice149.test.ts": {
+      "assertCallsRaw": 80,
+      "assertCallsLexical": 80,
+      "caseNames": [
+        "the cap is 2 for both paths and the Speculator bonus is 2",
+        "the office path refuses a third strike on the same target in one cycle",
+        "the cap is per target and per kind: another citizen is untouched",
+        "the capped refusal never preempts the unknown-target answers",
+        "two school records on the shared ledger close the office path on the same target",
+        "the Speculator adds 2 psyche to a citizen strike and the message names the edge",
+        "the Speculator adds 2 psyche to a heir strike and the message names the edge",
+        "the Speculator edge does not change a rival strike or a slave strike",
+        "the Polity overview renders the Zersetzung Ledger from the records",
+        "the doctrine names the §9.4 warrant and spy-blackmail costs and the shared cap"
+      ],
+      "logicalCaseCount": 10,
+      "registeredCaseCount": 10
+    },
+    "src/game/zersetzungResolver.test.ts": {
+      "assertCallsRaw": 226,
+      "assertCallsLexical": 226,
+      "caseNames": [
+        "table: all eleven techniques carry their own chance, humiliation, influence, beliefErosion — and the office's cost and psyche hit",
+        "a landed simple_sabotage takes 8 psyche, not 40: cost, humiliation, loyalty, belief, rite and ledger all follow the one table",
+        "time_is_a_circle takes 30 psyche and 28 humiliation; intimidation takes 10 and 8 — no flat cut",
+        "a slip: the coin is spent, heat +6, nothing else moves — no psyche, no record, no rite, no deed",
+        "humiliation is read off the shared zersetzungRecords ledger and capped at 100",
+        "humiliation 100 + psyche 0 leaves a walking ghost in the street — not in the Asylum",
+        "psyche 0 with humiliation below 100 commits the broken mind to the Asylum",
+        "an heir target: the technique's own psyche hit and influence move the sibling; at 0 he is committed with his snapshot",
+        "per-target cycle cap: two attempts across the whole school per cycle, then the mark is left in peace",
+        "the gang: a brother in heir.jungen.gang adds +2 turns, +25% belief erosion and takes a share of the darkness",
+        "belief: the city ledger moves by the technique row, before/after reported on the outcome",
+        "refusals: a consort's agent, a pet, the Junge himself, an unknown id or technique, an unenrolled heir",
+        "purse: the technique's cost is charged on the attempt; a short purse refuses the attempt",
+        "seeded roll: deterministic hashUnit of cycle|heir|target|zersetzung|technique|attempt index; replay yields the same die",
+        "the logs: a landed strike prepends one ZersetzungRecord and the record log stays at 40 newest",
+        "the consort grieves at a landed Zersetzung (+6) and her mood re-reads; a slip leaves her at rest",
+        "isWalkingGhost needs both humiliation 100 and psyche 0"
+      ],
+      "logicalCaseCount": 17,
+      "registeredCaseCount": 17
     }
   }
 }

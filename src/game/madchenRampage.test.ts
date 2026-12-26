@@ -12,6 +12,7 @@ import {
   stepMadchenRampage,
 } from './madchenRampage';
 import { madchenBloodRiteRecord } from './madchenBloodRites';
+import { stepMadchenTraining } from './madchenEngine';
 import type { CampaignState, DynastyHeir } from './types';
 
 const PROFILE = {
@@ -187,9 +188,34 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     const after = stepMadchenRampage(household(), { roll: 0 });
     assert.equal(after.dynasty.heirs.find((h) => h.id === 'heir_blade')?.madchen?.graduated, true);
   }],
+  ['a fourth blood sealed before four drill cycles waits for training: no Elite mark, no purse until the fourth drill', () => {
+    const base = household(girl(90, 3));
+    const short: CampaignState = {
+      ...base,
+      dynasty: {
+        ...base.dynasty,
+        heirs: base.dynasty.heirs.map((h) =>
+          h.id === 'heir_blade' ? { ...h, madchen: { ...h.madchen!, trainingCycles: 3 } } : h
+        ),
+      },
+    };
+    const rampage = runMadchenRampage(short, { roll: 0 });
+    const sealed = rampage.state.dynasty.heirs.find((h) => h.id === 'heir_blade')!;
+    assert.equal(madchenBloodRiteRecord(sealed).completed, 4, 'the rampage still seals the Fourth Blood');
+    assert.equal(sealed.madchen?.graduated, false, 'the Elite mark waits for the fourth drill cycle');
+    assert.equal(sealed.madchen?.trainingCycles, 3);
+    assert.equal(rampage.state.dinarii, short.dinarii, 'the graduation purse is not paid early');
+    const drilled = stepMadchenTraining(rampage.state, 'gladius');
+    const elite = drilled.dynasty.heirs.find((h) => h.id === 'heir_blade')!;
+    assert.equal(elite.madchen?.trainingCycles, 4);
+    assert.equal(elite.madchen?.graduated, true, 'the fourth drill cycle graduates a blooded girl');
+    assert.equal(drilled.dinarii, short.dinarii + 30, 'the 30 DA graduation purse is paid through the latch exactly once');
+    const again = stepMadchenTraining(drilled, 'gladius');
+    assert.equal(again.dinarii, drilled.dinarii, 'no second purse');
+  }],
 ];
 
-test('madchenRampage.test.ts — 7 cases', async () => {
+test('madchenRampage.test.ts — 8 cases', async () => {
   const failures: Array<{ caseName: string; error: unknown }> = [];
   for (const [caseName, run] of CASES) {
     try {

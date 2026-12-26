@@ -1,14 +1,14 @@
 {
  "schema": 1,
  "generated": "2026-12-25",
- "note": "Current tests/e2e/*.mjs fleet. Wave 116 Lane E registered the four orphan scripts and added jungen-shadow-proof.mjs + fleet-manifest.test.mjs; node --test tests/e2e/fleet-manifest.test.mjs fails when disk, counts or the README drift apart.",
+ "note": "Current tests/e2e/*.mjs fleet. Wave 116 Lane E registered the four orphan scripts and added jungen-shadow-proof.mjs + fleet-manifest.test.mjs; Wave 120 registered the untracked world-stage-proof.mjs draft. node --test tests/e2e/fleet-manifest.test.mjs fails when disk, counts or the README drift apart.",
  "counts": {
-  "total": 77,
+  "total": 112,
   "suites": 7,
   "harness": 6,
   "manifest": 1,
   "selftest": 2,
-  "focused": 61,
+  "focused": 96,
   "registeredTests": 248
  },
  "registeredTestsBySuite": {
@@ -419,10 +419,185 @@
    "group": "civic-domus-dark-verbs"
   },
   {
+   "file": "world-stage-proof.mjs",
+   "kind": "focused",
+   "group": "world3d-art-perf"
+  },
+  {
    "file": "fleet-manifest.test.mjs",
    "kind": "selftest",
    "purpose": "node:test honest-fleet self-test: disk tests/e2e/*.mjs, fleet-manifest.json counts and README inventory/group lists must agree (no browser)",
    "runner": "node --test tests/e2e/fleet-manifest.test.mjs"
+  },
+  {
+   "file": "jungen-ledger-digest-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "jungen-treat-cap-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-office-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-heir-slave-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cap-reset-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-intimidation-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-time-circle-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-character-assassination-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-social-isolation-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-rumor-seeding-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-relationship-sabotage-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-discrediting-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-dead-bird-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-pebble-counters-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-hiring-actors-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-ledger-slice-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-ledger-boundary-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-two-cap-complete-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-two-reload-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-three-reset-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-three-strike-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-three-cap-complete-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-three-reload-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-four-cap-complete-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-four-strike-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-four-reload-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-five-strike-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-five-cap-complete-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-cycle-five-reload-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "zersetzung-asylum-reload-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "jungen-mission-stage-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "jungen-torture-dungeon-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "madchen-stage-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
+  },
+  {
+   "file": "torture-dungeon-citizen-roster-proof.mjs",
+   "kind": "focused",
+   "group": "civic-domus-dark-verbs"
   }
  ]
 }

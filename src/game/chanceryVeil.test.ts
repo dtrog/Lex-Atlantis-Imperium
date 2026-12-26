@@ -270,10 +270,10 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const before = campaign();
   const baseReady = madchenOperationReadiness(before, HEIR_ID, 'sabotage', TARGET);
   assert.equal(baseReady.ok, true);
-  // Wave 103: chance peaks at the required bloodlust (sabotage bloodCost 15),
-  // so the 35 points of excess are penalised at 0.004 per point.
-  const formula = 0.62 - (50 - 15) * 0.004 - 0 * 0.002;
-  assert.ok(Math.abs(baseReady.chance - formula) < 1e-12, 'no veil: the excess-penalty formula is untouched');
+  // Wave 118: chance rises above the rung price with bloodlust (sabotage bloodCost 15):
+  // the 35 points above the price earn +0.004 each, heat still cools at 0.002 per point.
+  const formula = 0.62 + (50 - 15) * 0.004 - 0 * 0.002;
+  assert.ok(Math.abs(baseReady.chance - formula) < 1e-12, 'no veil: the bloodlust chance formula is untouched');
 
   const after = sealed();
   const veiledReady = madchenOperationReadiness(after, HEIR_ID, 'sabotage', TARGET);

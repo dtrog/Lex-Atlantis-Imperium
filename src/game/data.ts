@@ -96,8 +96,8 @@ export const ASSET_PATHS = {
   loreAtlantisJungenStreet: '/src/assets/images/lore_atlantis_jungen_street.jpg',
   loreAtlantisJungenElite: '/src/assets/images/lore_atlantis_jungen_elite.jpg',
   // Wave 111 — the Jungen doctrine plates (embedded in the Jungen document).
-  loreAtlantisJungenConcilium: '/src/assets/images/lore_atlantis_jungen_concilium.jpg',
-  loreAtlantisJungenDarknessMeter: '/src/assets/images/lore_atlantis_jungen_darkness_meter.jpg',
+  loreAtlantisJungenConcilium: '/src/assets/images/lore_atlantis_jungen_concilium.png',
+  loreAtlantisJungenDarknessMeter: '/src/assets/images/lore_atlantis_jungen_darkness_meter.png',
   loreAtlantisJungenAsylumMarch: '/src/assets/images/lore_atlantis_jungen_asylum_march.jpg',
   loreAtlantisJungenPsychiatrist: '/src/assets/images/lore_atlantis_jungen_psychiatrist.jpg',
   loreAtlantisJungenTwoSchools: '/src/assets/images/lore_atlantis_jungen_two_schools.jpg',

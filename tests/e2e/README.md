@@ -4,8 +4,8 @@ Real-browser proofs for Lex Atlantis: Imperium: the AppDriver spawns the real Ex
 ephemeral port and drives headless Chrome over CDP (canvas/WebGL sampling, PNG diffs, DOM + autosave
 assertions). Unit tests are a different fleet: `src/game/*.test.ts`, run by `npm test`.
 
-**Fleet inventory:** 77 `.mjs` files — 7 registered suites, 6 harness modules, 1 smoke manifest, 2
-self-tests, 61 focused standalone proofs. `fleet-manifest.json` is the machine-readable
+**Fleet inventory:** 112 `.mjs` files — 7 registered suites, 6 harness modules, 1 smoke manifest, 2
+self-tests, 96 focused standalone proofs. `fleet-manifest.json` is the machine-readable
 classification of every file; `node --test tests/e2e/fleet-manifest.test.mjs` fails when the disk,
 the manifest and this README drift apart, so keep it in sync when adding or retiring a script.
 
@@ -48,7 +48,7 @@ By track: `baseline_interaction` 77, `r1_tactical_anim` 40, `r2_world3d_anim` 41
 Changing the shared harness (`run-e2e.mjs`, `app-driver.mjs`, `cdp-client.mjs`) needs the watchdog
 self-test plus one focused E2E; do not edit them from a feature/test-cleanup task.
 
-## Focused standalone proofs (61)
+## Focused standalone proofs (96)
 
 One script = one feature proof, with its own `AppDriver.start` and hard `assert` exits. Run it directly.
 They are referenced by docs, root `README.md`, and several `src/game/*.test.ts` source pins — check
@@ -58,18 +58,19 @@ before moving or retiring one.
   `arena-return`, `arena-theatre`, `arena-trial`, `arena-verdict-auto`, `eugenics-cinematic`,
   `highres-cast-arena`, `immersive-cast-arena-t54`, `immersive-cast-face-pass-t85`, `luck-dice`,
   `madchen-arena-gameplay`, `madchen-blood-rites`, `madchen-strike-cinematic`, `wave-two-playtest`.
-- **Civic, Domus & dark-verb proofs (32):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
+- **Civic, Domus & dark-verb proofs (66):** `acta-diurna`, `aether-overture`, `aether-sanctuary`,
   `asylum-discharge`, `asylum-twin-care`, `beast-breeding-cast`, `chancery-district`, `chancery-veil`,
   `city-story-truth`, `civic-instruments`, `civic-role-open-world`, `dark-verbs-full`,
   `deed-cinematic`, `deed-status-ledger`, `domus-ceremonies`, `domus-rite-poisoned`,
-  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `jungen-shadow-proof`,
-  `madchen-yard`, `marble-remains`, `nocturne-district`, `office-cast`, `officina-rites`,
-  `onboarding-codex-handoff`, `palace-throne`, `player-vice`, `propaganda-mood`, `vetting-in-world`,
-  `war-table-return`.
-- **World3D, art & perf (13):** `battle-fullscreen`, `living-atmosphere`, `living-world`,
+  `guide-dark-signpost`, `heir-household`, `heir-identity`, `heir-wardrobe`, `jungen-ledger-digest-proof`, `jungen-mission-stage-proof`, `jungen-shadow-proof`, `jungen-torture-dungeon-proof`, `jungen-treat-cap-proof`,
+  `madchen-stage-proof`, `madchen-yard`, `marble-remains`, `nocturne-district`, `office-cast`, `officina-rites`,
+  `onboarding-codex-handoff`, `palace-throne`, `player-vice`, `propaganda-mood`, `torture-dungeon-citizen-roster-proof`, `vetting-in-world`,
+  `war-table-return`, `zersetzung-asylum-reload-proof`, `zersetzung-cap-reset-proof`, `zersetzung-character-assassination-proof`, `zersetzung-cycle-two-cap-complete-proof`, `zersetzung-cycle-two-reload-proof`, `zersetzung-cycle-three-cap-complete-proof`, `zersetzung-cycle-three-reload-proof`, `zersetzung-cycle-three-reset-proof`, `zersetzung-cycle-three-strike-proof`, `zersetzung-cycle-four-cap-complete-proof`, `zersetzung-cycle-four-reload-proof`, `zersetzung-cycle-four-strike-proof`, `zersetzung-cycle-five-cap-complete-proof`, `zersetzung-cycle-five-reload-proof`, `zersetzung-cycle-five-strike-proof`, `zersetzung-dead-bird-proof`, `zersetzung-discrediting-proof`, `zersetzung-heir-slave-proof`, `zersetzung-hiring-actors-proof`, `zersetzung-intimidation-proof`, `zersetzung-ledger-boundary-proof`, `zersetzung-ledger-slice-proof`, `zersetzung-pebble-counters-proof`, `zersetzung-relationship-sabotage-proof`, `zersetzung-rumor-seeding-proof`, `zersetzung-social-isolation-proof`, `zersetzung-time-circle-proof`,
+  `zersetzung-office-proof`.
+- **World3D, art & perf (14):** `battle-fullscreen`, `living-atmosphere`, `living-world`,
   `skeletal-arena`, `skeletal-battle`, `skeletal-race`, `texture-decal`, `texture-expansion`,
   `texture-pass`, `world-click-pick`, `world-dynamic-rebuilds`, `world-label-legibility`,
-  `world-perf-budget`.
+  `world-perf-budget`, `world-stage-proof`.
 
 ## How to run
 
@@ -81,8 +82,14 @@ E2E_CHROME_NO_SANDBOX=1 node tests/e2e/run-e2e.mjs --tier=1,2 --build --json=/tm
 # add --fail-fast / --bail=<n>, --test-timeout=<ms>, --living-arena-timeout=<ms> (defaults 35 s / 75 s)
 # GPU-less host or software WebGL: add --swiftshader (a fallback, not the player-visible tier)
 
-# One focused proof (SWIFTSHADER=1 / CIVIC_E2E_BUILD=1 where the script supports it)
-E2E_CHROME_NO_SANDBOX=1 node tests/e2e/civic-role-open-world.mjs
+# One focused proof. CIVIC_E2E_BUILD=1 is the documented default: AppDriver only
+# runs `npm run build` on that flag or when dist/index.html is missing
+# (app-driver.mjs:311-323), so without it a stale dist silently proves old code.
+# Add SWIFTSHADER=1 on GPU-less hosts. Not every focused script reads the flag.
+CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/jungen-shadow-proof.mjs
+CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/jungen-ledger-digest-proof.mjs
+CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/zersetzung-office-proof.mjs
+CIVIC_E2E_BUILD=1 E2E_CHROME_NO_SANDBOX=1 node tests/e2e/world-stage-proof.mjs
 
 # Critical-verb smoke — separate runner + manifest
 E2E_CHROME_NO_SANDBOX=1 npm run --silent smoke:verbs -- --json
@@ -137,8 +144,9 @@ Reference timings and pass counts are snapshots, not guarantees; always read the
 - Do not edit this folder's scripts in a review wave; the lead owns shared harness changes from a
   focused, disjoint task.
 - 2026-12-24 Wave 93: retired 16 zero-reference capture scripts (4,185 lines) and one Python asset
-  collage script (93 lines) — 4,278 lines removed. Current fleet: 77 `.mjs` (2026-12-25 Wave 116
+  collage script (93 lines) — 4,278 lines removed. Current fleet: 79 `.mjs` (2026-12-25 Wave 116
   registered the four files Wave 115 found on disk but missing from the manifest —
   `arena-cinematic-wait.mjs`, `arena-verdict-auto.mjs`, `immersive-cast-arena-t54.mjs`,
   `immersive-cast-face-pass-t85.mjs` — plus `jungen-shadow-proof.mjs` and
-  `fleet-manifest.test.mjs`); `node --test tests/e2e/fleet-manifest.test.mjs` guards the counts.
+  `fleet-manifest.test.mjs`; Wave 120 registered the untracked `world-stage-proof.mjs` draft);
+  `node --test tests/e2e/fleet-manifest.test.mjs` guards the counts.

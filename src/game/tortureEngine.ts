@@ -5,6 +5,7 @@
  * an ethical cost and a reputation (brand) price.
  */
 import type { CampaignState, DoctrinalOfficeId, Prisoner } from './types';
+import { AUDIENCE_AUTHORITIES } from './audienceEngine';
 import { recordDeed } from './deedsEngine';
 import { recordRemains } from './undertakerEngine';
 import { depositAtrocityDebt } from './atrocityDebt';
@@ -46,6 +47,44 @@ export const TORTURE_TECHNIQUES: TortureTechnique[] = [
 ];
 
 const PRISONER_NAMES = ['Vandrel', 'Orsina', 'Kael', 'Sylva', 'Rhenn', 'Issa', 'Corvin', 'Marra', 'Tullio', 'Naev'];
+
+/**
+ * Wave 200 — who the Torture Dungeon can receive. The throne's writ runs past
+ * the cells: every living citizen (autonomous agents, the dynasty and consort,
+ * the living household slaves, the family psychiatrist, pets) plus the
+ * Audience authorities. Markus Vellus is the one authority left off the roster:
+ * he is a hologram. The struck target is always first so a landed Jungen
+ * torture / mind-rite still preselects its victim. The sovereign is not
+ * offered against themselves. Legacy saves with missing rosters are tolerated;
+ * blanks and repeated names are dropped.
+ */
+export function tortureDungeonRoster(
+  campaign: CampaignState | null | undefined,
+  struckName?: string | null,
+): string[] {
+  const roster: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string | null | undefined) => {
+    const name = typeof raw === 'string' ? raw.trim() : '';
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    roster.push(name);
+  };
+
+  add(struckName);
+  for (const p of campaign?.prisoners ?? []) add(p?.name);
+  for (const a of campaign?.autonomousAgents ?? []) add(a?.name);
+  for (const h of campaign?.dynasty?.heirs ?? []) add(h?.name);
+  add(campaign?.dynasty?.spouseName);
+  for (const s of campaign?.slaves ?? []) if ((s?.health ?? 100) > 0) add(s?.name);
+  if (campaign?.familyPsychiatrist?.hired) add('the family psychiatrist');
+  for (const authority of AUDIENCE_AUTHORITIES) {
+    if (authority.id !== 'manus_velium') add(authority.speakerName);
+  }
+  for (const pet of campaign?.pets ?? []) add(pet?.name);
+
+  return roster;
+}
 
 /** Capture an enemy and bring them to the dungeon. */
 export function capturePrisoner(

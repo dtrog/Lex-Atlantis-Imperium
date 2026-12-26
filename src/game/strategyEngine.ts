@@ -93,9 +93,10 @@ import { stepMadchenKeeper } from './madchenKeeper';
 import { stepMadchenHell } from './madchenHell';
 import { MADCHEN_BLOOD_RITES, madchenBloodRiteRecord, madchenBloodRiteRequirementLine, nextMadchenBloodRite, recordMadchenBloodRiteBout } from './madchenBloodRites';
 import { stepMadchenRampage } from './madchenRampage';
-import { checkJungenShadowSeizure, stepJungenTraining } from './jungenEngine';
+import { checkJungenShadowSeizure, settleJungenHeat, stepJungenTraining } from './jungenEngine';
 import { stateControlSuppression, stepStateSecurity } from './stateSecurityEngine';
 import { recordDeed } from './deedsEngine';
+import { stepImperatorCull } from './imperatorCull';
 import { stepSlaveEconomy } from './slaveEconomyEngine';
 import { chargeAetherUpkeep, chargePersonalUpkeep, decayAetherHoarding, stepImperialFinance } from './financeEngine';
 import { consumeSentient, stepLegioHunger } from './beastLabEngine';
@@ -119,7 +120,8 @@ import {
   enrichAgentsWithSpecializations,
   runBftConsensus,
 } from './swarmEngine';
-import { SpectacleVerdict,
+import {
+  SpectacleVerdict,
   Accusation,
   AccusationStatus,
   AccusationTargetKind,
@@ -144,6 +146,7 @@ import { SpectacleVerdict,
   SleeperOrder,
   SleeperTargetKind,
   StandingMission,
+  MadchenDisciplineId,
 } from './types';
 
 export const ALL_IMPERIAL_LAWS = [...IMPERIAL_LAWS, ...OPTIMIZED_IMPERIAL_LAWS];
@@ -4774,6 +4777,12 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
         }
       : withConsequences;
   const withEnding = applyEndingState(withMood);
+  // Wave 118 — each Mädchen drills the discipline her house chose (PolityView
+  // writes heir.madchen.trainingFocus); an heir without a choice keeps gladius.
+  const madchenFocus: Partial<Record<string, MadchenDisciplineId>> = {};
+  for (const focusHeir of withEnding.dynasty.heirs ?? []) {
+    madchenFocus[focusHeir.id] = focusHeir.madchen?.trainingFocus ?? 'gladius';
+  }
   // The living world moves once, after the ending is evaluated and after every
   // life-sim step (so C6 sees this cycle's demand and C1 this cycle's mood), and
   // before the Chancery tail (which therefore audits the post-dispatch realm).
@@ -4797,7 +4806,8 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
                   )
                 )
               )
-            )
+            ),
+            madchenFocus
           )
         )
       )
@@ -4830,21 +4840,28 @@ export function advanceGlobalCycle(campaign: CampaignState): CampaignState {
   // Wave 110 — the Jungen: one cycle of mind drills each, then the shadow
   // seizure check. Additive, after every Mädchen step, so a Junge who crosses
   // the darkness ceiling seizes in the same cycle he crossed it.
-  const withJungen = checkJungenShadowSeizure(stepJungenTraining(withKeeper));
+  // Wave 126 — the shadow sends its bill: after drills and seizure, every hot
+  // Junge settles heat in DA (min(purse, heat - 40)) and the street cools 10.
+  // It sits before the household upkeep so both bills come from one purse.
+  const withJungen = settleJungenHeat(checkJungenShadowSeizure(stepJungenTraining(withKeeper))).state;
   const settledCycle = evaluateSuspicion(
     reconcileAsceticVow(syncApotheosisStage(stepCensus(decayMadchenHeat(stepChanceryVeils(stepDamnatio(stepMarkusLedger(withJungen)))))))
   );
   // W2-ECON-98-01: the household's standing bill is paid once per cycle at
   // settlement, from the personal purse only and floored at 0.
   const withHousehold = stepFamilyPsychiatrist(chargePersonalUpkeep(settledCycle));
+  // The Imperator's cull: once this cycle, the throne takes its waves of 5–10
+  // from the living citizenry (never the player) down to a few standing.
+  // Never changes the economy numbers settled above: it only removes citizens.
+  const withCull = stepImperatorCull(withHousehold);
   // Announce a corridor closed this cycle last, so later steps that overwrite
   // the briefing cannot silence the Corridor Ledger's notice.
   return corridorNotice
     ? {
-        ...withHousehold,
-        markusBriefing: [withHousehold.markusBriefing, corridorNotice].filter(Boolean).join(' '),
+        ...withCull,
+        markusBriefing: [withCull.markusBriefing, corridorNotice].filter(Boolean).join(' '),
       }
-    : withHousehold;
+    : withCull;
 }
 
 /* -------------------------------------------------------------------------- */

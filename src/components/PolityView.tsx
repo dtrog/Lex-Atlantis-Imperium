@@ -6,9 +6,13 @@ import { computeBrands } from '../game/deedsEngine';
 import { personalUpkeep } from '../game/financeEngine';
 import { getCharacterPortrait } from '../game/characterPortraits';
 import { suggestCitizenCandidates, suggestHeirNames } from '../game/characterGeneration';
+import { getImperatorCandidateSlate } from '../game/imperatorReplenish';
 import {
   CitizenInteractionKind,
   getMoralAlignmentInfo,
+  heirGenderForOrdinal,
+  heirStatVariance,
+  nextHeirBirthOrdinal,
 } from '../game/lifeSimEngine';
 import {
   checkOfficeEligibility,
@@ -26,9 +30,11 @@ import {
   AutonomousMissionKind,
   BftConsensusTopicKind,
   CampaignState,
+  DynastyHeir,
   DoctrinalOfficeId,
   HeirDoctrineFocus,
   ImperialLaw,
+  MadchenDisciplineId,
   JungenMindRiteKind,
   JungenMissionMethod,
   MissionType,
@@ -66,7 +72,13 @@ import {
   type SlaveRationPolicy,
 } from '../game/slaveEconomyEngine';
 import { TORTURE_TECHNIQUES } from '../game/tortureEngine';
-import { ZERSETZUNG_TECHNIQUES } from '../game/propagandaEngine';
+import {
+  ZERSETZUNG_LEDGER_VISIBLE,
+  ZERSETZUNG_TECHNIQUES,
+  zersetzungLedgerCountLabel,
+  zersetzungSpeculatorEdgeLine,
+  zersetzungStrikeCountLine,
+} from '../game/propagandaEngine';
 import { WunderwaffenPanel } from './WunderwaffenPanel';
 import { ImperatorDispositionPanel } from './ImperatorDispositionPanel';
 import { HouseholdHubPanel } from './HouseholdHubPanel';
@@ -78,7 +90,7 @@ import { OfficePracticesPanel } from './OfficePracticesPanel';
 import { psychStateLabel, stateOf } from '../game/officePractices';
 import { CharacterStage3D } from './CharacterStage3D';
 import type { BeastArchetype, HumanoidArchetype } from './scene3d';
-import { ALL_TRAITS, TRAIT_LABELS, isHeirFit, listUnfitHeirs } from '../game/eugenicsEngine';
+import { ALL_TRAITS, TRAIT_LABELS, isHeirFit, isJungenSealed, listUnfitHeirs } from '../game/eugenicsEngine';
 import { phrenologyGrade, isForeignSlave } from '../game/eugenicsGeneticsEngine';
 import {
   faithTier,
@@ -89,13 +101,22 @@ import {
 import { pendingRemains, canTendTheDead } from '../game/undertakerEngine';
 import { UNDERTAKER_WAGE, spouseToleratesUndertaking } from '../game/undertakerLifeEngine';
 import { warProfessionals } from '../game/warProfessionEngine';
-import { hasMadchenPotential, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import { hasMadchenPotential, MADCHEN_POTENTIAL, MADCHEN_TRAINING_CYCLES } from '../game/madchenEngine';
+import {
+  MADCHEN_DISCIPLINES,
+  MADCHEN_DISCIPLINE_DEFS,
+  MADCHEN_DISCIPLINE_MAX_LEVEL,
+  madchenDisciplineLevel,
+} from '../game/madchenTraining';
 import { madchenBloodRiteRecord, madchenFirstBloodOpponent, resolveFirstBloodLaunch } from '../game/madchenBloodRites';
-import { hasJungenPotential, JUNGEN_TRAINING_CYCLES } from '../game/jungenEngine';
+import { hasJungenPotential, JUNGEN_POTENTIAL, JUNGEN_TRAINING_CYCLES, type JungenRiteProof } from '../game/jungenEngine';
+import { darknessDroneFor, jungenAmbientDarkness, type JungenMissionEvent } from '../game/jungenAudio';
+import type { CycleDigest } from './CycleLedgerDigest';
+import { audioEngine } from '../game/audio';
 import { HEIR_BRIBE_COST, HEIR_GIFT_COST } from '../game/heirInteractions';
 import MadchenOperationsPanel from './MadchenOperationsPanel';
 import JungenOperationsPanel, { type JungenPanelResult } from './JungenOperationsPanel';
-import SchoolStrikePanel, { type SchoolStrikeMethod } from './SchoolStrikePanel';
+import SchoolStrikePanel, { type SchoolStrikeMethod, type SchoolStrikeOptions } from './SchoolStrikePanel';
 import FamilyPsychiatristPanel from './FamilyPsychiatristPanel';
 import { ARENA_WEAPONS, isHybridBeast } from '../game/arenaGear';
 import {
@@ -200,6 +221,79 @@ function resolveBeastArchetype(species?: string, id?: string): BeastArchetype {
   return 'arena_lion';
 }
 
+/**
+ * Wave 118 — the four doctrinal Focuses' intellect/cunning grants, mirrored from
+ * welcomeHeir (src/game/lifeSimEngine.ts:1286-1291). The birth form uses them to
+ * show the son's live mind before the player commits the 50 DA endowment.
+ */
+const HEIR_FOCUS_GRANTS: Record<HeirDoctrineFocus, Record<'intellect' | 'cunning', number>> = {
+  Martial: { intellect: 1, cunning: 1 },
+  Jurisprudence: { intellect: 3, cunning: 2 },
+  Intrigue: { intellect: 2, cunning: 3 },
+  Commerce: { intellect: 2, cunning: 2 },
+};
+
+const clampBirthPreviewStat = (value: number): number => Math.max(3, Math.min(12, Math.round(value)));
+
+export interface SonMindPreview {
+  intellect: number;
+  cunning: number;
+  mind: number;
+  eligible: boolean;
+  nextIsDaughter: boolean;
+  /** The birth ordinal whose roll this preview is: the next child, or the next son if a daughter comes first. */
+  sonOrdinal: number;
+}
+
+/**
+ * Wave 118 — intellect + cunning a son would be born with under this Focus.
+ * Runs the exact welcomeHeir formula and dice seed (src/game/lifeSimEngine.ts:1299-1308)
+ * so the birth-form bar and the heir card cannot disagree.
+ */
+export function previewSonMind(campaign: CampaignState, focus: HeirDoctrineFocus): SonMindPreview {
+  const spouse = campaign.autonomousAgents.find((a) => a.id === campaign.dynasty.spouseAgentId);
+  const ordinal = nextHeirBirthOrdinal(campaign);
+  const nextIsDaughter = heirGenderForOrdinal(ordinal) === 'female';
+  // Wave 126 — when the next child is a daughter the bar is about the NEXT SON,
+  // ordinal + 1: using her ordinal showed the daughter's roll and called it his.
+  const sonOrdinal = nextIsDaughter ? ordinal + 1 : ordinal;
+  const seed = `${campaign.profile.name}|${campaign.dynasty.houseName}|${campaign.dynasty.spouseAgentId ?? ''}|${campaign.dynasty.spouseName ?? ''}|${spouse?.role ?? ''}|${campaign.cycle}|${sonOrdinal}|${focus}`;
+  const roll = (stat: 'intellect' | 'cunning') =>
+    clampBirthPreviewStat(
+      Math.round(
+        4 +
+          HEIR_FOCUS_GRANTS[focus][stat] +
+          ((campaign.characterStats[stat] ?? 6) + (spouse?.stats?.[stat] ?? campaign.characterStats[stat] ?? 6)) / 6
+      ) + heirStatVariance(seed, stat)
+    );
+  const intellect = roll('intellect');
+  const cunning = roll('cunning');
+  const mind = intellect + cunning;
+  return {
+    intellect,
+    cunning,
+    mind,
+    eligible: mind >= JUNGEN_POTENTIAL,
+    nextIsDaughter,
+    sonOrdinal,
+  };
+}
+
+/**
+ * Wave 126 — the name suggestions speak for the same child welcomeHeir will
+ * make: the sex comes from the birth ordinal, never the current roster length
+ * (a removed heir changes the length, not the ordinal).
+ */
+export function suggestNextHeirNames(campaign: CampaignState, count = 3): string[] {
+  return suggestHeirNames(campaign, heirGenderForOrdinal(nextHeirBirthOrdinal(campaign)), count);
+}
+
+/** Wave 118 — the Mädchen discipline this heiress trains on at the next camp cycle. */
+export function heirMadchenFocus(heir: DynastyHeir): MadchenDisciplineId {
+  const block = heir.madchen as (typeof heir.madchen & { trainingFocus?: MadchenDisciplineId }) | undefined;
+  return block?.trainingFocus ?? 'gladius';
+}
+
 interface PolityViewProps {
   campaign: CampaignState;
   externalSubTab?: 'overview' | 'citizens' | 'swarm' | 'lineage' | 'arena' | 'offices' | 'culturae' | 'chronicle' | null;
@@ -250,6 +344,8 @@ interface PolityViewProps {
   ) => void;
   onVetNewCitizen: (name: string, role: 'legifer' | 'civis_merchant' | 'civis_gladiator') => { ok: boolean; message: string };
   onVetCitizenCandidate: (candidate: VettingCandidate) => { ok: boolean; message: string };
+  onVetImperatorCandidate: (candidate: VettingCandidate) => { ok: boolean; message: string };
+  onReplenishImperatorPopulation: () => { ok: boolean; message: string };
   onReplaceCampaign: (next: CampaignState | ((prev: CampaignState) => CampaignState)) => void;
   onApplyGeminiCollab: (payload: GeminiCollabPayload) => void;
   onInteractCitizen: (agentId: string, action: CitizenInteractionKind) => { success: boolean; summary: string };
@@ -365,10 +461,15 @@ interface PolityViewProps {
   onMadchenStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
   /** Wave 114 / 116 — roll the Atlantis Jungen darkness die (6–12; any enrolled Junge, repeatable within the cycle). */
   onRollJungeDarkness?: (heirId: string) => void;
-  /** Wave 114 / 116 — the Jungen's two strike methods: Zersetzung and torture, and only a Junge · Elite may strike. */
-  onJungeStrike?: (heirId: string, targetId: string, method: SchoolStrikeMethod) => { ok: boolean; message: string };
+  /** Wave 114 / 116 / 119 — the Jungen's two strike methods: Zersetzung and torture, and only a Junge · Elite may strike. Zersetzung carries the chosen technique and gang brother. */
+  onJungeStrike?: (
+    heirId: string,
+    targetId: string,
+    method: SchoolStrikeMethod,
+    options?: SchoolStrikeOptions
+  ) => { ok: boolean; message: string };
   /** Wave 116 — seal the next mind rite in the fixed order (performJungenRite). */
-  onPerformJungenRite?: (heirId: string, kind: JungenMindRiteKind) => JungenPanelResult;
+  onPerformJungenRite?: (heirId: string, kind: JungenMindRiteKind, proof?: JungenRiteProof) => JungenPanelResult;
   /** Wave 116 — add an enrolled brother to a Junge's gang (max four). */
   onAddJungenGangBrother?: (heirId: string, brotherId: string) => JungenPanelResult;
   /** Wave 116 — dose a Junge from the black cabinet (doseJungeVice). */
@@ -377,6 +478,8 @@ interface PolityViewProps {
   onEnsureJungenMissionBoard?: (jungeId: string) => JungenPanelResult;
   /** Wave 116 — sweeten one petition so it jumps the queue (outbidJungenMission). */
   onOutbidJungenMission?: (jungeId: string, missionId: string) => JungenPanelResult;
+  /** Wave 197 — lay groundwork around one target for a better roll (applyJungenMissionGroundwork). */
+  onLayJungenGroundwork?: (jungeId: string, missionId: string, targetId: string) => JungenPanelResult;
   /** Wave 116 — answer the leading petition with a method for every target (resolveJungenMission). */
   onResolveJungenMission?: (
     jungeId: string,
@@ -384,6 +487,10 @@ interface PolityViewProps {
     methods: Record<string, JungenMissionMethod>,
     escalate: boolean
   ) => JungenPanelResult;
+  /** Wave 132 — a board selection cue: the chosen method or escalate toggle (jungenMissionCueFor). */
+  onMissionCue?: (event: JungenMissionEvent) => void;
+  /** Wave 146 — reopen the last settled cycle digest from the Jungen ledger panel. */
+  onReopenCycleDigest?: (digest: CycleDigest) => void;
   /** Wave 105 — praise, bribe or gift an heir: affinity and mood move. */
   onHeirInteract?: (heirId: string, kind: 'compliment' | 'bribe' | 'gift') => { ok: boolean; message: string };
   /** Wave 107 — the family psychiatrist: engage, dismiss or request a session. */
@@ -495,6 +602,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onIssueDirective,
   onVetNewCitizen,
   onVetCitizenCandidate,
+  onVetImperatorCandidate,
+  onReplenishImperatorPopulation,
   onReplaceCampaign,
   onApplyGeminiCollab,
   onInteractCitizen,
@@ -599,7 +708,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
   onDoseJungeVice,
   onEnsureJungenMissionBoard,
   onOutbidJungenMission,
+  onLayJungenGroundwork,
   onResolveJungenMission,
+  onMissionCue,
+  onReopenCycleDigest,
   onHeirInteract,
   onHireFamilyPsychiatrist,
   onDismissFamilyPsychiatrist,
@@ -675,6 +787,16 @@ export const PolityView: React.FC<PolityViewProps> = ({
       setDomusTab('family');
     }
   }, [domusTabs, domusTab]);
+
+  // Wave 132 — the darkness you can hear: only while the Jungen panel is on
+  // screen (the lineage tab, House & Heirs), the drone follows the darkest
+  // enrolled son. Closing the tab, leaving the screen or muting stops it.
+  useEffect(() => {
+    const onJungenPanel = subTab === 'lineage' && domusTab === 'family';
+    const darkness = onJungenPanel ? jungenAmbientDarkness(campaign) : null;
+    audioEngine.setJungenDarknessDrone(darkness === null ? null : darknessDroneFor(darkness));
+  }, [subTab, domusTab, campaign]);
+  useEffect(() => () => audioEngine.setJungenDarknessDrone(null), []);
 
   useEffect(() => {
     if (stage === 'citizen' && citizenDossierTab === 'errand') {
@@ -854,6 +976,25 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [familySending, setFamilySending] = useState<boolean>(false);
   const [heirNameInput, setHeirNameInput] = useState<string>('');
   const [heirFocus, setHeirFocus] = useState<HeirDoctrineFocus>('Jurisprudence');
+  // Wave 118 — the per-heir Mädchen discipline, persisted on heir.madchen.trainingFocus
+  // (DynastyHeir in src/game/types.ts). It rides the save; seat-12's strategyEngine call
+  // builds a per-heir focus map from the same field, and both pickers read this handler.
+  const setMadchenTrainingFocus = (heirId: string, discipline: MadchenDisciplineId) => {
+    onReplaceCampaign((prev) => ({
+      ...prev,
+      dynasty: {
+        ...prev.dynasty,
+        heirs: prev.dynasty.heirs.map((h) => {
+          if (h.id !== heirId || !h.madchen) return h;
+          return { ...h, madchen: { ...h.madchen, trainingFocus: discipline } };
+        }),
+      },
+    }));
+  };
+  const madchenTrainingFocusMap: Partial<Record<string, MadchenDisciplineId>> = {};
+  for (const h of campaign.dynasty.heirs) {
+    if (h.madchen?.enrolled) madchenTrainingFocusMap[h.id] = heirMadchenFocus(h);
+  }
   const [tortureActText, setTortureActText] = useState<string>('');
   const [tortureTargetNation, setTortureTargetNation] = useState<string>(campaign.nations[0]?.id ?? '');
 
@@ -873,6 +1014,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const [newCitizenName, setNewCitizenName] = useState<string>('');
   const [newCitizenRole, setNewCitizenRole] = useState<'legifer' | 'civis_merchant' | 'civis_gladiator'>('civis_merchant');
   const [recruitFeedback, setRecruitFeedback] = useState<string | null>(null);
+  const [imperatorReplenishFeedback, setImperatorReplenishFeedback] = useState<string | null>(null);
   const [candidateSet, setCandidateSet] = useState<VettingCandidate[]>(() => suggestCitizenCandidates(campaign, 3));
   const raceEntrants = listRaceEntrants(campaign);
   const cursusState = getCursusChampionship(campaign);
@@ -966,6 +1108,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
   const cursusTier = cursusMomentumTier(cursusState.momentum);
   const rankedCursus = cursusActive ? rankCursusStandings(cursusState.standings) : [];
   const unfitHeirs = listUnfitHeirs(campaign);
+  const sealedJungenHeirs = campaign.dynasty.heirs.filter((heir) => isJungenSealed(heir));
   const selectedAgent =
     campaign.autonomousAgents.find((a) => a.id === selectedAgentId) ?? campaign.autonomousAgents[0];
   const selectedCulturae =
@@ -2148,6 +2291,27 @@ export const PolityView: React.FC<PolityViewProps> = ({
               </div>
             </details>
           )}
+
+          {/* Wave 149 — the Zersetzung ledger: the newest records the office path wrote. */}
+          {(campaign.zersetzungRecords?.length ?? 0) > 0 && (
+            <details data-testid="zersetzung-ledger" className="gothic-panel rounded-lg border border-[#3B2B52]">
+              <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#191215] rounded-lg">
+                <span className="font-display text-xs uppercase tracking-wider text-[#C6BAA6]">Zersetzung Ledger</span>
+                <span className="font-mono-num text-[10px] text-[#A39887]">
+                  {zersetzungLedgerCountLabel(campaign.zersetzungRecords!.length)}
+                </span>
+              </summary>
+              <div className="px-4 pb-3 pt-2 border-t border-[#3B2626] space-y-1 max-h-40 overflow-y-auto">
+                {campaign.zersetzungRecords!.slice(0, ZERSETZUNG_LEDGER_VISIBLE).map((record) => (
+                  <div key={record.id} data-testid={`zersetzung-record-${record.id}`} className="text-[11px] text-[#C6BAA6]">
+                    <span className="text-[#F0DEB4]">{record.techniqueName}</span>
+                    <span className="text-[#A39887]"> — {record.targetName} ({record.targetKind}) · cycle {record.cycle}</span>
+                    <span className="block text-[#A39887]">{record.summary}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -2546,6 +2710,74 @@ export const PolityView: React.FC<PolityViewProps> = ({
                 {recruitFeedback && <p className="text-xs text-[#F5DBA0]">{recruitFeedback}</p>}
               </div>
             )}
+
+
+            {/* Imperator's Voluntas — personal vetting & replenishment (§0.1) */}
+            {campaign.currentOfficeId === 'imperator' && (() => {
+              const slate = getImperatorCandidateSlate(campaign, 1);
+              const candidate = slate.candidates[0];
+              const canVet = !!candidate && campaign.dinarii >= slate.costPerHead;
+              return (
+                <div data-testid="imperator-replenish-panel" className="gothic-panel rounded-lg p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display text-xs uppercase tracking-wider text-[#D4A44A]">
+                        Voluntas Imperatoris — Vet &amp; Replenish (§0.1)
+                      </h4>
+                      <p className="text-[10px] text-[#A39887] mt-0.5">
+                        Citizens {slate.population}/{slate.floor} ·{' '}
+                        {slate.shortfall > 0 ? `${slate.shortfall} vacant` : 'at charter floor'} · {slate.costPerHead} DA per personal vetting
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="imperator-replenish-button"
+                      disabled={!slate.canReplenish}
+                      onClick={() => {
+                        const res = onReplenishImperatorPopulation();
+                        setImperatorReplenishFeedback(res.message);
+                      }}
+                      className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#3DA68F] bg-[#132622] text-[#7CE0C9] disabled:opacity-40"
+                    >
+                      {slate.canReplenish
+                        ? `Replenish ${slate.affordable} (${slate.affordable * slate.costPerHead} DA)`
+                        : 'Population at floor'}
+                    </button>
+                  </div>
+                  {candidate && (
+                    <div className="rounded border border-[#4A3E33] bg-[#141118] p-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-display text-xs text-[#F5DBA0]">
+                          Next candidate: {candidate.name}
+                          <span className="font-mono-num text-[9px] uppercase text-[#7CE0C9]">
+                            {' '}· {candidate.gender} · {candidate.role.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#C6BAA6] leading-snug mt-0.5">{candidate.persona}</p>
+                        <p className="text-[10px] text-[#A39887] leading-snug">{candidate.history}</p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="imperator-vet-candidate-button"
+                        disabled={!canVet}
+                        onClick={() => {
+                          const res = onVetImperatorCandidate(candidate);
+                          setImperatorReplenishFeedback(res.message);
+                        }}
+                        className="px-2.5 py-1 rounded text-[10px] font-display uppercase border border-[#4A3E33] bg-[#1A1620] text-[#F5DBA0] hover:border-[#D4A44A] disabled:opacity-40"
+                      >
+                        Vet Candidate ({slate.costPerHead} DA)
+                      </button>
+                    </div>
+                  )}
+                  {imperatorReplenishFeedback && (
+                    <p data-testid="imperator-replenish-feedback" className="text-xs text-[#F5DBA0]">
+                      {imperatorReplenishFeedback}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Operative Cadre — Standing Specialist Staff (distinct from BFT Swarms) */}
             {(stage === 'hegemon' || campaign.operatives.length > 0) && (
@@ -3283,6 +3515,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         Zersetzung — Decompose {selectedAgent.name}
                       </summary>
                       <div className="px-3 pb-3 pt-2 border-t border-[#3B2C42] flex flex-wrap gap-1.5">
+                        <p data-testid={`zersetzung-count-${selectedAgent.id}`} className="w-full text-[10px] leading-relaxed text-[#C6BAA6]">
+                          {zersetzungStrikeCountLine(campaign, selectedAgent.id, 'agent')}
+                        </p>
+                        {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'agent') && (
+                          <p data-testid={`zersetzung-edge-${selectedAgent.id}`} className="w-full text-[10px] leading-relaxed text-[#E6C7F5]">
+                            {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'agent')}
+                          </p>
+                        )}
                         {ZERSETZUNG_TECHNIQUES.map((tech) => (
                           <span key={tech.id} className="inline-flex rounded overflow-hidden border border-[#6E487D]">
                             <button type="button" title={tech.description} onClick={() => onApplyZersetzung(selectedAgent.id, 'agent', tech.id)} className="px-2 py-1 text-[10px] font-display uppercase bg-[#1D1624] text-[#E6C7F5] hover:bg-[#2A1F35]">
@@ -4601,7 +4841,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] uppercase tracking-wider text-[#A39887]">Suggest:</span>
-                    {suggestHeirNames(campaign, campaign.dynasty.heirs.length % 2 === 0 ? 'female' : 'male', 3).map((n) => (
+                    {suggestNextHeirNames(campaign, 3).map((n) => (
                       <button
                         key={n}
                         type="button"
@@ -4612,6 +4852,61 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       </button>
                     ))}
                   </div>
+                  {/* Wave 118 — the son's live mind at birth: the same roll welcomeHeir will make. */}
+                  {(() => {
+                    const preview = previewSonMind(campaign, heirFocus);
+                    const shortfall = Math.max(0, JUNGEN_POTENTIAL - preview.mind);
+                    const tutorable = heirFocus === 'Intrigue' || heirFocus === 'Jurisprudence';
+                    const tutorVerb =
+                      heirFocus === 'Martial' ? 'might' : heirFocus === 'Commerce' ? 'charisma' : heirFocus === 'Intrigue' ? 'cunning' : 'intellect';
+                    return (
+                      <div
+                        data-testid="jungen-birth-bar"
+                        data-mind={preview.mind}
+                        data-intellect={preview.intellect}
+                        data-cunning={preview.cunning}
+                        data-eligible={preview.eligible ? 'true' : 'false'}
+                        data-next-gender={preview.nextIsDaughter ? 'daughter' : 'son'}
+                        className="rounded border border-[#8C7A4B] bg-[#1E1A12] p-2.5 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-display text-[10px] uppercase tracking-wider text-[#F5DBA0]">
+                            Concilium Umbrae — the next son&apos;s mind at birth
+                          </span>
+                          <span className="font-mono-num text-[11px] text-[#F5DBA0]">
+                            Intellect {preview.intellect} + Cunning {preview.cunning} = {preview.mind} / {JUNGEN_POTENTIAL}
+                          </span>
+                        </div>
+                        <div
+                          role="img"
+                          aria-label={`Son's mind ${preview.mind} of ${JUNGEN_POTENTIAL}`}
+                          className="relative h-2 w-full rounded bg-[#0F0D13] border border-[#3B322B] overflow-hidden"
+                        >
+                          <div
+                            className={`h-full ${preview.eligible ? 'bg-[#D4A44A]' : 'bg-[#8C7A4B]'}`}
+                            style={{ width: `${Math.min(100, (preview.mind / 24) * 100)}%` }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-0 bottom-0 w-px bg-[#F5DBA0]"
+                            style={{ left: `${(JUNGEN_POTENTIAL / 24) * 100}%` }}
+                          />
+                        </div>
+                        <p className="text-[10px] leading-relaxed text-[#C6BAA6]">
+                          {preview.eligible
+                            ? `Under ${heirFocus} the next son clears the Jungen standard of ${JUNGEN_POTENTIAL}. ${tutorable ? `Tutoring can still raise his ${tutorVerb} and mind further.` : `Tutoring raises ${tutorVerb}, not his mind.`}`
+                            : tutorable
+                              ? `${shortfall} short of the Jungen standard of ${JUNGEN_POTENTIAL}. Tutoring raises his ${tutorVerb} by +1 per tier (up to three tiers): ${shortfall <= 3 ? `enough to reach ${JUNGEN_POTENTIAL} before he is offered to the Concilium.` : `at most ${preview.mind + 3} — still short.`}`
+                              : `${shortfall} short of the Jungen standard of ${JUNGEN_POTENTIAL}. Tutoring a ${heirFocus} son raises ${tutorVerb}, not his mind.`}
+                        </p>
+                        <p className="text-[10px] leading-relaxed text-[#A39887]">
+                          {preview.nextIsDaughter
+                            ? `The next child is a daughter — the Jungen take sons only. The bar is the next son's roll under this Focus, after her.`
+                            : 'The next child is a son. This is the exact roll he will receive under this Focus.'}
+                        </p>
+                      </div>
+                    );
+                  })()}
                   <button
                     type="submit"
                     disabled={!heirNameInput.trim() || campaign.dinarii < 50}
@@ -4661,6 +4956,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       madchen: heir.madchen?.enrolled,
                     });
                     const heirFit = isHeirFit(heir, campaign.eugenicsPolicy);
+                    const madchenCheck = hasMadchenPotential(heir);
+                    const jungenCheck = hasJungenPotential(heir);
+                    const madchenFocus = heirMadchenFocus(heir);
+                    const madchenGrit = heir.stats.might + heir.stats.agility + heir.stats.resilience;
+                    const madchenTiersLeft = Math.max(0, 3 - heir.tutoringLevel);
+                    const madchenGritAfterTutoring =
+                      Math.min(12, heir.stats.might + madchenTiersLeft) + heir.stats.agility + heir.stats.resilience;
+                    const jungenMind = heir.stats.intellect + heir.stats.cunning;
+                    const jungenTiersLeft = Math.max(0, 3 - heir.tutoringLevel);
+                    const jungenTutorStat =
+                      heir.doctrineFocus === 'Intrigue' ? 'cunning' : heir.doctrineFocus === 'Jurisprudence' ? 'intellect' : null;
+                    const jungenTutoredMind = jungenTutorStat
+                      ? Math.min(12, heir.stats[jungenTutorStat] + jungenTiersLeft) +
+                        (jungenTutorStat === 'cunning' ? heir.stats.intellect : heir.stats.cunning)
+                      : jungenMind;
                     return (
                     <div
                       key={heir.id}
@@ -4720,9 +5030,15 @@ export const PolityView: React.FC<PolityViewProps> = ({
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num" data-testid="heir-trait-standard">
                         <span className="text-[#A39887]">Trait Standard:</span>
-                        <span className={heirFit ? 'font-bold text-[#7CE0C9]' : 'font-bold text-[#F08E8E]'}>
-                          {heirFit ? 'FIT' : 'UNFIT'}
-                        </span>
+                        {isJungenSealed(heir) ? (
+                          <span className="font-bold text-[#C6BAA6]" data-testid="heir-trait-sealed">
+                            SEALED — Concilium Umbrae
+                          </span>
+                        ) : (
+                          <span className={heirFit ? 'font-bold text-[#7CE0C9]' : 'font-bold text-[#F08E8E]'}>
+                            {heirFit ? 'FIT' : 'UNFIT'}
+                          </span>
+                        )}
                         {!campaign.eugenicsPolicy.active && (
                           <span className="text-[#A39887]">(no standard in force)</span>
                         )}
@@ -4792,7 +5108,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                         >
                           {campaign.activeAllySupport?.id === heir.id ? 'Joined Next Battle' : 'Ask to Join Battle'}
                         </button>
-                        {!heir.madchen?.enrolled && hasMadchenPotential(heir).potential && (
+                        {!heir.madchen?.enrolled && madchenCheck.potential && (
                           <button
                             type="button"
                             onClick={() => onEnrollMadchen(heir.id)}
@@ -4801,6 +5117,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
                             Atlantis Mädchen
                           </button>
                         )}
+                        {heir.gender === 'female' && !heir.madchen?.enrolled && !madchenCheck.potential && (
+                          <div
+                            data-testid={`heir-madchen-reason-${heir.id}`}
+                            className="w-full rounded border border-[#5E3E57] bg-[#17111B] px-2.5 py-1.5 text-[10px] leading-relaxed text-[#C9A7D8]"
+                          >
+                            <span className="font-display uppercase tracking-wider text-[#E6C7F5]">Mädchen — not yet eligible.</span>{' '}
+                            {madchenCheck.reason} Might {heir.stats.might} + Agility {heir.stats.agility} + Resilience{' '}
+                            {heir.stats.resilience} = grit {madchenGrit} of {MADCHEN_POTENTIAL}.{' '}
+                            {heir.doctrineFocus === 'Martial'
+                              ? madchenTiersLeft > 0
+                                ? `Tutoring her Martial focus adds +1 Might per tier: ${madchenTiersLeft} tier${madchenTiersLeft === 1 ? '' : 's'} left → up to grit ${madchenGritAfterTutoring} (${madchenGritAfterTutoring >= MADCHEN_POTENTIAL ? 'enough to qualify' : 'still short'}).`
+                                : `All three tutelage tiers are spent; her grit stands at ${madchenGrit}.`
+                              : `Tutoring her ${heir.doctrineFocus} focus raises ${heir.doctrineFocus === 'Intrigue' ? 'cunning' : heir.doctrineFocus === 'Jurisprudence' ? 'intellect' : 'charisma'}, not her grit.`}
+                          </div>
+                        )}
                         {heir.madchen?.enrolled && (
                           <span className="px-2 py-1 rounded text-[10px] font-mono-num border border-[#8C4B7A] bg-[#1E1420] text-[#E6C7F5]">
                             {heir.madchen.graduated
@@ -4808,7 +5139,7 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               : `Mädchen camp ${heir.madchen.trainingCycles}/${MADCHEN_TRAINING_CYCLES} · bloods ${madchenBloodRiteRecord(heir).completed}/4`}
                           </span>
                         )}
-                        {heir.gender === 'male' && !heir.jungen?.enrolled && hasJungenPotential(heir).potential && onEnrollJungen && (
+                        {heir.gender === 'male' && !heir.jungen?.enrolled && jungenCheck.potential && onEnrollJungen && (
                           <button
                             type="button"
                             data-testid={`heir-jungen-enrol-${heir.id}`}
@@ -4817,6 +5148,21 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           >
                             Concilium Umbrae
                           </button>
+                        )}
+                        {heir.gender === 'male' && !heir.jungen?.enrolled && !jungenCheck.potential && (
+                          <div
+                            data-testid={`heir-jungen-reason-${heir.id}`}
+                            className="w-full rounded border border-[#5E4C2E] bg-[#1A160F] px-2.5 py-1.5 text-[10px] leading-relaxed text-[#D9C79A]"
+                          >
+                            <span className="font-display uppercase tracking-wider text-[#F5DBA0]">Jungen — not yet eligible.</span>{' '}
+                            {jungenCheck.reason} Intellect {heir.stats.intellect} + Cunning {heir.stats.cunning} = mind{' '}
+                            {jungenMind} of {JUNGEN_POTENTIAL}.{' '}
+                            {jungenTutorStat
+                              ? jungenTiersLeft > 0
+                                ? `Tutoring his ${heir.doctrineFocus} focus adds +1 ${jungenTutorStat} per tier: ${jungenTiersLeft} tier${jungenTiersLeft === 1 ? '' : 's'} left → mind up to ${jungenTutoredMind} (${jungenTutoredMind >= JUNGEN_POTENTIAL ? 'enough to qualify' : 'still short'}).`
+                                : `All three tutelage tiers are spent; his mind stands at ${jungenMind}.`
+                              : `Tutoring his ${heir.doctrineFocus} focus raises ${heir.doctrineFocus === 'Martial' ? 'might' : 'charisma'}, not his mind.`}
+                          </div>
                         )}
                         {heir.jungen?.enrolled && (
                           <span
@@ -4865,11 +5211,65 @@ export const PolityView: React.FC<PolityViewProps> = ({
                           Pass Mantle &amp; Ascend (Gen {heir.generation})
                         </button>
                       </div>
+                      {heir.madchen?.enrolled && !heir.madchen.graduated && (
+                        <div
+                          data-testid={`heir-madchen-focus-${heir.id}`}
+                          className="rounded border border-[#5E3E57] bg-[#17111B] p-2.5 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-display text-[10px] uppercase tracking-wider text-[#E6C7F5]">
+                              Mädchen discipline — trains on the next camp cycle
+                            </span>
+                            <span className="font-mono-num text-[10px] text-[#A39887]">
+                              {heir.madchen.trainingCycles}/{MADCHEN_TRAINING_CYCLES} cycles · one drill per cycle
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {MADCHEN_DISCIPLINES.map((discipline) => {
+                              const def = MADCHEN_DISCIPLINE_DEFS[discipline];
+                              const level = madchenDisciplineLevel(heir, discipline);
+                              const selected = madchenFocus === discipline;
+                              return (
+                                <button
+                                  key={discipline}
+                                  type="button"
+                                  data-testid={`heir-madchen-focus-${heir.id}-${discipline}`}
+                                  aria-pressed={selected}
+                                  title={def.boon}
+                                  onClick={() => setMadchenTrainingFocus(heir.id, discipline)}
+                                  className={`px-2 py-1 rounded text-[10px] font-display uppercase tracking-wider border transition-colors ${
+                                    selected
+                                      ? 'border-[#E6C7F5] bg-[#3A2140] text-[#F5E6FF]'
+                                      : 'border-[#5E3E57] bg-[#1E1420] text-[#C9A7D8] hover:border-[#E6C7F5]'
+                                  }`}
+                                >
+                                  {def.label} · {level}/{MADCHEN_DISCIPLINE_MAX_LEVEL}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[10px] leading-relaxed text-[#C6BAA6]">
+                            <strong className="text-[#E6C7F5]">{MADCHEN_DISCIPLINE_DEFS[madchenFocus].label}:</strong>{' '}
+                            {MADCHEN_DISCIPLINE_DEFS[madchenFocus].boon}
+                            {madchenDisciplineLevel(heir, madchenFocus) >= MADCHEN_DISCIPLINE_MAX_LEVEL
+                              ? ' This discipline is capped — the camp will not count another cycle until you choose one with room.'
+                              : ` Level ${madchenDisciplineLevel(heir, madchenFocus) + 1} lands on the next cycle.`}
+                          </p>
+                        </div>
+                      )}
                       {canApplyZersetzung && (
                         <details className="pt-1">
                           <summary className="cursor-pointer text-[10px] font-display uppercase tracking-wider text-[#E6C7F5]">
                             Zersetzung — Decompose {heir.name}
                           </summary>
+                          <p data-testid={`zersetzung-count-${heir.id}`} className="mt-1.5 text-[10px] leading-relaxed text-[#C6BAA6]">
+                            {zersetzungStrikeCountLine(campaign, heir.id, 'heir')}
+                          </p>
+                          {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'heir') && (
+                            <p data-testid={`zersetzung-edge-${heir.id}`} className="text-[10px] leading-relaxed text-[#E6C7F5]">
+                              {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'heir')}
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-1.5 mt-1.5">
                             {ZERSETZUNG_TECHNIQUES.map((tech) => (
                               <button
@@ -4927,6 +5327,8 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onEnterBloodRite={onEnterMadchenBloodRite}
               onRollBloodlust={onRollMadchenBloodlust}
               onExecuteExecution={onExecuteMadchenExecution}
+              madchenTrainingFocus={madchenTrainingFocusMap}
+              onSetMadchenTrainingFocus={setMadchenTrainingFocus}
             />
 
             {onMadchenStrike && (
@@ -4944,7 +5346,10 @@ export const PolityView: React.FC<PolityViewProps> = ({
               onDoseJungeVice={onDoseJungeVice}
               onEnsureJungenMissionBoard={onEnsureJungenMissionBoard}
               onOutbidJungenMission={onOutbidJungenMission}
+              onLayJungenGroundwork={onLayJungenGroundwork}
               onResolveJungenMission={onResolveJungenMission}
+              onMissionCue={onMissionCue}
+              onReopenCycleDigest={onReopenCycleDigest}
             />
 
             {/* Child Misbehavior rendered above the grid inside House & Heirs */}
@@ -5297,6 +5702,14 @@ export const PolityView: React.FC<PolityViewProps> = ({
                               <summary className="cursor-pointer text-[10px] font-display uppercase tracking-wider text-[#E6C7F5]">
                                 Zersetzung — Decompose {slave.name}
                               </summary>
+                              <p data-testid={`zersetzung-count-${slave.id}`} className="mt-1.5 text-[10px] leading-relaxed text-[#C6BAA6]">
+                                {zersetzungStrikeCountLine(campaign, slave.id, 'slave')}
+                              </p>
+                              {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'slave') && (
+                                <p data-testid={`zersetzung-edge-${slave.id}`} className="text-[10px] leading-relaxed text-[#E6C7F5]">
+                                  {zersetzungSpeculatorEdgeLine(campaign.currentOfficeId, 'slave')}
+                                </p>
+                              )}
                               <div className="flex flex-wrap gap-1.5 mt-1.5">
                                 {ZERSETZUNG_TECHNIQUES.map((tech) => (
                                   <button
@@ -5386,6 +5799,19 @@ export const PolityView: React.FC<PolityViewProps> = ({
                       <button type="button" onClick={onTerminateUnfitLineage} className="w-full px-3 py-1.5 rounded border border-[#8C3B3B] bg-[#1F1215] text-[#F08E8E] font-display text-[11px] uppercase">Purge Unfit Lineage</button>
                       <button type="button" onClick={onSentenceUnfitToOrphanage} className="w-full px-3 py-1.5 rounded border border-[#5B4933] bg-[#1A1613] text-[#E6C7F5] font-display text-[11px] uppercase">Brand &amp; Send to Orphanage</button>
                     </div>
+                  </div>
+                )}
+
+                {sealedJungenHeirs.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-[#3B322B]" data-testid="eugenics-sealed-jungen">
+                    <div className="text-[11px] font-mono-num uppercase text-[#C6BAA6]">Sealed to the Concilium Umbrae</div>
+                    {sealedJungenHeirs.map((h) => (
+                      <div key={h.id} className="flex items-center justify-between gap-2 rounded border border-[#4A3E33] bg-[#141118] p-2" data-testid={'eugenics-sealed-junge-' + h.id}>
+                        <span className="text-xs text-[#C6BAA6]">{h.name} · {h.jungen?.graduated ? 'Junge · Elite' : 'Junge'}</span>
+                        <span className="text-[10px] font-mono-num uppercase text-[#A39887]">sealed</span>
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-[#A39887]">An enrolled son belongs to the Jungen. The Trait Standard has no claim on him.</p>
                   </div>
                 )}
               </section>

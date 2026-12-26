@@ -256,6 +256,21 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.deepEqual(run.parsed.missing, []);
   });
 }],
+  ['an implementation wave does not validate a 00-brief.md as a seat report', () => {
+  withRoot(
+    {
+      '00-brief.md': '# Wave 20 brief\n\nA brief without a report contract.\n',
+      '01-fix.md': report('W2-FIXTURE-01 — A landed implementation fix', 20),
+    },
+    20,
+    (root) => {
+      const run = runGate(root, 20, '--implementation');
+      assert.equal(run.status, 0);
+      assert.equal(run.parsed.reports.length, 1);
+      assert.ok(run.parsed.reports.every((item: { file: string }) => item.file !== '00-brief.md'));
+    }
+  );
+}],
   ['duplicate Wave-2 task titles fail in an expanded wave', () => {
   const files = Object.fromEntries(EXPANDED_SEATS.map((file, i) => [file, report(`W2-FIXTURE-${i + 1} — Seat ${i + 1}`)]));
   files[EXPANDED_SEATS[1]] = report('W2-FIXTURE-1 — Seat 1');

@@ -241,7 +241,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   assert.equal(madchenBloodRiteRecord(legacy.dynasty.heirs[0]).completed, 4);
   assert.equal(nextMadchenBloodRite(legacy.dynasty.heirs[0]), null);
 }],
-  ['a win over a female Unterkind eases bloodlust but cannot open First Blood or count a rite', () => {
+  ['a win over a female Unterkind feeds bloodlust but cannot open First Blood or count a rite', () => {
   const female = { ...maleUnterkind('blood_female'), gender: 'female' as const };
   const seeded = fresh({ unterkind: [female] });
   const start: CampaignState = {
@@ -265,7 +265,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   const after = applyCombatOutcome(start, outcome);
   const girl = after.dynasty.heirs[0];
   assert.equal(girl.madchen?.firstBloodCycle, undefined, 'a female Unterkind is not the First Blood opponent');
-  assert.equal(madchenBloodlust(girl), 22, 'a later win eases bloodlust by 8 but cannot open First Blood');
+  assert.equal(madchenBloodlust(girl), 38, 'a later win feeds bloodlust by 8 (30 → 38) but cannot open First Blood');
   assert.equal(madchenBloodRiteRecord(girl).completed, 0);
   assert.match(after.markusBriefing, /First Blood still awaits/i);
   const falseStart = recordMadchenArenaVictory(start, 'heir_blade', { firstBloodEligible: false });

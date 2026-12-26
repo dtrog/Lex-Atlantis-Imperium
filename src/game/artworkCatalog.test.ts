@@ -33,8 +33,8 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(plate.image, ASSET_PATHS[key as keyof typeof ASSET_PATHS]);
   }
 }],
-  ['every catalogued plate maps to a real non-empty .jpg in src/assets/images', () => {
-  const files = fs.readdirSync(IMAGES_DIR).filter((f) => f.toLowerCase().endsWith('.jpg'));
+  ['every catalogued plate maps to a real non-empty image in src/assets/images', () => {
+  const files = fs.readdirSync(IMAGES_DIR).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
   assert.equal(files.length, 113, 'src/assets/images should hold exactly the 113 catalogued plates');
   for (const plate of ARTWORK_PLATES) {
     const fileName = fileNameOf(plate.image);
@@ -100,7 +100,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     assert.equal(plate.thumb, `/src/assets/images/thumbs/${fileName}`);
   }
   assert.equal(
-    fs.readdirSync(thumbsDir).filter((f) => f.toLowerCase().endsWith('.jpg')).length,
+    fs.readdirSync(thumbsDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).length,
     113,
     'thumbnail folder should mirror the 113-plate archive'
   );

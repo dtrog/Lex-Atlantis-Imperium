@@ -113,7 +113,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     keyBase,
   );
 }],
-  ['computeStructuralSceneKey is stable across one advanceGlobalCycle; a disenfranchised flip still changes it', () => {
+  ['computeStructuralSceneKey follows the living roll across one advanceGlobalCycle; influence stays volatile and a disenfranchised flip still changes it', () => {
   const base = createInitialCampaign(TEST_PROFILE);
   const keyBase = computeStructuralSceneKey(base, 'Civis Aspirans');
   const advanced = advanceGlobalCycle(base);
@@ -122,10 +122,26 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
     base.rivalFactions[0].influence,
     'one cycle must move rival influence (the volatile field this key excludes)',
   );
-  assert.equal(
-    computeStructuralSceneKey(advanced, 'Civis Aspirans'),
-    keyBase,
+  const keyAdvanced = computeStructuralSceneKey(advanced, 'Civis Aspirans');
+  assert.ok(
+    advanced.autonomousAgents.length <= base.autonomousAgents.length,
+    'the cull can only shrink the living roll',
   );
+  if (advanced.autonomousAgents.length !== base.autonomousAgents.length) {
+    // Wave 201 — the Imperator's cull takes citizens off the roll each cycle.
+    // The dead must lose their rigs, so a changed roll SHOULD rebuild the cast.
+    assert.notEqual(keyAdvanced, keyBase, 'the cull changes the roll and therefore the key');
+  } else {
+    assert.equal(keyAdvanced, keyBase, 'a cycle that leaves the roll intact never rebuilds the cast');
+  }
+  // What stays volatile: an influence-only move on the SAME living roll.
+  const influenceShifted = {
+    ...advanced,
+    rivalFactions: advanced.rivalFactions.map((r, i) =>
+      i === 0 ? { ...r, influence: Math.min(100, r.influence + 3) } : r,
+    ),
+  };
+  assert.equal(computeStructuralSceneKey(influenceShifted, 'Civis Aspirans'), keyAdvanced);
   const flipped = {
     ...advanced,
     rivalFactions: advanced.rivalFactions.map((r, i) =>
@@ -134,7 +150,7 @@ const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
   };
   assert.notEqual(
     computeStructuralSceneKey(flipped, 'Civis Aspirans'),
-    keyBase,
+    keyAdvanced,
   );
 }],
   ['resolveSovereignRigOptions & resolveCitizenArchetype map genders, themes, and citizen roles accurately', () => {

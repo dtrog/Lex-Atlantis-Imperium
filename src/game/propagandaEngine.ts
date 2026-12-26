@@ -157,6 +157,107 @@ export function zersetzungPsycheHit(techniqueId: string): number {
   return typeof hit === 'number' && Number.isFinite(hit) ? hit : ZERSETZUNG_DEFAULT_PSYCHE_HIT;
 }
 
+/**
+ * Wave 149 — the shared per-target cycle cap. The Jungen school has enforced
+ * two strikes per target per cycle since Wave 119; the office path now reads
+ * the same limit from the one shared zersetzungRecords ledger, so a target
+ * worked twice this cycle is left alone by either path.
+ */
+export const ZERSETZUNG_TARGET_CYCLE_CAP = 2;
+
+/** Wave 149 — the Speculator's Commission sharpens a mind strike: +2 psyche. */
+export const ZERSETZUNG_SPECULATOR_PSYCHE_BONUS = 2;
+
+/** The office path's count for one target this cycle, read off the shared ledger. */
+export function zersetzungOfficeStrikesThisCycle(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: ZersetzungRecord['targetKind']
+): number {
+  return (campaign.zersetzungRecords ?? []).filter(
+    (r) => r.cycle === campaign.cycle && r.targetId === targetId && r.targetKind === targetKind
+  ).length;
+}
+
+/**
+ * Wave 149 — the Speculator's edge made real: beyond unlocking the art, the
+ * office adds +2 psyche to heir and citizen strikes. Rivals and slaves are out
+ * of its reach (they have no psyche meter). The message names the edge.
+ */
+export function zersetzungOfficePsycheHit(
+  techniqueId: string,
+  targetKind: ZersetzungRecord['targetKind'],
+  officeId?: string | null
+): number {
+  const base = zersetzungPsycheHit(techniqueId);
+  if (officeId === 'speculator' && (targetKind === 'heir' || targetKind === 'agent')) {
+    return base + ZERSETZUNG_SPECULATOR_PSYCHE_BONUS;
+  }
+  return base;
+}
+
+/**
+ * Wave 150 — the shared strike count the Coerce button prints before it is
+ * clicked: the same ledger the refusal reads, so the player sees the cap
+ * coming instead of only meeting it on the third click.
+ */
+export function zersetzungStrikeCountLine(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: ZersetzungRecord['targetKind']
+): string {
+  const strikes = zersetzungOfficeStrikesThisCycle(campaign, targetId, targetKind);
+  const left = Math.max(0, ZERSETZUNG_TARGET_CYCLE_CAP - strikes);
+  if (left <= 0) {
+    return 'Strikes this cycle: ' + strikes + '/' + ZERSETZUNG_TARGET_CYCLE_CAP + ' — the next strike is refused until the next cycle.';
+  }
+  return 'Strikes this cycle: ' + strikes + '/' + ZERSETZUNG_TARGET_CYCLE_CAP + ' — ' + left + ' left this cycle.';
+}
+
+/**
+ * Wave 150 — the Speculator's Commission edge next to the button: null for
+ * every other office, and for rivals and slaves who have no psyche to take.
+ */
+export function zersetzungSpeculatorEdgeLine(
+  officeId: string | null | undefined,
+  targetKind: ZersetzungRecord['targetKind']
+): string | null {
+  if (officeId !== 'speculator') return null;
+  if (targetKind !== 'heir' && targetKind !== 'agent') return null;
+  return "Speculator's Commission: +2 psyche on this strike.";
+}
+
+/**
+ * Wave 169 — the Overview ledger renders the newest eight records. Its count
+ * line must say the list is a slice instead of quietly counting records the
+ * reader cannot see.
+ */
+export const ZERSETZUNG_LEDGER_VISIBLE = 8;
+
+export function zersetzungLedgerCountLabel(total: number): string {
+  const count = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  const noun = count === 1 ? 'record' : 'records';
+  if (count > ZERSETZUNG_LEDGER_VISIBLE) {
+    return count + ' ' + noun + ' · showing newest ' + ZERSETZUNG_LEDGER_VISIBLE;
+  }
+  return count + ' ' + noun;
+}
+
+/** The name of the target a strike would speak of, or null when it does not exist. */
+function zersetzungTargetName(
+  campaign: CampaignState,
+  targetId: string,
+  targetKind: ZersetzungRecord['targetKind']
+): string | null {
+  if (targetKind === 'rival_faction') {
+    return campaign.rivalFactions.find((f) => f.id === targetId)?.leaderName ?? null;
+  }
+  if (targetKind === 'heir') return campaign.dynasty.heirs.find((h) => h.id === targetId)?.name ?? null;
+  if (targetKind === 'agent') return campaign.autonomousAgents.find((a) => a.id === targetId)?.name ?? null;
+  if (targetKind === 'slave') return campaign.slaves.find((s) => s.id === targetId)?.name ?? null;
+  return null;
+}
+
 /** Valid target kinds for a propaganda broadcast. */
 const PROPAGANDA_TARGET_KINDS: readonly PropagandaCampaign['targetKind'][] = [
   'atlantis',
@@ -427,6 +528,20 @@ export function applyZersetzung(
     return { state: campaign, ok: false, message: `Requires ${technique.costDinarii} DA.` };
   }
 
+  // Wave 149 — the office path now obeys the school's twice-a-cycle target
+  // cap. Counted from the shared zersetzungRecords ledger (both paths write
+  // it), and only when the target still exists so a removed heir still gets
+  // the plain 'Unknown family member.' answer.
+  const capName = zersetzungTargetName(campaign, targetId, targetKind);
+  const strikesThisCycle = zersetzungOfficeStrikesThisCycle(campaign, targetId, targetKind);
+  if (capName !== null && strikesThisCycle >= ZERSETZUNG_TARGET_CYCLE_CAP) {
+    return {
+      state: campaign,
+      ok: false,
+      message: `${capName} has already been worked ${strikesThisCycle} times this cycle — the shadow leaves the target in peace until the next cycle.`,
+    };
+  }
+
   let state: CampaignState = {
     ...campaign,
     dinarii: campaign.dinarii - technique.costDinarii,
@@ -434,6 +549,10 @@ export function applyZersetzung(
   };
   let targetName = 'the target';
   let summary = '';
+  const speculatorEdgeNote =
+    campaign.currentOfficeId === 'speculator'
+      ? ` The Speculator's Commission adds +${ZERSETZUNG_SPECULATOR_PSYCHE_BONUS} psyche.`
+      : '';
 
   if (targetKind === 'rival_faction') {
     const faction = campaign.rivalFactions.find((f) => f.id === targetId);
@@ -458,7 +577,7 @@ export function applyZersetzung(
     if (!heir) return { state: campaign, ok: false, message: 'Unknown family member.' };
     targetName = heir.name;
     const psycheBefore = heir.psyche ?? 100;
-    const psycheAfter = Math.max(0, psycheBefore - zersetzungPsycheHit(techniqueId));
+    const psycheAfter = Math.max(0, psycheBefore - zersetzungOfficePsycheHit(techniqueId, targetKind, campaign.currentOfficeId));
     const disorder = psycheDisorder(psycheAfter);
     const nextHeirs = state.dynasty.heirs.map((h) =>
       h.id === targetId
@@ -496,13 +615,13 @@ export function applyZersetzung(
         ? ', already committed to the Insane Asylum'
         : ', committed to the Insane Asylum'
       : '';
-    summary = `${technique.name} against your kin ${heir.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}${committedNote}).`;
+    summary = `${technique.name} against your kin ${heir.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}${committedNote}).${speculatorEdgeNote}`;
   } else if (targetKind === 'agent') {
     const agent = campaign.autonomousAgents.find((a) => a.id === targetId);
     if (!agent) return { state: campaign, ok: false, message: 'Unknown citizen.' };
     targetName = agent.name;
     const psycheBefore = agent.psyche ?? 100;
-    const psycheAfter = Math.max(0, psycheBefore - zersetzungPsycheHit(techniqueId));
+    const psycheAfter = Math.max(0, psycheBefore - zersetzungOfficePsycheHit(techniqueId, targetKind, campaign.currentOfficeId));
     const disorder = psycheDisorder(psycheAfter);
     let nextAgents = state.autonomousAgents.map((a) =>
       a.id === targetId ? { ...a, loyalty: clamp(a.loyalty - 20, 0, 100), psyche: psycheAfter, disorder } : a
@@ -520,7 +639,7 @@ export function applyZersetzung(
         : [makeInmate(agent.name, 'citizen', targetId, campaign.cycle, 'Mental breakdown'), ...(state.asylumInmates ?? [])];
     }
     state = { ...state, autonomousAgents: nextAgents, asylumInmates: asylum };
-    summary = `${technique.name} against citizen ${agent.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).`;
+    summary = `${technique.name} against citizen ${agent.name} (psyche ${psycheBefore}\u2192${psycheAfter}${disorder ? `, ${disorder}` : ''}).${speculatorEdgeNote}`;
   } else {
     // slave — intimidation drives work, but wears the body.
     const slave = campaign.slaves.find((s) => s.id === targetId);

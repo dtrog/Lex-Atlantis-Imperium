@@ -155,11 +155,11 @@ The hooded sons of the Concilium Umbrae — ink-black cowls, antique-gold piping
 ![The Junge · Elite — a graduated Junge leads his gang](../src/assets/images/lore_atlantis_jungen_elite.jpg)
 *Plate C — **The Junge · Elite** (`lore_atlantis_jungen_elite.jpg`): The graduated Elite raises a gloved hand before his hooded gang in the Civic Quarter dusk, a shadow-violet thread knot glowing upon his cloak.*
 
-![The Concilium initiation — the shadow council takes a new son](../src/assets/images/lore_atlantis_jungen_concilium.jpg)
-*Plate CI — **The Concilium Initiation** (`lore_atlantis_jungen_concilium.jpg`): The Concilium Umbrae takes a new Jungen novice in a basalt chamber of ink cowls, one violet candle guttering between the shadows.*
+![The Concilium initiation — the shadow council takes a new son](../src/assets/images/lore_atlantis_jungen_concilium.png)
+*Plate CI — **The Concilium Initiation** (`lore_atlantis_jungen_concilium.png`): The Concilium Umbrae takes a new Jungen novice in a basalt chamber of ink cowls, one violet candle guttering between the shadows.*
 
-![The darkness meter — basalt and shadow-violet](../src/assets/images/lore_atlantis_jungen_darkness_meter.jpg)
-*Plate CII — **The Darkness Meter** (`lore_atlantis_jungen_darkness_meter.jpg`): The Jungen's darkness meter — a basalt bar filled with shadow-violet, a thread-glyph marker at the seizing ceiling, one cold cyan sliver at the leading edge.*
+![The darkness meter — basalt and shadow-violet](../src/assets/images/lore_atlantis_jungen_darkness_meter.png)
+*Plate CII — **The Darkness Meter** (`lore_atlantis_jungen_darkness_meter.png`): The Jungen's darkness meter — a basalt bar filled with shadow-violet, a thread-glyph marker at the seizing ceiling, one cold cyan sliver at the leading edge.*
 
 ![The asylum march — a mind broken is led across the bridge](../src/assets/images/lore_atlantis_jungen_asylum_march.jpg)
 *Plate CIII — **The Asylum March** (`lore_atlantis_jungen_asylum_march.jpg`): A citizen with a mind broken by the Jungen is led across the marble bridge toward Asylum Isle's Panopticon colonnade, their shadow trailing behind like a husk.*

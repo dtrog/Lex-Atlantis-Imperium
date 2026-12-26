@@ -24,7 +24,16 @@
  * who set it.
  */
 import { cityMoodLine, cityWarFooting } from './cityChronicle';
-import { jungenActaWhisper, newestJungenStrike, type JungenLandedStrike } from './jungenStory';
+import {
+  jungenActaFaceFor,
+  jungenActaWhisper,
+  jungenLedgerActaLine,
+  jungenLedgerShareLine,
+  jungenLedgerShareFaceLine,
+  madchenActaLine,
+  newestJungenStrike,
+  type JungenLandedStrike,
+} from './jungenStory';
 import { verdictBeliefLine } from './propagandaEngine';
 import type { CampaignState } from './types';
 
@@ -101,9 +110,16 @@ export interface ActaDiurnaBoard {
   statsLine: string;
   /** The newest landed Jungen whisper, or null when none has landed. */
   jungenWhisper: string | null;
+  /** The newest landed Mädchen deed line, or null when none has landed. */
+  madchenLine: string | null;
+  /** Wave 135 — the shadow ledger's line for the cycle now open, or null. */
+  jungenLedgerLine: string | null;
+  /** Wave 137 — the heaviest shareholder named by the same ledger, or null. */
+  jungenShareLine: string | null;
   /**
    * The posted lines, in order: mood, war, chronicle, dispatch — then the
-   * Jungen whisper as a fifth line when a shadow strike has landed.
+   * Jungen whisper and/or Mädchen line when a school deed has landed, then
+   * the shadow ledger's line for this cycle when one stands.
    */
   lines: string[];
 }
@@ -362,10 +378,21 @@ function verdictVictimFromActHeadline(verdict: VerdictActVerdict, headline: stri
 function verdictFaceHeadline(campaign: CampaignState, budget: number): string | null {
   const source = newestActaSource(campaign);
   if (!source) return null;
+  const strike = newestJungenStrike(campaign);
+  if (strike && whisperIsNewerThanSource(source, strike)) return null;
   const verdict = verdictFromActId(source.entry.id);
   if (!verdict) return null;
   const victim = verdictVictimFromActHeadline(verdict, source.rawHeadline);
   return verdictActaFace(verdict, { victim }, budget);
+}
+
+/** The short bronze-face charge when a landed Jungen whisper leads the board. */
+function whisperFaceHeadline(campaign: CampaignState, budget: number): string | null {
+  const strike = newestJungenStrike(campaign);
+  if (!strike) return null;
+  const source = newestActaSource(campaign);
+  if (!whisperIsNewerThanSource(source, strike)) return null;
+  return jungenActaFaceFor(strike.targetName, strike.method, budget);
 }
 
 /**
@@ -486,6 +513,9 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
   const chronicle = newestActaChronicle(campaign);
   const dispatch = newestPendingActaDispatch(campaign);
   const jungenWhisper = jungenActaWhisper(campaign);
+  const madchenLine = madchenActaLine(campaign);
+  const jungenLedgerLine = jungenLedgerActaLine(campaign);
+  const jungenShareLine = jungenLedgerShareLine(campaign);
 
   const chronicleLine = chronicle
     ? chronicle.cycle === null
@@ -495,6 +525,12 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
   const dispatchLine = dispatch
     ? `Unanswered dispatch: “${dispatch.title}” — set by ${dispatch.actorName}.`
     : ACTA_DIURNA_NO_DISPATCH_LINE;
+
+  const lines = [moodLine, warLine, chronicleLine, dispatchLine];
+  if (jungenWhisper) lines.push(jungenWhisper);
+  if (madchenLine) lines.push(madchenLine);
+  if (jungenLedgerLine) lines.push(jungenLedgerLine);
+  if (jungenShareLine) lines.push(jungenShareLine);
 
   return {
     moodLine,
@@ -506,13 +542,14 @@ export function actaDiurnaBoard(campaign: CampaignState): ActaDiurnaBoard {
     dispatchLine,
     statsLine: `Forum bulletin · Hostile War: ${footing.count}`,
     jungenWhisper,
-    lines: jungenWhisper
-      ? [moodLine, warLine, chronicleLine, dispatchLine, jungenWhisper]
-      : [moodLine, warLine, chronicleLine, dispatchLine],
+    madchenLine,
+    jungenLedgerLine,
+    jungenShareLine,
+    lines,
   };
 }
 
-/** Longest line set on the three-line bronze face, trailing ellipsis included. */
+/** Longest line set on the bronze face, trailing ellipsis included. */
 export const ACTA_FACE_LINE_MAX = 56;
 
 export interface ActaDiurnaInscription {
@@ -521,19 +558,22 @@ export interface ActaDiurnaInscription {
    * the 3D view redraws the texture only when a line really changed.
    */
   key: string;
-  /** The three lines cut into the bronze reading face, top to bottom. */
+  /** The lines cut into the bronze reading face, top to bottom: three, plus a fourth when the heaviest shareholder is named. */
   lines: readonly string[];
 }
 
 /**
- * The three lines set on the bronze reading face, in the board's own voice:
+ * The lines set on the bronze reading face, in the board's own voice:
  *   1. `CYCLE <n> — “<headline>”` — the newest posted act,
  *   2. `HOSTILE WAR · <n> POWER(S)` — or `PAX` when no power stands hostile,
  *   3. `UNANSWERED — “<title>” — <actorName>` — or the authored quiet line.
+ *   4. `HEAVIEST SHARE — <name>: <charged> DA charged of <billed> DA` — cut
+ *      below the dispatch only when this cycle's shadow ledger names the
+ *      heaviest shareholder of the Junge heat bill (Wave 138).
  * The face is 1.9 m wide, so every line is clipped at a word boundary to
  * ACTA_FACE_LINE_MAX (ellipsis included) instead of shrinking the type below
  * legibility. Pure: the same campaign always yields the same inscription, and
- * `key` changes exactly when one of the three lines changes.
+ * `key` changes exactly when one of the lines changes.
  */
 export function actaDiurnaInscription(campaign: CampaignState): ActaDiurnaInscription {
   const board = actaDiurnaBoard(campaign);
@@ -547,8 +587,10 @@ export function actaDiurnaInscription(campaign: CampaignState): ActaDiurnaInscri
     const lead = cycle === null ? 'CYCLE — “' : `CYCLE ${cycle} — “`;
     const budget = Math.max(2, max - lead.length - 1);
     // Wave 99: a verdict keeps its own short act (victim + outcome, no ellipsis).
+    // Wave 118: a newer whisper drops the 32-char prefix so the charge survives.
+    const whisperAct = whisperFaceHeadline(campaign, budget);
     const verdictAct = verdictFaceHeadline(campaign, budget);
-    actLine = `${lead}${verdictAct ?? clipActaHeadline(board.chronicle.headline, budget).text}”`;
+    actLine = `${lead}${whisperAct ?? verdictAct ?? clipActaHeadline(board.chronicle.headline, budget).text}”`;
   } else {
     const cycle = finiteNumber(asRecord(campaign)?.cycle);
     actLine =
@@ -586,9 +628,15 @@ export function actaDiurnaInscription(campaign: CampaignState): ActaDiurnaInscri
     }
   }
 
+  // 4 — Wave 138: the heaviest shareholder of the shadow's bill. Only a
+  // current-cycle ledger with a charged son produces this fourth line.
+  const shareFaceLine = jungenLedgerShareFaceLine(campaign);
+
   // A pathological cycle number could overrun the lead; the final cut keeps
   // the invariant that every line fits the face.
-  const lines = [actLine, warLine, dispatchLine].map((line) => clipActaHeadline(line, max).text);
+  const lines = [actLine, warLine, dispatchLine, ...(shareFaceLine ? [shareFaceLine] : [])].map((line) =>
+    clipActaHeadline(line, max).text
+  );
   return { key: lines.join('\n'), lines };
 }
 
