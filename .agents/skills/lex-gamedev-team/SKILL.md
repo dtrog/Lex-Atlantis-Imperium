@@ -193,7 +193,7 @@ Complete task-XX and reply with ≤10 lines + the path.
   → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`.
   `SWIFTSHADER=1` is only an explicit fallback on hosts without a GPU; its lighting
   and outlines are not the player-visible tier.
-- **PERMANENT RULE — No doc-parity tests & no developer specs in `doctrine/`:**
+- **FORBIDDEN TO EVER ATTEMPT AGAIN — No doc-parity tests & no developer specs in `doctrine/`:**
   `doctrine/*.md` are authoritative, conceptual, in-world imperial texts written in
   Markus Vellus's voice — **never** developer documentation. NEVER recreate
   `docParity*`, `arenaDocParity*`, `docParityRegistry.ts`, or `test-parity*` scripts;

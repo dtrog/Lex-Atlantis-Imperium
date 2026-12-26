@@ -1,3 +1,11 @@
+// ============================================================================
+// FORBIDDEN TO EVER ATTEMPT AGAIN
+// ----------------------------------------------------------------------------
+// Doc-parity test suites (docParity*, arenaDocParity*, docParityRegistry.ts,
+// scripts/test-parity*) and prose/DA/formula/palette assertions against
+// doctrine/*.md are PERMANENTLY FORBIDDEN.
+// doctrine/*.md is authoritative conceptual in-world lore — never dev docs.
+// ============================================================================
 // @consolidated-by scripts/consolidate-tests.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -16,6 +24,29 @@ function getAllDocPaths(root: string): string[] {
 
 /** Every docs/*.md file must appear in the master directory. */
 const CASES: Array<[caseName: string, run: () => void | Promise<void>]> = [
+  ['FORBIDDEN TO EVER ATTEMPT AGAIN — no doc-parity tests, parity manifests, or dev bloat in doctrine/*.md', () => {
+  const root = process.cwd();
+  const forbiddenFiles = [
+    'src/game/arenaDocParity.test.ts',
+    'src/game/docParityArena.test.ts',
+    'src/game/docParityCivic.test.ts',
+    'src/game/docParityWorld.test.ts',
+    'src/game/docParityRegistry.ts',
+    'scripts/test-parity.mjs',
+    'scripts/test-parity-manifest.json',
+    'scripts/test-parity-selftest.mjs',
+  ];
+  for (const rel of forbiddenFiles) {
+    assert.ok(!existsSync(join(root, rel)), `FORBIDDEN TO EVER ATTEMPT AGAIN: ${rel} must not exist`);
+  }
+  const doctrineDir = join(root, 'doctrine');
+  for (const file of readdirSync(doctrineDir).filter((f) => f.endsWith('.md'))) {
+    const body = readFileSync(join(doctrineDir, file), 'utf8');
+    assert.ok(!/#[0-9A-Fa-f]{6}\b/.test(body), `FORBIDDEN TO EVER ATTEMPT AGAIN: hex color code found in doctrine/${file}`);
+    assert.ok(!/Palette gates/i.test(body), `FORBIDDEN TO EVER ATTEMPT AGAIN: palette gates found in doctrine/${file}`);
+    assert.ok(!/data-testid/.test(body), `FORBIDDEN TO EVER ATTEMPT AGAIN: data-testid found in doctrine/${file}`);
+  }
+}],
   ['DOCUMENTATION.md directory lists every guide in docs/', () => {
   const root = process.cwd();
   const docsDir = join(root, 'docs');
