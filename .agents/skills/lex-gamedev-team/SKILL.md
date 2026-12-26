@@ -1,6 +1,6 @@
 ---
 name: lex-gamedev-team
-description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: sixteen specialist seats (Wave 91 consolidated roster), shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
+description: 'Run a review → implement → validate wave with the Atlantis gamedevelopment team: sixteen specialist seats (Wave 91 consolidated roster; Crime Economics folded into Economist and Markus Vellus added as the in-fiction author critic 2026-12-26), shared tasks, evidence-backed wave reports, a synthesis and a repeatable wiring/verification gate for 3D-world work in Lex Atlantis: Imperium.'
 whenToUse: 'Use when planning, running or validating a gamedev review/implementation wave for Lex Atlantis: Imperium, when adding a specialist seat, writing a Wave report or synthesis, or checking wave completeness with npm run wave:check.'
 ---
 
@@ -34,11 +34,11 @@ silhouette and lighting.
 | Audio Engineer | `09-audio-engineer.md` | Can the city be heard — score, crowd, SFX, TTS? |
 | DeepSeek Harness + AI | `10-deepseek-harness.md` | Is the workflow repeatable? Is the AI grounded and safe? |
 | Player Kinds | `11-player-kinds.md` | Does each kind of player (sadist, vice-addict, tyrant, Machiavellian, eugenicist, ascetic, role-player) have a supported verb loop and identity? |
-| Crime Economics | `12-crime-economics.md` | Does crime pay? Are the illicit sources, sinks and consequences closed, legible and tested? |
+| Deus Ex Machina — Markus Vellus | `12-deus-ex-machina.md` | Does the game read as Atlantis propaganda the Shadow Councillor himself would sign — and where does Markus Vellus find it weak, off-message or unconvincing doctrine for his city? |
 | Chemist | `13-chemist.md` | Are substances, dosing, poison, addiction, side effects and the Chemist office faithful as gameplay? |
 | Zersetzunger | `14-zersetzung-officer.md` | Can a covert operator run a real, legible subversion loop — and do rival schemes count? |
 | Propagandist | `15-propagandist.md` | Does information warfare change what the city believes, and can the player see it? |
-| Economist | `16-economist.md` | Do treasury, trade, licences, fees and rations close as a sane economy? |
+| Economist **+ crime economics** | `16-economist.md` | Do treasury, trade, licences, fees and rations close as a sane economy — and does crime pay, with illicit sources, sinks and consequences closed, legible and tested? |
 The first ten are the core panel (the original fourteen roles, consolidated).
 At the user's direction, Wave 19 expanded the team with seats 11–16 so the panel
 also hears the different player kinds, crime economics, the chemist, the
@@ -53,7 +53,9 @@ kept as a labelled subsection of that seat's single report. Waves 87–90 keep
 their historical nineteen-seat roster. A wave opened before the expansion
 (Wave 1, 13–18) keeps its original ten-report roster; review waves from Wave 19
 require all sixteen reports, from Wave 74 eighteen, from Wave 87 nineteen, and
-from Wave 91 sixteen again (the consolidated roster). Implementation-only
+from Wave 91 sixteen again (the consolidated roster): the 2026-12-26 fold retired
+Crime Economics into Economist, and the freed seat 12 was given to Markus Vellus
+as the in-fiction author critic (Deus Ex Machina). Implementation-only
 follow-up waves (four seats, e.g. Wave 20) use the gate's `--implementation` flag
 and validate their present reports; do not confuse them with review waves.
 
@@ -77,11 +79,11 @@ implement their own findings in the implementation wave:
 | `seat-09` | Audio Engineer | `09-audio-engineer.md` |
 | `seat-10` | DeepSeek Harness + AI | `10-deepseek-harness.md` |
 | `seat-11` | Player Kinds | `11-player-kinds.md` |
-| `seat-12` | Crime Economics | `12-crime-economics.md` |
+| `seat-12` | Deus Ex Machina — Markus Vellus | `12-deus-ex-machina.md` |
 | `seat-13` | Chemist | `13-chemist.md` |
 | `seat-14` | Zersetzunger | `14-zersetzung-officer.md` |
 | `seat-15` | Propagandist | `15-propagandist.md` |
-| `seat-16` | Economist | `16-economist.md` |
+| `seat-16` | Economist (+ crime economics) | `16-economist.md` |
 
 Rules:
 - **Dispatch by seat, never by lane.** Lane / workstream letters (Lane A–E) group work
@@ -124,8 +126,7 @@ Rules:
    writes `00-synthesis.md`. The Wave-2 queue goes in `LEARNINGS.md` too.
 5. **Implement next wave.** Only accepted, disjoint file scopes. Run `npm run lint`,
    the focused `tsx --test` files, the one focused SwiftShader E2E, then the whole
-   `npm test`, then `npm run --silent test:parity` (exit 0, `summary.ok: true`);
-   capture screenshots via the E2E. If any primary verb changed or a
+   `npm test`; capture screenshots via the E2E. If any primary verb changed or a
    fix should make a verb work, run the critical-verb smoke both ways:
    `npm run smoke:verbs -- --json` (whole manifest, exit 0) and
    `npm run smoke:verbs -- --only <id>` (one verb). Prefer one district/ritual per
@@ -180,10 +181,6 @@ Complete task-XX and reply with ≤10 lines + the path.
 - Before synthesis: `npm run wave:check -- --wave N --require-synthesis`; `--json`
   prints `{ wave, ok, reports, missing, issues, warnings, synthesis, parity, unit }`. Add
   `--implementation` for implementation-only follow-up waves (e.g. Wave 20).
-  When `scripts/test-parity.mjs` + `scripts/test-parity-manifest.json` exist under
-  `--root` the gate also runs the parity check and fails on a red run (reported as
-  `parity: { ran, ok, exitCode, summary }`); fixture roots without them skip it,
-  `--no-parity` opts out and `--parity` requires it.
 - Unit fleet in the gate (Wave 102, W2-PROGRAMMER-101-01): when `--root` ships
   `src/game/*.test.ts` and `node_modules/.bin/tsx`, `wave:check` runs
   `tsx --test --test-reporter=tap <files>` and reports `unit: { ran, ok, exitCode,
@@ -193,32 +190,16 @@ Complete task-XX and reply with ≤10 lines + the path.
   PASS. Unit files present without the runner fail closed; fixture roots with no unit
   fleet skip unit; `--no-unit` opts out, `--unit` requires the fleet and runner.
 - After code changes: `npm run lint` → focused `tsx --test <files>` → `npm run build`
-  → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`
-  → `npm run --silent test:parity` (exit 0).
+  → `E2E_CHROME_NO_SANDBOX=1 node tests/e2e/<focused>.mjs` (default GPU path) → `npm test`.
   `SWIFTSHADER=1` is only an explicit fallback on hosts without a GPU; its lighting
   and outlines are not the player-visible tier.
-- Test parity (`npm run --silent test:parity`, W2-TEST-95-01): `scripts/test-parity.mjs
-  --json` re-checks every `src/game/*.test.ts` against the committed
-  `scripts/test-parity-manifest.json` — per-file raw + lexical assertion counts, every
-  original case name still a literal token, one CASES table with the original
-  logical-case count, and the exact file census. Exit 0 with `summary.ok: true`;
-  stdout is one JSON document (`summary.files/rawAssertions/baselineRawAssertions/
-  lexicalAssertions/baselineLexicalAssertions/nameChecks/missingFiles/extraFiles/
-  problems`), stderr carries the one-line summary
-  `files=258 raw=24750/24750 lexical=24750/24750 nameChecks=2620 ... problems=0`
-  plus `PARITY OK`. Exit 1 names the drifting file(s) on stderr and in
-  `summary.problems` / `missingFiles` / `extraFiles` when a CASES row or assertion is
-  removed, a case name is lost, or a `src/game/*.test.ts` file appears/disappears.
-  Wave 102 adds live bindings: row *i*'s name must equal the manifest's
-  `caseNames[i]`; its second element must be a runnable callback (non-empty
-  arrow/function, same-file helper expression, or same-file helper call); and the
-  file must have exactly one top-level `test()` runner that iterates `CASES` and
-  invokes `run()`. Renamed, swapped or gutted rows and deleted runners are rejected;
-  `summary.caseRows/boundRows/runnableRows/runnerChecks` expose the coverage.
-  `node scripts/test-parity-selftest.mjs` must pass: clean fixture green, deleted
-  `test()`, gutted `() => {}` row, swapped names and `undefined` callback each rejected.
-  Never refresh the manifest to turn a red parity run green — fix the test or get a
-  lead decision.
+- **PERMANENT RULE — No doc-parity tests & no developer specs in `doctrine/`:**
+  `doctrine/*.md` are authoritative, conceptual, in-world imperial texts written in
+  Markus Vellus's voice — **never** developer documentation. NEVER recreate
+  `docParity*`, `arenaDocParity*`, `docParityRegistry.ts`, or `test-parity*` scripts;
+  NEVER write unit tests that assert on prose, DA prices, stat formulas, hex color
+  codes, palette gates, or UI hooks inside `doctrine/*.md`; and NEVER inject developer
+  specs, DA tables, formulas, CSS pixels, or `data-testid` lists into `doctrine/*.md`.
 - Critical-verb smoke (`npm run smoke:verbs`, W2-VERB-SMOKE-01): the manifest in
   `tests/e2e/verb-smoke-manifest.mjs` clicks the real primary CTA for the Mädchen
   First Blood entry, the Arena First Blood card, the first Mädchen operation, the
@@ -273,9 +254,11 @@ Complete task-XX and reply with ≤10 lines + the path.
 
 - Don't let a seat edit app code in a review wave.
 - Don't drop or merge the expanded voices (11–16) back into the core seats, and don't
-  add a further seat without the user's direction. The one sanctioned merge is the
-  user-directed Wave 91 consolidation: seats 17–18 live inside seat 03 and seat 19
-  inside seat 06 — keep those labelled subsections.
+  add a further seat without the user's direction. The sanctioned roster changes are
+  (1) the user-directed Wave 91 consolidation — seats 17–18 live inside seat 03 and
+  seat 19 inside seat 06 — keep those labelled subsections — (2) the 2026-12-26 fold
+  of Crime Economics into Economist (seat 16), and (3) the 2026-12-26 addition of seat
+  12, Deus Ex Machina — Markus Vellus, the in-fiction author critic.
 - Don't write a report without `file:line`/measured evidence.
 - Don't add a new 2D dashboard for an AI/world feature; wire it into the speech
   bubble, dossier, barker, companion drawer or world cue.

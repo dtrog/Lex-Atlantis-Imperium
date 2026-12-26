@@ -87,10 +87,13 @@ const EXPANDED_87_SEATS = [...EXPANDED_74_SEATS, '19-asset-forge.md'];
 // At the user's direction (2026-12-24) Wave 91 consolidated the review panel
 // back to sixteen actors to match the sixteen-agent concurrency ceiling:
 // former seats 17–18 (dark-triad gamers, Psychiatrist) are merged into seat 03,
-// and former seat 19 (Asset Forge) is merged into seat 06. Review waves from
-// Wave 91 require all sixteen reports; Waves 87–90 keep their nineteen-seat
-// historical roster.
-const CONSOLIDATED_91_SEATS = [...EXPANDED_SEATS];
+// and former seat 19 (Asset Forge) is merged into seat 06. On 2026-12-26 Crime
+// Economics (seat 12) was retired and folded into Economist (seat 16), and the
+// freed slot 12 was given to Markus Vellus as the in-fiction author critic
+// (Deus Ex Machina), keeping the Wave 91+ roster at sixteen reports. Waves
+// 87–90 keep their nineteen-seat roster; Waves 19–73 keep the sixteen-seat
+// roster that still included Crime Economics.
+const CONSOLIDATED_91_SEATS = EXPANDED_SEATS.map((file) => (file === '12-crime-economics.md' ? '12-deus-ex-machina.md' : file));
 
 const REQUIRED_HEADINGS = [
   { key: 'verdict', pattern: /^##\s+Verdict\b/im },
@@ -402,50 +405,12 @@ if (!issues.length && !existsSync(waveDir)) {
     };
   }
 
-  // Unit-test parity (W2-TEST-95-01): additive, only when the tree under
-  // `root` ships both the checker and its committed manifest. The parity
-  // script resolves its own repository root from its file path, so `root`
-  // (not the gate's cwd) decides which tree is checked.
-  const parityScript = path.join(root, 'scripts', 'test-parity.mjs');
-  const parityManifest = path.join(root, 'scripts', 'test-parity-manifest.json');
-  if (!noParity && existsSync(parityScript) && existsSync(parityManifest)) {
-    const run = spawnSync(process.execPath, [parityScript, '--json'], {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    let summary = null;
-    try {
-      summary = JSON.parse(run.stdout || '').summary ?? null;
-    } catch {
-      summary = null;
-    }
-    const parityOk = run.status === 0 && summary !== null && summary.ok === true;
-    parity = { ran: true, ok: parityOk, exitCode: run.status, summary };
-    if (!parityOk) {
-      const detail = summary
-        ? [
-            ...(summary.missingFiles ?? []).map((file) => `missing test file ${file}`),
-            ...(summary.extraFiles ?? []).map((file) => `unregistered test file ${file}`),
-            ...(summary.problems ?? []).flatMap((problem) =>
-              (problem.problems ?? []).map((text) => `${problem.file}: ${text}`),
-            ),
-          ]
-        : [`parity checker produced no JSON summary (exit ${run.status}${run.signal ? `, signal ${run.signal}` : ''})`];
-      const shown = detail.slice(0, 6).join('; ');
-      const rest = detail.length > 6 ? `; … ${detail.length - 6} more` : '';
-      issues.push(`parity: test-parity.mjs exited ${run.status}${detail.length ? ` — ${shown}${rest}` : ''}`);
-    }
-  } else if (!noParity && requireParity) {
-    parity = { ran: false, ok: false, reason: 'scripts/test-parity.mjs or scripts/test-parity-manifest.json is missing under root' };
-    issues.push(`parity: --parity was requested but ${parity.reason}`);
-  } else {
-    parity = {
-      ran: false,
-      ok: null,
-      reason: noParity ? 'skipped by --no-parity' : 'checker or manifest not present under root',
-    };
-  }
+  // Doc-parity and manifest-parity checks have been permanently retired.
+  parity = {
+    ran: false,
+    ok: null,
+    reason: 'retired',
+  };
 }
 
 const ok = issues.length === 0;

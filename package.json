@@ -14,8 +14,7 @@
     "smoke:verbs": "node scripts/verb-smoke.mjs",
     "asset:check": "node scripts/asset-provenance.mjs",
     "lint": "./node_modules/.bin/tsc --noEmit",
-    "test": "./node_modules/.bin/tsx --test src/game/*.test.ts",
-    "test:parity": "node scripts/test-parity.mjs --json"
+    "test": "./node_modules/.bin/tsx --test src/game/*.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

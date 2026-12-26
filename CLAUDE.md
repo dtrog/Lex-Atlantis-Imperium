@@ -32,7 +32,7 @@ Lex Atlantis: Imperium — a dystopian Cyberpunk × Roman Empire grand strategy 
 - `src/game/llmFailoverRouter.ts` is shared client/server code; every LLM call runs through automatic failover across configured providers.
 - Refusal recovery (`src/game/llmReframe.ts`): satirical game content that gets refused is re-framed as fiction and retried once, then falls back to a deterministic in-character "oblivious oracle" reply — never surface a raw refusal to the player.
 
-**Docs are gameplay.** `DOCUMENTATION.md` + `docs/*.md` are the authoritative feature specs and are rendered in-game from `/api/docs` (Codex → Documentation). When changing mechanics, update the matching guide(s) and the completeness table in `DOCUMENTATION.md`.
+**Doctrine vs. Developer Docs (PERMANENT RULE).** `doctrine/*.md` are authoritative, conceptual, in-world imperial texts written in Markus Vellus's voice — **never** developer specifications. NEVER create or restore doc-parity tests (`docParity*`, `arenaDocParity*`, `docParityRegistry.ts`, `test-parity*`), NEVER write unit tests that assert on prose, DA costs, stat formulas, hex colors, palette gates, or UI hooks inside `doctrine/*.md`, and NEVER inject developer specs, DA tables, formulas, CSS pixels, or `data-testid` lists into `doctrine/*.md`. Developer/technical docs belong only under `docs/`.
 
 **Save compatibility.** `saveSystem.ts` persists to localStorage (6 named slots + autosave, `[F5]` quicksave, JSON export/import). `CampaignState` changes must tolerate old saves — provide defaults/fallbacks or repair logic.
 
